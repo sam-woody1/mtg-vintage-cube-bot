@@ -5,8 +5,8 @@ add_library(card_game_sqlite STATIC sqlite3.c)
 find_package(Threads REQUIRED)
 target_link_libraries(card_game_sqlite PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 add_library(card_engine STATIC
-    abilities.cpp battle.cpp cards.cpp combat.cpp combat_damage.cpp effects.cpp mana.cpp player.cpp
-    stack.cpp state_actions.cpp stats.cpp zones.cpp)
+    abilities.cpp battle.cpp cards.cpp combat.cpp combat_damage.cpp effects.cpp library_search.cpp
+    mana.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp zones.cpp)
 target_compile_features(card_engine PUBLIC cxx_std_17)
 target_include_directories(card_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(card_engine PRIVATE card_game_sqlite)
@@ -29,7 +29,8 @@ add_dependencies(card-game card_database)
 include(CTest)
 if(BUILD_TESTING)
     add_executable(card_engine_tests
-        tests/tests.cpp tests/stack_tests.cpp tests/combat_damage_tests.cpp tests/zone_tests.cpp tests/ability_tests.cpp)
+        tests/tests.cpp tests/stack_tests.cpp tests/combat_damage_tests.cpp tests/zone_tests.cpp
+        tests/ability_tests.cpp tests/library_search_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine)
     add_dependencies(card_engine_tests card_database)
     add_test(NAME engine COMMAND card_engine_tests)

@@ -9,6 +9,7 @@ void finish_game(Battle& b, int winner) {
     b.priority.recipient = -1;
     b.priority.one_pass = false;
     b.priority.pending.clear();
+    b.priority.resolving.reset();
 }
 }
 

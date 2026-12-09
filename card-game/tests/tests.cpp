@@ -633,6 +633,7 @@ int main() {
         run_combat_damage_tests(deck, all);
         run_zone_tests(deck, all);
         run_ability_tests(deck, all);
+        run_library_search_tests(deck);
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";
         ++failed;

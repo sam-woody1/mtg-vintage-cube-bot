@@ -1,6 +1,7 @@
 #pragma once
 
 #include "card_instance.h"
+#include "library_search.h"
 
 struct Battle;
 
@@ -30,12 +31,21 @@ struct stack_entry {
     std::optional<card_identity> physical_card = std::nullopt;
 };
 
+struct resolution_progress {
+    std::size_t next_effect = 0;
+    std::size_t next_target = 0;
+    std::vector<bool> legal_targets;
+    std::optional<library_search_request> search;
+};
+
 struct priority_state {
     int holder = -1;
     bool one_pass = false;
     int recipient = -1;       // receives priority once triggered abilities are placed
     std::vector<stack_entry> stack;
     std::vector<stack_entry> pending;
+    std::optional<resolution_progress> resolving;
+    int next_search_id = 1;
 };
 
 int priority_player(const Battle& b);
@@ -51,4 +61,6 @@ void counter_spell(Battle& b, int id);
 void collect_trigger(Battle& b, int controller, const card& source, effect_event event);
 void grant_priority(Battle& b, int player);
 void next_step(Battle& b);
+void resolve_top(Battle& b);
+void resume_resolution(Battle& b);
 }

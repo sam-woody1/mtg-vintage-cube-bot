@@ -4,7 +4,7 @@
 #include <vector>
 
 // Target kinds the player picks themselves; the rest are worked out automatically.
-static bool is_chosen(target_kind kind) {
+bool engine_detail::is_chosen_target(target_kind kind) {
     return kind == target_kind::any || kind == target_kind::creature ||
            kind == target_kind::player || kind == target_kind::spell;
 }
@@ -19,7 +19,7 @@ static bool is_creature_at(const Battle& b, int player_index, int permanent_inde
 std::vector<target_kind> targets_needed(const card& c, effect_event when, int ability_index) {
     std::vector<target_kind> kinds;
     for (const effect& e : c.effects)
-        if (e.event == when && e.ability_index == ability_index && is_chosen(e.target))
+        if (e.event == when && e.ability_index == ability_index && engine_detail::is_chosen_target(e.target))
             kinds.push_back(e.target);
     return kinds;
 }
@@ -82,7 +82,7 @@ bool has_legal_targets(const Battle& b, const std::vector<target_kind>& kinds) {
     return false;
 }
 
-static target locate_target(const Battle& b, const stack_target& stored) {
+target engine_detail::locate_target(const Battle& b, const stack_target& stored) {
     if (stored.stack_id > 0) return {-1, -1, stored.stack_id};
     if (stored.permanent_id == 0) return {stored.player_index, -1};
     for (int player = 0; player < 2; ++player) {
@@ -136,7 +136,7 @@ static std::vector<target> affected(const Battle& b, int controller,
     return result;
 }
 
-static void resolve_effect(Battle& b, int controller, const effect& e, const target& t) {
+void engine_detail::apply_effect(Battle& b, int controller, const effect& e, const target& t) {
     const std::vector<target> targets = affected(b, controller, e.target, t);
 
     switch (e.action) {
@@ -184,32 +184,9 @@ static void resolve_effect(Battle& b, int controller, const effect& e, const tar
             for (int id : permanent_ids(b, targets))
                 engine_detail::change_control(b, id, controller);
             break;
-    }
-}
-
-void resolve_effects(Battle& b, const stack_entry& entry) {
-    const auto kinds = targets_needed(entry.source, entry.event, entry.ability_index);
-    if (kinds.size() != entry.targets.size()) return;
-    std::vector<bool> legal;
-    legal.reserve(kinds.size());
-    bool can_resolve = kinds.empty();
-    for (std::size_t i = 0; i < kinds.size(); ++i) {
-        const target selection = locate_target(b, entry.targets[i]);
-        const bool valid = is_valid_target(b, kinds[i], selection);
-        can_resolve = can_resolve || valid;
-        legal.push_back(valid);
-    }
-    if (!can_resolve) return;
-
-    std::size_t next = 0;
-    for (const effect& e : entry.source.effects) {
-        if (e.event != entry.event || e.ability_index != entry.ability_index) continue;
-        target chosen{};
-        if (is_chosen(e.target)) {
-            if (legal[next]) chosen = locate_target(b, entry.targets[next]);
-            ++next;
-        }
-        resolve_effect(b, entry.controller, e, chosen);
+        case effect_action::search_library:
+            // Resolution schedules the private choice before applying later effects.
+            break;
     }
 }
 

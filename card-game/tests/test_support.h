@@ -106,3 +106,4 @@ void run_stack_tests(const std::vector<card>& deck, const std::vector<card>& all
 void run_combat_damage_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_zone_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_ability_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_library_search_tests(const std::vector<card>& starter);

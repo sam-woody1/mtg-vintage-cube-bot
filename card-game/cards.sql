@@ -6,6 +6,7 @@ DROP TABLE IF EXISTS decks_cards;
 DROP TABLE IF EXISTS decks;
 DROP TABLE IF EXISTS card_keywords;
 DROP TABLE IF EXISTS card_effects;
+DROP TABLE IF EXISTS card_activated_abilities;
 DROP TABLE IF EXISTS card_types;
 DROP TABLE IF EXISTS cards;
 
@@ -36,14 +37,26 @@ CREATE TABLE card_types (
     PRIMARY KEY (card_id, type)
 );
 
+-- Activation costs. The ability's instructions are in card_effects with event = 'activated'.
+CREATE TABLE card_activated_abilities (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    ability_index INTEGER NOT NULL CHECK (ability_index > 0),
+    mana_cost TEXT NOT NULL DEFAULT '',
+    tap_source INTEGER NOT NULL DEFAULT 0 CHECK (tap_source IN (0, 1)),
+    sacrifice TEXT NOT NULL DEFAULT 'none'
+        CHECK (sacrifice IN ('none', 'source', 'creature', 'another_creature')),
+    PRIMARY KEY (card_id, ability_index)
+);
+
 -- Each ability is identified by (card_id, event, ability_index).
 -- Its effect rows are executed in position order.
---   event : cast, enters, dies, upkeep, attacks
---   action: damage, draw, gain_life, destroy, adjust_stats, counter
+--   event : cast, enters, dies, upkeep, attacks, activated
+--   action: damage, draw, gain_life, destroy, adjust_stats, counter, search_library
 --   amount: how much (damage, cards, life); must be > 0 for those three
 --           adjust_stats applies a signed amount to both stats until cleanup
 --   target: chosen by the player -> any (player or creature), creature, player, spell
 --           worked out by the game -> you, opponent, each_creature, each_opponent
+--   search_type: required card type for search_library (choose zero or one, then shuffle)
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -52,6 +65,7 @@ CREATE TABLE card_effects (
     amount   INTEGER NOT NULL DEFAULT 0,
     target   TEXT    NOT NULL DEFAULT 'none',
     ability_index INTEGER NOT NULL DEFAULT 1 CHECK (ability_index > 0),
+    search_type TEXT,
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -189,8 +203,18 @@ INSERT INTO card_types VALUES (16, 'Creature');
 INSERT INTO card_effects (card_id, position, event, action, amount, target)
     VALUES (16, 1, 'attacks', 'damage', 1, 'opponent');
 
---Swamo:
-
+-- Original fixture for cost payment, priority, and choices during resolution.
+INSERT INTO cards (id, name, rules_text)
+    VALUES (17, 'Trailmark Crossing',
+            '{1}, {T}, Sacrifice Trailmark Crossing: Gain 1 life. Search your library for up to one creature card and put it into your hand. Shuffle your library. Gain 2 life.');
+INSERT INTO card_types VALUES (17, 'Land');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice)
+    VALUES (17, 1, '{1}', 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (17, 1, 'activated', 'gain_life', 1, 'you', 1),
+           (17, 3, 'activated', 'gain_life', 2, 'you', 1);
+INSERT INTO card_effects (card_id, position, event, action, target, ability_index, search_type)
+    VALUES (17, 2, 'activated', 'search_library', 'you', 1, 'Creature');
 
 -- ---------------------------------------------------------------------------
 -- Decks
@@ -203,4 +227,11 @@ INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Mountain'
 INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Forest'),         10);
 INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Grizzly Bear'),   12);
 INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Lightning Bolt'),  8);
+
+INSERT INTO decks VALUES (2, 'Search Demonstration');
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Mountain'),       10);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Forest'),          6);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Grizzly Bear'),   12);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Lightning Bolt'),  8);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Trailmark Crossing'), 4);
 COMMIT;

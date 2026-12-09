@@ -8,8 +8,8 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "7f7b7f1aa8171c8029f7138413aa0ac5178d140bc75f638d6f0faddd54a0d236",
-      "entries": 16
+      "sha256": "3e32029b163cbaf9cebe2e738d508af456673eca2f50c686e88569d763262f70",
+      "entries": 17
     },
     "oracle": {
       "source": "https://data.scryfall.io/oracle-cards/oracle-cards-20261209100204.jsonl.gz",
@@ -114,7 +114,7 @@
     },
     "activated_ability": {
       "status": "partial",
-      "detail": "The C++ action supports fixed mana, tap and sacrifice costs. Catalog definitions and other cost types are pending."
+      "detail": "Catalog abilities support fixed mana, tap and sacrifice costs. Other costs and activation restrictions are pending."
     },
     "fixed_mana": {
       "status": "partial",
@@ -217,8 +217,8 @@
       "detail": "Graveyard targeting, recursion, or play permissions."
     },
     "search_and_shuffle": {
-      "status": "missing",
-      "detail": "In-game search, selection, and shuffle."
+      "status": "partial",
+      "detail": "A player can choose up to one card of a given type from their library, move it to hand, and shuffle. Broader searches are pending."
     },
     "library_selection": {
       "status": "missing",
@@ -868,8 +868,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -1912,8 +1911,7 @@
         "search_and_shuffle"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -1943,9 +1941,7 @@
         "target",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -2246,8 +2242,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "search_and_shuffle"
+        "keyword_gap"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -3438,8 +3433,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -3510,8 +3504,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -3750,7 +3743,6 @@
         "alternative_or_additional_cost",
         "game_rule_change",
         "library_selection",
-        "search_and_shuffle",
         "tap_or_untap_effect",
         "tokens"
       ],
@@ -4136,8 +4128,7 @@
         "search_and_shuffle"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -4821,8 +4812,7 @@
         "search_and_shuffle"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -4997,8 +4987,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "search_and_shuffle"
+        "alternative_or_additional_cost"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -6300,8 +6289,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "graveyard_interaction",
-        "search_and_shuffle"
+        "graveyard_interaction"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -6394,8 +6382,7 @@
         "search_and_shuffle"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -6783,8 +6770,7 @@
         "search_and_shuffle"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -7037,9 +7023,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -7131,8 +7115,7 @@
       ],
       "missing_primitives": [
         "graveyard_interaction",
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -7302,8 +7285,7 @@
       ],
       "missing_primitives": [
         "counters",
-        "prevention_or_replacement",
-        "search_and_shuffle"
+        "prevention_or_replacement"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -8093,7 +8075,6 @@
       "missing_primitives": [
         "keyword_gap",
         "other_trigger",
-        "search_and_shuffle",
         "tokens"
       ],
       "implementation": "absent_from_sql_catalog"
@@ -10502,8 +10483,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -11074,7 +11054,6 @@
       "missing_primitives": [
         "discard",
         "library_selection",
-        "search_and_shuffle",
         "tap_or_untap_effect"
       ],
       "implementation": "absent_from_sql_catalog"
@@ -11582,8 +11561,7 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
-        "search_and_shuffle"
+        "other_trigger"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -11864,7 +11842,6 @@
       "missing_primitives": [
         "graveyard_interaction",
         "other_trigger",
-        "search_and_shuffle",
         "tokens"
       ],
       "implementation": "absent_from_sql_catalog"
@@ -11915,7 +11892,6 @@
       "missing_primitives": [
         "counters",
         "other_trigger",
-        "search_and_shuffle",
         "special_permanent_type",
         "static_characteristics",
         "tap_or_untap_effect"
@@ -12018,8 +11994,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "complex_mana_cost",
-        "search_and_shuffle"
+        "complex_mana_cost"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -12136,8 +12111,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "search_and_shuffle"
+        "alternative_or_additional_cost"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -12459,8 +12433,7 @@
         "graveyard_interaction",
         "keyword_gap",
         "library_selection",
-        "prevention_or_replacement",
-        "search_and_shuffle"
+        "prevention_or_replacement"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -12595,7 +12568,6 @@
       "missing_primitives": [
         "counters",
         "library_selection",
-        "search_and_shuffle",
         "special_permanent_type",
         "static_characteristics",
         "tap_or_untap_effect"
@@ -12692,7 +12664,6 @@
         "alternative_or_additional_cost",
         "game_rule_change",
         "other_trigger",
-        "search_and_shuffle",
         "special_permanent_type"
       ],
       "implementation": "absent_from_sql_catalog"
@@ -13433,8 +13404,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -16126,8 +16096,7 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "search_and_shuffle"
+        "library_selection"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -16747,7 +16716,6 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "search_and_shuffle",
         "tokens"
       ],
       "implementation": "absent_from_sql_catalog"
@@ -20525,9 +20493,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -20558,9 +20524,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -20603,8 +20567,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost",
         "discard",
-        "keyword_gap",
-        "search_and_shuffle"
+        "keyword_gap"
       ],
       "implementation": "absent_from_sql_catalog"
     },
@@ -20728,9 +20691,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -20953,9 +20914,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -21015,9 +20974,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -21121,9 +21078,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -21153,9 +21108,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -21186,9 +21139,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -21446,7 +21397,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "search_and_shuffle",
         "tokens"
       ],
       "implementation": "absent_from_sql_catalog"
@@ -21479,9 +21429,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -21542,9 +21490,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {
@@ -21575,9 +21521,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "search_and_shuffle"
-      ],
+      "missing_primitives": [],
       "implementation": "absent_from_sql_catalog"
     },
     {

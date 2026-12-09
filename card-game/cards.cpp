@@ -88,6 +88,7 @@ static effect_event parse_event(std::string_view text) {
     if (text == "dies")    return effect_event::dies;
     if (text == "upkeep")  return effect_event::upkeep;
     if (text == "attacks") return effect_event::attacks;
+    if (text == "activated") return effect_event::activated;
 
     throw std::runtime_error("Unknown effect event: " + std::string(text));
 }
@@ -99,6 +100,7 @@ static effect_action parse_action(std::string_view text) {
     if (text == "destroy")   return effect_action::destroy;
     if (text == "adjust_stats") return effect_action::adjust_stats;
     if (text == "counter") return effect_action::counter;
+    if (text == "search_library") return effect_action::search_library;
 
     throw std::runtime_error("Unknown effect action: " + std::string(text));
 }
@@ -125,6 +127,14 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "deathtouch") return keyword::deathtouch;
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
+}
+
+static sacrifice_cost parse_sacrifice_cost(std::string_view text) {
+    if (text == "none") return sacrifice_cost::none;
+    if (text == "source") return sacrifice_cost::source;
+    if (text == "creature") return sacrifice_cost::creature;
+    if (text == "another_creature") return sacrifice_cost::another_creature;
+    throw std::runtime_error("Unknown sacrifice cost: " + std::string(text));
 }
 
 // Parses text like "{2}{G}{G}". An empty string is a cost of 0.
@@ -209,6 +219,14 @@ static void add_keyword(card& target, const std::string& keyword_text) {
     }
 }
 
+static int read_ability_index(sqlite3_stmt* statement, int column) {
+    const auto index = sqlite3_column_int64(statement, column);
+    if (sqlite3_column_type(statement, column) != SQLITE_INTEGER || index < 1 ||
+        index > std::numeric_limits<int>::max())
+        throw std::runtime_error("invalid ability index");
+    return static_cast<int>(index);
+}
+
 // Reads one effect instruction and its ability index.
 static effect read_effect_row(sqlite3_stmt* statement, const std::string& card_name) {
     effect e;
@@ -217,11 +235,25 @@ static effect read_effect_row(sqlite3_stmt* statement, const std::string& card_n
         e.action = parse_action(column_string(statement, 2));
         e.amount = sqlite3_column_int(statement, 3);
         e.target = parse_target(column_string(statement, 4));
-        e.ability_index = sqlite3_column_int(statement, 5);
+        e.ability_index = read_ability_index(statement, 5);
+        if (sqlite3_column_type(statement, 6) != SQLITE_NULL)
+            e.search_type = parse_card_type(column_string(statement, 6));
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
     }
     return e;
+}
+
+static activated_ability read_activation_row(sqlite3_stmt* statement, const std::string& card_name) {
+    try {
+        const auto tap = sqlite3_column_int64(statement, 3);
+        if (sqlite3_column_type(statement, 3) != SQLITE_INTEGER || (tap != 0 && tap != 1))
+            throw std::runtime_error("tap_source must be 0 or 1");
+        return {read_ability_index(statement, 1), parse_mana_cost(column_string(statement, 2)),
+                tap == 1, parse_sacrifice_cost(column_string(statement, 4))};
+    } catch (const std::exception& error) {
+        throw std::runtime_error(card_name + ": " + error.what());
+    }
 }
 
 // Finds the card a type/effect/keyword row belongs to.
@@ -248,11 +280,29 @@ static void validate_card(const card& c) {
     const bool is_spell = c.has_type(card_type::instant) || c.has_type(card_type::sorcery);
     const bool is_land  = c.has_type(card_type::land);
 
+    if (!c.activated_abilities.empty() && (is_spell || (!is_land && !c.is_permanent())))
+        throw std::runtime_error(c.card_name + ": activated abilities require a battlefield source");
+    for (const auto& ability : c.activated_abilities) {
+        if (std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+            return e.event == effect_event::activated && e.ability_index == ability.index;
+        })) throw std::runtime_error(c.card_name + ": activated ability has no effect rows");
+    }
+
     bool has_cast_effect = false;
     for (const effect& e : c.effects) {
         if (e.event == effect_event::cast) has_cast_effect = true;
         if (e.ability_index < 1 || (e.event == effect_event::cast && e.ability_index != 1))
             throw std::runtime_error(c.card_name + ": invalid ability index");
+        if (e.event == effect_event::activated &&
+            std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&](const activated_ability& ability) {
+                return ability.index == e.ability_index;
+            })) throw std::runtime_error(c.card_name + ": activated effect has no cost definition");
+        if (e.action == effect_action::search_library) {
+            if (!e.search_type || e.target != target_kind::you || e.amount != 0)
+                throw std::runtime_error(c.card_name + ": search_library requires a card type, target 'you', and amount 0");
+        } else if (e.search_type) {
+            throw std::runtime_error(c.card_name + ": search_type is only valid on search_library");
+        }
 
         // 'cast' effects only run for instants/sorceries; 'enters' only for things that enter.
         if (c.is_permanent() && e.event == effect_event::cast)
@@ -335,13 +385,30 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         add_type(c, column_string(type_query.get(), 1));
     }
 
-    // Databases from before ability grouping identify all instructions as ability 1.
-    auto columns = prepare(db.get(), "SELECT name FROM pragma_table_info('card_effects') "
-                                    "WHERE name = 'ability_index';");
-    const bool grouped = next_row(db.get(), columns.get());
+    // Keep databases built before activation and library search readable.
+    auto activation_table = prepare(db.get(), "SELECT 1 FROM sqlite_schema WHERE type = 'table' "
+                                            "AND name = 'card_activated_abilities';");
+    if (next_row(db.get(), activation_table.get())) {
+        auto rows = prepare(db.get(), "SELECT card_id, ability_index, mana_cost, tap_source, sacrifice "
+                                     "FROM card_activated_abilities ORDER BY card_id, ability_index;");
+        while (next_row(db.get(), rows.get())) {
+            const int card_id = sqlite3_column_int(rows.get(), 0);
+            card& c = card_for_id(cards, index_by_id, card_id, "card_activated_abilities");
+            c.activated_abilities.push_back(read_activation_row(rows.get(), c.card_name));
+        }
+    }
+    auto columns = prepare(db.get(), "SELECT name FROM pragma_table_info('card_effects');");
+    bool grouped = false;
+    bool has_search_type = false;
+    while (next_row(db.get(), columns.get())) {
+        const auto column = column_string(columns.get(), 0);
+        grouped = grouped || column == "ability_index";
+        has_search_type = has_search_type || column == "search_type";
+    }
     const std::string ability_column = grouped ? "ability_index" : "1 AS ability_index";
+    const std::string search_column = has_search_type ? "search_type" : "NULL AS search_type";
     statement_handle effect_query = prepare(db.get(),
-        "SELECT card_id, event, action, amount, target, " + ability_column +
+        "SELECT card_id, event, action, amount, target, " + ability_column + ", " + search_column +
         " FROM card_effects ORDER BY card_id, event, ability_index, position;");
     while (next_row(db.get(), effect_query.get())) {
         const int card_id = sqlite3_column_int(effect_query.get(), 0);

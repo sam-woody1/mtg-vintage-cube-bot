@@ -29,5 +29,6 @@ std::optional<zone_location> locate_card(const Battle& b, int object_id);
 std::optional<int> move_card(Battle& b, int object_id, zone_destination destination);
 bool cast_from_hand(Battle& b, int player, std::size_t index, std::vector<stack_target> targets);
 bool draw_card(Battle& b, int player);
+void shuffle_library(Battle& b, int player);
 bool change_control(Battle& b, int permanent_id, int controller);
 }

@@ -125,6 +125,11 @@ bool engine_detail::draw_card(Battle& b, int player) {
     return true;
 }
 
+void engine_detail::shuffle_library(Battle& b, int player) {
+    auto& library = b.players[player].library;
+    std::shuffle(library.begin(), library.end(), b.rng);
+}
+
 bool engine_detail::change_control(Battle& b, int permanent_id, int controller) {
     if (b.step == turn_step::game_over || !valid_player(controller)) return false;
     const auto from = locate_card(b, permanent_id);

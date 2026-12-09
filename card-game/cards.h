@@ -25,9 +25,18 @@ struct mana_cost {
 };
 
 enum class effect_event {cast, enters, dies, upkeep, attacks, activated};
-enum class effect_action {damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control};
+enum class effect_action {damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control, search_library};
 enum class target_kind {none, any, creature, player, you, opponent, each_creature, each_opponent, spell};
 enum class keyword {flying, haste, trample, vigilance, deathtouch};
+
+enum class card_type {
+    creature,
+    instant,
+    sorcery,
+    land,
+    artifact,
+    enchantment
+};
 
 struct effect {
     effect_event event = effect_event::cast;
@@ -35,6 +44,7 @@ struct effect {
     int amount = 0; 
     target_kind target = target_kind::none;
     int ability_index = 1;
+    std::optional<card_type> search_type = std::nullopt;
 };
 
 enum class sacrifice_cost { none, source, creature, another_creature };
@@ -44,15 +54,6 @@ struct activated_ability {
     mana_cost mana;
     bool tap_source = false;
     sacrifice_cost sacrifice = sacrifice_cost::none;
-};
-
-enum class card_type {
-    creature,
-    instant,
-    sorcery,
-    land,
-    artifact,
-    enchantment
 };
 
 struct card{

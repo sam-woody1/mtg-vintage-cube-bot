@@ -1,3 +1,4 @@
+#include "abilities.h"
 #include "cards.h"
 #include "battle.h"
 #include "combat.h"
@@ -61,6 +62,11 @@ static void show_battlefield(const Battle& b, const Player& p){
             std::cout << " " << current_power(b, perm) << "/" << current_toughness(b, perm);
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
+        if (!perm.source.activated_abilities.empty()) {
+            std::cout << " (abilities";
+            for (const auto& ability : perm.source.activated_abilities) std::cout << ' ' << ability.index;
+            std::cout << ')';
+        }
         std::cout << "\n";
     }
 }
@@ -122,6 +128,57 @@ static bool do_trigger_choice(Battle& b, int player) {
     return true;
 }
 
+static bool do_activation(Battle& b, int player) {
+    int index, ability_index;
+    if (!read_int(index) || !read_int(ability_index)) return false;
+    const auto& field = b.players[player].battlefield;
+    if (index < 0 || static_cast<std::size_t>(index) >= field.size()) {
+        std::cout << "No permanent at that index.\n";
+        return true;
+    }
+    const auto& source = field[index];
+    const auto& abilities = source.source.activated_abilities;
+    const auto ability = std::find_if(abilities.begin(), abilities.end(), [ability_index](const auto& definition) {
+        return definition.index == ability_index;
+    });
+    if (ability == abilities.end()) {
+        std::cout << "No ability at that index.\n";
+        return true;
+    }
+    std::vector<target> targets;
+    if (!read_targets(source.source, effect_event::activated, targets, ability_index)) return false;
+    activation_payment payment;
+    if (ability->sacrifice == sacrifice_cost::creature || ability->sacrifice == sacrifice_cost::another_creature) {
+        std::cout << "Battlefield index of the creature to sacrifice > ";
+        int sacrifice;
+        if (!read_int(sacrifice)) return false;
+        if (sacrifice < 0 || static_cast<std::size_t>(sacrifice) >= field.size()) {
+            std::cout << "No permanent at that index.\n";
+            return true;
+        }
+        payment.sacrifice_id = field[sacrifice].id;
+    }
+    if (!activate_ability(b, player, source.id, ability_index, targets, payment))
+        std::cout << "Can't activate that ability.\n";
+    return true;
+}
+
+static bool do_library_search(Battle& b, int player) {
+    const auto search = library_search_for(b, player);
+    if (!search) return false;
+    std::cout << "Player " << player << ", choose a card from your library (-1 to skip).\n";
+    for (std::size_t i = 0; i < search->options.size(); ++i)
+        std::cout << i << ": " << search->options[i].name << '\n';
+    int index;
+    if (!read_int(index)) return false;
+    std::optional<int> object;
+    if (index >= 0 && static_cast<std::size_t>(index) < search->options.size())
+        object = search->options[index].object_id;
+    if ((index != -1 && !object) || !choose_library_card(b, player, search->request_id, object))
+        std::cout << "Invalid library choice.\n";
+    return true;
+}
+
 static bool do_priority(Battle& b, int player){
     const Player& p = b.players[player];
     show_board(b, player);
@@ -130,12 +187,14 @@ static bool do_priority(Battle& b, int player){
                   << (entry.kind != stack_entry_kind::spell ? " (ability)" : "") << '\n';
 
     std::cout << "Player " << player << " has priority.\n"
-              << "Commands: play <hand index>, tap <battlefield index>, pass\n> ";
+              << "Commands: play <hand index>, tap <battlefield index>, activate <battlefield index> <ability index>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
     if(cmd == "pass" || cmd == "next"){
         pass_priority(b, player);
+    } else if(cmd == "activate"){
+        return do_activation(b, player);
     } else if(cmd == "tap"){
         int i;
         if(!read_int(i)) return false;
@@ -271,10 +330,14 @@ static bool do_combat_damage(Battle& b) {
     return true;
 }
 
-int main(){
+int main(int argc, char* argv[]){
     Battle b;
     try {
-        const auto deck = load_deck("cards.db", "Red Green Starter");
+        if (argc > 2) {
+            std::cerr << "Usage: card-game [deck name]\n";
+            return 1;
+        }
+        const auto deck = load_deck("cards.db", argc == 2 ? argv[1] : "Red Green Starter");
         start_battle(b, deck, deck, std::random_device{}());
     } catch (const std::exception& e){
         std::cout << "Could not load deck: " <<e.what() << "\n";
@@ -311,6 +374,11 @@ int main(){
         }   
     }
     while (b.step != turn_step::game_over){
+        const int search_player = library_search_player(b);
+        if (search_player >= 0) {
+            if (!do_library_search(b, search_player)) return 1;
+            continue;
+        }
         const int trigger_player = trigger_choice_player(b);
         if (trigger_player >= 0) {
             if (!do_trigger_choice(b, trigger_player)) return 1;

@@ -8,4 +8,9 @@ bool is_valid_target(const Battle& b, target_kind kind, const target& t);
 std::optional<std::vector<stack_target>> capture_targets(
     const Battle& b, const std::vector<target_kind>& kinds, const std::vector<target>& selections);
 bool has_legal_targets(const Battle& b, const std::vector<target_kind>& kinds);
-void resolve_effects(Battle& b, const stack_entry& entry);
+
+namespace engine_detail {
+bool is_chosen_target(target_kind kind);
+target locate_target(const Battle& b, const stack_target& stored);
+void apply_effect(Battle& b, int controller, const effect& e, const target& t);
+}

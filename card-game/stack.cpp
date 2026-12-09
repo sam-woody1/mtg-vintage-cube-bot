@@ -7,11 +7,12 @@
 #include <utility>
 
 int priority_player(const Battle& b) {
-    return b.step == turn_step::game_over ? -1 : b.priority.holder;
+    return b.step == turn_step::game_over || b.priority.resolving ? -1 : b.priority.holder;
 }
 
 int trigger_choice_player(const Battle& b) {
-    if (b.step == turn_step::game_over || b.priority.recipient < 0 || b.priority.pending.empty())
+    if (b.step == turn_step::game_over || b.priority.resolving ||
+        b.priority.recipient < 0 || b.priority.pending.empty())
         return -1;
     return b.priority.pending.front().controller;
 }
@@ -36,24 +37,6 @@ void place_unambiguous_triggers(Battle& b) {
     priority.holder = std::exchange(priority.recipient, -1);
 }
 
-void resolve_top(Battle& b) {
-    auto& stack = b.priority.stack;
-    if (stack.back().kind != stack_entry_kind::spell) {
-        stack_entry entry = std::move(stack.back());
-        stack.pop_back();
-        resolve_effects(b, entry);
-    } else if (stack.back().source.is_permanent()) {
-        const int controller = stack.back().controller;
-        engine_detail::move_card(b, stack.back().id, {zone::battlefield, controller});
-    } else {
-        // A resolving spell stays on the stack until its instructions finish.
-        // Copy the entry because its effects can remove other stack objects.
-        const stack_entry entry = stack.back();
-        resolve_effects(b, entry);
-        engine_detail::move_card(b, entry.id, {zone::graveyard});
-    }
-    engine_detail::grant_priority(b, b.active_player);
-}
 }
 
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
@@ -80,7 +63,7 @@ bool pass_priority(Battle& b, int player) {
     priority.one_pass = false;
     priority.holder = -1;
     if (priority.stack.empty()) engine_detail::next_step(b);
-    else resolve_top(b);
+    else engine_detail::resolve_top(b);
     return true;
 }
 

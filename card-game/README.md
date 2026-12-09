@@ -13,6 +13,8 @@ battle.h -> battle.cpp contains game actions, turn order, and dealing damage.
 stack.h and stack.cpp handle priority, spell resolution, and triggered ability choices.
 state_actions.cpp handles state-based actions. stats.h and stats.cpp evaluate
 ordered power and toughness modifiers.
+`resolution.cpp` runs instructions in order and resumes when a choice is
+submitted. `library_search.cpp` provides the private search choice.
 
 zones.h and zones.cpp handle movement between library, hand, stack, battlefield,
 graveyard, and exile. Each physical card keeps its owner and physical ID.
@@ -93,11 +95,20 @@ controller has to order several triggers. `advance_step` advances untap and
 completed cleanup.
 
 `activate_ability` accepts the source object ID, the ability index, targets,
-and payment choices. An engine-defined ability can charge fixed mana, tap its
+and payment choices. An ability can charge fixed mana, tap its
 source, and require a sacrifice. The caller can select a creature to sacrifice
 and supply an exact mana allocation. The engine validates the full action
 before paying costs. Death triggers from the payment go above the ability on
-the stack. These definitions currently live in C++.
+the stack. Define catalog activation costs in `card_activated_abilities` and
+their ordered instructions in `card_effects` with event `activated` and a
+matching `ability_index`. The loader rejects unmatched costs or instructions.
+
+`search_library` searches the ability or spell controller's library for up to
+one card of the specified `search_type`. The engine pauses that stack entry
+until the searching player chooses a matching card or skips. A pick moves to
+hand, the library is shuffled in either case, and the next instruction runs.
+`library_search_for` returns only the requesting player's current search,
+with names and selectable cards sorted independently of library order.
 
 ## Playing
 
@@ -106,6 +117,8 @@ Both players share the keyboard.
 
 - Opening hand: `k` to keep, `m` to mulligan, then the indexes of the cards to put on the bottom
 - When you have priority, use `play <hand index>`, `tap <battlefield index>`, or `pass`.
+- Use `activate <battlefield index> <ability index>` for abilities shown beside a permanent.
+- During a library search, enter the option number or `-1` to skip.
 - For a battlefield target, enter the player and permanent index. Use a permanent index of -1 to target the player. For a spell target, enter its displayed stack ID.
 - Attacking: how many attackers, then their battlefield indexes (0 = no attack)
 - Blocking: how many blockers, then for each: your blocker's index, the attacker's index
@@ -123,9 +136,11 @@ type and ability changes, and dependency ordering.
 Multiple blockers can defend against one attacker. With trample, a damage
 assignment to the defending player must leave lethal damage assigned to every
 remaining blocker. First and double strike need a second combat damage step
-when applicable. The SQL catalog still needs activated ability definitions.
-Replacement effects, additional costs, and full zone and face handling remain
-open.
+when applicable. Broader search effects, replacement effects, additional
+costs, and full zone and face handling remain open.
 The starter fixtures are the current coverage boundary for the cube audit.
 [Wizards Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf)
+
+Launch `card-game.exe "Search Demonstration"` from the build directory to play
+with Trailmark Crossing, the original catalog fixture for library search.
 

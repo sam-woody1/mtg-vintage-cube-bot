@@ -46,11 +46,6 @@ static bool cast_spell(Battle& b, int player_index, int hand_index, const std::v
     return true; 
 }
 
-// Shuffles the real library in place, using the battle's seeded generator.
-static void shuffle_library(Battle& b, Player& p){
-    std::shuffle(p.library.begin(), p.library.end(), b.rng);
-}
-
 static void draw_cards(Battle& b, int player, int count){
     for (int i = 0; i < count; ++i)
         if (!engine_detail::draw_card(b, player)) return;
@@ -131,6 +126,7 @@ static bool is_choosing_hand(const Battle& b, int player_index){
 
 
 void advance_step(Battle& b){
+    if (b.priority.resolving) return;
     const bool cleanup_complete = b.step == turn_step::cleanup &&
         b.players[b.active_player].hand.size() <= max_hand_size;
     if (b.step == turn_step::untap || (cleanup_complete && priority_player(b) < 0 &&
@@ -175,7 +171,7 @@ void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, u
         state.library.reserve(decks[player]->size());
         for (card& definition : *decks[player])
             state.library.push_back(engine_detail::make_card_instance(b, player, std::move(definition)));
-        shuffle_library(b, state);
+        engine_detail::shuffle_library(b, player);
         draw_cards(b, player, opening_hand_size);
     }
     b.step = turn_step::opening_hand;
@@ -225,7 +221,7 @@ bool mulligan(Battle& b, int player_index){
     if(p.mulligans >= opening_hand_size || p.mulligan_bottomed) return false;
     while (!p.hand.empty())
         engine_detail::move_card(b, p.hand.front().id, {zone::library});
-    shuffle_library(b, p);
+    engine_detail::shuffle_library(b, player_index);
     draw_cards(b, player_index, opening_hand_size);
     p.mulligans += 1;
     return true;
