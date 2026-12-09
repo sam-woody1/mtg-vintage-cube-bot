@@ -1,0 +1,114 @@
+# card-game
+card game RPG  
+
+
+v0.1 pure simple mtg game
+
+State-based actions run before priority is granted.
+
+player.h -> player.cpp contains player object, loosing life, drawing cards 
+
+battle.h -> battle.cpp contains game actions, turn order, and dealing damage.
+
+stack.h and stack.cpp handle priority, spell resolution, and triggered ability choices.
+state_actions.cpp handles state-based actions. stats.h and stats.cpp evaluate
+ordered power and toughness modifiers.
+
+cards.db-> cards.h->cards.cpp contain the card library, creates card object, card types, taking cards from the db and making game objects 
+
+mana.h -> mana.cpp : all of the mana/casting logic
+
+effects.h -> effects.cpp : what each effect action does (damage, draw, gain_life, destroy), targeting rules
+
+combat.h -> combat.cpp : attacking, blocking, combat damage
+
+cards.sql : the source of truth for every card and deck (schema + all cards + all decks).
+Edit this, never cards.db. cards.db is generated from it and is not committed to git.
+
+tests/tests.cpp : automated tests for the engine
+
+## Setup and build
+
+From the card-game folder, configure, build, and run the tests.
+
+    cmake -S . -B build -G Ninja
+    cmake --build build
+    ctest --test-dir build --output-on-failure
+
+The build generates `build/cards.db` from `cards.sql` using the bundled SQLite.
+Run the CLI from the build directory so it can open that database.
+
+## Decks
+
+Decks live in cards.sql in two tables:
+
+- `decks` : one row per deck (id, name)
+- `decks_cards` : one row per card in a deck, with how many copies (`count`)
+
+Add cards to a deck by name, so a typo stops the rebuild with an error
+instead of silently leaving the card out:
+
+    INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Forest'), 10);
+
+`load_deck(database_path, deck_name)` (cards.cpp) returns every copy of every
+card in the deck, e.g. 10 Forests = 10 separate cards.
+
+## Starting a game
+
+1. `start_battle(b, deck0, deck1, seed)` resets the battle, shuffles both
+   libraries and draws 7 cards each. The step is now `opening_hand`.
+   The same seed always gives the same shuffle (handy for tests);
+   use `std::random_device{}()` for real games.
+2. Each player either:
+   - `mulligan(b, player)` : hand goes back, shuffle, draw a new 7, or
+   - keeps. After N mulligans they first call `put_on_bottom(b, player, {indexes})`
+     with N hand indexes, then `keep_hand(b, player)`.
+3. Once both players have kept, turn 1 starts (untap step).
+
+The engine never asks questions itself: main.cpp (or an AI or a test) asks
+"keep this hand?" and calls these functions.
+
+Library order: `library.back()` is the top (`Draw_card` takes from there),
+`library.front()` is the bottom.
+
+## Status
+
+The starter catalog supports spells, lands, mana, and combat. Its effect
+instructions include damage, drawing, life gain, destruction, spell counters,
+and temporary stat adjustments. A triggered ability can have several effect
+rows. Rows for the same card and event can use different `ability_index` values
+to create independent stack entries.
+
+`priority_player` reports who can act. Call `pass_priority` once for each player
+to resolve the top entry or advance a step with an empty stack. Use
+`trigger_choice_player` and `choose_trigger` when a trigger needs targets or its
+controller has to order several triggers. `advance_step` advances untap and
+completed cleanup.
+
+## Playing
+
+Run card-game.exe from the build folder.
+Both players share the keyboard.
+
+- Opening hand: `k` to keep, `m` to mulligan, then the indexes of the cards to put on the bottom
+- When you have priority, use `play <hand index>`, `tap <battlefield index>`, or `pass`.
+- For a battlefield target, enter the player and permanent index. Use a permanent index of -1 to target the player. For a spell target, enter its displayed stack ID.
+- Attacking: how many attackers, then their battlefield indexes (0 = no attack)
+- Blocking: how many blockers, then for each: your blocker's index, the attacker's index
+- End of turn: with more than 7 cards in hand, type the indexes of the cards to discard
+
+## Rules audit
+
+The priority, trigger, resolution, and state-action tests cover parts of rules
+117, 603, 608, and 704. The stat evaluator covers independent base settings,
+additive modifiers, and power/toughness swaps, in that order. Rule 613 also
+requires characteristic-defining abilities, earlier layers such as control,
+type and ability changes, and dependency ordering.
+
+Combat still limits an attacker to one blocker. Rule 510 requires a damage
+assignment choice for multiple blockers. First and double strike need a second
+combat damage step when applicable. The catalog also lacks general activated
+abilities, cost choices, replacement effects, and full zone and face handling.
+The starter fixtures are the current coverage boundary for the cube audit.
+[Wizards Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf)
+

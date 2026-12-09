@@ -1,0 +1,55 @@
+#pragma once
+
+#include "cards.h"
+
+struct Battle;
+
+// A selection from the current board. Long-lived stack entries use object IDs.
+struct target {
+    int player_index = -1;
+    int permanent_index = -1;  // -1 selects the player
+    int stack_id = 0;          // selects a stack item when positive
+};
+
+struct stack_target {
+    int player_index = -1;    // set for player targets
+    int permanent_id = 0;     // set for permanent targets
+    int stack_id = 0;
+};
+
+enum class stack_entry_kind { spell, trigger };
+
+struct stack_entry {
+    stack_entry_kind kind;
+    int controller;
+    card source;
+    effect_event event;
+    std::vector<stack_target> targets;
+    int ability_index = 1;
+    int id = 0;
+};
+
+struct priority_state {
+    int holder = -1;
+    bool one_pass = false;
+    int recipient = -1;       // receives priority once triggered abilities are placed
+    int next_id = 1;
+    std::vector<stack_entry> stack;
+    std::vector<stack_entry> pending;
+};
+
+int priority_player(const Battle& b);
+bool pass_priority(Battle& b, int player);
+
+int trigger_choice_player(const Battle& b);
+bool choose_trigger(Battle& b, int player, std::size_t pending_index,
+                    const std::vector<target>& targets = {});
+
+namespace engine_detail {
+void push_stack(Battle& b, stack_entry entry);
+void counter_spell(Battle& b, int id);
+void collect_trigger(Battle& b, int controller, const card& source, effect_event event);
+void grant_priority(Battle& b, int player);
+void next_step(Battle& b);
+void enter_battlefield(Battle& b, int controller, card source);
+}

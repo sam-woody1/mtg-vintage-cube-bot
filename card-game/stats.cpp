@@ -1,0 +1,49 @@
+#include "stats.h"
+#include "battle.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <utility>
+
+combat_stats current_stats(const permanent& object) {
+    std::int64_t power = object.source.power.value_or(0);
+    std::int64_t toughness = object.source.toughness.value_or(0);
+
+    // The modifier list is in application order. Each operation class uses that
+    // order independently so setting a base value cannot erase an adjustment.
+    for (const auto& modifier : object.stat_modifiers) {
+        if (modifier.operation == stat_operation::set) {
+            power = modifier.value.power;
+            toughness = modifier.value.toughness;
+        }
+    }
+    for (const auto& modifier : object.stat_modifiers) {
+        if (modifier.operation == stat_operation::adjust) {
+            power += modifier.value.power;
+            toughness += modifier.value.toughness;
+        }
+    }
+    for (const auto& modifier : object.stat_modifiers)
+        if (modifier.operation == stat_operation::swap) std::swap(power, toughness);
+
+    const auto to_int = [](std::int64_t value) {
+        return static_cast<int>(std::clamp<std::int64_t>(value, std::numeric_limits<int>::min(),
+                                                      std::numeric_limits<int>::max()));
+    };
+    return {to_int(power), to_int(toughness)};
+}
+
+void expire_stat_modifiers(permanent& object) {
+    auto& modifiers = object.stat_modifiers;
+    const auto expires = [](const stat_modifier& modifier) { return modifier.expires_at_cleanup; };
+    modifiers.erase(std::remove_if(modifiers.begin(), modifiers.end(), expires), modifiers.end());
+}
+
+int current_power(const Battle&, const permanent& object) {
+    return current_stats(object).power;
+}
+
+int current_toughness(const Battle&, const permanent& object) {
+    return current_stats(object).toughness;
+}
