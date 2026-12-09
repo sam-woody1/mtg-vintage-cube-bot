@@ -634,6 +634,9 @@ int main() {
         run_zone_tests(deck, all);
         run_ability_tests(deck, all);
         run_library_search_tests(deck);
+        run_battlefield_search_tests(all);
+        run_graveyard_effect_tests(deck, all);
+        run_graveyard_cast_tests(deck, all);
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";
         ++failed;

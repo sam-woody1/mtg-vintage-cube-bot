@@ -45,7 +45,8 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
     const auto& pending = b.priority.pending;
     if (pending_index >= pending.size() || pending[pending_index].controller != player) return false;
     const auto& entry = pending[pending_index];
-    auto captured = capture_targets(b, targets_needed(entry.source, entry.event, entry.ability_index), targets);
+    auto captured = capture_targets(b, targets_needed(entry.source, entry.event, entry.ability_index),
+                                    targets, entry.controller);
     if (!captured) return false;
     place_trigger(b, pending_index, std::move(*captured));
     place_unambiguous_triggers(b);
@@ -101,7 +102,8 @@ void engine_detail::grant_priority(Battle& b, int player) {
     priority.recipient = player;
     auto& pending = priority.pending;
     pending.erase(std::remove_if(pending.begin(), pending.end(), [&](const stack_entry& entry) {
-        return !has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index));
+        return !has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index),
+                                  entry.controller);
     }), pending.end());
     std::stable_partition(pending.begin(), pending.end(), [&](const stack_entry& entry) {
         return entry.controller == b.active_player;

@@ -107,3 +107,6 @@ void run_combat_damage_tests(const std::vector<card>& deck, const std::vector<ca
 void run_zone_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_ability_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_library_search_tests(const std::vector<card>& starter);
+void run_battlefield_search_tests(const std::vector<card>& all);
+void run_graveyard_effect_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_graveyard_cast_tests(const std::vector<card>& deck, const std::vector<card>& all);

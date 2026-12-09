@@ -43,6 +43,9 @@ void lose_game(Battle& b, int loser);
 bool check_state_based_actions(Battle& b);
 bool play_card(Battle& b, int player_index, int hand_index,
                const std::vector<target>& targets = {});
+bool cast_from_graveyard(Battle& b, int player_index, int object_id,
+                         const std::vector<target>& targets = {},
+                         const std::optional<mana_pool>& allocation = std::nullopt);
 void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, unsigned seed,
                   int starting_player = 0);
 bool keep_hand(Battle& b, int player_index);

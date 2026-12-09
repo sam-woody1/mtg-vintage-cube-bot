@@ -7,7 +7,7 @@ struct Battle;
 struct library_search_request {
     int id;
     int player;
-    card_type required_type;
+    library_search_spec spec;
 };
 
 struct library_search_option {

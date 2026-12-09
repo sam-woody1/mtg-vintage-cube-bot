@@ -19,6 +19,7 @@ struct zone_destination {
     zone area;
     int controller = -1;   // battlefield only, defaults to the owner
     bool library_bottom = false;
+    bool enters_tapped = false;
 };
 
 namespace engine_detail {
@@ -27,7 +28,8 @@ std::optional<zone_location> locate_card(const Battle& b, int object_id);
 // Movement returns the new object ID. Hand, graveyard and library destinations
 // always use the card's owner. The input handle expires on a successful move.
 std::optional<int> move_card(Battle& b, int object_id, zone_destination destination);
-bool cast_from_hand(Battle& b, int player, std::size_t index, std::vector<stack_target> targets);
+bool move_spell_to_stack(Battle& b, zone_location from, std::vector<stack_target> targets,
+                         bool exile_on_leave_stack = false);
 bool draw_card(Battle& b, int player);
 void shuffle_library(Battle& b, int player);
 bool change_control(Battle& b, int permanent_id, int controller);

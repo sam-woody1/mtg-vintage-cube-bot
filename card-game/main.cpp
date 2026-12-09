@@ -3,7 +3,9 @@
 #include "battle.h"
 #include "combat.h"
 #include "effects.h"
+#include "zones.h"
 
+#include <algorithm>
 #include <exception>
 #include <iostream>
 #include <random>
@@ -83,6 +85,17 @@ static void show_board(const Battle& b, int acting){
         std::cout << "Player " << i << " (life " << b.players[i].life << ", "
                   << b.players[i].library.size() << " cards in library):\n";
         show_battlefield(b, b.players[i]);
+        if (!b.players[i].graveyard.empty()) {
+            std::cout << "  Graveyard:\n";
+            for (const auto& object : b.players[i].graveyard) {
+                std::cout << "    ID " << object.id << ": " << object.source.card_name;
+                if (object.source.cast_from_graveyard) {
+                    std::cout << " (graveyard casting)";
+                    if (!object.source.rules_text.empty()) std::cout << " " << object.source.rules_text;
+                }
+                std::cout << '\n';
+            }
+        }
     }
     std::cout << "Player " << acting << "'s hand:\n";
     show_hand(b.players[acting]);
@@ -97,6 +110,13 @@ static bool read_targets(const card& c, effect_event event, std::vector<target>&
             int id;
             if (!read_int(id)) return false;
             targets.push_back({-1, -1, id});
+            continue;
+        }
+        if (is_graveyard_card_target(kind)) {
+            std::cout << "Target graveyard card ID: ";
+            int id;
+            if (!read_int(id)) return false;
+            targets.push_back({-1, -1, 0, id});
             continue;
         }
         std::cout << "Target: player (0 or 1), then permanent index (-1 = the player): ";
@@ -179,6 +199,26 @@ static bool do_library_search(Battle& b, int player) {
     return true;
 }
 
+static bool do_graveyard_cast(Battle& b, int player) {
+    int id;
+    if (!read_int(id)) return false;
+    const auto location = engine_detail::locate_card(b, id);
+    if (!location || location->area != zone::graveyard || location->player != player) {
+        std::cout << "No card with that ID in your graveyard.\n";
+        return true;
+    }
+    const auto& definition = b.players[player].graveyard[location->index].source;
+    if (!definition.cast_from_graveyard) {
+        std::cout << "That card has no graveyard casting permission.\n";
+        return true;
+    }
+    std::vector<target> targets;
+    if (!read_targets(definition, effect_event::cast, targets)) return false;
+    if (!cast_from_graveyard(b, player, id, targets))
+        std::cout << "Can't cast that card from the graveyard.\n";
+    return true;
+}
+
 static bool do_priority(Battle& b, int player){
     const Player& p = b.players[player];
     show_board(b, player);
@@ -187,7 +227,8 @@ static bool do_priority(Battle& b, int player){
                   << (entry.kind != stack_entry_kind::spell ? " (ability)" : "") << '\n';
 
     std::cout << "Player " << player << " has priority.\n"
-              << "Commands: play <hand index>, tap <battlefield index>, activate <battlefield index> <ability index>, pass\n> ";
+              << "Commands: play <hand index>, tap <battlefield index>, "
+                 "activate <battlefield index> <ability index>, cast-graveyard <card ID>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
@@ -195,6 +236,8 @@ static bool do_priority(Battle& b, int player){
         pass_priority(b, player);
     } else if(cmd == "activate"){
         return do_activation(b, player);
+    } else if (cmd == "cast-graveyard") {
+        return do_graveyard_cast(b, player);
     } else if(cmd == "tap"){
         int i;
         if(!read_int(i)) return false;

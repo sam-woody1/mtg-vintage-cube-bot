@@ -35,7 +35,8 @@ void engine_detail::resolve_top(Battle& b) {
     resolution_progress progress;
     progress.legal_targets.reserve(kinds.size());
     for (std::size_t i = 0; i < kinds.size(); ++i)
-        progress.legal_targets.push_back(is_valid_target(b, kinds[i], locate_target(b, entry.targets[i])));
+        progress.legal_targets.push_back(is_valid_target(b, kinds[i], locate_target(b, entry.targets[i]),
+                                                        entry.controller));
     if (!kinds.empty() && std::none_of(progress.legal_targets.begin(), progress.legal_targets.end(),
                                       [](bool legal) { return legal; })) {
         finish_resolution(b, entry);
@@ -59,9 +60,10 @@ void engine_detail::resume_resolution(Battle& b) {
             if (progress.legal_targets[next]) chosen = locate_target(b, entry.targets[next]);
         }
         if (instruction.action == effect_action::search_library &&
-            instruction.target == target_kind::you && instruction.search_type) {
+            instruction.target == target_kind::you && instruction.search &&
+            instruction.search->valid_destination()) {
             progress.search = library_search_request{
-                b.priority.next_search_id++, entry.controller, *instruction.search_type};
+                b.priority.next_search_id++, entry.controller, *instruction.search};
             return;
         }
         apply_effect(b, entry.controller, instruction, chosen);

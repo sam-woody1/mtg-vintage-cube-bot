@@ -30,17 +30,32 @@ static bool play_land(Battle& b, int player_index, int hand_index){
     return true;
 }
 
-static bool cast_spell(Battle& b, int player_index, int hand_index, const std::vector<target>& targets){
+static bool cast_spell(Battle& b, zone_location from, const card_instance& object,
+                       const std::vector<target>& targets, const std::optional<mana_pool>& allocation = std::nullopt){
+    const int player_index = from.player;
     Player& p = b.players[player_index];
-    const card& in_hand = p.hand[hand_index].source;
+    const card& definition = object.source;
+    const auto* permission = from.area == zone::graveyard && definition.cast_from_graveyard
+        ? &*definition.cast_from_graveyard : nullptr;
+    if (from.area == zone::graveyard && (!permission || object.identity.owner != player_index))
+        return false;
 
     // check everything before changing anything
-    if(!can_cast_now(b, player_index, in_hand)) return false;
-    auto captured = capture_targets(b, targets_needed(in_hand), targets);
+    if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
+    auto captured = capture_targets(b, targets_needed(definition), targets, player_index);
     if(!captured) return false;
+    // The source will be on the stack by the time its targets are chosen.
+    if (from.area == zone::graveyard &&
+        std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
+            return target.graveyard_id == object.id;
+        })) return false;
+    const mana_cost& cost = permission ? permission->cost : definition.cost;
     mana_pool remaining = p.mana;
-    if(!pay(remaining, in_hand.cost)) return false;
-    if (!engine_detail::cast_from_hand(b, player_index, hand_index, std::move(*captured))) return false;
+    const bool paid = allocation ? pay(remaining, cost, *allocation) : pay(remaining, cost);
+    if (!paid) return false;
+    if (!engine_detail::move_spell_to_stack(b, from, std::move(*captured),
+                                            permission && permission->exile_on_leave_stack))
+        return false;
     p.mana = remaining;
     engine_detail::grant_priority(b, player_index);
     return true; 
@@ -59,7 +74,15 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
 
     if(p.hand[hand_index].source.has_type(card_type::land))
         return targets.empty() && play_land(b, player_index, hand_index);
-    return cast_spell(b, player_index, hand_index, targets);
+    return cast_spell(b, {zone::hand, player_index, static_cast<std::size_t>(hand_index)}, p.hand[hand_index], targets);
+}
+
+bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::vector<target>& targets,
+                         const std::optional<mana_pool>& allocation){
+    if (player_index < 0 || player_index > 1 || priority_player(b) != player_index) return false;
+    const auto location = engine_detail::locate_card(b, object_id);
+    if (!location || location->area != zone::graveyard || location->player != player_index) return false;
+    return cast_spell(b, *location, b.players[player_index].graveyard[location->index], targets, allocation);
 }
 
 static void untap_step(Battle& b){
@@ -204,7 +227,7 @@ permanent* find_permanent(Battle& b, int id){
 }
 
 void mark_damage(Battle& b, const target& t, int amount, bool deathtouch) {
-    if (amount <= 0 || t.player_index < 0 || t.player_index > 1 || t.stack_id != 0) return;
+    if (amount <= 0 || t.player_index < 0 || t.player_index > 1 || t.stack_id != 0 || t.graveyard_id != 0) return;
     Player& p = b.players[t.player_index];
     if (t.permanent_index == -1) {
         lose_life(p, amount);   // deathtouch only matters for creatures

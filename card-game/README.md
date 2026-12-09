@@ -18,7 +18,8 @@ submitted. `library_search.cpp` provides the private search choice.
 
 zones.h and zones.cpp handle movement between library, hand, stack, battlefield,
 graveyard, and exile. Each physical card keeps its owner and physical ID.
-Moving between zones assigns a fresh object ID. Changing control on the
+Moving between zones assigns a fresh object ID. Battlefield entry can set the
+tapped state before collecting entry triggers. Changing control on the
 battlefield preserves the object ID and removes the permanent from combat.
 Entry and death triggers are collected through this module. The terminal
 game state retains cards still on the stack.
@@ -104,11 +105,30 @@ their ordered instructions in `card_effects` with event `activated` and a
 matching `ability_index`. The loader rejects unmatched costs or instructions.
 
 `search_library` searches the ability or spell controller's library for up to
-one card of the specified `search_type`. The engine pauses that stack entry
-until the searching player chooses a matching card or skips. A pick moves to
-hand, the library is shuffled in either case, and the next instruction runs.
+one card of the specified `search_type`. Optional `search_supertype` and
+`search_subtype` further restrict the choices using `card_supertypes` and
+`card_subtypes`. The engine pauses that stack entry until the searching player
+chooses a matching card or skips. A pick moves to hand by default. Set
+`search_destination` to `battlefield` to move a permanent directly there and
+`search_enters_tapped` to `1` to set its entry state. `enters_tapped` triggers
+are collected only for an object that is tapped when it enters. The library is
+shuffled after a pick or skip, and the next instruction runs.
 `library_search_for` returns only the requesting player's current search,
 with names and selectable cards sorted independently of library order.
+
+Graveyard effects can target cards in either graveyard or restrict the target
+to the acting player's graveyard. The catalog can additionally restrict the
+target to a creature or permanent card. A target's ID expires when the card
+moves zones, so a response can invalidate a return even if the same physical
+card later comes back. A battlefield return sets the controller and optional
+tapped state before entry triggers are collected. Other supported destinations
+include the owner's hand, either end of the owner's library, and exile.
+
+`card_graveyard_casting` defines an alternate mana cost for casting a card
+from its owner's graveyard and can send it to exile whenever it leaves the
+stack. The cast still requires priority, legal targets, and ordinary timing.
+Milling moves up to the specified number of cards from the library top to
+the graveyard, including when the library runs out.
 
 ## Playing
 
@@ -118,6 +138,8 @@ Both players share the keyboard.
 - Opening hand: `k` to keep, `m` to mulligan, then the indexes of the cards to put on the bottom
 - When you have priority, use `play <hand index>`, `tap <battlefield index>`, or `pass`.
 - Use `activate <battlefield index> <ability index>` for abilities shown beside a permanent.
+- The displayed graveyard IDs are used for graveyard targets and
+  `cast-graveyard <card ID>` on cards with a graveyard casting permission.
 - During a library search, enter the option number or `-1` to skip.
 - For a battlefield target, enter the player and permanent index. Use a permanent index of -1 to target the player. For a spell target, enter its displayed stack ID.
 - Attacking: how many attackers, then their battlefield indexes (0 = no attack)
@@ -142,5 +164,11 @@ The starter fixtures are the current coverage boundary for the cube audit.
 [Wizards Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf)
 
 Launch `card-game.exe "Search Demonstration"` from the build directory to play
-with Trailmark Crossing, the original catalog fixture for library search.
+with Trailmark Crossing, Mossline Survey, and Bellgrove Underpass. Mossline
+Survey searches for a basic Forest and puts it onto the battlefield tapped.
+Bellgrove Underpass shows the difference between ordinary and tapped entry.
+
+Launch `card-game.exe "Graveyard Demonstration"` for Cairnkeeper's Call,
+Ashvault Seal, Emberline Echo, and Ruin Ledger. They exercise returning a
+creature, exiling a graveyard card, recasting at a different cost, and milling.
 

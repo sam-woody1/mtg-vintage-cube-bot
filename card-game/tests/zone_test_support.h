@@ -5,6 +5,12 @@
 #include <map>
 #include <set>
 
+inline std::vector<int> library_order(const Player& player) {
+    std::vector<int> order;
+    for (const auto& object : player.library) order.push_back(object.id);
+    return order;
+}
+
 inline std::map<int, int> cards_by_owner(const Battle& b) {
     std::map<int, int> physical_cards;
     std::set<int> object_ids;

@@ -10,12 +10,14 @@ struct target {
     int player_index = -1;
     int permanent_index = -1;  // -1 selects the player
     int stack_id = 0;          // selects a stack item when positive
+    int graveyard_id = 0;      // selects a graveyard object when positive
 };
 
 struct stack_target {
     int player_index = -1;    // set for player targets
     int permanent_id = 0;     // set for permanent targets
     int stack_id = 0;
+    int graveyard_id = 0;
 };
 
 enum class stack_entry_kind { spell, trigger, activated_ability };
@@ -29,6 +31,7 @@ struct stack_entry {
     int ability_index = 1;
     int id = 0;
     std::optional<card_identity> physical_card = std::nullopt;
+    bool exile_on_leave_stack = false;
 };
 
 struct resolution_progress {

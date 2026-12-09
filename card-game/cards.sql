@@ -7,6 +7,9 @@ DROP TABLE IF EXISTS decks;
 DROP TABLE IF EXISTS card_keywords;
 DROP TABLE IF EXISTS card_effects;
 DROP TABLE IF EXISTS card_activated_abilities;
+DROP TABLE IF EXISTS card_graveyard_casting;
+DROP TABLE IF EXISTS card_subtypes;
+DROP TABLE IF EXISTS card_supertypes;
 DROP TABLE IF EXISTS card_types;
 DROP TABLE IF EXISTS cards;
 
@@ -37,6 +40,18 @@ CREATE TABLE card_types (
     PRIMARY KEY (card_id, type)
 );
 
+CREATE TABLE card_supertypes (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    supertype TEXT NOT NULL,
+    PRIMARY KEY (card_id, supertype)
+);
+
+CREATE TABLE card_subtypes (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    subtype TEXT NOT NULL,
+    PRIMARY KEY (card_id, subtype)
+);
+
 -- Activation costs. The ability's instructions are in card_effects with event = 'activated'.
 CREATE TABLE card_activated_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
@@ -48,15 +63,27 @@ CREATE TABLE card_activated_abilities (
     PRIMARY KEY (card_id, ability_index)
 );
 
+-- A card can be cast from its owner's graveyard using this cost.
+CREATE TABLE card_graveyard_casting (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    mana_cost TEXT NOT NULL DEFAULT '',
+    exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1))
+);
+
 -- Each ability is identified by (card_id, event, ability_index).
 -- Its effect rows are executed in position order.
---   event : cast, enters, dies, upkeep, attacks, activated
+--   event : cast, enters, enters_tapped, dies, upkeep, attacks, activated
 --   action: damage, draw, gain_life, destroy, adjust_stats, counter, search_library
 --   amount: how much (damage, cards, life); must be > 0 for those three
 --           adjust_stats applies a signed amount to both stats until cleanup
 --   target: chosen by the player -> any (player or creature), creature, player, spell
 --           worked out by the game -> you, opponent, each_creature, each_opponent
 --   search_type: required card type for search_library (choose zero or one, then shuffle)
+--   search_supertype and search_subtype: additional filters when supplied
+--   search_destination: hand by default, or battlefield
+--   search_enters_tapped: 1 to enter tapped, 0 or NULL to enter untapped
+--   graveyard actions use explicit graveyard targets. Battlefield returns use
+--   amount 0 (untapped) or 1 (tapped). Mill uses a player recipient and a count.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -66,6 +93,10 @@ CREATE TABLE card_effects (
     target   TEXT    NOT NULL DEFAULT 'none',
     ability_index INTEGER NOT NULL DEFAULT 1 CHECK (ability_index > 0),
     search_type TEXT,
+    search_supertype TEXT,
+    search_subtype TEXT,
+    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield')),
+    search_enters_tapped INTEGER CHECK (search_enters_tapped IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -108,11 +139,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target)
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (3, 'Forest', '', '', NULL, NULL, '{G}');
 INSERT INTO card_types VALUES (3, 'Land');
+INSERT INTO card_supertypes VALUES (3, 'Basic');
+INSERT INTO card_subtypes VALUES (3, 'Forest');
 
 -- Mountain: Land, taps for {R}
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (4, 'Mountain', '', '', NULL, NULL, '{R}');
 INSERT INTO card_types VALUES (4, 'Land');
+INSERT INTO card_supertypes VALUES (4, 'Basic');
+INSERT INTO card_subtypes VALUES (4, 'Mountain');
 
 -- Healing Salve: {W} Instant, gain 3 life
 INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (5, 'Healing Salve', '{W}', 'You gain 3 life.');
@@ -216,6 +251,49 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, target, ability_index, search_type)
     VALUES (17, 2, 'activated', 'search_library', 'you', 1, 'Creature');
 
+-- Original fixture for a filtered search followed by tapped battlefield entry.
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (18, 'Mossline Survey', '{1}{G}',
+            'Search your library for up to one basic Forest card and put it onto the battlefield tapped. Shuffle your library. Gain 2 life.');
+INSERT INTO card_types VALUES (18, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, target, search_type,
+                          search_supertype, search_subtype, search_destination, search_enters_tapped)
+    VALUES (18, 1, 'cast', 'search_library', 'you', 'Land', 'Basic', 'Forest', 'battlefield', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (18, 2, 'cast', 'gain_life', 2, 'you');
+
+-- Original basic Forest that observes whether it entered tapped.
+INSERT INTO cards (id, name, rules_text, produces)
+    VALUES (19, 'Bellgrove Underpass', 'When this land enters tapped, gain 3 life.', '{G}');
+INSERT INTO card_types VALUES (19, 'Land');
+INSERT INTO card_supertypes VALUES (19, 'Basic');
+INSERT INTO card_subtypes VALUES (19, 'Forest');
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (19, 1, 'enters_tapped', 'gain_life', 3, 'you');
+
+-- Original graveyard fixtures for distinct engine actions.
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (20, 'Cairnkeeper''s Call', '{1}{B}',
+            'Return a target creature card from a graveyard to the battlefield under your control.');
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (21, 'Ashvault Seal', '{R}', 'Exile a target card from a graveyard.');
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (22, 'Emberline Echo', '{2}{R}',
+            'Deal 2 damage to any target. You may cast this from your graveyard for {1}{R}. If you do, exile it when it leaves the stack.');
+INSERT INTO cards (id, name, produces) VALUES (23, 'Sablemere Hollow', '{B}');
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (24, 'Ruin Ledger', '{1}', '{1}, {T}: Put the top two cards of your library into your graveyard.');
+INSERT INTO card_types VALUES (20, 'Sorcery'), (21, 'Instant'), (22, 'Instant'), (23, 'Land'), (24, 'Artifact');
+INSERT INTO card_supertypes VALUES (23, 'Basic');
+INSERT INTO card_subtypes VALUES (23, 'Swamp');
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (22, '{1}{R}', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (24, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (20, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'graveyard_creature'),
+           (21, 1, 'cast', 'exile_graveyard_card', 0, 'graveyard_card'),
+           (22, 1, 'cast', 'damage', 2, 'any'),
+           (24, 1, 'activated', 'mill', 2, 'you');
+
 -- ---------------------------------------------------------------------------
 -- Decks
 -- (SELECT id ...) looks the card up by name. A misspelled name gives NULL,
@@ -229,9 +307,22 @@ INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Grizzly B
 INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Lightning Bolt'),  8);
 
 INSERT INTO decks VALUES (2, 'Search Demonstration');
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Mountain'),       10);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Mountain'),        8);
 INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Forest'),          6);
 INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Grizzly Bear'),   12);
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Lightning Bolt'),  8);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Lightning Bolt'),  6);
 INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Trailmark Crossing'), 4);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Mossline Survey'), 2);
+INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Bellgrove Underpass'), 2);
+
+INSERT INTO decks VALUES (3, 'Graveyard Demonstration');
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Mountain'), 9);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Sablemere Hollow'), 9);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Forest'), 4);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Grizzly Bear'), 5);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Ashen Hound'), 3);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Cairnkeeper''s Call'), 3);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Emberline Echo'), 3);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Ashvault Seal'), 2);
+INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Ruin Ledger'), 2);
 COMMIT;

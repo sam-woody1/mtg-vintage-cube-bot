@@ -10,6 +10,17 @@ const library_search_request* pending_search(const Battle& b) {
         return nullptr;
     return &*b.priority.resolving->search;
 }
+
+bool matches(const card& source, const library_search_spec& spec) {
+    return source.has_type(spec.type) &&
+        (!spec.supertype || source.has_supertype(*spec.supertype)) &&
+        (spec.subtype.empty() || source.has_subtype(spec.subtype));
+}
+
+zone_destination search_move(const library_search_spec& spec, int player) {
+    if (spec.destination == search_destination::hand) return {zone::hand};
+    return {zone::battlefield, player, false, spec.enters_tapped};
+}
 }
 
 int library_search_player(const Battle& b) {
@@ -24,7 +35,7 @@ std::optional<library_search_view> library_search_for(const Battle& b, int viewe
     library_search_view view{request->id, {}, {}};
     for (const auto& object : b.players[viewer].library) {
         view.inspected_names.push_back(object.source.card_name);
-        if (object.source.has_type(request->required_type))
+        if (matches(object.source, request->spec))
             view.options.push_back({object.id, object.source.card_name});
     }
     std::sort(view.inspected_names.begin(), view.inspected_names.end());
@@ -42,8 +53,8 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
         const auto location = engine_detail::locate_card(b, *object_id);
         if (!location || location->area != zone::library || location->player != player) return false;
         const auto& object = b.players[player].library[location->index];
-        if (!object.source.has_type(request->required_type)) return false;
-        if (!engine_detail::move_card(b, *object_id, {zone::hand})) return false;
+        if (!matches(object.source, request->spec)) return false;
+        if (!engine_detail::move_card(b, *object_id, search_move(request->spec, player))) return false;
     }
     engine_detail::shuffle_library(b, player);
     b.priority.resolving->search.reset();

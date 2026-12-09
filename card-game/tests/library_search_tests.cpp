@@ -21,12 +21,6 @@ unsigned demo_seed(const std::vector<card>& deck) {
     throw std::runtime_error("No suitable search demonstration opening hand");
 }
 
-std::vector<int> library_order(const Player& player) {
-    std::vector<int> order;
-    for (const auto& object : player.library) order.push_back(object.id);
-    return order;
-}
-
 std::vector<int> run_search_demo(const std::vector<card>& deck, unsigned seed, bool pick_card = true) {
     Battle b = started_battle(deck, seed);
     const auto initial = cards_by_owner(b);
@@ -120,7 +114,7 @@ void test_empty_and_repeated_search(const std::vector<card>& starter) {
     card spell;
     spell.types = {card_type::instant};
     const effect search{effect_event::cast, effect_action::search_library, 0,
-                        target_kind::you, 1, card_type::creature};
+                        target_kind::you, 1, library_search_spec{card_type::creature}};
     spell.effects = {search, search, {effect_event::cast, effect_action::gain_life, 1, target_kind::you}};
     CHECK(pass_priority(b, 0));
     CHECK(play_card(b, 1, put_in_hand(b, 1, spell)));
@@ -149,7 +143,7 @@ void run_library_search_tests(const std::vector<card>& starter) {
     CHECK(fixture.activated_abilities.front().tap_source);
     CHECK(fixture.activated_abilities.front().sacrifice == sacrifice_cost::source);
     CHECK(fixture.activated_abilities.front().mana.generic_cost == 1);
-    CHECK(fixture.effects[1].search_type == card_type::creature);
+    CHECK(fixture.effects[1].search && fixture.effects[1].search->type == card_type::creature);
     const auto seed = demo_seed(demo);
     const auto first = run_search_demo(demo, seed);
     CHECK(!first.empty());
