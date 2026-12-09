@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cards.h"
+#include "card_instance.h"
 
 struct Battle;
 
@@ -17,7 +17,7 @@ struct stack_target {
     int stack_id = 0;
 };
 
-enum class stack_entry_kind { spell, trigger };
+enum class stack_entry_kind { spell, trigger, activated_ability };
 
 struct stack_entry {
     stack_entry_kind kind;
@@ -27,13 +27,13 @@ struct stack_entry {
     std::vector<stack_target> targets;
     int ability_index = 1;
     int id = 0;
+    std::optional<card_identity> physical_card = std::nullopt;
 };
 
 struct priority_state {
     int holder = -1;
     bool one_pass = false;
     int recipient = -1;       // receives priority once triggered abilities are placed
-    int next_id = 1;
     std::vector<stack_entry> stack;
     std::vector<stack_entry> pending;
 };
@@ -51,5 +51,4 @@ void counter_spell(Battle& b, int id);
 void collect_trigger(Battle& b, int controller, const card& source, effect_event event);
 void grant_priority(Battle& b, int player);
 void next_step(Battle& b);
-void enter_battlefield(Battle& b, int controller, card source);
 }

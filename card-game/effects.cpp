@@ -1,4 +1,5 @@
 #include "effects.h"
+#include "zones.h"
 #include <algorithm>
 #include <vector>
 
@@ -92,6 +93,15 @@ static target locate_target(const Battle& b, const stack_target& stored) {
     return {};
 }
 
+static std::vector<int> permanent_ids(const Battle& b, const std::vector<target>& targets) {
+    std::vector<int> ids;
+    ids.reserve(targets.size());
+    for (const auto& selection : targets)
+        if (selection.permanent_index >= 0)
+            ids.push_back(b.players[selection.player_index].battlefield[selection.permanent_index].id);
+    return ids;
+}
+
 // Everything an effect with this target kind affects.
 static std::vector<target> affected(const Battle& b, int controller,
                                     target_kind kind, const target& chosen) {
@@ -141,15 +151,13 @@ static void resolve_effect(Battle& b, int controller, const effect& e, const tar
         case effect_action::draw:
             for(const target& each : targets){
                 if (each.permanent_index != -1) continue;
-                Player& p = b.players[each.player_index];
                 for(int i = 0; i < e.amount; i++)
-                    if(!Draw_card(p)) p.drew_from_empty = true;
+                    if (!engine_detail::draw_card(b, each.player_index)) break;
             }
             break;
         case effect_action::destroy:
-            for(const target& each : targets)
-                if (each.permanent_index != -1)
-                    b.players[each.player_index].battlefield[each.permanent_index].destroyed = true;
+            for (int id : permanent_ids(b, targets))
+                engine_detail::move_card(b, id, {zone::graveyard});
             break;
         case effect_action::adjust_stats:
             for (const target& each : targets) {
@@ -161,27 +169,46 @@ static void resolve_effect(Battle& b, int controller, const effect& e, const tar
         case effect_action::counter:
             for (const target& each : targets) engine_detail::counter_spell(b, each.stack_id);
             break;
+        case effect_action::exile:
+            for (int id : permanent_ids(b, targets))
+                engine_detail::move_card(b, id, {zone::exile});
+            break;
+        case effect_action::exile_return: {
+            std::vector<int> exiled;
+            for (int id : permanent_ids(b, targets))
+                if (const auto moved = engine_detail::move_card(b, id, {zone::exile})) exiled.push_back(*moved);
+            for (int id : exiled) engine_detail::move_card(b, id, {zone::battlefield});
+            break;
+        }
+        case effect_action::change_control:
+            for (int id : permanent_ids(b, targets))
+                engine_detail::change_control(b, id, controller);
+            break;
     }
 }
 
 void resolve_effects(Battle& b, const stack_entry& entry) {
     const auto kinds = targets_needed(entry.source, entry.event, entry.ability_index);
     if (kinds.size() != entry.targets.size()) return;
-    std::vector<target> targets;
-    targets.reserve(kinds.size());
+    std::vector<bool> legal;
+    legal.reserve(kinds.size());
     bool can_resolve = kinds.empty();
     for (std::size_t i = 0; i < kinds.size(); ++i) {
         const target selection = locate_target(b, entry.targets[i]);
         const bool valid = is_valid_target(b, kinds[i], selection);
         can_resolve = can_resolve || valid;
-        targets.push_back(valid ? selection : target{});
+        legal.push_back(valid);
     }
     if (!can_resolve) return;
 
     std::size_t next = 0;
     for (const effect& e : entry.source.effects) {
         if (e.event != entry.event || e.ability_index != entry.ability_index) continue;
-        const target chosen = is_chosen(e.target) ? targets[next++] : target{};
+        target chosen{};
+        if (is_chosen(e.target)) {
+            if (legal[next]) chosen = locate_target(b, entry.targets[next]);
+            ++next;
+        }
         resolve_effect(b, entry.controller, e, chosen);
     }
 }

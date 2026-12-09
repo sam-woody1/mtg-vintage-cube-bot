@@ -24,8 +24,8 @@ struct mana_cost {
 
 };
 
-enum class effect_event {cast, enters, dies, upkeep, attacks};
-enum class effect_action {damage, draw, gain_life, destroy, adjust_stats, counter};
+enum class effect_event {cast, enters, dies, upkeep, attacks, activated};
+enum class effect_action {damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control};
 enum class target_kind {none, any, creature, player, you, opponent, each_creature, each_opponent, spell};
 enum class keyword {flying, haste, trample, vigilance, deathtouch};
 
@@ -35,6 +35,15 @@ struct effect {
     int amount = 0; 
     target_kind target = target_kind::none;
     int ability_index = 1;
+};
+
+enum class sacrifice_cost { none, source, creature, another_creature };
+
+struct activated_ability {
+    int index = 1;
+    mana_cost mana;
+    bool tap_source = false;
+    sacrifice_cost sacrifice = sacrifice_cost::none;
 };
 
 enum class card_type {
@@ -70,6 +79,7 @@ struct card{
     }
 
     std::vector<effect> effects;    // what the card does, in order (from card_effects)
+    std::vector<activated_ability> activated_abilities{};
     std::vector<keyword> keywords;  // flying, haste... (from card_keywords)
 
     bool has_keyword(keyword k) const {

@@ -2,12 +2,13 @@
 #include <algorithm>
 
 static bool take(int& have, int need){
-    if(have < need) return false; 
+    if(need < 0 || have < need) return false;
     have -= need;
     return true;
 }
 
 bool pay(mana_pool& pool, const mana_cost& cost){
+    if (cost.generic_cost < 0) return false;
     mana_pool left = pool;
     if (!take(left.white, cost.w_cost) ||
         !take(left.blue, cost.u_cost) ||
@@ -26,6 +27,20 @@ bool pay(mana_pool& pool, const mana_cost& cost){
     if (generic > 0) return false;
 
     pool = left;
+    return true;
+}
+
+bool pay(mana_pool& pool, const mana_cost& cost, const mana_pool& allocation) {
+    mana_pool unused = allocation;
+    if (!pay(unused, cost) || unused.white || unused.blue || unused.black ||
+        unused.red || unused.green || unused.colorless) return false;
+
+    mana_pool remaining = pool;
+    if (!take(remaining.white, allocation.white) || !take(remaining.blue, allocation.blue) ||
+        !take(remaining.black, allocation.black) || !take(remaining.red, allocation.red) ||
+        !take(remaining.green, allocation.green) || !take(remaining.colorless, allocation.colorless))
+        return false;
+    pool = remaining;
     return true;
 }
 

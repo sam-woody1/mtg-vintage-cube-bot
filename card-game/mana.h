@@ -14,6 +14,7 @@ struct mana_pool {
 void add_mana(mana_pool& pool, const mana_cost& produced);
 
 bool pay(mana_pool& pool, const mana_cost& cost);
+bool pay(mana_pool& pool, const mana_cost& cost, const mana_pool& allocation);
 
 bool can_pay(const mana_pool& pool, const mana_cost& cost);
 

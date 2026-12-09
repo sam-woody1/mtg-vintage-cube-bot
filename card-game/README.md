@@ -14,6 +14,13 @@ stack.h and stack.cpp handle priority, spell resolution, and triggered ability c
 state_actions.cpp handles state-based actions. stats.h and stats.cpp evaluate
 ordered power and toughness modifiers.
 
+zones.h and zones.cpp handle movement between library, hand, stack, battlefield,
+graveyard, and exile. Each physical card keeps its owner and physical ID.
+Moving between zones assigns a fresh object ID. Changing control on the
+battlefield preserves the object ID and removes the permanent from combat.
+Entry and death triggers are collected through this module. The terminal
+game state retains cards still on the stack.
+
 cards.db-> cards.h->cards.cpp contain the card library, creates card object, card types, taking cards from the db and making game objects 
 
 mana.h -> mana.cpp : all of the mana/casting logic
@@ -85,6 +92,13 @@ to resolve the top entry or advance a step with an empty stack. Use
 controller has to order several triggers. `advance_step` advances untap and
 completed cleanup.
 
+`activate_ability` accepts the source object ID, the ability index, targets,
+and payment choices. An engine-defined ability can charge fixed mana, tap its
+source, and require a sacrifice. The caller can select a creature to sacrifice
+and supply an exact mana allocation. The engine validates the full action
+before paying costs. Death triggers from the payment go above the ability on
+the stack. These definitions currently live in C++.
+
 ## Playing
 
 Run card-game.exe from the build folder.
@@ -95,6 +109,7 @@ Both players share the keyboard.
 - For a battlefield target, enter the player and permanent index. Use a permanent index of -1 to target the player. For a spell target, enter its displayed stack ID.
 - Attacking: how many attackers, then their battlefield indexes (0 = no attack)
 - Blocking: how many blockers, then for each: your blocker's index, the attacker's index
+- Combat damage: when an attacker has more than one legal assignment, enter the damage for each blocker and any damage to the defending player. Damage is dealt once all assignments are valid.
 - End of turn: with more than 7 cards in hand, type the indexes of the cards to discard
 
 ## Rules audit
@@ -105,10 +120,12 @@ additive modifiers, and power/toughness swaps, in that order. Rule 613 also
 requires characteristic-defining abilities, earlier layers such as control,
 type and ability changes, and dependency ordering.
 
-Combat still limits an attacker to one blocker. Rule 510 requires a damage
-assignment choice for multiple blockers. First and double strike need a second
-combat damage step when applicable. The catalog also lacks general activated
-abilities, cost choices, replacement effects, and full zone and face handling.
+Multiple blockers can defend against one attacker. With trample, a damage
+assignment to the defending player must leave lethal damage assigned to every
+remaining blocker. First and double strike need a second combat damage step
+when applicable. The SQL catalog still needs activated ability definitions.
+Replacement effects, additional costs, and full zone and face handling remain
+open.
 The starter fixtures are the current coverage boundary for the cube audit.
 [Wizards Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf)
 

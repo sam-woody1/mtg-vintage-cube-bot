@@ -1,0 +1,141 @@
+#include "combat_damage.h"
+#include "battle.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <utility>
+
+namespace {
+bool can_assign_damage(const Battle& b) {
+    return b.step == turn_step::combat_damage && !b.combat_damage_dealt;
+}
+
+bool needs_choice(const combat_damage_choice& route) {
+    return route.blockers.size() > 1 || (route.blockers.size() == 1 && route.can_damage_defender);
+}
+
+std::vector<combat_damage_choice> damage_routes(const Battle& b) {
+    std::vector<combat_damage_choice> routes;
+    for (const permanent& attacker : b.players[b.active_player].battlefield) {
+        if (!attacker.attacking || !attacker.source.has_type(card_type::creature)) continue;
+        const int power = current_power(b, attacker);
+        if (power <= 0) continue;
+        combat_damage_choice route{attacker.id, power, {}, !attacker.blocked};
+        if (attacker.blocked) {
+            const bool deathtouch = attacker.source.has_keyword(keyword::deathtouch);
+            std::int64_t total_lethal = 0;
+            for (const permanent& blocker : b.players[1 - b.active_player].battlefield) {
+                if (blocker.blocking_id != attacker.id || !blocker.source.has_type(card_type::creature)) continue;
+                const int toughness = current_toughness(b, blocker);
+                int lethal = toughness > blocker.damage_marked ? toughness - blocker.damage_marked : 0;
+                if (deathtouch) lethal = std::min(lethal, 1);
+                total_lethal += lethal;
+                route.blockers.push_back({blocker.id, lethal});
+            }
+            route.can_damage_defender = attacker.source.has_keyword(keyword::trample) && total_lethal < power;
+        }
+        routes.push_back(std::move(route));
+    }
+    return routes;
+}
+
+bool is_valid(const combat_damage_choice& route, const combat_damage_assignment& assignment) {
+    if (assignment.to_defender < 0 || assignment.to_defender > route.damage) return false;
+    if (assignment.to_defender > 0 && !route.can_damage_defender) return false;
+
+    std::vector<int> amounts(route.blockers.size(), -1);
+    int remaining = route.damage - assignment.to_defender;
+    for (const auto& item : assignment.blockers) {
+        const auto found = std::find_if(route.blockers.begin(), route.blockers.end(),
+                                       [&](const combat_blocker& blocker) { return blocker.id == item.blocker_id; });
+        if (found == route.blockers.end() || item.damage < 0 || item.damage > remaining) return false;
+        const auto index = static_cast<std::size_t>(found - route.blockers.begin());
+        if (amounts[index] != -1) return false;
+        amounts[index] = item.damage;
+        remaining -= item.damage;
+    }
+    if (remaining != 0) return false;
+    if (assignment.to_defender > 0) {
+        for (std::size_t i = 0; i < amounts.size(); ++i)
+            if (std::max(0, amounts[i]) < route.blockers[i].lethal_damage) return false;
+    }
+    return true;
+}
+
+combat_damage_assignment forced_assignment(const combat_damage_choice& route) {
+    combat_damage_assignment assignment{route.attacker_id, {}};
+    if (route.can_damage_defender) assignment.to_defender = route.damage;
+    else if (!route.blockers.empty()) assignment.blockers.push_back({route.blockers.front().id, route.damage});
+    return assignment;
+}
+
+int battlefield_index(const Player& player, int id) {
+    for (std::size_t i = 0; i < player.battlefield.size(); ++i)
+        if (player.battlefield[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& assignments) {
+    const int attacker_side = b.active_player;
+    const int defender_side = 1 - attacker_side;
+    const auto& attacking = b.players[attacker_side];
+    const auto& defending = b.players[defender_side];
+
+    for (const auto& assignment : assignments) {
+        const permanent* attacker = find_permanent(b, assignment.attacker_id);
+        const bool deathtouch = attacker->source.has_keyword(keyword::deathtouch);
+        for (const auto& item : assignment.blockers) {
+            const int slot = battlefield_index(defending, item.blocker_id);
+            mark_damage(b, {defender_side, slot}, item.damage, deathtouch);
+        }
+        mark_damage(b, {defender_side, -1}, assignment.to_defender);
+    }
+    for (const permanent& blocker : defending.battlefield) {
+        if (blocker.blocking_id <= 0 || !blocker.source.has_type(card_type::creature)) continue;
+        const int slot = battlefield_index(attacking, blocker.blocking_id);
+        if (slot >= 0 && attacking.battlefield[slot].attacking &&
+            attacking.battlefield[slot].source.has_type(card_type::creature)) {
+            mark_damage(b, {attacker_side, slot}, current_power(b, blocker),
+                        blocker.source.has_keyword(keyword::deathtouch));
+        }
+    }
+    b.combat_damage_dealt = true;
+    engine_detail::grant_priority(b, b.active_player);
+}
+}
+
+std::vector<combat_damage_choice> pending_combat_damage(const Battle& b) {
+    if (!can_assign_damage(b)) return {};
+    auto choices = damage_routes(b);
+    choices.erase(std::remove_if(choices.begin(), choices.end(), [](const combat_damage_choice& route) {
+        return !needs_choice(route);
+    }), choices.end());
+    return choices;
+}
+
+bool assign_combat_damage(Battle& b, int player, const std::vector<combat_damage_assignment>& assignments) {
+    if (!can_assign_damage(b) || player != b.active_player) return false;
+    std::vector<combat_damage_assignment> plan;
+    std::size_t matched = 0;
+    for (const auto& route : damage_routes(b)) {
+        if (!needs_choice(route)) {
+            plan.push_back(forced_assignment(route));
+            continue;
+        }
+        const auto found = std::find_if(assignments.begin(), assignments.end(),
+                                        [&](const combat_damage_assignment& assignment) {
+            return assignment.attacker_id == route.attacker_id;
+        });
+        if (found == assignments.end() || !is_valid(route, *found)) return false;
+        plan.push_back(*found);
+        ++matched;
+    }
+    if (matched != assignments.size()) return false;
+    deal_combat_damage(b, plan);
+    return true;
+}
+
+void engine_detail::begin_combat_damage(Battle& b) {
+    // An empty submission works when every assignment has a single legal result.
+    assign_combat_damage(b, b.active_player, {});
+}

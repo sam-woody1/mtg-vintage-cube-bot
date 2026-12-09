@@ -1,10 +1,20 @@
 #include "battle.h"
+#include "zones.h"
+
+namespace {
+void finish_game(Battle& b, int winner) {
+    b.winner = winner;
+    b.step = turn_step::game_over;
+    b.priority.holder = -1;
+    b.priority.recipient = -1;
+    b.priority.one_pass = false;
+    b.priority.pending.clear();
+}
+}
 
 void lose_game(Battle& b, int loser) {
     if (b.step == turn_step::game_over || loser < 0 || loser > 1) return;
-    b.winner = 1 - loser;
-    b.step = turn_step::game_over;
-    b.priority = {};
+    finish_game(b, 1 - loser);
 }
 
 bool check_state_based_actions(Battle& b) {
@@ -12,9 +22,7 @@ bool check_state_based_actions(Battle& b) {
     const bool p0_out = b.players[0].life <= 0 || b.players[0].drew_from_empty;
     const bool p1_out = b.players[1].life <= 0 || b.players[1].drew_from_empty;
     if (p0_out && p1_out) {
-        b.winner = draw_result;
-        b.step = turn_step::game_over;
-        b.priority = {};
+        finish_game(b, draw_result);
         return true;
     }
     if (p0_out || p1_out) {
@@ -25,29 +33,19 @@ bool check_state_based_actions(Battle& b) {
     bool changed = false;
     for (;;) {
         // Evaluate both battlefields before applying this batch.
-        std::vector<std::size_t> deaths[2];
+        std::vector<int> deaths;
         for (int controller = 0; controller < 2; ++controller) {
             const auto& field = b.players[controller].battlefield;
-            for (std::size_t i = 0; i < field.size(); ++i) {
-                const auto& object = field[i];
+            for (const auto& object : field) {
                 const bool lethal = object.source.has_type(card_type::creature) &&
                     (object.damage_marked >= current_toughness(b, object) || object.hit_by_deathtouch);
-                if (lethal || object.destroyed) deaths[controller].push_back(i);
+                if (lethal || object.destroyed) deaths.push_back(object.id);
             }
         }
-        if (deaths[0].empty() && deaths[1].empty()) return changed;
+        if (deaths.empty()) return changed;
 
         changed = true;
-        for (int controller = 0; controller < 2; ++controller) {
-            auto& player = b.players[controller];
-            for (std::size_t index : deaths[controller]) {
-                const auto& object = player.battlefield[index];
-                if (object.source.has_type(card_type::creature))
-                    engine_detail::collect_trigger(b, controller, object.source, effect_event::dies);
-                player.graveyard.push_back(object.source);
-            }
-            for (auto it = deaths[controller].rbegin(); it != deaths[controller].rend(); ++it)
-                player.battlefield.erase(player.battlefield.begin() + *it);
-        }
+        for (int object_id : deaths)
+            engine_detail::move_card(b, object_id, {zone::graveyard});
     }
 }

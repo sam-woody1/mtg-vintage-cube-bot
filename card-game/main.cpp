@@ -7,11 +7,13 @@
 #include <iostream>
 #include <random>
 #include <string>
+#include <utility>
 
 static void show_hand(const Player& p){
     for(std::size_t i = 0; i < p.hand.size(); ++i){
-        std::cout << i << ": " << p.hand[i].card_name;
-        if(!p.hand[i].rules_text.empty()) std::cout << " (" << p.hand[i].rules_text << ")";
+        const card& definition = p.hand[i].source;
+        std::cout << i << ": " << definition.card_name;
+        if(!definition.rules_text.empty()) std::cout << " (" << definition.rules_text << ")";
         std::cout << "\n";
     }
 }
@@ -125,7 +127,7 @@ static bool do_priority(Battle& b, int player){
     show_board(b, player);
     for (const auto& entry : b.priority.stack)
         std::cout << "Stack " << entry.id << ": " << entry.source.card_name
-                  << (entry.kind == stack_entry_kind::trigger ? " (ability)" : "") << '\n';
+                  << (entry.kind != stack_entry_kind::spell ? " (ability)" : "") << '\n';
 
     std::cout << "Player " << player << " has priority.\n"
               << "Commands: play <hand index>, tap <battlefield index>, pass\n> ";
@@ -147,7 +149,7 @@ static bool do_priority(Battle& b, int player){
             return true;
         }
         std::vector<target> targets;
-        if(!read_targets(p.hand[i], effect_event::cast, targets)) return false;
+        if(!read_targets(p.hand[i].source, effect_event::cast, targets)) return false;
         if(!play_card(b, player, i, targets)) std::cout << "Can't play that.\n";
     } else {
         std::cout << "Unknown command.\n";
@@ -239,6 +241,36 @@ static bool do_blocks(Battle& b){
     return true;
 }
 
+static bool do_combat_damage(Battle& b) {
+    const auto choices = pending_combat_damage(b);
+    if (choices.empty()) return assign_combat_damage(b, b.active_player, {});
+
+    show_board(b, b.active_player);
+    std::vector<combat_damage_assignment> assignments;
+    for (const auto& choice : choices) {
+        const permanent* attacker = find_permanent(b, choice.attacker_id);
+        std::cout << "Assign " << choice.damage << " damage from " << attacker->source.card_name << ".\n";
+        combat_damage_assignment assignment{choice.attacker_id, {}};
+        for (const auto& option : choice.blockers) {
+            const permanent* blocker = find_permanent(b, option.id);
+            std::cout << "Damage to " << blocker->source.card_name << " (ID " << option.id;
+            if (choice.can_damage_defender) std::cout << ", " << option.lethal_damage << " to trample over";
+            std::cout << ") > ";
+            int amount;
+            if (!read_int(amount)) return false;
+            assignment.blockers.push_back({option.id, amount});
+        }
+        if (choice.can_damage_defender) {
+            std::cout << "Damage to Player " << 1 - b.active_player << " > ";
+            if (!read_int(assignment.to_defender)) return false;
+        }
+        assignments.push_back(std::move(assignment));
+    }
+    if (!assign_combat_damage(b, b.active_player, assignments))
+        std::cout << "Illegal damage assignment. Choose again.\n";
+    return true;
+}
+
 int main(){
     Battle b;
     try {
@@ -296,6 +328,9 @@ int main(){
                 break;
             case turn_step::declare_blockers:
                 ok = do_blocks(b);   // shows the board itself, for the defender
+                break;
+            case turn_step::combat_damage:
+                ok = do_combat_damage(b);
                 break;
             case turn_step::cleanup:
                 ok = do_discard(b);  // advance_step won't leave cleanup until the hand is small enough

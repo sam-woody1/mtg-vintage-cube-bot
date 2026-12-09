@@ -1,6 +1,7 @@
 #include "stack.h"
 #include "battle.h"
 #include "effects.h"
+#include "zones.h"
 
 #include <algorithm>
 #include <utility>
@@ -37,14 +38,19 @@ void place_unambiguous_triggers(Battle& b) {
 
 void resolve_top(Battle& b) {
     auto& stack = b.priority.stack;
-    stack_entry entry = std::move(stack.back());
-    stack.pop_back();
-    if (entry.kind == stack_entry_kind::spell && entry.source.is_permanent()) {
-        engine_detail::enter_battlefield(b, entry.controller, std::move(entry.source));
-    } else {
+    if (stack.back().kind != stack_entry_kind::spell) {
+        stack_entry entry = std::move(stack.back());
+        stack.pop_back();
         resolve_effects(b, entry);
-        if (entry.kind == stack_entry_kind::spell)
-            b.players[entry.controller].graveyard.push_back(std::move(entry.source));
+    } else if (stack.back().source.is_permanent()) {
+        const int controller = stack.back().controller;
+        engine_detail::move_card(b, stack.back().id, {zone::battlefield, controller});
+    } else {
+        // A resolving spell stays on the stack until its instructions finish.
+        // Copy the entry because its effects can remove other stack objects.
+        const stack_entry entry = stack.back();
+        resolve_effects(b, entry);
+        engine_detail::move_card(b, entry.id, {zone::graveyard});
     }
     engine_detail::grant_priority(b, b.active_player);
 }
@@ -79,7 +85,7 @@ bool pass_priority(Battle& b, int player) {
 }
 
 void engine_detail::push_stack(Battle& b, stack_entry entry) {
-    entry.id = b.priority.next_id++;
+    entry.id = b.next_object_id++;
     b.priority.stack.push_back(std::move(entry));
 }
 
@@ -89,8 +95,7 @@ void engine_detail::counter_spell(Battle& b, int id) {
         return entry.id == id && entry.kind == stack_entry_kind::spell;
     });
     if (spell == stack.end()) return;
-    b.players[spell->controller].graveyard.push_back(std::move(spell->source));
-    stack.erase(spell);
+    move_card(b, id, {zone::graveyard});
 }
 
 void engine_detail::collect_trigger(Battle& b, int controller, const card& source, effect_event event) {

@@ -25,10 +25,13 @@ struct Battle {
     int turn_number = 0;      // incremented at the start of each turn
     turn_step step = turn_step::untap;
     int winner = -1;          // index of the winning player, -1 if none yet, draw_result (-2) for a draw
-    int next_permanent_id = 1;  // next id handed out by enter_battlefield
+    int next_object_id = 1;
+    int next_card_id = 1;
+    std::vector<card_instance> exile;
     priority_state priority;
     bool combat_declared = false;  // mandatory declaration for the current combat step
     bool had_attackers = false;
+    bool combat_damage_dealt = false;
     bool cleanup_priority = false;
     std::mt19937 rng;
 };

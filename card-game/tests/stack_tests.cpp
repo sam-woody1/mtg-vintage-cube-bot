@@ -132,6 +132,8 @@ static void test_counter(const std::vector<card>& deck, const std::vector<card>&
     b.players[0].mana.green = 2;
     CHECK(play_card(b, 0, put_in_hand(b, 0, bear)));
     const int spell = b.priority.stack.back().id;
+    const auto physical_spell = b.priority.stack.back().physical_card;
+    CHECK(physical_spell.has_value());
     CHECK(pass_priority(b, 0));
     const int response = put_in_hand(b, 1, interrupt);
     CHECK(!play_card(b, 1, response, {{-1, -1, spell + 1}}));
@@ -139,6 +141,10 @@ static void test_counter(const std::vector<card>& deck, const std::vector<card>&
     CHECK(pass_pair(b));
     CHECK(b.priority.stack.empty() && b.players[0].battlefield.empty());
     CHECK(b.players[0].graveyard.size() == 1 && b.players[1].graveyard.size() == 1);
+    if (physical_spell) {
+        CHECK(b.players[0].graveyard.back().identity.id == physical_spell->id);
+        CHECK(b.players[0].graveyard.back().id != spell);
+    }
 }
 
 static void test_stat_modifiers(const std::vector<card>& deck, const std::vector<card>& all) {

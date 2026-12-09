@@ -1,5 +1,4 @@
 #include "combat.h"
-#include <algorithm>
 
 bool can_attack(const permanent& perm){
     if(!perm.source.has_type(card_type::creature)) return false;
@@ -58,7 +57,6 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
 
         for(std::size_t j = 0; j < i; ++j){
             if(blocks[j].blocker_index == b1.blocker_index) return false;
-            if(blocks[j].attacker_id == b1.attacker_id) return false;
         }
     }
 
@@ -72,62 +70,6 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
     return true;
 }
 
-static int index_of(const Player& p, int id){
-    for(std::size_t i = 0; i < p.battlefield.size(); ++i)
-        if (p.battlefield[i].id == id) return static_cast<int>(i);
-    
-    return -1;
-}
-void combat_damage_step(Battle& b){
-    const int attacker_side = b.active_player;
-    const int defender_side = 1 - b.active_player;
-    const Player& attacking_player = b.players[attacker_side];
-    const Player& defending_player = b.players[defender_side];
-
-    for (const permanent& attacker : attacking_player.battlefield){
-        if (!attacker.attacking) continue;
-        const int power = current_power(b, attacker);
-        const bool trample    = attacker.source.has_keyword(keyword::trample);
-        const bool deathtouch = attacker.source.has_keyword(keyword::deathtouch);
-
-        if(!attacker.blocked){
-            mark_damage(b, target{defender_side, -1}, power);
-            continue;
-        }
-
-        // Blocked: give damage to the blockers. Without trample, it all goes to them.
-        // With trample, each blocker only gets lethal damage and the rest goes on.
-        int remaining = power;
-        for(std::size_t j = 0; j < defending_player.battlefield.size(); ++j){
-            const permanent& blocker = defending_player.battlefield[j];
-            if (blocker.blocking_id != attacker.id) continue;
-
-            int assign = remaining;
-            if (trample) {
-                // damage_marked here is only from before combat: attackers are dealt with first
-                int lethal = std::max(0, current_toughness(b, blocker) - blocker.damage_marked);
-                if (deathtouch) lethal = std::min(lethal, 1);   // with deathtouch, 1 is enough
-                assign = std::min(remaining, lethal);
-            }
-            mark_damage(b, target{defender_side, static_cast<int>(j)}, assign, deathtouch);
-            remaining -= assign;
-        }
-        // Whatever is left tramples over to the player. This is also everything
-        // if the blocker was removed before damage.
-        if (trample && remaining > 0)
-            mark_damage(b, target{defender_side, -1}, remaining);
-    }
-
-    for (const permanent& blocker : defending_player.battlefield){
-            if(blocker.blocking_id == -1) continue;
-            const int slot = index_of(attacking_player, blocker.blocking_id);
-            if(slot != -1)
-                mark_damage(b, target{attacker_side, slot}, current_power(b, blocker),
-                            blocker.source.has_keyword(keyword::deathtouch));
-
-        }
-
-}
 void end_combat_step(Battle& b){
     for (Player& p : b.players)
         for (permanent& perm : p.battlefield){

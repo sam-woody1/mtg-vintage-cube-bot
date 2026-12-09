@@ -2,7 +2,9 @@
 
 #include "battle.h"
 #include "combat.h"
+#include "zones.h"
 
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 
@@ -46,11 +48,28 @@ inline void resolve_pending(Battle& b) {
     }
 }
 
+inline void assign_default_damage(Battle& b) {
+    std::vector<combat_damage_assignment> assignments;
+    for (const auto& choice : pending_combat_damage(b)) {
+        combat_damage_assignment assignment{choice.attacker_id, {}};
+        int remaining = choice.damage;
+        for (const auto& blocker : choice.blockers) {
+            const int amount = choice.can_damage_defender ? std::min(remaining, blocker.lethal_damage) : remaining;
+            assignment.blockers.push_back({blocker.id, amount});
+            remaining -= amount;
+        }
+        assignment.to_defender = remaining;
+        assignments.push_back(assignment);
+    }
+    if (!assignments.empty()) CHECK(assign_combat_damage(b, b.active_player, assignments));
+}
+
 inline void advance_one(Battle& b) {
     if (b.step == turn_step::declare_attackers && !b.combat_declared) declare_attackers(b, {});
     if (b.step == turn_step::declare_blockers && !b.combat_declared) declare_blockers(b, {});
     resolve_pending(b);
     if (!pass_pair(b)) advance_step(b);
+    assign_default_damage(b);
 }
 
 inline void advance_to(Battle& b, turn_step step) {
@@ -67,8 +86,7 @@ inline bool cast_and_resolve(Battle& b, int player, int index, const std::vector
 // Puts a card straight onto the battlefield, ready to use (no summoning sickness).
 // Returns its battlefield index.
 inline int put_on_battlefield(Battle& b, int player, const card& c) {
-    permanent perm{c};
-    perm.id = b.next_permanent_id++;
+    permanent perm{engine_detail::make_card_instance(b, player, c), player};
     perm.summoning_sick = false;
     b.players[player].battlefield.push_back(perm);
     return static_cast<int>(b.players[player].battlefield.size()) - 1;
@@ -76,7 +94,7 @@ inline int put_on_battlefield(Battle& b, int player, const card& c) {
 
 // Puts a card in a player's hand. Returns its hand index.
 inline int put_in_hand(Battle& b, int player, const card& c) {
-    b.players[player].hand.push_back(c);
+    b.players[player].hand.push_back(engine_detail::make_card_instance(b, player, c));
     return static_cast<int>(b.players[player].hand.size()) - 1;
 }
 
@@ -85,3 +103,6 @@ inline int put_in_hand(Battle& b, int player, const card& c) {
 // ---------------------------------------------------------------------------
 
 void run_stack_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_combat_damage_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_zone_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_ability_tests(const std::vector<card>& deck, const std::vector<card>& all);
