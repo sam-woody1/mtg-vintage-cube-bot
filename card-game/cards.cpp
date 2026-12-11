@@ -146,6 +146,7 @@ static effect_action parse_action(std::string_view text) {
     if (text == "gain_life") return effect_action::gain_life;
     if (text == "lose_life") return effect_action::lose_life;
     if (text == "destroy")   return effect_action::destroy;
+    if (text == "exile")     return effect_action::exile;
     if (text == "adjust_stats") return effect_action::adjust_stats;
     if (text == "counter") return effect_action::counter;
     if (text == "search_library") return effect_action::search_library;
@@ -477,6 +478,93 @@ static std::vector<mana_cost> parse_produced_options(const std::string& text) {
     return options;
 }
 
+// Parses a target_filter such as "nonbasic land" or "artifact|enchantment|creature power>=4".
+// Alternatives are separated by '|'; the terms of one alternative by single spaces.
+static target_filter parse_target_filter(const std::string& text) {
+    static const std::pair<const char*, card_type> types[] = {
+        {"creature", card_type::creature}, {"instant", card_type::instant}, {"sorcery", card_type::sorcery},
+        {"land", card_type::land}, {"artifact", card_type::artifact}, {"enchantment", card_type::enchantment}};
+    static const std::pair<const char*, card_supertype> supertypes[] = {
+        {"basic", card_supertype::basic}, {"legendary", card_supertype::legendary}, {"snow", card_supertype::snow}};
+    static const std::pair<const char*, card_color> colors[] = {
+        {"white", card_color::white}, {"blue", card_color::blue}, {"black", card_color::black},
+        {"red", card_color::red}, {"green", card_color::green}};
+    static const std::pair<const char*, filter_stat> stats[] = {
+        {"power+toughness", filter_stat::power_plus_toughness}, {"mv", filter_stat::mana_value},
+        {"power", filter_stat::power}, {"toughness", filter_stat::toughness}};
+
+    target_filter filter;
+    for (const auto& item : split_alternatives(text)) {
+        if (item.empty()) throw std::runtime_error("target_filter has an empty alternative: '" + text + "'");
+        target_alternative alternative;
+        std::size_t start = 0;
+        while (start <= item.size()) {
+            const auto end = item.find(' ', start);
+            const std::string term = item.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            start = end == std::string::npos ? item.size() + 1 : end + 1;
+            if (term.empty()) throw std::runtime_error("target_filter terms need single spaces: '" + text + "'");
+            const bool negated = term.rfind("non", 0) == 0;
+            const std::string word = negated ? term.substr(3) : term;
+            const auto add_once = [&](auto& list, auto value) {
+                if (std::find(list.begin(), list.end(), value) != list.end())
+                    throw std::runtime_error("target_filter repeats " + term);
+                list.push_back(value);
+            };
+            bool known = false;
+            for (const auto& [name, type] : types)
+                if (word == name) {
+                    add_once(negated ? alternative.excluded_types : alternative.types, type);
+                    known = true;
+                }
+            for (const auto& [name, supertype] : supertypes)
+                if (word == name) {
+                    add_once(negated ? alternative.excluded_supertypes : alternative.supertypes, supertype);
+                    known = true;
+                }
+            for (const auto& [name, color] : colors)
+                if (word == name) {
+                    auto& mask = negated ? alternative.excluded_colors : alternative.colors;
+                    if (mask & color_bit(color)) throw std::runtime_error("target_filter repeats " + term);
+                    mask |= color_bit(color);
+                    known = true;
+                }
+            if (known) continue;
+            if (term == "you_control" || term == "opponent_controls") {
+                if (alternative.controller != filter_controller::any)
+                    throw std::runtime_error("target_filter names a controller twice");
+                alternative.controller = term == "you_control" ? filter_controller::you : filter_controller::opponent;
+                continue;
+            }
+            if (term == "tapped" || term == "untapped") {
+                if (alternative.tapped) throw std::runtime_error("target_filter names tapped state twice");
+                alternative.tapped = term == "tapped";
+                continue;
+            }
+            for (const auto& [name, stat] : stats) {
+                const std::string prefix = name;
+                if (term.rfind(prefix, 0) != 0 || term.size() < prefix.size() + 3) continue;
+                const auto comparison = term.substr(prefix.size(), 2);
+                const auto number = term.substr(prefix.size() + 2);
+                if ((comparison != "<=" && comparison != ">=") ||
+                    number.find_first_not_of("0123456789") != std::string::npos || number.size() > 3)
+                    break;
+                add_once(alternative.bounds, stat_bound{stat, comparison == "<=", std::stoi(number)});
+                known = true;
+                break;
+            }
+            if (!known) throw std::runtime_error("Unknown target_filter term: " + term);
+        }
+        for (card_type type : alternative.types)
+            if (std::find(alternative.excluded_types.begin(), alternative.excluded_types.end(), type) !=
+                alternative.excluded_types.end())
+                throw std::runtime_error("target_filter requires and excludes the same type: '" + text + "'");
+        if (alternative.colors & alternative.excluded_colors)
+            throw std::runtime_error("target_filter requires and excludes the same color: '" + text + "'");
+        filter.alternatives.push_back(alternative);
+    }
+    return filter;
+}
+
 // Reads one effect instruction and its ability index.
 static effect read_effect_row(sqlite3_stmt* statement, const std::string& card_name) {
     effect e;
@@ -501,6 +589,8 @@ static effect read_effect_row(sqlite3_stmt* statement, const std::string& card_n
             else if (condition == "no_threshold") e.condition = effect_condition::no_threshold;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
+        if (sqlite3_column_type(statement, 20) != SQLITE_NULL)
+            e.filter = parse_target_filter(column_string(statement, 20));
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
     }
@@ -711,6 +801,19 @@ static void validate_card(const card& c) {
             std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&](const activated_ability& ability) {
                 return ability.index == e.ability_index;
             })) throw std::runtime_error(c.card_name + ": activated effect has no cost definition");
+        if (!e.filter.empty()) {
+            const bool on_battlefield = e.target == target_kind::creature || e.target == target_kind::permanent;
+            if (!on_battlefield && e.target != target_kind::spell && e.target != target_kind::exile_card &&
+                !is_graveyard_card_target(e.target))
+                throw std::runtime_error(c.card_name + ": target_filter needs a chosen card, spell or permanent target");
+            for (const auto& alternative : e.filter.alternatives) {
+                if (alternative.tapped && !on_battlefield)
+                    throw std::runtime_error(c.card_name + ": tapped and untapped filter only permanents");
+                if (alternative.controller != filter_controller::any && !on_battlefield &&
+                    e.target != target_kind::spell)
+                    throw std::runtime_error(c.card_name + ": a controller filter needs a permanent or spell target");
+            }
+        }
         if (e.action == effect_action::search_library) {
             if (!e.search || e.target != target_kind::you || e.amount != 0)
                 throw std::runtime_error(c.card_name + ": search_library requires a card type, target 'you', and amount 0");
@@ -774,7 +877,7 @@ static void validate_card(const card& c) {
         if ((e.action == effect_action::apply_continuous && ((!hits_creatures &&
               e.target != target_kind::permanent) || e.amount != 0)) ||
             (e.target == target_kind::permanent && e.action != effect_action::apply_continuous &&
-             e.action != effect_action::destroy))
+             e.action != effect_action::destroy && e.action != effect_action::exile))
             throw std::runtime_error(c.card_name + ": continuous changes require a battlefield recipient and amount 0");
         validate_graveyard_effect(c, e, hits_players);
         if ((e.action == effect_action::draw || e.action == effect_action::gain_life ||
@@ -782,6 +885,9 @@ static void validate_card(const card& c) {
             throw std::runtime_error(c.card_name + ": draw and life effects require a player recipient");
         if (e.action == effect_action::destroy && !hits_creatures && e.target != target_kind::permanent)
             throw std::runtime_error(c.card_name + ": destroy must target a creature or permanent (creature, each_creature, permanent)");
+        if (e.action == effect_action::exile &&
+            ((e.target != target_kind::creature && e.target != target_kind::permanent) || e.amount != 0))
+            throw std::runtime_error(c.card_name + ": exile needs a chosen creature or permanent target and amount 0");
         if (e.action == effect_action::adjust_stats && (!hits_creatures || e.amount == 0))
             throw std::runtime_error(c.card_name + ": adjust_stats requires a creature and a nonzero amount");
         if (e.action == effect_action::add_mana && (e.target != target_kind::you || e.amount != 0))
@@ -975,7 +1081,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
     for (const std::string name : {"search_type", "search_supertype", "search_subtype",
                                    "search_destination", "search_enters_tapped", "cast_permission_cost",
                                    "cast_permission_exile", "continuous_operation", "continuous_argument",
-                                   "continuous_power", "continuous_toughness", "mana", "amount_x", "condition"})
+                                   "continuous_power", "continuous_toughness", "mana", "amount_x", "condition",
+                                   "target_filter"})
         effect_select += ", " + (effect_columns.count(name) ? name : "NULL AS " + name);
     auto effect_query = prepare(db.get(), effect_select + " FROM card_effects ORDER BY card_id, event, ability_index, position;");
     while (next_row(db.get(), effect_query.get())) {

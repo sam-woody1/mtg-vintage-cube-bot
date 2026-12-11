@@ -117,13 +117,16 @@ void run_zone_replacement_tests(const std::vector<card>& deck, const std::vector
 void run_zone_event_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_damage_prevention_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_draw_replacement_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_target_filter_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1b_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage2_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
 // Stage 1 cube cards that have a behaviour test in cube_stage1_tests.cpp.
 extern const std::vector<std::string> cube_stage1_cards_with_tests;
 extern const std::vector<std::string> cube_stage1b_cards_with_tests;   // cube_stage1b_tests.cpp
+extern const std::vector<std::string> cube_stage2_cards_with_tests;    // cube_stage2_tests.cpp

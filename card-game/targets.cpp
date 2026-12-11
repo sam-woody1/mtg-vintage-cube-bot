@@ -9,20 +9,97 @@ bool engine_detail::is_chosen_target(target_kind kind) {
            kind == target_kind::exile_card || is_graveyard_card_target(kind);
 }
 
-std::vector<target_kind> targets_needed(const card& c, effect_event when, int ability_index) {
-    std::vector<target_kind> kinds;
+std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index) {
+    std::vector<target_spec> specs;
     for (const effect& e : c.effects)
         if (e.event == when && e.ability_index == ability_index && engine_detail::is_chosen_target(e.target))
-            kinds.push_back(e.target);
-    return kinds;
+            specs.push_back({e.target, e.filter});
+    return specs;
 }
 
 namespace {
+template <typename T>
+bool contains(const std::vector<T>& items, T item) {
+    return std::find(items.begin(), items.end(), item) != items.end();
+}
+
+std::optional<int> stat_value(const filter_subject& subject, filter_stat stat) {
+    switch (stat) {
+        case filter_stat::mana_value: return subject.mana_value;
+        case filter_stat::power: return subject.power;
+        case filter_stat::toughness: return subject.toughness;
+        case filter_stat::power_plus_toughness:
+            if (!subject.power || !subject.toughness) return std::nullopt;
+            return *subject.power + *subject.toughness;
+    }
+    return std::nullopt;
+}
+
+bool matches_alternative(const target_alternative& alternative, const filter_subject& subject, int chooser) {
+    for (card_type type : alternative.types)
+        if (!contains(subject.types, type)) return false;
+    for (card_type type : alternative.excluded_types)
+        if (contains(subject.types, type)) return false;
+    const auto has_supertype = [&](card_supertype supertype) {
+        return subject.printed && subject.printed->has_supertype(supertype);
+    };
+    if (!std::all_of(alternative.supertypes.begin(), alternative.supertypes.end(), has_supertype) ||
+        std::any_of(alternative.excluded_supertypes.begin(), alternative.excluded_supertypes.end(), has_supertype))
+        return false;
+    if ((subject.colors & alternative.colors) != alternative.colors ||
+        (subject.colors & alternative.excluded_colors) != 0)
+        return false;
+    for (const stat_bound& bound : alternative.bounds) {
+        const auto value = stat_value(subject, bound.stat);
+        if (!value || (bound.at_most ? *value > bound.limit : *value < bound.limit)) return false;
+    }
+    if (alternative.controller == filter_controller::you && subject.controller != chooser) return false;
+    if (alternative.controller == filter_controller::opponent &&
+        (chooser < 0 || subject.controller != 1 - chooser)) return false;
+    if (alternative.tapped && subject.tapped != alternative.tapped) return false;
+    return true;
+}
+
+filter_subject card_subject(const card& source, int controller, int x = 0) {
+    filter_subject subject;
+    subject.types = source.types;
+    subject.printed = &source;
+    subject.colors = cost_colors(source.cost);
+    subject.mana_value = source.cost.mana_value() + x * source.cost.x_count;   // rule 202.3e
+    if (source.has_type(card_type::creature)) {
+        subject.power = source.power;
+        subject.toughness = source.toughness;
+    }
+    subject.controller = controller;
+    return subject;
+}
+
+filter_subject permanent_subject(const Battle& b, const permanent& object) {
+    const auto current = current_characteristics(b, object);
+    filter_subject subject;
+    subject.types = current.types;
+    subject.printed = &object.source;
+    subject.colors = current.colors;
+    subject.mana_value = object.source.cost.mana_value();
+    if (current.has_type(card_type::creature)) {
+        subject.power = current_power(b, object);
+        subject.toughness = current_toughness(b, object);
+    }
+    subject.controller = object.controller;
+    subject.tapped = object.tapped;
+    return subject;
+}
+
+bool passes(const target_filter& filter, const filter_subject& subject, int chooser) {
+    return filter.empty() || matches_filter(filter, subject, chooser);
+}
+
 bool is_creature(const Battle& b, const permanent& object) {
     return object.id > 0 && current_has_type(b, object, card_type::creature);
 }
 
-bool finds_graveyard_card(const Battle& b, target_kind kind, int controller, int required_id = 0) {
+bool finds_graveyard_card(const Battle& b, const target_spec& spec, int controller, int required_id = 0) {
+    const target_kind kind = spec.kind;
     const bool own_only = kind == target_kind::own_graveyard_card ||
                           kind == target_kind::own_graveyard_creature ||
                           kind == target_kind::own_graveyard_permanent;
@@ -30,67 +107,82 @@ bool finds_graveyard_card(const Battle& b, target_kind kind, int controller, int
                                kind == target_kind::own_graveyard_creature;
     const bool permanent_only = kind == target_kind::graveyard_permanent ||
                                 kind == target_kind::own_graveyard_permanent;
-    const auto matches = [&](const card_instance& object) {
-        return object.id > 0 && (required_id == 0 || object.id == required_id) &&
-               (!creature_only || object.source.has_type(card_type::creature)) &&
-               (!permanent_only || std::any_of(object.source.types.begin(), object.source.types.end(),
-                                               is_battlefield_type));
-    };
     for (int owner = 0; owner < 2; ++owner) {
         if (own_only && owner != controller) continue;
+        const auto matches = [&](const card_instance& object) {
+            return object.id > 0 && (required_id == 0 || object.id == required_id) &&
+                   (!creature_only || object.source.has_type(card_type::creature)) &&
+                   (!permanent_only || std::any_of(object.source.types.begin(), object.source.types.end(),
+                                                   is_battlefield_type)) &&
+                   passes(spec.filter, card_subject(object.source, owner), controller);
+        };
         const auto& graveyard = b.players[owner].graveyard;
         if (std::any_of(graveyard.begin(), graveyard.end(), matches)) return true;
     }
     return false;
 }
 
-bool finds_spell(const Battle& b, int required_id = 0) {
+bool finds_spell(const Battle& b, const target_spec& spec, int controller, int required_id = 0) {
     return std::any_of(b.priority.stack.begin(), b.priority.stack.end(), [&](const stack_entry& entry) {
         return entry.id > 0 && entry.kind == stack_entry_kind::spell &&
-               (required_id == 0 || entry.id == required_id);
+               (required_id == 0 || entry.id == required_id) &&
+               passes(spec.filter, card_subject(entry.source, entry.controller, entry.x), controller);
     });
 }
 
-bool finds_exiled_card(const Battle& b, int required_id = 0) {
+bool finds_exiled_card(const Battle& b, const target_spec& spec, int controller, int required_id = 0) {
     return std::any_of(b.exile.begin(), b.exile.end(), [&](const card_instance& object) {
-        return object.id > 0 && (required_id == 0 || object.id == required_id);
+        return object.id > 0 && (required_id == 0 || object.id == required_id) &&
+               passes(spec.filter, card_subject(object.source, object.identity.owner), controller);
     });
+}
+
+bool permanent_qualifies(const Battle& b, const target_spec& spec, const permanent& object, int controller) {
+    const bool kind_allows = (spec.kind == target_kind::permanent && object.id > 0) ||
+                             ((spec.kind == target_kind::any || spec.kind == target_kind::creature) &&
+                              is_creature(b, object));
+    return kind_allows && passes(spec.filter, permanent_subject(b, object), controller);
 }
 }
 
-bool is_valid_target(const Battle& b, target_kind kind, const target& t, int controller) {
+bool matches_filter(const target_filter& filter, const filter_subject& subject, int chooser) {
+    return std::any_of(filter.alternatives.begin(), filter.alternatives.end(), [&](const auto& alternative) {
+        return matches_alternative(alternative, subject, chooser);
+    });
+}
+
+bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, int controller) {
+    const target_kind kind = spec.kind;
     if (is_graveyard_card_target(kind)) {
         return t.graveyard_id > 0 && t.exile_id == 0 && t.stack_id == 0 && t.player_index == -1 &&
-               t.permanent_index == -1 && finds_graveyard_card(b, kind, controller, t.graveyard_id);
+               t.permanent_index == -1 && finds_graveyard_card(b, spec, controller, t.graveyard_id);
     }
     if (t.graveyard_id != 0) return false;
     if (kind == target_kind::exile_card) {
         return t.exile_id > 0 && t.stack_id == 0 && t.player_index == -1 &&
-               t.permanent_index == -1 && finds_exiled_card(b, t.exile_id);
+               t.permanent_index == -1 && finds_exiled_card(b, spec, controller, t.exile_id);
     }
     if (t.exile_id != 0) return false;
     if (kind == target_kind::spell) {
         return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
-               finds_spell(b, t.stack_id);
+               finds_spell(b, spec, controller, t.stack_id);
     }
     if (t.stack_id != 0 || t.player_index < 0 || t.player_index > 1) return false;
     if (t.permanent_index == -1) return kind == target_kind::any || kind == target_kind::player;
     const auto& field = b.players[t.player_index].battlefield;
     if (t.permanent_index < 0 || static_cast<std::size_t>(t.permanent_index) >= field.size()) return false;
-    const auto& object = field[t.permanent_index];
-    return (kind == target_kind::permanent && object.id > 0) ||
-           ((kind == target_kind::any || kind == target_kind::creature) && is_creature(b, object));
+    return permanent_qualifies(b, spec, field[t.permanent_index], controller);
 }
 
 std::optional<std::vector<stack_target>> capture_targets(
-    const Battle& b, const std::vector<target_kind>& kinds, const std::vector<target>& selections,
+    const Battle& b, const std::vector<target_spec>& specs, const std::vector<target>& selections,
     int controller) {
-    if (kinds.size() != selections.size()) return std::nullopt;
+    if (specs.size() != selections.size()) return std::nullopt;
     std::vector<stack_target> captured;
     captured.reserve(selections.size());
-    for (std::size_t i = 0; i < kinds.size(); ++i) {
+    for (std::size_t i = 0; i < specs.size(); ++i) {
         const auto& selection = selections[i];
-        if (!is_valid_target(b, kinds[i], selection, controller)) return std::nullopt;
+        if (!is_valid_target(b, specs[i], selection, controller)) return std::nullopt;
         if (selection.graveyard_id > 0) {
             captured.push_back({-1, 0, 0, selection.graveyard_id});
         } else if (selection.exile_id > 0) {
@@ -107,15 +199,14 @@ std::optional<std::vector<stack_target>> capture_targets(
     return captured;
 }
 
-bool has_legal_targets(const Battle& b, const std::vector<target_kind>& kinds, int controller) {
-    return std::all_of(kinds.begin(), kinds.end(), [&](target_kind kind) {
-        if (is_graveyard_card_target(kind)) return finds_graveyard_card(b, kind, controller);
-        if (kind == target_kind::exile_card) return finds_exiled_card(b);
-        if (kind == target_kind::spell) return finds_spell(b);
+bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, int controller) {
+    return std::all_of(specs.begin(), specs.end(), [&](const target_spec& spec) {
+        const target_kind kind = spec.kind;
+        if (is_graveyard_card_target(kind)) return finds_graveyard_card(b, spec, controller);
+        if (kind == target_kind::exile_card) return finds_exiled_card(b, spec, controller);
+        if (kind == target_kind::spell) return finds_spell(b, spec, controller);
         if (kind != target_kind::creature && kind != target_kind::permanent) return true;
-        const auto matches = [&](const permanent& object) {
-            return kind == target_kind::permanent ? object.id > 0 : is_creature(b, object);
-        };
+        const auto matches = [&](const permanent& object) { return permanent_qualifies(b, spec, object, controller); };
         return std::any_of(b.players[0].battlefield.begin(), b.players[0].battlefield.end(), matches) ||
                std::any_of(b.players[1].battlefield.begin(), b.players[1].battlefield.end(), matches);
     });

@@ -148,7 +148,8 @@ static void show_board(const Battle& b, int acting){
 
 // Asks for one target per entry in targets_needed. play_card checks they're legal.
 static bool read_targets(const card& c, effect_event event, std::vector<target>& targets, int ability_index = 1){
-    for(target_kind kind : targets_needed(c, event, ability_index)){
+    for(const target_spec& spec : targets_needed(c, event, ability_index)){
+        const target_kind kind = spec.kind;
         if (kind == target_kind::spell) {
             std::cout << "Target spell ID: ";
             int id;

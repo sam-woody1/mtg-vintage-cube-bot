@@ -644,9 +644,11 @@ int main() {
         run_zone_event_tests(deck, all);
         run_damage_prevention_tests(deck, all);
         run_draw_replacement_tests(deck, all);
+        run_target_filter_tests(deck, all);
         run_cube_card_tests(deck, all);
-    run_cube_stage1_tests(deck, all);
-    run_cube_stage1b_tests(deck, all);
+        run_cube_stage1_tests(deck, all);
+        run_cube_stage1b_tests(deck, all);
+        run_cube_stage2_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

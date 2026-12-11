@@ -37,17 +37,17 @@ void engine_detail::resolve_top(Battle& b) {
         return;
     }
 
-    const auto kinds = targets_needed(entry.source, entry.event, entry.ability_index);
-    if (kinds.size() != entry.targets.size()) {
+    const auto specs = targets_needed(entry.source, entry.event, entry.ability_index);
+    if (specs.size() != entry.targets.size()) {
         finish_resolution(b, entry);
         return;
     }
     resolution_progress progress;
-    progress.legal_targets.reserve(kinds.size());
-    for (std::size_t i = 0; i < kinds.size(); ++i)
-        progress.legal_targets.push_back(is_valid_target(b, kinds[i], locate_target(b, entry.targets[i]),
+    progress.legal_targets.reserve(specs.size());
+    for (std::size_t i = 0; i < specs.size(); ++i)
+        progress.legal_targets.push_back(is_valid_target(b, specs[i], locate_target(b, entry.targets[i]),
                                                         entry.controller));
-    if (!kinds.empty() && std::none_of(progress.legal_targets.begin(), progress.legal_targets.end(),
+    if (!specs.empty() && std::none_of(progress.legal_targets.begin(), progress.legal_targets.end(),
                                       [](bool legal) { return legal; })) {
         finish_resolution(b, entry);
         return;

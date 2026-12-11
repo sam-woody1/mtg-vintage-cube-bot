@@ -4,15 +4,36 @@
 -- Snapshot: https://api.scryfall.com/cards/collection (2026-12-11T16:21:35.459Z)
 BEGIN TRANSACTION;
 
+-- Auriok Salvagers (CubeList.txt line 31) https://scryfall.com/card/2xm/6/auriok-salvagers
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1031, 'Auriok Salvagers', '{3}{W}', '{1}{W}: Return target artifact card with mana value 1 or less from your graveyard to your hand.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1031, 'Creature');
+INSERT INTO card_subtypes VALUES (1031, 'Human'), (1031, 'Soldier');
+
+-- Exorcise (CubeList.txt line 49) https://scryfall.com/card/dsk/8/exorcise
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1049, 'Exorcise', '{1}{W}', 'Exile target artifact, enchantment, or creature with power 4 or greater.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1049, 'Sorcery');
+
 -- Ancestral Recall (CubeList.txt line 93) https://scryfall.com/card/ydmu/32/ancestral-recall
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1093, 'Ancestral Recall', '{U}', 'Target player draws three cards.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1093, 'Instant');
 
+-- Stern Scolding (CubeList.txt line 98) https://scryfall.com/card/hoc/183/stern-scolding
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1098, 'Stern Scolding', '{U}', 'Counter target creature spell with power or toughness 2 or less.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1098, 'Instant');
+
 -- Counterspell (CubeList.txt line 101) https://scryfall.com/card/dsc/114/counterspell
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1101, 'Counterspell', '{U}{U}', 'Counter target spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1101, 'Instant');
+
+-- Cut Down (CubeList.txt line 153) https://scryfall.com/card/dmu/89/cut-down
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1153, 'Cut Down', '{B}', 'Destroy target creature with total power and toughness 5 or less.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1153, 'Instant');
 
 -- Dark Ritual (CubeList.txt line 154) https://scryfall.com/card/msc/793/dark-ritual
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -36,6 +57,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1172, 'Mind Twist', '{X}{B}', 'Target player discards X cards at random.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1172, 'Sorcery');
 
+-- Unearth (CubeList.txt line 175) https://scryfall.com/card/2x2/96/unearth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1175, 'Unearth', '{B}', 'Return target creature card with mana value 3 or less from your graveyard to the battlefield.
+Cycling {2} ({2}, Discard this card: Draw a card.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1175, 'Sorcery');
+
 -- Night's Whisper (CubeList.txt line 180) https://scryfall.com/card/trc/446/nights-whisper
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1180, 'Night''s Whisper', '{1}{B}', 'You draw two cards and lose 2 life.', NULL, NULL, NULL);
@@ -57,6 +84,12 @@ INSERT INTO card_subtypes VALUES (1218, 'Kavu');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1228, 'Lightning Bolt', '{R}', 'Lightning Bolt deals 3 damage to any target.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1228, 'Instant');
+
+-- Firebolt (CubeList.txt line 238) https://scryfall.com/card/mh1/122/firebolt
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1238, 'Firebolt', '{R}', 'Firebolt deals 2 damage to any target.
+Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1238, 'Sorcery');
 
 -- Flame Slash (CubeList.txt line 239) https://scryfall.com/card/cn2/157/flame-slash
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -95,6 +128,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1255, 'Elvish Mystic', '{G}', '{T}: Add {G}.', 1, 1, NULL);
 INSERT INTO card_types VALUES (1255, 'Creature');
 INSERT INTO card_subtypes VALUES (1255, 'Elf'), (1255, 'Druid');
+
+-- Haywire Mite (CubeList.txt line 256) https://scryfall.com/card/soc/349/haywire-mite
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1256, 'Haywire Mite', '{1}', 'When this creature dies, you gain 2 life.
+{G}, Sacrifice this creature: Exile target noncreature artifact or noncreature enchantment.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1256, 'Artifact'), (1256, 'Creature');
+INSERT INTO card_subtypes VALUES (1256, 'Insect');
 
 -- Llanowar Elves (CubeList.txt line 259) https://scryfall.com/card/fdn/227/llanowar-elves
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -699,6 +739,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1544, 'Land');
 INSERT INTO card_subtypes VALUES (1544, 'Town');
 
+-- Strip Mine (CubeList.txt line 545) https://scryfall.com/card/vma/316/strip-mine
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1545, 'Strip Mine', '', '{T}: Add {C}.
+{T}, Sacrifice this land: Destroy target land.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1545, 'Land');
+
 -- Tolarian Academy (CubeList.txt line 546) https://scryfall.com/card/vma/319/tolarian-academy
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1546, 'Tolarian Academy', '', '{T}: Add {U} for each artifact you control.', NULL, NULL, NULL);
@@ -709,6 +755,12 @@ INSERT INTO card_supertypes VALUES (1546, 'Legendary');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1549, 'Verdant Catacombs', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1549, 'Land');
+
+-- Wasteland (CubeList.txt line 550) https://scryfall.com/card/ema/248/wasteland
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1550, 'Wasteland', '', '{T}: Add {C}.
+{T}, Sacrifice this land: Destroy target nonbasic land.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1550, 'Land');
 
 -- Windswept Heath (CubeList.txt line 551) https://scryfall.com/card/mh3/235/windswept-heath
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

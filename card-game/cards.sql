@@ -154,7 +154,7 @@ CREATE TABLE card_draw_replacements (
 -- Its effect rows are executed in position order.
 --   event : cast, enters, enters_tapped, dies, upkeep, attacks, activated
 --           other_creature_dies, other_creature_you_control_enters, land_you_control_enters
---   action: damage, draw, gain_life, destroy, adjust_stats, counter, search_library, add_mana
+--   action: damage, draw, gain_life, destroy, exile (a chosen creature or permanent), adjust_stats, counter, search_library, add_mana
 --   amount: how much (damage, cards, life); must be > 0 for those three
 --           adjust_stats applies a signed amount to both stats until cleanup
 --   target: chosen by the player -> any (player or creature), creature, player, spell
@@ -175,6 +175,14 @@ CREATE TABLE card_draw_replacements (
 --   amount_x = 1: the amount is the spell's X (amount 0).
 --   condition: 'threshold' / 'no_threshold' -- the instruction applies only if its controller
 --   has (or doesn't have) seven or more cards in their graveyard as it resolves.
+--   target_filter: further restricts a chosen creature, permanent, spell, graveyard or exile
+--   target. Alternatives are separated by '|' and match when any one does; the terms of an
+--   alternative are separated by single spaces and must all hold. Terms: a card type (creature,
+--   artifact, enchantment, land, instant, sorcery), a supertype (basic, legendary, snow), a color
+--   (white ... green), any of those prefixed with 'non', a bound such as mv<=3, power>=4,
+--   toughness<=2 or power+toughness<=5 (power and toughness bounds fail for noncreatures),
+--   you_control / opponent_controls, and tapped / untapped (permanents only). Examples:
+--   'nonbasic land', 'artifact|enchantment|creature power>=4'.
 --   apply_continuous uses a battlefield recipient. Supply a type, keyword, or
 --   WUBRG color string as continuous_argument when the operation needs one.
 CREATE TABLE card_effects (
@@ -199,6 +207,7 @@ CREATE TABLE card_effects (
     mana TEXT,
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold')),
+    target_filter TEXT,
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -466,5 +475,25 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target)
            (43, 2, 'cast', 'gain_life', 1, 'you');
 INSERT INTO card_draw_replacements (card_id, position, kind, amount)
     VALUES (41, 1, 'draw_two', 0), (42, 1, 'mill_and_return', 2), (44, 1, 'win_with_empty_library', 0);
+
+
+-- Target filter fixtures (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (45, 'Quarry Breaker', '{1}{R}', 'Destroy target nonbasic land.', NULL, NULL),
+    (46, 'Measured Rebuke', '{U}', 'Counter target creature spell with power or toughness 2 or less.', NULL, NULL),
+    (47, 'Hollow Verdict', '{1}{B}',
+         'Destroy target nonblack creature an opponent controls with total power and toughness 5 or less.', NULL, NULL),
+    (48, 'Relic Sifter', '{W}',
+         'Return target artifact card with mana value 1 or less from your graveyard to your hand.', NULL, NULL),
+    (49, 'Tether Snare', '{W}', 'Exile target tapped creature.', NULL, NULL),
+    (50, 'Cinderhex Imp', '{1}{B/R}', '', 2, 2);
+INSERT INTO card_types VALUES (45, 'Sorcery'), (46, 'Instant'), (47, 'Instant'), (48, 'Sorcery'),
+                             (49, 'Instant'), (50, 'Creature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter) VALUES
+    (45, 1, 'cast', 'destroy', 0, 'permanent', 'nonbasic land'),
+    (46, 1, 'cast', 'counter', 0, 'spell', 'creature power<=2|creature toughness<=2'),
+    (47, 1, 'cast', 'destroy', 0, 'creature', 'nonblack opponent_controls power+toughness<=5'),
+    (48, 1, 'cast', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 'artifact mv<=1'),
+    (49, 1, 'cast', 'exile', 0, 'creature', 'tapped');
 
 COMMIT;

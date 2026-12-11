@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "114c9443309bf0b2a03bea64d8635227b4620ed704d42292d177ad4dcba45c71",
-      "entries": 36
+      "sha256": "590034d6427d95d1d3bc4b4849cf0c7822806d8e146e45c6bffea1bf55db1d60",
+      "entries": 37
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "fd2438b4bcc5318882016a0c605d2769d4746a0a366f83d067c3c1f42626b1e0",
-      "entries": 118
+      "sha256": "4167ee79fdcc4e3731d36a3cd271eb34dcb7c0b1dd5ceba20b4a62d0b11678e8",
+      "entries": 127
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -22,8 +22,8 @@
       "entries": 552
     },
     "oracle": {
-      "source": "https://data.scryfall.io/oracle-cards/oracle-cards-20261211100200.jsonl.gz",
-      "sha256": "ef37e263d3cb996cd279dcf298d3205ac06e8cd0037b7460c6ade5f3ead2085c"
+      "source": "https://data.scryfall.io/oracle-cards/oracle-cards-20261209100204.jsonl.gz",
+      "sha256": "94c197aefb0243af36d2d37e7044177ff6848d78eb30dcdb41a1ad8bb099f1f6"
     }
   },
   "totals": {
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 118,
-      "registered_without_gameplay": 434
+      "implemented_with_behaviour_test": 127,
+      "registered_without_gameplay": 425
     },
     "tags": {
       "activated_ability": 216,
@@ -104,7 +104,7 @@
     },
     "type_and_subtype": {
       "status": "partial",
-      "detail": "Card types, supertypes, and subtypes can filter searches. Other type rules and selectors are pending."
+      "detail": "Card types, supertypes, and subtypes filter searches; types, supertypes, colors, mana value, power, toughness, controller and tapped state filter targets. Other type rules are pending."
     },
     "variable_stats": {
       "status": "missing",
@@ -1493,7 +1493,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 32,
@@ -2193,7 +2193,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 50,
@@ -4179,7 +4179,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 99,
@@ -6149,7 +6149,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 154,
@@ -6835,7 +6835,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 176,
@@ -9322,7 +9322,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 239,
@@ -9996,7 +9996,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 257,
@@ -20921,7 +20921,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 546,
@@ -21089,7 +21089,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 551,

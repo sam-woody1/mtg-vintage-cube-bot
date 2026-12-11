@@ -96,6 +96,37 @@ enum class card_type {
 };
 
 enum class card_supertype { basic, legendary, snow, world, ongoing };
+
+// Further restrictions on a chosen target, beyond what its target_kind allows ("target nonbasic
+// land", "target creature spell with power or toughness 2 or less"). The target qualifies when it
+// matches any one alternative, and an alternative matches when every one of its terms holds.
+enum class filter_stat { mana_value, power, toughness, power_plus_toughness };
+struct stat_bound {
+    filter_stat stat = filter_stat::mana_value;
+    bool at_most = true;   // value <= limit; false means value >= limit
+    int limit = 0;
+    bool operator==(const stat_bound& other) const {
+        return stat == other.stat && at_most == other.at_most && limit == other.limit;
+    }
+};
+enum class filter_controller { any, you, opponent };
+
+struct target_alternative {
+    std::vector<card_type> types{};              // has every one of these
+    std::vector<card_type> excluded_types{};     // has none of these ("noncreature")
+    std::vector<card_supertype> supertypes{};
+    std::vector<card_supertype> excluded_supertypes{};   // "nonbasic"
+    color_mask colors = 0;            // has every one of these colors
+    color_mask excluded_colors = 0;   // has none of these ("nonblack")
+    std::vector<stat_bound> bounds{}; // power and toughness bounds fail for noncreatures
+    filter_controller controller = filter_controller::any;
+    std::optional<bool> tapped = std::nullopt;
+};
+
+struct target_filter {
+    std::vector<target_alternative> alternatives{};   // empty: no further restriction
+    bool empty() const { return alternatives.empty(); }
+};
 enum class search_destination { hand, battlefield };
 
 constexpr bool is_battlefield_type(card_type type) {
@@ -142,6 +173,7 @@ struct effect {
     std::vector<mana_cost> mana{};
     bool amount_is_x = false;   // the amount is the spell's X
     effect_condition condition = effect_condition::none;
+    target_filter filter{};   // further restricts a chosen target
 };
 
 enum class sacrifice_cost { none, source, creature, another_creature };
@@ -250,6 +282,15 @@ struct card{
         return std::find(keywords.begin(), keywords.end(), k) != keywords.end();
     }
 };
+
+// One target a spell or ability asks for, in the order its effects use them.
+struct target_spec {
+    target_kind kind = target_kind::none;
+    target_filter filter{};
+};
+
+// The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.
+color_mask cost_colors(const mana_cost& cost);
 
 // Load one card by its exact name. Throws std::runtime_error if the
 // database can't be opened, the card isn't found, or any card's data is invalid.

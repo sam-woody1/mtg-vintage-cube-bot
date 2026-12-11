@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 127) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -110,6 +110,18 @@ Cards left for the stages that hold their other mechanics
 
 ## Stage 2: targeting, search, hand and library (~75 new cards)
 
+Part 1: target filters (done, 9 cards)
+- **`target_filter`** column in `card_effects`. It narrows a chosen creature, permanent, spell, graveyard or exile target. Alternatives are separated by `|`, and an alternative's terms are separated by spaces. The terms cover types, supertypes and colors (each also negatable with `non`), `mv`, `power`, `toughness` and `power+toughness` bounds, `you_control`/`opponent_controls`, and `tapped`/`untapped`.
+  - The existing `target_kind` values stay as the zone and base category, and the filter narrows them. This replaced the plan to turn every kind into a preset, which would have meant rewriting every caller for no gain.
+  - `targets_needed` now returns `target_spec` (kind plus filter). The filter is checked when targets are chosen, when triggers are placed and again on resolution, using current characteristics for permanents and printed ones elsewhere. A spell's mana value includes X.
+  - The loader rejects unknown or repeated terms, contradictions, empty alternatives, filters on targets that aren't chosen, and controller or tapped terms where they don't apply. Engine tests are in `tests/target_filter_tests.cpp` and use original fixture cards 45–50.
+- **`exile`** is now accepted from SQL for a chosen creature or permanent. The engine already supported it.
+- **Card colors** now count hybrid and Phyrexian symbols (rule 105.2). Before this, `{B/R}` and `{U/P}` cards were treated as colorless.
+- Playable: Strip Mine, Wasteland, Cut Down, Exorcise, Stern Scolding, Unearth, Haywire Mite and Auriok Salvagers. Firebolt only needed its flashback written as a `card_graveyard_casting` row. Tests are in `tests/cube_stage2_tests.cpp`.
+- A mutation run changed 19 of the new rows. Each one failed the suite except one: replacing Stern Scolding's `creature power<=2` with `power<=2` behaves the same until noncreature spells with power exist (Vehicles, Stage 6).
+- Deferred: cards that target "creature or planeswalker" (Sear, Bitter Triumph and others) wait for planeswalkers in Stage 6, and "another target" (Giver of Runes) needs the source excluded.
+
+Remaining parts:
 - **Target filter spec.** Replaces the growing `target_kind` enum with a filter: types, `non-` types, colours, mana value and power comparisons, controller, and tapped or attacking state. The existing kinds become presets.
 - **Broader library search.** Any card, several types, "A or B" subtypes, a mana value limit, and destination top of library or graveyard (Entomb, Vampiric Tutor).
 - **Library manipulation.** Look at the top N, choose what goes to hand, top, bottom or graveyard, plus scry, surveil and reveal. Implemented as a private choice like `library_search_for`.

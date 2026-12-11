@@ -4,7 +4,7 @@ export const mechanics = {
   special_layout: ["review", "Layout-specific play and state rules."],
   digital_only_card: ["review", "The cube includes a verified digital-only card. Review its eligibility and explicit cube rules."],
   special_permanent_type: ["missing", "Planeswalker and battle characteristics and rules."],
-  type_and_subtype: ["partial", "Card types, supertypes, and subtypes can filter searches. Other type rules and selectors are pending."],
+  type_and_subtype: ["partial", "Card types, supertypes, and subtypes filter searches; types, supertypes, colors, mana value, power, toughness, controller and tapped state filter targets. Other type rules are pending."],
   variable_stats: ["missing", "The catalog requires numeric power and toughness."],
   complex_mana_cost: ["missing", "Only fixed generic, colored, and colorless symbols are supported."],
   keyword: ["partial", "Flying, haste, vigilance, trample, and deathtouch hooks exist."],

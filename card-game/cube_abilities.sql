@@ -354,4 +354,58 @@ INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, sacrifice_so
 INSERT INTO card_effects (card_id, position, event, action, amount, target)
     VALUES (1335, 1, 'put_into_graveyard_from_battlefield', 'draw', 1, 'you');
 
+
+-- ---------------------------------------------------------------------------
+-- Stage 2: target filters
+-- ---------------------------------------------------------------------------
+
+-- Strip Mine: {T}: Add {C}. / {T}, Sacrifice Strip Mine: Destroy target land.
+UPDATE cards SET produces = '{C}' WHERE id = 1545;
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrifice) VALUES (1545, 1, 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (1545, 1, 'activated', 'destroy', 0, 'permanent', 1, 'land');
+
+-- Wasteland: {T}: Add {C}. / {T}, Sacrifice Wasteland: Destroy target nonbasic land.
+UPDATE cards SET produces = '{C}' WHERE id = 1550;
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrifice) VALUES (1550, 1, 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (1550, 1, 'activated', 'destroy', 0, 'permanent', 1, 'nonbasic land');
+
+-- Cut Down: Destroy target creature with total power and toughness 5 or less.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (1153, 1, 'cast', 'destroy', 0, 'creature', 'power+toughness<=5');
+
+-- Exorcise: Exile target artifact, enchantment, or creature with power 4 or greater.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (1049, 1, 'cast', 'exile', 0, 'permanent', 'artifact|enchantment|creature power>=4');
+
+-- Stern Scolding: Counter target creature spell with power or toughness 2 or less.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (1098, 1, 'cast', 'counter', 0, 'spell', 'creature power<=2|creature toughness<=2');
+
+-- Unearth: Return target creature card with mana value 3 or less from your graveyard to the
+-- battlefield. / Cycling {2}
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (1175, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 'mv<=3');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES (1175, 1, '{2}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1175, 1, 'activated', 'draw', 1, 'you', 1);
+
+-- Haywire Mite: When this creature dies, you gain 2 life. / {G}, Sacrifice this creature: Exile
+-- target noncreature artifact or noncreature enchantment.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice) VALUES (1256, 1, '{G}', 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1256, 1, 'dies', 'gain_life', 2, 'you', 1, NULL),
+    (1256, 1, 'activated', 'exile', 0, 'permanent', 1, 'noncreature artifact|noncreature enchantment');
+
+-- Auriok Salvagers: {1}{W}: Return target artifact card with mana value 1 or less from your
+-- graveyard to your hand.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1031, 1, '{1}{W}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (1031, 1, 'activated', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 1, 'artifact mv<=1');
+
+-- Firebolt: Firebolt deals 2 damage to any target. / Flashback {4}{R}
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (1238, 1, 'cast', 'damage', 2, 'any');
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (1238, '{4}{R}', 1);
+
 COMMIT;

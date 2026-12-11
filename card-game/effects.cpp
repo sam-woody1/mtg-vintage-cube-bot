@@ -23,10 +23,10 @@ static void apply_timed_change(Battle& b, const std::vector<target>& targets,
 }
 
 // Everything an effect with this target kind affects.
-static std::vector<target> affected(const Battle& b, int controller,
-                                    target_kind kind, const target& chosen) {
+static std::vector<target> affected(const Battle& b, int controller, const effect& e, const target& chosen) {
+    const target_kind kind = e.target;
     if (engine_detail::is_chosen_target(kind)) {
-        if (is_valid_target(b, kind, chosen, controller)) return {chosen};
+        if (is_valid_target(b, target_spec{kind, e.filter}, chosen, controller)) return {chosen};
         return {};
     }
     std::vector<target> result;
@@ -56,7 +56,7 @@ static std::vector<target> affected(const Battle& b, int controller,
 
 void engine_detail::apply_effect(Battle& b, int controller, const effect& e, const target& t,
                                  int source_id, const std::string& source_name) {
-    const std::vector<target> targets = affected(b, controller, e.target, t);
+    const std::vector<target> targets = affected(b, controller, e, t);
 
     switch (e.action) {
         case effect_action::damage_unpreventable:

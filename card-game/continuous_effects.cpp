@@ -16,18 +16,8 @@ struct projection {
     std::int64_t toughness;
 };
 
-color_mask printed_colors(const mana_cost& cost) {
-    color_mask colors = 0;
-    if (cost.w_cost > 0) colors |= color_bit(card_color::white);
-    if (cost.u_cost > 0) colors |= color_bit(card_color::blue);
-    if (cost.b_cost > 0) colors |= color_bit(card_color::black);
-    if (cost.r_cost > 0) colors |= color_bit(card_color::red);
-    if (cost.g_cost > 0) colors |= color_bit(card_color::green);
-    return colors;
-}
-
 projection printed(const permanent& object) {
-    return {&object, {object.source.types, printed_colors(object.source.cost), object.source.keywords},
+    return {&object, {object.source.types, cost_colors(object.source.cost), object.source.keywords},
             object.source.power.value_or(0), object.source.toughness.value_or(0)};
 }
 
@@ -280,4 +270,20 @@ bool current_has_keyword(const Battle& b, const permanent& object, keyword abili
 
 bool has_printed_abilities(const Battle& b, const permanent& object) {
     return b.continuous_effects.empty() || current_characteristics(b, object).printed_abilities;
+}
+
+color_mask cost_colors(const mana_cost& cost) {
+    static constexpr card_color by_index[] = {card_color::white, card_color::blue, card_color::black,
+                                              card_color::red, card_color::green};
+    const auto bit = [](mana_color color) { return color_bit(by_index[static_cast<int>(color)]); };
+    color_mask colors = 0;
+    if (cost.w_cost > 0) colors |= color_bit(card_color::white);
+    if (cost.u_cost > 0) colors |= color_bit(card_color::blue);
+    if (cost.b_cost > 0) colors |= color_bit(card_color::black);
+    if (cost.r_cost > 0) colors |= color_bit(card_color::red);
+    if (cost.g_cost > 0) colors |= color_bit(card_color::green);
+    for (const auto& symbol : cost.hybrid) colors |= bit(symbol.first) | bit(symbol.second);
+    for (int i = 0; i < 5; ++i)
+        if (cost.phyrexian[i] > 0) colors |= color_bit(by_index[i]);
+    return colors;
 }

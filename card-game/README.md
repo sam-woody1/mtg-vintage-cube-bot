@@ -173,6 +173,19 @@ card later comes back. A battlefield return sets the controller and optional
 tapped state before entry triggers are collected. Other supported destinations
 include the owner's hand, either end of the owner's library, and exile.
 
+A chosen creature, permanent, spell, graveyard or exile target can carry a
+`target_filter` in `card_effects`, such as `nonbasic land` or
+`artifact|enchantment|creature power>=4`. Alternatives are separated by `|`
+and match when any one does, and the space-separated terms of an alternative
+must all hold. Terms cover card types, supertypes and colors (each also with
+`non`), bounds on mana value, power, toughness and their total, controller and
+tapped state. `cards.sql` lists the exact terms. `targets_needed` returns a
+`target_spec` (kind plus filter) per target, and the filter is checked when
+targets are chosen and again on resolution. Permanents use their current
+characteristics, and cards elsewhere use their printed ones. A spell's colors
+come from its mana cost, so hybrid and Phyrexian symbols count every color they
+show.
+
 `card_graveyard_casting` defines an alternate mana cost for casting a card
 from its owner's graveyard and can send it to exile whenever it leaves the
 stack. The cast still requires priority, legal targets, and ordinary timing.

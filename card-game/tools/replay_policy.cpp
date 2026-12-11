@@ -7,7 +7,7 @@
 
 namespace {
 std::optional<std::vector<target>> choose_targets(const Battle& b, int player,
-    const std::vector<target_kind>& kinds, int casting_id = 0) {
+    const std::vector<target_spec>& specs, int casting_id = 0) {
     std::vector<target> choices{{1 - player}, {player}};
     for (int seat : {1 - player, player}) {
         const auto& field = b.players[seat].battlefield;
@@ -19,9 +19,9 @@ std::optional<std::vector<target>> choose_targets(const Battle& b, int player,
     for (const auto& object : b.exile)
         if (object.id != casting_id) choices.push_back({-1, -1, 0, 0, object.id});
     std::vector<target> result;
-    for (const auto kind : kinds) {
+    for (const auto& spec : specs) {
         const auto selected = std::find_if(choices.begin(), choices.end(), [&](const auto& choice) {
-            return is_valid_target(b, kind, choice, player);
+            return is_valid_target(b, spec, choice, player);
         });
         if (selected == choices.end()) return std::nullopt;
         result.push_back(*selected);

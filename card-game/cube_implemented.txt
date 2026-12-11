@@ -125,3 +125,14 @@ Delighted Halfling
 Gleemox
 Lion's Eye Diamond
 Chromatic Star
+
+# Stage 2: target filters
+Strip Mine
+Wasteland
+Cut Down
+Exorcise
+Stern Scolding
+Unearth
+Haywire Mite
+Auriok Salvagers
+Firebolt

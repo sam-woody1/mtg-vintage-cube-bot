@@ -2,13 +2,31 @@
 #include "battle.h"
 
 
-std::vector<target_kind> targets_needed(const card& c, effect_event event = effect_event::cast,
+std::vector<target_spec> targets_needed(const card& c, effect_event event = effect_event::cast,
                                         int ability_index = 1);
-bool is_valid_target(const Battle& b, target_kind kind, const target& t, int controller = -1);
+bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, int controller = -1);
+inline bool is_valid_target(const Battle& b, target_kind kind, const target& t, int controller = -1) {
+    return is_valid_target(b, target_spec{kind}, t, controller);
+}
 std::optional<std::vector<stack_target>> capture_targets(
-    const Battle& b, const std::vector<target_kind>& kinds, const std::vector<target>& selections,
+    const Battle& b, const std::vector<target_spec>& specs, const std::vector<target>& selections,
     int controller = -1);
-bool has_legal_targets(const Battle& b, const std::vector<target_kind>& kinds, int controller = -1);
+bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, int controller = -1);
+
+// What a target filter looks at. Permanents use their current characteristics; cards in other
+// zones use their printed ones.
+struct filter_subject {
+    std::vector<card_type> types;
+    const card* printed = nullptr;   // supertypes
+    color_mask colors = 0;
+    int mana_value = 0;
+    std::optional<int> power;        // creatures only
+    std::optional<int> toughness;
+    int controller = -1;
+    std::optional<bool> tapped;      // permanents only
+};
+// `chooser` is the player choosing the target ("you" in "a creature you control").
+bool matches_filter(const target_filter& filter, const filter_subject& subject, int chooser);
 
 namespace engine_detail {
 bool is_chosen_target(target_kind kind);
