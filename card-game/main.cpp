@@ -273,6 +273,25 @@ static bool read_order(const library_look_view& look, std::vector<int>& group, c
     return true;
 }
 
+static bool do_hand_choice(Battle& b, int player) {
+    const auto choice = hand_choice_for(b, player);
+    if (!choice) return false;
+    std::cout << "Player " << player << ", choose exactly " << choice->count << " marked card(s) from "
+              << (choice->owner == player ? "your hand" : "player " + std::to_string(choice->owner) + "'s hand")
+              << " to discard.\n";
+    for (std::size_t i = 0; i < choice->cards.size(); ++i)
+        std::cout << i << ": " << choice->cards[i].name << (choice->cards[i].eligible ? " *" : "") << '\n';
+    std::vector<int> picks;
+    for (int n = 0; n < choice->count; ++n) {
+        int index;
+        if (!read_int(index)) return false;
+        if (index >= 0 && static_cast<std::size_t>(index) < choice->cards.size())
+            picks.push_back(choice->cards[index].object_id);
+    }
+    if (!choose_hand_cards(b, player, choice->request_id, picks)) std::cout << "Invalid choice.\n";
+    return true;
+}
+
 static bool do_library_look(Battle& b, int player) {
     const auto look = library_look_for(b, player);
     if (!look) return false;
@@ -649,6 +668,11 @@ int main(int argc, char* argv[]){
         const int look_player = library_look_player(b);
         if (look_player >= 0) {
             if (!do_library_look(b, look_player)) return 1;
+            continue;
+        }
+        const int hand_player = hand_choice_player(b);
+        if (hand_player >= 0) {
+            if (!do_hand_choice(b, hand_player)) return 1;
             continue;
         }
         const int trigger_player = trigger_choice_player(b);

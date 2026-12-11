@@ -38,6 +38,10 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
         case target_kind::each_opponent:          // same thing with two players
             result.push_back(target{1 - controller, -1});
             break;
+        case target_kind::each_player:
+            result.push_back(target{b.active_player, -1});
+            result.push_back(target{1 - b.active_player, -1});
+            break;
         case target_kind::each_creature:
             for (int p = 0; p < 2; ++p) {
                 const auto& field = b.players[p].battlefield;
@@ -106,9 +110,26 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
             }
             break;
+        case effect_action::discard_hand: {   // every player's hand goes at once
+            std::vector<zone_move> moves;
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                for (const auto& card_in_hand : b.players[each.player_index].hand)
+                    moves.push_back({card_in_hand.id, {zone::graveyard}});
+            }
+            if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+            break;
+        }
+        case effect_action::look_hand:
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1)
+                    engine_detail::reveal_hand(b, controller, each.player_index);
+            break;
         case effect_action::untap_source:   // handled during resolution, which knows the source
         case effect_action::source_to_library_top:
         case effect_action::library_look:   // resolution pauses for the player's choice
+        case effect_action::discard:
+        case effect_action::discard_chosen:
             break;
         case effect_action::lose_life:
             for (const auto& each : targets)

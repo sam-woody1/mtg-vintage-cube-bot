@@ -39,6 +39,7 @@ struct Player {
     std::vector<card_instance> hand;
     std::vector<permanent> battlefield;
     std::vector<card_instance> graveyard;
+    std::vector<int> hand_seen_by_opponent{};   // object IDs of hand cards the opponent has seen
 };
 
 void lose_life (Player& player, int amount);

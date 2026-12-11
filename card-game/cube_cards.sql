@@ -52,6 +52,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1101, 'Counterspell', '{U}{U}', 'Counter target spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1101, 'Instant');
 
+-- Gitaxian Probe (CubeList.txt line 115) https://scryfall.com/card/nph/35/gitaxian-probe
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1115, 'Gitaxian Probe', '{U/P}', '({U/P} can be paid with either {U} or 2 life.)
+Look at target player''s hand.
+Draw a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1115, 'Sorcery');
+
 -- Ponder (CubeList.txt line 116) https://scryfall.com/card/trc/440/ponder
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1116, 'Ponder', '{U}', 'Look at the top three cards of your library, then put them back in any order. You may shuffle.
@@ -106,15 +113,30 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Target creature gets -5/-5 until end of turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1165, 'Instant');
 
+-- Duress (CubeList.txt line 169) https://scryfall.com/card/fdn/606/duress
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1169, 'Duress', '{B}', 'Target opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1169, 'Sorcery');
+
 -- Imperial Seal (CubeList.txt line 170) https://scryfall.com/card/2x2/79/imperial-seal
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1170, 'Imperial Seal', '{B}', 'Search your library for a card, then shuffle and put that card on top. You lose 2 life.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1170, 'Sorcery');
 
+-- Inquisition of Kozilek (CubeList.txt line 171) https://scryfall.com/card/2x2/80/inquisition-of-kozilek
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1171, 'Inquisition of Kozilek', '{B}', 'Target player reveals their hand. You choose a nonland card from it with mana value 3 or less. That player discards that card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1171, 'Sorcery');
+
 -- Mind Twist (CubeList.txt line 172) https://scryfall.com/card/me3/72/mind-twist
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1172, 'Mind Twist', '{X}{B}', 'Target player discards X cards at random.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1172, 'Sorcery');
+
+-- Thoughtseize (CubeList.txt line 174) https://scryfall.com/card/2xm/109/thoughtseize
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1174, 'Thoughtseize', '{B}', 'Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1174, 'Sorcery');
 
 -- Unearth (CubeList.txt line 175) https://scryfall.com/card/2x2/96/unearth
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -126,6 +148,11 @@ INSERT INTO card_types VALUES (1175, 'Sorcery');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1178, 'Demonic Tutor', '{1}{B}', 'Search your library for a card, put that card into your hand, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1178, 'Sorcery');
+
+-- Hymn to Tourach (CubeList.txt line 179) https://scryfall.com/card/ema/92/hymn-to-tourach
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1179, 'Hymn to Tourach', '{B}{B}', 'Target player discards two cards at random.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1179, 'Sorcery');
 
 -- Night's Whisper (CubeList.txt line 180) https://scryfall.com/card/trc/446/nights-whisper
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -149,6 +176,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1228, 'Lightning Bolt', '{R}', 'Lightning Bolt deals 3 damage to any target.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1228, 'Instant');
 
+-- Faithless Looting (CubeList.txt line 237) https://scryfall.com/card/soc/244/faithless-looting
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1237, 'Faithless Looting', '{R}', 'Draw two cards, then discard two cards.
+Flashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1237, 'Sorcery');
+
 -- Firebolt (CubeList.txt line 238) https://scryfall.com/card/mh1/122/firebolt
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1238, 'Firebolt', '{R}', 'Firebolt deals 2 damage to any target.
@@ -159,6 +192,11 @@ INSERT INTO card_types VALUES (1238, 'Sorcery');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1239, 'Flame Slash', '{R}', 'Flame Slash deals 4 damage to target creature.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1239, 'Sorcery');
+
+-- Wheel of Fortune (CubeList.txt line 242) https://scryfall.com/card/vma/192/wheel-of-fortune
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1242, 'Wheel of Fortune', '{2}{R}', 'Each player discards their hand, then draws seven cards.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1242, 'Sorcery');
 
 -- Pyrite Spellbomb (CubeList.txt line 244) https://scryfall.com/card/2xm/283/pyrite-spellbomb
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -373,6 +411,17 @@ INSERT INTO card_types VALUES (1394, 'Instant');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1411, 'Vindicate', '{1}{W}{B}', 'Destroy target permanent.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1411, 'Sorcery');
+
+-- Traumatic Critique (CubeList.txt line 413) https://scryfall.com/card/sos/239/traumatic-critique
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1413, 'Traumatic Critique', '{X}{U}{R}', 'Traumatic Critique deals X damage to any target. Draw two cards, then discard a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1413, 'Instant');
+
+-- Relic of Sauron (CubeList.txt line 442) https://scryfall.com/card/ltc/79/relic-of-sauron
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1442, 'Relic of Sauron', '{4}', '{T}: Add two mana in any combination of {U}, {B}, and/or {R}.
+{3}, {T}: Draw two cards, then discard a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1442, 'Artifact');
 
 -- Gleaming Bastion (CubeList.txt line 451) https://scryfall.com/card/msh/267/gleaming-bastion
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

@@ -14,6 +14,8 @@ game_decision current_decision(const Battle& b) {
         return {decision_kind::library_search, chooser};
     if (const int chooser = library_look_player(b); chooser >= 0)
         return {decision_kind::library_look, chooser};
+    if (const int chooser = hand_choice_player(b); chooser >= 0)
+        return {decision_kind::hand_choice, chooser};
     if (const int chooser = trigger_choice_player(b); chooser >= 0)
         return {decision_kind::trigger, chooser};
     if (const int chooser = priority_player(b); chooser >= 0)
@@ -63,6 +65,10 @@ struct dispatch {
     bool operator()(const look_action& action) const {
         return decision == decision_kind::library_look &&
             choose_library_look(b, player, action.request_id, action.choice);
+    }
+    bool operator()(const hand_choice_action& action) const {
+        return decision == decision_kind::hand_choice &&
+            choose_hand_cards(b, player, action.request_id, action.object_ids);
     }
     bool operator()(const trigger_action& action) const {
         return decision == decision_kind::trigger &&

@@ -515,4 +515,63 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1343, 1, 'activated', 'draw', 1, 'you', 2),
     (1343, 2, 'activated', 'source_to_library_top', 0, 'none', 2);
 
+
+-- ---------------------------------------------------------------------------
+-- Stage 2: hands and discards
+-- ---------------------------------------------------------------------------
+
+-- Gitaxian Probe: Look at target player's hand. / Draw a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1115, 1, 'cast', 'look_hand', 0, 'player'),
+    (1115, 2, 'cast', 'draw', 1, 'you');
+
+-- Duress: Target opponent reveals their hand. You choose a noncreature, nonland card from it. That
+-- player discards that card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_filter)
+    VALUES (1169, 1, 'cast', 'discard_chosen', 1, 'opponent', 'noncreature nonland');
+
+-- Inquisition of Kozilek: Target player reveals their hand. You choose a nonland card from it with
+-- mana value 3 or less. That player discards that card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_filter)
+    VALUES (1171, 1, 'cast', 'discard_chosen', 1, 'player', 'nonland mv<=3');
+
+-- Thoughtseize: Target player reveals their hand. You choose a nonland card from it. That player
+-- discards that card. You lose 2 life.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_filter) VALUES
+    (1174, 1, 'cast', 'discard_chosen', 1, 'player', 'nonland'),
+    (1174, 2, 'cast', 'lose_life', 2, 'you', NULL);
+
+-- Hymn to Tourach: Target player discards two cards at random.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1179, 1, 'cast', 'discard_random', 2, 'player');
+
+-- Faithless Looting: Draw two cards, then discard two cards. / Flashback {2}{R}
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1237, 1, 'cast', 'draw', 2, 'you'),
+    (1237, 2, 'cast', 'discard', 2, 'you');
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (1237, '{2}{R}', 1);
+
+-- Wheel of Fortune: Each player discards their hand, then draws seven cards.
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1242, 1, 'cast', 'discard_hand', 0, 'each_player'),
+    (1242, 2, 'cast', 'draw', 7, 'you'),
+    (1242, 3, 'cast', 'draw', 7, 'each_opponent');
+
+-- Traumatic Critique: Traumatic Critique deals X damage to any target. Draw two cards, then
+-- discard a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_x) VALUES
+    (1413, 1, 'cast', 'damage', 0, 'any', 1),
+    (1413, 2, 'cast', 'draw', 2, 'you', NULL),
+    (1413, 3, 'cast', 'discard', 1, 'you', NULL);
+
+-- Relic of Sauron: {T}: Add two mana in any combination of {U}, {B}, and/or {R}. / {3}, {T}: Draw
+-- two cards, then discard a card.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces)
+    VALUES (1442, 1, '{U}{U}|{U}{B}|{U}{R}|{B}{B}|{B}{R}|{R}{R}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source)
+    VALUES (1442, 1, '{3}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1442, 1, 'activated', 'draw', 2, 'you', 1),
+    (1442, 2, 'activated', 'discard', 1, 'you', 1);
+
 COMMIT;

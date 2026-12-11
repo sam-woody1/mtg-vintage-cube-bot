@@ -7,7 +7,7 @@ target_link_libraries(card_game_sqlite PRIVATE Threads::Threads ${CMAKE_DL_LIBS}
 add_library(card_engine STATIC
     abilities.cpp battle.cpp cards.cpp casting_permissions.cpp combat.cpp combat_damage.cpp
     continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp graveyard_effects.cpp
-    library_look.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
+    hand_choice.cpp library_look.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
     zone_replacements.cpp zone_triggers.cpp zones.cpp)
 target_compile_features(card_engine PUBLIC cxx_std_17)
 target_include_directories(card_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -44,11 +44,11 @@ if(BUILD_TESTING)
         tests/graveyard_effect_tests.cpp tests/graveyard_cast_tests.cpp
         tests/casting_permission_tests.cpp tests/continuous_effect_tests.cpp tests/effects_catalog_tests.cpp
         tests/zone_replacement_tests.cpp tests/zone_event_tests.cpp
-        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp
+        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp tests/hand_choice_tests.cpp
         tests/cube_catalog_tests.cpp
         tests/cube_card_tests.cpp tests/cube_stage1_tests.cpp tests/cube_stage1b_tests.cpp
         tests/cube_stage2_tests.cpp tests/cube_stage2b_tests.cpp
-        tests/cube_stage2c_tests.cpp)
+        tests/cube_stage2c_tests.cpp tests/cube_stage2d_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     add_dependencies(card_engine_tests card_database)
     add_test(NAME engine COMMAND card_engine_tests)

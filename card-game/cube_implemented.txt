@@ -164,3 +164,14 @@ Preordain
 Ponder
 Stock Up
 Sensei's Divining Top
+
+# Stage 2: hands and discards
+Gitaxian Probe
+Duress
+Inquisition of Kozilek
+Thoughtseize
+Hymn to Tourach
+Faithless Looting
+Wheel of Fortune
+Traumatic Critique
+Relic of Sauron

@@ -3,6 +3,7 @@
 #include "card_instance.h"
 #include "library_search.h"
 #include "library_look.h"
+#include "hand_choice.h"
 
 struct Battle;
 
@@ -46,6 +47,7 @@ struct resolution_progress {
     std::vector<bool> legal_targets;
     std::optional<library_search_request> search;
     std::optional<library_look_request> look;
+    std::optional<hand_choice_request> hand_choice;
 };
 
 struct priority_state {

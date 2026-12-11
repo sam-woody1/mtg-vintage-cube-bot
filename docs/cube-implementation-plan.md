@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 151) | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 160) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -159,11 +159,31 @@ Part 3: library looks (done, 14 cards)
   - Dark Confidant: life loss equal to mana value.
   - Malevolent Rumble and Torsten: tokens.
 
+Part 4: hands and discards (done, 9 cards)
+- New actions:
+  - `discard`: the player discards `amount` (or X) cards of their choice.
+  - `discard_chosen`: the player reveals their hand and the controller picks `amount` cards matching `look_filter`.
+  - `look_hand`: the controller looks at a player's hand.
+  - `discard_hand`: a player discards their hand. The new `each_player` target (allowed only here) discards both hands at once.
+- **How the choice works.** Resolution pauses with a `hand_choice_request`. Only the chooser sees it, through `hand_choice_for`. `choose_hand_cards` or the `hand_choice_action` game action picks exactly the required cards. `decision_kind::hand_choice` exposes it to clients, the CLI prompts for card numbers, and the replay policy takes the first eligible cards. When there is no real choice (no more eligible cards than the count), the cards go without a pause.
+- **Hidden information.** Looking at or revealing a hand records which of its cards the other player has seen. `known_hand_cards` lists those still in the hand; a card that leaves and comes back, or is drawn later, is unknown.
+- The loader now accepts `amount_x` on damage, draw and life effects (Traumatic Critique).
+- Engine tests are in `tests/hand_choice_tests.cpp` and use original fixture cards 62–67. They include 13 database rows the loader must reject.
+- Playable: Gitaxian Probe, Duress, Inquisition of Kozilek, Thoughtseize, Hymn to Tourach, Faithless Looting, Wheel of Fortune, Traumatic Critique and Relic of Sauron. Tests are in `tests/cube_stage2d_tests.cpp`.
+- A mutation run changed 28 rows, and each one fails the suite or the loader. Engine mutations (ignoring the filter, letting the owner choose, skipping the reveal, discarding only one hand for `each_player`) also fail it.
+- Deferred. Each card also needs a mechanic from a later stage:
+  - Discard as a cost: Bone Shards, Bitter Triumph, Mox Diamond, Formidable Speaker, Collective Brutality (escalate).
+  - Each player choosing a discard: Liliana of the Veil (planeswalker), Balance.
+  - Grief (evoke), Elite Spellbinder and Deep-Cavern Bat (exile from hand), Anointed Peacekeeper (naming a card).
+  - Frantic Search (untap up to three lands), Chain of Smog (copies), Urza's Bauble (delayed draw).
+  - Tokens or counters: Seasoned Pyromancer, Occult Epiphany, Archon of Cruelty, Fear of Missing Out.
+  - Discard triggers: Inti, Ivora, Currency Converter.
+
 Remaining parts:
 - **Target filter spec.** Replaces the growing `target_kind` enum with a filter: types, `non-` types, colours, mana value and power comparisons, controller, and tapped or attacking state. The existing kinds become presets.
 - **Broader library search.** Any card, several types, "A or B" subtypes, a mana value limit, and destination top of library or graveyard (Entomb, Vampiric Tutor).
 - **Library manipulation.** Look at the top N, choose what goes to hand, top, bottom or graveyard, plus scry, surveil and reveal. Implemented as a private choice like `library_search_for`.
-- **Hand inspection and discard.** Look at or reveal a hand, choose a card to discard (Thoughtseize), random discard (Hymn to Tourach), and discard as an effect or a cost.
+- **Discard as a cost** (Bone Shards, Mox Diamond), carried over from part 4.
 - **Optional effects ("you may")**: declining a triggered ability or an action on resolution, as on Eternal Witness.
 - **Bounce**, **tap/untap effects**, **edicts and sacrifice as an effect or additional cost**, and **put onto the battlefield from hand** (Show and Tell, Sneak Attack base).
 

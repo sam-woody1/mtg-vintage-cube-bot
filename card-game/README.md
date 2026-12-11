@@ -190,6 +190,19 @@ to that player), and `choose_library_look` or a `look_action` takes a
 so zone replacements apply. `source_to_library_top` puts an activated
 ability's source on top of its owner's library (Sensei's Divining Top).
 
+Hands have four more actions:
+- `discard`: the player discards `amount` (or X) cards of their choice.
+- `discard_chosen`: the player reveals their hand and the controller picks
+  `amount` cards, limited by `look_filter` (Thoughtseize uses `nonland`).
+- `look_hand`: the controller looks at the player's hand.
+- `discard_hand`: the player discards their hand. Target `each_player` discards
+  every hand at once (Wheel of Fortune).
+
+A discard with a real choice pauses resolution. `hand_choice_for` shows the
+chooser the hand with eligible cards marked, and `choose_hand_cards` or a
+`hand_choice_action` takes exactly `count` of them. `known_hand_cards` lists the
+cards in the opponent's hand that a player has seen.
+
 Graveyard effects can target cards in either graveyard or restrict the target
 to the acting player's graveyard. The catalog can additionally restrict the
 target to a creature or permanent card. A target's ID expires when the card
@@ -298,6 +311,7 @@ Both players share the keyboard.
 - Use `cast-permitted <card ID>` for temporary grants shown beside a graveyard
   or exiled card. Select the grant ID when more than one applies.
 - During a library search, enter the option number, `-1` to find nothing, or `-2` to not search when the search is optional.
+- When a discard needs a choice, enter the number of each card to discard (marked cards are eligible).
 - When looking at the top of your library, enter a destination for each card in turn (`0` top, `1` bottom, `2` graveyard, `3` hand, as the effect allows). Then enter the order of the top and bottom groups as card numbers, top first, and answer whether to shuffle when the effect allows it.
 - For a zone replacement, enter the numbered effect or life-payment decision.
 - For damage prevention and draw replacements, select the displayed option.

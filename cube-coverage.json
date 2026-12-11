@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "36158b209fef130ed0a45fed30dc42acd0bbacfe4d7ebbe92772f5af1181cbd9",
-      "entries": 39
+      "sha256": "e18053b6447e509492adb9acba283f773413a1bd1ded762d4fd007cf6278d2f1",
+      "entries": 40
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "f28e17abfd63402110854b580898cd6e582ecafc0089c0c1472ca18eb1b838ff",
-      "entries": 151
+      "sha256": "5e0abc406b82e57ef96da90a572934eca14f8dfa698454ffa9c520cf44f2668d",
+      "entries": 160
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 151,
-      "registered_without_gameplay": 401
+      "implemented_with_behaviour_test": 160,
+      "registered_without_gameplay": 392
     },
     "tags": {
       "activated_ability": 216,
@@ -235,8 +235,8 @@
       "detail": "Scry, surveil, putting the top cards back in any order (with an optional shuffle), and taking some to hand with the rest on the bottom are supported. Revealing to opponents, exiling from the top, and looks of variable size are pending."
     },
     "discard": {
-      "status": "missing",
-      "detail": "Discard as an effect or cost. Cleanup discard exists."
+      "status": "partial",
+      "detail": "Discarding as an effect is supported: cards of the player's choice, cards the caster picks from a revealed hand (with a filter), random cards, and whole hands. Looking at a hand is remembered per card. Discard as a cost, \"each player discards\" with a choice, and discard triggers are pending."
     },
     "sacrifice": {
       "status": "partial",
@@ -2152,9 +2152,7 @@
         "discard",
         "sacrifice"
       ],
-      "missing_primitives": [
-        "discard"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -2753,7 +2751,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap",
         "multiple_faces",
         "special_permanent_type"
@@ -2800,7 +2797,6 @@
       "missing_primitives": [
         "alternative_or_additional_cost",
         "counters",
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -4092,7 +4088,6 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "discard",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -4555,7 +4550,6 @@
         "tap_or_untap_effect"
       ],
       "missing_primitives": [
-        "discard",
         "tap_or_untap_effect"
       ],
       "implementation": "registered_without_gameplay"
@@ -4687,7 +4681,7 @@
       "missing_primitives": [
         "complex_mana_cost"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 116,
@@ -5246,7 +5240,6 @@
       ],
       "missing_primitives": [
         "counters",
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -5296,7 +5289,6 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap",
         "multiple_faces"
       ],
@@ -5809,7 +5801,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -6005,9 +5996,7 @@
         "target",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "discard"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -6075,7 +6064,6 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "discard",
         "special_permanent_type"
       ],
       "implementation": "registered_without_gameplay"
@@ -6283,8 +6271,7 @@
         "target"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "discard"
+        "alternative_or_additional_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -6573,8 +6560,7 @@
         "target"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "discard"
+        "alternative_or_additional_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -6603,10 +6589,8 @@
         "discard",
         "target"
       ],
-      "missing_primitives": [
-        "discard"
-      ],
-      "implementation": "registered_without_gameplay"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 170,
@@ -6660,10 +6644,8 @@
         "discard",
         "target"
       ],
-      "missing_primitives": [
-        "discard"
-      ],
-      "implementation": "registered_without_gameplay"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 172,
@@ -6692,7 +6674,6 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "discard",
         "voting_or_random"
       ],
       "implementation": "implemented_with_behaviour_test"
@@ -6752,10 +6733,8 @@
         "life",
         "target"
       ],
-      "missing_primitives": [
-        "discard"
-      ],
-      "implementation": "registered_without_gameplay"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 175,
@@ -6817,8 +6796,7 @@
         "target"
       ],
       "missing_primitives": [
-        "copy",
-        "discard"
+        "copy"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -6853,7 +6831,6 @@
         "target"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -6911,10 +6888,9 @@
         "voting_or_random"
       ],
       "missing_primitives": [
-        "discard",
         "voting_or_random"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 180,
@@ -7614,7 +7590,6 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "discard",
         "extra_turn_or_combat",
         "keyword_gap",
         "tap_or_untap_effect"
@@ -7718,7 +7693,6 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -7792,8 +7766,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "counters",
-        "discard"
+        "counters"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -7841,7 +7814,6 @@
       ],
       "missing_primitives": [
         "counters",
-        "discard",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -8341,7 +8313,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -8414,7 +8385,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "voting_or_random"
       ],
       "implementation": "registered_without_gameplay"
@@ -9229,10 +9199,9 @@
         "keyword_gap"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 238,
@@ -9379,10 +9348,8 @@
         "discard",
         "draw"
       ],
-      "missing_primitives": [
-        "discard"
-      ],
-      "implementation": "registered_without_gameplay"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 243,
@@ -9682,7 +9649,6 @@
       ],
       "missing_primitives": [
         "copy",
-        "discard",
         "keyword_gap",
         "multiple_faces",
         "tokens"
@@ -10826,7 +10792,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "tap_or_untap_effect"
       ],
       "implementation": "registered_without_gameplay"
@@ -12559,7 +12524,6 @@
         "sacrifice"
       ],
       "missing_primitives": [
-        "discard",
         "mana_choice_or_restriction"
       ],
       "implementation": "implemented_with_behaviour_test"
@@ -12685,7 +12649,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "mana_choice_or_restriction"
       ],
       "implementation": "registered_without_gameplay"
@@ -13084,7 +13047,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap",
         "tokens"
       ],
@@ -13662,7 +13624,6 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -14334,9 +14295,7 @@
         "other_trigger",
         "sacrifice"
       ],
-      "missing_primitives": [
-        "discard"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -14866,8 +14825,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "counters",
-        "discard"
+        "counters"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -15139,7 +15097,6 @@
       "missing_primitives": [
         "complex_mana_cost",
         "counters",
-        "discard",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -15188,7 +15145,6 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -15254,7 +15210,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "modes"
       ],
       "implementation": "registered_without_gameplay"
@@ -15408,7 +15363,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "keyword_gap",
         "modes",
         "variable_stats"
@@ -16088,10 +16042,9 @@
         "target"
       ],
       "missing_primitives": [
-        "complex_mana_cost",
-        "discard"
+        "complex_mana_cost"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 414,
@@ -16131,7 +16084,6 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "discard",
         "special_permanent_type"
       ],
       "implementation": "registered_without_gameplay"
@@ -17241,7 +17193,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "discard",
         "special_permanent_type"
       ],
       "implementation": "registered_without_gameplay"
@@ -17405,10 +17356,9 @@
         "mana_choice_or_restriction"
       ],
       "missing_primitives": [
-        "discard",
         "mana_choice_or_restriction"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 443,
@@ -20108,7 +20058,6 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
@@ -20582,7 +20531,6 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "discard",
         "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"

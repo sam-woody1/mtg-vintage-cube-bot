@@ -173,6 +173,10 @@ static effect_action parse_action(std::string_view text) {
     if (text == "source_to_library_top") return effect_action::source_to_library_top;
     if (text == "scry" || text == "surveil" || text == "look_arrange" || text == "look_take")
         return effect_action::library_look;
+    if (text == "discard") return effect_action::discard;
+    if (text == "discard_chosen") return effect_action::discard_chosen;
+    if (text == "look_hand") return effect_action::look_hand;
+    if (text == "discard_hand") return effect_action::discard_hand;
 
     throw std::runtime_error("Unknown effect action: " + std::string(text));
 }
@@ -195,6 +199,7 @@ static target_kind parse_target(std::string_view text) {
     if (text == "own_graveyard_permanent") return target_kind::own_graveyard_permanent;
     if (text == "exile_card") return target_kind::exile_card;
     if (text == "permanent") return target_kind::permanent;
+    if (text == "each_player") return target_kind::each_player;
 
     throw std::runtime_error("Unknown effect target: " + std::string(text));
 }
@@ -591,7 +596,8 @@ static std::optional<library_look_spec> read_look(sqlite3_stmt* statement, const
     else if (action == "look_take") mode = look_mode::take;
     if (!mode) {
         for (const int column : {23, 24, 25, 26, 27})
-            if (supplied(column)) throw std::runtime_error("look options require a library look action");
+            if (supplied(column) && !(column == 24 && action == "discard_chosen"))
+                throw std::runtime_error("look options require a library look action");
         return std::nullopt;
     }
     library_look_spec look;
@@ -628,6 +634,12 @@ static effect read_effect_row(sqlite3_stmt* statement, const std::string& card_n
         e.event  = parse_event (column_string(statement, 1));
         e.action = parse_action(column_string(statement, 2));
         e.look = read_look(statement, column_string(statement, 2));
+        if (e.action == effect_action::discard_chosen && sqlite3_column_type(statement, 24) != SQLITE_NULL) {
+            e.card_choice = parse_target_filter(column_string(statement, 24));
+            for (const auto& alternative : e.card_choice.alternatives)
+                if (alternative.controller != filter_controller::any || alternative.tapped)
+                    throw std::runtime_error("look_filter can't name a controller or tapped state");
+        }
         e.amount = read_int_value(statement, 3, "effect amount");
         e.target = parse_target(column_string(statement, 4));
         e.ability_index = read_ability_index(statement, 5);
@@ -905,6 +917,22 @@ static void validate_card(const card& c) {
         if (e.action == effect_action::library_look &&
             (e.target != target_kind::you || (e.amount_is_x ? e.amount != 0 : e.amount <= 0)))
             throw std::runtime_error(c.card_name + ": a library look needs target 'you' and a positive amount or amount_x");
+        const bool one_player = e.target == target_kind::player || e.target == target_kind::you ||
+                                e.target == target_kind::opponent || e.target == target_kind::each_opponent;
+        if (e.target == target_kind::each_player && e.action != effect_action::discard_hand)
+            throw std::runtime_error(c.card_name + ": each_player is only for discard_hand");
+        if (e.action == effect_action::discard &&
+            (!one_player || (e.amount_is_x ? e.amount != 0 : e.amount <= 0)))
+            throw std::runtime_error(c.card_name + ": discard needs one player and a positive amount or amount_x");
+        if (e.action == effect_action::discard_chosen &&
+            (!one_player || e.target == target_kind::you || e.amount <= 0 || e.amount_is_x))
+            throw std::runtime_error(c.card_name + ": discard_chosen needs another player and a positive amount");
+        if (e.action == effect_action::look_hand &&
+            (!one_player || e.target == target_kind::you || e.amount != 0))
+            throw std::runtime_error(c.card_name + ": look_hand needs another player and amount 0");
+        if (e.action == effect_action::discard_hand && ((!one_player && e.target != target_kind::each_player) ||
+                                                        e.amount != 0))
+            throw std::runtime_error(c.card_name + ": discard_hand needs a player recipient and amount 0");
         if (e.action == effect_action::source_to_library_top && e.event != effect_event::activated)
             throw std::runtime_error(c.card_name + ": source_to_library_top belongs to an activated ability");
         if (e.action == effect_action::prevent_combat_damage || e.action == effect_action::untap_source ||
@@ -921,7 +949,7 @@ static void validate_card(const card& c) {
                                   e.action == effect_action::draw ||
                                   e.action == effect_action::lose_life ||
                                   e.action == effect_action::gain_life;
-        if (needs_amount && e.amount <= 0) {
+        if (needs_amount && e.amount <= 0 && !e.amount_is_x) {
             throw std::runtime_error(c.card_name + ": effect needs an amount greater than 0");
         }
         const bool hits_players = e.target == target_kind::player || e.target == target_kind::you ||

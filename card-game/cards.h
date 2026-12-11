@@ -73,12 +73,17 @@ enum class effect_action {
     damage_unpreventable, skip_next_draw, replace_next_draw_with_life, lose_life, add_mana,
     discard_random, untap_source,
     library_look,            // look at the top cards of your library (scry, surveil and so on)
-    source_to_library_top    // put the activated ability's source on top of its owner's library
+    source_to_library_top,   // put the activated ability's source on top of its owner's library
+    discard,                 // the player discards `amount` cards of their choice
+    discard_chosen,          // the player reveals their hand; the controller picks cards to discard
+    look_hand,               // the controller looks at the player's hand
+    discard_hand             // the player discards their hand
 };
 enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
     graveyard_card, own_graveyard_card, graveyard_creature, own_graveyard_creature,
-    graveyard_permanent, own_graveyard_permanent, exile_card, permanent
+    graveyard_permanent, own_graveyard_permanent, exile_card, permanent,
+    each_player   // both players, the active player first
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -206,6 +211,7 @@ struct effect {
     effect_condition condition = effect_condition::none;
     target_filter filter{};   // further restricts a chosen target
     std::optional<library_look_spec> look = std::nullopt;   // library_look only
+    target_filter card_choice{};   // discard_chosen: which cards may be picked
 };
 
 enum class sacrifice_cost { none, source, creature, another_creature };

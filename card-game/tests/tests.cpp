@@ -647,12 +647,14 @@ int main() {
         run_target_filter_tests(deck, all);
         run_search_filter_tests(deck, all);
         run_library_look_tests(deck, all);
+        run_hand_choice_tests(deck, all);
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
         run_cube_stage1b_tests(deck, all);
         run_cube_stage2_tests(deck, all);
         run_cube_stage2b_tests(deck, all);
         run_cube_stage2c_tests(deck, all);
+        run_cube_stage2d_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

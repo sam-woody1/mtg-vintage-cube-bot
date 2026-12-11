@@ -1,0 +1,100 @@
+#include "hand_choice.h"
+#include "battle.h"
+#include "effects.h"
+#include "zones.h"
+
+#include <algorithm>
+#include <set>
+
+namespace {
+const hand_choice_request* pending_choice(const Battle& b) {
+    if (b.step == turn_step::game_over || b.zone_moves || !b.priority.resolving ||
+        !b.priority.resolving->hand_choice)
+        return nullptr;
+    return &*b.priority.resolving->hand_choice;
+}
+
+bool eligible(const target_filter& filter, const card_instance& object, int owner) {
+    return filter.empty() || matches_filter(filter, card_filter_subject(object.source, owner), owner);
+}
+
+std::vector<int> eligible_ids(const Battle& b, int owner, const target_filter& filter) {
+    std::vector<int> ids;
+    for (const auto& object : b.players[owner].hand)
+        if (eligible(filter, object, owner)) ids.push_back(object.id);
+    return ids;
+}
+
+void discard(Battle& b, const std::vector<int>& ids) {
+    std::vector<zone_move> moves;
+    for (int id : ids) moves.push_back({id, {zone::graveyard}});
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+}
+}
+
+int hand_choice_player(const Battle& b) {
+    const auto* request = pending_choice(b);
+    return request ? request->chooser : -1;
+}
+
+std::optional<hand_choice_view> hand_choice_for(const Battle& b, int viewer) {
+    const auto* request = pending_choice(b);
+    if (!request || request->chooser != viewer) return std::nullopt;
+    hand_choice_view view{request->id, request->owner, request->count, {}};
+    for (const auto& object : b.players[request->owner].hand)
+        view.cards.push_back({object.id, object.source.card_name, eligible(request->filter, object, request->owner)});
+    return view;
+}
+
+bool choose_hand_cards(Battle& b, int player, int request_id, const std::vector<int>& object_ids) {
+    const auto* request = pending_choice(b);
+    if (!request || request->chooser != player || request->id != request_id ||
+        object_ids.size() != static_cast<std::size_t>(request->count) ||
+        std::set<int>(object_ids.begin(), object_ids.end()).size() != object_ids.size())
+        return false;
+    const auto allowed = eligible_ids(b, request->owner, request->filter);
+    for (int id : object_ids)
+        if (std::find(allowed.begin(), allowed.end(), id) == allowed.end()) return false;
+    b.priority.resolving->hand_choice.reset();
+    discard(b, object_ids);
+    if (!engine_detail::pending_game_event(b)) engine_detail::resume_resolution(b);
+    return true;
+}
+
+std::vector<int> default_hand_choice(const hand_choice_view& view) {
+    std::vector<int> ids;
+    for (const auto& each : view.cards)
+        if (each.eligible && ids.size() < static_cast<std::size_t>(view.count)) ids.push_back(each.object_id);
+    return ids;
+}
+
+std::vector<int> known_hand_cards(const Battle& b, int viewer) {
+    const auto& opponent = b.players[1 - viewer];
+    std::vector<int> ids;
+    for (const auto& object : opponent.hand)
+        if (std::find(opponent.hand_seen_by_opponent.begin(), opponent.hand_seen_by_opponent.end(), object.id) !=
+            opponent.hand_seen_by_opponent.end())
+            ids.push_back(object.id);
+    return ids;
+}
+
+void engine_detail::reveal_hand(Battle& b, int viewer, int owner) {
+    if (viewer == owner) return;
+    auto& seen = b.players[owner].hand_seen_by_opponent;
+    seen.clear();   // cards that left the hand are new objects; the whole hand is known now
+    for (const auto& object : b.players[owner].hand) seen.push_back(object.id);
+}
+
+bool engine_detail::start_hand_discard(Battle& b, int chooser, int owner, int count, const target_filter& filter) {
+    reveal_hand(b, chooser, owner);
+    const auto ids = eligible_ids(b, owner, filter);
+    const auto picks = std::min(ids.size(), static_cast<std::size_t>(std::max(count, 0)));
+    if (picks == 0) return false;
+    if (picks == ids.size()) {   // no choice to make
+        discard(b, ids);
+        return false;
+    }
+    b.priority.resolving->hand_choice =
+        hand_choice_request{b.priority.next_search_id++, chooser, owner, static_cast<int>(picks), filter};
+    return true;
+}

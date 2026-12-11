@@ -177,6 +177,13 @@ CREATE TABLE card_draw_replacements (
 --   add_mana adds `mana` (e.g. '{B}{B}{B}') to the controller's pool: target 'you', amount 0.
 --   `mana` may list alternatives separated by '|'; the controller picks one as it resolves.
 --   discard_random: the player discards `amount` cards at random.
+--   discard: the player discards `amount` (or X) cards of their choice; all of them if fewer.
+--   discard_chosen: the player (target 'player' or 'opponent') reveals their hand and the
+--   controller chooses `amount` cards from it, which that player discards. look_filter limits
+--   which cards may be chosen ('nonland'); fewer are chosen only if fewer qualify.
+--   look_hand: the controller looks at the player's hand (amount 0).
+--   discard_hand: the player discards their hand (amount 0). Target 'each_player' (only allowed
+--   here) discards every hand at once.
 --   Library looks (target 'you'; amount = how many of the top cards, or amount_x):
 --     scry: each goes on top or on the bottom, in any order.
 --     surveil: each goes on top, in any order, or into the graveyard.
@@ -566,5 +573,32 @@ INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (61, 1, 'activated', 'draw', 1, 'you', 1),
     (61, 2, 'activated', 'source_to_library_top', 0, 'none', 1);
+
+
+-- Hand choice fixtures (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (62, 'Mindpry Hex', '{B}',
+         'Target player reveals their hand. You choose a nonland card from it. That player discards that card.',
+         NULL, NULL),
+    (63, 'Grim Rummage', '{R}', 'Draw two cards, then discard two cards.', NULL, NULL),
+    (64, 'Peering Glimpse', '{U}', 'Look at target player''s hand. Draw a card.', NULL, NULL),
+    (65, 'Emptied Mind', '{X}{B}', 'Target player discards X cards.', NULL, NULL),
+    (66, 'Ashen Reset', '{2}{R}', 'Each player discards their hand, then draws three cards.', NULL, NULL),
+    (67, 'Petty Extortion', '{1}{B}',
+         'Target opponent reveals their hand. You choose two instant or sorcery cards from it. That player discards those cards.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (62, 'Sorcery'), (63, 'Sorcery'), (64, 'Sorcery'), (65, 'Sorcery'), (66, 'Sorcery'),
+                             (67, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_x, look_filter) VALUES
+    (62, 1, 'cast', 'discard_chosen', 1, 'player', NULL, 'nonland'),
+    (63, 1, 'cast', 'draw', 2, 'you', NULL, NULL),
+    (63, 2, 'cast', 'discard', 2, 'you', NULL, NULL),
+    (64, 1, 'cast', 'look_hand', 0, 'player', NULL, NULL),
+    (64, 2, 'cast', 'draw', 1, 'you', NULL, NULL),
+    (65, 1, 'cast', 'discard', 0, 'player', 1, NULL),
+    (66, 1, 'cast', 'discard_hand', 0, 'each_player', NULL, NULL),
+    (66, 2, 'cast', 'draw', 3, 'you', NULL, NULL),
+    (66, 3, 'cast', 'draw', 3, 'each_opponent', NULL, NULL),
+    (67, 1, 'cast', 'discard_chosen', 2, 'opponent', NULL, 'instant|sorcery');
 
 COMMIT;

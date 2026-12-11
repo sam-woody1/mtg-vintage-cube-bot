@@ -58,7 +58,7 @@ void engine_detail::resolve_top(Battle& b) {
 
 void engine_detail::resume_resolution(Battle& b) {
     if (pending_game_event(b) || !b.priority.resolving || b.priority.resolving->search ||
-        b.priority.resolving->look)
+        b.priority.resolving->look || b.priority.resolving->hand_choice)
         return;
     auto& progress = *b.priority.resolving;
     // An instruction can remove a lower spell and invalidate vector references.
@@ -84,6 +84,18 @@ void engine_detail::resume_resolution(Battle& b) {
         if (instruction.action == effect_action::library_look && instruction.look) {
             const int count = instruction.amount_is_x ? entry.x : instruction.amount;
             if (start_library_look(b, entry.controller, *instruction.look, count)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::discard || instruction.action == effect_action::discard_chosen) {
+            const int owner = instruction.target == target_kind::you ? entry.controller
+                            : instruction.target == target_kind::player
+                                ? (chosen.permanent_index == -1 ? chosen.player_index : -1)
+                                : 1 - entry.controller;
+            if (owner < 0) continue;   // the target became illegal
+            const int count = instruction.amount_is_x ? entry.x : instruction.amount;
+            const int chooser = instruction.action == effect_action::discard ? owner : entry.controller;
+            if (start_hand_discard(b, chooser, owner, count, instruction.card_choice)) return;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
         if (instruction.action == effect_action::add_mana && instruction.mana.size() > 1) {
