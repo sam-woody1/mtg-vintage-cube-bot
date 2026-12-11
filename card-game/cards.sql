@@ -177,6 +177,15 @@ CREATE TABLE card_draw_replacements (
 --   add_mana adds `mana` (e.g. '{B}{B}{B}') to the controller's pool: target 'you', amount 0.
 --   `mana` may list alternatives separated by '|'; the controller picks one as it resolves.
 --   discard_random: the player discards `amount` cards at random.
+--   Library looks (target 'you'; amount = how many of the top cards, or amount_x):
+--     scry: each goes on top or on the bottom, in any order.
+--     surveil: each goes on top, in any order, or into the graveyard.
+--     look_arrange: all go back on top in any order. look_shuffle = 1: "You may shuffle."
+--     look_take: look_take of them go to hand (fewer only if fewer qualify), the rest on the
+--     bottom. look_filter limits which may go to hand (target_filter terms), look_optional = 1
+--     makes it "you may" / "up to", and look_rest is 'bottom' (any order, the default) or
+--     'bottom_random'.
+--   source_to_library_top: puts the activated ability's source on top of its owner's library.
 --   untap_source: untaps the activated ability's source (target 'none').
 --   amount_x = 1: the amount is the spell's X (amount 0).
 --   condition: 'threshold' / 'no_threshold' -- the instruction applies only if its controller
@@ -216,6 +225,11 @@ CREATE TABLE card_effects (
     target_filter TEXT,
     search_filter TEXT,
     search_optional INTEGER CHECK (search_optional IN (0, 1)),
+    look_take INTEGER,
+    look_filter TEXT,
+    look_optional INTEGER CHECK (look_optional IN (0, 1)),
+    look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
+    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random')),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -523,5 +537,34 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, sear
     (52, 1, 'cast', 'search_library', 0, 'you', 'graveyard', NULL, NULL),
     (53, 1, 'cast', 'search_library', 0, 'you', 'library_top', 'instant|sorcery', NULL),
     (54, 1, 'enters', 'search_library', 0, 'you', NULL, 'artifact mv<=1', 1);
+
+
+-- Library look fixtures (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (56, 'Tidewatch Glance', '{U}', 'Scry 2, then draw a card.', NULL, NULL),
+    (57, 'Silt Reading', '{U}', 'Surveil 2.', NULL, NULL),
+    (58, 'Shuffled Augury', '{U}',
+         'Look at the top three cards of your library, then put them back in any order. You may shuffle.', NULL, NULL),
+    (59, 'Rootdig Survey', '{1}{G}',
+         'Look at the top four cards of your library. You may put a creature or land card from among them into your hand. Put the rest on the bottom of your library in a random order.',
+         NULL, NULL),
+    (60, 'Archivist''s Cut', '{X}{U}',
+         'Look at the top X cards of your library. Put two of them into your hand and the rest on the bottom of your library in any order.',
+         NULL, NULL),
+    (61, 'Spinning Lens', '{1}', '{T}: Draw a card, then put this artifact on top of its owner''s library.', NULL, NULL);
+INSERT INTO card_types VALUES (56, 'Sorcery'), (57, 'Instant'), (58, 'Sorcery'), (59, 'Sorcery'), (60, 'Sorcery'),
+                             (61, 'Artifact');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_x, look_take, look_filter,
+                          look_optional, look_shuffle, look_rest) VALUES
+    (56, 1, 'cast', 'scry', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL),
+    (56, 2, 'cast', 'draw', 1, 'you', NULL, NULL, NULL, NULL, NULL, NULL),
+    (57, 1, 'cast', 'surveil', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL),
+    (58, 1, 'cast', 'look_arrange', 3, 'you', NULL, NULL, NULL, NULL, 1, NULL),
+    (59, 1, 'cast', 'look_take', 4, 'you', NULL, 1, 'creature|land', 1, NULL, 'bottom_random'),
+    (60, 1, 'cast', 'look_take', 0, 'you', 1, 2, NULL, NULL, NULL, NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES (61, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (61, 1, 'activated', 'draw', 1, 'you', 1),
+    (61, 2, 'activated', 'source_to_library_top', 0, 'none', 1);
 
 COMMIT;

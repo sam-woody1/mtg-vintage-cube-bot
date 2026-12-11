@@ -170,6 +170,9 @@ static effect_action parse_action(std::string_view text) {
     if (text == "add_mana") return effect_action::add_mana;
     if (text == "discard_random") return effect_action::discard_random;
     if (text == "untap_source") return effect_action::untap_source;
+    if (text == "source_to_library_top") return effect_action::source_to_library_top;
+    if (text == "scry" || text == "surveil" || text == "look_arrange" || text == "look_take")
+        return effect_action::library_look;
 
     throw std::runtime_error("Unknown effect action: " + std::string(text));
 }
@@ -578,12 +581,53 @@ static target_filter parse_target_filter(const std::string& text) {
     return filter;
 }
 
+// Columns 23-27: look_take, look_filter, look_optional, look_shuffle, look_rest.
+static std::optional<library_look_spec> read_look(sqlite3_stmt* statement, const std::string& action) {
+    const auto supplied = [&](int column) { return sqlite3_column_type(statement, column) != SQLITE_NULL; };
+    std::optional<look_mode> mode;
+    if (action == "scry") mode = look_mode::scry;
+    else if (action == "surveil") mode = look_mode::surveil;
+    else if (action == "look_arrange") mode = look_mode::arrange;
+    else if (action == "look_take") mode = look_mode::take;
+    if (!mode) {
+        for (const int column : {23, 24, 25, 26, 27})
+            if (supplied(column)) throw std::runtime_error("look options require a library look action");
+        return std::nullopt;
+    }
+    library_look_spec look;
+    look.mode = *mode;
+    const bool takes = look.mode == look_mode::take;
+    if (supplied(23) != takes || (!takes && (supplied(24) || supplied(25) || supplied(27))))
+        throw std::runtime_error("look_take, and only it, uses look_take, look_filter, look_optional and look_rest");
+    if (supplied(26) && look.mode != look_mode::arrange)
+        throw std::runtime_error("look_shuffle belongs to look_arrange");
+    if (takes) {
+        look.take = read_int_value(statement, 23, "look_take");
+        if (look.take <= 0) throw std::runtime_error("look_take must be positive");
+        if (supplied(24)) {
+            look.filter = parse_target_filter(column_string(statement, 24));
+            for (const auto& alternative : look.filter.alternatives)
+                if (alternative.controller != filter_controller::any || alternative.tapped)
+                    throw std::runtime_error("look_filter can't name a controller or tapped state");
+        }
+        if (supplied(25)) look.take_optional = read_flag(statement, 25, "look_optional");
+        if (supplied(27)) {
+            const auto rest = column_string(statement, 27);
+            if (rest == "bottom_random") look.bottom_random = true;
+            else if (rest != "bottom") throw std::runtime_error("Unknown look_rest: " + rest);
+        }
+    }
+    if (supplied(26)) look.may_shuffle = read_flag(statement, 26, "look_shuffle");
+    return look;
+}
+
 // Reads one effect instruction and its ability index.
 static effect read_effect_row(sqlite3_stmt* statement, const std::string& card_name) {
     effect e;
     try {
         e.event  = parse_event (column_string(statement, 1));
         e.action = parse_action(column_string(statement, 2));
+        e.look = read_look(statement, column_string(statement, 2));
         e.amount = read_int_value(statement, 3, "effect amount");
         e.target = parse_target(column_string(statement, 4));
         e.ability_index = read_ability_index(statement, 5);
@@ -858,7 +902,13 @@ static void validate_card(const card& c) {
             throw std::runtime_error(c.card_name + ": discard_random needs a player recipient");
         if (e.action == effect_action::discard_random && e.amount <= 0 && !e.amount_is_x)
             throw std::runtime_error(c.card_name + ": discard_random needs an amount or amount_x");
-        if (e.action == effect_action::prevent_combat_damage || e.action == effect_action::untap_source) {
+        if (e.action == effect_action::library_look &&
+            (e.target != target_kind::you || (e.amount_is_x ? e.amount != 0 : e.amount <= 0)))
+            throw std::runtime_error(c.card_name + ": a library look needs target 'you' and a positive amount or amount_x");
+        if (e.action == effect_action::source_to_library_top && e.event != effect_event::activated)
+            throw std::runtime_error(c.card_name + ": source_to_library_top belongs to an activated ability");
+        if (e.action == effect_action::prevent_combat_damage || e.action == effect_action::untap_source ||
+            e.action == effect_action::source_to_library_top) {
             if (e.target != target_kind::none || e.amount != 0)
                 throw std::runtime_error(c.card_name + ": this action takes no targets and amount 0");
         } else if (e.target == target_kind::none) {
@@ -1093,7 +1143,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                                    "search_destination", "search_enters_tapped", "cast_permission_cost",
                                    "cast_permission_exile", "continuous_operation", "continuous_argument",
                                    "continuous_power", "continuous_toughness", "mana", "amount_x", "condition",
-                                   "target_filter", "search_filter", "search_optional"})
+                                   "target_filter", "search_filter", "search_optional",
+                                   "look_take", "look_filter", "look_optional", "look_shuffle", "look_rest"})
         effect_select += ", " + (effect_columns.count(name) ? name : "NULL AS " + name);
     auto effect_query = prepare(db.get(), effect_select + " FROM card_effects ORDER BY card_id, event, ability_index, position;");
     while (next_row(db.get(), effect_query.get())) {

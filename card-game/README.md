@@ -172,6 +172,24 @@ shuffled, and `library_search_view::may_decline` reports the option.
 `library_search_for` returns only the requesting player's current search,
 with names and selectable cards sorted independently of library order.
 
+Library looks are four `card_effects` actions with target `you`:
+- `scry`: each card goes on top or on the bottom.
+- `surveil`: each card goes on top or into the graveyard.
+- `look_arrange`: the cards go back on top in any order, and with
+  `look_shuffle` the player may then shuffle.
+- `look_take`: `look_take` of the cards go to hand and the rest to the bottom.
+  `look_filter`, `look_optional` and `look_rest` (`bottom` or `bottom_random`)
+  adjust it.
+
+`amount` (or `amount_x`) says how many of the top cards to look at. Resolution
+pauses for the controller: `library_look_for` shows the cards top first (only
+to that player), and `choose_library_look` or a `look_action` takes a
+`library_look_choice`. That choice lists every card once in `top`, `bottom`,
+`graveyard` or `hand`, with `top` and `bottom` ordered from the top down, plus
+`shuffle` when allowed. Cards that go to hand or the graveyard move together,
+so zone replacements apply. `source_to_library_top` puts an activated
+ability's source on top of its owner's library (Sensei's Divining Top).
+
 Graveyard effects can target cards in either graveyard or restrict the target
 to the acting player's graveyard. The catalog can additionally restrict the
 target to a creature or permanent card. A target's ID expires when the card
@@ -280,6 +298,7 @@ Both players share the keyboard.
 - Use `cast-permitted <card ID>` for temporary grants shown beside a graveyard
   or exiled card. Select the grant ID when more than one applies.
 - During a library search, enter the option number, `-1` to find nothing, or `-2` to not search when the search is optional.
+- When looking at the top of your library, enter a destination for each card in turn (`0` top, `1` bottom, `2` graveyard, `3` hand, as the effect allows). Then enter the order of the top and bottom groups as card numbers, top first, and answer whether to shuffle when the effect allows it.
 - For a zone replacement, enter the numbered effect or life-payment decision.
 - For damage prevention and draw replacements, select the displayed option.
   A finite shield may ask how many points to prevent from each damage source.

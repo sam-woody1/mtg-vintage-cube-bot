@@ -52,6 +52,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1101, 'Counterspell', '{U}{U}', 'Counter target spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1101, 'Instant');
 
+-- Ponder (CubeList.txt line 116) https://scryfall.com/card/trc/440/ponder
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1116, 'Ponder', '{U}', 'Look at the top three cards of your library, then put them back in any order. You may shuffle.
+Draw a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1116, 'Sorcery');
+
+-- Preordain (CubeList.txt line 117) https://scryfall.com/card/tdc/161/preordain
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1117, 'Preordain', '{U}', 'Scry 2, then draw a card. (To scry 2, look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1117, 'Sorcery');
+
+-- Stock Up (CubeList.txt line 120) https://scryfall.com/card/dft/67/stock-up
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1120, 'Stock Up', '{2}{U}', 'Look at the top five cards of your library. Put two of them into your hand and the rest on the bottom of your library in any order.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1120, 'Sorcery');
+
 -- Lórien Revealed (CubeList.txt line 123) https://scryfall.com/card/hoc/179/l%C3%B3rien-revealed
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1123, 'Lórien Revealed', '{3}{U}{U}', 'Draw three cards.
@@ -265,6 +281,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1337, 'Expedition Map', '{1}', '{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1337, 'Artifact');
 
+-- Sensei's Divining Top (CubeList.txt line 343) https://scryfall.com/card/2x2/314/senseis-divining-top
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1343, 'Sensei''s Divining Top', '{1}', '{1}: Look at the top three cards of your library, then put them back in any order.
+{T}: Draw a card, then put this artifact on top of its owner''s library.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1343, 'Artifact');
+
 -- Sol Ring (CubeList.txt line 345) https://scryfall.com/card/trc/499/sol-ring
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1345, 'Sol Ring', '{1}', '{T}: Add {C}{C}.', NULL, NULL, NULL);
@@ -365,6 +387,14 @@ As this land enters, you may pay 2 life. If you don''t, it enters tapped.', NULL
 INSERT INTO card_types VALUES (1452, 'Land');
 INSERT INTO card_subtypes VALUES (1452, 'Plains'), (1452, 'Island');
 
+-- Meticulous Archive (CubeList.txt line 453) https://scryfall.com/card/mkm/264/meticulous-archive
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1453, 'Meticulous Archive', '', '({T}: Add {W} or {U}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1453, 'Land');
+INSERT INTO card_subtypes VALUES (1453, 'Plains'), (1453, 'Island');
+
 -- Seachrome Coast (CubeList.txt line 454) https://scryfall.com/card/one/258/seachrome-coast
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1454, 'Seachrome Coast', '', 'This land enters tapped unless you control two or fewer other lands.
@@ -394,6 +424,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1459, 'Sunken Ruins', '', '{T}: Add {C}.
 {U/B}, {T}: Add {U}{U}, {U}{B}, or {B}{B}.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1459, 'Land');
+
+-- Undercity Sewers (CubeList.txt line 460) https://scryfall.com/card/mkm/270/undercity-sewers
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1460, 'Undercity Sewers', '', '({T}: Add {U} or {B}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1460, 'Land');
+INSERT INTO card_subtypes VALUES (1460, 'Island'), (1460, 'Swamp');
 
 -- Underground Sea (CubeList.txt line 461) https://scryfall.com/card/vma/323/underground-sea
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -439,6 +477,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}: Add {B} or {R}. Activate only if this land entered this turn or if you control a basic land.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1467, 'Land');
 
+-- Raucous Theater (CubeList.txt line 468) https://scryfall.com/card/mkm/266/raucous-theater
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1468, 'Raucous Theater', '', '({T}: Add {B} or {R}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1468, 'Land');
+INSERT INTO card_subtypes VALUES (1468, 'Swamp'), (1468, 'Mountain');
+
+-- Commercial District (CubeList.txt line 469) https://scryfall.com/card/mkm/259/commercial-district
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1469, 'Commercial District', '', '({T}: Add {R} or {G}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1469, 'Land');
+INSERT INTO card_subtypes VALUES (1469, 'Mountain'), (1469, 'Forest');
+
 -- Copperline Gorge (CubeList.txt line 470) https://scryfall.com/card/one/249/copperline-gorge
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1470, 'Copperline Gorge', '', 'This land enters tapped unless you control two or fewer other lands.
@@ -481,6 +535,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1476, 'Horizon Canopy', '', '{T}, Pay 1 life: Add {G} or {W}.
 {1}, {T}, Sacrifice this land: Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1476, 'Land');
+
+-- Lush Portico (CubeList.txt line 477) https://scryfall.com/card/mkm/263/lush-portico
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1477, 'Lush Portico', '', '({T}: Add {G} or {W}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1477, 'Land');
+INSERT INTO card_subtypes VALUES (1477, 'Forest'), (1477, 'Plains');
 
 -- Razorverge Thicket (CubeList.txt line 478) https://scryfall.com/card/msc/259/razorverge-thicket
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -526,6 +588,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1484, 'Land');
 INSERT INTO card_subtypes VALUES (1484, 'Plains'), (1484, 'Swamp');
 
+-- Shadowy Backstreet (CubeList.txt line 485) https://scryfall.com/card/mkm/268/shadowy-backstreet
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1485, 'Shadowy Backstreet', '', '({T}: Add {W} or {B}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1485, 'Land');
+INSERT INTO card_subtypes VALUES (1485, 'Plains'), (1485, 'Swamp');
+
 -- Silent Clearing (CubeList.txt line 486) https://scryfall.com/card/mh1/246/silent-clearing
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1486, 'Silent Clearing', '', '{T}, Pay 1 life: Add {W} or {B}.
@@ -550,6 +620,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 As this land enters, you may pay 2 life. If you don''t, it enters tapped.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1489, 'Land');
 INSERT INTO card_subtypes VALUES (1489, 'Island'), (1489, 'Mountain');
+
+-- Thundering Falls (CubeList.txt line 490) https://scryfall.com/card/mkm/269/thundering-falls
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1490, 'Thundering Falls', '', '({T}: Add {U} or {R}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1490, 'Land');
+INSERT INTO card_subtypes VALUES (1490, 'Island'), (1490, 'Mountain');
 
 -- Volcanic Island (CubeList.txt line 491) https://scryfall.com/card/vma/324/volcanic-island
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -581,6 +659,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 As this land enters, you may pay 2 life. If you don''t, it enters tapped.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1495, 'Land');
 INSERT INTO card_subtypes VALUES (1495, 'Swamp'), (1495, 'Forest');
+
+-- Underground Mortuary (CubeList.txt line 496) https://scryfall.com/card/mkm/271/underground-mortuary
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1496, 'Underground Mortuary', '', '({T}: Add {B} or {G}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1496, 'Land');
+INSERT INTO card_subtypes VALUES (1496, 'Swamp'), (1496, 'Forest');
+
+-- Elegant Parlor (CubeList.txt line 497) https://scryfall.com/card/mkm/260/elegant-parlor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1497, 'Elegant Parlor', '', '({T}: Add {R} or {W}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1497, 'Land');
+INSERT INTO card_subtypes VALUES (1497, 'Mountain'), (1497, 'Plains');
 
 -- Inspiring Vantage (CubeList.txt line 498) https://scryfall.com/card/otj/269/inspiring-vantage
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -625,6 +719,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 As this land enters, you may pay 2 life. If you don''t, it enters tapped.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1504, 'Land');
 INSERT INTO card_subtypes VALUES (1504, 'Forest'), (1504, 'Island');
+
+-- Hedge Maze (CubeList.txt line 505) https://scryfall.com/card/mkm/262/hedge-maze
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1505, 'Hedge Maze', '', '({T}: Add {G} or {U}.)
+This land enters tapped.
+When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1505, 'Land');
+INSERT INTO card_subtypes VALUES (1505, 'Forest'), (1505, 'Island');
 
 -- Tropical Island (CubeList.txt line 507) https://scryfall.com/card/vma/321/tropical-island
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

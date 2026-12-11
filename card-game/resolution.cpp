@@ -57,7 +57,9 @@ void engine_detail::resolve_top(Battle& b) {
 }
 
 void engine_detail::resume_resolution(Battle& b) {
-    if (pending_game_event(b) || !b.priority.resolving || b.priority.resolving->search) return;
+    if (pending_game_event(b) || !b.priority.resolving || b.priority.resolving->search ||
+        b.priority.resolving->look)
+        return;
     auto& progress = *b.priority.resolving;
     // An instruction can remove a lower spell and invalidate vector references.
     const stack_entry entry = b.priority.stack.back();
@@ -72,6 +74,16 @@ void engine_detail::resume_resolution(Battle& b) {
         if (!condition_holds(b, entry.controller, instruction.condition)) continue;
         if (instruction.action == effect_action::untap_source) {
             if (auto* source = find_permanent(b, entry.source_object_id)) source->tapped = false;
+            continue;
+        }
+        if (instruction.action == effect_action::source_to_library_top) {
+            if (find_permanent(b, entry.source_object_id)) move_card(b, entry.source_object_id, {zone::library});
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::library_look && instruction.look) {
+            const int count = instruction.amount_is_x ? entry.x : instruction.amount;
+            if (start_library_look(b, entry.controller, *instruction.look, count)) return;
             continue;
         }
         if (instruction.action == effect_action::add_mana && instruction.mana.size() > 1) {

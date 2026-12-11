@@ -107,6 +107,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             }
             break;
         case effect_action::untap_source:   // handled during resolution, which knows the source
+        case effect_action::source_to_library_top:
+        case effect_action::library_look:   // resolution pauses for the player's choice
             break;
         case effect_action::lose_life:
             for (const auto& each : targets)

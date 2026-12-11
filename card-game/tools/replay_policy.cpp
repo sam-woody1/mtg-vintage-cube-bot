@@ -133,6 +133,11 @@ std::optional<game_action> play_demo_action(Battle& b) {
             action.payload = search_action{search->request_id, picked};
             break;
         }
+        case decision_kind::library_look: {
+            const auto look = library_look_for(b, player);
+            action.payload = look_action{look->request_id, default_library_look(*look)};
+            break;
+        }
         case decision_kind::trigger: {
             const auto& entry = b.priority.pending.front();
             auto picks = choose_targets(b, player, targets_needed(entry.source, entry.event, entry.ability_index));

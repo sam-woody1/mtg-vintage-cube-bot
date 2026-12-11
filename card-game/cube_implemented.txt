@@ -148,3 +148,19 @@ Spellseeker
 Trinket Mage
 Environmental Scientist
 Lórien Revealed
+
+# Stage 2: library looks
+Meticulous Archive
+Undercity Sewers
+Raucous Theater
+Commercial District
+Lush Portico
+Shadowy Backstreet
+Thundering Falls
+Underground Mortuary
+Elegant Parlor
+Hedge Maze
+Preordain
+Ponder
+Stock Up
+Sensei's Divining Top

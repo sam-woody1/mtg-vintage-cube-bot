@@ -254,6 +254,62 @@ static bool do_library_search(Battle& b, int player) {
     return true;
 }
 
+// Reads the new order of `group` as card numbers from `cards`, top first.
+static bool read_order(const library_look_view& look, std::vector<int>& group, const char* label) {
+    if (group.size() < 2) return true;
+    std::cout << "Order for " << label << " (card numbers, top first):";
+    for (int id : group)
+        for (std::size_t i = 0; i < look.cards.size(); ++i)
+            if (look.cards[i].object_id == id) std::cout << ' ' << i;
+    std::cout << '\n';
+    std::vector<int> ordered;
+    for (std::size_t n = 0; n < group.size(); ++n) {
+        int index;
+        if (!read_int(index)) return false;
+        if (index >= 0 && static_cast<std::size_t>(index) < look.cards.size())
+            ordered.push_back(look.cards[index].object_id);
+    }
+    group = ordered;   // an invalid order is rejected by choose_library_look
+    return true;
+}
+
+static bool do_library_look(Battle& b, int player) {
+    const auto look = library_look_for(b, player);
+    if (!look) return false;
+    const char* allowed = "";
+    switch (look->spec.mode) {
+        case look_mode::scry: allowed = "0 = top, 1 = bottom"; break;
+        case look_mode::surveil: allowed = "0 = top, 2 = graveyard"; break;
+        case look_mode::arrange: allowed = "0 = top"; break;
+        case look_mode::take: allowed = "1 = bottom, 3 = hand"; break;
+    }
+    std::cout << "Player " << player << ", you look at the top of your library (top card first).\n";
+    if (look->spec.mode == look_mode::take)
+        std::cout << (look->spec.take_optional ? "Put up to " : "Put exactly ") << look->must_take
+                  << " marked card(s) into your hand.\n";
+    for (std::size_t i = 0; i < look->cards.size(); ++i)
+        std::cout << i << ": " << look->cards[i].name << (look->cards[i].can_take ? " *" : "") << '\n';
+    std::cout << "Destination for each card in turn (" << allowed << "):\n";
+    library_look_choice choice;
+    for (const auto& each : look->cards) {
+        int where;
+        if (!read_int(where)) return false;
+        auto* group = where == 0 ? &choice.top : where == 1 ? &choice.bottom :
+                      where == 2 ? &choice.graveyard : where == 3 ? &choice.hand : nullptr;
+        if (group) group->push_back(each.object_id);
+    }
+    if (!read_order(*look, choice.top, "the top")) return false;
+    if (!look->spec.bottom_random && !read_order(*look, choice.bottom, "the bottom")) return false;
+    if (look->spec.may_shuffle) {
+        std::cout << "Shuffle your library afterwards? (1 = yes, 0 = no): ";
+        int shuffle;
+        if (!read_int(shuffle)) return false;
+        choice.shuffle = shuffle == 1;
+    }
+    if (!choose_library_look(b, player, look->request_id, choice)) std::cout << "Invalid choice.\n";
+    return true;
+}
+
 static bool do_graveyard_cast(Battle& b, int player) {
     int id;
     if (!read_int(id)) return false;
@@ -588,6 +644,11 @@ int main(int argc, char* argv[]){
         const int search_player = library_search_player(b);
         if (search_player >= 0) {
             if (!do_library_search(b, search_player)) return 1;
+            continue;
+        }
+        const int look_player = library_look_player(b);
+        if (look_player >= 0) {
+            if (!do_library_look(b, look_player)) return 1;
             continue;
         }
         const int trigger_player = trigger_choice_player(b);

@@ -36,7 +36,7 @@ export const mechanics = {
   exile: ["partial", "Exile, immediate return, and temporary grants to cast selected exiled cards exist. Linked and delayed exile effects are pending."],
   graveyard_interaction: ["partial", "Graveyard targeting, return, exile, milling, printed cast permissions, and effect-granted temporary casting exist. Broader graveyard rules are pending."],
   search_and_shuffle: ["partial", "A player searches for any card or one matching type, supertype, subtype and filter terms, moves it to hand, the battlefield, the graveyard or the top of the library, and shuffles. \"You may search\" can be declined. Searches for several cards, other zones or opponents' libraries are pending."],
-  library_selection: ["missing", "Reveal, inspect, reorder, or select from a library."],
+  library_selection: ["partial", "Scry, surveil, putting the top cards back in any order (with an optional shuffle), and taking some to hand with the rest on the bottom are supported. Revealing to opponents, exiling from the top, and looks of variable size are pending."],
   discard: ["missing", "Discard as an effect or cost. Cleanup discard exists."],
   sacrifice: ["partial", "Activation costs can sacrifice the source or a chosen creature. Sacrifice effects and other selection rules are pending."],
   copy: ["missing", "Copy rules, copied spells, and copiable values."],

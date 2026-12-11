@@ -71,7 +71,9 @@ enum class effect_action {
     exile_graveyard_card, graveyard_to_library_top, graveyard_to_library_bottom, exile_graveyard, mill,
     grant_temporary_cast, apply_continuous, prevent_damage, prevent_combat_damage,
     damage_unpreventable, skip_next_draw, replace_next_draw_with_life, lose_life, add_mana,
-    discard_random, untap_source
+    discard_random, untap_source,
+    library_look,            // look at the top cards of your library (scry, surveil and so on)
+    source_to_library_top    // put the activated ability's source on top of its owner's library
 };
 enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
@@ -159,6 +161,23 @@ struct library_search_spec {
     }
 };
 
+// What happens to the cards a library_look effect looks at. `amount` is how many.
+enum class look_mode {
+    scry,      // each goes on top or on the bottom, in any order
+    surveil,   // each goes on top, in any order, or into the graveyard
+    arrange,   // all go back on top in any order
+    take,      // `take` of them go to hand; the rest go on the bottom
+};
+
+struct library_look_spec {
+    look_mode mode = look_mode::scry;
+    int take = 0;                 // take: how many go to hand
+    target_filter filter{};       // take: which cards may go to hand
+    bool take_optional = false;   // take: "you may" / "up to"
+    bool bottom_random = false;   // take: the rest go on the bottom in a random order
+    bool may_shuffle = false;     // arrange: "You may shuffle" afterwards (Ponder)
+};
+
 struct temporary_cast_spec {
     std::optional<mana_cost> alternate_cost = std::nullopt;
     bool exile_on_leave_stack = false;
@@ -186,6 +205,7 @@ struct effect {
     bool amount_is_x = false;   // the amount is the spell's X
     effect_condition condition = effect_condition::none;
     target_filter filter{};   // further restricts a chosen target
+    std::optional<library_look_spec> look = std::nullopt;   // library_look only
 };
 
 enum class sacrifice_cost { none, source, creature, another_creature };

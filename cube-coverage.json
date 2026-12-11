@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "32b903ab42047bc28790b9715bb03dc5042aa1b1b936985b5238d73a14c0c867",
-      "entries": 38
+      "sha256": "36158b209fef130ed0a45fed30dc42acd0bbacfe4d7ebbe92772f5af1181cbd9",
+      "entries": 39
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "fbd31ad15dbea34da9d1c6b27ec316640d518759f6c04cab2cbac19b1714a415",
-      "entries": 137
+      "sha256": "f28e17abfd63402110854b580898cd6e582ecafc0089c0c1472ca18eb1b838ff",
+      "entries": 151
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 137,
-      "registered_without_gameplay": 415
+      "implemented_with_behaviour_test": 151,
+      "registered_without_gameplay": 401
     },
     "tags": {
       "activated_ability": 216,
@@ -231,8 +231,8 @@
       "detail": "A player searches for any card or one matching type, supertype, subtype and filter terms, moves it to hand, the battlefield, the graveyard or the top of the library, and shuffles. \"You may search\" can be declined. Searches for several cards, other zones or opponents' libraries are pending."
     },
     "library_selection": {
-      "status": "missing",
-      "detail": "Reveal, inspect, reorder, or select from a library."
+      "status": "partial",
+      "detail": "Scry, surveil, putting the top cards back in any order (with an optional shuffle), and taking some to hand with the rest on the bottom are supported. Revealing to opponents, exiling from the top, and looks of variable size are pending."
     },
     "discard": {
       "status": "missing",
@@ -870,9 +870,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -1068,8 +1066,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "library_selection"
+        "alternative_or_additional_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -1158,8 +1155,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "library_selection"
+        "alternative_or_additional_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -1895,9 +1891,7 @@
         "library_selection",
         "search_and_shuffle"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -2064,8 +2058,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "complex_mana_cost",
-        "library_selection"
+        "complex_mana_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -2095,9 +2088,7 @@
         "target",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -2510,8 +2501,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -2879,9 +2869,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -3011,8 +2999,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -3062,7 +3049,6 @@
       "missing_primitives": [
         "attachments",
         "keyword_gap",
-        "library_selection",
         "multiple_faces"
       ],
       "implementation": "registered_without_gameplay"
@@ -3396,9 +3382,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -3466,9 +3450,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -3641,8 +3623,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -3698,7 +3679,6 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "library_selection",
         "tap_or_untap_effect",
         "tokens"
       ],
@@ -3841,7 +3821,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -3914,7 +3893,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
         "special_permanent_type"
       ],
       "implementation": "registered_without_gameplay"
@@ -3951,7 +3929,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
         "special_permanent_type"
       ],
       "implementation": "registered_without_gameplay"
@@ -4048,9 +4025,7 @@
         "library_selection",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -4077,9 +4052,7 @@
         "library_selection",
         "search_and_shuffle"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -4244,8 +4217,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -4455,9 +4427,7 @@
         "target",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -4684,8 +4654,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -4716,8 +4685,7 @@
         "target"
       ],
       "missing_primitives": [
-        "complex_mana_cost",
-        "library_selection"
+        "complex_mana_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -4755,10 +4723,8 @@
         "library_selection",
         "search_and_shuffle"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
-      "implementation": "registered_without_gameplay"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 117,
@@ -4789,10 +4755,9 @@
         "library_selection"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 118,
@@ -4871,10 +4836,8 @@
         "library_selection",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
-      "implementation": "registered_without_gameplay"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 121,
@@ -5422,7 +5385,6 @@
       "missing_primitives": [
         "counters",
         "keyword_gap",
-        "library_selection",
         "mana_choice_or_restriction"
       ],
       "implementation": "registered_without_gameplay"
@@ -5461,8 +5423,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -5494,9 +5455,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -5580,8 +5539,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -6294,9 +6252,7 @@
         "life",
         "search_and_shuffle"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -6677,9 +6633,7 @@
         "life",
         "search_and_shuffle"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -7018,9 +6972,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -7219,8 +7171,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "library_selection"
+        "alternative_or_additional_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -7368,8 +7319,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -7491,7 +7441,6 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -7844,8 +7793,7 @@
       ],
       "missing_primitives": [
         "counters",
-        "discard",
-        "library_selection"
+        "discard"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -8246,8 +8194,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "counters",
-        "library_selection"
+        "counters"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -8593,9 +8540,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -8814,7 +8759,6 @@
         "alternative_or_additional_cost",
         "counters",
         "keyword_gap",
-        "library_selection",
         "multiple_faces"
       ],
       "implementation": "registered_without_gameplay"
@@ -8868,7 +8812,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
         "special_permanent_type"
       ],
       "implementation": "registered_without_gameplay"
@@ -9836,7 +9779,6 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
         "mana_choice_or_restriction",
         "multiple_faces",
         "tokens"
@@ -10323,9 +10265,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -10817,8 +10757,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -10888,7 +10827,6 @@
       ],
       "missing_primitives": [
         "discard",
-        "library_selection",
         "tap_or_untap_effect"
       ],
       "implementation": "registered_without_gameplay"
@@ -11739,8 +11677,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "alternative_or_additional_cost",
-        "library_selection"
+        "alternative_or_additional_cost"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -11889,7 +11826,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -12039,9 +11975,7 @@
         "other_trigger",
         "target"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -12231,8 +12165,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -12364,7 +12297,6 @@
       ],
       "missing_primitives": [
         "counters",
-        "library_selection",
         "special_permanent_type",
         "tap_or_untap_effect"
       ],
@@ -12413,7 +12345,6 @@
       ],
       "missing_primitives": [
         "counters",
-        "library_selection",
         "special_permanent_type",
         "tokens"
       ],
@@ -12722,9 +12653,7 @@
         "sacrifice",
         "target"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -13009,7 +12938,6 @@
         "voting_or_random"
       ],
       "missing_primitives": [
-        "library_selection",
         "voting_or_random"
       ],
       "implementation": "registered_without_gameplay"
@@ -13190,9 +13118,7 @@
         "search_and_shuffle",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
     },
     {
@@ -13404,10 +13330,8 @@
         "library_selection",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
-      "implementation": "registered_without_gameplay"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 344,
@@ -14287,8 +14211,7 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -14871,7 +14794,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
         "special_permanent_type",
         "tap_or_untap_effect"
       ],
@@ -15043,7 +14965,6 @@
       "missing_primitives": [
         "counters",
         "keyword_gap",
-        "library_selection",
         "special_permanent_type",
         "tap_or_untap_effect"
       ],
@@ -15127,8 +15048,7 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -15832,8 +15752,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -15918,7 +15837,6 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
         "tokens"
       ],
       "implementation": "registered_without_gameplay"
@@ -15991,8 +15909,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -16526,8 +16443,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -17192,9 +17108,7 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "library_selection"
-      ],
+      "missing_primitives": [],
       "implementation": "registered_without_gameplay"
     },
     {
@@ -17328,7 +17242,6 @@
       ],
       "missing_primitives": [
         "discard",
-        "library_selection",
         "special_permanent_type"
       ],
       "implementation": "registered_without_gameplay"
@@ -17801,8 +17714,7 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
       "implementation": "registered_without_gameplay"
     },
@@ -17932,10 +17844,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 454,
@@ -18154,10 +18065,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 461,
@@ -18394,10 +18304,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 469,
@@ -18431,10 +18340,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 470,
@@ -18682,10 +18590,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 478,
@@ -18923,10 +18830,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 486,
@@ -19089,10 +18995,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 491,
@@ -19272,10 +19177,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 497,
@@ -19309,10 +19213,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 498,
@@ -19559,10 +19462,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "library_selection"
+        "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 506,

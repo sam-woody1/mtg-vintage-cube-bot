@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 137) | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 151) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -136,6 +136,28 @@ Part 2: library search (done, 10 cards)
   - The other landcyclers: Eagles of the North, Troll of Khazad-dûm, Oliphaunt and Generous Ent each need a Stage 3 mechanic.
   - Path to Exile and Boseiju: a search by the target's controller.
   - Doomsday: searching several cards and the graveyard.
+
+Part 3: library looks (done, 14 cards)
+- **`library_look`** effect, written as one of four actions:
+  - `scry` and `surveil`.
+  - `look_arrange`: back on top in any order, with an optional shuffle through `look_shuffle`.
+  - `look_take`: `look_take` cards to hand, filtered by `look_filter` and optional with `look_optional`. The rest go to the bottom in any order, or a random one with `look_rest = 'bottom_random'`.
+- `amount` or `amount_x` sets how many cards are looked at. A shorter library shows what is there, and an empty one skips the choice.
+- **How the choice works.**
+  - Resolution pauses, like a library search. `library_look_for` shows the cards only to their owner, top first.
+  - `choose_library_look` or the `look_action` game action takes a `library_look_choice` that places every card exactly once. `decision_kind::library_look` exposes it to clients, the CLI prompts for each card, and the replay policy keeps cards where they are.
+  - Cards going to hand or the graveyard move as one batch, so zone replacements still apply.
+- **`source_to_library_top`** puts an activated ability's source on top of its owner's library.
+- Engine tests are in `tests/library_look_tests.cpp` and use original fixture cards 56–61. They include 11 database rows the loader must reject.
+- Playable: the 10 surveil lands, Preordain, Ponder, Stock Up and Sensei's Divining Top. Tests are in `tests/cube_stage2c_tests.cpp`.
+- A mutation run changed 20 rows, and each one fails the suite. Engine mutations (ignoring the take filter, reversing the bottom order) also fail it. The bottom-order mutation needed a new test.
+- Deferred. Each card also needs a mechanic from a later stage:
+  - Variable look sizes: Consult the Star Charts and Pillage the Bog (lands you control), and Thassa's Oracle (devotion).
+  - Dig Through Time: delve.
+  - Once Upon a Time: free first spell.
+  - Thundertrap Trainer: offspring.
+  - Dark Confidant: life loss equal to mana value.
+  - Malevolent Rumble and Torsten: tokens.
 
 Remaining parts:
 - **Target filter spec.** Replaces the growing `target_kind` enum with a filter: types, `non-` types, colours, mana value and power comparisons, controller, and tapped or attacking state. The existing kinds become presets.

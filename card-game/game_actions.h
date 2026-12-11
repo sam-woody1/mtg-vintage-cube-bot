@@ -8,7 +8,7 @@
 #include <variant>
 
 enum class decision_kind {
-    finished, opening_hand, advance, replacement, library_search, trigger,
+    finished, opening_hand, advance, replacement, library_search, library_look, trigger,
     priority, attackers, blockers, combat_damage, discard, game_event
 };
 
@@ -25,6 +25,7 @@ struct replacement_action { int request_id; int choice; };
 struct game_event_action { int request_id; int choice; std::vector<int> distribution{}; };
 // `decline` turns down an optional search ("you may search"); object_id must then be empty.
 struct search_action { int request_id; std::optional<int> object_id; bool decline = false; };
+struct look_action { int request_id; library_look_choice choice; };
 struct trigger_action { std::size_t pending_index; std::vector<target> targets; };
 struct pass_action {};
 struct play_action {
@@ -69,7 +70,7 @@ struct discard_action { std::vector<int> hand_indexes; };
 using action_payload = std::variant<keep_action, mulligan_action, bottom_action, advance_action,
     replacement_action, search_action, trigger_action, pass_action, play_action, tap_action,
     graveyard_cast_action, permitted_cast_action, activate_action, attack_action, block_action,
-    damage_action, discard_action, game_event_action, mana_action>;
+    damage_action, discard_action, game_event_action, mana_action, look_action>;
 
 struct game_action {
     int player;

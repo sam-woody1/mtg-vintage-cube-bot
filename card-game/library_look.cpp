@@ -1,0 +1,148 @@
+#include "library_look.h"
+#include "battle.h"
+#include "effects.h"
+#include "zones.h"
+
+#include <algorithm>
+#include <set>
+
+namespace {
+const library_look_request* pending_look(const Battle& b) {
+    if (b.step == turn_step::game_over || b.zone_moves || !b.priority.resolving || !b.priority.resolving->look)
+        return nullptr;
+    return &*b.priority.resolving->look;
+}
+
+const card_instance* library_card(const Battle& b, int player, int id) {
+    const auto& library = b.players[player].library;
+    const auto found = std::find_if(library.begin(), library.end(), [&](const auto& object) { return object.id == id; });
+    return found == library.end() ? nullptr : &*found;
+}
+
+bool can_take(const library_look_spec& spec, const card& source, int player) {
+    return spec.mode == look_mode::take &&
+           (spec.filter.empty() || matches_filter(spec.filter, card_filter_subject(source, player), player));
+}
+
+int must_take(const Battle& b, const library_look_request& request) {
+    if (request.spec.mode != look_mode::take) return 0;
+    const int eligible = static_cast<int>(std::count_if(request.cards.begin(), request.cards.end(), [&](int id) {
+        const auto* object = library_card(b, request.player, id);
+        return object && can_take(request.spec, object->source, request.player);
+    }));
+    return std::min(request.spec.take, eligible);
+}
+
+bool valid_choice(const Battle& b, const library_look_request& request, const library_look_choice& choice) {
+    const auto& spec = request.spec;
+    std::vector<int> listed;
+    for (const auto* group : {&choice.top, &choice.bottom, &choice.graveyard, &choice.hand})
+        listed.insert(listed.end(), group->begin(), group->end());
+    const std::set<int> unique(listed.begin(), listed.end());
+    if (unique.size() != listed.size() || unique != std::set<int>(request.cards.begin(), request.cards.end()))
+        return false;
+    if (choice.shuffle && !(spec.mode == look_mode::arrange && spec.may_shuffle)) return false;
+    switch (spec.mode) {
+        case look_mode::scry: return choice.graveyard.empty() && choice.hand.empty();
+        case look_mode::surveil: return choice.bottom.empty() && choice.hand.empty();
+        case look_mode::arrange: return choice.bottom.empty() && choice.graveyard.empty() && choice.hand.empty();
+        case look_mode::take: {
+            if (!choice.top.empty() || !choice.graveyard.empty()) return false;
+            const int limit = must_take(b, request);
+            const int taken = static_cast<int>(choice.hand.size());
+            if (spec.take_optional ? taken > limit : taken != limit) return false;
+            return std::all_of(choice.hand.begin(), choice.hand.end(), [&](int id) {
+                return can_take(spec, library_card(b, request.player, id)->source, request.player);
+            });
+        }
+    }
+    return false;
+}
+
+// Pulls the listed cards out of `pool` in the listed order.
+std::vector<card_instance> take_in_order(std::vector<card_instance>& pool, const std::vector<int>& ids) {
+    std::vector<card_instance> result;
+    for (int id : ids) {
+        const auto found = std::find_if(pool.begin(), pool.end(), [&](const auto& object) { return object.id == id; });
+        result.push_back(std::move(*found));
+        pool.erase(found);
+    }
+    return result;
+}
+}
+
+int library_look_player(const Battle& b) {
+    const auto* request = pending_look(b);
+    return request ? request->player : -1;
+}
+
+std::optional<library_look_view> library_look_for(const Battle& b, int viewer) {
+    const auto* request = pending_look(b);
+    if (!request || request->player != viewer) return std::nullopt;
+    library_look_view view{request->id, request->spec, {}, must_take(b, *request)};
+    for (int id : request->cards) {
+        const auto* object = library_card(b, viewer, id);
+        if (!object) continue;
+        view.cards.push_back({id, object->source.card_name, can_take(request->spec, object->source, viewer)});
+    }
+    return view;
+}
+
+bool choose_library_look(Battle& b, int player, int request_id, const library_look_choice& choice) {
+    const auto* request = pending_look(b);
+    if (!request || request->player != player || request->id != request_id || !valid_choice(b, *request, choice))
+        return false;
+    const auto spec = request->spec;
+    auto& library = b.players[player].library;
+    const auto looked_count = request->cards.size();
+    std::vector<card_instance> looked(std::make_move_iterator(library.end() - static_cast<std::ptrdiff_t>(looked_count)),
+                                      std::make_move_iterator(library.end()));
+    library.erase(library.end() - static_cast<std::ptrdiff_t>(looked_count), library.end());
+
+    auto top = take_in_order(looked, choice.top);
+    auto bottom = take_in_order(looked, choice.bottom);
+    if (spec.bottom_random) std::shuffle(bottom.begin(), bottom.end(), b.rng);
+    // The library's front is its bottom and its back its top.
+    library.insert(library.begin(), std::make_move_iterator(bottom.rbegin()), std::make_move_iterator(bottom.rend()));
+    library.insert(library.end(), std::make_move_iterator(top.rbegin()), std::make_move_iterator(top.rend()));
+    // Cards leaving the library wait on top and then move together.
+    library.insert(library.end(), std::make_move_iterator(looked.begin()), std::make_move_iterator(looked.end()));
+    std::vector<zone_move> moves;
+    for (int id : choice.hand) moves.push_back({id, {zone::hand}});
+    for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});
+
+    b.priority.resolving->look.reset();
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+    if (b.zone_moves) {
+        if (choice.shuffle) b.shuffle_after_zone_move = player;
+        return true;
+    }
+    if (choice.shuffle) engine_detail::shuffle_library(b, player);
+    engine_detail::resume_resolution(b);
+    return true;
+}
+
+library_look_choice default_library_look(const library_look_view& view) {
+    library_look_choice choice;
+    int remaining = view.must_take;
+    for (const auto& each : view.cards) {
+        if (view.spec.mode != look_mode::take) choice.top.push_back(each.object_id);
+        else if (each.can_take && remaining > 0) {
+            choice.hand.push_back(each.object_id);
+            --remaining;
+        } else {
+            choice.bottom.push_back(each.object_id);
+        }
+    }
+    return choice;
+}
+
+bool engine_detail::start_library_look(Battle& b, int player, const library_look_spec& spec, int count) {
+    const auto& library = b.players[player].library;
+    const auto seen = std::min(library.size(), static_cast<std::size_t>(std::max(count, 0)));
+    if (seen == 0) return false;
+    library_look_request request{b.priority.next_search_id++, player, spec, {}};
+    for (std::size_t i = 0; i < seen; ++i) request.cards.push_back(library[library.size() - 1 - i].id);
+    b.priority.resolving->look = std::move(request);
+    return true;
+}

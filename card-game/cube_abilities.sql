@@ -457,4 +457,62 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_ha
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, search_subtype)
     VALUES (1123, 1, 'activated', 'search_library', 0, 'you', 1, 'Island');
 
+
+-- ---------------------------------------------------------------------------
+-- Stage 2: library looks
+-- ---------------------------------------------------------------------------
+
+-- Surveil lands (Meticulous Archive, Undercity Sewers, Raucous Theater, Commercial District,
+-- Lush Portico, Shadowy Backstreet, Thundering Falls, Underground Mortuary, Elegant Parlor,
+-- Hedge Maze): This land enters tapped. When this land enters, surveil 1.
+-- Their two basic land types give the mana ability.
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES
+    (1453, 1, 'enter_tapped', 0),
+    (1460, 1, 'enter_tapped', 0),
+    (1468, 1, 'enter_tapped', 0),
+    (1469, 1, 'enter_tapped', 0),
+    (1477, 1, 'enter_tapped', 0),
+    (1485, 1, 'enter_tapped', 0),
+    (1490, 1, 'enter_tapped', 0),
+    (1496, 1, 'enter_tapped', 0),
+    (1497, 1, 'enter_tapped', 0),
+    (1505, 1, 'enter_tapped', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1453, 1, 'enters', 'surveil', 1, 'you'),
+    (1460, 1, 'enters', 'surveil', 1, 'you'),
+    (1468, 1, 'enters', 'surveil', 1, 'you'),
+    (1469, 1, 'enters', 'surveil', 1, 'you'),
+    (1477, 1, 'enters', 'surveil', 1, 'you'),
+    (1485, 1, 'enters', 'surveil', 1, 'you'),
+    (1490, 1, 'enters', 'surveil', 1, 'you'),
+    (1496, 1, 'enters', 'surveil', 1, 'you'),
+    (1497, 1, 'enters', 'surveil', 1, 'you'),
+    (1505, 1, 'enters', 'surveil', 1, 'you');
+
+-- Preordain: Scry 2, then draw a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1117, 1, 'cast', 'scry', 2, 'you'),
+    (1117, 2, 'cast', 'draw', 1, 'you');
+
+-- Ponder: Look at the top three cards of your library, then put them back in any order. You may
+-- shuffle. / Draw a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_shuffle) VALUES
+    (1116, 1, 'cast', 'look_arrange', 3, 'you', 1),
+    (1116, 2, 'cast', 'draw', 1, 'you', NULL);
+
+-- Stock Up: Look at the top five cards of your library. Put two of them into your hand and the rest
+-- on the bottom of your library in any order.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_take)
+    VALUES (1120, 1, 'cast', 'look_take', 5, 'you', 2);
+
+-- Sensei's Divining Top: {1}: Look at the top three cards of your library, then put them back in any
+-- order. / {T}: Draw a card, then put this artifact on top of its owner's library.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES
+    (1343, 1, '{1}', 0),
+    (1343, 2, '', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1343, 1, 'activated', 'look_arrange', 3, 'you', 1),
+    (1343, 1, 'activated', 'draw', 1, 'you', 2),
+    (1343, 2, 'activated', 'source_to_library_top', 0, 'none', 2);
+
 COMMIT;

@@ -31,7 +31,7 @@ const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
 // Keywords and ability words whose rules are written by hand in cube_abilities.sql.
 // They need no card_keywords row.
 const handWrittenKeywords = new Set(["cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
-  "threshold", "typecycling"]);
+  "scry", "surveil", "threshold", "typecycling"]);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||
