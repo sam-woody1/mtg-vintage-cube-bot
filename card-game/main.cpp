@@ -236,11 +236,16 @@ static bool do_activation(Battle& b, int player) {
 static bool do_library_search(Battle& b, int player) {
     const auto search = library_search_for(b, player);
     if (!search) return false;
-    std::cout << "Player " << player << ", choose a card from your library (-1 to skip).\n";
+    std::cout << "Player " << player << ", choose a card from your library (-1 to find nothing"
+              << (search->may_decline ? ", -2 to not search" : "") << ").\n";
     for (std::size_t i = 0; i < search->options.size(); ++i)
         std::cout << i << ": " << search->options[i].name << '\n';
     int index;
     if (!read_int(index)) return false;
+    if (index == -2 && search->may_decline) {
+        if (!decline_library_search(b, player, search->request_id)) std::cout << "Invalid library choice.\n";
+        return true;
+    }
     std::optional<int> object;
     if (index >= 0 && static_cast<std::size_t>(index) < search->options.size())
         object = search->options[index].object_id;

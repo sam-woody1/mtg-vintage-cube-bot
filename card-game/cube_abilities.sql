@@ -408,4 +408,53 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (1238, 1, 'cast', 'damage', 2, 'any');
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (1238, '{4}{R}', 1);
 
+
+-- ---------------------------------------------------------------------------
+-- Stage 2: library search
+-- ---------------------------------------------------------------------------
+
+-- Demonic Tutor: Search your library for a card, put that card into your hand, then shuffle.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1178, 1, 'cast', 'search_library', 0, 'you');
+
+-- Vampiric Tutor / Imperial Seal: Search your library for a card, then shuffle and put that card
+-- on top. You lose 2 life.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_destination) VALUES
+    (1158, 1, 'cast', 'search_library', 0, 'you', 'library_top'),
+    (1158, 2, 'cast', 'lose_life', 2, 'you', NULL),
+    (1170, 1, 'cast', 'search_library', 0, 'you', 'library_top'),
+    (1170, 2, 'cast', 'lose_life', 2, 'you', NULL);
+
+-- Entomb: Search your library for a card, put that card into your graveyard, then shuffle.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_destination)
+    VALUES (1155, 1, 'cast', 'search_library', 0, 'you', 'graveyard');
+
+-- Enlightened Tutor: Search your library for an artifact or enchantment card, reveal it, then
+-- shuffle and put that card on top.
+-- Mystical Tutor: the same for an instant or sorcery card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_destination, search_filter) VALUES
+    (1040, 1, 'cast', 'search_library', 0, 'you', 'library_top', 'artifact|enchantment'),
+    (1095, 1, 'cast', 'search_library', 0, 'you', 'library_top', 'instant|sorcery');
+
+-- Spellseeker: When this creature enters, you may search your library for an instant or sorcery
+-- card with mana value 2 or less, reveal it, put it into your hand, then shuffle.
+-- Trinket Mage: ... for an artifact card with mana value 1 or less ...
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_filter, search_optional) VALUES
+    (1077, 1, 'enters', 'search_library', 0, 'you', 'instant mv<=2|sorcery mv<=2', 1),
+    (1079, 1, 'enters', 'search_library', 0, 'you', 'artifact mv<=1', 1);
+
+-- Environmental Scientist: When this creature enters, you may search your library for a basic
+-- land card, reveal it, put it into your hand, then shuffle.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_supertype,
+                          search_optional)
+    VALUES (1265, 1, 'enters', 'search_library', 0, 'you', 'Land', 'Basic', 1);
+
+-- Lórien Revealed: Draw three cards. / Islandcycling {1} ({1}, Discard this card: Search your
+-- library for an Island card, reveal it, put it into your hand, then shuffle.)
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1123, 1, 'cast', 'draw', 3, 'you');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES (1123, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, search_subtype)
+    VALUES (1123, 1, 'activated', 'search_library', 0, 'you', 1, 'Island');
+
 COMMIT;

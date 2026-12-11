@@ -55,7 +55,8 @@ struct dispatch {
     }
     bool operator()(const search_action& action) const {
         return decision == decision_kind::library_search &&
-            choose_library_card(b, player, action.request_id, action.object_id);
+            (action.decline ? !action.object_id && decline_library_search(b, player, action.request_id)
+                            : choose_library_card(b, player, action.request_id, action.object_id));
     }
     bool operator()(const trigger_action& action) const {
         return decision == decision_kind::trigger &&

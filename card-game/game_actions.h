@@ -23,7 +23,8 @@ struct bottom_action { std::vector<int> hand_indexes; };
 struct advance_action {};
 struct replacement_action { int request_id; int choice; };
 struct game_event_action { int request_id; int choice; std::vector<int> distribution{}; };
-struct search_action { int request_id; std::optional<int> object_id; };
+// `decline` turns down an optional search ("you may search"); object_id must then be empty.
+struct search_action { int request_id; std::optional<int> object_id; bool decline = false; };
 struct trigger_action { std::size_t pending_index; std::vector<target> targets; };
 struct pass_action {};
 struct play_action {

@@ -127,7 +127,8 @@ struct target_filter {
     std::vector<target_alternative> alternatives{};   // empty: no further restriction
     bool empty() const { return alternatives.empty(); }
 };
-enum class search_destination { hand, battlefield };
+// library_top: "then shuffle and put that card on top".
+enum class search_destination { hand, battlefield, library_top, graveyard };
 
 constexpr bool is_battlefield_type(card_type type) {
     return type == card_type::land || type == card_type::creature ||
@@ -135,15 +136,26 @@ constexpr bool is_battlefield_type(card_type type) {
 }
 
 struct library_search_spec {
-    card_type type;
+    std::optional<card_type> type = std::nullopt;   // none: "search your library for a card"
     std::optional<card_supertype> supertype = std::nullopt;
     std::string subtype{};   // one subtype, or alternatives separated by '|' ("Mountain|Plains")
     search_destination destination = search_destination::hand;
     bool enters_tapped = false;
+    target_filter filter{};  // further restrictions, using the target filter terms
+    bool optional = false;   // "you may search": declining skips the search and the shuffle
+
+    // Only a card that is certainly a permanent can be put onto the battlefield.
+    bool finds_only_permanents() const {
+        if (type && is_battlefield_type(*type)) return true;
+        return !filter.empty() && std::all_of(filter.alternatives.begin(), filter.alternatives.end(),
+            [](const target_alternative& alternative) {
+                return std::any_of(alternative.types.begin(), alternative.types.end(), is_battlefield_type);
+            });
+    }
 
     bool valid_destination() const {
-        return (destination == search_destination::hand && !enters_tapped) ||
-            (destination == search_destination::battlefield && is_battlefield_type(type));
+        if (enters_tapped && destination != search_destination::battlefield) return false;
+        return destination != search_destination::battlefield || finds_only_permanents();
     }
 };
 

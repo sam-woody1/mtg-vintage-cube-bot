@@ -60,7 +60,9 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
     return true;
 }
 
-filter_subject card_subject(const card& source, int controller, int x = 0) {
+}
+
+filter_subject card_filter_subject(const card& source, int controller, int x) {
     filter_subject subject;
     subject.types = source.types;
     subject.printed = &source;
@@ -72,6 +74,11 @@ filter_subject card_subject(const card& source, int controller, int x = 0) {
     }
     subject.controller = controller;
     return subject;
+}
+
+namespace {
+filter_subject card_subject(const card& source, int controller, int x = 0) {
+    return card_filter_subject(source, controller, x);
 }
 
 filter_subject permanent_subject(const Battle& b, const permanent& object) {

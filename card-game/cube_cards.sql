@@ -10,15 +10,37 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1031, 'Creature');
 INSERT INTO card_subtypes VALUES (1031, 'Human'), (1031, 'Soldier');
 
+-- Enlightened Tutor (CubeList.txt line 40) https://scryfall.com/card/dmr/6/enlightened-tutor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1040, 'Enlightened Tutor', '{W}', 'Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1040, 'Instant');
+
 -- Exorcise (CubeList.txt line 49) https://scryfall.com/card/dsk/8/exorcise
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1049, 'Exorcise', '{1}{W}', 'Exile target artifact, enchantment, or creature with power 4 or greater.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1049, 'Sorcery');
 
+-- Spellseeker (CubeList.txt line 77) https://scryfall.com/card/cmm/120/spellseeker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1077, 'Spellseeker', '{2}{U}', 'When this creature enters, you may search your library for an instant or sorcery card with mana value 2 or less, reveal it, put it into your hand, then shuffle.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1077, 'Creature');
+INSERT INTO card_subtypes VALUES (1077, 'Human'), (1077, 'Wizard');
+
+-- Trinket Mage (CubeList.txt line 79) https://scryfall.com/card/ddu/41/trinket-mage
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1079, 'Trinket Mage', '{2}{U}', 'When this creature enters, you may search your library for an artifact card with mana value 1 or less, reveal that card, put it into your hand, then shuffle.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1079, 'Creature');
+INSERT INTO card_subtypes VALUES (1079, 'Human'), (1079, 'Wizard');
+
 -- Ancestral Recall (CubeList.txt line 93) https://scryfall.com/card/ydmu/32/ancestral-recall
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1093, 'Ancestral Recall', '{U}', 'Target player draws three cards.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1093, 'Instant');
+
+-- Mystical Tutor (CubeList.txt line 95) https://scryfall.com/card/dmr/60/mystical-tutor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1095, 'Mystical Tutor', '{U}', 'Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1095, 'Instant');
 
 -- Stern Scolding (CubeList.txt line 98) https://scryfall.com/card/hoc/183/stern-scolding
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -30,6 +52,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1101, 'Counterspell', '{U}{U}', 'Counter target spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1101, 'Instant');
 
+-- Lórien Revealed (CubeList.txt line 123) https://scryfall.com/card/hoc/179/l%C3%B3rien-revealed
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1123, 'Lórien Revealed', '{3}{U}{U}', 'Draw three cards.
+Islandcycling {1} ({1}, Discard this card: Search your library for an Island card, reveal it, put it into your hand, then shuffle.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1123, 'Sorcery');
+
 -- Cut Down (CubeList.txt line 153) https://scryfall.com/card/dmu/89/cut-down
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1153, 'Cut Down', '{B}', 'Destroy target creature with total power and toughness 5 or less.', NULL, NULL, NULL);
@@ -39,6 +67,16 @@ INSERT INTO card_types VALUES (1153, 'Instant');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1154, 'Dark Ritual', '{B}', 'Add {B}{B}{B}.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1154, 'Instant');
+
+-- Entomb (CubeList.txt line 155) https://scryfall.com/card/dmr/82/entomb
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1155, 'Entomb', '{B}', 'Search your library for a card, put that card into your graveyard, then shuffle.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1155, 'Instant');
+
+-- Vampiric Tutor (CubeList.txt line 158) https://scryfall.com/card/dmr/108/vampiric-tutor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1158, 'Vampiric Tutor', '{B}', 'Search your library for a card, then shuffle and put that card on top. You lose 2 life.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1158, 'Instant');
 
 -- Cabal Ritual (CubeList.txt line 160) https://scryfall.com/card/vma/106/cabal-ritual
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -52,6 +90,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Target creature gets -5/-5 until end of turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1165, 'Instant');
 
+-- Imperial Seal (CubeList.txt line 170) https://scryfall.com/card/2x2/79/imperial-seal
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1170, 'Imperial Seal', '{B}', 'Search your library for a card, then shuffle and put that card on top. You lose 2 life.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1170, 'Sorcery');
+
 -- Mind Twist (CubeList.txt line 172) https://scryfall.com/card/me3/72/mind-twist
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1172, 'Mind Twist', '{X}{B}', 'Target player discards X cards at random.', NULL, NULL, NULL);
@@ -62,6 +105,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1175, 'Unearth', '{B}', 'Return target creature card with mana value 3 or less from your graveyard to the battlefield.
 Cycling {2} ({2}, Discard this card: Draw a card.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1175, 'Sorcery');
+
+-- Demonic Tutor (CubeList.txt line 178) https://scryfall.com/card/cmm/150/demonic-tutor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1178, 'Demonic Tutor', '{1}{B}', 'Search your library for a card, put that card into your hand, then shuffle.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1178, 'Sorcery');
 
 -- Night's Whisper (CubeList.txt line 180) https://scryfall.com/card/trc/446/nights-whisper
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -141,6 +189,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1259, 'Llanowar Elves', '{G}', '{T}: Add {G}.', 1, 1, NULL);
 INSERT INTO card_types VALUES (1259, 'Creature');
 INSERT INTO card_subtypes VALUES (1259, 'Elf'), (1259, 'Druid');
+
+-- Environmental Scientist (CubeList.txt line 265) https://scryfall.com/card/sos/147/environmental-scientist
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1265, 'Environmental Scientist', '{1}{G}', 'When this creature enters, you may search your library for a basic land card, reveal it, put it into your hand, then shuffle.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1265, 'Creature');
+INSERT INTO card_subtypes VALUES (1265, 'Human'), (1265, 'Druid');
 
 -- Elvish Spirit Guide (CubeList.txt line 274) https://scryfall.com/card/dmr/157/elvish-spirit-guide
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

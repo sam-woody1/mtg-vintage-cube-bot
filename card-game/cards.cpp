@@ -99,6 +99,8 @@ static card_supertype parse_supertype(std::string_view text) {
 static search_destination parse_search_destination(std::string_view text) {
     if (text == "hand") return search_destination::hand;
     if (text == "battlefield") return search_destination::battlefield;
+    if (text == "library_top") return search_destination::library_top;
+    if (text == "graveyard") return search_destination::graveyard;
     throw std::runtime_error("Unknown search destination: " + std::string(text));
 }
 
@@ -329,14 +331,27 @@ static int read_ability_index(sqlite3_stmt* statement, int column) {
     return static_cast<int>(index);
 }
 
-static std::optional<library_search_spec> read_search(sqlite3_stmt* statement) {
+static target_filter parse_target_filter(const std::string& text);
+static bool read_flag(sqlite3_stmt* statement, int column, const char* label);
+
+// Columns 6-10 and 21-22. Every search_library row gets a spec; with no type or filter it
+// finds any card.
+static std::optional<library_search_spec> read_search(sqlite3_stmt* statement, effect_action action) {
     const auto supplied = [&](int column) { return sqlite3_column_type(statement, column) != SQLITE_NULL; };
-    if (!supplied(6)) {
-        for (const int column : {7, 8, 9, 10})
-            if (supplied(column)) throw std::runtime_error("Search options require search_type");
+    if (action != effect_action::search_library) {
+        for (const int column : {6, 7, 8, 9, 10, 21, 22})
+            if (supplied(column)) throw std::runtime_error("Search options require search_library");
         return std::nullopt;
     }
-    library_search_spec search{parse_card_type(column_string(statement, 6))};
+    library_search_spec search;
+    if (supplied(6)) search.type = parse_card_type(column_string(statement, 6));
+    if (supplied(21)) {
+        search.filter = parse_target_filter(column_string(statement, 21));
+        for (const auto& alternative : search.filter.alternatives)
+            if (alternative.controller != filter_controller::any || alternative.tapped)
+                throw std::runtime_error("search_filter can't name a controller or tapped state");
+    }
+    if (supplied(22)) search.optional = read_flag(statement, 22, "search_optional");
     if (supplied(7)) search.supertype = parse_supertype(column_string(statement, 7));
     if (supplied(8)) {
         search.subtype = column_string(statement, 8);
@@ -462,8 +477,6 @@ static std::optional<continuous_change> read_continuous(sqlite3_stmt* statement,
     return change;
 }
 
-static bool read_flag(sqlite3_stmt* statement, int column, const char* label);
-
 // "{W}{W}|{W}{U}" -> one mana_cost per alternative. Each must be fixed colored or {C} mana.
 static std::vector<mana_cost> parse_produced_options(const std::string& text) {
     std::vector<mana_cost> options;
@@ -574,7 +587,7 @@ static effect read_effect_row(sqlite3_stmt* statement, const std::string& card_n
         e.amount = read_int_value(statement, 3, "effect amount");
         e.target = parse_target(column_string(statement, 4));
         e.ability_index = read_ability_index(statement, 5);
-        e.search = read_search(statement);
+        e.search = read_search(statement, e.action);
         e.temporary_cast = read_temporary_cast(statement, e.action);
         e.continuous = read_continuous(statement, e.action);
         const bool has_mana = sqlite3_column_type(statement, 17) != SQLITE_NULL;
@@ -816,11 +829,9 @@ static void validate_card(const card& c) {
         }
         if (e.action == effect_action::search_library) {
             if (!e.search || e.target != target_kind::you || e.amount != 0)
-                throw std::runtime_error(c.card_name + ": search_library requires a card type, target 'you', and amount 0");
+                throw std::runtime_error(c.card_name + ": search_library requires target 'you' and amount 0");
             if (!e.search->valid_destination())
                 throw std::runtime_error(c.card_name + ": tapped entry and battlefield search require a permanent battlefield destination");
-        } else if (e.search) {
-            throw std::runtime_error(c.card_name + ": search properties are only valid on search_library");
         }
 
         // 'cast' effects only run for instants/sorceries; 'enters' only for things that enter.
@@ -1082,7 +1093,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                                    "search_destination", "search_enters_tapped", "cast_permission_cost",
                                    "cast_permission_exile", "continuous_operation", "continuous_argument",
                                    "continuous_power", "continuous_toughness", "mana", "amount_x", "condition",
-                                   "target_filter"})
+                                   "target_filter", "search_filter", "search_optional"})
         effect_select += ", " + (effect_columns.count(name) ? name : "NULL AS " + name);
     auto effect_query = prepare(db.get(), effect_select + " FROM card_effects ORDER BY card_id, event, ability_index, position;");
     while (next_row(db.get(), effect_query.get())) {

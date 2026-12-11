@@ -136,3 +136,15 @@ Unearth
 Haywire Mite
 Auriok Salvagers
 Firebolt
+
+# Stage 2: library search
+Demonic Tutor
+Vampiric Tutor
+Imperial Seal
+Entomb
+Enlightened Tutor
+Mystical Tutor
+Spellseeker
+Trinket Mage
+Environmental Scientist
+Lórien Revealed

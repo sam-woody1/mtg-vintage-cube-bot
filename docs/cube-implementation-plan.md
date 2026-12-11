@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 127) | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 137) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -120,6 +120,22 @@ Part 1: target filters (done, 9 cards)
 - Playable: Strip Mine, Wasteland, Cut Down, Exorcise, Stern Scolding, Unearth, Haywire Mite and Auriok Salvagers. Firebolt only needed its flashback written as a `card_graveyard_casting` row. Tests are in `tests/cube_stage2_tests.cpp`.
 - A mutation run changed 19 of the new rows. Each one failed the suite except one: replacing Stern Scolding's `creature power<=2` with `power<=2` behaves the same until noncreature spells with power exist (Vehicles, Stage 6).
 - Deferred: cards that target "creature or planeswalker" (Sear, Bitter Triumph and others) wait for planeswalkers in Stage 6, and "another target" (Giver of Runes) needs the source excluded.
+
+Part 2: library search (done, 10 cards)
+- **Any card.** `search_type` is now optional. A `search_library` row with no restrictions finds any card.
+- **`search_filter`** takes the target filter terms (no controller or tapped terms), so searches can use mana value, colors, "A or B" types and so on.
+- **New destinations.** `graveyard` (Entomb) and `library_top`: the library is shuffled and the card goes on top without leaving it. A `battlefield` search must find only permanents, either by its type or because every filter alternative names a permanent type.
+- **Optional searches** (`search_optional`, "you may search"). `decline_library_search` or `search_action::decline` skips the search and the shuffle, and `library_search_view::may_decline` reports it. The CLI uses `-2`.
+- Engine tests are in `tests/search_filter_tests.cpp` and use original fixture cards 51–55. They include 8 database rows the loader must reject.
+- Playable: Demonic Tutor, Vampiric Tutor, Imperial Seal, Entomb, Enlightened Tutor, Mystical Tutor, Spellseeker, Trinket Mage, Environmental Scientist and Lórien Revealed (Islandcycling). Tests are in `tests/cube_stage2b_tests.cpp`.
+- A mutation run changed 21 rows. After adding an enchantment fixture and a sorcery case for Spellseeker, every change fails the suite.
+- Deferred:
+  - Green Sun's Zenith: a mana value bound relative to X, and shuffling itself into the library.
+  - Tinker and Natural Order: sacrifice as an additional cost.
+  - Stoneforge Mystic: putting a card onto the battlefield from hand.
+  - The other landcyclers: Eagles of the North, Troll of Khazad-dûm, Oliphaunt and Generous Ent each need a Stage 3 mechanic.
+  - Path to Exile and Boseiju: a search by the target's controller.
+  - Doomsday: searching several cards and the graveyard.
 
 Remaining parts:
 - **Target filter spec.** Replaces the growing `target_kind` enum with a filter: types, `non-` types, colours, mana value and power comparisons, controller, and tapped or attacking state. The existing kinds become presets.

@@ -44,10 +44,10 @@ if(BUILD_TESTING)
         tests/graveyard_effect_tests.cpp tests/graveyard_cast_tests.cpp
         tests/casting_permission_tests.cpp tests/continuous_effect_tests.cpp tests/effects_catalog_tests.cpp
         tests/zone_replacement_tests.cpp tests/zone_event_tests.cpp
-        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp
+        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp
         tests/cube_catalog_tests.cpp
         tests/cube_card_tests.cpp tests/cube_stage1_tests.cpp tests/cube_stage1b_tests.cpp
-        tests/cube_stage2_tests.cpp)
+        tests/cube_stage2_tests.cpp tests/cube_stage2b_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     add_dependencies(card_engine_tests card_database)
     add_test(NAME engine COMMAND card_engine_tests)

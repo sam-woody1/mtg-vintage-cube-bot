@@ -159,10 +159,16 @@ CREATE TABLE card_draw_replacements (
 --           adjust_stats applies a signed amount to both stats until cleanup
 --   target: chosen by the player -> any (player or creature), creature, player, spell
 --           worked out by the game -> you, opponent, each_creature, each_opponent
---   search_type: required card type for search_library (choose zero or one, then shuffle)
+--   search_library: the controller searches their library, chooses zero or one matching card,
+--   and shuffles. With no search_type or search_filter any card matches.
+--   search_type: a required card type.
 --   search_supertype and search_subtype: additional filters when supplied. search_subtype
 --   may list alternatives separated by '|' ('Mountain|Plains').
---   search_destination: hand by default, or battlefield
+--   search_filter: further restrictions using the target_filter terms below (no controller or
+--   tapped terms), e.g. 'instant mv<=2|sorcery mv<=2'.
+--   search_destination: hand by default, battlefield, graveyard (Entomb), or library_top
+--   ("then shuffle and put that card on top"). A battlefield search must find only permanents.
+--   search_optional = 1: "you may search". Declining skips the search and the shuffle.
 --   search_enters_tapped: 1 to enter tapped, 0 or NULL to enter untapped
 --   graveyard actions use explicit graveyard targets. Battlefield returns use
 --   amount 0 (untapped) or 1 (tapped). Mill uses a player recipient and a count.
@@ -196,7 +202,7 @@ CREATE TABLE card_effects (
     search_type TEXT,
     search_supertype TEXT,
     search_subtype TEXT,
-    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield')),
+    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top')),
     search_enters_tapped INTEGER CHECK (search_enters_tapped IN (0, 1)),
     cast_permission_cost TEXT,
     cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1)),
@@ -208,6 +214,8 @@ CREATE TABLE card_effects (
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold')),
     target_filter TEXT,
+    search_filter TEXT,
+    search_optional INTEGER CHECK (search_optional IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -495,5 +503,25 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (47, 1, 'cast', 'destroy', 0, 'creature', 'nonblack opponent_controls power+toughness<=5'),
     (48, 1, 'cast', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 'artifact mv<=1'),
     (49, 1, 'cast', 'exile', 0, 'creature', 'tapped');
+
+
+-- Library search fixtures (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (51, 'Archive Delve', '{1}{B}', 'Search your library for a card, put it into your hand, then shuffle.', NULL, NULL),
+    (52, 'Ossuary Pull', '{B}', 'Search your library for a card, put it into your graveyard, then shuffle.', NULL, NULL),
+    (53, 'Stacked Omen', '{U}',
+         'Search your library for an instant or sorcery card, then shuffle and put that card on top.', NULL, NULL),
+    (54, 'Tinkerer''s Scout', '{2}{U}',
+         'When this creature enters, you may search your library for an artifact card with mana value 1 or less, put it into your hand, then shuffle.',
+         2, 1),
+    (55, 'Quiet Lantern Ward', '{1}{W}', '', NULL, NULL);
+INSERT INTO card_types VALUES (51, 'Sorcery'), (52, 'Instant'), (53, 'Instant'), (54, 'Creature'),
+                             (55, 'Enchantment');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_destination, search_filter,
+                          search_optional) VALUES
+    (51, 1, 'cast', 'search_library', 0, 'you', NULL, NULL, NULL),
+    (52, 1, 'cast', 'search_library', 0, 'you', 'graveyard', NULL, NULL),
+    (53, 1, 'cast', 'search_library', 0, 'you', 'library_top', 'instant|sorcery', NULL),
+    (54, 1, 'enters', 'search_library', 0, 'you', NULL, 'artifact mv<=1', 1);
 
 COMMIT;

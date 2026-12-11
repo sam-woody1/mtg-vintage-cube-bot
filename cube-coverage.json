@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "590034d6427d95d1d3bc4b4849cf0c7822806d8e146e45c6bffea1bf55db1d60",
-      "entries": 37
+      "sha256": "32b903ab42047bc28790b9715bb03dc5042aa1b1b936985b5238d73a14c0c867",
+      "entries": 38
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "4167ee79fdcc4e3731d36a3cd271eb34dcb7c0b1dd5ceba20b4a62d0b11678e8",
-      "entries": 127
+      "sha256": "fbd31ad15dbea34da9d1c6b27ec316640d518759f6c04cab2cbac19b1714a415",
+      "entries": 137
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 127,
-      "registered_without_gameplay": 425
+      "implemented_with_behaviour_test": 137,
+      "registered_without_gameplay": 415
     },
     "tags": {
       "activated_ability": 216,
@@ -104,7 +104,7 @@
     },
     "type_and_subtype": {
       "status": "partial",
-      "detail": "Card types, supertypes, and subtypes filter searches; types, supertypes, colors, mana value, power, toughness, controller and tapped state filter targets. Other type rules are pending."
+      "detail": "Types, supertypes, colors, mana value, power and toughness filter searches and targets; subtypes filter searches; controller and tapped state filter targets. Other type rules are pending."
     },
     "variable_stats": {
       "status": "missing",
@@ -228,7 +228,7 @@
     },
     "search_and_shuffle": {
       "status": "partial",
-      "detail": "A player can filter their library by type, supertype, and subtype, move one result to hand or the battlefield, and shuffle. Broader searches are pending."
+      "detail": "A player searches for any card or one matching type, supertype, subtype and filter terms, moves it to hand, the battlefield, the graveyard or the top of the library, and shuffles. \"You may search\" can be declined. Searches for several cards, other zones or opponents' libraries are pending."
     },
     "library_selection": {
       "status": "missing",
@@ -1898,7 +1898,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 41,
@@ -3399,7 +3399,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 78,
@@ -3469,7 +3469,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 80,
@@ -4080,7 +4080,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 96,
@@ -4967,7 +4967,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 124,
@@ -6204,7 +6204,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 156,
@@ -6297,7 +6297,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 159,
@@ -6680,7 +6680,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 171,
@@ -6929,7 +6929,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 179,
@@ -10326,7 +10326,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 266,

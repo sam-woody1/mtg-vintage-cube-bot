@@ -153,15 +153,22 @@ condition, checked as they resolve.
 `card_static_abilities` holds flag abilities such as `doesnt_untap`.
 
 `search_library` searches the ability or spell controller's library for up to
-one card of the specified `search_type`. Optional `search_supertype` and
-`search_subtype` further restrict the choices using `card_supertypes` and
-`card_subtypes`; `search_subtype` may list alternatives separated by `|`
-(`'Mountain|Plains'`). The engine pauses that stack entry until the searching player
-chooses a matching card or skips. A pick moves to hand by default. Set
-`search_destination` to `battlefield` to move a permanent directly there and
-`search_enters_tapped` to `1` to set its entry state. `enters_tapped` triggers
-are collected only for an object that is tapped when it enters. The library is
-shuffled after a pick or skip, and the next instruction runs.
+one card. With no restrictions any card matches. `search_type`,
+`search_supertype` and `search_subtype` restrict the choices using
+`card_types`, `card_supertypes` and `card_subtypes`, and `search_subtype` may
+list alternatives separated by `|` (`'Mountain|Plains'`). `search_filter`
+adds target filter terms such as `'instant mv<=2|sorcery mv<=2'`. The engine
+pauses that stack entry until the searching player chooses a matching card or
+finds nothing. A pick moves to hand by default. `search_destination` can
+instead be `graveyard` (Entomb), `library_top` (the library is shuffled and
+the card put on top, as Vampiric Tutor says), or `battlefield` for a search
+that finds only permanents, with `search_enters_tapped` set to `1` to set
+its entry state. `enters_tapped` triggers are collected only for an object
+that is tapped when it enters. The library is shuffled after a pick or skip,
+and the next instruction runs. With `search_optional` set to `1` ("you may
+search"), the player can instead call `decline_library_search`, or submit a
+`search_action` with `decline` set. Nothing moves, the library isn't
+shuffled, and `library_search_view::may_decline` reports the option.
 `library_search_for` returns only the requesting player's current search,
 with names and selectable cards sorted independently of library order.
 
@@ -272,7 +279,7 @@ Both players share the keyboard.
   `cast-graveyard <card ID>` on cards with a graveyard casting permission.
 - Use `cast-permitted <card ID>` for temporary grants shown beside a graveyard
   or exiled card. Select the grant ID when more than one applies.
-- During a library search, enter the option number or `-1` to skip.
+- During a library search, enter the option number, `-1` to find nothing, or `-2` to not search when the search is optional.
 - For a zone replacement, enter the numbered effect or life-payment decision.
 - For damage prevention and draw replacements, select the displayed option.
   A finite shield may ask how many points to prevent from each damage source.
@@ -293,7 +300,7 @@ abilities, and additional dependency interactions remain open.
 Multiple blockers can defend against one attacker. With trample, a damage
 assignment to the defending player must leave lethal damage assigned to every
 remaining blocker. First and double strike need a second combat damage step
-when applicable. Broader search effects, additional costs, and full zone and
+when applicable. Searches for several cards or in other zones, additional costs, and full zone and
 face handling remain open. Damage and draw effects outside the supported
 patterns above still require implementation. The fixtures are the current
 gameplay coverage boundary for the cube audit.
