@@ -13,6 +13,7 @@ struct permanent : card_instance {
     bool hit_by_deathtouch = false;   // took damage from a deathtouch source this turn; reset at cleanup
     bool tapped = false;
     bool summoning_sick = true;
+    int entered_turn = 0;   // Battle::turn_number when it entered the battlefield
     bool destroyed = false;
     bool attacking = false;
     int blocking_id = -1;   
@@ -27,7 +28,9 @@ struct Player {
     bool drew_from_empty = false;
 
     mana_pool mana;
+    std::vector<restricted_mana> restricted_mana{};   // empties with the main pool
     int lands_played_this_turn = 0;
+    int turns_started = 0;   // turns this player has begun, counting the current one
     int mulligans = 0;
     bool mulligan_bottomed = false;
     bool kept_hand = false;     // true once this player keeps their opening hand
@@ -40,4 +43,5 @@ struct Player {
 
 void lose_life (Player& player, int amount);
 void gain_life(Player& player, int amount);
-bool can_tap_as_cost(const permanent& object);
+struct Battle;
+bool can_tap_as_cost(const Battle& b, const permanent& object);

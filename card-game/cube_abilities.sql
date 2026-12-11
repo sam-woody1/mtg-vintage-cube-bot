@@ -1,0 +1,357 @@
+-- Rules behaviour of the implemented cube cards. Written by hand; printed data is generated
+-- into cube_cards.sql. Card ID = 1000 + CubeList.txt line. Keep each card's rows together,
+-- quote its Oracle text, and add a behaviour test in tests/cube_card_tests.cpp.
+BEGIN TRANSACTION;
+
+-- Ancestral Recall: Target player draws three cards.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1093, 1, 'cast', 'draw', 3, 'player');
+
+-- Counterspell: Counter target spell.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1101, 1, 'cast', 'counter', 0, 'spell');
+
+-- Night's Whisper: You draw two cards and lose 2 life.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1180, 1, 'cast', 'draw', 2, 'you'),
+           (1180, 2, 'cast', 'lose_life', 2, 'you');
+
+-- Flametongue Kavu: When this creature enters, it deals 4 damage to target creature.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1218, 1, 'enters', 'damage', 4, 'creature');
+
+-- Lightning Bolt: Lightning Bolt deals 3 damage to any target.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1228, 1, 'cast', 'damage', 3, 'any');
+
+-- Flame Slash: Flame Slash deals 4 damage to target creature.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1239, 1, 'cast', 'damage', 4, 'creature');
+
+-- Pyrite Spellbomb: {R}, Sacrifice this artifact: It deals 2 damage to any target.
+--                   {1}, Sacrifice this artifact: Draw a card.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice)
+    VALUES (1244, 1, '{R}', 0, 'source'), (1244, 2, '{1}', 0, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1244, 1, 'activated', 'damage', 2, 'any', 1),
+           (1244, 1, 'activated', 'draw', 1, 'you', 2);
+
+-- Mana abilities with a fixed output: {T}: Add ...
+UPDATE cards SET produces = '{W}' WHERE id IN (1252, 1329);       -- Avacyn's Pilgrim, Mox Pearl
+UPDATE cards SET produces = '{U}' WHERE id = 1331;                -- Mox Sapphire
+UPDATE cards SET produces = '{B}' WHERE id = 1327;                -- Mox Jet
+UPDATE cards SET produces = '{R}' WHERE id = 1330;                -- Mox Ruby
+UPDATE cards SET produces = '{G}' WHERE id IN (1255, 1259, 1326); -- Elvish Mystic, Llanowar Elves, Mox Emerald
+UPDATE cards SET produces = '{C}{C}' WHERE id = 1345;             -- Sol Ring
+UPDATE cards SET produces = '{C}' WHERE id = 1349;                -- Mind Stone
+
+-- Expedition Map: {2}, {T}, Sacrifice this artifact: Search your library for a land card,
+-- reveal it, put it into your hand, then shuffle.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice)
+    VALUES (1337, 1, '{2}', 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, target, ability_index, search_type)
+    VALUES (1337, 1, 'activated', 'search_library', 'you', 1, 'Land');
+
+-- Soul-Guide Lantern: When this artifact enters, exile target card from a graveyard.
+--                     {T}, Sacrifice this artifact: Exile each opponent's graveyard.
+--                     {1}, {T}, Sacrifice this artifact: Draw a card.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice)
+    VALUES (1346, 1, '', 1, 'source'), (1346, 2, '{1}', 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1346, 1, 'enters', 'exile_graveyard_card', 0, 'graveyard_card', 1),
+           (1346, 1, 'activated', 'exile_graveyard', 0, 'each_opponent', 1),
+           (1346, 1, 'activated', 'draw', 1, 'you', 2);
+
+-- Mind Stone: {1}, {T}, Sacrifice this artifact: Draw a card.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice)
+    VALUES (1349, 1, '{1}', 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1349, 1, 'activated', 'draw', 1, 'you', 1);
+
+-- Baleful Strix: When this creature enters, draw a card. (Flying and deathtouch are keywords.)
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1382, 1, 'enters', 'draw', 1, 'you');
+
+-- Vindicate: Destroy target permanent.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1411, 1, 'cast', 'destroy', 0, 'permanent');
+
+-- ---------------------------------------------------------------------------
+-- Stage 1: mana abilities, life costs, activation conditions, enters-tapped rules.
+-- Dual lands need no rows: their basic land types give "{T}: Add ..." (rule 305.6).
+-- ---------------------------------------------------------------------------
+
+-- Shock lands: As this land enters, you may pay 2 life. If you don't, it enters tapped.
+-- Hallowed Fountain, Watery Grave, Blood Crypt, Stomping Ground, Temple Garden,
+-- Godless Shrine, Steam Vents, Overgrown Tomb, Sacred Foundry, Breeding Pool.
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES
+    (1452, 1, 'pay_life_or_enter_tapped', 2),
+    (1462, 1, 'pay_life_or_enter_tapped', 2),
+    (1466, 1, 'pay_life_or_enter_tapped', 2),
+    (1471, 1, 'pay_life_or_enter_tapped', 2),
+    (1480, 1, 'pay_life_or_enter_tapped', 2),
+    (1483, 1, 'pay_life_or_enter_tapped', 2),
+    (1489, 1, 'pay_life_or_enter_tapped', 2),
+    (1495, 1, 'pay_life_or_enter_tapped', 2),
+    (1500, 1, 'pay_life_or_enter_tapped', 2),
+    (1504, 1, 'pay_life_or_enter_tapped', 2);
+
+-- Talismans: {T}: Add {C}. / {T}: Add {X} or {Y}. This artifact deals 1 damage to you.
+UPDATE cards SET produces = '{C}' WHERE id IN (1354, 1355, 1356, 1357, 1358, 1359);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, self_damage) VALUES
+    (1354, 1, '{R}|{W}', 1),   -- Talisman of Conviction
+    (1355, 1, '{U}|{R}', 1),   -- Talisman of Creativity
+    (1356, 1, '{G}|{U}', 1),   -- Talisman of Curiosity
+    (1357, 1, '{U}|{B}', 1),   -- Talisman of Dominance
+    (1358, 1, '{B}|{R}', 1),   -- Talisman of Indulgence
+    (1359, 1, '{W}|{U}', 1);   -- Talisman of Progress
+
+-- Horizon lands: {T}, Pay 1 life: Add {X} or {Y}. / {1}, {T}, Sacrifice this land: Draw a card.
+INSERT INTO card_mana_abilities (card_id, ability_index, life, produces) VALUES
+    (1476, 1, 1, '{G}|{W}'),   -- Horizon Canopy
+    (1486, 1, 1, '{W}|{B}'),   -- Silent Clearing
+    (1487, 1, 1, '{U}|{R}'),   -- Fiery Islet
+    (1494, 1, 1, '{B}|{G}'),   -- Nurturing Peatland
+    (1501, 1, 1, '{R}|{W}'),   -- Sunbaked Canyon
+    (1508, 1, 1, '{G}|{U}');   -- Waterlogged Grove
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice) VALUES
+    (1476, 1, '{1}', 1, 'source'),
+    (1486, 1, '{1}', 1, 'source'),
+    (1487, 1, '{1}', 1, 'source'),
+    (1494, 1, '{1}', 1, 'source'),
+    (1501, 1, '{1}', 1, 'source'),
+    (1508, 1, '{1}', 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1476, 1, 'activated', 'draw', 1, 'you', 1),
+    (1486, 1, 'activated', 'draw', 1, 'you', 1),
+    (1487, 1, 'activated', 'draw', 1, 'you', 1),
+    (1494, 1, 'activated', 'draw', 1, 'you', 1),
+    (1501, 1, 'activated', 'draw', 1, 'you', 1),
+    (1508, 1, 'activated', 'draw', 1, 'you', 1);
+
+-- Mana Confluence: {T}, Pay 1 life: Add one mana of any color.
+INSERT INTO card_mana_abilities (card_id, ability_index, life, produces) VALUES (1533, 1, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Birds of Paradise: Flying / {T}: Add one mana of any color.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1253, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Black Lotus: {T}, Sacrifice this artifact: Add three mana of any one color.
+INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_source, produces)
+    VALUES (1318, 1, 1, '{W}{W}{W}|{U}{U}{U}|{B}{B}{B}|{R}{R}{R}|{G}{G}{G}');
+
+-- Lotus Petal: {T}, Sacrifice this artifact: Add one mana of any color.
+INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_source, produces) VALUES (1322, 1, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Verges: {T}: Add {X}. / {T}: Add {Y}. Activate only if you control a <A> or a <B>.
+UPDATE cards SET produces = '{B}' WHERE id = 1465;   -- Blazemire Verge
+UPDATE cards SET produces = '{R}' WHERE id = 1473;   -- Thornspire Verge
+UPDATE cards SET produces = '{B}' WHERE id = 1481;   -- Bleachbone Verge
+UPDATE cards SET produces = '{W}' WHERE id = 1502;   -- Sunbillow Verge
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, condition, condition_argument) VALUES
+    (1465, 1, '{R}', 'control_subtype', 'Swamp|Mountain'),
+    (1473, 1, '{G}', 'control_subtype', 'Mountain|Forest'),
+    (1481, 1, '{W}', 'control_subtype', 'Plains|Swamp'),
+    (1502, 1, '{R}', 'control_subtype', 'Mountain|Plains');
+
+-- {T}: Add {C}. / {T}: Add {X} or {Y}. Activate only if this land entered this turn or if you
+-- control a basic land. Gleaming Bastion, Hidden Lair, Dark Fortress, Training Compound, Gathering Place.
+UPDATE cards SET produces = '{C}' WHERE id IN (1451, 1458, 1467, 1474, 1475);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, condition) VALUES
+    (1451, 1, '{W}|{U}', 'entered_this_turn_or_control_basic'),
+    (1458, 1, '{U}|{B}', 'entered_this_turn_or_control_basic'),
+    (1467, 1, '{B}|{R}', 'entered_this_turn_or_control_basic'),
+    (1474, 1, '{R}|{G}', 'entered_this_turn_or_control_basic'),
+    (1475, 1, '{G}|{W}', 'entered_this_turn_or_control_basic');
+
+-- Ancient Tomb: {T}: Add {C}{C}. This land deals 2 damage to you.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, self_damage) VALUES (1520, 1, '{C}{C}', 2);
+
+-- Library of Alexandria: {T}: Add {C}. / {T}: Draw a card. Activate only if you have exactly
+-- seven cards in hand.
+UPDATE cards SET produces = '{C}' WHERE id = 1532;
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, condition)
+    VALUES (1532, 1, 1, 'exactly_seven_cards_in_hand');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1532, 1, 'activated', 'draw', 1, 'you', 1);
+
+-- Spirit Guides: Exile this card from your hand: Add {R} (Simian) / {G} (Elvish).
+INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, exile_from_hand, produces)
+    VALUES (1215, 1, 0, 1, '{R}'), (1274, 1, 0, 1, '{G}');
+
+-- Fast lands: This land enters tapped unless you control two or fewer other lands. / {T}: Add {X} or {Y}.
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES
+    (1454, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Seachrome Coast
+    (1457, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Darkslick Shores
+    (1464, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Blackcleave Cliffs
+    (1470, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Copperline Gorge
+    (1478, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Razorverge Thicket
+    (1482, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Concealed Courtyard
+    (1488, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Spirebluff Canal
+    (1493, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Blooming Marsh
+    (1498, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0),   -- Inspiring Vantage
+    (1503, 1, 'enter_tapped_unless_two_or_fewer_other_lands', 0);   -- Botanical Sanctum
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES
+    (1454, 1, '{W}|{U}'),
+    (1457, 1, '{U}|{B}'),
+    (1464, 1, '{B}|{R}'),
+    (1470, 1, '{R}|{G}'),
+    (1478, 1, '{G}|{W}'),
+    (1482, 1, '{W}|{B}'),
+    (1488, 1, '{U}|{R}'),
+    (1493, 1, '{B}|{G}'),
+    (1498, 1, '{R}|{W}'),
+    (1503, 1, '{G}|{U}');
+
+-- Starting Town: This land enters tapped unless it's your first, second, or third turn of the game.
+-- {T}: Add {C}. / {T}, Pay 1 life: Add one mana of any color.
+INSERT INTO card_zone_replacements (card_id, position, kind, life)
+    VALUES (1544, 1, 'enter_tapped_unless_first_three_turns', 0);
+UPDATE cards SET produces = '{C}' WHERE id = 1544;
+INSERT INTO card_mana_abilities (card_id, ability_index, life, produces) VALUES (1544, 1, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Fetch lands: {T}, Pay 1 life, Sacrifice this land: Search your library for a <A> or <B> card,
+-- put it onto the battlefield, then shuffle. Prismatic Vista finds a basic land card instead.
+-- (Every card with a basic land type is a land, so search_type 'Land' loses nothing.)
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrifice, life) VALUES
+    (1522, 1, 1, 'source', 1),
+    (1523, 1, 1, 'source', 1),
+    (1527, 1, 1, 'source', 1),
+    (1534, 1, 1, 'source', 1),
+    (1536, 1, 1, 'source', 1),
+    (1539, 1, 1, 'source', 1),
+    (1541, 1, 1, 'source', 1),
+    (1549, 1, 1, 'source', 1),
+    (1551, 1, 1, 'source', 1),
+    (1552, 1, 1, 'source', 1),
+    (1540, 1, 1, 'source', 1);
+INSERT INTO card_effects (card_id, position, event, action, target, ability_index, search_type,
+                          search_supertype, search_subtype, search_destination, search_enters_tapped) VALUES
+    (1522, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Mountain|Plains', 'battlefield', 0),   -- Arid Mesa
+    (1523, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Swamp|Mountain', 'battlefield', 0),   -- Bloodstained Mire
+    (1527, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Plains|Island', 'battlefield', 0),   -- Flooded Strand
+    (1534, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Plains|Swamp', 'battlefield', 0),   -- Marsh Flats
+    (1536, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Forest|Island', 'battlefield', 0),   -- Misty Rainforest
+    (1539, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Island|Swamp', 'battlefield', 0),   -- Polluted Delta
+    (1541, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Island|Mountain', 'battlefield', 0),   -- Scalding Tarn
+    (1549, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Swamp|Forest', 'battlefield', 0),   -- Verdant Catacombs
+    (1551, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Forest|Plains', 'battlefield', 0),   -- Windswept Heath
+    (1552, 1, 'activated', 'search_library', 'you', 1, 'Land', NULL, 'Mountain|Forest', 'battlefield', 0),   -- Wooded Foothills
+    (1540, 1, 'activated', 'search_library', 'you', 1, 'Land', 'Basic', NULL, 'battlefield', 0);   -- Prismatic Vista
+
+-- Dark Ritual: Add {B}{B}{B}.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, mana)
+    VALUES (1154, 1, 'cast', 'add_mana', 0, 'you', '{B}{B}{B}');
+
+-- ---------------------------------------------------------------------------
+-- Stage 1, part 2: hybrid, Phyrexian and X costs, cycling, restricted and variable mana,
+-- the legend rule, and untapping artifacts.
+-- ---------------------------------------------------------------------------
+
+-- Dismember: ({B/P} can be paid with either {B} or 2 life.) Target creature gets -5/-5 until end of turn.
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1165, 1, 'cast', 'adjust_stats', -5, 'creature');
+
+-- Sunken Ruins: {T}: Add {C}. / {U/B}, {T}: Add {U}{U}, {U}{B}, or {B}{B}.
+UPDATE cards SET produces = '{C}' WHERE id = 1459;
+INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, produces)
+    VALUES (1459, 1, '{U/B}', '{U}{U}|{U}{B}|{B}{B}');
+
+-- Manamorphose: Add two mana in any combination of colors. / Draw a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, mana) VALUES
+    (1394, 1, 'cast', 'add_mana', 0, 'you', '{W}{W}|{W}{U}|{W}{B}|{W}{R}|{W}{G}|{U}{U}|{U}{B}|{U}{R}|{U}{G}|{B}{B}|{B}{R}|{B}{G}|{R}{R}|{R}{G}|{G}{G}'),
+    (1394, 2, 'cast', 'draw', 1, 'you', NULL);
+
+-- Cabal Ritual: Add {B}{B}{B}. / Threshold -- Add {B}{B}{B}{B}{B} instead if there are seven
+-- or more cards in your graveyard.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, mana, condition) VALUES
+    (1160, 1, 'cast', 'add_mana', 0, 'you', '{B}{B}{B}', 'no_threshold'),
+    (1160, 2, 'cast', 'add_mana', 0, 'you', '{B}{B}{B}{B}{B}', 'threshold');
+
+-- Mind Twist: Target player discards X cards at random.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_x)
+    VALUES (1172, 1, 'cast', 'discard_random', 0, 'player', 1);
+
+-- Triomes: ({T}: Add one of three colors.) / This land enters tapped. /
+-- Cycling {3} ({3}, Discard this card: Draw a card.)
+-- Their three basic land types give the mana ability.
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES
+    (1509, 1, 'enter_tapped', 0),
+    (1510, 1, 'enter_tapped', 0),
+    (1511, 1, 'enter_tapped', 0),
+    (1512, 1, 'enter_tapped', 0),
+    (1513, 1, 'enter_tapped', 0),
+    (1514, 1, 'enter_tapped', 0),
+    (1515, 1, 'enter_tapped', 0),
+    (1516, 1, 'enter_tapped', 0),
+    (1517, 1, 'enter_tapped', 0),
+    (1518, 1, 'enter_tapped', 0);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES
+    (1509, 1, '{3}', 1),
+    (1510, 1, '{3}', 1),
+    (1511, 1, '{3}', 1),
+    (1512, 1, '{3}', 1),
+    (1513, 1, '{3}', 1),
+    (1514, 1, '{3}', 1),
+    (1515, 1, '{3}', 1),
+    (1516, 1, '{3}', 1),
+    (1517, 1, '{3}', 1),
+    (1518, 1, '{3}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1509, 1, 'activated', 'draw', 1, 'you', 1),
+    (1510, 1, 'activated', 'draw', 1, 'you', 1),
+    (1511, 1, 'activated', 'draw', 1, 'you', 1),
+    (1512, 1, 'activated', 'draw', 1, 'you', 1),
+    (1513, 1, 'activated', 'draw', 1, 'you', 1),
+    (1514, 1, 'activated', 'draw', 1, 'you', 1),
+    (1515, 1, 'activated', 'draw', 1, 'you', 1),
+    (1516, 1, 'activated', 'draw', 1, 'you', 1),
+    (1517, 1, 'activated', 'draw', 1, 'you', 1),
+    (1518, 1, 'activated', 'draw', 1, 'you', 1);
+
+-- Grim Monolith: This artifact doesn't untap during your untap step. / {T}: Add {C}{C}{C}. /
+-- {4}: Untap this artifact.
+-- Basalt Monolith: the same, with {3}: Untap this artifact.
+UPDATE cards SET produces = '{C}{C}{C}' WHERE id IN (1347, 1362);
+INSERT INTO card_static_abilities (card_id, ability) VALUES (1347, 'doesnt_untap'), (1362, 'doesnt_untap');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1347, 1, '{4}'), (1362, 1, '{3}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1347, 1, 'activated', 'untap_source', 0, 'none', 1),
+    (1362, 1, 'activated', 'untap_source', 0, 'none', 1);
+
+-- Mox Opal (legendary): Metalcraft -- {T}: Add one mana of any color. Activate only if you control
+-- three or more artifacts.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, condition, condition_argument)
+    VALUES (1328, 1, '{W}|{U}|{B}|{R}|{G}', 'control_artifacts_at_least', '3');
+
+-- Gaea's Cradle (legendary): {T}: Add {G} for each creature you control.
+-- Tolarian Academy (legendary): {T}: Add {U} for each artifact you control.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, multiplier) VALUES
+    (1528, 1, '{G}', 'creatures_you_control'),
+    (1546, 1, '{U}', 'artifacts_you_control');
+
+-- Mishra's Workshop: {T}: Add {C}{C}{C}. Spend this mana only to cast artifact spells.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, spend_restriction)
+    VALUES (1535, 1, '{C}{C}{C}', 'artifact_spells');
+
+-- Delighted Halfling: {T}: Add {C}. / {T}: Add one mana of any color. Spend this mana only to
+-- cast a legendary spell, and that spell can't be countered.
+UPDATE cards SET produces = '{C}' WHERE id = 1254;
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, spend_restriction)
+    VALUES (1254, 1, '{W}|{U}|{B}|{R}|{G}', 'legendary_spells_uncounterable');
+
+-- Gleemox: {T}: Add one mana of any color. / This card is banned. (No effect inside a game.)
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1320, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Lion's Eye Diamond: Discard your hand, Sacrifice this artifact: Add three mana of any one color.
+-- Activate only as an instant. (Mana abilities here always need priority, which satisfies this.)
+INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, sacrifice_source, discard_hand, produces)
+    VALUES (1321, 1, 0, 1, 1, '{W}{W}{W}|{U}{U}{U}|{B}{B}{B}|{R}{R}{R}|{G}{G}{G}');
+
+-- Chromatic Star: {1}, {T}, Sacrifice this artifact: Add one mana of any color. / When this artifact
+-- is put into a graveyard from the battlefield, draw a card.
+INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, sacrifice_source, produces)
+    VALUES (1335, 1, '{1}', 1, '{W}|{U}|{B}|{R}|{G}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1335, 1, 'put_into_graveyard_from_battlefield', 'draw', 1, 'you');
+
+COMMIT;

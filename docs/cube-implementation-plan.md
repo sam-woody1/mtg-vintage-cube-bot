@@ -1,0 +1,168 @@
+# Cube implementation plan
+
+Goal: every entry in `CubeList.txt` (552, including Lightning Bolt) is playable in the engine and behaves as its Oracle text says.
+Approach: extend the engine one mechanic at a time, and add each card only once every rule it needs is supported.
+
+Baseline (2026-12-11): the build is clean and all 3 CTest suites pass. Card data for all 552 Oracle IDs was fetched from the Scryfall `/cards/collection` endpoint, and every ID resolved.
+
+## Ground rules
+
+1. **No partial cards.** A card goes into the playable `cards` table only when the engine supports all of its abilities. A card that loads but plays wrongly is worse than a missing card.
+2. **Generated printed data, hand-written rules.** Name, cost, types, subtypes, P/T, keywords and Oracle text come from Scryfall through a generator, so they are never typed by hand. Ability rows (`card_effects`, `card_activated_abilities` and similar) are written by hand and reviewed against the Oracle text.
+3. **Every card gets a behaviour test.** Each card has at least one scenario test that casts or activates it and checks the result. It counts as done only when its test passes.
+4. **Every mechanic gets engine tests first.** That happens before any card uses the mechanic. The loader rejects bad data, so a typo stops the database build.
+5. **Coverage is measured.** `cube-coverage.json` and the `cube_catalog` view report which cards are implemented. `cube_catalog_tests.cpp` asserts the linked count, so it can never fall without a test failing.
+
+## Estimated progress by stage
+
+The counts come from a heuristic tagger run over the Oracle text. Each one is the cumulative number of cards whose needs are all met once that stage is done. Expect ±10%. Most cards need several mechanics, so the count grows slowly at first and much faster in stages 4–6.
+
+| Stage | Theme | Cards playable (cumulative) | New |
+|---|---|---|---|
+| 0 | Pipeline + cards that work today (done) | 21 | 21 |
+| 1 | Mana and costs (done) | 118 | 97 |
+| 2 | Targeting, search, hand and library | ~168 | ~75 |
+| 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
+| 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
+| 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
+| 6 | Planeswalkers, attachments, faces, copy | 552 | ~99 |
+
+Stage 5 is large. It will be split into sub-stages when it starts.
+
+## Stage 0: pipeline and the cards that work today (done, 21 cards)
+
+- `tools/scryfall-cube.mjs fetch` stores all 552 cards in `data/scryfall-cube.json`. `generate` writes `card-game/cube_cards.sql` for the cards in `card-game/cube_implemented.txt` and rejects anything the schema can't represent.
+- `card-game/cube_abilities.sql` holds the hand-written abilities. Decks moved to `card-game/decks.sql` so they can use cube cards. A cube card's ID is 1000 plus its `CubeList.txt` line. Lightning Bolt moved out of the fixtures to ID 1228.
+- `tests/cube_card_tests.cpp` tests each card's behaviour. `cube_catalog_tests.cpp` fails if the linked cube cards and the tested cards differ.
+- The loader now accepts `destroy` with a `permanent` target, which the engine already supported. Vindicate needs it.
+- Playable: Ancestral Recall, Counterspell, Night's Whisper, Flametongue Kavu, Lightning Bolt, Flame Slash, Pyrite Spellbomb, Avacyn's Pilgrim, Elvish Mystic, Llanowar Elves, the five Moxen, Expedition Map, Sol Ring, Soul-Guide Lantern, Mind Stone, Baleful Strix and Vindicate.
+- Eternal Witness moved to Stage 2. Its trigger is optional ("you may"), but the engine always makes the controller choose a target.
+
+## Stage 1: mana and costs (done, 97 cards)
+
+Part 1 (72 cards)
+- **Mana abilities with choices.** The `card_mana_abilities` table holds a cost, tap, life, sacrifice, exile-from-hand, self-damage, output options separated by `|`, and an activation condition. Index 0 is built in: `cards.produces` plus the intrinsic ability of each basic land type, so dual lands need no rows. `activate_mana_ability` doesn't use the stack, and the player keeps priority. `tap_for_mana` is now shorthand for an index 0 ability with a single output. `game_actions` gains `mana_action`, and the CLI gains `mana` and `mana-hand`.
+- **Life as a cost** (`life` column) on activated and mana abilities. A player can pay only life they have (rule 119.4).
+- **Activation conditions**: `control_subtype` (Verges), `entered_this_turn_or_control_basic` (the bastion lands) and `exactly_seven_cards_in_hand` (Library of Alexandria).
+- **Enters-tapped-unless replacements**: `enter_tapped_unless_two_or_fewer_other_lands` (fast lands) and `enter_tapped_unless_first_three_turns` (Starting Town). `permanent::entered_turn` and `Player::turns_started` track the state they need.
+- **"A or B" searches**: `search_subtype` accepts alternatives separated by `|`, as the fetchlands need.
+- **`add_mana`** effect action, used by Dark Ritual.
+- Playable:
+  - Lands: the 10 dual lands, 10 shocklands, 10 fast lands, 6 horizon lands, 11 fetchlands, 4 Verges and 5 bastion lands, plus Mana Confluence, Ancient Tomb, Library of Alexandria and Starting Town.
+  - Artifacts: 6 Talismans, Black Lotus and Lotus Petal.
+  - Creatures: Birds of Paradise and both Spirit Guides.
+  - Spells: Dark Ritual.
+  - Tests are in `tests/cube_stage1_tests.cpp`.
+
+Part 2 (25 cards)
+- **Hybrid, Phyrexian and X symbols** in `mana_cost`. A `cost_choice` picks each hybrid color, which Phyrexian symbols are paid with 2 life, and X (rule 601.2f). `choose_payment` fills in any choices the caller leaves out, preferring mana to life. The choices reach `play_card`, the graveyard and permission casts, `activate_ability` (through `activation_payment::choice`), `activate_mana_ability` and the matching `game_actions` payloads. X is stored on the stack entry, and `amount_x` effects read it.
+- **Activation from hand** (`card_activated_abilities.from_hand`): discarding the card is part of the cost (cycling).
+- **Restricted mana** (`spend_restriction`): `artifact_spells` (Mishra's Workshop) or `legendary_spells_uncounterable` (Delighted Halfling). It sits in `Player::restricted_mana`, empties with the pool, and is spent before unrestricted mana of the same color on spells it allows. A spell paid with the Halfling's mana is marked `uncounterable`.
+- **Variable mana** (`multiplier`: creatures or artifacts you control) and the `control_artifacts_at_least` condition (metalcraft).
+- **Legend rule** (rule 704.5j) as a state-based action. Its controller chooses which permanent to keep through the `legend_rule` event choice. Resolution can likewise pause for an `add_mana` effect with several options (the `mana` event choice).
+- **Other additions:**
+  - `discard_hand` costs.
+  - The `put_into_graveyard_from_battlefield` trigger, for permanents of any type.
+  - The `doesnt_untap` static ability (`card_static_abilities`).
+  - The `untap_source` and `discard_random` actions.
+  - The `threshold`/`no_threshold` effect conditions.
+- Playable:
+  - Spells: Dismember, Manamorphose, Cabal Ritual and Mind Twist.
+  - Lands: the 10 Triomes, Sunken Ruins, Gaea's Cradle, Tolarian Academy and Mishra's Workshop.
+  - Artifacts: Grim Monolith, Basalt Monolith, Mox Opal, Gleemox, Lion's Eye Diamond and Chromatic Star.
+  - Creatures: Delighted Halfling.
+  - Tests are in `tests/cube_stage1b_tests.cpp`.
+- A mutation run broke 11 of the new cards' rows: wrong amounts, symbols, conditions, multipliers, restrictions, costs and triggers. Each one failed the suite.
+
+Known simplifications
+- The legend rule runs after lethal-damage deaths, not alongside them. The difference never helps a player.
+- A spell's remaining restricted mana is spent greedily by color. Callers can pass an exact `allocation` to override that.
+
+Cards left for the stages that hold their other mechanics
+- **Stage 2:**
+  - Gitaxian Probe: looking at a hand.
+  - Traumatic Critique: discarding a chosen card.
+  - Green Sun's Zenith: color and mana value search filters.
+  - Unexpectedly Absent.
+  - Candelabra of Tawnos: X targets.
+  - Strip Mine and Wasteland: land targets.
+  - The surveil lands.
+- **Stage 3:**
+  - Noble Hierarch and Ignoble Hierarch: exalted.
+  - Sylvan Caryatid: defender and hexproof.
+  - Coalition Relic, Pentad Prism and Gemstone Mine: counters.
+  - Walking Ballista, Jacked Rabbit and Mawloc: counters.
+- **Stage 4:**
+  - Mana Crypt, Mana Vault and Lotus Cobra: triggers.
+  - Coveted Jewel: attack triggers.
+  - Fanatic of Rhonas: power condition and eternalize.
+- **Stage 5:**
+  - Chrome Mox and Mox Diamond: imprint and replacement choices.
+  - Orcish Lumberjack: sacrificing another permanent in a mana ability.
+  - Relic of Sauron: discarding a chosen card.
+  - Arena of Glory: exert.
+  - City of Traitors.
+  - Castle Doom: tokens.
+  - Figure of Destiny and Figure of Fable.
+  - Prismatic Ending: converge.
+  - Abandoned Air Temple and Shifting Woodland.
+- **Stage 6:** Phyrexian Metamorph, Carnage Interpreter and the companions.
+
+## Stage 2: targeting, search, hand and library (~75 new cards)
+
+- **Target filter spec.** Replaces the growing `target_kind` enum with a filter: types, `non-` types, colours, mana value and power comparisons, controller, and tapped or attacking state. The existing kinds become presets.
+- **Broader library search.** Any card, several types, "A or B" subtypes, a mana value limit, and destination top of library or graveyard (Entomb, Vampiric Tutor).
+- **Library manipulation.** Look at the top N, choose what goes to hand, top, bottom or graveyard, plus scry, surveil and reveal. Implemented as a private choice like `library_search_for`.
+- **Hand inspection and discard.** Look at or reveal a hand, choose a card to discard (Thoughtseize), random discard (Hymn to Tourach), and discard as an effect or a cost.
+- **Optional effects ("you may")**: declining a triggered ability or an action on resolution, as on Eternal Witness.
+- **Bounce**, **tap/untap effects**, **edicts and sacrifice as an effect or additional cost**, and **put onto the battlefield from hand** (Show and Tell, Sneak Attack base).
+
+## Stage 3: keywords, counters, tokens and combat (~34 new cards)
+
+- **Keywords:** flash, lifelink, first strike, double strike (check against the existing combat damage steps), menace, reach, defender, indestructible, hexproof, shroud, ward, protection (from colour, player, everything) and prowess.
+- **Counters:** a counter map on permanents covering +1/+1, -1/-1 (with annihilation), stun and named counters. Counters feed the layer evaluator.
+- **Tokens:** a token definition table, plus predefined Treasure, Food, Clue and Blood. Tokens cease to exist when they leave the battlefield.
+- **Combat triggers and restrictions:** combat damage to a player, beginning of combat, "whenever you attack", can't block, and can't be blocked (by power or count).
+
+## Stage 4: triggers, delayed effects and variable amounts (~62 new cards)
+
+- **General event bus for triggers:** cast, draw, discard, sacrifice, land play, damage dealt, becomes target, leaves the battlefield.
+- **Delayed triggers:** next end step, next upkeep, "until your next turn".
+- **Linked exile** ("until this leaves the battlefield"), as on Portable Hole and Skyclave Apparition.
+- **Variable amounts:** X, "for each", "equal to its power", devotion.
+- **Mass effects:** destroy all, return all, each player draws seven, and Wheel- and Timetwister-style effects.
+
+## Stage 5: static effects, alternative costs, modes and choices (~189 new cards, to be split)
+
+- **Static ability layer:** anthems, "can't" rules, cost modification (Thalia, Anointed Peacekeeper), extra land plays, play lands or cast spells from other zones (Crucible of Worlds, Yawgmoth's Will, Bolas's Citadel).
+- **Alternative and additional costs:** Force of Will, Daze, evoke, kicker, flashback, escape, dash, ninjutsu.
+- **Modal spells:** choose one, two or three, including repeated modes.
+- **Named choices:** card name, colour, player.
+- **Game designations:** monarch, energy, initiative.
+- **Randomness:** coin flips, dice, random selection.
+- **Keyword mechanics:** cascade, storm, landfall, delirium, connive, explore and others.
+
+## Stage 6: special permanents, card faces and copying (~99 new cards)
+
+- **Planeswalkers:** loyalty, activation once per turn, damage to planeswalkers, and attacking them.
+- **Equipment and Auras:** attach, equip, legality and falling off. Also Vehicles and crew.
+- **Sagas** (lore counters and chapters) and **Classes** (levels).
+- **Card faces:** transform, modal double-faced, adventure and prepare layouts. This needs a `card_faces` schema.
+- **Characteristic-defining abilities and animation:** creature lands, and Tarmogoyf-style P/T.
+- **Copying:** clones, token copies and copied spells. Also **extra turns and combats**.
+- **Draft-only text:** Cogwork Librarian plays as a 4-mana 3/3, and Gleemox carries a digital-only flag.
+
+## Per-mechanic workflow
+
+1. Design the data shape, meaning the schema columns or table and the loader validation.
+2. Implement it in the engine, with focused unit tests that use original fixture cards.
+3. Expose any new decision through `game_actions` (legality probe and typed submission), and update the CLI and the replay policy.
+4. Author the cube cards that the mechanic completes, each with a behaviour test.
+5. Regenerate the coverage and catalog, then run the full build and CTest.
+6. Commit one mechanic per commit.
+
+## Open questions
+
+- **Tooling language.** Settled: Node LTS is installed and all tooling is `.mjs`.
+- **Deferred from Stage 1.** See the end of the Stage 1 section.
+- **Two players only.** The engine is two-player, so "each opponent" equals "the opponent". That is fine for cube drafts played one-on-one.

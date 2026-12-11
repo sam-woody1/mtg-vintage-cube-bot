@@ -1,0 +1,174 @@
+#include "damage.h"
+#include "battle.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <utility>
+
+namespace {
+using engine_detail::damage_batch;
+using engine_detail::prevention_effect;
+
+bool valid_player(int player) {
+    return player >= 0 && player < 2;
+}
+
+bool applies(const prevention_effect& effect, const damage_hit& hit) {
+    if (hit.amount <= 0 || !hit.preventable) return false;
+    return effect.recipient ? effect.remaining > 0 && *effect.recipient == hit.recipient : hit.combat;
+}
+
+std::vector<std::size_t> matching_hits(const damage_batch& batch, const prevention_effect& effect) {
+    const auto recipient = batch.recipients[batch.next_recipient];
+    std::vector<std::size_t> hits;
+    for (std::size_t i = 0; i < batch.hits.size(); ++i)
+        if (batch.hits[i].recipient == recipient && applies(effect, batch.hits[i])) hits.push_back(i);
+    return hits;
+}
+
+void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
+    for (const auto& hit : hits) {
+        if (hit.amount <= 0) continue;
+        if (hit.recipient.permanent_id == 0) {
+            if (valid_player(hit.recipient.player)) lose_life(b.players[hit.recipient.player], hit.amount);
+        } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
+            object->damage_marked = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
+                                                            std::int64_t{object->damage_marked} + hit.amount));
+            object->hit_by_deathtouch = object->hit_by_deathtouch || hit.deathtouch;
+        }
+    }
+}
+
+void commit_damage(Battle& b) {
+    apply_damage_results(b, b.pending_damage->hits);
+    b.pending_damage.reset();
+}
+
+void apply_prevention(Battle& b, std::size_t effect_index) {
+    auto& batch = *b.pending_damage;
+    auto& effect = b.damage_prevention[effect_index];
+    const auto hits = matching_hits(batch, effect);
+    if (!effect.recipient) {
+        for (const auto index : hits) batch.hits[index].amount = 0;
+        return;
+    }
+    std::int64_t total = 0;
+    for (const auto index : hits) total += batch.hits[index].amount;
+    if (hits.size() > 1 && total > effect.remaining) {
+        const int player = batch.recipients[batch.next_recipient].player;
+        event_choice choice{b.next_event_choice_id++, player, event_choice_kind::damage_distribution,
+                            {}, effect.remaining};
+        for (const auto index : hits) {
+            const auto& hit = batch.hits[index];
+            choice.options.push_back({hit.source_id, hit.source_name, hit.amount});
+        }
+        batch.eligible_hits = hits;
+        batch.eligible_effects = {effect_index};
+        b.pending_event_choice = std::move(choice);
+        return;
+    }
+    for (const auto index : hits) {
+        auto& hit = batch.hits[index];
+        const int prevented = std::min(hit.amount, effect.remaining);
+        effect.remaining -= prevented;
+        hit.amount -= prevented;
+    }
+}
+
+void plan_damage(Battle& b) {
+    auto& batch = *b.pending_damage;
+    while (!b.pending_event_choice && batch.next_recipient < batch.recipients.size()) {
+        std::vector<std::size_t> effects;
+        for (std::size_t i = 0; i < b.damage_prevention.size(); ++i)
+            if (!matching_hits(batch, b.damage_prevention[i]).empty()) effects.push_back(i);
+        if (effects.empty()) {
+            ++batch.next_recipient;
+        } else if (effects.size() == 1) {
+            apply_prevention(b, effects.front());
+        } else {
+            const int player = batch.recipients[batch.next_recipient].player;
+            event_choice choice{b.next_event_choice_id++, player, event_choice_kind::damage_prevention, {}};
+            for (const auto index : effects) {
+                const auto& effect = b.damage_prevention[index];
+                choice.options.push_back({effect.id, effect.source, effect.remaining});
+            }
+            batch.eligible_effects = std::move(effects);
+            b.pending_event_choice = std::move(choice);
+        }
+    }
+    if (!b.pending_event_choice) commit_damage(b);
+}
+}
+
+std::optional<damage_recipient> engine_detail::capture_damage_recipient(const Battle& b, const target& t) {
+    if (!valid_player(t.player_index) || t.stack_id != 0 || t.graveyard_id != 0 || t.exile_id != 0)
+        return std::nullopt;
+    if (t.permanent_index == -1) return damage_recipient{t.player_index};
+    const auto& field = b.players[t.player_index].battlefield;
+    if (t.permanent_index < 0 || static_cast<std::size_t>(t.permanent_index) >= field.size())
+        return std::nullopt;
+    return damage_recipient{t.player_index, field[t.permanent_index].id};
+}
+
+bool add_damage_shield(Battle& b, damage_recipient recipient, int amount, std::string source) {
+    if (b.step == turn_step::game_over || engine_detail::pending_game_event(b) || !valid_player(recipient.player) ||
+        amount <= 0 || recipient.permanent_id < 0 ||
+        (recipient.permanent_id > 0 && !find_permanent(b, recipient.permanent_id))) return false;
+    b.damage_prevention.push_back({b.next_rules_effect_id++, std::move(source), recipient, amount});
+    return true;
+}
+
+bool prevent_combat_damage_this_turn(Battle& b, std::string source) {
+    if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return false;
+    b.damage_prevention.push_back({b.next_rules_effect_id++, std::move(source), std::nullopt, 0});
+    return true;
+}
+
+void engine_detail::deal_damage(Battle& b, std::vector<damage_hit> hits) {
+    if (b.step == turn_step::game_over || pending_game_event(b)) return;
+    if (b.damage_prevention.empty()) {
+        apply_damage_results(b, hits);
+        return;
+    }
+    damage_batch batch{std::move(hits), {}, 0, {}, {}};
+    for (auto& hit : batch.hits) {
+        const auto* object = hit.recipient.permanent_id > 0 ? find_permanent(b, hit.recipient.permanent_id) : nullptr;
+        if (object) hit.recipient.player = object->controller;
+        if (!valid_player(hit.recipient.player) || (hit.recipient.permanent_id != 0 && !object))
+            hit.amount = 0;
+        if (hit.amount > 0 && std::find(batch.recipients.begin(), batch.recipients.end(), hit.recipient) ==
+                                 batch.recipients.end()) batch.recipients.push_back(hit.recipient);
+    }
+    std::stable_partition(batch.recipients.begin(), batch.recipients.end(), [&](const auto& recipient) {
+        return recipient.player == b.active_player;
+    });
+    b.pending_damage = std::move(batch);
+    plan_damage(b);
+}
+
+bool engine_detail::answer_damage_choice(Battle& b, int selection, const std::vector<int>& distribution) {
+    auto& batch = *b.pending_damage;
+    if (b.pending_event_choice->kind == event_choice_kind::damage_distribution) {
+        if (selection != 0 || distribution.size() != batch.eligible_hits.size()) return false;
+        std::int64_t total = 0;
+        for (std::size_t i = 0; i < distribution.size(); ++i) {
+            if (distribution[i] < 0 || distribution[i] > batch.hits[batch.eligible_hits[i]].amount) return false;
+            total += distribution[i];
+        }
+        auto& shield = b.damage_prevention[batch.eligible_effects.front()];
+        if (total != shield.remaining) return false;
+        shield.remaining = 0;
+        for (std::size_t i = 0; i < distribution.size(); ++i)
+            batch.hits[batch.eligible_hits[i]].amount -= distribution[i];
+        b.pending_event_choice.reset();
+    } else {
+        if (!distribution.empty() || static_cast<std::size_t>(selection) >= batch.eligible_effects.size())
+            return false;
+        const auto effect = batch.eligible_effects[selection];
+        b.pending_event_choice.reset();
+        apply_prevention(b, effect);
+    }
+    plan_damage(b);
+    return true;
+}

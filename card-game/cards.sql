@@ -7,7 +7,11 @@ DROP TABLE IF EXISTS decks;
 DROP TABLE IF EXISTS card_keywords;
 DROP TABLE IF EXISTS card_effects;
 DROP TABLE IF EXISTS card_activated_abilities;
+DROP TABLE IF EXISTS card_mana_abilities;
+DROP TABLE IF EXISTS card_static_abilities;
 DROP TABLE IF EXISTS card_graveyard_casting;
+DROP TABLE IF EXISTS card_zone_replacements;
+DROP TABLE IF EXISTS card_draw_replacements;
 DROP TABLE IF EXISTS card_subtypes;
 DROP TABLE IF EXISTS card_supertypes;
 DROP TABLE IF EXISTS card_types;
@@ -53,6 +57,13 @@ CREATE TABLE card_subtypes (
 );
 
 -- Activation costs. The ability's instructions are in card_effects with event = 'activated'.
+--   life: life paid as part of the cost (rule 119.4: only if the player has that much).
+--   condition: "Activate only if ..." -- control_subtype (condition_argument lists subtypes
+--   separated by '|'), entered_this_turn_or_control_basic, exactly_seven_cards_in_hand,
+--   control_artifacts_at_least (condition_argument is the count, e.g. '3' for metalcraft).
+--   from_hand: activated from its owner's hand by discarding the card as part of the cost
+--   (cycling). It can't also tap, sacrifice or have a condition.
+--   mana_cost may contain hybrid ({U/B}) and Phyrexian ({B/P}) symbols.
 CREATE TABLE card_activated_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
@@ -60,7 +71,51 @@ CREATE TABLE card_activated_abilities (
     tap_source INTEGER NOT NULL DEFAULT 0 CHECK (tap_source IN (0, 1)),
     sacrifice TEXT NOT NULL DEFAULT 'none'
         CHECK (sacrifice IN ('none', 'source', 'creature', 'another_creature')),
+    life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
+    condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
+                                        'exactly_seven_cards_in_hand', 'control_artifacts_at_least')),
+    condition_argument TEXT,
+    from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
+);
+
+-- Mana abilities (rule 605). They don't use the stack: activating one adds exactly one of the
+-- options in `produces` (separated by '|', e.g. '{W}|{U}' or '{R}{R}{R}|{G}{G}{G}') to the pool.
+-- Index 0 is the built-in ability from `cards.produces` and basic land types; use 1 and up here.
+--   exile_from_hand: the ability is activated from hand by exiling the card (Spirit Guides).
+--   self_damage: the source then deals this much damage to its controller (Talismans).
+--   discard_hand: discarding your hand is part of the cost (Lion's Eye Diamond).
+--   multiplier: the output is added once per creature or artifact you control (Gaea's Cradle).
+--   spend_restriction: the mana goes to a separate pool and can pay only for artifact spells,
+--   or only for legendary spells, which then can't be countered.
+--   condition / condition_argument: as for card_activated_abilities.
+CREATE TABLE card_mana_abilities (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    ability_index INTEGER NOT NULL CHECK (ability_index > 0),
+    mana_cost TEXT NOT NULL DEFAULT '',
+    tap_source INTEGER NOT NULL DEFAULT 1 CHECK (tap_source IN (0, 1)),
+    life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
+    sacrifice_source INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_source IN (0, 1)),
+    exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand IN (0, 1)),
+    self_damage INTEGER NOT NULL DEFAULT 0 CHECK (self_damage >= 0),
+    produces TEXT NOT NULL,
+    condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
+                                        'exactly_seven_cards_in_hand', 'control_artifacts_at_least')),
+    condition_argument TEXT,
+    discard_hand INTEGER NOT NULL DEFAULT 0 CHECK (discard_hand IN (0, 1)),
+    multiplier TEXT NOT NULL DEFAULT 'one'
+        CHECK (multiplier IN ('one', 'creatures_you_control', 'artifacts_you_control')),
+    spend_restriction TEXT NOT NULL DEFAULT 'none'
+        CHECK (spend_restriction IN ('none', 'artifact_spells', 'legendary_spells_uncounterable')),
+    PRIMARY KEY (card_id, ability_index)
+);
+
+-- Static abilities that are flags on the card. 'doesnt_untap': "This permanent doesn't untap
+-- during your untap step."
+CREATE TABLE card_static_abilities (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    ability TEXT NOT NULL CHECK (ability IN ('doesnt_untap')),
+    PRIMARY KEY (card_id, ability)
 );
 
 -- A card can be cast from its owner's graveyard using this cost.
@@ -70,20 +125,58 @@ CREATE TABLE card_graveyard_casting (
     exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1))
 );
 
+CREATE TABLE card_zone_replacements (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    position INTEGER NOT NULL CHECK (position > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('enter_tapped', 'pay_life_or_enter_tapped',
+        'enter_tapped_unless_two_or_fewer_other_lands', 'enter_tapped_unless_first_three_turns',
+        'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards')),
+    life INTEGER NOT NULL DEFAULT 0 CHECK (
+        (kind = 'pay_life_or_enter_tapped' AND life > 0) OR
+        (kind <> 'pay_life_or_enter_tapped' AND life = 0)),
+    PRIMARY KEY (card_id, position)
+);
+
+CREATE TABLE card_draw_replacements (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    position INTEGER NOT NULL CHECK (position > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('skip', 'gain_life', 'draw_two', 'mill_and_return', 'win_with_empty_library')),
+    amount INTEGER NOT NULL DEFAULT 0 CHECK (
+        (kind IN ('gain_life', 'mill_and_return') AND amount > 0) OR
+        (kind IN ('skip', 'draw_two', 'win_with_empty_library') AND amount = 0)),
+    opponent INTEGER NOT NULL DEFAULT 0 CHECK (opponent IN (0, 1)),
+    only_empty_hand INTEGER NOT NULL DEFAULT 0 CHECK (only_empty_hand IN (0, 1)),
+    CHECK (kind <> 'mill_and_return' OR (opponent = 0 AND only_empty_hand = 0)),
+    PRIMARY KEY (card_id, position)
+);
+
 -- Each ability is identified by (card_id, event, ability_index).
 -- Its effect rows are executed in position order.
 --   event : cast, enters, enters_tapped, dies, upkeep, attacks, activated
---   action: damage, draw, gain_life, destroy, adjust_stats, counter, search_library
+--           other_creature_dies, other_creature_you_control_enters, land_you_control_enters
+--   action: damage, draw, gain_life, destroy, adjust_stats, counter, search_library, add_mana
 --   amount: how much (damage, cards, life); must be > 0 for those three
 --           adjust_stats applies a signed amount to both stats until cleanup
 --   target: chosen by the player -> any (player or creature), creature, player, spell
 --           worked out by the game -> you, opponent, each_creature, each_opponent
 --   search_type: required card type for search_library (choose zero or one, then shuffle)
---   search_supertype and search_subtype: additional filters when supplied
+--   search_supertype and search_subtype: additional filters when supplied. search_subtype
+--   may list alternatives separated by '|' ('Mountain|Plains').
 --   search_destination: hand by default, or battlefield
 --   search_enters_tapped: 1 to enter tapped, 0 or NULL to enter untapped
 --   graveyard actions use explicit graveyard targets. Battlefield returns use
 --   amount 0 (untapped) or 1 (tapped). Mill uses a player recipient and a count.
+--   grant_temporary_cast uses a graveyard or exile card target. A NULL
+--   cast_permission_cost uses the printed cost. Empty text permits a zero cost.
+--   add_mana adds `mana` (e.g. '{B}{B}{B}') to the controller's pool: target 'you', amount 0.
+--   `mana` may list alternatives separated by '|'; the controller picks one as it resolves.
+--   discard_random: the player discards `amount` cards at random.
+--   untap_source: untaps the activated ability's source (target 'none').
+--   amount_x = 1: the amount is the spell's X (amount 0).
+--   condition: 'threshold' / 'no_threshold' -- the instruction applies only if its controller
+--   has (or doesn't have) seven or more cards in their graveyard as it resolves.
+--   apply_continuous uses a battlefield recipient. Supply a type, keyword, or
+--   WUBRG color string as continuous_argument when the operation needs one.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -97,6 +190,15 @@ CREATE TABLE card_effects (
     search_subtype TEXT,
     search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield')),
     search_enters_tapped INTEGER CHECK (search_enters_tapped IN (0, 1)),
+    cast_permission_cost TEXT,
+    cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1)),
+    continuous_operation TEXT,
+    continuous_argument TEXT,
+    continuous_power INTEGER,
+    continuous_toughness INTEGER,
+    mana TEXT,
+    amount_x INTEGER CHECK (amount_x IN (0, 1)),
+    condition TEXT CHECK (condition IN ('threshold', 'no_threshold')),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -128,12 +230,8 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1, 'Grizzly Bear', '{1}{G}', '', 2, 2, NULL);
 INSERT INTO card_types VALUES (1, 'Creature');
 
--- Lightning Bolt: {R} Instant, 3 damage to any target
-INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
-    VALUES (2, 'Lightning Bolt', '{R}', 'Deal 3 damage to a target.', NULL, NULL, NULL);
-INSERT INTO card_types VALUES (2, 'Instant');
-INSERT INTO card_effects (card_id, position, event, action, amount, target)
-    VALUES (2, 1, 'cast', 'damage', 3, 'any');
+-- ID 2 belonged to the Lightning Bolt fixture. Lightning Bolt is now the cube card in
+-- cube_cards.sql and cube_abilities.sql.
 
 -- Forest: Land, taps for {G}
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -160,11 +258,10 @@ INSERT INTO card_types VALUES (6, 'Sorcery');
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (6, 1, 'cast', 'draw', 2, 'you');
 
 -- Infernal Grasp: {1}{B} Instant, destroy target creature, you lose 2 life
--- (no lose_life action yet: 2 damage to 'you' does the same thing for now)
 INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (7, 'Infernal Grasp', '{1}{B}', 'Destroy target creature. You lose 2 life.');
 INSERT INTO card_types VALUES (7, 'Instant');
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (7, 1, 'cast', 'destroy', 0, 'creature');
-INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (7, 2, 'cast', 'damage', 2, 'you');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (7, 2, 'cast', 'lose_life', 2, 'you');
 
 -- Tusked Charger: {3}{G}{G} Creature 5/4, trample
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)
@@ -294,35 +391,80 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target)
            (22, 1, 'cast', 'damage', 2, 'any'),
            (24, 1, 'activated', 'mill', 2, 'you');
 
--- ---------------------------------------------------------------------------
--- Decks
--- (SELECT id ...) looks the card up by name. A misspelled name gives NULL,
--- and card_id is NOT NULL, so the rebuild stops with an error instead of
--- silently leaving the card out.
--- ---------------------------------------------------------------------------
-INSERT INTO decks VALUES (1, 'Red Green Starter');
-INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Mountain'),       10);
-INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Forest'),         10);
-INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Grizzly Bear'),   12);
-INSERT INTO decks_cards VALUES (1, (SELECT id FROM cards WHERE name = 'Lightning Bolt'),  8);
+-- Original fixtures for temporary casting permissions and layered effects.
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (25, 'Cinder Archive Note', '{R}',
+            'Until end of turn, you may cast a target card in a graveyard for its normal mana cost.');
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (26, 'Vault Dispatch', '{G}',
+            'Until end of turn, you may cast a target card in exile for {1}. If you do, exile it when it leaves the stack.');
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (27, 'Tinbody Weave', '{1}{G}',
+            'Until end of turn, a target permanent also becomes a creature, a target permanent becomes green, and a target permanent has base power and toughness 3/2.');
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (28, 'Quiet Mandate', '{1}', 'A target permanent loses its abilities until end of turn.');
+INSERT INTO card_types VALUES (25, 'Instant'), (26, 'Instant'), (27, 'Instant'), (28, 'Instant');
+INSERT INTO card_effects (card_id, position, event, action, target, cast_permission_cost, cast_permission_exile)
+    VALUES (25, 1, 'cast', 'grant_temporary_cast', 'graveyard_card', NULL, 0),
+           (26, 1, 'cast', 'grant_temporary_cast', 'exile_card', '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, target, continuous_operation, continuous_argument)
+    VALUES (27, 1, 'cast', 'apply_continuous', 'permanent', 'add_type', 'Creature'),
+           (27, 2, 'cast', 'apply_continuous', 'permanent', 'set_colors', 'G'),
+           (28, 1, 'cast', 'apply_continuous', 'permanent', 'remove_abilities', NULL);
+INSERT INTO card_effects (card_id, position, event, action, target, continuous_operation, continuous_power, continuous_toughness)
+    VALUES (27, 3, 'cast', 'apply_continuous', 'permanent', 'set_stats', 3, 2);
 
-INSERT INTO decks VALUES (2, 'Search Demonstration');
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Mountain'),        8);
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Forest'),          6);
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Grizzly Bear'),   12);
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Lightning Bolt'),  6);
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Trailmark Crossing'), 4);
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Mossline Survey'), 2);
-INSERT INTO decks_cards VALUES (2, (SELECT id FROM cards WHERE name = 'Bellgrove Underpass'), 2);
+-- Original fixtures for replacement effects and battlefield event watchers.
+INSERT INTO cards (id, name, rules_text, produces)
+    VALUES (29, 'Thornwater Ford', 'Pay 2 life as this land enters, or it enters tapped.', '{G}');
+INSERT INTO cards (id, name, rules_text, produces)
+    VALUES (30, 'Cinderbank Road', 'This land enters tapped.', '{R}');
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (31, 'Drowsing Bell', '{1}', 'Permanents enter tapped.');
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)
+    VALUES (32, 'Rift Gatekeeper', '{1}{G}', 'A creature put onto the battlefield without being cast is exiled instead.', 2, 2);
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)
+    VALUES (33, 'Soot Vault Keeper', '{2}{R}', 'Cards headed to an opponent''s graveyard go to exile instead.', 2, 2);
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)
+    VALUES (34, 'Meadow Cartographer', '{1}{G}', 'When a land enters under your control, gain 1 life. When another creature enters under your control, gain 1 life.', 2, 2);
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)
+    VALUES (35, 'Funeral Ember', '{1}{R}', 'When another creature dies, deal 1 damage to your opponent.', 2, 1);
+INSERT INTO card_types VALUES (29, 'Land'), (30, 'Land'), (31, 'Artifact'), (32, 'Creature'),
+                             (33, 'Creature'), (34, 'Creature'), (35, 'Creature');
+INSERT INTO card_zone_replacements (card_id, position, kind, life)
+    VALUES (29, 1, 'pay_life_or_enter_tapped', 2), (30, 1, 'enter_tapped', 0),
+           (31, 1, 'permanents_enter_tapped', 0), (32, 1, 'exile_uncast_creature', 0),
+           (33, 1, 'exile_opponents_graveyard_cards', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (34, 1, 'land_you_control_enters', 'gain_life', 1, 'you'),
+           (34, 1, 'other_creature_you_control_enters', 'gain_life', 1, 'you'),
+           (35, 1, 'other_creature_dies', 'damage', 1, 'opponent');
 
-INSERT INTO decks VALUES (3, 'Graveyard Demonstration');
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Mountain'), 9);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Sablemere Hollow'), 9);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Forest'), 4);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Grizzly Bear'), 5);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Ashen Hound'), 3);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Cairnkeeper''s Call'), 3);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Emberline Echo'), 3);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Ashvault Seal'), 2);
-INSERT INTO decks_cards VALUES (3, (SELECT id FROM cards WHERE name = 'Ruin Ledger'), 2);
+-- Original fixtures for damage prevention and draw replacement.
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (36, 'Watchlight Screen', '{G}', 'A target gets a three-point damage shield until cleanup.'),
+           (37, 'Cease the March', '{1}{G}', 'Prevent combat damage for the rest of this turn.'),
+           (38, 'Hardlight Lance', '{1}{R}', 'A target takes 2 unpreventable damage.'),
+           (39, 'Stillwater Edict', '{R}', 'A target player skips the next card they would draw this turn.'),
+           (40, 'Tonic Ration', '{G}', 'Gain 3 life in place of your next draw this turn.'),
+           (41, 'Echo Reservoir', '{3}', 'Whenever you would draw a card, draw two in its place.'),
+           (43, 'Branched Memorandum', '{1}{G}', 'Draw two cards and then gain 1 life.'),
+           (44, 'Final Index', '{4}', 'An attempted draw from your empty library wins the game instead.');
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)
+    VALUES (42, 'Silt Compass', '{1}{G}',
+            'While this is in your graveyard, you may mill two cards and return it to hand in place of a draw.', 1, 3);
+INSERT INTO card_types VALUES (36, 'Instant'), (37, 'Instant'), (38, 'Instant'), (39, 'Instant'),
+                             (40, 'Instant'), (41, 'Artifact'), (42, 'Creature'), (43, 'Sorcery'),
+                             (44, 'Artifact');
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (36, 1, 'cast', 'prevent_damage', 3, 'any'),
+           (37, 1, 'cast', 'prevent_combat_damage', 0, 'none'),
+           (38, 1, 'cast', 'damage_unpreventable', 2, 'any'),
+           (39, 1, 'cast', 'skip_next_draw', 0, 'player'),
+           (40, 1, 'cast', 'replace_next_draw_with_life', 3, 'you'),
+           (43, 1, 'cast', 'draw', 2, 'you'),
+           (43, 2, 'cast', 'gain_life', 1, 'you');
+INSERT INTO card_draw_replacements (card_id, position, kind, amount)
+    VALUES (41, 1, 'draw_two', 0), (42, 1, 'mill_and_return', 2), (44, 1, 'win_with_empty_library', 0);
+
 COMMIT;

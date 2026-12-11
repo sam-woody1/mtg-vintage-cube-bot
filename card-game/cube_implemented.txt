@@ -1,0 +1,127 @@
+# Cube cards whose every rule is supported by the engine and covered by a behaviour test
+# in tests/cube_card_tests.cpp. One Scryfall name per line. tools/scryfall-cube.mjs generates
+# their printed data into cube_cards.sql; their abilities are in cube_abilities.sql.
+
+# Stage 0: cards the engine already supported
+Flametongue Kavu
+Ancestral Recall
+Counterspell
+Night's Whisper
+Lightning Bolt
+Flame Slash
+Pyrite Spellbomb
+Avacyn's Pilgrim
+Elvish Mystic
+Llanowar Elves
+Mox Emerald
+Mox Jet
+Mox Pearl
+Mox Ruby
+Mox Sapphire
+Expedition Map
+Sol Ring
+Soul-Guide Lantern
+Mind Stone
+Baleful Strix
+Vindicate
+
+# Stage 1: mana abilities, life costs, activation conditions, enters-tapped rules
+Tundra
+Underground Sea
+Badlands
+Taiga
+Savannah
+Scrubland
+Volcanic Island
+Bayou
+Plateau
+Tropical Island
+Hallowed Fountain
+Watery Grave
+Blood Crypt
+Stomping Ground
+Temple Garden
+Godless Shrine
+Steam Vents
+Overgrown Tomb
+Sacred Foundry
+Breeding Pool
+Talisman of Conviction
+Talisman of Creativity
+Talisman of Curiosity
+Talisman of Dominance
+Talisman of Indulgence
+Talisman of Progress
+Horizon Canopy
+Silent Clearing
+Fiery Islet
+Nurturing Peatland
+Sunbaked Canyon
+Waterlogged Grove
+Mana Confluence
+Birds of Paradise
+Black Lotus
+Lotus Petal
+Blazemire Verge
+Thornspire Verge
+Bleachbone Verge
+Sunbillow Verge
+Gleaming Bastion
+Hidden Lair
+Dark Fortress
+Training Compound
+Gathering Place
+Ancient Tomb
+Library of Alexandria
+Simian Spirit Guide
+Elvish Spirit Guide
+Seachrome Coast
+Darkslick Shores
+Blackcleave Cliffs
+Copperline Gorge
+Razorverge Thicket
+Concealed Courtyard
+Spirebluff Canal
+Blooming Marsh
+Inspiring Vantage
+Botanical Sanctum
+Starting Town
+Arid Mesa
+Bloodstained Mire
+Flooded Strand
+Marsh Flats
+Misty Rainforest
+Polluted Delta
+Prismatic Vista
+Scalding Tarn
+Verdant Catacombs
+Windswept Heath
+Wooded Foothills
+Dark Ritual
+
+# Stage 1, part 2: hybrid/Phyrexian/X costs, cycling, restricted and variable mana, legend rule
+Dismember
+Sunken Ruins
+Manamorphose
+Cabal Ritual
+Mind Twist
+Spara's Headquarters
+Raffine's Tower
+Xander's Lounge
+Ziatora's Proving Ground
+Jetmir's Garden
+Savai Triome
+Ketria Triome
+Indatha Triome
+Raugrin Triome
+Zagoth Triome
+Grim Monolith
+Basalt Monolith
+Mox Opal
+Gaea's Cradle
+Tolarian Academy
+Mishra's Workshop
+Delighted Halfling
+Gleemox
+Lion's Eye Diamond
+Chromatic Star

@@ -1,0 +1,54 @@
+#pragma once
+
+#include "cards.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+struct Battle;
+
+// legend_rule: options are the permanents sharing a name; the selected one stays (rule 704.5j).
+// mana: options are the mana an effect can add; the selected one is added.
+enum class event_choice_kind { damage_prevention, damage_distribution, draw_replacement, legend_rule, mana };
+
+struct event_choice_option {
+    int source_id;
+    std::string description;
+    int limit = 0;
+};
+
+struct event_choice {
+    int id;
+    int player;
+    event_choice_kind kind;
+    std::vector<event_choice_option> options;
+    int amount_to_distribute = 0;
+};
+
+int event_choice_player(const Battle& b);
+std::optional<event_choice> event_choice_for(const Battle& b, int viewer);
+// Distribution uses one amount per displayed source and selection 0. Other
+// choices use a zero-based selection and no distribution.
+bool choose_game_event(Battle& b, int player, int request_id, int selection,
+                       const std::vector<int>& distribution = {});
+
+namespace engine_detail {
+struct legend_rule_choice {
+    int player;
+    std::vector<int> object_ids;
+};
+
+struct mana_choice {
+    int player;
+    std::vector<mana_cost> options;
+};
+
+bool pending_game_event(const Battle& b);
+// Starts the legend rule choice for the first player (active player first) who controls two or
+// more legendary permanents with the same name. Returns false if nobody does.
+bool start_legend_rule_choice(Battle& b);
+// Pauses resolution while `player` picks one of `options` to add to their mana pool.
+void start_mana_choice(Battle& b, int player, const std::vector<mana_cost>& options);
+void continue_after_game_event(Battle& b);
+}

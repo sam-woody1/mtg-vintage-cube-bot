@@ -8,9 +8,11 @@ bool valid_player(int player) {
 }
 
 void mill_library(Battle& b, int player, int count) {
-    auto& library = b.players[player].library;
-    for (int i = 0; i < count && !library.empty(); ++i)
-        if (!engine_detail::move_card(b, library.back().id, {zone::graveyard})) break;
+    const auto& library = b.players[player].library;
+    std::vector<zone_move> moves;
+    for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count)
+        moves.push_back({it->id, {zone::graveyard}});
+    engine_detail::move_cards_simultaneously(b, moves);
 }
 
 void exile_graveyard(Battle& b, int player) {

@@ -3,6 +3,7 @@
 #include "card_instance.h"
 
 #include <cstddef>
+#include <vector>
 
 struct Battle;
 struct stack_target;
@@ -22,13 +23,25 @@ struct zone_destination {
     bool enters_tapped = false;
 };
 
+struct zone_move {
+    int object_id;
+    zone_destination destination;
+};
+
 namespace engine_detail {
 card_instance make_card_instance(Battle& b, int owner, card source);
 std::optional<zone_location> locate_card(const Battle& b, int object_id);
 // Movement returns the new object ID. Hand, graveyard and library destinations
 // always use the card's owner. The input handle expires on a successful move.
 std::optional<int> move_card(Battle& b, int object_id, zone_destination destination);
-bool move_spell_to_stack(Battle& b, zone_location from, std::vector<stack_target> targets,
+// An accepted request may pause for a replacement choice before moving.
+bool request_card_move(Battle& b, int object_id, zone_destination destination);
+void move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves);
+void move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids);
+const card& definition_at(const Battle& b, zone_location location);
+card_identity identity_at(const Battle& b, zone_location location);
+const card_instance* spell_cast_card_at(const Battle& b, zone_location from);
+bool move_spell_to_stack(Battle& b, zone_location from, int caster, std::vector<stack_target> targets,
                          bool exile_on_leave_stack = false);
 bool draw_card(Battle& b, int player);
 void shuffle_library(Battle& b, int player);

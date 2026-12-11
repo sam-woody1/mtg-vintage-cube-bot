@@ -1,5 +1,7 @@
 #include "zones.h"
 #include "battle.h"
+#include "casting_permissions.h"
+#include "zone_triggers.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -43,16 +45,15 @@ card_instance remove_card(Battle& b, zone_location location) {
     throw std::logic_error("Invalid source zone");
 }
 
-const card& definition_at(const Battle& b, zone_location location) {
+const card_instance& instance_at(const Battle& b, zone_location location) {
     const auto index = location.index;
-    if (location.area == zone::exile) return b.exile[index].source;
-    if (location.area == zone::stack) return b.priority.stack[index].source;
+    if (location.area == zone::exile) return b.exile[index];
     const auto& player = b.players[location.player];
     switch (location.area) {
-        case zone::library: return player.library[index].source;
-        case zone::hand: return player.hand[index].source;
-        case zone::battlefield: return player.battlefield[index].source;
-        case zone::graveyard: return player.graveyard[index].source;
+        case zone::library: return player.library[index];
+        case zone::hand: return player.hand[index];
+        case zone::battlefield: return player.battlefield[index];
+        case zone::graveyard: return player.graveyard[index];
         default: break;
     }
     throw std::logic_error("Invalid source zone");
@@ -61,6 +62,7 @@ const card& definition_at(const Battle& b, zone_location location) {
 int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_target> targets = {},
          bool exile_on_leave_stack = false) {
     card_instance object = remove_card(b, from);
+    engine_detail::revoke_cast_permissions(b, object.id);
     const int new_id = b.next_object_id++;
     object.id = new_id;
     auto& owner = b.players[object.identity.owner];
@@ -71,21 +73,13 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             else owner.library.push_back(std::move(object));
             break;
         case zone::hand: owner.hand.push_back(std::move(object)); break;
-        case zone::graveyard:
-            owner.graveyard.push_back(std::move(object));
-            if (from.area == zone::battlefield && owner.graveyard.back().source.has_type(card_type::creature))
-                engine_detail::collect_trigger(b, from.player, owner.graveyard.back().source, effect_event::dies);
-            break;
+        case zone::graveyard: owner.graveyard.push_back(std::move(object)); break;
         case zone::exile: b.exile.push_back(std::move(object)); break;
         case zone::battlefield: {
             permanent incoming{std::move(object), controller};
             incoming.tapped = to.enters_tapped;
-            auto& field = b.players[controller].battlefield;
-            field.push_back(std::move(incoming));
-            const auto& entered = field.back();
-            engine_detail::collect_trigger(b, controller, entered.source, effect_event::enters);
-            if (entered.tapped)
-                engine_detail::collect_trigger(b, controller, entered.source, effect_event::enters_tapped);
+            incoming.entered_turn = b.turn_number;
+            b.players[controller].battlefield.push_back(std::move(incoming));
             break;
         }
         case zone::stack:
@@ -95,6 +89,46 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             break;
     }
     return new_id;
+}
+
+std::optional<engine_detail::planned_zone_move> prepare_move(const Battle& b, zone_move request) {
+    const auto& destination = request.destination;
+    if (destination.area == zone::stack ||
+        (destination.area != zone::battlefield && (destination.controller != -1 || destination.enters_tapped)) ||
+        (destination.controller != -1 && !valid_player(destination.controller))) return std::nullopt;
+    const auto from = engine_detail::locate_card(b, request.object_id);
+    if (!from || from->area == destination.area) return std::nullopt;
+    if (destination.area == zone::battlefield) {
+        const auto& source = engine_detail::definition_at(b, *from);
+        if (std::none_of(source.types.begin(), source.types.end(), is_battlefield_type)) return std::nullopt;
+    }
+    const int owner = engine_detail::identity_at(b, *from).owner;
+    int affected = owner;
+    if (from->area == zone::battlefield) affected = from->player;
+    if (from->area == zone::stack) affected = b.priority.stack[from->index].controller;
+    return engine_detail::planned_zone_move{request, owner, affected, false, {}, {}};
+}
+
+struct move_result {
+    bool accepted = false;
+    std::vector<int> ids;
+};
+
+move_result start_moves(Battle& b, const std::vector<zone_move>& requests) {
+    if (b.step == turn_step::game_over || b.zone_moves) return {};
+    engine_detail::zone_move_batch batch;
+    batch.moves.reserve(requests.size());
+    for (const auto& request : requests) {
+        const auto plan = prepare_move(b, request);
+        const bool duplicate = std::any_of(batch.moves.begin(), batch.moves.end(), [&](const auto& existing) {
+            return existing.move.object_id == request.object_id;
+        });
+        if (plan && !duplicate) batch.moves.push_back(*plan);
+    }
+    if (batch.moves.empty()) return {};
+    b.zone_moves = std::move(batch);
+    if (engine_detail::plan_zone_moves(b)) return {true, engine_detail::commit_zone_moves(b)};
+    return {true, {}};
 }
 }
 
@@ -117,40 +151,88 @@ std::optional<zone_location> engine_detail::locate_card(const Battle& b, int obj
     return find_in(b.exile, object_id, zone::exile);
 }
 
-std::optional<int> engine_detail::move_card(Battle& b, int object_id, zone_destination destination) {
-    if (b.step == turn_step::game_over || destination.area == zone::stack) return std::nullopt;
-    if (destination.area != zone::battlefield &&
-        (destination.controller != -1 || destination.enters_tapped)) return std::nullopt;
-    if (destination.controller != -1 && !valid_player(destination.controller)) return std::nullopt;
-    const auto from = locate_card(b, object_id);
-    if (!from || from->area == destination.area) return std::nullopt;
-    if (destination.area == zone::battlefield) {
-        const auto& source = definition_at(b, *from);
-        if (std::none_of(source.types.begin(), source.types.end(), is_battlefield_type)) return std::nullopt;
-    }
-    if (from->area == zone::stack && b.priority.stack[from->index].exile_on_leave_stack)
-        destination = {zone::exile};
-    return move(b, *from, destination);
+const card& engine_detail::definition_at(const Battle& b, zone_location location) {
+    return location.area == zone::stack ? b.priority.stack[location.index].source : instance_at(b, location).source;
 }
 
-bool engine_detail::move_spell_to_stack(Battle& b, zone_location from, std::vector<stack_target> targets,
-                                        bool exile_on_leave_stack) {
-    if (b.step == turn_step::game_over || !valid_player(from.player) ||
-        (from.area != zone::hand && from.area != zone::graveyard)) return false;
+card_identity engine_detail::identity_at(const Battle& b, zone_location location) {
+    return location.area == zone::stack ? *b.priority.stack[location.index].physical_card :
+        instance_at(b, location).identity;
+}
+
+std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
+    auto batch = std::move(*b.zone_moves);
+    b.zone_moves.reset();
+    for (int player = 0; player < 2; ++player)
+        b.players[player].life -= batch.life_reserved[player];
+    // Leaves-the-battlefield triggers use one pre-event view, including
+    // watchers that are also leaving and creatures whose destination changed.
+    for (const auto& plan : batch.moves) {
+        const auto from = locate_card(b, plan.move.object_id);
+        if (from && from->area == zone::battlefield && plan.move.destination.area == zone::graveyard)
+            collect_death_triggers(b, *from);
+    }
+    std::vector<int> ids, entered;
+    for (const auto& plan : batch.moves) {
+        const auto from = locate_card(b, plan.move.object_id);
+        if (!from || from->area == plan.move.destination.area) continue;
+        const int id = move(b, *from, plan.move.destination);
+        ids.push_back(id);
+        if (plan.move.destination.area == zone::battlefield) entered.push_back(id);
+    }
+    collect_entry_triggers(b, entered);
+    return ids;
+}
+
+std::optional<int> engine_detail::move_card(Battle& b, int object_id, zone_destination destination) {
+    const auto result = start_moves(b, {{object_id, destination}});
+    return result.ids.empty() ? std::nullopt : std::optional<int>{result.ids.front()};
+}
+
+bool engine_detail::request_card_move(Battle& b, int object_id, zone_destination destination) {
+    return start_moves(b, {{object_id, destination}}).accepted;
+}
+
+void engine_detail::move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves) {
+    start_moves(b, moves);
+}
+
+void engine_detail::move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids) {
+    std::vector<zone_move> batch;
+    for (int id : object_ids) {
+        const auto from = locate_card(b, id);
+        if (from && from->area == zone::battlefield)
+            batch.push_back({id, {zone::graveyard}});
+    }
+    move_cards_simultaneously(b, batch);
+}
+
+const card_instance* engine_detail::spell_cast_card_at(const Battle& b, zone_location from) {
+    if (from.area == zone::exile)
+        return from.player == -1 && from.index < b.exile.size() ? &b.exile[from.index] : nullptr;
+    if (!valid_player(from.player) || (from.area != zone::hand && from.area != zone::graveyard))
+        return nullptr;
     const auto& player = b.players[from.player];
     const auto& cards = from.area == zone::hand ? player.hand : player.graveyard;
-    if (from.index >= cards.size()) return false;
-    move(b, from, {zone::stack, from.player}, std::move(targets), exile_on_leave_stack);
+    return from.index < cards.size() ? &cards[from.index] : nullptr;
+}
+
+bool engine_detail::move_spell_to_stack(Battle& b, zone_location from, int caster, std::vector<stack_target> targets,
+                                        bool exile_on_leave_stack) {
+    if (b.step == turn_step::game_over || b.zone_moves || !valid_player(caster) || !spell_cast_card_at(b, from) ||
+        (from.area == zone::hand && from.player != caster)) return false;
+    move(b, from, {zone::stack, caster}, std::move(targets), exile_on_leave_stack);
     return true;
 }
 
 bool engine_detail::draw_card(Battle& b, int player) {
-    if (!valid_player(player) || b.step == turn_step::game_over) return false;
+    if (!valid_player(player) || b.step == turn_step::game_over || b.zone_moves) return false;
     const auto& library = b.players[player].library;
     if (library.empty()) {
         b.players[player].drew_from_empty = true;
         return false;
     }
+    // The supported replacements do not apply to a library-to-hand move.
     move(b, {zone::library, player, library.size() - 1}, {zone::hand});
     return true;
 }
@@ -161,7 +243,7 @@ void engine_detail::shuffle_library(Battle& b, int player) {
 }
 
 bool engine_detail::change_control(Battle& b, int permanent_id, int controller) {
-    if (b.step == turn_step::game_over || !valid_player(controller)) return false;
+    if (b.step == turn_step::game_over || b.zone_moves || !valid_player(controller)) return false;
     const auto from = locate_card(b, permanent_id);
     if (!from || from->area != zone::battlefield || from->player == controller) return false;
     auto object = extract(b.players[from->player].battlefield, from->index);

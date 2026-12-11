@@ -4,10 +4,11 @@ import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
 import { detectMechanics, mechanics } from "./cube-mechanics.mjs";
+import { renderCubeCatalog } from "./cube-catalog.mjs";
 
-const [snapshotPath, sourceUrl] = process.argv.slice(2);
-if (!snapshotPath || !sourceUrl || process.argv.length !== 4) {
-  console.error("Usage: node tools/audit-cube.mjs <oracle-cards.jsonl.gz> <snapshot URL>");
+const [snapshotPath, sourceUrl, command, ...extra] = process.argv.slice(2);
+if (!snapshotPath || !sourceUrl || (command && command !== "--write-catalog") || extra.length) {
+  console.error("Usage: node tools/audit-cube.mjs <oracle-cards.jsonl.gz> <snapshot URL> [--write-catalog]");
   process.exit(2);
 }
 
@@ -15,6 +16,8 @@ const sha256 = data => createHash("sha256").update(data).digest("hex");
 const nameKey = name => name.trim().normalize("NFC").toLowerCase();
 const cubePath = new URL("../CubeList.txt", import.meta.url);
 const catalogPath = new URL("../card-game/cards.sql", import.meta.url);
+const cubeCardsPath = new URL("../card-game/cube_cards.sql", import.meta.url);
+const registryPath = new URL("../card-game/cube_catalog.sql", import.meta.url);
 const outputPath = new URL("../cube-coverage.json", import.meta.url);
 const verifiedPrintNames = new Map([
   ["ademi of the silkchutes", {
@@ -30,9 +33,10 @@ const verifiedPrintNames = new Map([
     reference: "https://scryfall.com/card/om1/30/norman-osborn-green-goblin",
   }],
 ]);
-const [cube, catalog, snapshotFile] = await Promise.all([
+const [cube, catalog, cubeCards, snapshotFile] = await Promise.all([
   readFile(cubePath),
   readFile(catalogPath),
+  readFile(cubeCardsPath),
   readFile(snapshotPath),
 ]);
 
@@ -43,10 +47,12 @@ if (!entries.length) throw new Error("The cube has no named entries.");
 const wanted = new Set(entries.map(entry => nameKey(entry.name)));
 if (wanted.size !== entries.length) throw new Error("The cube has duplicate names.");
 
-const catalogNames = new Set(
-  [...catalog.toString("utf8").matchAll(/^\s*INSERT INTO cards\s*\([^)]*\)\s*VALUES\s*\(\d+,\s*'((?:[^']|'')+)'/gimu)]
+const sqlCardNames = sql => new Set(
+  [...sql.toString("utf8").matchAll(/^\s*INSERT INTO cards\s*\([^)]*\)\s*VALUES\s*\(\d+,\s*'((?:[^']|'')+)'/gimu)]
     .map(match => nameKey(match[1].replaceAll("''", "'"))),
 );
+const catalogNames = sqlCardNames(catalog);
+const implementedNames = sqlCardNames(cubeCards);
 if (!catalogNames.size) throw new Error("No cards found in the SQL fixtures.");
 
 function addMatch(index, name, record) {
@@ -93,6 +99,7 @@ function auditCard(entry) {
   const faces = record.card_faces?.length ? record.card_faces : [record];
   const tags = detectMechanics(record, faces);
   const hasFixture = catalogNames.has(key) || catalogNames.has(nameKey(record.name));
+  const implemented = implementedNames.has(key) || implementedNames.has(nameKey(record.name));
   return {
     ...entry,
     match: exact.has(key) ? "exact" : aliases.has(key) ? "face_alias" : "verified_print_name",
@@ -109,11 +116,17 @@ function auditCard(entry) {
       .map(({ id, component, name, uri }) => ({ id, component, name, reference: uri })),
     tags,
     missing_primitives: tags.filter(tag => mechanics[tag][0] === "missing"),
-    implementation: hasFixture ? "fixture_requires_rules_verification" : "absent_from_sql_catalog",
+    implementation: implemented ? "implemented_with_behaviour_test" :
+      hasFixture ? "fixture_requires_rules_verification" : "registered_without_gameplay",
   };
 }
 
 const cards = entries.map(auditCard);
+const registry = renderCubeCatalog(cards);
+if (command === "--write-catalog") await writeFile(registryPath, registry);
+if ((await readFile(registryPath, "utf8")).replaceAll("\r\n", "\n") !== registry) {
+  throw new Error("The SQL cube registry is stale. Run this command with --write-catalog.");
+}
 const tally = (items, getKey) => Object.fromEntries(
   [...items.reduce((counts, item) => {
     const key = getKey(item);
@@ -122,11 +135,13 @@ const tally = (items, getKey) => Object.fromEntries(
   }, new Map())].sort(([left], [right]) => left.localeCompare(right, "en")),
 );
 const report = {
-  schema_version: 1,
+  schema_version: 2,
   methodology: "Names are matched by canonical name, unique face alias, or a verified printing-name to Oracle ID mapping. Tokens, emblems, and art cards do not qualify as cube entries. Mechanic tags are heuristic review signals. Each card still requires behavioral verification.",
   inputs: {
     cube: { file: "CubeList.txt", sha256: sha256(cube) },
     catalog: { file: "card-game/cards.sql", sha256: sha256(catalog), entries: catalogNames.size },
+    cube_cards: { file: "card-game/cube_cards.sql", sha256: sha256(cubeCards), entries: implementedNames.size },
+    registry: { file: "card-game/cube_catalog.sql", sha256: sha256(registry), entries: cards.length },
     oracle: { source: sourceUrl, sha256: sha256(snapshotFile) },
   },
   totals: {

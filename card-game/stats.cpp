@@ -1,5 +1,6 @@
 #include "stats.h"
 #include "battle.h"
+#include "continuous_effects.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -40,10 +41,12 @@ void expire_stat_modifiers(permanent& object) {
     modifiers.erase(std::remove_if(modifiers.begin(), modifiers.end(), expires), modifiers.end());
 }
 
-int current_power(const Battle&, const permanent& object) {
-    return current_stats(object).power;
+int current_power(const Battle& b, const permanent& object) {
+    if (b.continuous_effects.empty()) return current_stats(object).power;
+    return current_characteristics(b, object).stats.power;
 }
 
-int current_toughness(const Battle&, const permanent& object) {
-    return current_stats(object).toughness;
+int current_toughness(const Battle& b, const permanent& object) {
+    if (b.continuous_effects.empty()) return current_stats(object).toughness;
+    return current_characteristics(b, object).stats.toughness;
 }

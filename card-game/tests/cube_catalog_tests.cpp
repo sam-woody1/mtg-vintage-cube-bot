@@ -1,0 +1,48 @@
+#include "test_support.h"
+
+#include <set>
+
+void run_cube_catalog_tests() {
+    std::cout << "SQL cube registry and gameplay eligibility\n";
+    const auto registry = load_cube_catalog("cards.db");
+    CHECK(registry.size() == 552);
+    std::set<std::string> identities;
+    std::set<std::string> linked;
+    int last_line = 0;
+    for (const auto& row : registry) {
+        identities.insert(row.oracle_id);
+        CHECK(row.source_line > last_line && row.oracle_id.size() == 36 && !row.reference_url.empty());
+        last_line = row.source_line;
+        if (row.gameplay_card_id) {
+            // Cube cards use ID 1000 + their CubeList.txt line.
+            CHECK(*row.gameplay_card_id == 1000 + row.source_line);
+            linked.insert(row.canonical_name);
+            CHECK(load_card("cards.db", row.list_name).card_name == row.canonical_name);
+        }
+    }
+    CHECK(identities.size() == registry.size());
+    // Every playable cube card has a behaviour test, and every tested card is playable.
+    std::vector<std::string> all_tested = cube_cards_with_tests;
+    all_tested.insert(all_tested.end(), cube_stage1_cards_with_tests.begin(), cube_stage1_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage1b_cards_with_tests.begin(), cube_stage1b_cards_with_tests.end());
+    const std::set<std::string> tested(all_tested.begin(), all_tested.end());
+    CHECK(tested.size() == all_tested.size());
+    CHECK(linked == tested);
+    for (const auto& name : tested)
+        if (!linked.count(name)) std::cout << "  tested but not linked: " << name << "\n";
+    for (const auto& name : linked)
+        if (!tested.count(name)) std::cout << "  linked without a behaviour test: " << name << "\n";
+
+    const auto alias = std::find_if(registry.begin(), registry.end(), [](const auto& row) {
+        return row.list_name != row.canonical_name && !row.gameplay_card_id;
+    });
+    CHECK(alias != registry.end());
+    if (alias == registry.end()) return;
+    bool rejected = false;
+    try {
+        load_card("cards.db", alias->list_name);
+    } catch (const std::runtime_error& error) {
+        rejected = std::string(error.what()).find("no gameplay definition") != std::string::npos;
+    }
+    CHECK(rejected);
+}

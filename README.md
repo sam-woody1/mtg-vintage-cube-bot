@@ -4,12 +4,24 @@ The C++ engine and its tests are in [card-game](card-game/README.md).
 
 ## Cube coverage audit
 
-[cube-coverage.json](cube-coverage.json) inventories all 552 entries in [CubeList.txt](CubeList.txt). Each row records the source line, canonical Oracle ID, faces, mechanic tags, and current catalog status. The report distinguishes a name match from fixture coverage. Lightning Bolt is the one cube card present in the SQL catalog and still needs full target coverage. Mechanic tags are inferred from metadata and rules text. Each card requires a behavior scenario before it is considered verified.
+[cube-coverage.json](cube-coverage.json) inventories all 552 entries in [CubeList.txt](CubeList.txt). Each row records the source line, canonical Oracle ID, faces, mechanic tags, and current catalog status. [cube_catalog.sql](card-game/cube_catalog.sql) registers all 552 entries with their source references. The database view `cube_catalog` links entries to their gameplay definitions when available. 118 entries are playable, each with a behaviour test; [cube_implemented.txt](card-game/cube_implemented.txt) lists them. The others wait on engine features, in the order set out in the [implementation plan](docs/cube-implementation-plan.md). Mechanic tags are inferred from metadata and rules text. Each card requires a behavior scenario before it is considered verified.
 
-Zone moves track physical card identity, object identity, and ownership. Catalog activations support fixed mana, tap, and sacrifice costs. Library searches can move a matching card to hand or battlefield, including tapped entry. Graveyard effects can target and move cards, mill libraries, or allow a card to be cast from its owner's graveyard at a configured cost. Remaining requirements include broader searches and casting permissions, continuous and replacement effects, card faces, and special permanent types. Gleemox is retained as an explicit cube entry with a digital-only flag. [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) · [Gleemox printing history](https://www.maintable.app/en/mtg/cards/90255/gleemox/)
+Zone moves track physical card identity, object identity, and ownership. Entry and graveyard replacements can pause before a move commits. Effects can grant temporary permission to cast one card from a graveyard or exile. The battlefield evaluator supports type, color, ability, and stat changes. Remaining requirements include broader casting permissions, additional continuous and replacement effects, card faces, and special permanent types. Gleemox is retained as an explicit cube entry with a digital-only flag. [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) · [Gleemox printing history](https://www.maintable.app/en/mtg/cards/90255/gleemox/)
 
-To regenerate the audit, pass Scryfall's compressed Oracle JSONL snapshot and its source URL to the script from the project root.
+The engine includes two [seeded replay decks](card-game/README.md#headless-actions-and-replay) built from a small singleton fixture pool and basic lands.
 
-    node tools/audit-cube.mjs path/to/oracle-cards.jsonl.gz https://data.scryfall.io/oracle-cards/oracle-cards-20261209100204.jsonl.gz
+To regenerate the audit and SQL registry, pass Scryfall's compressed Oracle JSONL snapshot and its source URL to the script from the project root.
 
-The output records SHA-256 hashes of the cube list, SQL catalog, and snapshot. The generator resolves the list by canonical name, unique face name, or verified printing alias and reports any ambiguous or unresolved entries.
+    node tools/audit-cube.mjs path/to/oracle-cards.jsonl.gz https://data.scryfall.io/oracle-cards/oracle-cards-20261209100204.jsonl.gz --write-catalog
+
+The output records SHA-256 hashes of the cube list, the SQL inputs, and the snapshot. The generator resolves the list by canonical name, unique face name, or verified printing alias and reports any ambiguous or unresolved entries. Omit `--write-catalog` to check the registry against the list and snapshot.
+
+## Playable cube cards
+
+[tools/scryfall-cube.mjs](tools/scryfall-cube.mjs) fetches every registered Oracle ID from the Scryfall collection API into [data/scryfall-cube.json](data/scryfall-cube.json). It then generates [cube_cards.sql](card-game/cube_cards.sql), which holds the printed characteristics of the cards in [cube_implemented.txt](card-game/cube_implemented.txt). Their rules behaviour is written by hand in [cube_abilities.sql](card-game/cube_abilities.sql), and [cube_card_tests.cpp](card-game/tests/cube_card_tests.cpp) covers each one. A cube card's ID is 1000 plus its line in `CubeList.txt`.
+
+    node tools/scryfall-cube.mjs fetch
+    node tools/scryfall-cube.mjs generate
+    node tools/scryfall-cube.mjs generate --check
+
+`generate` refuses a card whose layout, mana symbols, types, stats or keywords the engine can't represent. To add a card, list it in `cube_implemented.txt`, regenerate, write its abilities, and add its name and a scenario to `cube_card_tests.cpp`. The catalog test fails if the playable cards and the tested cards differ.

@@ -1,9 +1,23 @@
 #pragma once
 
+#include "continuous_effect_types.h"
+#include "zone_replacement_rule.h"
+#include "draw_rule.h"
+
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
+
+enum class mana_color { white, blue, black, red, green };
+
+// A two-color hybrid symbol such as {R/W}: paid with either color.
+struct hybrid_symbol {
+    mana_color first;
+    mana_color second;
+    bool operator==(const hybrid_symbol& other) const { return first == other.first && second == other.second; }
+};
 
 struct mana_cost {
     
@@ -16,24 +30,53 @@ struct mana_cost {
     int g_cost = 0;
 
     int colorless_cost = 0; //colorless mana only
+
+    std::vector<hybrid_symbol> hybrid{};   // {R/W}: one mana of either color
+    std::array<int, 5> phyrexian{};        // {B/P} by color (WUBRG): one mana of that color or 2 life
+    int x_count = 0;                       // number of {X} symbols; X is 0 except on the stack
     
     int mana_value () const {
-        return generic_cost + w_cost + u_cost + b_cost + r_cost
-            + g_cost + colorless_cost; 
+        int value = generic_cost + w_cost + u_cost + b_cost + r_cost + g_cost + colorless_cost +
+                    static_cast<int>(hybrid.size());
+        for (int count : phyrexian) value += count;
+        return value;
     };
+
+    int phyrexian_count() const {
+        int count = 0;
+        for (int each : phyrexian) count += each;
+        return count;
+    }
+
+    // Only fixed symbols: payable from a pool with no choices.
+    bool is_plain() const { return hybrid.empty() && phyrexian_count() == 0 && x_count == 0; }
+
+    bool operator==(const mana_cost& other) const {
+        return generic_cost == other.generic_cost && w_cost == other.w_cost && u_cost == other.u_cost &&
+               b_cost == other.b_cost && r_cost == other.r_cost && g_cost == other.g_cost &&
+               colorless_cost == other.colorless_cost && hybrid == other.hybrid &&
+               phyrexian == other.phyrexian && x_count == other.x_count;
+    }
 
 };
 
-enum class effect_event {cast, enters, enters_tapped, dies, upkeep, attacks, activated};
+enum class effect_event {
+    cast, enters, enters_tapped, dies, upkeep, attacks, activated,
+    put_into_graveyard_from_battlefield,   // this permanent, of any type (dies covers creatures)
+    other_creature_dies, other_creature_you_control_enters, land_you_control_enters
+};
 enum class effect_action {
     damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control, search_library,
     return_graveyard_to_battlefield, return_graveyard_to_owner_battlefield, return_graveyard_to_hand,
-    exile_graveyard_card, graveyard_to_library_top, graveyard_to_library_bottom, exile_graveyard, mill
+    exile_graveyard_card, graveyard_to_library_top, graveyard_to_library_bottom, exile_graveyard, mill,
+    grant_temporary_cast, apply_continuous, prevent_damage, prevent_combat_damage,
+    damage_unpreventable, skip_next_draw, replace_next_draw_with_life, lose_life, add_mana,
+    discard_random, untap_source
 };
 enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
     graveyard_card, own_graveyard_card, graveyard_creature, own_graveyard_creature,
-    graveyard_permanent, own_graveyard_permanent
+    graveyard_permanent, own_graveyard_permanent, exile_card, permanent
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -63,7 +106,7 @@ constexpr bool is_battlefield_type(card_type type) {
 struct library_search_spec {
     card_type type;
     std::optional<card_supertype> supertype = std::nullopt;
-    std::string subtype{};
+    std::string subtype{};   // one subtype, or alternatives separated by '|' ("Mountain|Plains")
     search_destination destination = search_destination::hand;
     bool enters_tapped = false;
 
@@ -73,6 +116,18 @@ struct library_search_spec {
     }
 };
 
+struct temporary_cast_spec {
+    std::optional<mana_cost> alternate_cost = std::nullopt;
+    bool exile_on_leave_stack = false;
+};
+
+// Checked as the instruction resolves; a false condition skips it.
+enum class effect_condition {
+    none,
+    threshold,      // its controller has seven or more cards in their graveyard
+    no_threshold,
+};
+
 struct effect {
     effect_event event = effect_event::cast;
     effect_action action = effect_action::damage;
@@ -80,15 +135,68 @@ struct effect {
     target_kind target = target_kind::none;
     int ability_index = 1;
     std::optional<library_search_spec> search = std::nullopt;
+    std::optional<temporary_cast_spec> temporary_cast = std::nullopt;
+    std::optional<continuous_change> continuous = std::nullopt;
+    // add_mana: the alternatives the effect can add. With several, the controller chooses one
+    // as the effect resolves ("two mana in any combination of colors").
+    std::vector<mana_cost> mana{};
+    bool amount_is_x = false;   // the amount is the spell's X
+    effect_condition condition = effect_condition::none;
 };
 
 enum class sacrifice_cost { none, source, creature, another_creature };
+
+// "Activate only if ..." restrictions shared by mana and other activated abilities.
+enum class activation_condition_kind {
+    none,
+    control_subtype,                     // you control a permanent with one of `subtypes`
+    entered_this_turn_or_control_basic,  // the source entered this turn, or you control a basic land
+    exactly_seven_cards_in_hand,
+    control_artifacts_at_least           // you control `count` or more artifacts (metalcraft: 3)
+};
+
+struct activation_condition {
+    activation_condition_kind kind = activation_condition_kind::none;
+    std::vector<std::string> subtypes{};
+    int count = 0;
+};
 
 struct activated_ability {
     int index = 1;
     mana_cost mana;
     bool tap_source = false;
     sacrifice_cost sacrifice = sacrifice_cost::none;
+    int life = 0;   // life paid as part of the cost
+    activation_condition condition{};
+    bool from_hand = false;   // activated from hand; discarding the card is part of the cost (cycling)
+};
+
+// What a mana ability's output is multiplied by when it resolves.
+enum class mana_multiplier { one, creatures_you_control, artifacts_you_control };
+
+// Restrictions on how mana may be spent (rule 106.6).
+enum class mana_restriction {
+    none,
+    artifact_spells,                  // spend only to cast artifact spells
+    legendary_spells_uncounterable,   // only legendary spells, which then can't be countered
+};
+
+// A mana ability resolves immediately and adds exactly one of `options` to the pool.
+// Index 0 is reserved for the engine's built-in ability: the `produces` shorthand and the
+// intrinsic "{T}: Add ..." of each basic land type the permanent has.
+struct mana_ability {
+    int index = 1;
+    mana_cost cost{};
+    bool tap_source = true;
+    int life = 0;
+    bool sacrifice_source = false;
+    bool exile_from_hand = false;   // activated from hand; exiling the card is the cost
+    int self_damage = 0;            // the source deals this much damage to its controller
+    bool discard_hand = false;      // discarding your hand is part of the cost
+    std::vector<mana_cost> options;
+    mana_multiplier multiplier = mana_multiplier::one;
+    mana_restriction restriction = mana_restriction::none;
+    activation_condition condition{};
 };
 
 struct graveyard_casting {
@@ -131,8 +239,12 @@ struct card{
 
     std::vector<effect> effects;    // what the card does, in order (from card_effects)
     std::vector<activated_ability> activated_abilities{};
+    std::vector<mana_ability> mana_abilities{};
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
     std::vector<keyword> keywords;  // flying, haste... (from card_keywords)
+    std::vector<zone_replacement_rule> zone_replacements{};
+    std::vector<draw_rule> draw_replacements{};
+    bool doesnt_untap = false;   // "doesn't untap during your untap step"
 
     bool has_keyword(keyword k) const {
         return std::find(keywords.begin(), keywords.end(), k) != keywords.end();
@@ -149,3 +261,15 @@ card load_card(const std::string& database_path,
 std::vector<card> load_all_cards(const std::string& database_path);
 
 std::vector<card> load_deck(const std::string& database_path, const std::string& deck_name);
+
+struct cube_catalog_entry {
+    int source_line;
+    std::string list_name;
+    std::string oracle_id;
+    std::string canonical_name;
+    std::string layout;
+    std::string reference_url;
+    std::optional<int> gameplay_card_id;
+};
+
+std::vector<cube_catalog_entry> load_cube_catalog(const std::string& database_path);

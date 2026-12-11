@@ -1,8 +1,11 @@
 #include "abilities.h"
 #include "cards.h"
 #include "battle.h"
+#include "casting_permissions.h"
 #include "combat.h"
+#include "continuous_effects.h"
 #include "effects.h"
+#include "mana_abilities.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -12,11 +15,34 @@
 #include <string>
 #include <utility>
 
+static std::string mana_text(const mana_cost& mana){
+    std::string text;
+    if (mana.generic_cost > 0) text += "{" + std::to_string(mana.generic_cost) + "}";
+    const std::pair<int, char> symbols[] = {{mana.w_cost, 'W'}, {mana.u_cost, 'U'}, {mana.b_cost, 'B'},
+                                            {mana.r_cost, 'R'}, {mana.g_cost, 'G'}, {mana.colorless_cost, 'C'}};
+    for (const auto& [count, symbol] : symbols)
+        for (int i = 0; i < count; ++i) text += std::string("{") + symbol + "}";
+    return text;
+}
+
+// " (mana 0: {W} or {U}; 1: ...)" for the listed mana abilities.
+static void show_mana_abilities(const std::vector<mana_ability>& abilities, const char* label){
+    if (abilities.empty()) return;
+    std::cout << " (" << label;
+    for (std::size_t i = 0; i < abilities.size(); ++i) {
+        std::cout << (i ? "; " : " ") << abilities[i].index << ":";
+        for (std::size_t option = 0; option < abilities[i].options.size(); ++option)
+            std::cout << (option ? " or " : " ") << '[' << option << "] " << mana_text(abilities[i].options[option]);
+    }
+    std::cout << ')';
+}
+
 static void show_hand(const Player& p){
     for(std::size_t i = 0; i < p.hand.size(); ++i){
         const card& definition = p.hand[i].source;
         std::cout << i << ": " << definition.card_name;
         if(!definition.rules_text.empty()) std::cout << " (" << definition.rules_text << ")";
+        show_mana_abilities(hand_mana_abilities(definition), "mana-hand");
         std::cout << "\n";
     }
 }
@@ -60,11 +86,12 @@ static void show_battlefield(const Battle& b, const Player& p){
     for(std::size_t i = 0; i < p.battlefield.size(); ++i){
         const permanent& perm = p.battlefield[i];
         std::cout << "  " << i << ": " << perm.source.card_name;
-        if(perm.source.has_type(card_type::creature))
+        if(current_has_type(b, perm, card_type::creature))
             std::cout << " " << current_power(b, perm) << "/" << current_toughness(b, perm);
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
-        if (!perm.source.activated_abilities.empty()) {
+        show_mana_abilities(mana_abilities_of(b, perm), "mana");
+        if (has_printed_abilities(b, perm) && !perm.source.activated_abilities.empty()) {
             std::cout << " (abilities";
             for (const auto& ability : perm.source.activated_abilities) std::cout << ' ' << ability.index;
             std::cout << ')';
@@ -76,6 +103,14 @@ static void show_battlefield(const Battle& b, const Player& p){
 static void show_mana(const mana_pool& m){
     std::cout << "Mana: W" << m.white << " U" << m.blue << " B" << m.black
               << " R" << m.red << " G" << m.green << " C" << m.colorless << "\n";
+}
+
+static void show_permission_ids(const Battle& b, int viewer, int object) {
+    const auto options = temporary_cast_options(b, viewer, object);
+    if (options.empty()) return;
+    std::cout << " (temporary cast";
+    for (const auto& permit : options) std::cout << ' ' << permit.id;
+    std::cout << ')';
 }
 
 static void show_board(const Battle& b, int acting){
@@ -93,8 +128,17 @@ static void show_board(const Battle& b, int acting){
                     std::cout << " (graveyard casting)";
                     if (!object.source.rules_text.empty()) std::cout << " " << object.source.rules_text;
                 }
+                show_permission_ids(b, acting, object.id);
                 std::cout << '\n';
             }
+        }
+    }
+    if (!b.exile.empty()) {
+        std::cout << "Exile:\n";
+        for (const auto& object : b.exile) {
+            std::cout << "  ID " << object.id << ": " << object.source.card_name;
+            show_permission_ids(b, acting, object.id);
+            std::cout << '\n';
         }
     }
     std::cout << "Player " << acting << "'s hand:\n";
@@ -112,11 +156,12 @@ static bool read_targets(const card& c, effect_event event, std::vector<target>&
             targets.push_back({-1, -1, id});
             continue;
         }
-        if (is_graveyard_card_target(kind)) {
-            std::cout << "Target graveyard card ID: ";
+        if (is_graveyard_card_target(kind) || kind == target_kind::exile_card) {
+            std::cout << (kind == target_kind::exile_card ? "Target exiled card ID: " : "Target graveyard card ID: ");
             int id;
             if (!read_int(id)) return false;
-            targets.push_back({-1, -1, 0, id});
+            if (kind == target_kind::exile_card) targets.push_back({-1, -1, 0, 0, id});
+            else targets.push_back({-1, -1, 0, id});
             continue;
         }
         std::cout << "Target: player (0 or 1), then permanent index (-1 = the player): ";
@@ -157,6 +202,10 @@ static bool do_activation(Battle& b, int player) {
         return true;
     }
     const auto& source = field[index];
+    if (!has_printed_abilities(b, source)) {
+        std::cout << "That permanent has lost its printed abilities.\n";
+        return true;
+    }
     const auto& abilities = source.source.activated_abilities;
     const auto ability = std::find_if(abilities.begin(), abilities.end(), [ability_index](const auto& definition) {
         return definition.index == ability_index;
@@ -219,6 +268,30 @@ static bool do_graveyard_cast(Battle& b, int player) {
     return true;
 }
 
+static bool do_permitted_cast(Battle& b, int player) {
+    int id;
+    if (!read_int(id)) return false;
+    const auto options = temporary_cast_options(b, player, id);
+    const auto location = engine_detail::locate_card(b, id);
+    const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
+    if (options.empty() || !object) {
+        std::cout << "You have no temporary permission to cast that card.\n";
+        return true;
+    }
+    int permission = options.front().id;
+    if (options.size() > 1) {
+        std::cout << "Choose a permission ID";
+        for (const auto& option : options) std::cout << ' ' << option.id;
+        std::cout << " > ";
+        if (!read_int(permission)) return false;
+    }
+    std::vector<target> targets;
+    if (!read_targets(object->source, effect_event::cast, targets)) return false;
+    if (!cast_with_permission(b, player, id, targets, std::nullopt, permission))
+        std::cout << "Can't cast that card with this permission.\n";
+    return true;
+}
+
 static bool do_priority(Battle& b, int player){
     const Player& p = b.players[player];
     show_board(b, player);
@@ -228,7 +301,9 @@ static bool do_priority(Battle& b, int player){
 
     std::cout << "Player " << player << " has priority.\n"
               << "Commands: play <hand index>, tap <battlefield index>, "
-                 "activate <battlefield index> <ability index>, cast-graveyard <card ID>, pass\n> ";
+                 "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
+                 "activate <battlefield index> <ability index>, cast-graveyard <card ID>, "
+                 "cast-permitted <card ID>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
@@ -238,6 +313,19 @@ static bool do_priority(Battle& b, int player){
         return do_activation(b, player);
     } else if (cmd == "cast-graveyard") {
         return do_graveyard_cast(b, player);
+    } else if (cmd == "cast-permitted") {
+        return do_permitted_cast(b, player);
+    } else if(cmd == "mana" || cmd == "mana-hand"){
+        int index, ability, option;
+        if(!read_int(index) || !read_int(ability) || !read_int(option)) return false;
+        const bool from_hand = cmd == "mana-hand";
+        const std::size_t size = from_hand ? p.hand.size() : p.battlefield.size();
+        if (index < 0 || static_cast<std::size_t>(index) >= size) {
+            std::cout << "Nothing at " << index << ".\n";
+            return true;
+        }
+        const int id = from_hand ? p.hand[index].id : p.battlefield[index].id;
+        if (!activate_mana_ability(b, player, id, ability, option)) std::cout << "Can't activate that.\n";
     } else if(cmd == "tap"){
         int i;
         if(!read_int(i)) return false;
@@ -252,7 +340,13 @@ static bool do_priority(Battle& b, int player){
         }
         std::vector<target> targets;
         if(!read_targets(p.hand[i].source, effect_event::cast, targets)) return false;
-        if(!play_card(b, player, i, targets)) std::cout << "Can't play that.\n";
+        // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
+        cost_choice choice;
+        if (p.hand[i].source.cost.x_count > 0) {
+            std::cout << "X: ";
+            if (!read_int(choice.x)) return false;
+        }
+        if(!play_card(b, player, i, targets, choice)) std::cout << "Can't play that.\n";
     } else {
         std::cout << "Unknown command.\n";
     }
@@ -261,7 +355,7 @@ static bool do_priority(Battle& b, int player){
 
 static bool anyone_can_attack(const Battle& b){
     for(const permanent& perm : b.players[b.active_player].battlefield)
-        if(can_attack(perm)) return true;
+        if(can_attack(b, perm)) return true;
     return false;
 }
 
@@ -343,6 +437,64 @@ static bool do_blocks(Battle& b){
     return true;
 }
 
+static const char* replacement_name(zone_replacement_kind kind) {
+    switch (kind) {
+        case zone_replacement_kind::enter_tapped:
+        case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
+        case zone_replacement_kind::enter_tapped_unless_first_three_turns: return "enter tapped";
+        case zone_replacement_kind::pay_life_or_enter_tapped: return "pay life or enter tapped";
+        case zone_replacement_kind::permanents_enter_tapped: return "permanents enter tapped";
+        case zone_replacement_kind::exile_uncast_creature: return "exile a creature that wasn't cast";
+        case zone_replacement_kind::exile_opponents_graveyard_cards: return "exile a card headed to an opponent's graveyard";
+        case zone_replacement_kind::exile_spell_on_exit: return "exile the spell as it leaves the stack";
+    }
+    return "";
+}
+
+static bool do_zone_choice(Battle& b, int player) {
+    const auto choice = zone_choice_for(b, player);
+    if (!choice) return false;
+    std::cout << "Player " << player << ", choose for " << choice->moving_card_name << ".\n";
+    if (choice->kind == zone_choice_kind::pay_life) {
+        std::cout << "0. Enter tapped\n1. Pay " << choice->life_cost << " life\n";
+    } else {
+        for (std::size_t i = 0; i < choice->options.size(); ++i) {
+            const auto& option = choice->options[i];
+            std::cout << i << ". " << option.source_name << " [" << option.source_id << "] "
+                      << replacement_name(option.kind) << "\n";
+        }
+    }
+    int selection;
+    if (!read_int(selection)) return false;
+    if (!choose_zone_replacement(b, player, choice->id, selection))
+        std::cout << "Invalid choice, try again.\n";
+    return true;
+}
+
+static bool do_game_event_choice(Battle& b, int player) {
+    const auto choice = event_choice_for(b, player);
+    if (!choice) return false;
+    int selection = 0;
+    std::vector<int> distribution;
+    std::cout << "Player " << player << '\n';
+    if (choice->kind == event_choice_kind::damage_distribution) {
+        std::cout << "Distribute " << choice->amount_to_distribute << " points of prevention.\n";
+        for (const auto& option : choice->options) {
+            std::cout << option.description << " [" << option.source_id << "] (up to " << option.limit << ")\n";
+            int amount;
+            if (!read_int(amount)) return false;
+            distribution.push_back(amount);
+        }
+    } else {
+        for (std::size_t i = 0; i < choice->options.size(); ++i)
+            std::cout << i << ". " << choice->options[i].description << '\n';
+        if (!read_int(selection)) return false;
+    }
+    if (!choose_game_event(b, player, choice->id, selection, distribution))
+        std::cout << "Invalid choice, try again.\n";
+    return true;
+}
+
 static bool do_combat_damage(Battle& b) {
     const auto choices = pending_combat_damage(b);
     if (choices.empty()) return assign_combat_damage(b, b.active_player, {});
@@ -417,6 +569,16 @@ int main(int argc, char* argv[]){
         }   
     }
     while (b.step != turn_step::game_over){
+        const int replacement_player = zone_choice_player(b);
+        if (replacement_player >= 0) {
+            if (!do_zone_choice(b, replacement_player)) return 1;
+            continue;
+        }
+        const int event_player = event_choice_player(b);
+        if (event_player >= 0) {
+            if (!do_game_event_choice(b, event_player)) return 1;
+            continue;
+        }
         const int search_player = library_search_player(b);
         if (search_player >= 0) {
             if (!do_library_search(b, search_player)) return 1;

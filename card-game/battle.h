@@ -2,6 +2,10 @@
 
 #include "player.h"
 #include "stack.h"
+#include "casting_permissions.h"
+#include "zone_replacements.h"
+#include "damage.h"
+#include "draws.h"
 #include <random>
 
 constexpr int opening_hand_size = 7;
@@ -28,6 +32,22 @@ struct Battle {
     int next_object_id = 1;
     int next_card_id = 1;
     std::vector<card_instance> exile;
+    std::vector<temporary_cast_permission> cast_permissions;
+    int next_cast_permission_id = 1;
+    std::vector<continuous_effect> continuous_effects;
+    std::optional<engine_detail::zone_move_batch> zone_moves;
+    int next_zone_choice_id = 1;
+    int shuffle_after_zone_move = -1;
+    bool cleanup_after_zone_move = false;
+    std::vector<engine_detail::prevention_effect> damage_prevention;
+    std::vector<engine_detail::timed_draw_rule> timed_draw_rules;
+    std::optional<engine_detail::damage_batch> pending_damage;
+    std::optional<engine_detail::draw_batch> pending_draws;
+    std::optional<event_choice> pending_event_choice;
+    std::optional<engine_detail::legend_rule_choice> pending_legend_rule;
+    std::optional<engine_detail::mana_choice> pending_mana_choice;
+    int next_event_choice_id = 1;
+    int next_rules_effect_id = 1;
     priority_state priority;
     bool combat_declared = false;  // mandatory declaration for the current combat step
     bool had_attackers = false;
@@ -41,11 +61,14 @@ constexpr int draw_result = -2;
 void advance_step(Battle& b);
 void lose_game(Battle& b, int loser);
 bool check_state_based_actions(Battle& b);
+// `choice` settles hybrid, Phyrexian and X symbols; `allocation` pays the resulting mana exactly.
 bool play_card(Battle& b, int player_index, int hand_index,
-               const std::vector<target>& targets = {});
+               const std::vector<target>& targets = {}, const cost_choice& choice = {},
+               const std::optional<mana_pool>& allocation = std::nullopt);
 bool cast_from_graveyard(Battle& b, int player_index, int object_id,
                          const std::vector<target>& targets = {},
-                         const std::optional<mana_pool>& allocation = std::nullopt);
+                         const std::optional<mana_pool>& allocation = std::nullopt,
+                         const cost_choice& choice = {});
 void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, unsigned seed,
                   int starting_player = 0);
 bool keep_hand(Battle& b, int player_index);
@@ -58,4 +81,9 @@ void mark_damage(Battle& b, const target& t, int amount, bool deathtouch = false
 int current_power(const Battle& b, const permanent& p);
 int current_toughness(const Battle& b, const permanent& p);
 bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes);
+
+namespace engine_detail {
+void complete_cleanup(Battle& b);
+void finish_game(Battle& b, int winner);
+}
 

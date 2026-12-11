@@ -2,6 +2,8 @@
 #include "effects.h"
 #include "player.h"
 #include "combat.h"
+#include "continuous_effects.h"
+#include "mana_abilities.h"
 #include "zones.h"
 #include <algorithm>
 #include <functional>
@@ -23,72 +25,158 @@ static bool play_land(Battle& b, int player_index, int hand_index){
     if (!is_main_phase_of(b, player_index) || !b.priority.stack.empty()) return false;
     if (p.lands_played_this_turn >= 1) return false; 
 
-    if (!engine_detail::move_card(b, p.hand[hand_index].id, {zone::battlefield, player_index}))
+    if (!engine_detail::request_card_move(b, p.hand[hand_index].id, {zone::battlefield, player_index}))
         return false;
     p.lands_played_this_turn++;
     engine_detail::grant_priority(b, player_index);
     return true;
 }
 
-static bool cast_spell(Battle& b, zone_location from, const card_instance& object,
-                       const std::vector<target>& targets, const std::optional<mana_pool>& allocation = std::nullopt){
-    const int player_index = from.player;
+namespace {
+bool may_spend_on(mana_restriction restriction, const card& spell) {
+    switch (restriction) {
+        case mana_restriction::none: return true;
+        case mana_restriction::artifact_spells: return spell.has_type(card_type::artifact);
+        case mana_restriction::legendary_spells_uncounterable: return spell.has_supertype(card_supertype::legendary);
+    }
+    return false;
+}
+
+int* pool_slots(mana_pool& pool, int index) {
+    int* slots[] = {&pool.white, &pool.blue, &pool.black, &pool.red, &pool.green, &pool.colorless};
+    return slots[index];
+}
+
+// How a spell's cost is paid: the player's pools after payment and the life to pay.
+struct spell_payment {
+    mana_pool mana;
+    std::vector<restricted_mana> restricted;
+    int life = 0;
+    bool uncounterable = false;
+};
+
+// Restricted mana the spell may use is spent before unrestricted mana of the same color,
+// since it is good for nothing else.
+std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spell, const mana_cost& cost,
+                                                const cost_choice& choice,
+                                                const std::optional<mana_pool>& allocation) {
+    mana_pool combined = p.mana;
+    for (const auto& extra : p.restricted_mana)
+        if (may_spend_on(extra.restriction, spell)) {
+            mana_pool copy = extra.mana;
+            for (int i = 0; i < 6; ++i) *pool_slots(combined, i) += *pool_slots(copy, i);
+        }
+    const auto chosen = choose_payment(combined, p.life, cost, choice, allocation);
+    if (!chosen) return std::nullopt;
+    mana_pool after = combined;
+    if (!(allocation ? pay(after, chosen->mana, *allocation) : pay(after, chosen->mana))) return std::nullopt;
+
+    spell_payment result{p.mana, p.restricted_mana, chosen->life};
+    for (int i = 0; i < 6; ++i) {
+        int used = *pool_slots(combined, i) - *pool_slots(after, i);
+        for (auto& extra : result.restricted) {
+            if (used == 0) break;
+            if (!may_spend_on(extra.restriction, spell)) continue;
+            int& have = *pool_slots(extra.mana, i);
+            const int spent = std::min(have, used);
+            if (spent > 0 && extra.restriction == mana_restriction::legendary_spells_uncounterable)
+                result.uncounterable = true;
+            have -= spent;
+            used -= spent;
+        }
+        *pool_slots(result.mana, i) -= used;
+    }
+    result.restricted.erase(std::remove_if(result.restricted.begin(), result.restricted.end(),
+                                           [](const restricted_mana& extra) { return extra.mana.total() == 0; }),
+                            result.restricted.end());
+    return result;
+}
+}
+
+static bool cast_spell(Battle& b, int player_index, zone_location from, const card_instance& object,
+                       const mana_cost& cost, bool exile_on_leave_stack, const std::vector<target>& targets,
+                       const std::optional<mana_pool>& allocation = std::nullopt,
+                       const cost_choice& choice = {}){
     Player& p = b.players[player_index];
     const card& definition = object.source;
-    const auto* permission = from.area == zone::graveyard && definition.cast_from_graveyard
-        ? &*definition.cast_from_graveyard : nullptr;
-    if (from.area == zone::graveyard && (!permission || object.identity.owner != player_index))
-        return false;
 
     // check everything before changing anything
     if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
     auto captured = capture_targets(b, targets_needed(definition), targets, player_index);
     if(!captured) return false;
     // The source will be on the stack by the time its targets are chosen.
-    if (from.area == zone::graveyard &&
-        std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
-            return target.graveyard_id == object.id;
+    if (std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
+            return target.graveyard_id == object.id || target.exile_id == object.id;
         })) return false;
-    const mana_cost& cost = permission ? permission->cost : definition.cost;
-    mana_pool remaining = p.mana;
-    const bool paid = allocation ? pay(remaining, cost, *allocation) : pay(remaining, cost);
-    if (!paid) return false;
-    if (!engine_detail::move_spell_to_stack(b, from, std::move(*captured),
-                                            permission && permission->exile_on_leave_stack))
+    const auto payment = plan_spell_payment(p, definition, cost, choice, allocation);
+    if (!payment) return false;
+    if (!engine_detail::move_spell_to_stack(b, from, player_index, std::move(*captured), exile_on_leave_stack))
         return false;
-    p.mana = remaining;
+    auto& entry = b.priority.stack.back();
+    entry.x = cost.x_count > 0 ? choice.x : 0;
+    entry.uncounterable = payment->uncounterable;
+    p.mana = payment->mana;
+    p.restricted_mana = payment->restricted;
+    if (payment->life > 0) lose_life(p, payment->life);
     engine_detail::grant_priority(b, player_index);
     return true; 
 }
 
-static void draw_cards(Battle& b, int player, int count){
+static void draw_opening_hand(Battle& b, int player, int count){
     for (int i = 0; i < count; ++i)
         if (!engine_detail::draw_card(b, player)) return;
 }
 
-bool play_card(Battle& b, int player_index, int hand_index, const std::vector<target>& targets){
+bool play_card(Battle& b, int player_index, int hand_index, const std::vector<target>& targets,
+               const cost_choice& choice, const std::optional<mana_pool>& allocation){
 
     if(player_index < 0 || priority_player(b) != player_index) return false;
     Player& p = b.players[player_index];
     if(hand_index < 0 || static_cast<std::size_t>(hand_index) >= p.hand.size()) return false; 
 
     if(p.hand[hand_index].source.has_type(card_type::land))
-        return targets.empty() && play_land(b, player_index, hand_index);
-    return cast_spell(b, {zone::hand, player_index, static_cast<std::size_t>(hand_index)}, p.hand[hand_index], targets);
+        return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
+               choice.phyrexian_life.empty() && play_land(b, player_index, hand_index);
+    const auto& object = p.hand[hand_index];
+    return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
+                      object, object.source.cost, false, targets, allocation, choice);
 }
 
 bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::vector<target>& targets,
-                         const std::optional<mana_pool>& allocation){
+                         const std::optional<mana_pool>& allocation, const cost_choice& choice){
     if (player_index < 0 || player_index > 1 || priority_player(b) != player_index) return false;
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location || location->area != zone::graveyard || location->player != player_index) return false;
-    return cast_spell(b, *location, b.players[player_index].graveyard[location->index], targets, allocation);
+    const auto& object = b.players[player_index].graveyard[location->index];
+    const auto& permission = object.source.cast_from_graveyard;
+    if (!permission || object.identity.owner != player_index) return false;
+    return cast_spell(b, player_index, *location, object, permission->cost, permission->exile_on_leave_stack,
+                      targets, allocation, choice);
+}
+
+bool cast_with_permission(Battle& b, int player, int object_id, const std::vector<target>& targets,
+                          const std::optional<mana_pool>& allocation, int permission_id,
+                          const cost_choice& choice) {
+    if (player < 0 || player > 1 || priority_player(b) != player || permission_id < 0) return false;
+    const auto options = temporary_cast_options(b, player, object_id);
+    if (options.empty()) return false;
+    const auto location = engine_detail::locate_card(b, object_id);
+    const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
+    if (!object) return false;
+    for (const auto& option : options) {
+        if (permission_id != 0 && permission_id != option.id) continue;
+        const mana_cost& cost = option.alternate_cost ? *option.alternate_cost : object->source.cost;
+        if (cast_spell(b, player, *location, *object, cost, option.exile_on_leave_stack, targets, allocation, choice))
+            return true;
+    }
+    return false;
 }
 
 static void untap_step(Battle& b){
     b.turn_number++; 
+    b.players[b.active_player].turns_started++;
     for(permanent& c : b.players[b.active_player].battlefield){
-        c.tapped = false; 
+        if (!(c.source.doesnt_untap && has_printed_abilities(b, c))) c.tapped = false;
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;
@@ -97,11 +185,15 @@ static void untap_step(Battle& b){
 }
 
 static void draw_step(Battle& b) { 
-    engine_detail::draw_card(b, b.active_player);
+    engine_detail::draw_cards(b, b.active_player, 1);
 }
 
 // Discarding down to max_hand_size is the player's choice: see discard_to_hand_size.
-static void cleanup_step(Battle& b){
+void engine_detail::complete_cleanup(Battle& b){
+    engine_detail::expire_cast_permissions(b);
+    expire_continuous_effects(b);
+    b.damage_prevention.clear();
+    b.timed_draw_rules.clear();
     for (Player& pl : b.players)
         for(permanent& c : pl.battlefield){
             c.damage_marked = 0;
@@ -117,7 +209,8 @@ static void cleanup_step(Battle& b){
 
 static void upkeep_step(Battle& b){
     for (const permanent& perm : b.players[b.active_player].battlefield)
-        engine_detail::collect_trigger(b, b.active_player, perm.source, effect_event::upkeep);
+        if (has_printed_abilities(b, perm))
+            engine_detail::collect_trigger(b, b.active_player, perm.source, effect_event::upkeep);
 }
 
 static void enter_step(Battle& b){
@@ -133,7 +226,7 @@ static void enter_step(Battle& b){
             engine_detail::begin_combat_damage(b);
             return;
         case turn_step::cleanup:
-            if (b.players[b.active_player].hand.size() <= max_hand_size) cleanup_step(b);
+            if (b.players[b.active_player].hand.size() <= max_hand_size) engine_detail::complete_cleanup(b);
             return;
         default: break;
     }
@@ -149,7 +242,7 @@ static bool is_choosing_hand(const Battle& b, int player_index){
 
 
 void advance_step(Battle& b){
-    if (b.priority.resolving) return;
+    if (b.priority.resolving || engine_detail::pending_game_event(b)) return;
     const bool cleanup_complete = b.step == turn_step::cleanup &&
         b.players[b.active_player].hand.size() <= max_hand_size;
     if (b.step == turn_step::untap || (cleanup_complete && priority_player(b) < 0 &&
@@ -158,7 +251,10 @@ void advance_step(Battle& b){
 }
 
 void engine_detail::next_step(Battle& b){
-    for(Player& p : b.players) p.mana = mana_pool{};
+    for(Player& p : b.players) {
+        p.mana = mana_pool{};
+        p.restricted_mana.clear();
+    }
 
     if(b.step == turn_step::cleanup){
         if (b.cleanup_priority) {
@@ -195,26 +291,21 @@ void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, u
         for (card& definition : *decks[player])
             state.library.push_back(engine_detail::make_card_instance(b, player, std::move(definition)));
         engine_detail::shuffle_library(b, player);
-        draw_cards(b, player, opening_hand_size);
+        draw_opening_hand(b, player, opening_hand_size);
     }
     b.step = turn_step::opening_hand;
 }
 
+// Shorthand for the built-in ability when it has a single output, such as a basic land.
 bool tap_for_mana(Battle& b, int player_index, int permanent_index){
-    if (player_index < 0 || priority_player(b) != player_index) return false;
+    if (player_index < 0 || player_index > 1 || priority_player(b) != player_index) return false;
     Player& p = b.players[player_index];
-
     if(permanent_index < 0 || 
         static_cast<std::size_t>(permanent_index) >= p.battlefield.size()) return false;
-    permanent& land = p.battlefield[permanent_index];
-
-    if (!can_tap_as_cost(land)) return false;
-    if (land.source.produces.mana_value() == 0) return false;
-
-    land.tapped = true;
-    add_mana (p.mana, land.source.produces);
-    b.priority.one_pass = false;
-    return true;
+    const permanent& object = p.battlefield[permanent_index];
+    const auto abilities = mana_abilities_of(b, object);
+    if (abilities.empty() || abilities.front().index != 0 || abilities.front().options.size() != 1) return false;
+    return activate_mana_ability(b, player_index, object.id, 0, 0);
 }
 
 // Use the pointer right away; don't store it (removing a permanent can invalidate it).
@@ -227,15 +318,8 @@ permanent* find_permanent(Battle& b, int id){
 }
 
 void mark_damage(Battle& b, const target& t, int amount, bool deathtouch) {
-    if (amount <= 0 || t.player_index < 0 || t.player_index > 1 || t.stack_id != 0 || t.graveyard_id != 0) return;
-    Player& p = b.players[t.player_index];
-    if (t.permanent_index == -1) {
-        lose_life(p, amount);   // deathtouch only matters for creatures
-    } else if (t.permanent_index >= 0 && static_cast<std::size_t>(t.permanent_index) < p.battlefield.size()) {
-        permanent& perm = p.battlefield[t.permanent_index];
-        perm.damage_marked += amount;
-        if (deathtouch) perm.hit_by_deathtouch = true;
-    }
+    const auto recipient = engine_detail::capture_damage_recipient(b, t);
+    if (recipient) engine_detail::deal_damage(b, {{*recipient, amount, 0, {}, deathtouch}});
 }
 
 bool mulligan(Battle& b, int player_index){
@@ -245,12 +329,12 @@ bool mulligan(Battle& b, int player_index){
     while (!p.hand.empty())
         engine_detail::move_card(b, p.hand.front().id, {zone::library});
     engine_detail::shuffle_library(b, player_index);
-    draw_cards(b, player_index, opening_hand_size);
+    draw_opening_hand(b, player_index, opening_hand_size);
     p.mulligans += 1;
     return true;
 }
 bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes){
-    if(b.step != turn_step::cleanup || b.cleanup_priority) return false;
+    if(b.step != turn_step::cleanup || b.cleanup_priority || engine_detail::pending_game_event(b)) return false;
     Player& p = b.players[b.active_player];
     if(p.hand.size() <= static_cast<std::size_t>(max_hand_size)) return false;   // nothing to discard
     const std::size_t extra = p.hand.size() - max_hand_size;
@@ -266,9 +350,11 @@ bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes){
 
     std::sort(hand_indexes.begin(), hand_indexes.end(), std::greater<int>());
 
-    for (int index : hand_indexes)
-        engine_detail::move_card(b, p.hand[index].id, {zone::graveyard});
-    cleanup_step(b);
+    std::vector<zone_move> moves;
+    for (int index : hand_indexes) moves.push_back({p.hand[index].id, {zone::graveyard}});
+    engine_detail::move_cards_simultaneously(b, moves);
+    if (b.zone_moves) b.cleanup_after_zone_move = true;
+    else engine_detail::complete_cleanup(b);
     return true;
 }
 

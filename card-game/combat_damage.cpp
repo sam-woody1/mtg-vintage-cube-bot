@@ -1,5 +1,6 @@
 #include "combat_damage.h"
 #include "battle.h"
+#include "continuous_effects.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -7,7 +8,7 @@
 
 namespace {
 bool can_assign_damage(const Battle& b) {
-    return b.step == turn_step::combat_damage && !b.combat_damage_dealt;
+    return b.step == turn_step::combat_damage && !b.combat_damage_dealt && !engine_detail::pending_game_event(b);
 }
 
 bool needs_choice(const combat_damage_choice& route) {
@@ -17,22 +18,22 @@ bool needs_choice(const combat_damage_choice& route) {
 std::vector<combat_damage_choice> damage_routes(const Battle& b) {
     std::vector<combat_damage_choice> routes;
     for (const permanent& attacker : b.players[b.active_player].battlefield) {
-        if (!attacker.attacking || !attacker.source.has_type(card_type::creature)) continue;
+        if (!attacker.attacking || !current_has_type(b, attacker, card_type::creature)) continue;
         const int power = current_power(b, attacker);
         if (power <= 0) continue;
         combat_damage_choice route{attacker.id, power, {}, !attacker.blocked};
         if (attacker.blocked) {
-            const bool deathtouch = attacker.source.has_keyword(keyword::deathtouch);
+            const bool deathtouch = current_has_keyword(b, attacker, keyword::deathtouch);
             std::int64_t total_lethal = 0;
             for (const permanent& blocker : b.players[1 - b.active_player].battlefield) {
-                if (blocker.blocking_id != attacker.id || !blocker.source.has_type(card_type::creature)) continue;
+                if (blocker.blocking_id != attacker.id || !current_has_type(b, blocker, card_type::creature)) continue;
                 const int toughness = current_toughness(b, blocker);
                 int lethal = toughness > blocker.damage_marked ? toughness - blocker.damage_marked : 0;
                 if (deathtouch) lethal = std::min(lethal, 1);
                 total_lethal += lethal;
                 route.blockers.push_back({blocker.id, lethal});
             }
-            route.can_damage_defender = attacker.source.has_keyword(keyword::trample) && total_lethal < power;
+            route.can_damage_defender = current_has_keyword(b, attacker, keyword::trample) && total_lethal < power;
         }
         routes.push_back(std::move(route));
     }
@@ -80,26 +81,30 @@ void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& 
     const int defender_side = 1 - attacker_side;
     const auto& attacking = b.players[attacker_side];
     const auto& defending = b.players[defender_side];
+    std::vector<damage_hit> hits;
 
     for (const auto& assignment : assignments) {
         const permanent* attacker = find_permanent(b, assignment.attacker_id);
-        const bool deathtouch = attacker->source.has_keyword(keyword::deathtouch);
+        const bool deathtouch = current_has_keyword(b, *attacker, keyword::deathtouch);
         for (const auto& item : assignment.blockers) {
             const int slot = battlefield_index(defending, item.blocker_id);
-            mark_damage(b, {defender_side, slot}, item.damage, deathtouch);
+            if (slot >= 0) hits.push_back({{defender_side, item.blocker_id}, item.damage,
+                                          attacker->id, attacker->source.card_name, deathtouch, true});
         }
-        mark_damage(b, {defender_side, -1}, assignment.to_defender);
+        hits.push_back({{defender_side}, assignment.to_defender, attacker->id,
+                        attacker->source.card_name, deathtouch, true});
     }
     for (const permanent& blocker : defending.battlefield) {
-        if (blocker.blocking_id <= 0 || !blocker.source.has_type(card_type::creature)) continue;
+        if (blocker.blocking_id <= 0 || !current_has_type(b, blocker, card_type::creature)) continue;
         const int slot = battlefield_index(attacking, blocker.blocking_id);
         if (slot >= 0 && attacking.battlefield[slot].attacking &&
-            attacking.battlefield[slot].source.has_type(card_type::creature)) {
-            mark_damage(b, {attacker_side, slot}, current_power(b, blocker),
-                        blocker.source.has_keyword(keyword::deathtouch));
+            current_has_type(b, attacking.battlefield[slot], card_type::creature)) {
+            hits.push_back({{attacker_side, blocker.blocking_id}, current_power(b, blocker),
+                blocker.id, blocker.source.card_name, current_has_keyword(b, blocker, keyword::deathtouch), true});
         }
     }
     b.combat_damage_dealt = true;
+    engine_detail::deal_damage(b, std::move(hits));
     engine_detail::grant_priority(b, b.active_player);
 }
 }

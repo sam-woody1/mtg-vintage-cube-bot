@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "methodology": "Names are matched by canonical name, unique face alias, or a verified printing-name to Oracle ID mapping. Tokens, emblems, and art cards do not qualify as cube entries. Mechanic tags are heuristic review signals. Each card still requires behavioral verification.",
   "inputs": {
     "cube": {
@@ -8,12 +8,22 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "ca13d8002458682fe01e27db350491468defff3d8139b463553f8b2dbf967cd7",
-      "entries": 24
+      "sha256": "114c9443309bf0b2a03bea64d8635227b4620ed704d42292d177ad4dcba45c71",
+      "entries": 36
+    },
+    "cube_cards": {
+      "file": "card-game/cube_cards.sql",
+      "sha256": "fd2438b4bcc5318882016a0c605d2769d4746a0a366f83d067c3c1f42626b1e0",
+      "entries": 118
+    },
+    "registry": {
+      "file": "card-game/cube_catalog.sql",
+      "sha256": "e1ba078e14defb95faec7d09f17063dc2e906e9558ffe57d4e39b1502c6eec66",
+      "entries": 552
     },
     "oracle": {
-      "source": "https://data.scryfall.io/oracle-cards/oracle-cards-20261209100204.jsonl.gz",
-      "sha256": "94c197aefb0243af36d2d37e7044177ff6848d78eb30dcdb41a1ad8bb099f1f6"
+      "source": "https://data.scryfall.io/oracle-cards/oracle-cards-20261211100200.jsonl.gz",
+      "sha256": "ef37e263d3cb996cd279dcf298d3205ac06e8cd0037b7460c6ade5f3ead2085c"
     }
   },
   "totals": {
@@ -24,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "absent_from_sql_catalog": 551,
-      "fixture_requires_rules_verification": 1
+      "implemented_with_behaviour_test": 118,
+      "registered_without_gameplay": 434
     },
     "tags": {
       "activated_ability": 216,
@@ -130,11 +140,11 @@
     },
     "enters_trigger": {
       "status": "partial",
-      "detail": "Self-entry triggers exist. Event predicates and other sources need review."
+      "detail": "Self-entry and tapped-entry triggers exist. Battlefield sources can watch lands or other creatures entering under their controller."
     },
     "dies_trigger": {
       "status": "partial",
-      "detail": "Self-death triggers exist. Broader event predicates need review."
+      "detail": "Battlefield sources can watch their own death or other creatures dying. Broader event predicates need review."
     },
     "upkeep_trigger": {
       "status": "partial",
@@ -145,8 +155,8 @@
       "detail": "Self-attack triggers exist. Other combat trigger predicates need review."
     },
     "other_trigger": {
-      "status": "missing",
-      "detail": "Additional trigger events or delayed triggers."
+      "status": "partial",
+      "detail": "Battlefield sources can watch some other permanents entering or dying. Additional event types and delayed triggers are pending."
     },
     "conditional": {
       "status": "review",
@@ -162,15 +172,15 @@
     },
     "damage": {
       "status": "partial",
-      "detail": "Damage exists. Source properties, scaling, and prevention need review."
+      "detail": "Damage batches support finite shields, combat prevention, and unpreventable damage. Other source and damage-result properties remain open."
     },
     "life": {
       "status": "partial",
-      "detail": "Life gain exists. Life payment, direct loss, and setting life need review."
+      "detail": "Life gain, direct loss, and optional life payment on entry exist. Other life payments and setting life need review."
     },
     "draw": {
       "status": "partial",
-      "detail": "Fixed draw exists. Conditional or replacement draws need review."
+      "detail": "Draws process one at a time, with supported mandatory and optional replacements. Other restrictions and draw outcomes remain open."
     },
     "counter_spell": {
       "status": "partial",
@@ -182,15 +192,15 @@
     },
     "stats": {
       "status": "partial",
-      "detail": "Timed stat adjustments exist. Static effects and dependencies need review."
+      "detail": "The battlefield evaluator orders base stat settings, adjustments, and swaps. Characteristic-defining abilities are pending."
     },
     "prevention_or_replacement": {
-      "status": "missing",
-      "detail": "Replacement and prevention effects and ordering choices."
+      "status": "partial",
+      "detail": "Zone replacements, finite and combat-wide damage prevention, and several draw replacements are supported. Other replacement and prevention patterns remain open."
     },
     "static_characteristics": {
-      "status": "missing",
-      "detail": "Derived characteristics beyond the limited stat evaluator."
+      "status": "partial",
+      "detail": "Battlefield layers cover type, color, keyword and printed ability changes, and stats. Source-linked zone replacements exist. Copy, control, text and source-linked layer effects need further work."
     },
     "attachments": {
       "status": "missing",
@@ -206,15 +216,15 @@
     },
     "zone_movement": {
       "status": "partial",
-      "detail": "Core movement tracks owner, controller, and fresh object IDs. Many destination choices and zone-changing effects are pending."
+      "detail": "Core movement tracks owner, controller, and fresh object IDs. Supported replacements run before simultaneous moves commit. Other zone-changing effects are pending."
     },
     "exile": {
       "status": "partial",
-      "detail": "Exile and immediate return exist. Linked and delayed exile effects are pending."
+      "detail": "Exile, immediate return, and temporary grants to cast selected exiled cards exist. Linked and delayed exile effects are pending."
     },
     "graveyard_interaction": {
       "status": "partial",
-      "detail": "Graveyard card targets, return and exile effects, milling, and card-defined alternate casting costs exist. Other permissions and graveyard rules are pending."
+      "detail": "Graveyard targeting, return, exile, milling, printed cast permissions, and effect-granted temporary casting exist. Broader graveyard rules are pending."
     },
     "search_and_shuffle": {
       "status": "partial",
@@ -253,8 +263,8 @@
       "detail": "Base combat and multiple blockers exist. Special damage steps and restrictions need review."
     },
     "game_rule_change": {
-      "status": "missing",
-      "detail": "Effects that grant permissions, impose prohibitions, or alter win and loss."
+      "status": "partial",
+      "detail": "An effect can grant permission to cast a selected card from a graveyard or exile until cleanup. Other permissions and rule changes are pending."
     },
     "voting_or_random": {
       "status": "missing",
@@ -303,7 +313,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 3,
@@ -332,7 +342,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 4,
@@ -381,11 +391,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "other_trigger",
-        "static_characteristics"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 5,
@@ -413,7 +421,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 6,
@@ -474,10 +482,9 @@
       "missing_primitives": [
         "copy",
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 7,
@@ -524,7 +531,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 8,
@@ -558,7 +565,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 9,
@@ -594,7 +601,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 10,
@@ -629,10 +636,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 11,
@@ -684,7 +690,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 12,
@@ -728,7 +734,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 13,
@@ -757,10 +763,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "other_trigger"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 14,
@@ -801,10 +806,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 15,
@@ -835,7 +839,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 16,
@@ -869,7 +873,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 17,
@@ -905,7 +909,7 @@
         "alternative_or_additional_cost",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 18,
@@ -951,10 +955,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 19,
@@ -995,11 +998,10 @@
         "variable_stats"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens",
         "variable_stats"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 20,
@@ -1030,10 +1032,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "other_trigger"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 21,
@@ -1068,10 +1069,9 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 22,
@@ -1119,10 +1119,9 @@
       "missing_primitives": [
         "counters",
         "modes",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 23,
@@ -1162,7 +1161,7 @@
         "alternative_or_additional_cost",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 24,
@@ -1200,10 +1199,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 25,
@@ -1237,7 +1235,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 26,
@@ -1271,7 +1269,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 27,
@@ -1318,10 +1316,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 28,
@@ -1372,10 +1369,9 @@
       ],
       "missing_primitives": [
         "copy",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 29,
@@ -1425,7 +1421,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 30,
@@ -1465,10 +1461,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 31,
@@ -1498,7 +1493,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 32,
@@ -1542,7 +1537,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 33,
@@ -1580,10 +1575,8 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "static_characteristics"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 34,
@@ -1617,10 +1610,8 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "game_rule_change"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 35,
@@ -1659,7 +1650,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 36,
@@ -1720,10 +1711,9 @@
         "copy",
         "counters",
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 37,
@@ -1763,7 +1753,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 38,
@@ -1824,7 +1814,7 @@
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 39,
@@ -1876,11 +1866,10 @@
       ],
       "missing_primitives": [
         "counters",
-        "prevention_or_replacement",
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 40,
@@ -1909,7 +1898,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 41,
@@ -1938,7 +1927,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 42,
@@ -1967,7 +1956,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 43,
@@ -2017,7 +2006,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 44,
@@ -2046,7 +2035,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 45,
@@ -2078,7 +2067,7 @@
         "complex_mana_cost",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 46,
@@ -2109,7 +2098,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 47,
@@ -2146,7 +2135,7 @@
         "complex_mana_cost",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 48,
@@ -2175,7 +2164,7 @@
       "missing_primitives": [
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 49,
@@ -2204,7 +2193,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 50,
@@ -2240,7 +2229,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 51,
@@ -2275,7 +2264,7 @@
         "keyword_gap",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 52,
@@ -2317,7 +2306,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 53,
@@ -2347,7 +2336,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 54,
@@ -2397,10 +2386,9 @@
       ],
       "missing_primitives": [
         "attachments",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 55,
@@ -2440,10 +2428,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 56,
@@ -2481,10 +2468,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 57,
@@ -2527,7 +2513,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 58,
@@ -2562,10 +2548,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 59,
@@ -2605,7 +2590,7 @@
         "alternative_or_additional_cost",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 60,
@@ -2637,10 +2622,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "complex_mana_cost",
-        "static_characteristics"
+        "complex_mana_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 61,
@@ -2676,10 +2660,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "prevention_or_replacement"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 62,
@@ -2713,10 +2696,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 63,
@@ -2782,13 +2764,11 @@
       ],
       "missing_primitives": [
         "discard",
-        "game_rule_change",
         "keyword_gap",
         "multiple_faces",
-        "prevention_or_replacement",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 64,
@@ -2831,11 +2811,9 @@
         "alternative_or_additional_cost",
         "counters",
         "discard",
-        "game_rule_change",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 65,
@@ -2870,7 +2848,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 66,
@@ -2902,10 +2880,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 67,
@@ -2944,10 +2921,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "static_characteristics",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 68,
@@ -2986,7 +2962,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 69,
@@ -3038,7 +3014,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 70,
@@ -3087,10 +3063,9 @@
         "attachments",
         "keyword_gap",
         "library_selection",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 71,
@@ -3143,10 +3118,9 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 72,
@@ -3198,7 +3172,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 73,
@@ -3246,10 +3220,9 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 74,
@@ -3289,10 +3262,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 75,
@@ -3342,10 +3314,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "prevention_or_replacement",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 76,
@@ -3395,7 +3366,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 77,
@@ -3428,7 +3399,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 78,
@@ -3464,10 +3435,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "static_characteristics"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 79,
@@ -3499,7 +3469,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 80,
@@ -3525,10 +3495,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 81,
@@ -3563,10 +3531,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 82,
@@ -3602,11 +3569,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 83,
@@ -3637,10 +3602,9 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "copy",
-        "prevention_or_replacement"
+        "copy"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 84,
@@ -3680,7 +3644,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 85,
@@ -3734,12 +3698,11 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "game_rule_change",
         "library_selection",
         "tap_or_untap_effect",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 86,
@@ -3789,7 +3752,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 87,
@@ -3825,10 +3788,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 88,
@@ -3880,10 +3842,9 @@
       ],
       "missing_primitives": [
         "library_selection",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 89,
@@ -3921,7 +3882,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 90,
@@ -3953,11 +3914,10 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "library_selection",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 91,
@@ -3994,7 +3954,7 @@
         "library_selection",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 92,
@@ -4032,12 +3992,10 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "keyword_gap",
-        "prevention_or_replacement",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 93,
@@ -4063,7 +4021,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 94,
@@ -4093,7 +4051,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 95,
@@ -4122,7 +4080,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 96,
@@ -4164,7 +4122,7 @@
         "discard",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 97,
@@ -4193,7 +4151,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 98,
@@ -4221,7 +4179,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 99,
@@ -4253,7 +4211,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 100,
@@ -4289,7 +4247,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 101,
@@ -4316,7 +4274,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 102,
@@ -4348,7 +4306,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 103,
@@ -4376,7 +4334,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 104,
@@ -4411,7 +4369,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 105,
@@ -4438,10 +4396,8 @@
         "other_trigger",
         "target"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 106,
@@ -4469,7 +4425,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 107,
@@ -4502,7 +4458,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 108,
@@ -4536,7 +4492,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 109,
@@ -4567,7 +4523,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 110,
@@ -4601,7 +4557,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 111,
@@ -4632,7 +4588,7 @@
         "discard",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 112,
@@ -4667,7 +4623,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 113,
@@ -4697,7 +4653,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 114,
@@ -4731,7 +4687,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 115,
@@ -4763,7 +4719,7 @@
         "complex_mana_cost",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 116,
@@ -4802,7 +4758,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 117,
@@ -4836,7 +4792,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 118,
@@ -4863,7 +4819,7 @@
       "missing_primitives": [
         "extra_turn_or_combat"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 119,
@@ -4888,7 +4844,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 120,
@@ -4918,7 +4874,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 121,
@@ -4944,7 +4900,7 @@
         "graveyard_interaction"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 122,
@@ -4975,7 +4931,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 123,
@@ -5011,7 +4967,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 124,
@@ -5041,7 +4997,7 @@
       "missing_primitives": [
         "extra_turn_or_combat"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 125,
@@ -5074,7 +5030,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 126,
@@ -5106,7 +5062,7 @@
       "missing_primitives": [
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 127,
@@ -5133,7 +5089,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 128,
@@ -5163,7 +5119,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 129,
@@ -5203,7 +5159,7 @@
         "keyword_gap",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 130,
@@ -5237,7 +5193,7 @@
       "missing_primitives": [
         "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 131,
@@ -5280,10 +5236,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 132,
@@ -5329,11 +5284,9 @@
       "missing_primitives": [
         "counters",
         "discard",
-        "keyword_gap",
-        "other_trigger",
-        "static_characteristics"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 133,
@@ -5382,10 +5335,9 @@
       "missing_primitives": [
         "discard",
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 134,
@@ -5424,11 +5376,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "other_trigger",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 135,
@@ -5471,13 +5421,11 @@
       ],
       "missing_primitives": [
         "counters",
-        "game_rule_change",
         "keyword_gap",
         "library_selection",
-        "mana_choice_or_restriction",
-        "other_trigger"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 136,
@@ -5516,7 +5464,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 137,
@@ -5547,10 +5495,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 138,
@@ -5592,11 +5539,9 @@
       "missing_primitives": [
         "alternative_or_additional_cost",
         "counters",
-        "game_rule_change",
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 139,
@@ -5638,7 +5583,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 140,
@@ -5680,10 +5625,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 141,
@@ -5735,7 +5679,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 142,
@@ -5771,10 +5715,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 143,
@@ -5813,10 +5756,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
         "variable_stats"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 144,
@@ -5870,10 +5812,9 @@
       "missing_primitives": [
         "copy",
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 145,
@@ -5913,7 +5854,7 @@
         "discard",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 146,
@@ -5945,10 +5886,8 @@
         "other_trigger",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 147,
@@ -5995,10 +5934,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 148,
@@ -6038,7 +5976,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 149,
@@ -6075,7 +6013,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 150,
@@ -6112,7 +6050,7 @@
       "missing_primitives": [
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 151,
@@ -6148,7 +6086,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 152,
@@ -6182,7 +6120,7 @@
         "discard",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 153,
@@ -6211,7 +6149,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 154,
@@ -6238,7 +6176,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 155,
@@ -6266,7 +6204,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 156,
@@ -6301,7 +6239,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 157,
@@ -6329,7 +6267,7 @@
         "sacrifice"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 158,
@@ -6359,7 +6297,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 159,
@@ -6392,7 +6330,7 @@
         "alternative_or_additional_cost",
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 160,
@@ -6425,7 +6363,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 161,
@@ -6461,7 +6399,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 162,
@@ -6489,7 +6427,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 163,
@@ -6521,7 +6459,7 @@
         "modes",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 164,
@@ -6554,7 +6492,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 165,
@@ -6584,7 +6522,7 @@
       "missing_primitives": [
         "complex_mana_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 166,
@@ -6617,7 +6555,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 167,
@@ -6649,7 +6587,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 168,
@@ -6682,7 +6620,7 @@
         "alternative_or_additional_cost",
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 169,
@@ -6712,7 +6650,7 @@
       "missing_primitives": [
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 170,
@@ -6742,7 +6680,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 171,
@@ -6771,7 +6709,7 @@
       "missing_primitives": [
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 172,
@@ -6803,7 +6741,7 @@
         "discard",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 173,
@@ -6833,7 +6771,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 174,
@@ -6863,7 +6801,7 @@
       "missing_primitives": [
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 175,
@@ -6897,7 +6835,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 176,
@@ -6928,7 +6866,7 @@
         "copy",
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 177,
@@ -6964,7 +6902,7 @@
         "discard",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 178,
@@ -6991,7 +6929,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 179,
@@ -7022,7 +6960,7 @@
         "discard",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 180,
@@ -7049,7 +6987,7 @@
         "life"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 181,
@@ -7083,7 +7021,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 182,
@@ -7121,7 +7059,7 @@
       "missing_primitives": [
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 183,
@@ -7151,7 +7089,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 184,
@@ -7180,11 +7118,8 @@
         "prevention_or_replacement",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "game_rule_change",
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 185,
@@ -7216,7 +7151,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 186,
@@ -7248,10 +7183,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "counters",
-        "prevention_or_replacement"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 187,
@@ -7286,10 +7220,9 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "game_rule_change",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 188,
@@ -7329,10 +7262,9 @@
       ],
       "missing_primitives": [
         "attachments",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 189,
@@ -7368,12 +7300,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "attachments",
-        "game_rule_change",
-        "other_trigger",
-        "static_characteristics"
+        "attachments"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 190,
@@ -7402,7 +7331,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 191,
@@ -7440,10 +7369,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 192,
@@ -7473,7 +7401,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 193,
@@ -7503,7 +7431,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 194,
@@ -7562,13 +7490,11 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "keyword_gap",
         "library_selection",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 195,
@@ -7606,10 +7532,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 196,
@@ -7654,7 +7579,7 @@
       "missing_primitives": [
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 197,
@@ -7698,10 +7623,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 198,
@@ -7746,7 +7670,7 @@
         "keyword_gap",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 199,
@@ -7800,10 +7724,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 200,
@@ -7847,10 +7770,9 @@
       ],
       "missing_primitives": [
         "discard",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 201,
@@ -7884,7 +7806,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 202,
@@ -7923,11 +7845,9 @@
       "missing_primitives": [
         "counters",
         "discard",
-        "game_rule_change",
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 203,
@@ -7974,10 +7894,9 @@
       "missing_primitives": [
         "counters",
         "discard",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 204,
@@ -8030,10 +7949,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 205,
@@ -8077,10 +7995,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 206,
@@ -8122,7 +8039,7 @@
       "missing_primitives": [
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 207,
@@ -8161,7 +8078,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 208,
@@ -8197,7 +8114,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 209,
@@ -8236,10 +8153,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 210,
@@ -8289,10 +8205,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 211,
@@ -8332,11 +8247,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "game_rule_change",
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 212,
@@ -8394,10 +8307,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 213,
@@ -8432,11 +8344,8 @@
         "target",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "game_rule_change",
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 214,
@@ -8488,7 +8397,7 @@
         "discard",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 215,
@@ -8518,7 +8427,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 216,
@@ -8559,10 +8468,9 @@
       ],
       "missing_primitives": [
         "discard",
-        "game_rule_change",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 217,
@@ -8605,10 +8513,8 @@
         "static_characteristics",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "static_characteristics"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 218,
@@ -8651,7 +8557,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 219,
@@ -8688,10 +8594,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 220,
@@ -8723,7 +8628,7 @@
       "missing_primitives": [
         "variable_stats"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 221,
@@ -8762,7 +8667,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 222,
@@ -8800,11 +8705,8 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "game_rule_change",
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 223,
@@ -8844,7 +8746,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 224,
@@ -8911,13 +8813,11 @@
       "missing_primitives": [
         "alternative_or_additional_cost",
         "counters",
-        "game_rule_change",
         "keyword_gap",
         "library_selection",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 225,
@@ -8968,11 +8868,10 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "library_selection",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 226,
@@ -9007,7 +8906,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 227,
@@ -9050,7 +8949,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 228,
@@ -9098,7 +8997,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "fixture_requires_rules_verification"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 229,
@@ -9130,7 +9029,7 @@
       "missing_primitives": [
         "modes"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 230,
@@ -9165,7 +9064,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 231,
@@ -9196,7 +9095,7 @@
       "missing_primitives": [
         "modes"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 232,
@@ -9224,7 +9123,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 233,
@@ -9257,7 +9156,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 234,
@@ -9292,7 +9191,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 235,
@@ -9325,7 +9224,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 236,
@@ -9356,7 +9255,7 @@
       "missing_primitives": [
         "copy"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 237,
@@ -9390,7 +9289,7 @@
         "discard",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 238,
@@ -9423,7 +9322,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 239,
@@ -9449,7 +9348,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 240,
@@ -9477,7 +9376,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 241,
@@ -9510,10 +9409,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "modes",
-        "prevention_or_replacement"
+        "modes"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 242,
@@ -9541,7 +9439,7 @@
       "missing_primitives": [
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 243,
@@ -9571,7 +9469,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 244,
@@ -9601,7 +9499,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 245,
@@ -9654,10 +9552,9 @@
       "missing_primitives": [
         "attachments",
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 246,
@@ -9705,7 +9602,7 @@
       "missing_primitives": [
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 247,
@@ -9734,7 +9631,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 248,
@@ -9764,10 +9661,8 @@
         "sacrifice",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 249,
@@ -9849,7 +9744,7 @@
         "multiple_faces",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 250,
@@ -9878,7 +9773,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 251,
@@ -9940,14 +9835,13 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "keyword_gap",
         "library_selection",
         "mana_choice_or_restriction",
         "multiple_faces",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 252,
@@ -9975,7 +9869,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 253,
@@ -10008,7 +9902,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 254,
@@ -10040,7 +9934,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 255,
@@ -10069,7 +9963,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 256,
@@ -10102,7 +9996,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 257,
@@ -10138,7 +10032,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 258,
@@ -10174,7 +10068,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 259,
@@ -10217,7 +10111,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 260,
@@ -10253,7 +10147,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 261,
@@ -10283,7 +10177,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 262,
@@ -10317,10 +10211,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 263,
@@ -10360,7 +10253,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 264,
@@ -10399,7 +10292,7 @@
         "keyword_gap",
         "modes"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 265,
@@ -10433,7 +10326,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 266,
@@ -10484,7 +10377,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 267,
@@ -10518,7 +10411,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 268,
@@ -10553,7 +10446,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 269,
@@ -10605,7 +10498,7 @@
         "complex_mana_cost",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 270,
@@ -10667,7 +10560,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 271,
@@ -10708,7 +10601,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 272,
@@ -10771,7 +10664,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 273,
@@ -10808,7 +10701,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 274,
@@ -10838,7 +10731,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 275,
@@ -10885,7 +10778,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 276,
@@ -10927,7 +10820,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 277,
@@ -10958,7 +10851,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 278,
@@ -10998,7 +10891,7 @@
         "library_selection",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 279,
@@ -11049,7 +10942,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 280,
@@ -11088,7 +10981,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 281,
@@ -11121,11 +11014,8 @@
         "target",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "other_trigger",
-        "static_characteristics"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 282,
@@ -11170,10 +11060,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 283,
@@ -11210,10 +11099,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 284,
@@ -11257,7 +11145,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 285,
@@ -11306,11 +11194,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "other_trigger",
-        "prevention_or_replacement",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 286,
@@ -11346,10 +11232,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 287,
@@ -11386,11 +11271,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "other_trigger",
-        "prevention_or_replacement"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 288,
@@ -11420,10 +11303,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "other_trigger"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 289,
@@ -11458,10 +11340,8 @@
         "target",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 290,
@@ -11499,10 +11379,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 291,
@@ -11547,7 +11426,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 292,
@@ -11587,10 +11466,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 293,
@@ -11646,7 +11524,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 294,
@@ -11700,7 +11578,7 @@
         "copy",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 295,
@@ -11735,7 +11613,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 296,
@@ -11778,10 +11656,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 297,
@@ -11828,12 +11705,10 @@
       ],
       "missing_primitives": [
         "counters",
-        "other_trigger",
         "special_permanent_type",
-        "static_characteristics",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 298,
@@ -11865,10 +11740,9 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "game_rule_change",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 299,
@@ -11903,7 +11777,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 300,
@@ -11933,7 +11807,7 @@
       "missing_primitives": [
         "complex_mana_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 301,
@@ -11974,7 +11848,7 @@
         "complex_mana_cost",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 302,
@@ -12018,7 +11892,7 @@
         "library_selection",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 303,
@@ -12049,7 +11923,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 304,
@@ -12109,7 +11983,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 305,
@@ -12136,11 +12010,8 @@
         "game_rule_change",
         "other_trigger"
       ],
-      "missing_primitives": [
-        "game_rule_change",
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 306,
@@ -12169,10 +12040,9 @@
         "target"
       ],
       "missing_primitives": [
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 307,
@@ -12206,10 +12076,9 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "counters",
-        "prevention_or_replacement"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 308,
@@ -12234,10 +12103,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 309,
@@ -12284,10 +12151,9 @@
       ],
       "missing_primitives": [
         "copy",
-        "static_characteristics",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 310,
@@ -12313,7 +12179,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 311,
@@ -12366,10 +12232,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 312,
@@ -12407,10 +12272,9 @@
       ],
       "missing_primitives": [
         "extra_turn_or_combat",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 313,
@@ -12446,7 +12310,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 314,
@@ -12502,10 +12366,9 @@
         "counters",
         "library_selection",
         "special_permanent_type",
-        "static_characteristics",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 315,
@@ -12554,7 +12417,7 @@
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 316,
@@ -12595,11 +12458,9 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "game_rule_change",
-        "other_trigger",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 317,
@@ -12635,7 +12496,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 318,
@@ -12672,7 +12533,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 319,
@@ -12710,7 +12571,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 320,
@@ -12739,7 +12600,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 321,
@@ -12770,7 +12631,7 @@
         "discard",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 322,
@@ -12799,7 +12660,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 323,
@@ -12830,10 +12691,9 @@
         "voting_or_random"
       ],
       "missing_primitives": [
-        "other_trigger",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 324,
@@ -12865,7 +12725,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 325,
@@ -12897,10 +12757,9 @@
       ],
       "missing_primitives": [
         "discard",
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 326,
@@ -12934,7 +12793,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 327,
@@ -12968,7 +12827,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 328,
@@ -13018,7 +12877,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 329,
@@ -13052,7 +12911,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 330,
@@ -13086,7 +12945,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 331,
@@ -13120,7 +12979,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 332,
@@ -13153,7 +13012,7 @@
         "library_selection",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 333,
@@ -13182,7 +13041,7 @@
         "sacrifice"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 334,
@@ -13211,7 +13070,7 @@
       "missing_primitives": [
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 335,
@@ -13243,10 +13102,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "other_trigger"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 336,
@@ -13300,10 +13158,9 @@
       "missing_primitives": [
         "discard",
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 337,
@@ -13336,7 +13193,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 338,
@@ -13372,7 +13229,7 @@
       "missing_primitives": [
         "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 339,
@@ -13408,7 +13265,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 340,
@@ -13437,10 +13294,8 @@
         "fixed_mana",
         "other_trigger"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 341,
@@ -13470,7 +13325,7 @@
       "missing_primitives": [
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 342,
@@ -13521,7 +13376,7 @@
         "tap_or_untap_effect",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 343,
@@ -13552,7 +13407,7 @@
       "missing_primitives": [
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 344,
@@ -13589,7 +13444,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 345,
@@ -13616,7 +13471,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 346,
@@ -13649,7 +13504,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 347,
@@ -13679,7 +13534,7 @@
       "missing_primitives": [
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 348,
@@ -13713,7 +13568,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 349,
@@ -13750,7 +13605,7 @@
         "sacrifice"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 350,
@@ -13786,7 +13641,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 351,
@@ -13846,10 +13701,9 @@
       "missing_primitives": [
         "counters",
         "keyword_gap",
-        "prevention_or_replacement",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 352,
@@ -13887,7 +13741,7 @@
         "discard",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 353,
@@ -13926,7 +13780,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 354,
@@ -13957,7 +13811,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 355,
@@ -13988,7 +13842,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 356,
@@ -14019,7 +13873,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 357,
@@ -14050,7 +13904,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 358,
@@ -14081,7 +13935,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 359,
@@ -14112,7 +13966,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 360,
@@ -14164,10 +14018,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 361,
@@ -14209,10 +14062,9 @@
         "attachments",
         "counters",
         "keyword_gap",
-        "modes",
-        "other_trigger"
+        "modes"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 362,
@@ -14242,7 +14094,7 @@
       "missing_primitives": [
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 363,
@@ -14273,10 +14125,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "mana_choice_or_restriction",
-        "other_trigger"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 364,
@@ -14303,10 +14154,8 @@
         "game_rule_change",
         "graveyard_interaction"
       ],
-      "missing_primitives": [
-        "game_rule_change"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 365,
@@ -14345,10 +14194,9 @@
       ],
       "missing_primitives": [
         "attachments",
-        "keyword_gap",
-        "static_characteristics"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 366,
@@ -14399,7 +14247,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 367,
@@ -14440,10 +14288,9 @@
       "missing_primitives": [
         "counters",
         "keyword_gap",
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 368,
@@ -14491,11 +14338,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "other_trigger",
-        "static_characteristics",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 369,
@@ -14535,10 +14380,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 370,
@@ -14568,10 +14412,9 @@
         "sacrifice"
       ],
       "missing_primitives": [
-        "discard",
-        "other_trigger"
+        "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 371,
@@ -14622,7 +14465,7 @@
       "missing_primitives": [
         "modes"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 372,
@@ -14655,10 +14498,9 @@
       ],
       "missing_primitives": [
         "mana_choice_or_restriction",
-        "other_trigger",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 373,
@@ -14707,7 +14549,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 374,
@@ -14739,10 +14581,8 @@
         "target",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 375,
@@ -14774,7 +14614,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 376,
@@ -14827,10 +14667,9 @@
       "missing_primitives": [
         "counters",
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 377,
@@ -14877,11 +14716,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger",
-        "prevention_or_replacement"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 378,
@@ -14914,7 +14751,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 379,
@@ -14947,10 +14784,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 380,
@@ -14991,7 +14827,7 @@
         "copy",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 381,
@@ -15036,11 +14872,10 @@
       ],
       "missing_primitives": [
         "library_selection",
-        "other_trigger",
         "special_permanent_type",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 382,
@@ -15072,7 +14907,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 383,
@@ -15110,10 +14945,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "discard",
-        "other_trigger"
+        "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 384,
@@ -15151,7 +14985,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 385,
@@ -15213,7 +15047,7 @@
         "special_permanent_type",
         "tap_or_untap_effect"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 386,
@@ -15253,11 +15087,9 @@
       ],
       "missing_primitives": [
         "copy",
-        "keyword_gap",
-        "other_trigger",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 387,
@@ -15295,12 +15127,10 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "game_rule_change",
         "keyword_gap",
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 388,
@@ -15348,7 +15178,7 @@
       "missing_primitives": [
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 389,
@@ -15390,10 +15220,9 @@
         "complex_mana_cost",
         "counters",
         "discard",
-        "prevention_or_replacement",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 390,
@@ -15442,7 +15271,7 @@
         "discard",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 391,
@@ -15473,7 +15302,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 392,
@@ -15508,7 +15337,7 @@
         "discard",
         "modes"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 393,
@@ -15546,7 +15375,7 @@
         "keyword_gap",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 394,
@@ -15576,7 +15405,7 @@
       "missing_primitives": [
         "complex_mana_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 395,
@@ -15616,10 +15445,9 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 396,
@@ -15665,7 +15493,7 @@
         "modes",
         "variable_stats"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 397,
@@ -15713,7 +15541,7 @@
       "missing_primitives": [
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 398,
@@ -15766,11 +15594,10 @@
       ],
       "missing_primitives": [
         "counters",
-        "other_trigger",
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 399,
@@ -15808,10 +15635,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 400,
@@ -15848,7 +15674,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 401,
@@ -15881,10 +15707,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "complex_mana_cost",
-        "static_characteristics"
+        "complex_mana_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 402,
@@ -15931,12 +15756,10 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 403,
@@ -15969,10 +15792,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "prevention_or_replacement"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 404,
@@ -16013,7 +15835,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 405,
@@ -16048,11 +15870,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "counters",
-        "other_trigger",
-        "static_characteristics"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 406,
@@ -16101,7 +15921,7 @@
         "library_selection",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 407,
@@ -16131,10 +15951,8 @@
         "type_and_subtype",
         "zone_movement"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 408,
@@ -16174,10 +15992,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "other_trigger"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 409,
@@ -16218,7 +16035,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 410,
@@ -16256,10 +16073,9 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "game_rule_change",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 411,
@@ -16286,7 +16102,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 412,
@@ -16322,10 +16138,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 413,
@@ -16359,7 +16174,7 @@
         "complex_mana_cost",
         "discard"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 414,
@@ -16402,7 +16217,7 @@
         "discard",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 415,
@@ -16443,7 +16258,7 @@
         "copy",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 416,
@@ -16492,10 +16307,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "other_trigger",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 417,
@@ -16539,12 +16353,10 @@
       "missing_primitives": [
         "complex_mana_cost",
         "copy",
-        "other_trigger",
         "special_permanent_type",
-        "static_characteristics",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 418,
@@ -16578,10 +16390,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "mana_choice_or_restriction",
-        "other_trigger"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 419,
@@ -16632,7 +16443,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 420,
@@ -16669,7 +16480,7 @@
         "complex_mana_cost",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 421,
@@ -16718,7 +16529,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 422,
@@ -16753,10 +16564,9 @@
       ],
       "missing_primitives": [
         "copy",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 423,
@@ -16805,7 +16615,7 @@
       "missing_primitives": [
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 424,
@@ -16836,7 +16646,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 425,
@@ -16875,7 +16685,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 426,
@@ -16944,11 +16754,10 @@
         "counters",
         "keyword_gap",
         "multiple_faces",
-        "other_trigger",
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 427,
@@ -16999,11 +16808,9 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "other_trigger",
-        "static_characteristics",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 428,
@@ -17050,10 +16857,9 @@
       "missing_primitives": [
         "counters",
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 429,
@@ -17095,7 +16901,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 430,
@@ -17136,10 +16942,9 @@
       ],
       "missing_primitives": [
         "complex_mana_cost",
-        "game_rule_change",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 431,
@@ -17179,7 +16984,7 @@
         "complex_mana_cost",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 432,
@@ -17236,7 +17041,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 433,
@@ -17274,7 +17079,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 434,
@@ -17348,14 +17153,12 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "game_rule_change",
         "keyword_gap",
         "mana_choice_or_restriction",
         "multiple_faces",
-        "other_trigger",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 435,
@@ -17390,10 +17193,9 @@
         "zone_movement"
       ],
       "missing_primitives": [
-        "library_selection",
-        "static_characteristics"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 436,
@@ -17447,10 +17249,9 @@
       "missing_primitives": [
         "keyword_gap",
         "special_permanent_type",
-        "static_characteristics",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 437,
@@ -17491,7 +17292,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 438,
@@ -17530,7 +17331,7 @@
         "library_selection",
         "special_permanent_type"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 439,
@@ -17571,7 +17372,7 @@
         "complex_mana_cost",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 440,
@@ -17606,10 +17407,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 441,
@@ -17660,10 +17460,9 @@
       "missing_primitives": [
         "alternative_or_additional_cost",
         "keyword_gap",
-        "multiple_faces",
-        "other_trigger"
+        "multiple_faces"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 442,
@@ -17696,7 +17495,7 @@
         "discard",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 443,
@@ -17739,7 +17538,7 @@
         "keyword_gap",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 444,
@@ -17791,10 +17590,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "static_characteristics"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 445,
@@ -17826,12 +17624,8 @@
         "target",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "game_rule_change",
-        "other_trigger",
-        "static_characteristics"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 446,
@@ -17887,7 +17681,7 @@
         "tokens",
         "voting_or_random"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 447,
@@ -17927,10 +17721,9 @@
       ],
       "missing_primitives": [
         "copy",
-        "keyword_gap",
-        "other_trigger"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 448,
@@ -17969,7 +17762,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 449,
@@ -18011,7 +17804,7 @@
         "keyword_gap",
         "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 450,
@@ -18041,11 +17834,9 @@
         "static_characteristics"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement",
-        "static_characteristics"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 451,
@@ -18077,7 +17868,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 452,
@@ -18106,10 +17897,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 453,
@@ -18144,10 +17933,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 454,
@@ -18178,10 +17966,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 455,
@@ -18206,7 +17993,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 456,
@@ -18237,11 +18024,9 @@
         "static_characteristics"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement",
-        "static_characteristics"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 457,
@@ -18271,10 +18056,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 458,
@@ -18306,7 +18090,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 459,
@@ -18336,7 +18120,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 460,
@@ -18371,10 +18155,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 461,
@@ -18399,7 +18182,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 462,
@@ -18428,10 +18211,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 463,
@@ -18456,7 +18237,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 464,
@@ -18486,10 +18267,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 465,
@@ -18518,7 +18298,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 466,
@@ -18547,10 +18327,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 467,
@@ -18582,7 +18360,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 468,
@@ -18617,10 +18395,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 469,
@@ -18655,10 +18432,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 470,
@@ -18689,10 +18465,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 471,
@@ -18721,10 +18496,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 472,
@@ -18749,7 +18522,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 473,
@@ -18778,7 +18551,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 474,
@@ -18810,7 +18583,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 475,
@@ -18842,7 +18615,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 476,
@@ -18875,7 +18648,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 477,
@@ -18910,10 +18683,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 478,
@@ -18943,10 +18715,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 479,
@@ -18971,7 +18742,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 480,
@@ -19000,10 +18771,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 481,
@@ -19032,7 +18801,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 482,
@@ -19063,10 +18832,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 483,
@@ -19095,10 +18863,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 484,
@@ -19123,7 +18889,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 485,
@@ -19158,10 +18924,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 486,
@@ -19194,7 +18959,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 487,
@@ -19227,7 +18992,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 488,
@@ -19258,10 +19023,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 489,
@@ -19290,10 +19054,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 490,
@@ -19328,10 +19090,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 491,
@@ -19356,7 +19117,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 492,
@@ -19381,7 +19142,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 493,
@@ -19412,10 +19173,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 494,
@@ -19448,7 +19208,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 495,
@@ -19477,10 +19237,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 496,
@@ -19515,10 +19273,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 497,
@@ -19553,10 +19310,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 498,
@@ -19587,10 +19343,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 499,
@@ -19615,7 +19370,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 500,
@@ -19644,10 +19399,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 501,
@@ -19680,7 +19433,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 502,
@@ -19709,7 +19462,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 503,
@@ -19740,10 +19493,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 504,
@@ -19772,10 +19524,8 @@
         "prevention_or_replacement",
         "type_and_subtype"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 505,
@@ -19810,10 +19560,9 @@
       ],
       "missing_primitives": [
         "keyword_gap",
-        "library_selection",
-        "prevention_or_replacement"
+        "library_selection"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 506,
@@ -19847,11 +19596,9 @@
         "target"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement",
-        "static_characteristics"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 507,
@@ -19884,7 +19631,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 508,
@@ -19917,7 +19664,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 509,
@@ -19949,10 +19696,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 510,
@@ -19984,10 +19730,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 511,
@@ -20019,10 +19764,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 512,
@@ -20054,10 +19798,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 513,
@@ -20089,10 +19832,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 514,
@@ -20124,10 +19866,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 515,
@@ -20159,10 +19900,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 516,
@@ -20194,10 +19934,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 517,
@@ -20229,10 +19968,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 518,
@@ -20264,10 +20002,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 519,
@@ -20299,10 +20036,9 @@
         "stats"
       ],
       "missing_primitives": [
-        "counters",
-        "prevention_or_replacement"
+        "counters"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 520,
@@ -20331,7 +20067,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 521,
@@ -20365,10 +20101,9 @@
         "prevention_or_replacement"
       ],
       "missing_primitives": [
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 522,
@@ -20399,7 +20134,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 523,
@@ -20430,7 +20165,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 524,
@@ -20474,7 +20209,7 @@
         "discard",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 525,
@@ -20522,7 +20257,7 @@
         "mana_choice_or_restriction",
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 526,
@@ -20549,10 +20284,8 @@
         "other_trigger",
         "sacrifice"
       ],
-      "missing_primitives": [
-        "other_trigger"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 527,
@@ -20597,7 +20330,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 528,
@@ -20629,7 +20362,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 529,
@@ -20665,7 +20398,7 @@
         "counters",
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 530,
@@ -20697,10 +20430,9 @@
       ],
       "missing_primitives": [
         "counters",
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 531,
@@ -20730,7 +20462,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 532,
@@ -20759,7 +20491,7 @@
         "fixed_mana"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 533,
@@ -20789,7 +20521,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 534,
@@ -20820,7 +20552,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 535,
@@ -20849,7 +20581,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 536,
@@ -20880,7 +20612,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 537,
@@ -20908,10 +20640,8 @@
         "life",
         "prevention_or_replacement"
       ],
-      "missing_primitives": [
-        "prevention_or_replacement"
-      ],
-      "implementation": "absent_from_sql_catalog"
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 538,
@@ -20953,7 +20683,7 @@
         "discard",
         "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 539,
@@ -20984,7 +20714,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 540,
@@ -21014,7 +20744,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 541,
@@ -21045,7 +20775,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 542,
@@ -21083,11 +20813,9 @@
       ],
       "missing_primitives": [
         "alternative_or_additional_cost",
-        "game_rule_change",
-        "keyword_gap",
-        "prevention_or_replacement"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 543,
@@ -21126,11 +20854,9 @@
       ],
       "missing_primitives": [
         "copy",
-        "keyword_gap",
-        "prevention_or_replacement",
-        "static_characteristics"
+        "keyword_gap"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 544,
@@ -21163,10 +20889,9 @@
         "type_and_subtype"
       ],
       "missing_primitives": [
-        "mana_choice_or_restriction",
-        "prevention_or_replacement"
+        "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 545,
@@ -21196,7 +20921,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 546,
@@ -21227,7 +20952,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 547,
@@ -21253,7 +20978,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 548,
@@ -21303,7 +21028,7 @@
       "missing_primitives": [
         "tokens"
       ],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 549,
@@ -21334,7 +21059,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 550,
@@ -21364,7 +21089,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     },
     {
       "line": 551,
@@ -21395,7 +21120,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 552,
@@ -21426,7 +21151,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 553,
@@ -21452,7 +21177,7 @@
         "type_and_subtype"
       ],
       "missing_primitives": [],
-      "implementation": "absent_from_sql_catalog"
+      "implementation": "registered_without_gameplay"
     }
   ]
 }

@@ -11,8 +11,8 @@ player.h -> player.cpp contains player object, loosing life, drawing cards
 battle.h -> battle.cpp contains game actions, turn order, and dealing damage.
 
 stack.h and stack.cpp handle priority, spell resolution, and triggered ability choices.
-state_actions.cpp handles state-based actions. stats.h and stats.cpp evaluate
-ordered power and toughness modifiers.
+state_actions.cpp handles state-based actions. `continuous_effects.cpp` evaluates
+current battlefield characteristics, including power and toughness.
 `resolution.cpp` runs instructions in order and resumes when a choice is
 submitted. `library_search.cpp` provides the private search choice.
 
@@ -24,6 +24,9 @@ battlefield preserves the object ID and removes the permanent from combat.
 Entry and death triggers are collected through this module. The terminal
 game state retains cards still on the stack.
 
+`zone_replacements.cpp` evaluates supported replacements before a move commits.
+`zone_triggers.cpp` handles committed arrivals and departures.
+
 cards.db-> cards.h->cards.cpp contain the card library, creates card object, card types, taking cards from the db and making game objects 
 
 mana.h -> mana.cpp : all of the mana/casting logic
@@ -32,8 +35,12 @@ effects.h -> effects.cpp : what each effect action does (damage, draw, gain_life
 
 combat.h -> combat.cpp : attacking, blocking, combat damage
 
-cards.sql : the source of truth for every card and deck (schema + all cards + all decks).
-Edit this, never cards.db. cards.db is generated from it and is not committed to git.
+`cards.sql` defines the schema and the original fixture cards. `cube_cards.sql`
+(generated from Scryfall) and `cube_abilities.sql` (written by hand) add the
+playable cube cards. `decks.sql` defines decks from both. `cube_catalog.sql` is
+generated from `CubeList.txt` and supplies the cube's reference entries.
+`load_cube_catalog` lists these entries and their optional gameplay IDs. CMake
+generates `cards.db` from these files in that order.
 
 tests/tests.cpp : automated tests for the engine
 
@@ -45,12 +52,12 @@ From the card-game folder, configure, build, and run the tests.
     cmake --build build
     ctest --test-dir build --output-on-failure
 
-The build generates `build/cards.db` from `cards.sql` using the bundled SQLite.
+The build generates `build/cards.db` from the SQL files using the bundled SQLite.
 Run the CLI from the build directory so it can open that database.
 
 ## Decks
 
-Decks live in cards.sql in two tables:
+Decks live in decks.sql in two tables:
 
 - `decks` : one row per deck (id, name)
 - `decks_cards` : one row per card in a deck, with how many copies (`count`)
@@ -103,11 +110,53 @@ before paying costs. Death triggers from the payment go above the ability on
 the stack. Define catalog activation costs in `card_activated_abilities` and
 their ordered instructions in `card_effects` with event `activated` and a
 matching `ability_index`. The loader rejects unmatched costs or instructions.
+A cost can also include life (`life`), which a player can pay only if they have
+that much. `condition` and `condition_argument` add "activate only if"
+restrictions: `control_subtype` (subtypes separated by `|`),
+`entered_this_turn_or_control_basic` and `exactly_seven_cards_in_hand`.
+
+Mana abilities don't use the stack. `activate_mana_ability` takes the source's
+object ID, the ability index and an option index, and the player keeps
+priority. Ability 0 is built in: `cards.produces` plus the intrinsic ability of
+each basic land type, with options in WUBRG order. A dual land therefore needs
+no extra rows. Define other mana abilities in `card_mana_abilities`. Each row
+has the cost (mana, tap, life, sacrifice, or exiling the card from hand), a
+`produces` list of alternative outputs separated by `|` (for example
+`'{W}|{U}'` or `'{R}{R}{R}|{G}{G}{G}'`), optional self-damage, and an optional
+condition. `tap_for_mana` is shorthand for ability 0 when it has only one
+output. The `add_mana` effect action adds the row's `mana` to the controller's
+pool, as Dark Ritual does.
+
+Mana abilities have a few more options:
+- `discard_hand` makes discarding your hand part of the cost.
+- `multiplier` repeats the output once per creature or artifact you control.
+- `spend_restriction` puts the mana in `Player::restricted_mana`. That mana can
+  pay only for artifact spells, or only for legendary spells, which then can't be
+  countered. It empties with the main pool. A spell spends allowed restricted
+  mana before ordinary mana of the same color.
+
+Costs can contain hybrid (`{R/W}`), Phyrexian (`{B/P}`) and `{X}` symbols. Pass a
+`cost_choice` to `play_card`, the graveyard and permission casts,
+`activation_payment` or `activate_mana_ability` to pick each hybrid color, which
+Phyrexian symbols cost 2 life, and X. Choices left empty are filled with the
+first payable combination, preferring mana to life. The spell's X is stored on
+its stack entry, and effects with `amount_x = 1` use it as their amount.
+`card_activated_abilities.from_hand` marks an ability activated from hand by
+discarding the card (cycling).
+
+Some effects make a choice while they resolve. An `add_mana` row with several
+options separated by `|` (Manamorphose) pauses for an event choice of kind
+`mana`. The legend rule is a state-based action that pauses for an event choice
+of kind `legend_rule`; the selected permanent stays. Answer either with
+`choose_game_event`. Effect rows can carry a `threshold` or `no_threshold`
+condition, checked as they resolve.
+`card_static_abilities` holds flag abilities such as `doesnt_untap`.
 
 `search_library` searches the ability or spell controller's library for up to
 one card of the specified `search_type`. Optional `search_supertype` and
 `search_subtype` further restrict the choices using `card_supertypes` and
-`card_subtypes`. The engine pauses that stack entry until the searching player
+`card_subtypes`; `search_subtype` may list alternatives separated by `|`
+(`'Mountain|Plains'`). The engine pauses that stack entry until the searching player
 chooses a matching card or skips. A pick moves to hand by default. Set
 `search_destination` to `battlefield` to move a permanent directly there and
 `search_enters_tapped` to `1` to set its entry state. `enters_tapped` triggers
@@ -130,6 +179,74 @@ stack. The cast still requires priority, legal targets, and ordinary timing.
 Milling moves up to the specified number of cards from the library top to
 the graveyard, including when the library runs out.
 
+`grant_temporary_cast` lets an effect's controller cast its chosen graveyard
+or exile card until cleanup. A grant is tied to the selected object ID and
+its zone. It uses the printed mana cost unless `cast_permission_cost` is
+provided. `cast_permission_exile` optionally sends the spell to exile whenever
+it leaves the stack. `cast_with_permission` applies ordinary timing and checks
+targets and payment before moving the card.
+
+`apply_continuous` records a change for a selected battlefield object until
+cleanup. `continuous_operation` selects the type, color, ability, or stat
+change. Type and keyword changes take a `continuous_argument`, color changes
+use a WUBRG string, and stat settings and adjustments use `continuous_power`
+and `continuous_toughness`. The evaluator applies type, color, and ability
+changes before stat settings, adjustments, and swaps. The C++ API also supports
+battlefield-wide selectors and handles dependencies that change which objects
+those selectors match. Starting colors are derived from printed mana costs.
+Simultaneous battlefield deaths use a shared pre-move view of the battlefield
+to determine which death triggers fire.
+
+Define replacement abilities in `card_zone_replacements`. The supported kinds
+cover tapped entry, tapped entry unless you control two or fewer other lands,
+tapped entry unless it is one of your first three turns, paying life to avoid
+that effect's tapped entry, a
+battlefield source making permanents enter tapped, exiling uncast creatures as
+they enter, and exiling cards headed to an opponent's graveyard. The engine
+checks the incoming permanent's prospective characteristics and whether a
+source still has its printed abilities.
+
+`zone_choice_for` provides the affected player's pending choice. Submit the
+request ID and a selection through `choose_zone_replacement`. An order choice
+uses the zero-based option index. A life choice uses 0 to decline and 1 to pay.
+Priority waits for the move and any in-progress resolution to finish.
+For simultaneous moves, the engine resolves choices before moving cards and
+checks available life across the batch.
+
+Use `other_creature_dies`, `other_creature_you_control_enters`, and
+`land_you_control_enters` in `card_effects` for abilities that observe other
+cards. Death abilities look at the battlefield before the move. Entry
+abilities use the battlefield after the entire batch arrives. A creature
+redirected to exile doesn't trigger a death ability.
+
+Damage prevention supports finite shields on a creature or player and
+combat-wide prevention through cleanup. When several effects apply, the
+affected player determines their order. If a finite shield has to cover
+damage from several sources at once, that player assigns its points among
+eligible sources before damage is applied. Unpreventable damage leaves shields
+available for later damage. Direct life loss doesn't use damage shields.
+
+`card_draw_replacements` defines ongoing ways to skip a draw, gain life in
+its place, draw twice, or win on an empty-library draw. It also supports an optional graveyard ability that
+mills a fixed number of cards and returns its source to hand. Timed effects
+can replace the next draw before cleanup. A multi-card draw is handled one
+card at a time. Check `event_choice_for` for damage or draw decisions and
+submit the request ID through `choose_game_event` or the typed
+`game_event_action`.
+
+## Headless actions and replay
+
+`game_actions.h` exposes the next decision and the responsible player, typed
+action submission, a side-effect-free legality probe, and seeded replay.
+Clients supply parameters such as targets, attackers, and replacement options.
+Record accepted actions with the ordered starting decks, seed, and starting
+player to replay the same game with the same engine build.
+
+`Replay Green` and `Replay Red` share a 22-card singleton fixture pool, with
+Forest and Mountain supplied separately. From the build directory, run
+`card-engine-replay 83` to play both decks through the action API and check
+that replay reaches the same result. The pilot is a deterministic test driver.
+
 ## Playing
 
 Run card-game.exe from the build folder.
@@ -140,7 +257,12 @@ Both players share the keyboard.
 - Use `activate <battlefield index> <ability index>` for abilities shown beside a permanent.
 - The displayed graveyard IDs are used for graveyard targets and
   `cast-graveyard <card ID>` on cards with a graveyard casting permission.
+- Use `cast-permitted <card ID>` for temporary grants shown beside a graveyard
+  or exiled card. Select the grant ID when more than one applies.
 - During a library search, enter the option number or `-1` to skip.
+- For a zone replacement, enter the numbered effect or life-payment decision.
+- For damage prevention and draw replacements, select the displayed option.
+  A finite shield may ask how many points to prevent from each damage source.
 - For a battlefield target, enter the player and permanent index. Use a permanent index of -1 to target the player. For a spell target, enter its displayed stack ID.
 - Attacking: how many attackers, then their battlefield indexes (0 = no attack)
 - Blocking: how many blockers, then for each: your blocker's index, the attacker's index
@@ -150,17 +272,18 @@ Both players share the keyboard.
 ## Rules audit
 
 The priority, trigger, resolution, and state-action tests cover parts of rules
-117, 603, 608, and 704. The stat evaluator covers independent base settings,
-additive modifiers, and power/toughness swaps, in that order. Rule 613 also
-requires characteristic-defining abilities, earlier layers such as control,
-type and ability changes, and dependency ordering.
+117, 120, 121, 603, 608, 614–616, and 704. The layer evaluator covers battlefield type, color,
+keyword and printed ability changes, and power/toughness sublayers for the
+supported selectors. Copy, control and text layers, characteristic-defining
+abilities, and additional dependency interactions remain open.
 
 Multiple blockers can defend against one attacker. With trample, a damage
 assignment to the defending player must leave lethal damage assigned to every
 remaining blocker. First and double strike need a second combat damage step
-when applicable. Broader search effects, replacement effects, additional
-costs, and full zone and face handling remain open.
-The starter fixtures are the current coverage boundary for the cube audit.
+when applicable. Broader search effects, additional costs, and full zone and
+face handling remain open. Damage and draw effects outside the supported
+patterns above still require implementation. The fixtures are the current
+gameplay coverage boundary for the cube audit.
 [Wizards Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf)
 
 Launch `card-game.exe "Search Demonstration"` from the build directory to play
@@ -171,4 +294,7 @@ Bellgrove Underpass shows the difference between ordinary and tapped entry.
 Launch `card-game.exe "Graveyard Demonstration"` for Cairnkeeper's Call,
 Ashvault Seal, Emberline Echo, and Ruin Ledger. They exercise returning a
 creature, exiling a graveyard card, recasting at a different cost, and milling.
+
+Launch `card-game.exe "Effects Demonstration"` to try Cinder Archive Note,
+Vault Dispatch, Tinbody Weave, and Quiet Mandate.
 

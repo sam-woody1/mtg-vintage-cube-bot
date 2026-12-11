@@ -6,15 +6,27 @@
 
 namespace {
 const library_search_request* pending_search(const Battle& b) {
-    if (b.step == turn_step::game_over || !b.priority.resolving || !b.priority.resolving->search)
+    if (b.step == turn_step::game_over || b.zone_moves ||
+        !b.priority.resolving || !b.priority.resolving->search)
         return nullptr;
     return &*b.priority.resolving->search;
+}
+
+// `spec.subtype` lists alternatives separated by '|'; any one of them matches.
+bool has_any_subtype(const card& source, const std::string& alternatives) {
+    std::size_t start = 0;
+    while (true) {
+        const auto end = alternatives.find('|', start);
+        if (source.has_subtype(alternatives.substr(start, end - start))) return true;
+        if (end == std::string::npos) return false;
+        start = end + 1;
+    }
 }
 
 bool matches(const card& source, const library_search_spec& spec) {
     return source.has_type(spec.type) &&
         (!spec.supertype || source.has_supertype(*spec.supertype)) &&
-        (spec.subtype.empty() || source.has_subtype(spec.subtype));
+        (spec.subtype.empty() || has_any_subtype(source, spec.subtype));
 }
 
 zone_destination search_move(const library_search_spec& spec, int player) {
@@ -54,10 +66,13 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
         if (!location || location->area != zone::library || location->player != player) return false;
         const auto& object = b.players[player].library[location->index];
         if (!matches(object.source, request->spec)) return false;
-        if (!engine_detail::move_card(b, *object_id, search_move(request->spec, player))) return false;
+        if (!engine_detail::request_card_move(b, *object_id, search_move(request->spec, player))) return false;
     }
-    engine_detail::shuffle_library(b, player);
     b.priority.resolving->search.reset();
-    engine_detail::resume_resolution(b);
+    if (b.zone_moves) b.shuffle_after_zone_move = player;
+    else {
+        engine_detail::shuffle_library(b, player);
+        engine_detail::resume_resolution(b);
+    }
     return true;
 }

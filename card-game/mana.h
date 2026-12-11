@@ -11,10 +11,46 @@ struct mana_pool {
     int total() const {return white + blue + black + red + green + colorless; }
 };
 
-void add_mana(mana_pool& pool, const mana_cost& produced);
+#include <optional>
+#include <vector>
 
+void add_mana(mana_pool& pool, const mana_cost& produced);
+mana_pool to_pool(const mana_cost& mana);   // only the fixed colored and {C} symbols
+
+// These pay only plain costs (no hybrid, Phyrexian or X symbols); see choose_payment.
 bool pay(mana_pool& pool, const mana_cost& cost);
 bool pay(mana_pool& pool, const mana_cost& cost, const mana_pool& allocation);
 
 bool can_pay(const mana_pool& pool, const mana_cost& cost);
+
+// Mana that can be spent only on some spells (rule 106.6), kept apart from the main pool.
+struct restricted_mana {
+    mana_pool mana;
+    mana_restriction restriction = mana_restriction::none;
+};
+
+// A player's choices for a cost with hybrid, Phyrexian or X symbols (rule 601.2f).
+struct cost_choice {
+    int x = 0;
+    std::vector<int> hybrid{};             // per hybrid symbol, in order: 0 = first color, 1 = second
+    std::vector<bool> phyrexian_life{};    // per Phyrexian symbol, WUBRG order: true = pay 2 life
+};
+
+// A cost after its choices: plain mana plus life.
+struct payable_cost {
+    mana_cost mana;
+    int life = 0;
+};
+
+// Applies explicit choices. Fails if they don't match the cost's symbols, or X is
+// negative or set for a cost without {X}.
+std::optional<payable_cost> apply_cost_choice(const mana_cost& cost, const cost_choice& choice);
+
+// Picks how to pay `cost` from `pool` with `life` available. An empty `hybrid` or
+// `phyrexian_life` list means "any": the first payable combination is used, preferring
+// mana to life. Supplied lists are used as given. The result is payable from the pool
+// (exactly by `allocation`, when supplied) and needs no more life than the player has.
+std::optional<payable_cost> choose_payment(const mana_pool& pool, int life, const mana_cost& cost,
+                                           const cost_choice& choice,
+                                           const std::optional<mana_pool>& allocation = std::nullopt);
 

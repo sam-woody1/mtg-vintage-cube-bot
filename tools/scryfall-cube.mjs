@@ -1,0 +1,188 @@
+// Scryfall importer for the cube.
+//
+//   node tools/scryfall-cube.mjs fetch            Download printed data for every cube entry.
+//   node tools/scryfall-cube.mjs generate         Write card-game/cube_cards.sql for implemented cards.
+//   node tools/scryfall-cube.mjs generate --check Fail if card-game/cube_cards.sql is stale.
+//
+// `fetch` reads the Oracle IDs in card-game/cube_catalog.sql and stores a trimmed copy of each
+// Scryfall card object in data/scryfall-cube.json, so generation is reproducible offline.
+// `generate` emits printed characteristics only (name, cost, types, P/T, Oracle text, supported
+// keywords) for the cards listed in card-game/cube_implemented.txt. Rules behaviour is written
+// by hand in card-game/cube_abilities.sql.
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+
+const root = new URL("../", import.meta.url);
+const paths = {
+  registry: new URL("card-game/cube_catalog.sql", root),
+  snapshot: new URL("data/scryfall-cube.json", root),
+  manifest: new URL("card-game/cube_implemented.txt", root),
+  output: new URL("card-game/cube_cards.sql", root),
+};
+const collectionUrl = "https://api.scryfall.com/cards/collection";
+const idOffset = 1000;  // cube card ID = idOffset + source line in CubeList.txt
+
+const supportedTypes = ["Creature", "Instant", "Sorcery", "Land", "Artifact", "Enchantment"];
+const supportedSupertypes = ["Basic", "Legendary", "Snow", "World", "Ongoing"];
+const supportedKeywords = new Map(
+  ["flying", "haste", "trample", "vigilance", "deathtouch"].map(name => [name, name]),
+);
+// Colored, colorless and generic symbols, two-color hybrid ({R/W}), Phyrexian ({B/P}) and {X}.
+const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
+// Keywords and ability words whose rules are written by hand in cube_abilities.sql.
+// They need no card_keywords row.
+const handWrittenKeywords = new Set(["cycling", "metalcraft", "threshold"]);
+
+const [command, flag, ...extra] = process.argv.slice(2);
+if (!["fetch", "generate"].includes(command) || extra.length ||
+    (flag && !(command === "generate" && flag === "--check"))) {
+  console.error("Usage: node tools/scryfall-cube.mjs fetch | generate [--check]");
+  process.exit(2);
+}
+
+async function readRegistry() {
+  const sql = await readFile(paths.registry, "utf8");
+  const rows = [...sql.matchAll(/^\s*\((\d+), '((?:[^']|'')*)', '([0-9a-f-]{36})', '((?:[^']|'')*)'/gmu)]
+    .map(([, line, list, oracle, canonical]) => ({
+      source_line: Number(line),
+      list_name: list.replaceAll("''", "'"),
+      oracle_id: oracle,
+      canonical_name: canonical.replaceAll("''", "'"),
+    }));
+  if (!rows.length) throw new Error("No entries found in cube_catalog.sql");
+  return rows;
+}
+
+const pick = (object, keys) => Object.fromEntries(
+  keys.filter(key => object[key] !== undefined).map(key => [key, object[key]]),
+);
+const cardKeys = ["oracle_id", "name", "layout", "mana_cost", "cmc", "type_line", "oracle_text", "power",
+  "toughness", "loyalty", "defense", "colors", "color_identity", "keywords", "produced_mana", "games",
+  "scryfall_uri"];
+const faceKeys = ["name", "mana_cost", "type_line", "oracle_text", "power", "toughness", "loyalty",
+  "defense", "colors"];
+
+async function fetchSnapshot() {
+  const registry = await readRegistry();
+  const found = new Map();
+  for (let start = 0; start < registry.length; start += 75) {
+    const batch = registry.slice(start, start + 75);
+    const response = await fetch(collectionUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "mtg-vintage-cube-bot/1.0",
+      },
+      body: JSON.stringify({ identifiers: batch.map(({ oracle_id }) => ({ oracle_id })) }),
+    });
+    if (!response.ok) throw new Error(`Scryfall returned ${response.status} for batch at ${start}`);
+    const body = await response.json();
+    if (body.not_found?.length) throw new Error("Scryfall could not find " + JSON.stringify(body.not_found));
+    for (const card of body.data) found.set(card.oracle_id, card);
+    await new Promise(resolve => setTimeout(resolve, 120));  // Scryfall asks for 50-100 ms between calls
+  }
+  const cards = registry.map(entry => {
+    const card = found.get(entry.oracle_id);
+    if (!card) throw new Error(`No Scryfall card for ${entry.list_name} (${entry.oracle_id})`);
+    const trimmed = pick(card, cardKeys);
+    trimmed.scryfall_uri = trimmed.scryfall_uri?.split("?")[0];
+    if (card.card_faces) trimmed.card_faces = card.card_faces.map(face => pick(face, faceKeys));
+    return { source_line: entry.source_line, list_name: entry.list_name, ...trimmed };
+  });
+  await mkdir(new URL("data/", root), { recursive: true });
+  const snapshot = { source: collectionUrl, fetched_at: new Date().toISOString(), cards };
+  await writeFile(paths.snapshot, JSON.stringify(snapshot, null, 1) + "\n");
+  console.log(`Stored ${cards.length} cards in data/scryfall-cube.json`);
+}
+
+const literal = text => "'" + text.replaceAll("'", "''") + "'";
+const optionalNumber = value => value === undefined ? "NULL" : String(value);
+
+function printedRows(entry) {
+  const problems = [];
+  if (entry.layout !== "normal") problems.push(`layout ${entry.layout}`);
+  const manaCost = entry.mana_cost ?? "";
+  if (!supportedMana.test(manaCost) || /\{([WUBRG])\/\1\}/u.test(manaCost))
+    problems.push(`mana cost ${manaCost}`);
+  const [left, right = ""] = entry.type_line.split(" — ");
+  const types = [];
+  const supertypes = [];
+  for (const word of left.split(" ")) {
+    if (supportedTypes.includes(word)) types.push(word);
+    else if (supportedSupertypes.includes(word)) supertypes.push(word);
+    else problems.push(`type ${word}`);
+  }
+  const subtypes = right ? right.split(" ") : [];
+  const stat = value => {
+    if (value === undefined) return undefined;
+    if (!/^\d+$/u.test(value)) problems.push(`characteristic-defining stat ${value}`);
+    return Number(value);
+  };
+  const power = stat(entry.power);
+  const toughness = stat(entry.toughness);
+  if (types.includes("Creature") !== (power !== undefined && toughness !== undefined))
+    problems.push("creature stats do not match its types");
+  const keywords = [];
+  for (const name of entry.keywords ?? []) {
+    const supported = supportedKeywords.get(name.toLowerCase());
+    if (supported) keywords.push(supported);
+    else if (!handWrittenKeywords.has(name.toLowerCase())) problems.push(`keyword ${name}`);
+  }
+  if (problems.length) throw new Error(`${entry.name} is not supported: ${problems.join(", ")}`);
+
+  const id = idOffset + entry.source_line;
+  const lines = [
+    `-- ${entry.name} (CubeList.txt line ${entry.source_line}) ${entry.scryfall_uri}`,
+    "INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)",
+    `    VALUES (${id}, ${literal(entry.name)}, ${literal(manaCost)}, ${literal(entry.oracle_text ?? "")}, ` +
+      `${optionalNumber(power)}, ${optionalNumber(toughness)}, NULL);`,
+  ];
+  const insert = (table, values) => {
+    if (values.length) lines.push(`INSERT INTO ${table} VALUES ` +
+      values.map(value => `(${id}, ${literal(value)})`).join(", ") + ";");
+  };
+  insert("card_types", types);
+  insert("card_supertypes", supertypes);
+  insert("card_subtypes", subtypes);
+  insert("card_keywords", keywords);
+  return lines.join("\n");
+}
+
+async function generate(check) {
+  const snapshot = JSON.parse(await readFile(paths.snapshot, "utf8"));
+  const byName = new Map();
+  for (const entry of snapshot.cards) {
+    byName.set(entry.name, entry);
+    byName.set(entry.list_name, entry);
+  }
+  const manifest = (await readFile(paths.manifest, "utf8")).split(/\r?\n/u)
+    .map(line => line.trim()).filter(line => line && !line.startsWith("#"));
+  if (new Set(manifest).size !== manifest.length) throw new Error("cube_implemented.txt lists a card twice");
+  const chosen = manifest.map(name => {
+    const entry = byName.get(name);
+    if (!entry) throw new Error(`cube_implemented.txt names ${name}, which is not in the cube snapshot`);
+    return entry;
+  }).sort((a, b) => a.source_line - b.source_line);
+
+  const sql = `-- Generated by tools/scryfall-cube.mjs from data/scryfall-cube.json. Do not edit by hand.
+-- Printed characteristics of the cube cards listed in cube_implemented.txt.
+-- Their rules behaviour is in cube_abilities.sql. Card ID = ${idOffset} + CubeList.txt line.
+-- Snapshot: ${snapshot.source} (${snapshot.fetched_at})
+BEGIN TRANSACTION;
+
+${chosen.map(printedRows).join("\n\n")}
+
+COMMIT;
+`;
+  if (check) {
+    const current = (await readFile(paths.output, "utf8")).replaceAll("\r\n", "\n");
+    if (current !== sql) throw new Error("cube_cards.sql is stale. Run: node tools/scryfall-cube.mjs generate");
+    console.log(`cube_cards.sql is current (${chosen.length} cards)`);
+    return;
+  }
+  await writeFile(paths.output, sql);
+  console.log(`Wrote ${chosen.length} cards to card-game/cube_cards.sql`);
+}
+
+if (command === "fetch") await fetchSnapshot();
+else await generate(flag === "--check");

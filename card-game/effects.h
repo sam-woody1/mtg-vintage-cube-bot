@@ -13,5 +13,6 @@ bool has_legal_targets(const Battle& b, const std::vector<target_kind>& kinds, i
 namespace engine_detail {
 bool is_chosen_target(target_kind kind);
 target locate_target(const Battle& b, const stack_target& stored);
-void apply_effect(Battle& b, int controller, const effect& e, const target& t);
+void apply_effect(Battle& b, int controller, const effect& e, const target& t,
+                  int source_id = 0, const std::string& source_name = {});
 }

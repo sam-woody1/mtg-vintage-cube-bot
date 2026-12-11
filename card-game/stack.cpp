@@ -7,11 +7,12 @@
 #include <utility>
 
 int priority_player(const Battle& b) {
-    return b.step == turn_step::game_over || b.priority.resolving ? -1 : b.priority.holder;
+    return b.step == turn_step::game_over || b.priority.resolving || engine_detail::pending_game_event(b) ?
+        -1 : b.priority.holder;
 }
 
 int trigger_choice_player(const Battle& b) {
-    if (b.step == turn_step::game_over || b.priority.resolving ||
+    if (b.step == turn_step::game_over || b.priority.resolving || engine_detail::pending_game_event(b) ||
         b.priority.recipient < 0 || b.priority.pending.empty())
         return -1;
     return b.priority.pending.front().controller;
@@ -78,7 +79,7 @@ void engine_detail::counter_spell(Battle& b, int id) {
     const auto spell = std::find_if(stack.begin(), stack.end(), [id](const stack_entry& entry) {
         return entry.id == id && entry.kind == stack_entry_kind::spell;
     });
-    if (spell == stack.end()) return;
+    if (spell == stack.end() || spell->uncounterable) return;
     move_card(b, id, {zone::graveyard});
 }
 
@@ -93,13 +94,15 @@ void engine_detail::collect_trigger(Battle& b, int controller, const card& sourc
 }
 
 void engine_detail::grant_priority(Battle& b, int player) {
+    if (b.step == turn_step::game_over) return;
     auto& priority = b.priority;
     priority.holder = -1;
     priority.one_pass = false;
-    check_state_based_actions(b);
-    if (b.step == turn_step::game_over) return;
-
     priority.recipient = player;
+    if (pending_game_event(b)) return;
+    check_state_based_actions(b);
+    if (b.step == turn_step::game_over || pending_game_event(b)) return;
+
     auto& pending = priority.pending;
     pending.erase(std::remove_if(pending.begin(), pending.end(), [&](const stack_entry& entry) {
         return !has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index),

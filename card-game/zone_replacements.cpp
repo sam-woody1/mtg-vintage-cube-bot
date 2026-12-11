@@ -1,0 +1,221 @@
+#include "zone_replacements.h"
+#include "battle.h"
+#include "continuous_effects.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace {
+using engine_detail::planned_zone_move;
+using engine_detail::replacement_source;
+using engine_detail::zone_move_batch;
+
+int entry_controller(const planned_zone_move& plan) {
+    const int controller = plan.move.destination.controller;
+    return controller < 0 ? plan.owner : controller;
+}
+
+int life_available(const Battle& b, int player) {
+    return b.players[player].life - b.zone_moves->life_reserved[player];
+}
+
+// Whether an "enters tapped unless ..." condition fails, so the permanent enters tapped.
+bool condition_requires_tapped(const Battle& b, zone_replacement_kind kind, int controller) {
+    const auto& player = b.players[controller];
+    switch (kind) {
+        case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
+            return std::count_if(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+                return current_has_type(b, object, card_type::land);
+            }) > 2;
+        case zone_replacement_kind::enter_tapped_unless_first_three_turns:
+            return b.active_player != controller || player.turns_started > 3;
+        default:
+            return true;
+    }
+}
+
+bool already_applied(const planned_zone_move& plan, const replacement_source& source) {
+    return std::any_of(plan.applied.begin(), plan.applied.end(), [&](const auto& item) {
+        return item.object_id == source.object_id && item.rule_index == source.rule_index;
+    });
+}
+
+std::vector<replacement_source> applicable(const Battle& b, const planned_zone_move& plan,
+                                           zone_location from) {
+    std::vector<replacement_source> result;
+    const auto add = [&](replacement_source source) {
+        if (!already_applied(plan, source)) result.push_back(source);
+    };
+    const zone to = plan.move.destination.area;
+    if (from.area == zone::stack && to != zone::exile &&
+        b.priority.stack[from.index].exile_on_leave_stack) {
+        add({plan.move.object_id, 0, {zone_replacement_kind::exile_spell_on_exit}});
+    }
+    if (to != zone::battlefield && to != zone::graveyard) return result;
+
+    std::optional<permanent_characteristics> incoming;
+    const auto entering = [&]() -> const permanent_characteristics& {
+        if (!incoming) {
+            const auto controller = entry_controller(plan);
+            // Use a prospective object ID. Effects on an earlier incarnation
+            // do not follow the card onto the battlefield.
+            permanent object{{engine_detail::definition_at(b, from), 0,
+                              engine_detail::identity_at(b, from)}, controller};
+            incoming = entering_characteristics(b, object);
+        }
+        return *incoming;
+    };
+    const auto& card = engine_detail::definition_at(b, from);
+    if (to == zone::battlefield && !card.zone_replacements.empty() && entering().printed_abilities) {
+        for (std::size_t i = 0; i < card.zone_replacements.size(); ++i) {
+            const auto rule = card.zone_replacements[i];
+            if (rule.kind == zone_replacement_kind::enter_tapped ||
+                rule.kind == zone_replacement_kind::pay_life_or_enter_tapped) {
+                add({plan.move.object_id, i + 1, rule});
+            } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns) &&
+                       condition_requires_tapped(b, rule.kind, entry_controller(plan))) {
+                add({plan.move.object_id, i + 1, rule});
+            }
+        }
+    }
+
+    for (const auto& player : b.players) {
+        for (const auto& source : player.battlefield) {
+            for (std::size_t i = 0; i < source.source.zone_replacements.size(); ++i) {
+                const auto rule = source.source.zone_replacements[i];
+                const bool matches =
+                    (rule.kind == zone_replacement_kind::permanents_enter_tapped &&
+                     to == zone::battlefield) ||
+                    (rule.kind == zone_replacement_kind::exile_uncast_creature &&
+                     to == zone::battlefield && from.area != zone::stack &&
+                     entering().has_type(card_type::creature)) ||
+                    (rule.kind == zone_replacement_kind::exile_opponents_graveyard_cards &&
+                     to == zone::graveyard && plan.owner != source.controller);
+                if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
+            }
+        }
+    }
+    return result;
+}
+
+void apply(Battle& b, planned_zone_move& plan, const replacement_source& source) {
+    plan.applied.push_back(source);
+    switch (source.rule.kind) {
+        case zone_replacement_kind::enter_tapped:
+        case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
+        case zone_replacement_kind::enter_tapped_unless_first_three_turns:
+        case zone_replacement_kind::permanents_enter_tapped:
+            plan.move.destination.enters_tapped = true;
+            break;
+        case zone_replacement_kind::pay_life_or_enter_tapped:
+            if (life_available(b, entry_controller(plan)) >= source.rule.life) plan.payment = source;
+            else plan.move.destination.enters_tapped = true;
+            break;
+        case zone_replacement_kind::exile_uncast_creature:
+        case zone_replacement_kind::exile_opponents_graveyard_cards:
+        case zone_replacement_kind::exile_spell_on_exit:
+            plan.move.destination = {zone::exile};
+            break;
+    }
+}
+
+struct unanswered_choice {
+    std::size_t move;
+    int player;
+    zone_choice_kind kind;
+    std::vector<replacement_source> options;
+};
+
+std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
+    auto& plan = b.zone_moves->moves[index];
+    if (plan.complete) return std::nullopt;
+    const auto from = engine_detail::locate_card(b, plan.move.object_id);
+    if (!from) {
+        plan.complete = true;
+        return std::nullopt;
+    }
+    while (true) {
+        if (plan.payment) {
+            const int player = entry_controller(plan);
+            // Another move in this batch may have reserved some of this life.
+            if (life_available(b, player) >= plan.payment->rule.life)
+                return unanswered_choice{index, player, zone_choice_kind::pay_life, {*plan.payment}};
+            plan.payment.reset();
+            plan.move.destination.enters_tapped = true;
+        }
+        auto options = applicable(b, plan, *from);
+        if (options.empty()) {
+            plan.complete = true;
+            return std::nullopt;
+        }
+        if (options.size() > 1)
+            return unanswered_choice{index, plan.affected_player, zone_choice_kind::order, std::move(options)};
+        apply(b, plan, options.front());
+    }
+}
+
+zone_replacement_option describe(const Battle& b, const replacement_source& source) {
+    auto from = engine_detail::locate_card(b, source.object_id);
+    return {source.rule.kind, source.object_id,
+            from ? engine_detail::definition_at(b, *from).card_name : std::string{}};
+}
+}
+
+bool engine_detail::plan_zone_moves(Battle& b) {
+    auto& batch = *b.zone_moves;
+    std::optional<unanswered_choice> next;
+    // When several objects need simultaneous replacement choices, the active
+    // player makes their choices first. All moves still commit together.
+    for (std::size_t i = 0; i < batch.moves.size(); ++i) {
+        auto candidate = prepare(b, i);
+        if (!candidate) continue;
+        if (!next || (candidate->player == b.active_player && next->player != b.active_player))
+            next = std::move(candidate);
+        if (next->player == b.active_player) break;
+    }
+    if (!next) return true;
+
+    batch.chosen_move = next->move;
+    batch.choices = std::move(next->options);
+    const auto moving = locate_card(b, batch.moves[batch.chosen_move].move.object_id);
+    zone_replacement_choice view{b.next_zone_choice_id++, next->player, next->kind,
+                                 definition_at(b, *moving).card_name, {}};
+    for (const auto& option : batch.choices) view.options.push_back(describe(b, option));
+    if (next->kind == zone_choice_kind::pay_life) view.life_cost = batch.choices.front().rule.life;
+    batch.choice = std::move(view);
+    return false;
+}
+
+int zone_choice_player(const Battle& b) {
+    return b.step != turn_step::game_over && b.zone_moves && b.zone_moves->choice ?
+        b.zone_moves->choice->player : -1;
+}
+
+std::optional<zone_replacement_choice> zone_choice_for(const Battle& b, int viewer) {
+    if (viewer < 0 || zone_choice_player(b) != viewer) return std::nullopt;
+    return b.zone_moves->choice;
+}
+
+bool choose_zone_replacement(Battle& b, int player, int request_id, int selection) {
+    if (player < 0 || zone_choice_player(b) != player || selection < 0) return false;
+    auto& batch = *b.zone_moves;
+    auto& plan = batch.moves[batch.chosen_move];
+    if (batch.choice->id != request_id) return false;
+    if (batch.choice->kind == zone_choice_kind::pay_life) {
+        const int amount = batch.choice->life_cost;
+        if (selection > 1 || (selection == 1 && life_available(b, player) < amount)) return false;
+        if (selection == 1) batch.life_reserved[player] += amount;
+        else plan.move.destination.enters_tapped = true;
+        plan.payment.reset();
+    } else {
+        if (static_cast<std::size_t>(selection) >= batch.choices.size()) return false;
+        apply(b, plan, batch.choices[selection]);
+    }
+    batch.choice.reset();
+    if (engine_detail::plan_zone_moves(b)) {
+        engine_detail::commit_zone_moves(b);
+        engine_detail::continue_after_game_event(b);
+    }
+    return true;
+}

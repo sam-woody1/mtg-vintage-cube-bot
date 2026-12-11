@@ -1,0 +1,183 @@
+#include "mana_abilities.h"
+#include "continuous_effects.h"
+#include "damage.h"
+#include "zones.h"
+
+#include <algorithm>
+#include <array>
+#include <utility>
+
+namespace {
+struct basic_land_type {
+    const char* subtype;
+    mana_cost mana;
+};
+
+mana_cost one_of(int mana_cost::* color) {
+    mana_cost result;
+    result.*color = 1;
+    return result;
+}
+
+const std::array<basic_land_type, 5>& basic_land_types() {
+    static const std::array<basic_land_type, 5> types{{
+        {"Plains", one_of(&mana_cost::w_cost)}, {"Island", one_of(&mana_cost::u_cost)},
+        {"Swamp", one_of(&mana_cost::b_cost)}, {"Mountain", one_of(&mana_cost::r_cost)},
+        {"Forest", one_of(&mana_cost::g_cost)},
+    }};
+    return types;
+}
+
+mana_cost to_cost(const mana_pool& pool) {
+    mana_cost cost;
+    cost.w_cost = pool.white;
+    cost.u_cost = pool.blue;
+    cost.b_cost = pool.black;
+    cost.r_cost = pool.red;
+    cost.g_cost = pool.green;
+    cost.colorless_cost = pool.colorless;
+    return cost;
+}
+
+void add_option(std::vector<mana_cost>& options, const mana_cost& mana) {
+    if (std::find(options.begin(), options.end(), mana) == options.end()) options.push_back(mana);
+}
+
+bool controls(const Battle& b, int player, bool (*matches)(const permanent&, const activation_condition&),
+              const activation_condition& condition) {
+    const auto& field = b.players[player].battlefield;
+    return std::any_of(field.begin(), field.end(), [&](const permanent& object) {
+        return matches(object, condition);
+    });
+}
+
+bool has_listed_subtype(const permanent& object, const activation_condition& condition) {
+    return std::any_of(condition.subtypes.begin(), condition.subtypes.end(), [&](const std::string& subtype) {
+        return object.source.has_subtype(subtype);
+    });
+}
+
+bool is_basic_land(const permanent& object, const activation_condition&) {
+    return object.source.has_type(card_type::land) && object.source.has_supertype(card_supertype::basic);
+}
+}
+
+int engine_detail::count_controlled(const Battle& b, int player, card_type type) {
+    const auto& field = b.players[player].battlefield;
+    return static_cast<int>(std::count_if(field.begin(), field.end(), [&](const permanent& object) {
+        return current_has_type(b, object, type);
+    }));
+}
+
+bool engine_detail::activation_condition_met(const Battle& b, int player, const permanent* source,
+                                             const activation_condition& condition) {
+    switch (condition.kind) {
+        case activation_condition_kind::none:
+            return true;
+        case activation_condition_kind::control_subtype:
+            return controls(b, player, has_listed_subtype, condition);
+        case activation_condition_kind::entered_this_turn_or_control_basic:
+            return (source && source->entered_turn == b.turn_number) || controls(b, player, is_basic_land, condition);
+        case activation_condition_kind::exactly_seven_cards_in_hand:
+            return b.players[player].hand.size() == 7;
+        case activation_condition_kind::control_artifacts_at_least:
+            return count_controlled(b, player, card_type::artifact) >= condition.count;
+    }
+    return false;
+}
+
+std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& object) {
+    std::vector<mana_ability> result;
+    if (!has_printed_abilities(b, object)) return result;
+    mana_ability intrinsic;
+    intrinsic.index = 0;
+    if (object.source.produces.mana_value() > 0) add_option(intrinsic.options, object.source.produces);
+    // Options from basic land types come in WUBRG order.
+    if (current_has_type(b, object, card_type::land))
+        for (const auto& basic : basic_land_types())
+            if (object.source.has_subtype(basic.subtype)) add_option(intrinsic.options, basic.mana);
+    if (!intrinsic.options.empty()) result.push_back(std::move(intrinsic));
+    for (const auto& ability : object.source.mana_abilities)
+        if (!ability.exile_from_hand) result.push_back(ability);
+    return result;
+}
+
+std::vector<mana_ability> hand_mana_abilities(const card& definition) {
+    std::vector<mana_ability> result;
+    for (const auto& ability : definition.mana_abilities)
+        if (ability.exile_from_hand) result.push_back(ability);
+    return result;
+}
+
+bool activate_mana_ability(Battle& b, int player, int object_id, int ability_index, int option,
+                           const std::optional<mana_pool>& allocation, const cost_choice& choice) {
+    if (player < 0 || player > 1 || priority_player(b) != player || option < 0) return false;
+    const auto location = engine_detail::locate_card(b, object_id);
+    if (!location) return false;
+
+    permanent* source = nullptr;
+    std::vector<mana_ability> abilities;
+    std::string source_name;
+    if (location->area == zone::battlefield) {
+        source = find_permanent(b, object_id);
+        if (!source || source->controller != player) return false;
+        abilities = mana_abilities_of(b, *source);
+        source_name = source->source.card_name;
+    } else if (location->area == zone::hand && location->player == player) {
+        const auto& definition = b.players[player].hand[location->index].source;
+        abilities = hand_mana_abilities(definition);
+        source_name = definition.card_name;
+    } else {
+        return false;
+    }
+
+    const auto ability = std::find_if(abilities.begin(), abilities.end(), [&](const mana_ability& item) {
+        return item.index == ability_index;
+    });
+    if (ability == abilities.end() || static_cast<std::size_t>(option) >= ability->options.size()) return false;
+    if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
+    if (ability->tap_source && (!source || !can_tap_as_cost(b, *source))) return false;
+    auto& state = b.players[player];
+    if (ability->life > state.life) return false;   // rule 119.4: a player can pay only life they have
+    const auto cost = choose_payment(state.mana, state.life - ability->life, ability->cost, choice, allocation);
+    if (!cost) return false;
+    mana_pool remaining = state.mana;
+    if (!(allocation ? pay(remaining, cost->mana, *allocation) : pay(remaining, cost->mana))) return false;
+
+    // Pay every cost, then produce the mana and apply the rest of the ability.
+    state.mana = remaining;
+    if (ability->tap_source) source->tapped = true;
+    const int life = ability->life + cost->life;
+    if (life > 0) lose_life(state, life);
+    bool moved = false;
+    std::vector<zone_move> to_graveyard;
+    if (ability->discard_hand)
+        for (const auto& card_in_hand : state.hand) to_graveyard.push_back({card_in_hand.id, {zone::graveyard}});
+    if (ability->sacrifice_source) to_graveyard.push_back({object_id, {zone::graveyard}});
+    if (to_graveyard.size() == 1) {
+        moved = engine_detail::request_card_move(b, to_graveyard.front().object_id, {zone::graveyard});
+    } else if (!to_graveyard.empty()) {
+        engine_detail::move_cards_simultaneously(b, to_graveyard);
+        moved = true;
+    }
+    if (ability->exile_from_hand) moved = engine_detail::request_card_move(b, object_id, {zone::exile});
+
+    int times = 1;
+    if (ability->multiplier == mana_multiplier::creatures_you_control)
+        times = engine_detail::count_controlled(b, player, card_type::creature);
+    else if (ability->multiplier == mana_multiplier::artifacts_you_control)
+        times = engine_detail::count_controlled(b, player, card_type::artifact);
+    mana_pool produced;
+    for (int i = 0; i < times; ++i) add_mana(produced, ability->options[static_cast<std::size_t>(option)]);
+    if (ability->restriction == mana_restriction::none) {
+        add_mana(state.mana, to_cost(produced));
+    } else if (produced.total() > 0) {
+        state.restricted_mana.push_back({produced, ability->restriction});
+    }
+    if (ability->self_damage > 0)
+        engine_detail::deal_damage(b, {{{player, 0}, ability->self_damage, object_id, source_name}});
+
+    if (moved || ability->life > 0 || ability->self_damage > 0) engine_detail::grant_priority(b, player);
+    else b.priority.one_pass = false;
+    return true;
+}

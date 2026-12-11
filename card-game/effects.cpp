@@ -1,6 +1,10 @@
 #include "effects.h"
+#include "casting_permissions.h"
+#include "continuous_effects.h"
 #include "graveyard_effects.h"
 #include "zones.h"
+#include <algorithm>
+#include <utility>
 #include <vector>
 
 static std::vector<int> permanent_ids(const Battle& b, const std::vector<target>& targets) {
@@ -10,6 +14,12 @@ static std::vector<int> permanent_ids(const Battle& b, const std::vector<target>
         if (selection.permanent_index >= 0)
             ids.push_back(b.players[selection.player_index].battlefield[selection.permanent_index].id);
     return ids;
+}
+
+static void apply_timed_change(Battle& b, const std::vector<target>& targets,
+                               const continuous_change& change) {
+    for (int id : permanent_ids(b, targets))
+        add_continuous_effect(b, {id, {}, change});
 }
 
 // Everything an effect with this target kind affects.
@@ -32,7 +42,7 @@ static std::vector<target> affected(const Battle& b, int controller,
             for (int p = 0; p < 2; ++p) {
                 const auto& field = b.players[p].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i) {
-                    if (field[i].source.has_type(card_type::creature)) {
+                    if (current_has_type(b, field[i], card_type::creature)) {
                         result.push_back(target{p, static_cast<int>(i)});
                     }
                 }
@@ -44,36 +54,80 @@ static std::vector<target> affected(const Battle& b, int controller,
     return result;
 }
 
-void engine_detail::apply_effect(Battle& b, int controller, const effect& e, const target& t) {
+void engine_detail::apply_effect(Battle& b, int controller, const effect& e, const target& t,
+                                 int source_id, const std::string& source_name) {
     const std::vector<target> targets = affected(b, controller, e.target, t);
 
     switch (e.action) {
-        case effect_action::damage:
-            for (const target& each : targets) mark_damage(b, each, e.amount);
+        case effect_action::damage_unpreventable:
+        case effect_action::damage: {
+            std::vector<damage_hit> hits;
+            for (const auto& each : targets)
+                if (const auto recipient = capture_damage_recipient(b, each))
+                    hits.push_back({*recipient, e.amount, source_id, source_name, false, false,
+                                    e.action != effect_action::damage_unpreventable});
+            deal_damage(b, std::move(hits));
             break;
+        }
+        case effect_action::prevent_damage:
+            for (const auto& each : targets)
+                if (const auto recipient = capture_damage_recipient(b, each))
+                    add_damage_shield(b, *recipient, e.amount, source_name);
+            break;
+        case effect_action::prevent_combat_damage:
+            prevent_combat_damage_this_turn(b, source_name);
+            break;
+        case effect_action::skip_next_draw:
+        case effect_action::replace_next_draw_with_life: {
+            const auto kind = e.action == effect_action::skip_next_draw ? draw_rule_kind::skip : draw_rule_kind::gain_life;
+            for (const auto& each : targets) replace_next_draw(b, each.player_index, {kind, e.amount}, source_name);
+            break;
+        }
         case effect_action::gain_life:
             for(const target& each : targets)
                 if(each.player_index >= 0 && each.permanent_index == -1)
                     gain_life(b.players[each.player_index], e.amount);
             break;
+        case effect_action::add_mana:
+            // Several alternatives need a choice; resolution asks for it before getting here.
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1 && e.mana.size() == 1)
+                    add_mana(b.players[each.player_index].mana, e.mana.front());
+            break;
+        case effect_action::discard_random:
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                std::vector<int> hand;
+                for (const auto& card_in_hand : b.players[each.player_index].hand) hand.push_back(card_in_hand.id);
+                std::shuffle(hand.begin(), hand.end(), b.rng);
+                hand.resize(std::min(hand.size(), static_cast<std::size_t>(std::max(e.amount, 0))));
+                std::vector<zone_move> moves;
+                for (int id : hand) moves.push_back({id, {zone::graveyard}});
+                if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+            }
+            break;
+        case effect_action::untap_source:   // handled during resolution, which knows the source
+            break;
+        case effect_action::lose_life:
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1)
+                    lose_life(b.players[each.player_index], e.amount);
+            break;
         case effect_action::draw:
             for(const target& each : targets){
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
-                for(int i = 0; i < e.amount; i++)
-                    if (!engine_detail::draw_card(b, each.player_index)) break;
+                draw_cards(b, each.player_index, e.amount);
             }
             break;
         case effect_action::destroy:
-            for (int id : permanent_ids(b, targets))
-                engine_detail::move_card(b, id, {zone::graveyard});
+            engine_detail::move_battlefield_to_graveyard(b, permanent_ids(b, targets));
             break;
-        case effect_action::adjust_stats:
-            for (const target& each : targets) {
-                if (each.permanent_index < 0) continue;
-                auto& object = b.players[each.player_index].battlefield[each.permanent_index];
-                object.stat_modifiers.push_back({stat_operation::adjust, {e.amount, e.amount}});
-            }
+        case effect_action::adjust_stats: {
+            continuous_change change{continuous_operation::adjust_stats};
+            change.stats = {e.amount, e.amount};
+            apply_timed_change(b, targets, change);
             break;
+        }
         case effect_action::counter:
             for (const target& each : targets) engine_detail::counter_spell(b, each.stack_id);
             break;
@@ -82,10 +136,11 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 engine_detail::move_card(b, id, {zone::exile});
             break;
         case effect_action::exile_return: {
-            std::vector<int> exiled;
+            std::vector<zone_move> returns;
             for (int id : permanent_ids(b, targets))
-                if (const auto moved = engine_detail::move_card(b, id, {zone::exile})) exiled.push_back(*moved);
-            for (int id : exiled) engine_detail::move_card(b, id, {zone::battlefield});
+                if (const auto moved = engine_detail::move_card(b, id, {zone::exile}))
+                    returns.push_back({*moved, {zone::battlefield}});
+            engine_detail::move_cards_simultaneously(b, returns);
             break;
         }
         case effect_action::change_control:
@@ -101,6 +156,18 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::exile_graveyard:
         case effect_action::mill:
             for (const target& each : targets) apply_graveyard_effect(b, controller, e, each);
+            break;
+        case effect_action::grant_temporary_cast:
+            if (e.temporary_cast) {
+                for (const target& each : targets) {
+                    const int id = each.graveyard_id > 0 ? each.graveyard_id : each.exile_id;
+                    grant_temporary_cast_permission(b, controller, id, e.temporary_cast->alternate_cost,
+                                                    e.temporary_cast->exile_on_leave_stack);
+                }
+            }
+            break;
+        case effect_action::apply_continuous:
+            if (e.continuous) apply_timed_change(b, targets, *e.continuous);
             break;
         case effect_action::search_library:
             // Resolution schedules the private choice before applying later effects.

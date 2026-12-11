@@ -11,6 +11,7 @@ struct target {
     int permanent_index = -1;  // -1 selects the player
     int stack_id = 0;          // selects a stack item when positive
     int graveyard_id = 0;      // selects a graveyard object when positive
+    int exile_id = 0;         // selects an exile object when positive
 };
 
 struct stack_target {
@@ -18,6 +19,7 @@ struct stack_target {
     int permanent_id = 0;     // set for permanent targets
     int stack_id = 0;
     int graveyard_id = 0;
+    int exile_id = 0;
 };
 
 enum class stack_entry_kind { spell, trigger, activated_ability };
@@ -32,6 +34,9 @@ struct stack_entry {
     int id = 0;
     std::optional<card_identity> physical_card = std::nullopt;
     bool exile_on_leave_stack = false;
+    int x = 0;                   // the value chosen for {X} as the spell was cast
+    int source_object_id = 0;    // an activated ability's source permanent
+    bool uncounterable = false;  // "that spell can't be countered"
 };
 
 struct resolution_progress {
