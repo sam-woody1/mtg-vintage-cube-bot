@@ -43,6 +43,10 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->x < ability.condition.min_source_x) return;
     }
+    if (ability.condition.evoked) {
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || !object->evoked) return;
+    }
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
     entry.event_object_id = event.object_id;

@@ -24,7 +24,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 2 | Targeting, search, hand and library (181 after part 8; one part left) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
-| 5 | Static effects, alternative costs, modes, choices (251 after part 1) | ~453 | ~189 |
+| 5 | Static effects, alternative costs, modes, choices (260 after part 2) | ~453 | ~189 |
 | 6 | Planeswalkers, attachments, faces, copy | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
@@ -385,7 +385,7 @@ Part 3: mass effects and turns (done, 7 cards)
 - `each_permanent` with no filter is every permanent (Upheaval).
 - Engine tests are in `tests/stage4_part3_tests.cpp`, with fixture cards 138-142 and 10 rejected rows.
 - Playable: Upheaval, Timetwister, Time Spiral, Memory Jar, Mana Drain, Time Walk and Time Warp. Tests are in `tests/cube_stage4c_tests.cpp`.
-- Echo of Eons waits for flashback-style casting of a wheel (Stage 5).
+- Echo of Eons waits for flashback-style casting of a wheel (Stage 5; done in part 2).
 
 Part 4: sacrifice triggers (done, 2 cards)
 - **The `sacrificed` trigger event** (rule 701.21): every sacrifice marks its move (`sacrifice_destination()`): activated and mana ability costs, a spell's additional costs, chosen sacrifices while resolving, and "sacrifice it". `player` is the one who sacrificed it; the object is seen as it was on the battlefield.
@@ -426,6 +426,37 @@ Part 5: fading, "this turn" triggers and the Stage 3 stragglers (done, 2 cards)
 - Playable: Thalia, Guardian of Thraben; Dragon's Rage Channeler; Goblin Rabblemaster (Goblin
   token 3019); Fastbond. Tests are in `tests/cube_stage5a_tests.cpp`.
 - Mutations: `tools/mutations/stage5a-statics.txt` and `tools/mutations/engine/stage5a.txt`.
+
+### Part 2: alternative costs, evoke and kicker (done, 260 playable)
+
+- New table `card_cost_options`. Each row is one of:
+  - `alternative`: paid instead of the mana cost (rule 118.9).
+  - `evoke`: an alternative cost; the loader adds the "sacrifice it as it enters" trigger
+    (rule 702.74a).
+  - `kicker`: an optional extra mana cost (rule 702.33).
+- An alternative or evoke cost can pay mana, life, cards exiled from hand matching a filter
+  ("a blue card") and permanents you control returned to hand ("an Island"). Conditions:
+  `not_your_turn`, `your_turn`, or `control` a permanent matching a filter ("a Swamp").
+- Casting: `cost_choice` gained `option`, `kicked`, `pitch_ids` and `return_ids`. Alternatives
+  apply only when casting from hand. Cost increases (Thalia) apply to them (rule 601.2f), and a
+  kicker adds to whichever cost is paid. All costs that move objects are paid together.
+- Effects: conditions `kicked` and `not_kicked`, and `amount_kicked` ("it deals 4 damage
+  instead"). New actions `sacrifice_source` and `graveyard_to_bottom`.
+- The terminal demo asks which cost to use when a card has options.
+- Engine tests are in `tests/alternative_cost_tests.cpp`, with fixture cards 154-161 and 23
+  rejected rows.
+- Playable: Force of Will, Force of Negation, Daze, Snuff Out, Burst Lightning, Solitude, Grief,
+  Endurance and Echo of Eons (flashback, through the existing graveyard casting). Tests are in
+  `tests/cube_stage5b_tests.cpp`.
+- Waiting for later parts:
+  - Planeswalkers (Stage 6): Bitter Triumph, Bone Shards, Mine Collapse, Baleful Mastery.
+  - Divided damage: Pyrokinesis, Fury, Fire Covenant.
+  - Kicker that changes targets (Tear Asunder), multikicker (Batroc), kicker on permanents
+    (Thieving Skydiver, Sowing Mycospawn).
+  - Buyback (Corpse Dance), dash, ninjutsu, escape, warp, plot and overload.
+  - Subtlety targets a creature spell and puts it on top or bottom.
+  - Consult the Star Charts looks at a number of cards equal to your land count.
+- Mutations: `tools/mutations/stage5b-alt-costs.txt` and `tools/mutations/engine/stage5b.txt`.
 
 - **Static ability layer:** anthems, "can't" rules, cost modification (Thalia, Anointed Peacekeeper), extra land plays, play lands or cast spells from other zones (Crucible of Worlds, Yawgmoth's Will, Bolas's Citadel).
 - **Alternative and additional costs:** Force of Will, Daze, evoke, kicker, flashback, escape, dash, ninjutsu.

@@ -21,6 +21,7 @@ struct permanent : card_instance {
     bool blocked = false;   
     std::vector<stat_modifier> stat_modifiers{};
     int x = 0;   // the value of X its spell was cast with (rule 107.3m); 0 otherwise
+    bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.
     std::map<std::string, int> counters{};

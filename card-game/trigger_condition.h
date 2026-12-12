@@ -42,4 +42,5 @@ struct trigger_condition {
     int nth_this_turn = 0;   // cast, draws, plays_land: only the player's Nth this turn (0: every one)
     int min_nth_this_turn = 0;   // ... or only their Nth and later ("if it wasn't the first")
     int min_source_x = 0;    // only if X for the source permanent was at least this (ravenous)
+    bool evoked = false;     // only if the source's spell was cast for its evoke cost (rule 702.74a)
 };

@@ -189,6 +189,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                     engine_detail::reveal_hand(b, controller, each.player_index);
             break;
         case effect_action::untap_source:   // handled during resolution, which knows the source
+        case effect_action::sacrifice_source:
         case effect_action::source_to_opponent:
         case effect_action::top_to_hand:
         case effect_action::exile_chosen:
@@ -294,6 +295,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::graveyard_to_library_top:
         case effect_action::graveyard_to_library_bottom:
         case effect_action::exile_graveyard:
+        case effect_action::graveyard_to_bottom:
             for (const target& each : targets) apply_graveyard_effect(b, controller, e, each);
             break;
         case effect_action::grant_temporary_cast:

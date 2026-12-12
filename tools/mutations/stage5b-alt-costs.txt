@@ -1,0 +1,44 @@
+fow pitch any color | UPDATE card_cost_options SET exile_filter='card' WHERE card_id=1112
+fow no life | UPDATE card_cost_options SET life=0 WHERE card_id=1112
+fow 2 life | UPDATE card_cost_options SET life=2 WHERE card_id=1112
+fow pitch two | UPDATE card_cost_options SET exile_from_hand=2 WHERE card_id=1112
+fow only on their turn | UPDATE card_cost_options SET condition='not_your_turn' WHERE card_id=1112
+fow counters noncreature only | UPDATE card_effects SET target_filter='noncreature' WHERE card_id=1112
+fon any turn | UPDATE card_cost_options SET condition=NULL WHERE card_id=1110
+fon pitch any color | UPDATE card_cost_options SET exile_filter='card' WHERE card_id=1110
+fon counters creatures | UPDATE card_effects SET target_filter=NULL WHERE card_id=1110
+fon countered to graveyard | UPDATE card_effects SET spell_destination=NULL WHERE card_id=1110
+fon costs life | UPDATE card_cost_options SET life=1 WHERE card_id=1110
+daze returns any land | UPDATE card_cost_options SET return_filter='land' WHERE card_id=1102
+daze unless 2 | UPDATE card_effects SET unless_pays='{2}' WHERE card_id=1102
+daze hard counter | UPDATE card_effects SET unless_pays=NULL WHERE card_id=1102
+daze only their turn | UPDATE card_cost_options SET condition='not_your_turn' WHERE card_id=1102
+snuff any creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=1167
+snuff no swamp needed | UPDATE card_cost_options SET condition=NULL, condition_filter=NULL WHERE card_id=1167
+snuff needs an island | UPDATE card_cost_options SET condition_filter='Island' WHERE card_id=1167
+snuff 3 life | UPDATE card_cost_options SET life=3 WHERE card_id=1167
+burst kicked 3 | UPDATE card_effects SET amount_kicked=3 WHERE card_id=1226
+burst unkicked 3 | UPDATE card_effects SET amount=3 WHERE card_id=1226
+burst kicker 3 | UPDATE card_cost_options SET mana_cost='{3}' WHERE card_id=1226
+burst no kicker | DELETE FROM card_cost_options WHERE card_id=1226; UPDATE card_effects SET amount_kicked=NULL WHERE card_id=1226
+solitude pitch any color | UPDATE card_cost_options SET exile_filter='card' WHERE card_id=1035
+solitude not evoke | UPDATE card_cost_options SET kind='alternative' WHERE card_id=1035
+solitude can exile itself | UPDATE card_effects SET target_filter='creature' WHERE card_id=1035 AND position=1
+solitude must target | UPDATE card_effects SET target_optional=NULL WHERE card_id=1035 AND position=1
+solitude no life | DELETE FROM card_effects WHERE card_id=1035 AND position=2
+solitude you gain the life | UPDATE card_effects SET target='you' WHERE card_id=1035 AND position=2
+solitude no lifelink | DELETE FROM card_keywords WHERE card_id=1035 AND keyword='lifelink'
+solitude no flash | DELETE FROM card_keywords WHERE card_id=1035 AND keyword='flash'
+grief takes lands | UPDATE card_effects SET look_filter=NULL WHERE card_id=1145
+grief takes creatures only | UPDATE card_effects SET look_filter='creature' WHERE card_id=1145
+grief not evoke | UPDATE card_cost_options SET kind='alternative' WHERE card_id=1145
+grief pitch any color | UPDATE card_cost_options SET exile_filter='card' WHERE card_id=1145
+grief no menace | DELETE FROM card_keywords WHERE card_id=1145
+endurance exiles graveyard | UPDATE card_effects SET action='exile_graveyard' WHERE card_id=1276
+endurance not evoke | UPDATE card_cost_options SET kind='alternative' WHERE card_id=1276
+endurance pitch any color | UPDATE card_cost_options SET exile_filter='card' WHERE card_id=1276
+endurance no reach | DELETE FROM card_keywords WHERE card_id=1276 AND keyword='reach'
+echo flashback 1U | UPDATE card_graveyard_casting SET mana_cost='{1}{U}' WHERE card_id=1125
+echo flashback stays | UPDATE card_graveyard_casting SET exile_on_leave_stack=0 WHERE card_id=1125
+echo draws six | UPDATE card_effects SET amount=6 WHERE card_id=1125 AND action='draw'
+echo only you | UPDATE card_effects SET target='you' WHERE card_id=1125 AND action='shuffle_hand_graveyard'

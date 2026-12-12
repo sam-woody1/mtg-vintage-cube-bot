@@ -24,6 +24,7 @@ struct zone_destination {
     int library_depth = 0;   // library: how many cards stay above it (0: on top)
     int x = 0;               // battlefield: the value of X its spell was cast with
     bool face_down = false;  // exile: face down
+    bool evoked = false;     // battlefield: its spell was cast for its evoke cost
     bool sacrificed = false; // from the battlefield: it is being sacrificed (raises a sacrificed event)
 };
 

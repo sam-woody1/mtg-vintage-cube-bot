@@ -50,6 +50,8 @@ struct stack_entry {
     int event_object_id = 0;     // a triggered ability: the object its event happened to
     int event_stack_id = 0;      // a becomes_target trigger: the spell or ability that targeted it
     bool uncounterable = false;  // "that spell can't be countered"
+    bool kicked = false;         // a spell cast with its kicker paid
+    bool evoked = false;         // a spell cast for its evoke cost
 };
 
 struct resolution_progress {

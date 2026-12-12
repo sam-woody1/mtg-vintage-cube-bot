@@ -1,5 +1,6 @@
 #include "graveyard_effects.h"
 #include "battle.h"
+#include "rng.h"
 #include "zones.h"
 
 namespace {
@@ -12,12 +13,24 @@ void exile_graveyard(Battle& b, int player) {
     while (!graveyard.empty())
         if (!engine_detail::move_card(b, graveyard.back().id, {zone::exile})) break;
 }
+
+// Every card in the graveyard goes to the bottom of its owner's library, in a random order.
+void graveyard_to_bottom(Battle& b, int player) {
+    std::vector<int> ids;
+    for (const auto& each : b.players[player].graveyard) ids.push_back(each.id);
+    engine_rng::shuffle(ids, b.rng);
+    for (int id : ids) engine_detail::move_card(b, id, {zone::library, -1, true});
+}
 }
 
 void engine_detail::apply_graveyard_effect(Battle& b, int controller, const effect& instruction,
                                            const target& selection) {
     if (instruction.action == effect_action::exile_graveyard) {
         if (valid_player(selection.player_index)) exile_graveyard(b, selection.player_index);
+        return;
+    }
+    if (instruction.action == effect_action::graveyard_to_bottom) {
+        if (valid_player(selection.player_index)) graveyard_to_bottom(b, selection.player_index);
         return;
     }
 

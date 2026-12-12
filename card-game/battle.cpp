@@ -114,12 +114,76 @@ std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spe
 }
 }
 
+// Whether an alternative cost's condition lets the player use it now.
+static bool cost_option_allowed(const Battle& b, int player, const cost_option& option) {
+    switch (option.condition) {
+        case cost_option_condition::none: return true;
+        case cost_option_condition::not_your_turn: return b.active_player != player;
+        case cost_option_condition::your_turn: return b.active_player == player;
+        case cost_option_condition::control:
+            return std::any_of(b.players[player].battlefield.begin(), b.players[player].battlefield.end(),
+                               [&](const permanent& each) {
+                                   return matches_filter(option.condition_filter, permanent_filter_subject(b, each),
+                                                         player);
+                               });
+    }
+    return false;
+}
+
+// The cards and permanents an alternative cost moves: exactly as many as it asks for, each
+// different, none of them the spell, and each matching its filter.
+static bool cost_moves_fit(const Battle& b, int player, int spell_id, const cost_option* option,
+                           const cost_choice& choice) {
+    const int pitch = option ? option->exile_from_hand : 0;
+    const int returns = option ? option->return_to_hand : 0;
+    if (static_cast<int>(choice.pitch_ids.size()) != pitch || static_cast<int>(choice.return_ids.size()) != returns)
+        return false;
+    std::vector<int> seen;
+    for (int id : choice.pitch_ids) {
+        const auto& hand = b.players[player].hand;
+        const auto found = std::find_if(hand.begin(), hand.end(), [id](const card_instance& each) { return each.id == id; });
+        if (id == spell_id || found == hand.end() || std::count(seen.begin(), seen.end(), id) ||
+            !matches_filter(option->exile_filter, card_filter_subject(found->source, player), player))
+            return false;
+        seen.push_back(id);
+    }
+    for (int id : choice.return_ids) {
+        const permanent* object = find_permanent(b, id);
+        if (!object || object->controller != player || std::count(seen.begin(), seen.end(), id) ||
+            std::count(choice.sacrifice_ids.begin(), choice.sacrifice_ids.end(), id) ||
+            !matches_filter(option->return_filter, permanent_filter_subject(b, *object), player))
+            return false;
+        seen.push_back(id);
+    }
+    return true;
+}
+
+// `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
+// card from hand for its own mana cost; rule 118.9a allows one alternative cost per spell).
 static bool cast_spell(Battle& b, int player_index, zone_location from, const card_instance& object,
                        const mana_cost& cost, bool exile_on_leave_stack, const std::vector<target>& targets,
                        const std::optional<mana_pool>& allocation = std::nullopt,
-                       const cost_choice& choice = {}){
+                       const cost_choice& choice = {}, bool alternatives = false){
     Player& p = b.players[player_index];
     const card& definition = object.source;
+
+    const cost_option* option = nullptr;
+    if (choice.option != 0) {
+        option = definition.cost_option_at(choice.option);
+        if (!alternatives || !option || option->kind == cost_option_kind::kicker ||
+            !cost_option_allowed(b, player_index, *option))
+            return false;
+    }
+    const cost_option* kicker = nullptr;
+    if (choice.kicked) {
+        const auto found = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
+                                        [](const cost_option& each) { return each.kind == cost_option_kind::kicker; });
+        if (found == definition.cost_options.end()) return false;
+        kicker = &*found;
+    }
+    if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
+    mana_cost base = option ? option->mana : cost;
+    if (kicker) base += kicker->mana;
 
     // check everything before changing anything
     if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
@@ -130,9 +194,11 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
             return target.graveyard_id == object.id || target.exile_id == object.id;
         })) return false;
     // Increases from static abilities (rule 601.2f), fixed as the spell is cast.
-    const mana_cost total = adjusted_spell_cost(b, player_index, definition, cost);
+    const mana_cost total = adjusted_spell_cost(b, player_index, definition, base);
     const auto payment = plan_spell_payment(p, definition, total, choice, allocation);
     if (!payment) return false;
+    const int option_life = option ? option->life : 0;
+    if (option_life > p.life - payment->life) return false;   // rule 119.4
     // Sacrifices are paid with the other costs, after the spell is on the stack (rule 601.2h).
     const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, definition.additional_sacrifices,
                                                            choice.sacrifice_ids);
@@ -140,16 +206,19 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (!engine_detail::move_spell_to_stack(b, from, player_index, std::move(*captured), exile_on_leave_stack))
         return false;
     auto& entry = b.priority.stack.back();
-    entry.x = cost.x_count > 0 || definition.x_life_cost ? choice.x : 0;
+    entry.x = base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     entry.uncounterable = payment->uncounterable;
+    entry.kicked = kicker != nullptr;
+    entry.evoked = option && option->kind == cost_option_kind::evoke;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
-    if (payment->life > 0) lose_life(p, payment->life);
-    if (!sacrifices->empty()) {
-        std::vector<zone_move> moves;
-        for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
-        engine_detail::move_cards_simultaneously(b, moves);
-    }
+    if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
+    // The costs that move objects are paid together (rule 601.2h).
+    std::vector<zone_move> moves;
+    for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
+    for (int id : choice.pitch_ids) moves.push_back({id, {zone::exile}});
+    for (int id : choice.return_ids) moves.push_back({id, {zone::hand}});
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     // The spell becomes cast once its costs are paid (rule 601.2i).
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
     cast.object = card_filter_subject(entry.source, player_index, entry.x);
@@ -174,10 +243,11 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
 
     if(p.hand[hand_index].source->has_type(card_type::land))
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
-               choice.phyrexian_life.empty() && play_land(b, player_index, hand_index);
+               choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
+               choice.return_ids.empty() && play_land(b, player_index, hand_index);
     const auto& object = p.hand[hand_index];
     return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
-                      object, object.source->cost, false, targets, allocation, choice);
+                      object, object.source->cost, false, targets, allocation, choice, true);
 }
 
 bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::vector<target>& targets,

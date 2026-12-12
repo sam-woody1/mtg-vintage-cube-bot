@@ -9,13 +9,15 @@
 #include <utility>
 
 namespace {
-bool condition_holds(const Battle& b, int controller, effect_condition condition) {
-    const bool threshold = b.players[controller].graveyard.size() >= 7;
+bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition condition) {
+    const bool threshold = b.players[entry.controller].graveyard.size() >= 7;
     switch (condition) {
         case effect_condition::none: return true;
         case effect_condition::threshold: return threshold;
         case effect_condition::no_threshold: return !threshold;
         case effect_condition::if_you_did: return true;   // resolution tracks it
+        case effect_condition::kicked: return entry.kicked;
+        case effect_condition::not_kicked: return !entry.kicked;
     }
     return false;
 }
@@ -195,6 +197,13 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::untap_source:
             if (auto* source = find_permanent(b, entry.source_object_id)) untap_permanent(*source);
             return false;
+        case effect_action::sacrifice_source:   // only one its controller still controls (rule 701.21a)
+            if (const permanent* source = find_permanent(b, entry.source_object_id);
+                source && source->controller == entry.controller) {
+                move_card(b, source->id, sacrifice_destination());
+                return must_wait();
+            }
+            return false;
         case effect_action::source_to_opponent:
             if (find_permanent(b, entry.source_object_id))
                 change_control(b, entry.source_object_id, 1 - entry.controller);
@@ -325,7 +334,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 : 0;
         track(progress, progress.next_effect - 1, {identity_of(b, moved)});
     }
-    if (instruction.amount_is_recipient_artifacts) {
+    if (instruction.amount_kicked > 0 && entry.kicked) {   // "it deals 4 damage instead"
+        effect with_amount = instruction;
+        with_amount.amount = instruction.amount_kicked;
+        apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_recipient_artifacts) {
         effect with_amount = instruction;
         const int recipient = instruction.target == target_kind::opponent ? 1 - entry.controller : chosen.player_index;
         with_amount.amount = 0;
@@ -371,6 +384,7 @@ void finish_resolution(Battle& b, const stack_entry& entry) {
         if (to_library) destination = zone_destination{zone::library};
         if (to_exile) destination = zone_destination{zone::exile};
         destination.x = entry.x;
+        destination.evoked = entry.evoked;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
         engine_detail::move_card(b, entry.id, destination);
         if (to_library) engine_detail::shuffle_library(b, owner);
@@ -543,7 +557,7 @@ void engine_detail::resume_resolution(Battle& b) {
                     if (wanted > 0 && field[i].id == wanted) chosen = target{player, static_cast<int>(i)};
             }
         }
-        if (declined || !condition_holds(b, entry.controller, instruction.condition)) continue;
+        if (declined || !condition_holds(b, entry, instruction.condition)) continue;
         // "Until this leaves the battlefield" does nothing once the source has left (rule 610.3c).
         if (instruction.link == exile_link::until_source_leaves && !find_permanent(b, entry.source_object_id)) continue;
         if (resolve_instruction(b, entry, progress, adjusted, chosen)) return;

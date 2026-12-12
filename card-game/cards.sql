@@ -13,6 +13,7 @@ DROP TABLE IF EXISTS card_activated_abilities;
 DROP TABLE IF EXISTS card_mana_abilities;
 DROP TABLE IF EXISTS card_static_abilities;
 DROP TABLE IF EXISTS card_graveyard_casting;
+DROP TABLE IF EXISTS card_cost_options;
 DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
 DROP TABLE IF EXISTS card_draw_replacements;
@@ -148,6 +149,31 @@ CREATE TABLE card_graveyard_casting (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
     mana_cost TEXT NOT NULL DEFAULT '',
     exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1))
+);
+
+-- Other ways to pay for a spell cast from hand. kind:
+--   alternative: paid instead of the mana cost (rule 118.9): "You may pay 1 life and exile a blue
+--     card from your hand rather than pay this spell's mana cost."
+--   evoke: an alternative cost; the permanent is sacrificed as it enters (rule 702.74). The
+--     sacrifice trigger is added by the loader.
+--   kicker: an optional extra mana_cost (rule 702.33); effects check it with condition 'kicked'.
+-- An alternative or evoke cost pays any of: mana_cost, life, exile_from_hand cards matching
+-- exile_filter, return_to_hand permanents you control matching return_filter. condition limits
+-- when it may be used: 'not_your_turn', 'your_turn', or 'control' a permanent matching
+-- condition_filter.
+CREATE TABLE card_cost_options (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    position INTEGER NOT NULL CHECK (position > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker')),
+    mana_cost TEXT NOT NULL DEFAULT '',
+    life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
+    exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
+    exile_filter TEXT,
+    return_to_hand INTEGER NOT NULL DEFAULT 0 CHECK (return_to_hand >= 0),
+    return_filter TEXT,
+    condition TEXT CHECK (condition IN ('not_your_turn', 'your_turn', 'control')),
+    condition_filter TEXT,
+    PRIMARY KEY (card_id, position)
 );
 
 CREATE TABLE card_zone_replacements (
@@ -402,7 +428,7 @@ CREATE TABLE card_effects (
     continuous_toughness INTEGER,
     mana TEXT,
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
-    condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did')),
+    condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked')),
     target_filter TEXT,
     search_filter TEXT,
     optional INTEGER CHECK (optional IN (0, 1)),
@@ -430,6 +456,7 @@ CREATE TABLE card_effects (
     delay_step TEXT,
     count_filter TEXT,
     amount_multiplier INTEGER,
+    amount_kicked INTEGER CHECK (amount_kicked > 0),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -1278,5 +1305,58 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, min_n
     VALUES (153, 1, 'plays_land', 'any', 'you', 2);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (153, 1, 'triggered', 'gain_life', 1, 'you', 1);
+
+-- Alternative costs, evoke and kicker (original cards): pitch and life, a land returned on an
+-- opponent's turn, a Swamp condition, a your-turn condition, kicker, evoke for mana, and a
+-- graveyard put on the bottom.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (154, 'Tidal Denial', '{2}{U}{U}',
+         'You may pay 2 life and exile a blue card from your hand rather than pay this spell''s mana cost. Counter target spell.',
+         NULL, NULL),
+    (155, 'Swamp Snare', '{3}{B}',
+         'If you control a Swamp, you may pay 3 life rather than pay this spell''s mana cost. Destroy target creature.',
+         NULL, NULL),
+    (156, 'Tidewater Trick', '{1}{U}',
+         'If it''s not your turn, you may return a Forest you control to its owner''s hand rather than pay this spell''s mana cost. Draw a card.',
+         NULL, NULL),
+    (157, 'Kindled Spark', '{R}',
+         'Kicker {2}. Kindled Spark deals 1 damage to any target. If this spell was kicked, it deals 3 damage instead and you draw a card.',
+         NULL, NULL),
+    (158, 'Dawn Herald', '{3}{W}', 'When this creature enters, you gain 3 life. Evoke {W}', 3, 3),
+    (159, 'Silt Tide', '{1}{G}',
+         'Target player puts all the cards from their graveyard on the bottom of their library in a random order.',
+         NULL, NULL),
+    (160, 'Quick Ember', '{2}{R}',
+         'If it''s your turn, you may pay 2 life rather than pay this spell''s mana cost. Quick Ember deals 2 damage to any target. Flashback {R}',
+         NULL, NULL),
+    (161, 'Twin Denial', '{3}{U}{U}',
+         'You may exile two blue cards from your hand rather than pay this spell''s mana cost. Counter target spell.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (154, 'Instant'), (155, 'Instant'), (156, 'Instant'), (157, 'Instant'),
+    (158, 'Creature'), (159, 'Sorcery'), (160, 'Instant'), (161, 'Instant');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, life, exile_from_hand, exile_filter, return_to_hand,
+                               return_filter, condition, condition_filter) VALUES
+    (154, 1, 'alternative', '', 2, 1, 'blue', 0, NULL, NULL, NULL),
+    (155, 1, 'alternative', '', 3, 0, NULL, 0, NULL, 'control', 'Swamp'),
+    (156, 1, 'alternative', '', 0, 0, NULL, 1, 'Forest', 'not_your_turn', NULL),
+    (157, 1, 'kicker', '{2}', 0, 0, NULL, 0, NULL, NULL, NULL),
+    (158, 1, 'evoke', '{W}', 0, 0, NULL, 0, NULL, NULL, NULL),
+    (160, 1, 'alternative', '', 2, 0, NULL, 0, NULL, 'your_turn', NULL),
+    (161, 1, 'alternative', '', 0, 2, 'blue', 0, NULL, NULL, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, condition) VALUES
+    (154, 1, 'cast', 'counter', 0, 'spell', NULL),
+    (155, 1, 'cast', 'destroy', 0, 'creature', NULL),
+    (156, 1, 'cast', 'draw', 1, 'you', NULL),
+    (157, 1, 'cast', 'damage', 1, 'any', NULL),
+    (158, 1, 'enters', 'gain_life', 3, 'you', NULL),
+    (159, 1, 'cast', 'graveyard_to_bottom', 0, 'player', NULL),
+    (160, 1, 'cast', 'damage', 2, 'any', NULL),
+    (161, 1, 'cast', 'counter', 0, 'spell', NULL);
+-- Quick Ember's flashback: an alternative cost applies only when casting from hand.
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
+UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;
+-- An instruction only when kicked: Kindled Spark also makes you draw a card if kicked.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, condition)
+    VALUES (157, 2, 'cast', 'draw', 1, 'you', 'kicked');
 
 COMMIT;

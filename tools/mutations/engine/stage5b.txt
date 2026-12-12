@@ -1,0 +1,220 @@
+=== alternatives from any zone
+@ battle.cpp
+<<<
+        if (!alternatives || !option || option->kind == cost_option_kind::kicker ||
+>>>
+        if (!option || option->kind == cost_option_kind::kicker ||
+
+=== kicker as an alternative
+@ battle.cpp
+<<<
+        if (!alternatives || !option || option->kind == cost_option_kind::kicker ||
+>>>
+        if (!alternatives || !option ||
+
+=== conditions ignored
+@ battle.cpp
+<<<
+            !cost_option_allowed(b, player_index, *option))
+            return false;
+>>>
+            false)
+            return false;
+
+=== not your turn means yours
+@ battle.cpp
+<<<
+        case cost_option_condition::not_your_turn: return b.active_player != player;
+>>>
+        case cost_option_condition::not_your_turn: return b.active_player == player;
+
+=== control anyone's
+@ battle.cpp
+<<<
+            return std::any_of(b.players[player].battlefield.begin(), b.players[player].battlefield.end(),
+>>>
+            return std::any_of(b.players[1 - player].battlefield.begin(), b.players[1 - player].battlefield.end(),
+
+=== pitch count unchecked
+@ battle.cpp
+<<<
+    if (static_cast<int>(choice.pitch_ids.size()) != pitch || static_cast<int>(choice.return_ids.size()) != returns)
+>>>
+    if (static_cast<int>(choice.pitch_ids.size()) < pitch || static_cast<int>(choice.return_ids.size()) < returns)
+
+=== pitch the spell itself
+@ battle.cpp
+<<<
+        if (id == spell_id || found == hand.end() || std::count(seen.begin(), seen.end(), id) ||
+>>>
+        if (found == hand.end() || std::count(seen.begin(), seen.end(), id) ||
+
+=== pitch the same card twice
+@ battle.cpp
+<<<
+        if (id == spell_id || found == hand.end() || std::count(seen.begin(), seen.end(), id) ||
+>>>
+        if (id == spell_id || found == hand.end() ||
+
+=== pitch filter ignored
+@ battle.cpp
+<<<
+            !matches_filter(option->exile_filter, card_filter_subject(found->source, player), player))
+>>>
+            false)
+
+=== return an opponent's permanent
+@ battle.cpp
+<<<
+        if (!object || object->controller != player || std::count(seen.begin(), seen.end(), id) ||
+>>>
+        if (!object || std::count(seen.begin(), seen.end(), id) ||
+
+=== return filter ignored
+@ battle.cpp
+<<<
+            !matches_filter(option->return_filter, permanent_filter_subject(b, *object), player))
+>>>
+            false)
+
+=== alternative cost adds to the mana cost
+@ battle.cpp
+<<<
+    mana_cost base = option ? option->mana : cost;
+>>>
+    mana_cost base = cost;
+
+=== kicker not paid
+@ battle.cpp
+<<<
+    if (kicker) base += kicker->mana;
+>>>
+
+=== option life free
+@ battle.cpp
+<<<
+    if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
+>>>
+    if (payment->life > 0) lose_life(p, payment->life);
+
+=== option life past zero
+@ battle.cpp
+<<<
+    if (option_life > p.life - payment->life) return false;   // rule 119.4
+>>>
+
+=== pitched cards stay in hand
+@ battle.cpp
+<<<
+    for (int id : choice.pitch_ids) moves.push_back({id, {zone::exile}});
+>>>
+
+=== returned permanents stay
+@ battle.cpp
+<<<
+    for (int id : choice.return_ids) moves.push_back({id, {zone::hand}});
+>>>
+
+=== kicked never recorded
+@ battle.cpp
+<<<
+    entry.kicked = kicker != nullptr;
+>>>
+    entry.kicked = false;
+
+=== evoked never recorded
+@ battle.cpp
+<<<
+    entry.evoked = option && option->kind == cost_option_kind::evoke;
+>>>
+    entry.evoked = false;
+
+=== evoke flag lost on the battlefield
+@ zones.cpp
+<<<
+            incoming.evoked = to.evoked;
+>>>
+
+=== evoke trigger ignores the flag
+@ triggers.cpp
+<<<
+        if (!object || !object->evoked) return;
+>>>
+        if (!object) return;
+
+=== sacrifice_source does nothing
+@ resolution.cpp
+<<<
+                move_card(b, source->id, sacrifice_destination());
+                return must_wait();
+            }
+            return false;
+>>>
+                return false;
+            }
+            return false;
+
+=== amount_kicked ignored
+@ resolution.cpp
+<<<
+    if (instruction.amount_kicked > 0 && entry.kicked) {   // "it deals 4 damage instead"
+>>>
+    if (false) {   // "it deals 4 damage instead"
+
+=== kicked condition always true
+@ resolution.cpp
+<<<
+        case effect_condition::kicked: return entry.kicked;
+>>>
+        case effect_condition::kicked: return true;
+
+=== graveyard to bottom not shuffled
+@ graveyard_effects.cpp
+<<<
+    engine_rng::shuffle(ids, b.rng);
+>>>
+
+=== graveyard to top
+@ graveyard_effects.cpp
+<<<
+    for (int id : ids) engine_detail::move_card(b, id, {zone::library, -1, true});
+>>>
+    for (int id : ids) engine_detail::move_card(b, id, {zone::library});
+
+=== loader allows two kickers
+@ cards.cpp
+<<<
+        }) > 1)
+        throw std::runtime_error(c.card_name + ": one kicker at most");
+>>>
+        }) > 2)
+        throw std::runtime_error(c.card_name + ": one kicker at most");
+
+=== loader allows free alternatives
+@ cards.cpp
+<<<
+    } else if (!pays_something) {
+>>>
+    } else if (false) {
+
+=== loader allows a kicker with extras
+@ cards.cpp
+<<<
+        if (option.mana.is_free() || option.life > 0 || option.exile_from_hand > 0 || option.return_to_hand > 0 ||
+            option.condition != cost_option_condition::none)
+>>>
+        if (option.mana.is_free())
+
+=== loader allows evoke on spells
+@ cards.cpp
+<<<
+        if (option.kind == cost_option_kind::evoke && !c.is_permanent())
+>>>
+        if (false)
+
+=== loader allows kicked without a kicker
+@ cards.cpp
+<<<
+                (!has_kicker || e.event != effect_event::cast))
+>>>
+                (e.event != effect_event::cast))

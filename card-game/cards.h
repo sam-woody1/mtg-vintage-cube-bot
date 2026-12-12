@@ -53,6 +53,22 @@ struct mana_cost {
 
     // Only fixed symbols: payable from a pool with no choices.
     bool is_plain() const { return hybrid.empty() && phyrexian_count() == 0 && x_count == 0; }
+    bool is_free() const { return mana_value() == 0 && x_count == 0; }   // "{0}" or no cost
+
+    // Another cost added to this one ("{2}{U} plus kicker {1}{U}").
+    mana_cost& operator+=(const mana_cost& other) {
+        generic_cost += other.generic_cost;
+        w_cost += other.w_cost;
+        u_cost += other.u_cost;
+        b_cost += other.b_cost;
+        r_cost += other.r_cost;
+        g_cost += other.g_cost;
+        colorless_cost += other.colorless_cost;
+        hybrid.insert(hybrid.end(), other.hybrid.begin(), other.hybrid.end());
+        for (std::size_t i = 0; i < phyrexian.size(); ++i) phyrexian[i] += other.phyrexian[i];
+        x_count += other.x_count;
+        return *this;
+    }
 
     bool operator==(const mana_cost& other) const {
         return generic_cost == other.generic_cost && w_cost == other.w_cost && u_cost == other.u_cost &&
@@ -76,9 +92,11 @@ enum class effect_action {
     damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control, search_library,
     return_graveyard_to_battlefield, return_graveyard_to_owner_battlefield, return_graveyard_to_hand,
     exile_graveyard_card, graveyard_to_library_top, graveyard_to_library_bottom, exile_graveyard, mill,
+    graveyard_to_bottom,     // each recipient puts their whole graveyard on the bottom of their library, in a random order
     grant_temporary_cast, apply_continuous, prevent_damage, prevent_combat_damage,
     damage_unpreventable, skip_next_draw, replace_next_draw_with_life, lose_life, add_mana,
     discard_random, untap_source,
+    sacrifice_source,        // its controller sacrifices the ability's source permanent, if they still control it
     library_look,            // look at the top cards of your library (scry, surveil and so on)
     source_to_library_top,   // put the activated ability's source on top of its owner's library
     discard,                 // the player discards `amount` cards of their choice
@@ -277,6 +295,8 @@ enum class effect_condition {
     threshold,      // its controller has seven or more cards in their graveyard
     no_threshold,
     if_you_did,     // the previous "you may" instruction of this ability was done ("When you do")
+    kicked,         // the spell was cast with its kicker paid (rule 702.33d)
+    not_kicked,
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -323,6 +343,7 @@ struct effect {
     bool amount_is_count = false;          // permanents the controller controls matching count_filter
     target_filter count_filter{};
     int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
+    int amount_kicked = 0;                 // "if this spell was kicked, ... N instead" (0: no change)
     // What happens to each object this instruction puts onto the battlefield or exiles:
     std::string counter_kind{};                 // put_counters, double_counters: "+1/+1", "wish", ...
     int token_card_id = 0;                      // create_token: the token's definition (a token card)
@@ -487,6 +508,25 @@ struct static_ability {
 // activated and triggered. The engine matches these straight from a card's effect rows.
 const triggered_ability* preset_trigger(effect_event event);
 
+// Another way to pay for a spell (card_cost_options): an alternative cost that replaces its mana
+// cost (rule 118.9), evoke (an alternative cost after which the permanent is sacrificed as it
+// enters, rule 702.74), or kicker (an optional additional cost, rule 702.33).
+enum class cost_option_kind { alternative, evoke, kicker };
+// When an alternative cost may be used.
+enum class cost_option_condition { none, not_your_turn, your_turn, control };
+struct cost_option {
+    int position = 0;                      // cost_choice::option names it
+    cost_option_kind kind = cost_option_kind::alternative;
+    mana_cost mana{};                      // alternative, evoke: instead of the mana cost; kicker: added
+    int life = 0;                          // pay N life
+    int exile_from_hand = 0;               // exile N cards matching exile_filter from your hand
+    target_filter exile_filter{};
+    int return_to_hand = 0;                // return N permanents you control matching return_filter
+    target_filter return_filter{};
+    cost_option_condition condition = cost_option_condition::none;
+    target_filter condition_filter{};      // control: you control a permanent matching it
+};
+
 struct graveyard_casting {
     mana_cost cost;
     bool exile_on_leave_stack = false;
@@ -534,6 +574,12 @@ struct card{
     std::vector<sacrifice_requirement> additional_sacrifices{};   // "As an additional cost to cast this spell"
     bool x_life_cost = false;   // "As an additional cost to cast this spell, pay X life": X is chosen without {X}
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
+    std::vector<cost_option> cost_options{};   // alternative costs, evoke and kicker
+    const cost_option* cost_option_at(int position) const {
+        for (const auto& option : cost_options)
+            if (option.position == position) return &option;
+        return nullptr;
+    }
     std::vector<keyword> keywords;  // flying, haste... (from card_keywords)
     // "This creature enters with N counters on it" (card_entering_counters; rule 614.1c).
     std::vector<std::pair<std::string, int>> entering_counters{};

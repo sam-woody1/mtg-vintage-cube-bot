@@ -116,6 +116,16 @@ INSERT INTO card_types VALUES (1032, 'Creature');
 INSERT INTO card_subtypes VALUES (1032, 'Human'), (1032, 'Knight');
 INSERT INTO card_keywords VALUES (1032, 'battle_cry');
 
+-- Solitude (CubeList.txt line 35) https://scryfall.com/card/mh2/32/solitude
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1035, 'Solitude', '{3}{W}{W}', 'Flash
+Lifelink
+When this creature enters, exile up to one other target creature. That creature''s controller gains life equal to its power.
+Evoke—Exile a white card from your hand.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1035, 'Creature');
+INSERT INTO card_subtypes VALUES (1035, 'Elemental'), (1035, 'Incarnation');
+INSERT INTO card_keywords VALUES (1035, 'lifelink'), (1035, 'flash');
+
 -- Enlightened Tutor (CubeList.txt line 40) https://scryfall.com/card/dmr/6/enlightened-tutor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1040, 'Enlightened Tutor', '{W}', 'Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.', NULL, NULL, NULL);
@@ -240,6 +250,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1101, 'Counterspell', '{U}{U}', 'Counter target spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1101, 'Instant');
 
+-- Daze (CubeList.txt line 102) https://scryfall.com/card/ema/44/daze
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1102, 'Daze', '{1}{U}', 'You may return an Island you control to its owner''s hand rather than pay this spell''s mana cost.
+Counter target spell unless its controller pays {1}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1102, 'Instant');
+
 -- Mana Drain (CubeList.txt line 105) https://scryfall.com/card/2x2/57/mana-drain
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1105, 'Mana Drain', '{U}{U}', 'Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell''s mana value.', NULL, NULL, NULL);
@@ -267,10 +283,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1109, 'Instant');
 
+-- Force of Negation (CubeList.txt line 110) https://scryfall.com/card/2x2/50/force-of-negation
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1110, 'Force of Negation', '{1}{U}{U}', 'If it''s not your turn, you may exile a blue card from your hand rather than pay this spell''s mana cost.
+Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner''s graveyard.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1110, 'Instant');
+
 -- Frantic Search (CubeList.txt line 111) https://scryfall.com/card/trc/438/frantic-search
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1111, 'Frantic Search', '{2}{U}', 'Draw two cards, then discard two cards. Untap up to three lands.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1111, 'Instant');
+
+-- Force of Will (CubeList.txt line 112) https://scryfall.com/card/dmr/50/force-of-will
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1112, 'Force of Will', '{3}{U}{U}', 'You may pay 1 life and exile a blue card from your hand rather than pay this spell''s mana cost.
+Counter target spell.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1112, 'Instant');
 
 -- Gitaxian Probe (CubeList.txt line 115) https://scryfall.com/card/nph/35/gitaxian-probe
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -327,6 +355,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1124, 'Time Warp', '{3}{U}{U}', 'Target player takes an extra turn after this one.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1124, 'Sorcery');
 
+-- Echo of Eons (CubeList.txt line 125) https://scryfall.com/card/trc/437/echo-of-eons
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1125, 'Echo of Eons', '{4}{U}{U}', 'Each player shuffles their hand and graveyard into their library, then draws seven cards.
+Flashback {2}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1125, 'Sorcery');
+
 -- Time Spiral (CubeList.txt line 126) https://scryfall.com/card/usg/103/time-spiral
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1126, 'Time Spiral', '{4}{U}{U}', 'Exile Time Spiral. Each player shuffles their hand and graveyard into their library, then draws seven cards. You untap up to six lands.', NULL, NULL, NULL);
@@ -371,6 +405,15 @@ INSERT INTO card_types VALUES (1142, 'Creature');
 INSERT INTO card_supertypes VALUES (1142, 'Legendary');
 INSERT INTO card_subtypes VALUES (1142, 'Mutant'), (1142, 'Ninja'), (1142, 'Human');
 INSERT INTO card_keywords VALUES (1142, 'menace');
+
+-- Grief (CubeList.txt line 145) https://scryfall.com/card/mh2/87/grief
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1145, 'Grief', '{2}{B}{B}', 'Menace
+When this creature enters, target opponent reveals their hand. You choose a nonland card from it. That player discards that card.
+Evoke—Exile a black card from your hand.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1145, 'Creature');
+INSERT INTO card_subtypes VALUES (1145, 'Elemental'), (1145, 'Incarnation');
+INSERT INTO card_keywords VALUES (1145, 'menace');
 
 -- Sheoldred, the Apocalypse (CubeList.txt line 146) https://scryfall.com/card/dmu/107/sheoldred-the-apocalypse
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -427,6 +470,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1165, 'Dismember', '{1}{B/P}{B/P}', '({B/P} can be paid with either {B} or 2 life.)
 Target creature gets -5/-5 until end of turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1165, 'Instant');
+
+-- Snuff Out (CubeList.txt line 167) https://scryfall.com/card/gvl/53/snuff-out
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1167, 'Snuff Out', '{3}{B}', 'If you control a Swamp, you may pay 4 life rather than pay this spell''s mana cost.
+Destroy target nonblack creature. It can''t be regenerated.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1167, 'Instant');
 
 -- Duress (CubeList.txt line 169) https://scryfall.com/card/fdn/606/duress
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -554,6 +603,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1218, 'Flametongue Kavu', '{3}{R}', 'When this creature enters, it deals 4 damage to target creature.', 4, 2, NULL);
 INSERT INTO card_types VALUES (1218, 'Creature');
 INSERT INTO card_subtypes VALUES (1218, 'Kavu');
+
+-- Burst Lightning (CubeList.txt line 226) https://scryfall.com/card/fdn/192/burst-lightning
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1226, 'Burst Lightning', '{R}', 'Kicker {4} (You may pay an additional {4} as you cast this spell.)
+Burst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1226, 'Instant');
 
 -- Lightning Bolt (CubeList.txt line 228) https://scryfall.com/card/msc/806/lightning-bolt
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -699,6 +754,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1274, 'Elvish Spirit Guide', '{2}{G}', 'Exile this card from your hand: Add {G}.', 2, 2, NULL);
 INSERT INTO card_types VALUES (1274, 'Creature');
 INSERT INTO card_subtypes VALUES (1274, 'Elf'), (1274, 'Spirit');
+
+-- Endurance (CubeList.txt line 276) https://scryfall.com/card/ecc/51/endurance
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1276, 'Endurance', '{1}{G}{G}', 'Flash
+Reach
+When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
+Evoke—Exile a green card from your hand.', 3, 4, NULL);
+INSERT INTO card_types VALUES (1276, 'Creature');
+INSERT INTO card_subtypes VALUES (1276, 'Elemental'), (1276, 'Incarnation');
+INSERT INTO card_keywords VALUES (1276, 'reach'), (1276, 'flash');
 
 -- Eternal Witness (CubeList.txt line 277) https://scryfall.com/card/cmm/286/eternal-witness
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

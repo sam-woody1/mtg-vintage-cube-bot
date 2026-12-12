@@ -86,6 +86,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.tapped = to.enters_tapped;
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.x = std::max(to.x, 0);
+            incoming.evoked = to.evoked;
             if (incoming.x > 0)
                 for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
             incoming.entered_turn = b.turn_number;

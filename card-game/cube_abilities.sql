@@ -1369,4 +1369,70 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, min_n
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1305, 1, 'triggered', 'damage', 1, 'you', 1);
 
+-- Stage 5 part 2: alternative costs, evoke, kicker and flashback.
+-- Force of Will: You may pay 1 life and exile a blue card from your hand rather than pay this
+-- spell's mana cost. Counter target spell.
+INSERT INTO card_cost_options (card_id, position, kind, life, exile_from_hand, exile_filter)
+    VALUES (1112, 1, 'alternative', 1, 1, 'blue');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (1112, 1, 'cast', 'counter', 0, 'spell');
+
+-- Force of Negation: If it's not your turn, you may exile a blue card from your hand rather than
+-- pay this spell's mana cost. Counter target noncreature spell. If that spell is countered this
+-- way, exile it instead of putting it into its owner's graveyard.
+INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter, condition)
+    VALUES (1110, 1, 'alternative', 1, 'blue', 'not_your_turn');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, spell_destination)
+    VALUES (1110, 1, 'cast', 'counter', 0, 'spell', 'noncreature', 'exile');
+
+-- Daze: You may return an Island you control to its owner's hand rather than pay this spell's
+-- mana cost. Counter target spell unless its controller pays {1}.
+INSERT INTO card_cost_options (card_id, position, kind, return_to_hand, return_filter)
+    VALUES (1102, 1, 'alternative', 1, 'Island');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, unless_pays)
+    VALUES (1102, 1, 'cast', 'counter', 0, 'spell', '{1}');
+
+-- Snuff Out: If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.
+-- Destroy target nonblack creature. It can't be regenerated. (Nothing in the engine regenerates.)
+INSERT INTO card_cost_options (card_id, position, kind, life, condition, condition_filter)
+    VALUES (1167, 1, 'alternative', 4, 'control', 'Swamp');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (1167, 1, 'cast', 'destroy', 0, 'creature', 'nonblack');
+
+-- Burst Lightning: Kicker {4}. Burst Lightning deals 2 damage to any target. If this spell was
+-- kicked, it deals 4 damage instead.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1226, 1, 'kicker', '{4}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_kicked)
+    VALUES (1226, 1, 'cast', 'damage', 2, 'any', 4);
+
+-- Solitude: Flash. Lifelink. When this creature enters, exile up to one other target creature.
+-- That creature's controller gains life equal to its power. Evoke—Exile a white card from your hand.
+INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter)
+    VALUES (1035, 1, 'evoke', 1, 'white');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, target_optional,
+                          amount_from) VALUES
+    (1035, 1, 'enters', 'exile', 0, 'creature', 'another creature', 1, NULL),
+    (1035, 2, 'enters', 'gain_life', 0, 'target_controller', NULL, NULL, 'target_power');
+
+-- Grief: Menace. When this creature enters, target opponent reveals their hand. You choose a
+-- nonland card from it. That player discards that card. Evoke—Exile a black card from your hand.
+INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter)
+    VALUES (1145, 1, 'evoke', 1, 'black');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_filter)
+    VALUES (1145, 1, 'enters', 'discard_chosen', 1, 'target_opponent', 'nonland');
+
+-- Endurance: Flash. Reach. When this creature enters, up to one target player puts all the cards
+-- from their graveyard on the bottom of their library in a random order. Evoke—Exile a green card
+-- from your hand.
+INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter)
+    VALUES (1276, 1, 'evoke', 1, 'green');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_optional)
+    VALUES (1276, 1, 'enters', 'graveyard_to_bottom', 0, 'player', 1);
+
+-- Echo of Eons: Each player shuffles their hand and graveyard into their library, then draws seven
+-- cards. Flashback {2}{U}.
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (1125, '{2}{U}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1125, 1, 'cast', 'shuffle_hand_graveyard', 0, 'each_player'),
+    (1125, 2, 'cast', 'draw', 7, 'each_player');
+
 COMMIT;

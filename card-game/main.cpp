@@ -209,6 +209,47 @@ static bool read_sacrifices(const Battle& b, int player, std::size_t count, cost
     return true;
 }
 
+static bool read_card_picks(const std::vector<card_instance>& cards, int count, const char* prompt,
+                            std::vector<int>& ids);
+
+// For a card with alternative costs, evoke or kicker: which one to use, and the cards and
+// permanents it moves. False if input ended.
+static bool read_cost_options(const Battle& b, int player, const card& spell, cost_choice& choice) {
+    if (spell.cost_options.empty()) return true;
+    std::cout << "Costs: 0 = its mana cost";
+    for (const auto& option : spell.cost_options) {
+        if (option.kind == cost_option_kind::kicker) continue;
+        std::cout << ", " << option.position << " = " << (option.kind == cost_option_kind::evoke ? "evoke" : "alternative");
+        if (!option.mana.is_free()) std::cout << " (mana)";
+        if (option.life > 0) std::cout << " (" << option.life << " life)";
+        if (option.exile_from_hand > 0) std::cout << " (exile " << option.exile_from_hand << " from hand)";
+        if (option.return_to_hand > 0) std::cout << " (return " << option.return_to_hand << " to hand)";
+    }
+    std::cout << " > ";
+    if (!read_int(choice.option)) return false;
+    if (const auto* option = spell.cost_option_at(choice.option)) {
+        if (!read_card_picks(b.players[player].hand, option->exile_from_hand, "Hand index of a card to exile > ",
+                             choice.pitch_ids))
+            return false;
+        const auto& field = b.players[player].battlefield;
+        for (int i = 0; i < option->return_to_hand; ++i) {
+            std::cout << "Battlefield index of a permanent to return > ";
+            int index;
+            if (!read_int(index)) return false;
+            const bool exists = index >= 0 && static_cast<std::size_t>(index) < field.size();
+            choice.return_ids.push_back(exists ? field[index].id : 0);
+        }
+    }
+    if (std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
+                    [](const cost_option& option) { return option.kind == cost_option_kind::kicker; })) {
+        std::cout << "Pay the kicker? 1 = yes, 0 = no > ";
+        int kicked;
+        if (!read_int(kicked)) return false;
+        choice.kicked = kicked == 1;
+    }
+    return true;
+}
+
 // Asks for `count` card indexes in a hand or graveyard. False if input ended; an index that names
 // nothing is passed on as ID 0, which the engine refuses.
 static bool read_card_picks(const std::vector<card_instance>& cards, int count, const char* prompt,
@@ -535,6 +576,7 @@ static bool do_priority(Battle& b, int player){
             if (!read_int(choice.x)) return false;
         }
         if (!read_sacrifices(b, player, p.hand[i].source->additional_sacrifices.size(), choice)) return false;
+        if (!read_cost_options(b, player, *p.hand[i].source, choice)) return false;
         if(!play_card(b, player, i, targets, choice)) std::cout << "Can't play that.\n";
     } else {
         std::cout << "Unknown command.\n";

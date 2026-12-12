@@ -37,6 +37,12 @@ struct cost_choice {
     std::vector<int> sacrifice_ids{};      // per "sacrifice a ..." cost, in order: the permanent's ID
     std::vector<int> discard_ids{};        // the hand cards discarded for a "discard" cost
     std::vector<int> exile_ids{};          // the graveyard cards exiled for an "exile from your graveyard" cost
+    // Spells only (card_cost_options): the alternative or evoke cost used (0: the mana cost),
+    // whether the kicker is paid, and the cards and permanents those costs move.
+    int option = 0;
+    bool kicked = false;
+    std::vector<int> pitch_ids{};          // hand cards exiled ("exile a blue card from your hand")
+    std::vector<int> return_ids{};         // permanents returned to hand ("return an Island you control")
 };
 
 // A cost after its choices: plain mana plus life.

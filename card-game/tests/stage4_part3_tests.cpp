@@ -9,11 +9,6 @@
 #include <algorithm>
 
 namespace {
-target at(int id) {
-    target t;
-    t.permanent_id = id;
-    return t;
-}
 target spell(int id) {
     target t;
     t.stack_id = id;

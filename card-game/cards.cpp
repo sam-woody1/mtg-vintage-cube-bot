@@ -196,6 +196,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"graveyard_to_library_top", effect_action::graveyard_to_library_top},
     {"graveyard_to_library_bottom", effect_action::graveyard_to_library_bottom},
     {"exile_graveyard", effect_action::exile_graveyard},
+    {"graveyard_to_bottom", effect_action::graveyard_to_bottom},
     {"mill", effect_action::mill},
     {"grant_temporary_cast", effect_action::grant_temporary_cast},
     {"apply_continuous", effect_action::apply_continuous},
@@ -236,6 +237,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"extra_turn", effect_action::extra_turn},
     {"grant_trigger", effect_action::grant_trigger},
     {"remove_counter_or_sacrifice", effect_action::remove_counter_or_sacrifice},
+    {"sacrifice_source", effect_action::sacrifice_source},
     {"return_to_hand", effect_action::return_to_hand},
     {"look_hand", effect_action::look_hand},
     {"discard_hand", effect_action::discard_hand},
@@ -478,6 +480,24 @@ static void add_ravenous(card& c) {
     draw.ability_index = index;
     c.triggers.push_back(draw);
     c.effects.push_back(effect(effect_event::triggered, effect_action::draw, 1, target_kind::you, index));
+}
+
+// Evoke (rule 702.74a): "When this permanent enters, if its evoke cost was paid, its controller
+// sacrifices it."
+static void add_evoke_sacrifice(card& c) {
+    if (!c.is_permanent()) return;   // refused when the card is checked
+    int index = 0;
+    for (const auto& ability : c.triggers) index = std::max(index, ability.ability_index);
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::triggered) index = std::max(index, e.ability_index);
+    ++index;
+    triggered_ability sacrifice;
+    sacrifice.condition.event = trigger_event::enters;
+    sacrifice.condition.subject = trigger_subject::self;
+    sacrifice.condition.evoked = true;
+    sacrifice.ability_index = index;
+    c.triggers.push_back(sacrifice);
+    c.effects.push_back(effect(effect_event::triggered, effect_action::sacrifice_source, 0, target_kind::none, index));
 }
 
 // Battle cry (rule 702.91): "Whenever this creature attacks, each other attacking creature gets
@@ -928,6 +948,14 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             e.count_filter = parse_target_filter(row.text("count_filter"), true);
         }
         if (e.amount_is_count && e.count_filter.empty()) throw std::runtime_error("amount_from 'count' needs count_filter");
+        if (row.supplied("amount_kicked")) {
+            e.amount_kicked = row.integer("amount_kicked");
+            // A fixed amount the kicker replaces: not X, not an amount read from an object.
+            if (e.amount <= 0 || e.amount_kicked == e.amount || e.amount_is_x || e.amount_is_target_mana_value ||
+                e.amount_is_recipient_artifacts || e.amount_is_target_power || e.amount_is_moved_mana_value ||
+                e.amount_is_source_power || e.amount_is_count || e.event != effect_event::cast)
+                throw std::runtime_error("amount_kicked replaces a spell's own fixed, positive amount");
+        }
         if (row.supplied("amount_multiplier")) {
             e.amount_multiplier = row.integer("amount_multiplier");
             if (e.amount_multiplier == 0 || e.amount_multiplier == 1)
@@ -957,6 +985,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             if (condition == "threshold") e.condition = effect_condition::threshold;
             else if (condition == "no_threshold") e.condition = effect_condition::no_threshold;
             else if (condition == "if_you_did") e.condition = effect_condition::if_you_did;
+            else if (condition == "kicked") e.condition = effect_condition::kicked;
+            else if (condition == "not_kicked") e.condition = effect_condition::not_kicked;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         if (row.supplied("optional")) e.optional = row.flag("optional");
@@ -1194,8 +1224,9 @@ static void validate_graveyard_effect(const card& c, const effect& e, bool hits_
     }
     if (e.action == effect_action::mill && (!hits_players || e.amount <= 0))
         throw std::runtime_error(c.card_name + ": mill requires a player recipient and positive amount");
-    if (e.action == effect_action::exile_graveyard && (!hits_players || e.amount != 0))
-        throw std::runtime_error(c.card_name + ": exile_graveyard requires a player recipient and amount 0");
+    if ((e.action == effect_action::exile_graveyard || e.action == effect_action::graveyard_to_bottom) &&
+        (!hits_players || e.amount != 0))
+        throw std::runtime_error(c.card_name + ": exile_graveyard and graveyard_to_bottom need a player recipient and amount 0");
 }
 
 // Who an instruction's target kind reaches.
@@ -1326,7 +1357,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::shuffle_self_into_library ||
                            e.action == effect_action::exile_self ||
                            e.action == effect_action::source_to_opponent ||
-                           e.action == effect_action::untap_source ||
+                           e.action == effect_action::untap_source || e.action == effect_action::sacrifice_source ||
                            e.action == effect_action::source_to_library_top || delayed_action;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
@@ -1541,6 +1572,10 @@ static void validate_effect_action(const card& c, const effect& e) {
                 (e.event != effect_event::triggered && e.event != effect_event::upkeep))
                 fail("remove_counter_or_sacrifice is a permanent's trigger: target 'none', amount 1, a counter_kind");
             break;
+        case effect_action::sacrifice_source:
+            if (e.event != effect_event::triggered || !c.is_permanent())
+                fail("sacrifice_source belongs to a permanent's triggered ability");
+            break;
         case effect_action::untap_source:
             if (e.event != effect_event::activated && (e.event != effect_event::triggered || !c.is_permanent()))
                 fail("untap_source belongs to an activated or triggered ability of a permanent");
@@ -1615,6 +1650,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::graveyard_to_library_top:
         case effect_action::graveyard_to_library_bottom:
         case effect_action::exile_graveyard:
+        case effect_action::graveyard_to_bottom:
         case effect_action::mill:
             break;   // checked above
     }
@@ -1737,6 +1773,54 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (row.supplied("granted")) ability.granted = row.flag("granted");
     if (row.supplied("filter")) ability.filter = parse_target_filter(row.text("filter"));
     return ability;
+}
+
+// One card_cost_options row: an alternative cost, evoke or kicker.
+static cost_option read_cost_option_row(const named_row& row) {
+    cost_option option;
+    const auto fail = [](const std::string& why) { throw std::runtime_error("cost option: " + why); };
+    option.position = row.integer("position");
+    const std::string kind = row.text("kind");
+    if (kind == "alternative") option.kind = cost_option_kind::alternative;
+    else if (kind == "evoke") option.kind = cost_option_kind::evoke;
+    else if (kind == "kicker") option.kind = cost_option_kind::kicker;
+    else fail("unknown kind " + kind);
+    option.mana = parse_mana_cost(row.text("mana_cost"));
+    if (option.mana.x_count > 0) fail("no {X} in a cost option");
+    option.life = row.integer("life");
+    option.exile_from_hand = row.integer("exile_from_hand");
+    option.return_to_hand = row.integer("return_to_hand");
+    if (row.supplied("exile_filter") != (option.exile_from_hand > 0))
+        fail("exile_filter goes with exile_from_hand, and only with it");
+    if (row.supplied("return_filter") != (option.return_to_hand > 0))
+        fail("return_filter goes with return_to_hand, and only with it");
+    if (option.exile_from_hand > 0) option.exile_filter = parse_target_filter(row.text("exile_filter"));
+    if (option.return_to_hand > 0) option.return_filter = parse_target_filter(row.text("return_filter"));
+    for (const auto* filter : {&option.exile_filter, &option.return_filter})
+        for (const auto& alternative : filter->alternatives)
+            if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+                fail("cost filters can't name tapped, attacking or a controller: the cards are always yours");
+    if (row.supplied("condition")) {
+        const std::string condition = row.text("condition");
+        if (condition == "not_your_turn") option.condition = cost_option_condition::not_your_turn;
+        else if (condition == "your_turn") option.condition = cost_option_condition::your_turn;
+        else if (condition == "control") option.condition = cost_option_condition::control;
+        else fail("unknown condition " + condition);
+    }
+    if (row.supplied("condition_filter") != (option.condition == cost_option_condition::control))
+        fail("condition_filter goes with condition 'control', and only with it");
+    if (option.condition == cost_option_condition::control)
+        option.condition_filter = parse_target_filter(row.text("condition_filter"));
+    const bool pays_something = !option.mana.is_free() || option.life > 0 || option.exile_from_hand > 0 ||
+                                option.return_to_hand > 0;
+    if (option.kind == cost_option_kind::kicker) {
+        if (option.mana.is_free() || option.life > 0 || option.exile_from_hand > 0 || option.return_to_hand > 0 ||
+            option.condition != cost_option_condition::none)
+            fail("a kicker is a mana cost and nothing else");
+    } else if (!pays_something) {
+        fail("an alternative cost pays something");
+    }
+    return option;
 }
 
 // One card_static_abilities row. Each effect uses only its own columns.
@@ -1994,6 +2078,26 @@ static void validate_card(const card& c) {
     const bool is_spell = c.has_type(card_type::instant) || c.has_type(card_type::sorcery);
     const bool is_land = c.has_type(card_type::land);
     validate_card_shape(c, is_spell, is_land);
+    if (!c.cost_options.empty() && is_land) throw std::runtime_error(c.card_name + ": a land has no cost options");
+    if (std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+            return option.kind == cost_option_kind::kicker;
+        }) > 1)
+        throw std::runtime_error(c.card_name + ": one kicker at most");
+    for (const auto& option : c.cost_options)
+        if (option.kind == cost_option_kind::evoke && !c.is_permanent())
+            throw std::runtime_error(c.card_name + ": evoke belongs to a permanent spell");
+    {
+        const bool has_kicker = std::any_of(c.cost_options.begin(), c.cost_options.end(),
+                        [](const cost_option& option) { return option.kind == cost_option_kind::kicker; });
+        for (const effect& e : c.effects)
+            if ((e.condition == effect_condition::kicked || e.condition == effect_condition::not_kicked ||
+                 e.amount_kicked > 0) &&
+                (!has_kicker || e.event != effect_event::cast))
+                throw std::runtime_error(c.card_name + ": 'kicked' conditions are for a kicked spell's own effects");
+        for (const effect& e : c.effects)
+            if (e.amount_kicked > 0 && e.condition != effect_condition::none)
+                throw std::runtime_error(c.card_name + ": amount_kicked is for an instruction that always happens");
+    }
     if (!c.statics.empty() && !c.is_permanent() && !is_land)
         throw std::runtime_error(c.card_name + ": static abilities belong to permanents");
     for (const auto& ability : c.statics)
@@ -2189,6 +2293,20 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         }
     }
 
+    if (require_table(db.get(), "card_cost_options")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_cost_options ORDER BY card_id, position;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")),
+                                  "card_cost_options");
+            try {
+                c.cost_options.push_back(read_cost_option_row(row));
+            } catch (const std::runtime_error& error) {
+                throw std::runtime_error(c.card_name + ": " + error.what());
+            }
+        }
+    }
+
     if (require_table(db.get(), "card_zone_replacements")) {
         auto rows = prepare(db.get(),
             "SELECT card_id, kind, life FROM card_zone_replacements ORDER BY card_id, position;");
@@ -2275,6 +2393,9 @@ std::vector<card> load_all_cards(const std::string& database_path) {
     }
     for (card& c : cards) {
         if (c.has_keyword(keyword::prowess)) add_prowess(c);
+        if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
+                        [](const cost_option& option) { return option.kind == cost_option_kind::evoke; }))
+            add_evoke_sacrifice(c);
         if (c.has_keyword(keyword::battle_cry)) add_battle_cry(c);
         for (const auto each : c.keywords)
             if (each == keyword::exalted) add_exalted(c);
