@@ -439,14 +439,14 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, sear
 -- Spellseeker: When this creature enters, you may search your library for an instant or sorcery
 -- card with mana value 2 or less, reveal it, put it into your hand, then shuffle.
 -- Trinket Mage: ... for an artifact card with mana value 1 or less ...
-INSERT INTO card_effects (card_id, position, event, action, amount, target, search_filter, search_optional) VALUES
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_filter, optional) VALUES
     (1077, 1, 'enters', 'search_library', 0, 'you', 'instant mv<=2|sorcery mv<=2', 1),
     (1079, 1, 'enters', 'search_library', 0, 'you', 'artifact mv<=1', 1);
 
 -- Environmental Scientist: When this creature enters, you may search your library for a basic
 -- land card, reveal it, put it into your hand, then shuffle.
 INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_supertype,
-                          search_optional)
+                          optional)
     VALUES (1265, 1, 'enters', 'search_library', 0, 'you', 'Land', 'Basic', 1);
 
 -- Lórien Revealed: Draw three cards. / Islandcycling {1} ({1}, Discard this card: Search your
@@ -554,8 +554,7 @@ INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VA
 -- Wheel of Fortune: Each player discards their hand, then draws seven cards.
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (1242, 1, 'cast', 'discard_hand', 0, 'each_player'),
-    (1242, 2, 'cast', 'draw', 7, 'you'),
-    (1242, 3, 'cast', 'draw', 7, 'each_opponent');
+    (1242, 2, 'cast', 'draw', 7, 'each_player');
 
 -- Traumatic Critique: Traumatic Critique deals X damage to any target. Draw two cards, then
 -- discard a card.

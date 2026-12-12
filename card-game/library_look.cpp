@@ -8,9 +8,7 @@
 
 namespace {
 const library_look_request* pending_look(const Battle& b) {
-    if (b.step == turn_step::game_over || b.zone_moves || !b.priority.resolving || !b.priority.resolving->look)
-        return nullptr;
-    return &*b.priority.resolving->look;
+    return engine_detail::pending_resolution_choice<library_look_request>(b);
 }
 
 const card_instance* library_card(const Battle& b, int player, int id) {
@@ -83,7 +81,7 @@ std::optional<library_look_view> library_look_for(const Battle& b, int viewer) {
     for (int id : request->cards) {
         const auto* object = library_card(b, viewer, id);
         if (!object) continue;
-        view.cards.push_back({id, object->source.card_name, can_take(request->spec, object->source, viewer)});
+        view.cards.push_back({id, object->source->card_name, can_take(request->spec, object->source, viewer)});
     }
     return view;
 }
@@ -111,14 +109,10 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     for (int id : choice.hand) moves.push_back({id, {zone::hand}});
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});
 
-    b.priority.resolving->look.reset();
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
-    if (b.zone_moves) {
-        if (choice.shuffle) b.shuffle_after_zone_move = player;
-        return true;
-    }
-    if (choice.shuffle) engine_detail::shuffle_library(b, player);
-    engine_detail::resume_resolution(b);
+    if (choice.shuffle)
+        engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
+    engine_detail::finish_resolution_choice(b);
     return true;
 }
 
@@ -143,6 +137,6 @@ bool engine_detail::start_library_look(Battle& b, int player, const library_look
     if (seen == 0) return false;
     library_look_request request{b.priority.next_search_id++, player, spec, {}};
     for (std::size_t i = 0; i < seen; ++i) request.cards.push_back(library[library.size() - 1 - i].id);
-    b.priority.resolving->look = std::move(request);
+    b.priority.resolving->choice = std::move(request);
     return true;
 }

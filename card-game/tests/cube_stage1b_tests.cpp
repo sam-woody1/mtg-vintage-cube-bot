@@ -14,16 +14,6 @@ const std::vector<std::string> cube_stage1b_cards_with_tests = {
 };
 
 namespace {
-mana_pool pool_of(int w, int u, int b, int r, int g, int c) {
-    mana_pool pool;
-    pool.white = w;
-    pool.blue = u;
-    pool.black = b;
-    pool.red = r;
-    pool.green = g;
-    pool.colorless = c;
-    return pool;
-}
 
 bool same_pool(const mana_pool& a, const mana_pool& b) {
     return a.white == b.white && a.blue == b.blue && a.black == b.black && a.red == b.red &&
@@ -53,10 +43,6 @@ struct fixture {
     }
 };
 
-void report(bool ok, const std::string& name, const char* what) {
-    if (!ok) std::cout << "  " << name << ": " << what << "\n";
-    CHECK(ok);
-}
 
 target creature_at(const Battle& b, int player, int id) {
     const auto& field = b.players[player].battlefield;
@@ -227,7 +213,7 @@ void test_triomes(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!activate_ability(f.b, 1, id, 1), name, "only its owner cycles it");
         const auto hand = f.b.players[0].hand.size();
         CHECK(activate_ability(f.b, 0, id, 1));
-        report(f.b.players[0].hand.size() == hand - 1 && f.b.players[0].graveyard.back().source.card_name == name &&
+        report(f.b.players[0].hand.size() == hand - 1 && f.b.players[0].graveyard.back().source->card_name == name &&
                f.pool().total() == 0 && f.b.players[0].lands_played_this_turn == 1, name, "discarded as a cost");
         CHECK(pass_pair(f.b));
         report(f.b.players[0].hand.size() == hand, name, "draws a card");
@@ -286,7 +272,7 @@ void test_mox_opal_and_legend_rule(const std::vector<card>& deck, const std::vec
         CHECK(!choose_game_event(f.b, 1, choice->id, keep));
         CHECK(choose_game_event(f.b, 0, choice->id, keep));
         const auto& field = f.b.players[0].battlefield;
-        report(field.size() == 1 && field.front().id == kept && f.b.players[0].graveyard.back().source.card_name ==
+        report(field.size() == 1 && field.front().id == kept && f.b.players[0].graveyard.back().source->card_name ==
                "Mox Opal" && priority_player(f.b) == 0, "Mox Opal", "the other goes to the graveyard");
         CHECK((kept == first) == (keep == 0));
     }
@@ -358,6 +344,8 @@ void test_delighted_halfling(const std::vector<card>& deck, const std::vector<ca
         CHECK(f.b.players[0].restricted_mana.size() == 1);
         CHECK(!play_card(f.b, 0, f.hand(0, "Grizzly Bear")));   // not legendary
         CHECK(play_card(f.b, 0, put_in_hand(f.b, 0, legendary_bear)));
+        CHECK(!f.b.priority.stack.empty());
+        if (f.b.priority.stack.empty()) return;
         CHECK(f.b.priority.stack.back().uncounterable && f.pool().total() == 0);
         // The opponent's Counterspell resolves, but the spell can't be countered.
         const int spell = f.b.priority.stack.back().id;
@@ -369,7 +357,7 @@ void test_delighted_halfling(const std::vector<card>& deck, const std::vector<ca
         resolve_pending(f.b);
         const auto& field = f.b.players[0].battlefield;
         CHECK(std::any_of(field.begin(), field.end(), [](const permanent& p) {
-            return p.source.card_name == "Legendary Bear";
+            return p.source->card_name == "Legendary Bear";
         }));
     }
     {
@@ -377,7 +365,7 @@ void test_delighted_halfling(const std::vector<card>& deck, const std::vector<ca
         fixture f(deck, all);
         f.pool() = pool_of(0, 0, 0, 0, 1, 1);
         CHECK(play_card(f.b, 0, put_in_hand(f.b, 0, legendary_bear)));
-        CHECK(!f.b.priority.stack.back().uncounterable);
+        CHECK(!f.b.priority.stack.empty() && !f.b.priority.stack.back().uncounterable);
     }
 }
 

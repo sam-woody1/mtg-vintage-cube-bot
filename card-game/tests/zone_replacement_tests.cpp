@@ -14,7 +14,7 @@ void optional_entry(const std::vector<card>& deck, const card& ford, const card&
         const int before = b.players[0].life;
         const int index = put_in_hand(b, 0, ford);
         const int id = b.players[0].hand[index].id;
-        CHECK(apply_game_action(b, {0, play_action{index}}));
+        CHECK(apply_game_action(b, {0, play_action{id}}));
         CHECK(b.players[0].lands_played_this_turn == 1);
         auto choice = zone_choice_for(b, 0);
         if (mode == 4) {
@@ -98,9 +98,14 @@ void replay_with_pending_choice(const card& ford) {
     const game_setup setup{{lands, lands}, 55, 1};
     std::vector<game_action> prefix{
         {1, keep_action{}}, {0, keep_action{}}, {-1, advance_action{}},
-        {1, pass_action{}}, {0, pass_action{}}, {1, play_action{0}}
+        {1, pass_action{}}, {0, pass_action{}}
     };
     Battle b;
+    CHECK(!replay_game(b, setup, prefix) && !b.players[1].hand.empty());
+    // Actions name cards by object ID: the same setup always gives the same IDs.
+    const int land = b.players[1].hand.front().id;
+    CHECK(!apply_game_action(b, {1, play_action{land + 1000}}));   // no such card
+    prefix.push_back({1, play_action{land}});
     CHECK(!replay_game(b, setup, prefix));
     const auto choice = zone_choice_for(b, 1);
     CHECK(choice && choice->kind == zone_choice_kind::pay_life);

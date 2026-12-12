@@ -134,12 +134,12 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     Player& p = b.players[player_index];
     if(hand_index < 0 || static_cast<std::size_t>(hand_index) >= p.hand.size()) return false; 
 
-    if(p.hand[hand_index].source.has_type(card_type::land))
+    if(p.hand[hand_index].source->has_type(card_type::land))
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
                choice.phyrexian_life.empty() && play_land(b, player_index, hand_index);
     const auto& object = p.hand[hand_index];
     return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
-                      object, object.source.cost, false, targets, allocation, choice);
+                      object, object.source->cost, false, targets, allocation, choice);
 }
 
 bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::vector<target>& targets,
@@ -148,7 +148,7 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location || location->area != zone::graveyard || location->player != player_index) return false;
     const auto& object = b.players[player_index].graveyard[location->index];
-    const auto& permission = object.source.cast_from_graveyard;
+    const auto& permission = object.source->cast_from_graveyard;
     if (!permission || object.identity.owner != player_index) return false;
     return cast_spell(b, player_index, *location, object, permission->cost, permission->exile_on_leave_stack,
                       targets, allocation, choice);
@@ -165,7 +165,7 @@ bool cast_with_permission(Battle& b, int player, int object_id, const std::vecto
     if (!object) return false;
     for (const auto& option : options) {
         if (permission_id != 0 && permission_id != option.id) continue;
-        const mana_cost& cost = option.alternate_cost ? *option.alternate_cost : object->source.cost;
+        const mana_cost& cost = option.alternate_cost ? *option.alternate_cost : object->source->cost;
         if (cast_spell(b, player, *location, *object, cost, option.exile_on_leave_stack, targets, allocation, choice))
             return true;
     }
@@ -176,7 +176,7 @@ static void untap_step(Battle& b){
     b.turn_number++; 
     b.players[b.active_player].turns_started++;
     for(permanent& c : b.players[b.active_player].battlefield){
-        if (!(c.source.doesnt_untap && has_printed_abilities(b, c))) c.tapped = false;
+        if (!(c.source->doesnt_untap && has_printed_abilities(b, c))) c.tapped = false;
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;
@@ -353,8 +353,7 @@ bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes){
     std::vector<zone_move> moves;
     for (int index : hand_indexes) moves.push_back({p.hand[index].id, {zone::graveyard}});
     engine_detail::move_cards_simultaneously(b, moves);
-    if (b.zone_moves) b.cleanup_after_zone_move = true;
-    else engine_detail::complete_cleanup(b);
+    engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::complete_cleanup});
     return true;
 }
 

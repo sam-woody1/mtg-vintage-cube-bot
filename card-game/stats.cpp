@@ -8,8 +8,8 @@
 #include <utility>
 
 combat_stats current_stats(const permanent& object) {
-    std::int64_t power = object.source.power.value_or(0);
-    std::int64_t toughness = object.source.toughness.value_or(0);
+    std::int64_t power = object.source->power.value_or(0);
+    std::int64_t toughness = object.source->toughness.value_or(0);
 
     // The modifier list is in application order. Each operation class uses that
     // order independently so setting a base value cannot erase an adjustment.

@@ -57,8 +57,8 @@ bool engine_detail::start_legend_rule_choice(Battle& b) {
         const int player = (b.active_player + offset) % 2;
         std::map<std::string, std::vector<int>> by_name;
         for (const auto& object : b.players[player].battlefield)
-            if (object.source.has_supertype(card_supertype::legendary))
-                by_name[object.source.card_name].push_back(object.id);
+            if (object.source->has_supertype(card_supertype::legendary))
+                by_name[object.source->card_name].push_back(object.id);
         for (const auto& [name, ids] : by_name) {
             if (ids.size() < 2) continue;
             event_choice choice{b.next_event_choice_id++, player, event_choice_kind::legend_rule, {}};

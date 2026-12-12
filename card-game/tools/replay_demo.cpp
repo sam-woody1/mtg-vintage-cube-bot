@@ -12,7 +12,7 @@ void append_objects(std::ostream& out, const Zone& zone) {
     out << '|' << zone.size();
     for (const auto& object : zone)
         out << ' ' << object.id << ' ' << object.identity.id << ' ' << object.identity.owner
-            << ' ' << object.source.id;
+            << ' ' << object.source->id;
 }
 
 std::string final_state(const Battle& b) {
@@ -30,7 +30,7 @@ std::string final_state(const Battle& b) {
     }
     append_objects(out, b.exile);
     for (const auto& entry : b.priority.stack)
-        out << '|' << entry.id << ' ' << entry.source.id << ' ' << entry.controller;
+        out << '|' << entry.id << ' ' << entry.source->id << ' ' << entry.controller;
     out << '|' << b.rng;
     return out.str();
 }

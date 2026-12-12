@@ -1,25 +1,42 @@
 cmake_minimum_required(VERSION 3.15)
 project(card_game LANGUAGES C CXX)
 
+# Optimised by default; pass -DCMAKE_BUILD_TYPE=Debug for debugging.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# Warnings for our own code (not the bundled SQLite).
+function(card_game_warnings target)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+    elseif(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    endif()
+endfunction()
+
 add_library(card_game_sqlite STATIC sqlite3.c)
 find_package(Threads REQUIRED)
 target_link_libraries(card_game_sqlite PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 add_library(card_engine STATIC
     abilities.cpp battle.cpp cards.cpp casting_permissions.cpp combat.cpp combat_damage.cpp
     continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp graveyard_effects.cpp
-    hand_choice.cpp library_look.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
+    hand_choice.cpp library_look.cpp optional_choice.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
     zone_replacements.cpp zone_triggers.cpp zones.cpp)
 target_compile_features(card_engine PUBLIC cxx_std_17)
 target_include_directories(card_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(card_engine PRIVATE card_game_sqlite)
+card_game_warnings(card_engine)
 
 add_executable(card-game main.cpp)
 target_link_libraries(card-game PRIVATE card_engine)
+card_game_warnings(card-game)
 
 add_executable(build_card_database tools/build_card_database.cpp)
 target_compile_features(build_card_database PRIVATE cxx_std_17)
 target_include_directories(build_card_database PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(build_card_database PRIVATE card_game_sqlite)
+card_game_warnings(build_card_database)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/cards.db"
     COMMAND build_card_database "${CMAKE_CURRENT_SOURCE_DIR}/cards.sql"
             "${CMAKE_CURRENT_BINARY_DIR}/cards.db"
@@ -34,22 +51,24 @@ add_dependencies(card-game card_database)
 
 add_executable(card-engine-replay tools/replay_demo.cpp tools/replay_policy.cpp)
 target_link_libraries(card-engine-replay PRIVATE card_engine)
+card_game_warnings(card-engine-replay)
 add_dependencies(card-engine-replay card_database)
 
 include(CTest)
 if(BUILD_TESTING)
     add_executable(card_engine_tests
-        tests/tests.cpp tests/stack_tests.cpp tests/combat_damage_tests.cpp tests/zone_tests.cpp
+        tests/tests.cpp tests/test_support.cpp tests/stack_tests.cpp tests/combat_damage_tests.cpp tests/zone_tests.cpp
         tests/ability_tests.cpp tests/library_search_tests.cpp tests/battlefield_search_tests.cpp
         tests/graveyard_effect_tests.cpp tests/graveyard_cast_tests.cpp
         tests/casting_permission_tests.cpp tests/continuous_effect_tests.cpp tests/effects_catalog_tests.cpp
         tests/zone_replacement_tests.cpp tests/zone_event_tests.cpp
-        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp tests/hand_choice_tests.cpp
+        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp tests/hand_choice_tests.cpp tests/optional_choice_tests.cpp tests/each_player_tests.cpp
         tests/cube_catalog_tests.cpp
         tests/cube_card_tests.cpp tests/cube_stage1_tests.cpp tests/cube_stage1b_tests.cpp
         tests/cube_stage2_tests.cpp tests/cube_stage2b_tests.cpp
         tests/cube_stage2c_tests.cpp tests/cube_stage2d_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
+    card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)
     add_test(NAME engine COMMAND card_engine_tests)
     add_test(NAME replay_default COMMAND card-engine-replay)

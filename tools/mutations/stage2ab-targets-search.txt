@@ -1,0 +1,34 @@
+# Stage 2 parts 1 and 2: target filters and library search. "label | SQL" per line.
+strip mine any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1545
+strip mine no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1545
+wasteland hits basics | UPDATE card_effects SET target_filter='land' WHERE card_id=1550
+cut down limit 6 | UPDATE card_effects SET target_filter='power+toughness<=6' WHERE card_id=1153
+cut down limit 4 | UPDATE card_effects SET target_filter='power+toughness<=4' WHERE card_id=1153
+exorcise power 3 | UPDATE card_effects SET target_filter='artifact|enchantment|creature power>=3' WHERE card_id=1049
+exorcise no enchantments | UPDATE card_effects SET target_filter='artifact|creature power>=4' WHERE card_id=1049
+exorcise destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1049
+scolding power only | UPDATE card_effects SET target_filter='creature power<=2' WHERE card_id=1098
+unearth mv 4 | UPDATE card_effects SET target_filter='mv<=4' WHERE card_id=1175 AND event='cast'
+unearth no cycling | DELETE FROM card_activated_abilities WHERE card_id=1175
+haywire hits creatures | UPDATE card_effects SET target_filter='artifact|enchantment' WHERE card_id=1256 AND event='activated'
+haywire no life | DELETE FROM card_effects WHERE card_id=1256 AND event='dies'
+salvagers mv 2 | UPDATE card_effects SET target_filter='artifact mv<=2' WHERE card_id=1031
+salvagers costs 1 | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1031
+firebolt 3 damage | UPDATE card_effects SET amount=3 WHERE card_id=1238
+firebolt no flashback | DELETE FROM card_graveyard_casting WHERE card_id=1238
+demonic to top | UPDATE card_effects SET search_destination='library_top' WHERE card_id=1178
+vampiric to hand | UPDATE card_effects SET search_destination=NULL WHERE card_id=1158 AND position=1
+vampiric no life | DELETE FROM card_effects WHERE card_id=1158 AND position=2
+seal loses 1 | UPDATE card_effects SET amount=1 WHERE card_id=1170 AND position=2
+entomb to hand | UPDATE card_effects SET search_destination=NULL WHERE card_id=1155
+enlightened no enchantment | UPDATE card_effects SET search_filter='artifact' WHERE card_id=1040
+enlightened to hand | UPDATE card_effects SET search_destination=NULL WHERE card_id=1040
+mystical no sorcery | UPDATE card_effects SET search_filter='instant' WHERE card_id=1095
+spellseeker mv 3 | UPDATE card_effects SET search_filter='instant mv<=3|sorcery mv<=3' WHERE card_id=1077
+spellseeker not optional | UPDATE card_effects SET optional=NULL WHERE card_id=1077
+trinket mv 2 | UPDATE card_effects SET search_filter='artifact mv<=2' WHERE card_id=1079
+# Dropping the Land type or adding a 'basic land' filter keeps the same meaning (only lands are basic).
+scientist any land | UPDATE card_effects SET search_supertype=NULL WHERE card_id=1265
+lorien any land | UPDATE card_effects SET search_subtype=NULL, search_type='Land' WHERE card_id=1123
+lorien draws 2 | UPDATE card_effects SET amount=2 WHERE card_id=1123 AND event='cast'
+lorien cycling costs 2 | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1123

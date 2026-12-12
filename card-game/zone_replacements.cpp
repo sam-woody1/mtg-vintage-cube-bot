@@ -82,8 +82,8 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
 
     for (const auto& player : b.players) {
         for (const auto& source : player.battlefield) {
-            for (std::size_t i = 0; i < source.source.zone_replacements.size(); ++i) {
-                const auto rule = source.source.zone_replacements[i];
+            for (std::size_t i = 0; i < source.source->zone_replacements.size(); ++i) {
+                const auto rule = source.source->zone_replacements[i];
                 const bool matches =
                     (rule.kind == zone_replacement_kind::permanents_enter_tapped &&
                      to == zone::battlefield) ||

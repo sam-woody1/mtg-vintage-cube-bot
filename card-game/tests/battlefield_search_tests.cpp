@@ -4,7 +4,7 @@
 namespace {
 int library_object(const Player& player, const std::string& name) {
     const auto found = std::find_if(player.library.begin(), player.library.end(), [&](const auto& object) {
-        return object.source.card_name == name;
+        return object.source->card_name == name;
     });
     return found == player.library.end() ? 0 : found->id;
 }
@@ -41,7 +41,7 @@ void test_search_to_battlefield(const card& forest, const card& mountain, const 
     if (!location || !wrong_subtype || !wrong_supertype) return;
     const int physical = player.library[location->index].identity.id;
     const auto choices_expected = std::count_if(player.library.begin(), player.library.end(), [&](const auto& object) {
-        return object.source.card_name == forest.card_name || object.source.card_name == observer.card_name;
+        return object.source->card_name == forest.card_name || object.source->card_name == observer.card_name;
     });
     CHECK(view->options.size() == static_cast<std::size_t>(choices_expected));
     CHECK(std::all_of(view->options.begin(), view->options.end(), [&](const auto& option) {
@@ -63,12 +63,12 @@ void test_search_to_battlefield(const card& forest, const card& mountain, const 
     CHECK(choose_library_card(b, 0, view->request_id, pick ? std::optional<int>{land} : std::nullopt));
     CHECK(library_order(player) == expected && b.rng == expected_rng);
     CHECK(player.life == 22 && player.hand.size() == hand_size && player.lands_played_this_turn == 1);
-    CHECK(player.graveyard.size() == 1 && player.graveyard.back().source.card_name == survey.card_name);
+    CHECK(player.graveyard.size() == 1 && player.graveyard.back().source->card_name == survey.card_name);
     if (pick) {
         CHECK(player.battlefield.size() == 3);
         const auto& entered = player.battlefield.back();
-        const bool tapped = survey.effects.front().search->enters_tapped;
-        CHECK(entered.source.card_name == observer.card_name && entered.tapped == tapped);
+        const bool tapped = survey.effects.front().search()->enters_tapped;
+        CHECK(entered.source->card_name == observer.card_name && entered.tapped == tapped);
         CHECK(entered.identity.id == physical && entered.identity.owner == 0 && entered.controller == 0);
         CHECK(entered.id != land && !engine_detail::locate_card(b, land));
         if (tapped) {
@@ -114,15 +114,15 @@ void run_battlefield_search_tests(const std::vector<card>& all) {
     const auto observer = find_card(all, "Bellgrove Underpass");
     CHECK(forest.has_type(card_type::land) && forest.has_supertype(card_supertype::basic) && forest.has_subtype("Forest"));
     CHECK(mountain.has_supertype(card_supertype::basic) && mountain.has_subtype("Mountain") && !mountain.has_subtype("Forest"));
-    CHECK(survey.effects.size() == 2 && survey.effects.front().search);
-    if (survey.effects.size() != 2 || !survey.effects.front().search) return;
-    const auto& spec = *survey.effects.front().search;
+    CHECK(survey.effects.size() == 2 && survey.effects.front().search());
+    if (survey.effects.size() != 2 || !survey.effects.front().search()) return;
+    const auto& spec = *survey.effects.front().search();
     CHECK(spec.type == card_type::land && spec.supertype == card_supertype::basic && spec.subtype == "Forest");
     CHECK(spec.destination == search_destination::battlefield && spec.enters_tapped);
     test_search_to_battlefield(forest, mountain, survey, observer, true);
     test_search_to_battlefield(forest, mountain, survey, observer, false);
     auto untapped_survey = survey;
-    untapped_survey.effects.front().search->enters_tapped = false;
+    untapped_survey.effects.front().search()->enters_tapped = false;
     test_search_to_battlefield(forest, mountain, untapped_survey, observer, true);
     test_entry_defaults(forest, survey, observer);
 }

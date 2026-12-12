@@ -98,6 +98,31 @@ inline int put_in_hand(Battle& b, int player, const card& c) {
     return static_cast<int>(b.players[player].hand.size()) - 1;
 }
 
+// Prints `name: what` and fails the check when `ok` is false.
+void report(bool ok, const std::string& name, const char* what);
+mana_pool pool_of(int w, int u, int b, int r, int g, int c);
+
+// Puts a card on top of a player's library. Returns its object ID.
+inline int put_on_library_top(Battle& b, int player, const card& c) {
+    b.players[player].library.push_back(engine_detail::make_card_instance(b, player, c));
+    return b.players[player].library.back().id;
+}
+
+// Replaces a player's hand with these cards. Returns their object IDs in hand order.
+inline std::vector<int> set_hand(Battle& b, int player, const std::vector<card>& cards) {
+    b.players[player].hand.clear();
+    std::vector<int> ids;
+    for (const auto& each : cards) ids.push_back(b.players[player].hand[put_in_hand(b, player, each)].id);
+    return ids;
+}
+
+// Each row edits a copy of cards.db (it must change exactly one row, unless it changes the schema)
+// and the loader must refuse it.
+struct bad_row { const char* sql; const char* reason; bool schema_change = false; };
+void expect_rejected_rows(const bad_row* rows, std::size_t count, const char* what);
+template <std::size_t N>
+void expect_rejected_rows(const bad_row (&rows)[N], const char* what) { expect_rejected_rows(rows, N, what); }
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -121,6 +146,8 @@ void run_target_filter_tests(const std::vector<card>& deck, const std::vector<ca
 void run_search_filter_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_library_look_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_hand_choice_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_optional_choice_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_each_player_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);

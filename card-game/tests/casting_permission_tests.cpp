@@ -134,7 +134,7 @@ void test_exiled_source_cannot_target_itself(const std::vector<card>& deck) {
     card dispatch;
     dispatch.types = {card_type::instant};
     effect grant{effect_event::cast, effect_action::grant_temporary_cast, 0, target_kind::exile_card};
-    grant.temporary_cast = temporary_cast_spec{mana_cost{}, false};
+    grant.details = temporary_cast_spec{mana_cost{}, false};
     dispatch.effects = {grant};
     const int source = put_in_zone(b, 0, dispatch, zone::exile);
     const int other = put_in_zone(b, 1, find_card(deck, "Lightning Bolt"), zone::exile);

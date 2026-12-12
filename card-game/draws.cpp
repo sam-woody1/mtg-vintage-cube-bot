@@ -34,22 +34,22 @@ std::vector<draw_candidate> candidates(const Battle& b, const draw_batch& batch)
         if (timed.player == player) add({draw_rule_location::timed, timed.id}, timed.rule, timed.source);
     for (int controller : {0, 1}) {
         for (const auto& object : b.players[controller].battlefield) {
-            const auto& rules = object.source.draw_replacements;
+            const auto& rules = object.source->draw_replacements;
             if (rules.empty() || !has_printed_abilities(b, object)) continue;
             for (std::size_t i = 0; i < rules.size(); ++i) {
                 const auto rule = rules[i];
                 if (rule.kind != draw_rule_kind::mill_and_return && (player != controller) == rule.opponent)
-                    add({draw_rule_location::battlefield, object.id, i}, rule, object.source.card_name);
+                    add({draw_rule_location::battlefield, object.id, i}, rule, object.source->card_name);
             }
         }
     }
     for (const auto& object : drawing.graveyard) {
-        const auto& rules = object.source.draw_replacements;
+        const auto& rules = object.source->draw_replacements;
         for (std::size_t i = 0; i < rules.size(); ++i) {
             const auto rule = rules[i];
             if (rule.kind == draw_rule_kind::mill_and_return && rule.amount > 0 &&
                 static_cast<std::size_t>(rule.amount) <= drawing.library.size())
-                add({draw_rule_location::graveyard, object.id, i}, rule, object.source.card_name);
+                add({draw_rule_location::graveyard, object.id, i}, rule, object.source->card_name);
         }
     }
     return result;

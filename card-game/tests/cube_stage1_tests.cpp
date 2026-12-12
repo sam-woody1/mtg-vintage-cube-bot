@@ -71,10 +71,6 @@ struct stage1_fixture {
     void untap(int id) { find_permanent(b, id)->tapped = false; }
 };
 
-void report(bool ok, const std::string& name, const char* what) {
-    if (!ok) std::cout << "  " << name << ": " << what << "\n";
-    CHECK(ok);
-}
 
 // The ability's two options make exactly the two colors in `pair` (in either order), one mana
 // each, and the ability is spent until the source untaps.
@@ -201,7 +197,7 @@ void test_any_color_sources(const std::vector<card>& deck, const std::vector<car
         CHECK(cast_and_resolve(f.b, 0, lotus));   // {0}
         const int id = f.b.players[0].battlefield.back().id;
         report(f.produces(id, 1, option, colors(five.substr(option, 1), 3)), "Black Lotus", "three of one color");
-        CHECK(f.b.players[0].battlefield.empty() && f.b.players[0].graveyard.back().source.card_name == "Black Lotus");
+        CHECK(f.b.players[0].battlefield.empty() && f.b.players[0].graveyard.back().source->card_name == "Black Lotus");
         const int petal = f.field(0, "Lotus Petal");
         report(f.produces(petal, 1, option, colors(five.substr(option, 1))), "Lotus Petal", "one of any color");
         CHECK(f.b.players[0].battlefield.empty() && !activate_mana_ability(f.b, 0, petal, 1, option));
@@ -285,7 +281,7 @@ void test_spirit_guides(const std::vector<card>& deck, const std::vector<card>& 
         const int id = f.b.players[0].hand[index].id;
         report(!activate_mana_ability(f.b, 1, id, 1, 0), name, "only its owner, with priority");
         report(f.produces(id, 1, 0, colors(color)), name, "adds its color");
-        report(f.b.exile.size() == 1 && f.b.exile.back().source.card_name == name, name, "exiled as the cost");
+        report(f.b.exile.size() == 1 && f.b.exile.back().source->card_name == name, name, "exiled as the cost");
         // A legal game action, with the same result.
         const int second = f.b.players[0].hand[f.hand(0, name)].id;
         CHECK(is_legal_game_action(f.b, {0, mana_action{second, 1, 0}}));
@@ -306,7 +302,7 @@ void test_fast_lands(const std::vector<card>& deck, const std::vector<card>& all
             f.field(0, "Grizzly Bear");   // not a land
             CHECK(play_card(f.b, 0, f.hand(0, name)));
             const auto& entered = f.b.players[0].battlefield.back();
-            report(entered.source.card_name == name && entered.tapped == (others == 3), name, "tapped with three other lands");
+            report(entered.source->card_name == name && entered.tapped == (others == 3), name, "tapped with three other lands");
             if (others == 2) check_two_colors(f, name, entered.id, 1, pair);
         }
     }
@@ -372,7 +368,7 @@ void test_fetch_lands(const std::vector<card>& deck, const std::vector<card>& al
         // Count matching cards independently of the search implementation.
         std::size_t matching = 0;
         for (const auto& object : library) {
-            const auto& source = object.source;
+            const card& source = object.source;
             const bool fits = fetch.first ? source.has_subtype(fetch.first) || source.has_subtype(fetch.second)
                                           : source.has_type(card_type::land) && source.has_supertype(card_supertype::basic);
             if (fits) ++matching;
@@ -385,7 +381,7 @@ void test_fetch_lands(const std::vector<card>& deck, const std::vector<card>& al
             if (option.name == fetch.found) chosen = option.object_id;
         CHECK(choose_library_card(f.b, 0, view->request_id, chosen));
         const auto& field = f.b.players[0].battlefield;
-        report(field.size() == 1 && field.front().source.card_name == fetch.found && !field.front().tapped,
+        report(field.size() == 1 && field.front().source->card_name == fetch.found && !field.front().tapped,
                name, "puts it onto the battlefield untapped");
     }
 }

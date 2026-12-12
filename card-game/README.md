@@ -165,10 +165,9 @@ the card put on top, as Vampiric Tutor says), or `battlefield` for a search
 that finds only permanents, with `search_enters_tapped` set to `1` to set
 its entry state. `enters_tapped` triggers are collected only for an object
 that is tapped when it enters. The library is shuffled after a pick or skip,
-and the next instruction runs. With `search_optional` set to `1` ("you may
-search"), the player can instead call `decline_library_search`, or submit a
-`search_action` with `decline` set. Nothing moves, the library isn't
-shuffled, and `library_search_view::may_decline` reports the option.
+and the next instruction runs. "You may search" is an optional instruction
+(see below): a player who says no doesn't search, and the library isn't
+shuffled.
 `library_search_for` returns only the requesting player's current search,
 with names and selectable cards sorted independently of library order.
 
@@ -202,6 +201,23 @@ A discard with a real choice pauses resolution. `hand_choice_for` shows the
 chooser the hand with eligible cards marked, and `choose_hand_cards` or a
 `hand_choice_action` takes exactly `count` of them. `known_hand_cards` lists the
 cards in the opponent's hand that a player has seen.
+
+"You may" instructions set `optional` to `1` on their `card_effects` row. As the
+instruction resolves, its controller gets `decision_kind::optional_choice`:
+`optional_choice_for` names the source and the action, and `choose_optional` or
+an `optional_action` answers yes or no. Each optional instruction asks on its
+own. An instruction whose target has become illegal does nothing, so it asks
+nothing.
+
+Target `each_player` reaches both players and `each_opponent` the other player
+(games are always two-player). Draws and discards go one player at a time,
+active player first (rule 101.4). If one player's draw stops for a replacement
+choice, the other player's draw waits and then happens. For "each player
+discards", every player chooses in that order and the cards are then discarded
+together. Damage, life changes, mills and random discards happen to both
+players at once. The loader accepts `each_player` on `draw`, `discard`,
+`discard_random`, `discard_hand`, `lose_life`, `gain_life`, `damage`,
+`damage_unpreventable` and `mill`, and refuses it elsewhere.
 
 Graveyard effects can target cards in either graveyard or restrict the target
 to the acting player's graveyard. The catalog can additionally restrict the
@@ -290,8 +306,11 @@ submit the request ID through `choose_game_event` or the typed
 `game_actions.h` exposes the next decision and the responsible player, typed
 action submission, a side-effect-free legality probe, and seeded replay.
 Clients supply parameters such as targets, attackers, and replacement options.
-Record accepted actions with the ordered starting decks, seed, and starting
-player to replay the same game with the same engine build.
+Actions name cards and permanents by object ID, never by position: a target
+names a permanent with `target::permanent_id`, and a target that gives a
+battlefield position is refused. Record accepted actions with the ordered
+starting decks, seed, and starting player to replay the same game with the same
+engine build.
 
 `Replay Green` and `Replay Red` share a 22-card singleton fixture pool, with
 Forest and Mountain supplied separately. From the build directory, run
@@ -310,7 +329,8 @@ Both players share the keyboard.
   `cast-graveyard <card ID>` on cards with a graveyard casting permission.
 - Use `cast-permitted <card ID>` for temporary grants shown beside a graveyard
   or exiled card. Select the grant ID when more than one applies.
-- During a library search, enter the option number, `-1` to find nothing, or `-2` to not search when the search is optional.
+- For a "you may" instruction, enter `1` to do it or `0` not to.
+- During a library search, enter the option number, or `-1` to find nothing.
 - When a discard needs a choice, enter the number of each card to discard (marked cards are eligible).
 - When looking at the top of your library, enter a destination for each card in turn (`0` top, `1` bottom, `2` graveyard, `3` hand, as the effect allows). Then enter the order of the top and bottom groups as card numbers, top first, and answer whether to shuffle when the effect allows it.
 - For a zone replacement, enter the numbered effect or life-payment decision.
@@ -321,6 +341,20 @@ Both players share the keyboard.
 - Blocking: how many blockers, then for each: your blocker's index, the attacker's index
 - Combat damage: when an attacker has more than one legal assignment, enter the damage for each blocker and any damage to the defending player. Damage is dealt once all assignments are valid.
 - End of turn: with more than 7 cards in hand, type the indexes of the cards to discard
+
+## Testing
+
+From the build directory, `card_engine_tests` runs every engine and card test
+(CTest also runs the replay demo). `cube_card_tests` checks every cube card's
+ability costs against its oracle text: {T}, mana, life and sacrificing the
+source. The ability rows are written by hand and the oracle text comes from
+Scryfall, so a typo in either fails the suite.
+
+`node tools/mutate-cards.mjs tools/mutations/*.txt` changes card rows one at a
+time in a scratch copy of `cards.db` and checks that each change fails the
+suite or the loader. `--auto` also derives mutations from every cube row
+(deleted rows, amounts, costs and {T}). The build defaults to Release with
+warnings on.
 
 ## Rules audit
 

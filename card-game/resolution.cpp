@@ -16,10 +16,95 @@ bool condition_holds(const Battle& b, int controller, effect_condition condition
     return false;
 }
 
+// The players a draw or discard instruction affects, in APNAP order. Empty if its target is gone.
+std::vector<int> recipients(const Battle& b, const stack_entry& entry, const effect& instruction,
+                            const target& chosen) {
+    switch (instruction.target) {
+        case target_kind::you: return {entry.controller};
+        case target_kind::player:
+            if (chosen.player_index >= 0 && chosen.permanent_index == -1) return {chosen.player_index};
+            return {};
+        case target_kind::opponent:
+        case target_kind::each_opponent: return {1 - entry.controller};
+        case target_kind::each_player: return {b.active_player, 1 - b.active_player};
+        default: return {};
+    }
+}
+
+// Carries on with the current per-player instruction. True if resolution has to wait.
+bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    const effect& instruction = entry.source->effects[progress.next_effect - 1];
+    const int count = instruction.amount_is_x ? entry.x : instruction.amount;
+    while (!progress.players_left.empty()) {
+        const int player = progress.players_left.front();
+        progress.players_left.erase(progress.players_left.begin());
+        if (instruction.action == effect_action::draw) {
+            engine_detail::draw_cards(b, player, count);
+        } else {
+            const int chooser = instruction.action == effect_action::discard ? player : entry.controller;
+            if (engine_detail::start_hand_discard(b, chooser, player, count, instruction.card_choice())) return true;
+        }
+        if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
+    }
+    if (!progress.held_discards.empty()) {
+        engine_detail::discard_cards(b, std::exchange(progress.held_discards, {}));
+        if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
+    }
+    return false;
+}
+
+// Carries out one instruction. True if resolution has to wait (a choice, a game event, or the
+// game ended).
+bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progress& progress,
+                         const effect& instruction, const target& chosen) {
+    using namespace engine_detail;
+    const auto must_wait = [&b] { return b.step == turn_step::game_over || pending_game_event(b); };
+    switch (instruction.action) {
+        case effect_action::untap_source:
+            if (auto* source = find_permanent(b, entry.source_object_id)) source->tapped = false;
+            return false;
+        case effect_action::source_to_library_top:
+            if (find_permanent(b, entry.source_object_id)) move_card(b, entry.source_object_id, {zone::library});
+            return must_wait();
+        case effect_action::library_look:
+            return instruction.look() &&
+                start_library_look(b, entry.controller, *instruction.look(),
+                                   instruction.amount_is_x ? entry.x : instruction.amount);
+        case effect_action::draw:
+        case effect_action::discard:
+        case effect_action::discard_chosen:
+            progress.players_left = recipients(b, entry, instruction, chosen);
+            return continue_per_player(b, entry, progress);
+        case effect_action::search_library:
+            if (instruction.target != target_kind::you || !instruction.search() ||
+                !instruction.search()->valid_destination())
+                return false;
+            progress.choice = library_search_request{b.priority.next_search_id++, entry.controller,
+                                                     *instruction.search()};
+            return true;
+        case effect_action::add_mana:
+            if (instruction.mana().size() > 1) {
+                start_mana_choice(b, entry.controller, instruction.mana());
+                return true;
+            }
+            break;
+        default:
+            break;
+    }
+    if (instruction.amount_is_x) {
+        effect with_x = instruction;
+        with_x.amount = entry.x;
+        apply_effect(b, entry.controller, with_x, chosen, entry.id, entry.source->card_name);
+    } else {
+        apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source->card_name);
+    }
+    return must_wait();
+}
+
 void finish_resolution(Battle& b, const stack_entry& entry) {
     b.priority.resolving.reset();
     if (entry.kind == stack_entry_kind::spell) {
-        const zone_destination destination = entry.source.is_permanent()
+        const zone_destination destination = entry.source->is_permanent()
             ? zone_destination{zone::battlefield, entry.controller}
             : zone_destination{zone::graveyard};
         engine_detail::move_card(b, entry.id, destination);
@@ -32,7 +117,7 @@ void finish_resolution(Battle& b, const stack_entry& entry) {
 
 void engine_detail::resolve_top(Battle& b) {
     const auto& entry = b.priority.stack.back();
-    if (entry.kind == stack_entry_kind::spell && entry.source.is_permanent()) {
+    if (entry.kind == stack_entry_kind::spell && entry.source->is_permanent()) {
         finish_resolution(b, entry);
         return;
     }
@@ -57,78 +142,76 @@ void engine_detail::resolve_top(Battle& b) {
 }
 
 void engine_detail::resume_resolution(Battle& b) {
-    if (pending_game_event(b) || !b.priority.resolving || b.priority.resolving->search ||
-        b.priority.resolving->look || b.priority.resolving->hand_choice)
-        return;
+    if (pending_game_event(b) || !b.priority.resolving || b.priority.resolving->choice) return;
     auto& progress = *b.priority.resolving;
     // An instruction can remove a lower spell and invalidate vector references.
     const stack_entry entry = b.priority.stack.back();
-    while (progress.next_effect < entry.source.effects.size()) {
-        const effect& instruction = entry.source.effects[progress.next_effect++];
-        if (instruction.event != entry.event || instruction.ability_index != entry.ability_index) continue;
+    // An instruction paused partway through its players carries on first.
+    if ((!progress.players_left.empty() || !progress.held_discards.empty()) &&
+        continue_per_player(b, entry, progress))
+        return;
+    while (progress.next_effect < entry.source->effects.size()) {
+        const effect& instruction = entry.source->effects[progress.next_effect];
+        if (instruction.event != entry.event || instruction.ability_index != entry.ability_index) {
+            ++progress.next_effect;
+            continue;
+        }
+        const bool chosen_target = is_chosen_target(instruction.target);
+        const bool target_legal = !chosen_target || progress.legal_targets[progress.next_target];
+        // "You may": ask as the instruction resolves. An instruction whose target became illegal
+        // does nothing, so there is nothing to ask.
+        bool declined = false;
+        if (instruction.optional && target_legal) {
+            if (!progress.optional_answer) {
+                progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                                                          entry.source->card_name, describe_action(instruction)};
+                return;
+            }
+            declined = !*progress.optional_answer;
+            progress.optional_answer.reset();
+        }
+        ++progress.next_effect;
         target chosen{};
-        if (is_chosen_target(instruction.target)) {
+        if (chosen_target) {
             const auto next = progress.next_target++;
             if (progress.legal_targets[next]) chosen = locate_target(b, entry.targets[next]);
         }
-        if (!condition_holds(b, entry.controller, instruction.condition)) continue;
-        if (instruction.action == effect_action::untap_source) {
-            if (auto* source = find_permanent(b, entry.source_object_id)) source->tapped = false;
-            continue;
-        }
-        if (instruction.action == effect_action::source_to_library_top) {
-            if (find_permanent(b, entry.source_object_id)) move_card(b, entry.source_object_id, {zone::library});
-            if (b.step == turn_step::game_over || pending_game_event(b)) return;
-            continue;
-        }
-        if (instruction.action == effect_action::library_look && instruction.look) {
-            const int count = instruction.amount_is_x ? entry.x : instruction.amount;
-            if (start_library_look(b, entry.controller, *instruction.look, count)) return;
-            continue;
-        }
-        if (instruction.action == effect_action::discard || instruction.action == effect_action::discard_chosen) {
-            const int owner = instruction.target == target_kind::you ? entry.controller
-                            : instruction.target == target_kind::player
-                                ? (chosen.permanent_index == -1 ? chosen.player_index : -1)
-                                : 1 - entry.controller;
-            if (owner < 0) continue;   // the target became illegal
-            const int count = instruction.amount_is_x ? entry.x : instruction.amount;
-            const int chooser = instruction.action == effect_action::discard ? owner : entry.controller;
-            if (start_hand_discard(b, chooser, owner, count, instruction.card_choice)) return;
-            if (b.step == turn_step::game_over || pending_game_event(b)) return;
-            continue;
-        }
-        if (instruction.action == effect_action::add_mana && instruction.mana.size() > 1) {
-            start_mana_choice(b, entry.controller, instruction.mana);
-            return;
-        }
-        if (instruction.action == effect_action::search_library &&
-            instruction.target == target_kind::you && instruction.search &&
-            instruction.search->valid_destination()) {
-            progress.search = library_search_request{
-                b.priority.next_search_id++, entry.controller, *instruction.search};
-            return;
-        }
-        if (instruction.amount_is_x) {
-            effect with_x = instruction;
-            with_x.amount = entry.x;
-            apply_effect(b, entry.controller, with_x, chosen, entry.id, entry.source.card_name);
-        } else {
-            apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source.card_name);
-        }
-        if (b.step == turn_step::game_over || pending_game_event(b)) return;
+        if (declined || !condition_holds(b, entry.controller, instruction.condition)) continue;
+        if (resolve_instruction(b, entry, progress, instruction, chosen)) return;
     }
     finish_resolution(b, entry);
+}
+
+void engine_detail::finish_resolution_choice(Battle& b) {
+    if (b.priority.resolving) b.priority.resolving->choice.reset();
+    if (!pending_game_event(b)) resume_resolution(b);
+}
+
+void engine_detail::after_zone_moves(Battle& b, zone_move_followup followup) {
+    b.after_zone_moves.push_back(followup);
+    if (!b.zone_moves) run_zone_move_followups(b);
+}
+
+// Runs queued follow-ups in order. True if one of them finished the cleanup step.
+bool engine_detail::run_zone_move_followups(Battle& b) {
+    bool cleaned_up = false;
+    for (const auto& followup : std::exchange(b.after_zone_moves, {})) {
+        if (followup.what == zone_move_followup::kind::shuffle_library) {
+            shuffle_library(b, followup.player);
+        } else {
+            complete_cleanup(b);
+            cleaned_up = true;
+        }
+    }
+    return cleaned_up;
 }
 
 void engine_detail::continue_after_game_event(Battle& b) {
     if (b.step == turn_step::game_over || b.zone_moves || b.pending_event_choice) return;
     if (b.pending_draws) resume_draws(b);
     if (b.step == turn_step::game_over || pending_game_event(b)) return;
-    const int shuffle = std::exchange(b.shuffle_after_zone_move, -1);
-    if (shuffle >= 0) shuffle_library(b, shuffle);
-    if (std::exchange(b.cleanup_after_zone_move, false)) {
-        complete_cleanup(b);
+    if (run_zone_move_followups(b)) {
+        return;
     } else if (b.priority.resolving) {
         resume_resolution(b);
     } else if (b.priority.recipient >= 0) {

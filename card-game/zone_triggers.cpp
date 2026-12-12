@@ -7,7 +7,7 @@
 namespace {
 void collect_if_enabled(Battle& b, const permanent& source, effect_event event) {
     const auto listens = [event](const effect& item) { return item.event == event; };
-    if (std::any_of(source.source.effects.begin(), source.source.effects.end(), listens) &&
+    if (std::any_of(source.source->effects.begin(), source.source->effects.end(), listens) &&
         has_printed_abilities(b, source)) {
         engine_detail::collect_trigger(b, source.controller, source.source, event);
     }

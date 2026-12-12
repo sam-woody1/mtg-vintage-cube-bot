@@ -53,12 +53,12 @@ bool controls(const Battle& b, int player, bool (*matches)(const permanent&, con
 
 bool has_listed_subtype(const permanent& object, const activation_condition& condition) {
     return std::any_of(condition.subtypes.begin(), condition.subtypes.end(), [&](const std::string& subtype) {
-        return object.source.has_subtype(subtype);
+        return object.source->has_subtype(subtype);
     });
 }
 
 bool is_basic_land(const permanent& object, const activation_condition&) {
-    return object.source.has_type(card_type::land) && object.source.has_supertype(card_supertype::basic);
+    return object.source->has_type(card_type::land) && object.source->has_supertype(card_supertype::basic);
 }
 }
 
@@ -91,13 +91,13 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
     if (!has_printed_abilities(b, object)) return result;
     mana_ability intrinsic;
     intrinsic.index = 0;
-    if (object.source.produces.mana_value() > 0) add_option(intrinsic.options, object.source.produces);
+    if (object.source->produces.mana_value() > 0) add_option(intrinsic.options, object.source->produces);
     // Options from basic land types come in WUBRG order.
     if (current_has_type(b, object, card_type::land))
         for (const auto& basic : basic_land_types())
-            if (object.source.has_subtype(basic.subtype)) add_option(intrinsic.options, basic.mana);
+            if (object.source->has_subtype(basic.subtype)) add_option(intrinsic.options, basic.mana);
     if (!intrinsic.options.empty()) result.push_back(std::move(intrinsic));
-    for (const auto& ability : object.source.mana_abilities)
+    for (const auto& ability : object.source->mana_abilities)
         if (!ability.exile_from_hand) result.push_back(ability);
     return result;
 }
@@ -122,9 +122,9 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
         source = find_permanent(b, object_id);
         if (!source || source->controller != player) return false;
         abilities = mana_abilities_of(b, *source);
-        source_name = source->source.card_name;
+        source_name = source->source->card_name;
     } else if (location->area == zone::hand && location->player == player) {
-        const auto& definition = b.players[player].hand[location->index].source;
+        const card& definition = b.players[player].hand[location->index].source;
         abilities = hand_mana_abilities(definition);
         source_name = definition.card_name;
     } else {

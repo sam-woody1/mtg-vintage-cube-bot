@@ -8,10 +8,7 @@
 
 namespace {
 const hand_choice_request* pending_choice(const Battle& b) {
-    if (b.step == turn_step::game_over || b.zone_moves || !b.priority.resolving ||
-        !b.priority.resolving->hand_choice)
-        return nullptr;
-    return &*b.priority.resolving->hand_choice;
+    return engine_detail::pending_resolution_choice<hand_choice_request>(b);
 }
 
 bool eligible(const target_filter& filter, const card_instance& object, int owner) {
@@ -25,11 +22,16 @@ std::vector<int> eligible_ids(const Battle& b, int owner, const target_filter& f
     return ids;
 }
 
-void discard(Battle& b, const std::vector<int>& ids) {
-    std::vector<zone_move> moves;
-    for (int id : ids) moves.push_back({id, {zone::graveyard}});
-    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+void hold(Battle& b, const std::vector<int>& ids) {
+    auto& held = b.priority.resolving->held_discards;
+    held.insert(held.end(), ids.begin(), ids.end());
 }
+}
+
+void engine_detail::discard_cards(Battle& b, const std::vector<int>& object_ids) {
+    std::vector<zone_move> moves;
+    for (int id : object_ids) moves.push_back({id, {zone::graveyard}});
+    if (!moves.empty()) move_cards_simultaneously(b, moves);
 }
 
 int hand_choice_player(const Battle& b) {
@@ -42,7 +44,7 @@ std::optional<hand_choice_view> hand_choice_for(const Battle& b, int viewer) {
     if (!request || request->chooser != viewer) return std::nullopt;
     hand_choice_view view{request->id, request->owner, request->count, {}};
     for (const auto& object : b.players[request->owner].hand)
-        view.cards.push_back({object.id, object.source.card_name, eligible(request->filter, object, request->owner)});
+        view.cards.push_back({object.id, object.source->card_name, eligible(request->filter, object, request->owner)});
     return view;
 }
 
@@ -55,9 +57,8 @@ bool choose_hand_cards(Battle& b, int player, int request_id, const std::vector<
     const auto allowed = eligible_ids(b, request->owner, request->filter);
     for (int id : object_ids)
         if (std::find(allowed.begin(), allowed.end(), id) == allowed.end()) return false;
-    b.priority.resolving->hand_choice.reset();
-    discard(b, object_ids);
-    if (!engine_detail::pending_game_event(b)) engine_detail::resume_resolution(b);
+    hold(b, object_ids);
+    engine_detail::finish_resolution_choice(b);
     return true;
 }
 
@@ -91,10 +92,10 @@ bool engine_detail::start_hand_discard(Battle& b, int chooser, int owner, int co
     const auto picks = std::min(ids.size(), static_cast<std::size_t>(std::max(count, 0)));
     if (picks == 0) return false;
     if (picks == ids.size()) {   // no choice to make
-        discard(b, ids);
+        hold(b, ids);
         return false;
     }
-    b.priority.resolving->hand_choice =
+    b.priority.resolving->choice =
         hand_choice_request{b.priority.next_search_id++, chooser, owner, static_cast<int>(picks), filter};
     return true;
 }

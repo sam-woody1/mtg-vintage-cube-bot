@@ -100,7 +100,7 @@ static void test_trigger_order(const std::vector<card>& deck, const std::vector<
     CHECK(!choose_trigger(b, 0, 2));
     CHECK(choose_trigger(b, 0, 1));
     CHECK(b.priority.stack.size() == 3);
-    CHECK(b.priority.stack.front().source.card_name == other.card_name);
+    CHECK(b.priority.stack.front().source->card_name == other.card_name);
     CHECK(b.priority.stack.back().controller == 1);
     CHECK(pass_pair(b));
     CHECK(b.players[0].life == 19 && b.players[1].life == 20);

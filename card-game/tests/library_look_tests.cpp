@@ -3,10 +3,8 @@
 // owner's library. Uses original fixture cards from cards.sql.
 #include "abilities.h"
 #include "game_actions.h"
-#include "sqlite3.h"
 #include "test_support.h"
 
-#include <filesystem>
 #include <set>
 
 namespace {
@@ -21,10 +19,7 @@ struct fixture {
     card get(const std::string& name) const { return find_card(all, name); }
     int hand(int player, const std::string& name) { return put_in_hand(b, player, get(name)); }
     // Puts a card on top of a library. Returns its object ID.
-    int on_top(int player, const std::string& name) {
-        b.players[player].library.push_back(engine_detail::make_card_instance(b, player, get(name)));
-        return b.players[player].library.back().id;
-    }
+    int on_top(int player, const std::string& name) { return put_on_library_top(b, player, get(name)); }
     const std::vector<card_instance>& library(int player = 0) const { return b.players[player].library; }
     int from_top(std::size_t depth, int player = 0) const {
         const auto& cards = library(player);
@@ -63,7 +58,7 @@ void test_scry(const std::vector<card>& deck, const std::vector<card>& all) {
     CHECK(!f.choose({{lower, 999}, {upper}}));
     CHECK(apply_game_action(f.b, {0, look_action{f.request(), {{lower}, {upper}}}}));
     // The scried card went to the bottom and the kept card was drawn.
-    CHECK(f.b.players[0].hand.back().id != 0 && f.b.players[0].hand.back().source.card_name == "Grizzly Bear");
+    CHECK(f.b.players[0].hand.back().id != 0 && f.b.players[0].hand.back().source->card_name == "Grizzly Bear");
     CHECK(f.library().front().id == upper && f.library().size() == size - 1);
     CHECK(f.b.priority.stack.empty() && priority_player(f.b) == 0);
 }
@@ -87,7 +82,7 @@ void test_surveil(const std::vector<card>& deck, const std::vector<card>& all) {
     CHECK(!f.choose({{lower}, {upper}}));                  // surveil can't use the bottom
     CHECK(f.choose({{lower}, {}, {upper}}));
     CHECK(f.from_top(0) == lower && f.b.players[0].graveyard.size() == 2);   // with Silt Reading
-    CHECK(!f.b.players[0].graveyard.empty() && f.b.players[0].graveyard.front().source.card_name == "Divination");
+    CHECK(!f.b.players[0].graveyard.empty() && f.b.players[0].graveyard.front().source->card_name == "Divination");
 }
 
 void test_arrange(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -131,12 +126,12 @@ void test_take_with_filter(const std::vector<card>& deck, const std::vector<card
             CHECK(f.b.players[0].hand.size() == hand_size);
         } else {
             CHECK(f.choose({{}, {land, sorcery, artifact}, {}, {creature}}));
-            CHECK(f.b.players[0].hand.size() == hand_size + 1 && f.b.players[0].hand.back().source.card_name == "Grizzly Bear");
+            CHECK(f.b.players[0].hand.size() == hand_size + 1 && f.b.players[0].hand.back().source->card_name == "Grizzly Bear");
         }
         // The rest are at the bottom, in some order.
         const auto& library = f.library();
         std::set<std::string> bottom;
-        for (std::size_t i = 0; i < 4u - static_cast<std::size_t>(taken); ++i) bottom.insert(library[i].source.card_name);
+        for (std::size_t i = 0; i < 4u - static_cast<std::size_t>(taken); ++i) bottom.insert(library[i].source->card_name);
         const std::set<std::string> expected = taken == 0
             ? std::set<std::string>{"Grizzly Bear", "Mountain", "Divination", "Ruin Ledger"}
             : std::set<std::string>{"Mountain", "Divination", "Ruin Ledger"};
@@ -184,12 +179,11 @@ void test_source_to_library_top(const std::vector<card>& deck, const std::vector
     CHECK(activate_ability(f.b, 0, lens, 1));
     resolve_pending(f.b);
     CHECK(f.b.players[0].hand.size() == hand_size + 1 && !find_permanent(f.b, lens));
-    CHECK(f.library().size() == library_size && f.library().back().source.card_name == "Spinning Lens");
+    CHECK(f.library().size() == library_size && f.library().back().source->card_name == "Spinning Lens");
 }
 
 // Each bad row must stop the database from loading.
 void test_loader_rejects_bad_looks() {
-    struct bad_row { const char* sql; const char* reason; };
     const bad_row cases[] = {
         {"UPDATE card_effects SET look_take = 1 WHERE card_id = 56 AND position = 1", "take on scry"},
         {"UPDATE card_effects SET look_shuffle = 1 WHERE card_id = 56 AND position = 1", "shuffle on scry"},
@@ -203,24 +197,7 @@ void test_loader_rejects_bad_looks() {
         {"UPDATE card_effects SET amount_x = NULL WHERE card_id = 60", "no amount or X"},
         {"UPDATE card_effects SET event = 'enters' WHERE card_id = 61 AND position = 2", "source move off an ability"},
     };
-    const std::filesystem::path copy = std::filesystem::temp_directory_path() / "card_game_look_test.db";
-    for (const auto& [sql, reason] : cases) {
-        std::filesystem::remove(copy);   // MinGW's copy_file can't overwrite
-        std::filesystem::copy_file("cards.db", copy);
-        sqlite3* db = nullptr;
-        const bool edited = sqlite3_open(copy.string().c_str(), &db) == SQLITE_OK &&
-                            sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK && sqlite3_changes(db) == 1;
-        sqlite3_close(db);
-        bool rejected = false;
-        try {
-            load_all_cards(copy.string());
-        } catch (const std::runtime_error&) {
-            rejected = true;
-        }
-        if (!edited || !rejected) std::cout << "  bad look accepted: " << reason << "\n";
-        CHECK(edited && rejected);
-    }
-    std::filesystem::remove(copy);
+    expect_rejected_rows(cases, "bad look");
 }
 }
 

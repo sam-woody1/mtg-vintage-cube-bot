@@ -95,21 +95,34 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::add_mana:
             // Several alternatives need a choice; resolution asks for it before getting here.
             for (const auto& each : targets)
-                if (each.player_index >= 0 && each.permanent_index == -1 && e.mana.size() == 1)
-                    add_mana(b.players[each.player_index].mana, e.mana.front());
+                if (each.player_index >= 0 && each.permanent_index == -1 && e.mana().size() == 1)
+                    add_mana(b.players[each.player_index].mana, e.mana().front());
             break;
-        case effect_action::discard_random:
+        case effect_action::discard_random: {   // each player's cards are picked, then all go at once
+            std::vector<zone_move> moves;
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
                 std::vector<int> hand;
                 for (const auto& card_in_hand : b.players[each.player_index].hand) hand.push_back(card_in_hand.id);
                 std::shuffle(hand.begin(), hand.end(), b.rng);
                 hand.resize(std::min(hand.size(), static_cast<std::size_t>(std::max(e.amount, 0))));
-                std::vector<zone_move> moves;
                 for (int id : hand) moves.push_back({id, {zone::graveyard}});
-                if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
             }
+            if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
             break;
+        }
+        case effect_action::mill: {   // every player's cards move at once
+            std::vector<zone_move> moves;
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                const auto& library = b.players[each.player_index].library;
+                int count = e.amount;
+                for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count)
+                    moves.push_back({it->id, {zone::graveyard}});
+            }
+            if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+            break;
+        }
         case effect_action::discard_hand: {   // every player's hand goes at once
             std::vector<zone_move> moves;
             for (const auto& each : targets) {
@@ -136,11 +149,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (each.player_index >= 0 && each.permanent_index == -1)
                     lose_life(b.players[each.player_index], e.amount);
             break;
-        case effect_action::draw:
-            for(const target& each : targets){
-                if (each.player_index < 0 || each.permanent_index != -1) continue;
-                draw_cards(b, each.player_index, e.amount);
-            }
+        case effect_action::draw:   // resolution draws for one player at a time
             break;
         case effect_action::destroy:
             engine_detail::move_battlefield_to_graveyard(b, permanent_ids(b, targets));
@@ -177,20 +186,19 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::graveyard_to_library_top:
         case effect_action::graveyard_to_library_bottom:
         case effect_action::exile_graveyard:
-        case effect_action::mill:
             for (const target& each : targets) apply_graveyard_effect(b, controller, e, each);
             break;
         case effect_action::grant_temporary_cast:
-            if (e.temporary_cast) {
+            if (const auto* cast = e.temporary_cast()) {
                 for (const target& each : targets) {
                     const int id = each.graveyard_id > 0 ? each.graveyard_id : each.exile_id;
-                    grant_temporary_cast_permission(b, controller, id, e.temporary_cast->alternate_cost,
-                                                    e.temporary_cast->exile_on_leave_stack);
+                    grant_temporary_cast_permission(b, controller, id, cast->alternate_cost,
+                                                    cast->exile_on_leave_stack);
                 }
             }
             break;
         case effect_action::apply_continuous:
-            if (e.continuous) apply_timed_change(b, targets, *e.continuous);
+            if (const auto* change = e.continuous()) apply_timed_change(b, targets, *change);
             break;
         case effect_action::search_library:
             // Resolution schedules the private choice before applying later effects.

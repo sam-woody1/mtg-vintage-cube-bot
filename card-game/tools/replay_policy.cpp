@@ -9,9 +9,14 @@ namespace {
 std::optional<std::vector<target>> choose_targets(const Battle& b, int player,
     const std::vector<target_spec>& specs, int casting_id = 0) {
     std::vector<target> choices{{1 - player}, {player}};
+    std::vector<int> permanent_ids{0, 0};   // the object ID behind each choice, for the game action
     for (int seat : {1 - player, player}) {
         const auto& field = b.players[seat].battlefield;
-        for (std::size_t i = 0; i < field.size(); ++i) choices.push_back({seat, static_cast<int>(i)});
+        for (std::size_t i = 0; i < field.size(); ++i) {
+            choices.push_back({seat, static_cast<int>(i)});
+            permanent_ids.push_back(field[i].id);
+        }
+        permanent_ids.resize(choices.size(), 0);
         for (const auto& object : b.players[seat].graveyard)
             if (object.id != casting_id) choices.push_back({-1, -1, 0, object.id});
     }
@@ -24,7 +29,13 @@ std::optional<std::vector<target>> choose_targets(const Battle& b, int player,
             return is_valid_target(b, spec, choice, player);
         });
         if (selected == choices.end()) return std::nullopt;
-        result.push_back(*selected);
+        target pick = *selected;
+        if (pick.permanent_index >= 0) {
+            pick.permanent_id = permanent_ids[selected - choices.begin()];
+            pick.player_index = -1;
+            pick.permanent_index = -1;
+        }
+        result.push_back(pick);
     }
     return result;
 }
@@ -39,15 +50,15 @@ std::optional<game_action> priority_action(Battle& b, int player) {
     if (main) {
         const auto& state = b.players[player];
         for (std::size_t i = 0; i < state.hand.size(); ++i)
-            if (state.hand[i].source.has_type(card_type::land))
-                if (auto result = attempt(play_action{static_cast<int>(i)})) return result;
+            if (state.hand[i].source->has_type(card_type::land))
+                if (auto result = attempt(play_action{state.hand[i].id})) return result;
         for (std::size_t i = 0; i < state.battlefield.size(); ++i)
-            if (auto result = attempt(tap_action{static_cast<int>(i)})) return result;
+            if (auto result = attempt(tap_action{state.battlefield[i].id})) return result;
         for (std::size_t i = 0; i < state.hand.size(); ++i)
             if (auto picks = choose_targets(b, player, targets_needed(state.hand[i].source)))
-                if (auto result = attempt(play_action{static_cast<int>(i), std::move(*picks)})) return result;
+                if (auto result = attempt(play_action{state.hand[i].id, std::move(*picks)})) return result;
         for (const auto& object : state.graveyard) {
-            if (!object.source.cast_from_graveyard) continue;
+            if (!object.source->cast_from_graveyard) continue;
             if (auto picks = choose_targets(b, player, targets_needed(object.source), object.id))
                 if (auto result = attempt(graveyard_cast_action{object.id, std::move(*picks), {}})) return result;
         }
@@ -73,9 +84,9 @@ block_action choose_blocks(const Battle& b, int defender) {
             const auto& blocker = field[i];
             if (current_power(b, blocker) < current_toughness(b, attacker) &&
                 !current_has_keyword(b, blocker, keyword::deathtouch)) continue;
-            result.blockers.push_back({static_cast<int>(i), attacker.id});
+            result.blocks.push_back({blocker.id, attacker.id});
             if (is_legal_game_action(b, {defender, result})) break;
-            result.blockers.pop_back();
+            result.blocks.pop_back();
         }
     }
     return result;
@@ -138,6 +149,9 @@ std::optional<game_action> play_demo_action(Battle& b) {
             action.payload = look_action{look->request_id, default_library_look(*look)};
             break;
         }
+        case decision_kind::optional_choice:   // "you may": always yes
+            action.payload = optional_action{optional_choice_for(b, player)->request_id, true};
+            break;
         case decision_kind::hand_choice: {
             const auto choice = hand_choice_for(b, player);
             action.payload = hand_choice_action{choice->request_id, default_hand_choice(*choice)};
@@ -155,7 +169,7 @@ std::optional<game_action> play_demo_action(Battle& b) {
             attack_action attacks;
             const auto& field = b.players[player].battlefield;
             for (std::size_t i = 0; i < field.size(); ++i)
-                if (can_attack(b, field[i])) attacks.attackers.push_back(static_cast<int>(i));
+                if (can_attack(b, field[i])) attacks.attacker_ids.push_back(field[i].id);
             action.payload = std::move(attacks);
             break;
         }
@@ -163,8 +177,8 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::combat_damage: action.payload = choose_damage(b); break;
         case decision_kind::discard: {
             discard_action discard;
-            discard.hand_indexes.resize(b.players[player].hand.size() - max_hand_size);
-            std::iota(discard.hand_indexes.begin(), discard.hand_indexes.end(), max_hand_size);
+            const auto& hand = b.players[player].hand;
+            for (std::size_t i = max_hand_size; i < hand.size(); ++i) discard.object_ids.push_back(hand[i].id);
             action.payload = std::move(discard);
             break;
         }

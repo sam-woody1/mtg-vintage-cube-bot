@@ -22,6 +22,13 @@ enum class turn_step {
     game_over
 };
 
+namespace engine_detail {
+struct zone_move_followup {
+    enum class kind { shuffle_library, complete_cleanup } what;
+    int player = -1;   // shuffle_library: whose library
+};
+}
+
 struct Battle {
     Player players [2];
 
@@ -37,8 +44,8 @@ struct Battle {
     std::vector<continuous_effect> continuous_effects;
     std::optional<engine_detail::zone_move_batch> zone_moves;
     int next_zone_choice_id = 1;
-    int shuffle_after_zone_move = -1;
-    bool cleanup_after_zone_move = false;
+    // Steps that wait for a paused zone move to finish, run in order (see continue_after_game_event).
+    std::vector<engine_detail::zone_move_followup> after_zone_moves;
     std::vector<engine_detail::prevention_effect> damage_prevention;
     std::vector<engine_detail::timed_draw_rule> timed_draw_rules;
     std::optional<engine_detail::damage_batch> pending_damage;
@@ -85,5 +92,18 @@ bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes);
 namespace engine_detail {
 void complete_cleanup(Battle& b);
 void finish_game(Battle& b, int winner);
+
+// The resolution choice of type Request that is waiting for an answer, if that is the one.
+template <class Request>
+const Request* pending_resolution_choice(const Battle& b) {
+    if (b.step == turn_step::game_over || b.zone_moves || !b.priority.resolving || !b.priority.resolving->choice)
+        return nullptr;
+    return std::get_if<Request>(&*b.priority.resolving->choice);
+}
+// Clears the answered choice and carries on resolving, unless a game event is still pending.
+void finish_resolution_choice(Battle& b);
+// Runs `followup` now, or once the pending zone move finishes.
+void after_zone_moves(Battle& b, zone_move_followup followup);
+bool run_zone_move_followups(Battle& b);
 }
 

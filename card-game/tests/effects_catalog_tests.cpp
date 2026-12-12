@@ -105,7 +105,7 @@ void test_layer_change_invalidates_target(const std::vector<card>& deck) {
     card change;
     change.types = {card_type::instant};
     effect instruction{effect_event::cast, effect_action::apply_continuous, 0, target_kind::permanent};
-    instruction.continuous = continuous_change{continuous_operation::set_type, card_type::artifact};
+    instruction.details = continuous_change{continuous_operation::set_type, card_type::artifact};
     change.effects = {instruction};
     CHECK(play_card(b, 0, put_in_hand(b, 0, removal), {{1, index}}));
     CHECK(pass_priority(b, 0));

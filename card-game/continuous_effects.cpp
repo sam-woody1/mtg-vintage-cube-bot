@@ -17,8 +17,8 @@ struct projection {
 };
 
 projection printed(const permanent& object) {
-    return {&object, {object.source.types, cost_colors(object.source.cost), object.source.keywords},
-            object.source.power.value_or(0), object.source.toughness.value_or(0)};
+    return {&object, {object.source->types, cost_colors(object.source->cost), object.source->keywords},
+            object.source->power.value_or(0), object.source->toughness.value_or(0)};
 }
 
 layer operation_layer(continuous_operation operation) {
@@ -259,12 +259,12 @@ permanent_characteristics entering_characteristics(const Battle& b, const perman
 }
 
 bool current_has_type(const Battle& b, const permanent& object, card_type type) {
-    return b.continuous_effects.empty() ? object.source.has_type(type) :
+    return b.continuous_effects.empty() ? object.source->has_type(type) :
         current_characteristics(b, object).has_type(type);
 }
 
 bool current_has_keyword(const Battle& b, const permanent& object, keyword ability) {
-    return b.continuous_effects.empty() ? object.source.has_keyword(ability) :
+    return b.continuous_effects.empty() ? object.source->has_keyword(ability) :
         current_characteristics(b, object).has_keyword(ability);
 }
 

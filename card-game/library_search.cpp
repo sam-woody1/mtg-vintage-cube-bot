@@ -7,10 +7,7 @@
 
 namespace {
 const library_search_request* pending_search(const Battle& b) {
-    if (b.step == turn_step::game_over || b.zone_moves ||
-        !b.priority.resolving || !b.priority.resolving->search)
-        return nullptr;
-    return &*b.priority.resolving->search;
+    return engine_detail::pending_resolution_choice<library_search_request>(b);
 }
 
 // `spec.subtype` lists alternatives separated by '|'; any one of them matches.
@@ -41,10 +38,6 @@ zone_destination search_move(const library_search_spec& spec, int player) {
     return {zone::battlefield, player, false, spec.enters_tapped};
 }
 
-void finish_search(Battle& b) {
-    b.priority.resolving->search.reset();
-    engine_detail::resume_resolution(b);
-}
 }
 
 int library_search_player(const Battle& b) {
@@ -56,11 +49,11 @@ std::optional<library_search_view> library_search_for(const Battle& b, int viewe
     const auto* request = pending_search(b);
     if (!request || request->player != viewer) return std::nullopt;
 
-    library_search_view view{request->id, {}, {}, request->spec.optional};
+    library_search_view view{request->id, {}, {}};
     for (const auto& object : b.players[viewer].library) {
-        view.inspected_names.push_back(object.source.card_name);
+        view.inspected_names.push_back(object.source->card_name);
         if (matches(object.source, request->spec, viewer))
-            view.options.push_back({object.id, object.source.card_name});
+            view.options.push_back({object.id, object.source->card_name});
     }
     std::sort(view.inspected_names.begin(), view.inspected_names.end());
     std::sort(view.options.begin(), view.options.end(), [](const auto& left, const auto& right) {
@@ -86,24 +79,13 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
                 return each.id == *object_id;
             });
             std::rotate(chosen, chosen + 1, library.end());
-            finish_search(b);
+            engine_detail::finish_resolution_choice(b);
             return true;
         }
         if (!engine_detail::request_card_move(b, *object_id, search_move(request->spec, player))) return false;
     }
-    b.priority.resolving->search.reset();
-    if (b.zone_moves) b.shuffle_after_zone_move = player;
-    else {
-        engine_detail::shuffle_library(b, player);
-        engine_detail::resume_resolution(b);
-    }
-    return true;
-}
-
-bool decline_library_search(Battle& b, int player, int request_id) {
-    const auto* request = pending_search(b);
-    if (!request || request->player != player || request->id != request_id || !request->spec.optional)
-        return false;
-    finish_search(b);
+    // "Then shuffle" waits for the card to finish moving (a replacement may need a choice).
+    engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
+    engine_detail::finish_resolution_choice(b);
     return true;
 }

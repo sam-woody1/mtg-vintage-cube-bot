@@ -1,0 +1,21 @@
+# Stage 2 part 3: library looks. "label | SQL" per line.
+archive enters untapped | DELETE FROM card_zone_replacements WHERE card_id=1453
+sewers scries | UPDATE card_effects SET action='scry' WHERE card_id=1460
+theater surveils 2 | UPDATE card_effects SET amount=2 WHERE card_id=1468
+maze has no trigger | DELETE FROM card_effects WHERE card_id=1505
+parlor loses Plains | DELETE FROM card_subtypes WHERE card_id=1497 AND subtype='Plains'
+preordain scries 3 | UPDATE card_effects SET amount=3 WHERE card_id=1117 AND position=1
+preordain surveils | UPDATE card_effects SET action='surveil' WHERE card_id=1117 AND position=1
+preordain draws nothing | DELETE FROM card_effects WHERE card_id=1117 AND position=2
+ponder can't shuffle | UPDATE card_effects SET look_shuffle=NULL WHERE card_id=1116 AND position=1
+ponder looks at 2 | UPDATE card_effects SET amount=2 WHERE card_id=1116 AND position=1
+ponder scries | UPDATE card_effects SET action='scry', look_shuffle=NULL WHERE card_id=1116 AND position=1
+stock up takes 1 | UPDATE card_effects SET look_take=1 WHERE card_id=1120
+stock up looks at 4 | UPDATE card_effects SET amount=4 WHERE card_id=1120
+stock up random bottom | UPDATE card_effects SET look_rest='bottom_random' WHERE card_id=1120
+stock up optional | UPDATE card_effects SET look_optional=1 WHERE card_id=1120
+top costs nothing | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1343 AND ability_index=1
+top look taps | UPDATE card_activated_abilities SET tap_source=1 WHERE card_id=1343 AND ability_index=1
+top stays | DELETE FROM card_effects WHERE card_id=1343 AND action='source_to_library_top'
+top looks at 2 | UPDATE card_effects SET amount=2 WHERE card_id=1343 AND action='look_arrange'
+top shuffles | UPDATE card_effects SET look_shuffle=1 WHERE card_id=1343 AND action='look_arrange'

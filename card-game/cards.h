@@ -8,6 +8,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 enum class mana_color { white, blue, black, red, green };
@@ -83,7 +84,7 @@ enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
     graveyard_card, own_graveyard_card, graveyard_creature, own_graveyard_creature,
     graveyard_permanent, own_graveyard_permanent, exile_card, permanent,
-    each_player   // both players, the active player first
+    each_player   // both players: draws and discards go in APNAP order, the rest at once
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -149,7 +150,6 @@ struct library_search_spec {
     search_destination destination = search_destination::hand;
     bool enters_tapped = false;
     target_filter filter{};  // further restrictions, using the target filter terms
-    bool optional = false;   // "you may search": declining skips the search and the shuffle
 
     // Only a card that is certainly a permanent can be put onto the battlefield.
     bool finds_only_permanents() const {
@@ -195,23 +195,53 @@ enum class effect_condition {
     no_threshold,
 };
 
+// add_mana: the alternatives the effect can add. With several, the controller chooses one as the
+// effect resolves ("two mana in any combination of colors").
+struct mana_options { std::vector<mana_cost> options; };
+// discard_chosen: which cards in the hand may be picked.
+struct card_choice_spec { target_filter filter; };
+
+// The settings that only some actions carry. Which alternative an action needs is fixed by the
+// action, and the loader checks it.
+using effect_details = std::variant<std::monostate, library_search_spec, temporary_cast_spec, continuous_change,
+                                    library_look_spec, mana_options, card_choice_spec>;
+
 struct effect {
     effect_event event = effect_event::cast;
     effect_action action = effect_action::damage;
-    int amount = 0; 
+    int amount = 0;
     target_kind target = target_kind::none;
     int ability_index = 1;
-    std::optional<library_search_spec> search = std::nullopt;
-    std::optional<temporary_cast_spec> temporary_cast = std::nullopt;
-    std::optional<continuous_change> continuous = std::nullopt;
-    // add_mana: the alternatives the effect can add. With several, the controller chooses one
-    // as the effect resolves ("two mana in any combination of colors").
-    std::vector<mana_cost> mana{};
     bool amount_is_x = false;   // the amount is the spell's X
     effect_condition condition = effect_condition::none;
     target_filter filter{};   // further restricts a chosen target
-    std::optional<library_look_spec> look = std::nullopt;   // library_look only
-    target_filter card_choice{};   // discard_chosen: which cards may be picked
+    bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
+    effect_details details{};
+
+    effect() = default;
+    // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
+    effect(effect_event event, effect_action action, int amount = 0, target_kind target = target_kind::none,
+           int ability_index = 1)
+        : event(event), action(action), amount(amount), target(target), ability_index(ability_index) {}
+
+    const library_search_spec* search() const { return std::get_if<library_search_spec>(&details); }
+    const temporary_cast_spec* temporary_cast() const { return std::get_if<temporary_cast_spec>(&details); }
+    const continuous_change* continuous() const { return std::get_if<continuous_change>(&details); }
+    const library_look_spec* look() const { return std::get_if<library_look_spec>(&details); }
+    library_search_spec* search() { return std::get_if<library_search_spec>(&details); }
+    temporary_cast_spec* temporary_cast() { return std::get_if<temporary_cast_spec>(&details); }
+    continuous_change* continuous() { return std::get_if<continuous_change>(&details); }
+    library_look_spec* look() { return std::get_if<library_look_spec>(&details); }
+    const std::vector<mana_cost>& mana() const {
+        static const std::vector<mana_cost> none;
+        const auto* found = std::get_if<mana_options>(&details);
+        return found ? found->options : none;
+    }
+    const target_filter& card_choice() const {
+        static const target_filter any;
+        const auto* found = std::get_if<card_choice_spec>(&details);
+        return found ? found->filter : any;
+    }
 };
 
 enum class sacrifice_cost { none, source, creature, another_creature };
@@ -338,6 +368,10 @@ card load_card(const std::string& database_path,
 
 // Load every card in the database, ordered by id, using one connection.
 std::vector<card> load_all_cards(const std::string& database_path);
+// Parses a cost such as "{2}{U/B}{G/P}"; throws on an unknown symbol.
+mana_cost parse_mana_cost(std::string_view text);
+// The card_effects action name for an instruction ("scry", "search_library", ...).
+std::string describe_action(const effect& e);
 
 std::vector<card> load_deck(const std::string& database_path, const std::string& deck_name);
 

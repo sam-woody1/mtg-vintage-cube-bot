@@ -2,10 +2,8 @@
 // toughness 2 or less"), using original fixture cards from cards.sql.
 #include "continuous_effects.h"
 #include "effects.h"
-#include "sqlite3.h"
 #include "test_support.h"
 
-#include <filesystem>
 
 namespace {
 struct fixture {
@@ -72,7 +70,7 @@ void test_spell_filter(const std::vector<card>& deck, const std::vector<card>& a
         CHECK(cast == legal);
         if (!cast) continue;
         resolve_pending(f.b);
-        CHECK(f.b.priority.stack.empty() && f.b.players[0].graveyard.back().source.card_name == creature);
+        CHECK(f.b.priority.stack.empty() && f.b.players[0].graveyard.back().source->card_name == creature);
     }
     // A noncreature spell never qualifies, even with no power to compare.
     fixture f(deck, all);
@@ -109,7 +107,7 @@ void test_creature_filter(const std::vector<card>& deck, const std::vector<card>
     CHECK(!is_valid_target(f.b, spec, boar, 0));
     resolve_pending(f.b);
     CHECK(f.b.priority.stack.empty() && find_permanent(f.b, boar_id) != nullptr);
-    CHECK(f.b.players[0].graveyard.back().source.card_name == "Hollow Verdict");
+    CHECK(f.b.players[0].graveyard.back().source->card_name == "Hollow Verdict");
 }
 
 void test_graveyard_and_tapped_filters(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -126,7 +124,7 @@ void test_graveyard_and_tapped_filters(const std::vector<card>& deck, const std:
     const int sifter = f.hand(0, "Relic Sifter");
     f.b.players[0].mana.white = 1;
     CHECK(cast_and_resolve(f.b, 0, sifter, {{-1, -1, 0, cheap}}));
-    CHECK(f.b.players[0].hand.back().source.card_name == "Ruin Ledger");
+    CHECK(f.b.players[0].hand.back().source->card_name == "Ruin Ledger");
 
     const auto snare = f.needs("Tether Snare").front();
     const target bear = f.field(1, "Grizzly Bear");
@@ -138,7 +136,7 @@ void test_graveyard_and_tapped_filters(const std::vector<card>& deck, const std:
     const int index = f.hand(0, "Tether Snare");
     f.b.players[0].mana.white = 1;
     CHECK(cast_and_resolve(f.b, 0, index, {bear}));
-    CHECK(!find_permanent(f.b, bear_id) && f.b.exile.back().source.card_name == "Grizzly Bear");
+    CHECK(!find_permanent(f.b, bear_id) && f.b.exile.back().source->card_name == "Grizzly Bear");
 }
 
 void test_filter_matching() {
@@ -165,7 +163,6 @@ void test_filter_matching() {
 
 // Each bad filter must stop the database from loading.
 void test_loader_rejects_bad_filters() {
-    struct bad_row { const char* sql; const char* reason; };
     const bad_row cases[] = {
         {"UPDATE card_effects SET target_filter = 'nonbasic  land' WHERE card_id = 45", "double space"},
         {"UPDATE card_effects SET target_filter = 'land|' WHERE card_id = 45", "empty alternative"},
@@ -178,24 +175,15 @@ void test_loader_rejects_bad_filters() {
         {"UPDATE card_effects SET target_filter = 'you_control' WHERE card_id = 48", "controller on a card"},
         {"UPDATE card_effects SET target_filter = 'land' WHERE card_id = 43 AND position = 1", "on 'you'"},
     };
-    const std::filesystem::path copy = std::filesystem::temp_directory_path() / "card_game_filter_test.db";
-    for (const auto& [sql, reason] : cases) {
-        std::filesystem::remove(copy);   // MinGW's copy_file can't overwrite
-        std::filesystem::copy_file("cards.db", copy);
-        sqlite3* db = nullptr;
-        bool edited = sqlite3_open(copy.string().c_str(), &db) == SQLITE_OK &&
-                      sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK && sqlite3_changes(db) == 1;
-        sqlite3_close(db);
-        bool rejected = false;
-        try {
-            load_all_cards(copy.string());
-        } catch (const std::runtime_error&) {
-            rejected = true;
-        }
-        if (!edited || !rejected) std::cout << "  bad target_filter accepted: " << reason << "\n";
-        CHECK(edited && rejected);
-    }
-    std::filesystem::remove(copy);
+    expect_rejected_rows(cases, "bad target_filter");
+
+    // The schema itself: every table must be there, so card data can't vanish silently.
+    const bad_row schema[] = {
+        {"DROP TABLE card_static_abilities", "a missing table", true},
+        {"DROP TABLE card_draw_replacements", "another missing table", true},
+        {"ALTER TABLE card_effects DROP COLUMN look_rest", "a missing effect column", true},
+    };
+    expect_rejected_rows(schema, "incomplete schema");
 }
 }
 

@@ -47,7 +47,10 @@ std::vector<int> known_hand_cards(const Battle& b, int viewer);
 namespace engine_detail {
 // `viewer` sees `owner`'s whole hand.
 void reveal_hand(Battle& b, int viewer, int owner);
-// Starts the discard for the resolving instruction. When the cards are forced (no more eligible
-// cards than `count`) they are discarded at once. True only if it paused for the choice.
+// Starts one player's part of the resolving discard. The cards (forced ones at once, chosen ones
+// after the choice) are held in resolution_progress::held_discards, so that every player's cards
+// are discarded together. True only if it paused for the choice.
 bool start_hand_discard(Battle& b, int chooser, int owner, int count, const target_filter& filter);
+// Puts these hand cards into their owners' graveyards at the same time.
+void discard_cards(Battle& b, const std::vector<int>& object_ids);
 }

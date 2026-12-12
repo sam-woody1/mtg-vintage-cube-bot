@@ -16,6 +16,8 @@ game_decision current_decision(const Battle& b) {
         return {decision_kind::library_look, chooser};
     if (const int chooser = hand_choice_player(b); chooser >= 0)
         return {decision_kind::hand_choice, chooser};
+    if (const int chooser = optional_choice_player(b); chooser >= 0)
+        return {decision_kind::optional_choice, chooser};
     if (const int chooser = trigger_choice_player(b); chooser >= 0)
         return {decision_kind::trigger, chooser};
     if (const int chooser = priority_player(b); chooser >= 0)
@@ -29,6 +31,60 @@ game_decision current_decision(const Battle& b) {
 }
 
 namespace {
+// The positions of these objects in a zone, or nothing if any is missing or repeated.
+std::optional<std::vector<int>> positions(const std::vector<int>& ids, const std::vector<card_instance>& zone) {
+    std::vector<int> result;
+    for (std::size_t n = 0; n < ids.size(); ++n) {
+        if (std::find(ids.begin(), ids.begin() + n, ids[n]) != ids.begin() + n) return std::nullopt;
+        const auto found = std::find_if(zone.begin(), zone.end(), [&](const card_instance& each) {
+            return each.id == ids[n];
+        });
+        if (found == zone.end()) return std::nullopt;
+        result.push_back(static_cast<int>(found - zone.begin()));
+    }
+    return result;
+}
+std::optional<std::vector<int>> positions(const std::vector<int>& ids, const std::vector<permanent>& zone) {
+    std::vector<int> result;
+    for (std::size_t n = 0; n < ids.size(); ++n) {
+        if (std::find(ids.begin(), ids.begin() + n, ids[n]) != ids.begin() + n) return std::nullopt;
+        const auto found = std::find_if(zone.begin(), zone.end(), [&](const permanent& each) {
+            return each.id == ids[n];
+        });
+        if (found == zone.end()) return std::nullopt;
+        result.push_back(static_cast<int>(found - zone.begin()));
+    }
+    return result;
+}
+std::optional<int> position(int id, const std::vector<card_instance>& zone) {
+    const auto found = positions({id}, zone);
+    return found ? std::optional<int>{found->front()} : std::nullopt;
+}
+std::optional<int> position(int id, const std::vector<permanent>& zone) {
+    const auto found = positions({id}, zone);
+    return found ? std::optional<int>{found->front()} : std::nullopt;
+}
+
+// Turns permanent_id targets into positions. A target that names a permanent by position is refused.
+std::optional<std::vector<target>> located(const Battle& b, std::vector<target> targets) {
+    for (auto& each : targets) {
+        if (each.permanent_index != -1) return std::nullopt;
+        if (each.permanent_id == 0) continue;
+        if (each.player_index != -1 || each.stack_id || each.graveyard_id || each.exile_id) return std::nullopt;
+        bool found = false;
+        for (int seat = 0; seat < 2 && !found; ++seat) {
+            if (const auto index = position(each.permanent_id, b.players[seat].battlefield)) {
+                each.player_index = seat;
+                each.permanent_index = *index;
+                found = true;
+            }
+        }
+        if (!found) return std::nullopt;
+        each.permanent_id = 0;
+    }
+    return targets;
+}
+
 struct dispatch {
     Battle& b;
     int player;
@@ -41,7 +97,8 @@ struct dispatch {
         return decision == decision_kind::opening_hand && mulligan(b, player);
     }
     bool operator()(const bottom_action& action) const {
-        return decision == decision_kind::opening_hand && put_on_bottom(b, player, action.hand_indexes);
+        const auto indexes = positions(action.object_ids, b.players[player].hand);
+        return decision == decision_kind::opening_hand && indexes && put_on_bottom(b, player, *indexes);
     }
     bool operator()(advance_action) const {
         if (decision != decision_kind::advance || (b.step != turn_step::untap && b.step != turn_step::cleanup))
@@ -59,8 +116,7 @@ struct dispatch {
     }
     bool operator()(const search_action& action) const {
         return decision == decision_kind::library_search &&
-            (action.decline ? !action.object_id && decline_library_search(b, player, action.request_id)
-                            : choose_library_card(b, player, action.request_id, action.object_id));
+            choose_library_card(b, player, action.request_id, action.object_id);
     }
     bool operator()(const look_action& action) const {
         return decision == decision_kind::library_look &&
@@ -70,45 +126,64 @@ struct dispatch {
         return decision == decision_kind::hand_choice &&
             choose_hand_cards(b, player, action.request_id, action.object_ids);
     }
+    bool operator()(const optional_action& action) const {
+        return decision == decision_kind::optional_choice &&
+            choose_optional(b, player, action.request_id, action.accept);
+    }
     bool operator()(const trigger_action& action) const {
-        return decision == decision_kind::trigger &&
-            choose_trigger(b, player, action.pending_index, action.targets);
+        const auto targets = located(b, action.targets);
+        return decision == decision_kind::trigger && targets &&
+            choose_trigger(b, player, action.pending_index, *targets);
     }
     bool operator()(pass_action) const { return decision == decision_kind::priority && pass_priority(b, player); }
     bool operator()(const play_action& action) const {
-        return decision == decision_kind::priority && play_card(b, player, action.hand_index, action.targets,
-                                                                 action.choice, action.allocation);
+        const auto index = position(action.object_id, b.players[player].hand);
+        const auto targets = located(b, action.targets);
+        return decision == decision_kind::priority && index && targets &&
+            play_card(b, player, *index, *targets, action.choice, action.allocation);
     }
     bool operator()(tap_action action) const {
-        return decision == decision_kind::priority && tap_for_mana(b, player, action.permanent_index);
+        const auto index = position(action.object_id, b.players[player].battlefield);
+        return decision == decision_kind::priority && index && tap_for_mana(b, player, *index);
     }
     bool operator()(const mana_action& action) const {
         return decision == decision_kind::priority && activate_mana_ability(b, player, action.object_id,
             action.ability_index, action.option, action.allocation, action.choice);
     }
     bool operator()(const graveyard_cast_action& action) const {
-        return decision == decision_kind::priority &&
-            cast_from_graveyard(b, player, action.object_id, action.targets, action.allocation, action.choice);
+        const auto targets = located(b, action.targets);
+        return decision == decision_kind::priority && targets &&
+            cast_from_graveyard(b, player, action.object_id, *targets, action.allocation, action.choice);
     }
     bool operator()(const permitted_cast_action& action) const {
-        return decision == decision_kind::priority && cast_with_permission(b, player, action.object_id,
-            action.targets, action.allocation, action.permission_id, action.choice);
+        const auto targets = located(b, action.targets);
+        return decision == decision_kind::priority && targets && cast_with_permission(b, player, action.object_id,
+            *targets, action.allocation, action.permission_id, action.choice);
     }
     bool operator()(const activate_action& action) const {
-        return decision == decision_kind::priority &&
-            activate_ability(b, player, action.object_id, action.ability_index, action.targets, action.payment);
+        const auto targets = located(b, action.targets);
+        return decision == decision_kind::priority && targets &&
+            activate_ability(b, player, action.object_id, action.ability_index, *targets, action.payment);
     }
     bool operator()(const attack_action& action) const {
-        return decision == decision_kind::attackers && declare_attackers(b, action.attackers);
+        const auto indexes = positions(action.attacker_ids, b.players[player].battlefield);
+        return decision == decision_kind::attackers && indexes && declare_attackers(b, *indexes);
     }
     bool operator()(const block_action& action) const {
-        return decision == decision_kind::blockers && declare_blockers(b, action.blockers);
+        std::vector<block> blocks;
+        for (const auto& each : action.blocks) {
+            const auto index = position(each.blocker_id, b.players[player].battlefield);
+            if (!index) return false;
+            blocks.push_back({*index, each.attacker_id});
+        }
+        return decision == decision_kind::blockers && declare_blockers(b, blocks);
     }
     bool operator()(const damage_action& action) const {
         return decision == decision_kind::combat_damage && assign_combat_damage(b, player, action.assignments);
     }
     bool operator()(const discard_action& action) const {
-        return decision == decision_kind::discard && discard_to_hand_size(b, action.hand_indexes);
+        const auto indexes = positions(action.object_ids, b.players[player].hand);
+        return decision == decision_kind::discard && indexes && discard_to_hand_size(b, *indexes);
     }
 };
 }

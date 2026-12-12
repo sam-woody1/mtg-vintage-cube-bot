@@ -7,14 +7,6 @@ bool valid_player(int player) {
     return player == 0 || player == 1;
 }
 
-void mill_library(Battle& b, int player, int count) {
-    const auto& library = b.players[player].library;
-    std::vector<zone_move> moves;
-    for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count)
-        moves.push_back({it->id, {zone::graveyard}});
-    engine_detail::move_cards_simultaneously(b, moves);
-}
-
 void exile_graveyard(Battle& b, int player) {
     auto& graveyard = b.players[player].graveyard;
     while (!graveyard.empty())
@@ -24,10 +16,8 @@ void exile_graveyard(Battle& b, int player) {
 
 void engine_detail::apply_graveyard_effect(Battle& b, int controller, const effect& instruction,
                                            const target& selection) {
-    if (instruction.action == effect_action::mill || instruction.action == effect_action::exile_graveyard) {
-        if (!valid_player(selection.player_index)) return;
-        if (instruction.action == effect_action::mill) mill_library(b, selection.player_index, instruction.amount);
-        else exile_graveyard(b, selection.player_index);
+    if (instruction.action == effect_action::exile_graveyard) {
+        if (valid_player(selection.player_index)) exile_graveyard(b, selection.player_index);
         return;
     }
 

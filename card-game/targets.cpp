@@ -85,9 +85,9 @@ filter_subject permanent_subject(const Battle& b, const permanent& object) {
     const auto current = current_characteristics(b, object);
     filter_subject subject;
     subject.types = current.types;
-    subject.printed = &object.source;
+    subject.printed = &object.source.get();
     subject.colors = current.colors;
-    subject.mana_value = object.source.cost.mana_value();
+    subject.mana_value = object.source->cost.mana_value();
     if (current.has_type(card_type::creature)) {
         subject.power = current_power(b, object);
         subject.toughness = current_toughness(b, object);
@@ -118,8 +118,8 @@ bool finds_graveyard_card(const Battle& b, const target_spec& spec, int controll
         if (own_only && owner != controller) continue;
         const auto matches = [&](const card_instance& object) {
             return object.id > 0 && (required_id == 0 || object.id == required_id) &&
-                   (!creature_only || object.source.has_type(card_type::creature)) &&
-                   (!permanent_only || std::any_of(object.source.types.begin(), object.source.types.end(),
+                   (!creature_only || object.source->has_type(card_type::creature)) &&
+                   (!permanent_only || std::any_of(object.source->types.begin(), object.source->types.end(),
                                                    is_battlefield_type)) &&
                    passes(spec.filter, card_subject(object.source, owner), controller);
         };

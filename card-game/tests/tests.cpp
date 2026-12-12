@@ -58,7 +58,7 @@ static void test_start_battle(const std::vector<card>& deck) {
     bool same = true;   // same seed -> same hands
     for (int p = 0; p < 2; ++p)
         for (std::size_t i = 0; i < 7; ++i)
-            if (a.players[p].hand[i].source.card_name != b.players[p].hand[i].source.card_name) same = false;
+            if (a.players[p].hand[i].source->card_name != b.players[p].hand[i].source->card_name) same = false;
     CHECK(same);
 }
 
@@ -79,14 +79,14 @@ static void test_mulligan_and_bottom(const std::vector<card>& deck) {
 
     CHECK(mulligan(b, 0));                  // second mulligan: bottom 2
     CHECK(!put_on_bottom(b, 0, {3, 3}));    // duplicate
-    const std::string card1 = p.hand[1].source.card_name;
-    const std::string card4 = p.hand[4].source.card_name;
-    const std::string card2 = p.hand[2].source.card_name;
+    const std::string card1 = p.hand[1].source->card_name;
+    const std::string card4 = p.hand[4].source->card_name;
+    const std::string card2 = p.hand[2].source->card_name;
     CHECK(put_on_bottom(b, 0, {1, 4}));     // smallest first on purpose: the sort must handle it
     CHECK(p.hand.size() == 5 && p.library.size() == 35);
-    CHECK(p.hand[1].source.card_name == card2);    // the card after index 1 moved into its place
+    CHECK(p.hand[1].source->card_name == card2);    // the card after index 1 moved into its place
     const bool both_on_bottom =
-        p.library[0].source.card_name == card1 && p.library[1].source.card_name == card4;
+        p.library[0].source->card_name == card1 && p.library[1].source->card_name == card4;
     CHECK(both_on_bottom);
 
     CHECK(!mulligan(b, 5));                 // bad player index
@@ -273,7 +273,7 @@ static Battle fight(const std::vector<card>& deck, const card& attacker, fight_s
 
 static bool on_battlefield(const Player& p, const std::string& name) {
     for (const permanent& perm : p.battlefield)
-        if (perm.source.card_name == name) return true;
+        if (perm.source->card_name == name) return true;
     return false;
 }
 
@@ -468,7 +468,7 @@ static void test_discard(const std::vector<card>& deck) {
     for (std::size_t i = 0; same && i < kept.size(); ++i)
         same = b.players[0].hand[i].identity.id == kept[i].identity.id;
     CHECK(same);                                      // the original 7, in their original order
-    for (const auto& c : b.players[0].graveyard) CHECK(c.source.card_name == "Forest");
+    for (const auto& c : b.players[0].graveyard) CHECK(c.source->card_name == "Forest");
 
     CHECK(!discard_to_hand_size(b, {0}));             // nothing left to discard
     advance_step(b);
@@ -648,6 +648,8 @@ int main() {
         run_search_filter_tests(deck, all);
         run_library_look_tests(deck, all);
         run_hand_choice_tests(deck, all);
+        run_optional_choice_tests(deck, all);
+        run_each_player_tests(deck, all);
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
         run_cube_stage1b_tests(deck, all);

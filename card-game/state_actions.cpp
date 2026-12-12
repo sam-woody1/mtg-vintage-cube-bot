@@ -16,8 +16,7 @@ void engine_detail::finish_game(Battle& b, int winner) {
     b.pending_event_choice.reset();
     b.pending_legend_rule.reset();
     b.pending_mana_choice.reset();
-    b.shuffle_after_zone_move = -1;
-    b.cleanup_after_zone_move = false;
+    b.after_zone_moves.clear();
 }
 
 void lose_game(Battle& b, int loser) {

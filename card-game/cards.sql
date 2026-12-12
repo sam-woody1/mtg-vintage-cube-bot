@@ -168,7 +168,8 @@ CREATE TABLE card_draw_replacements (
 --   tapped terms), e.g. 'instant mv<=2|sorcery mv<=2'.
 --   search_destination: hand by default, battlefield, graveyard (Entomb), or library_top
 --   ("then shuffle and put that card on top"). A battlefield search must find only permanents.
---   search_optional = 1: "you may search". Declining skips the search and the shuffle.
+--   optional = 1: "you may". The controller chooses, as the instruction resolves, whether to do
+--   it (a declined search doesn't shuffle). Not asked when its target has become illegal.
 --   search_enters_tapped: 1 to enter tapped, 0 or NULL to enter untapped
 --   graveyard actions use explicit graveyard targets. Battlefield returns use
 --   amount 0 (untapped) or 1 (tapped). Mill uses a player recipient and a count.
@@ -231,7 +232,7 @@ CREATE TABLE card_effects (
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold')),
     target_filter TEXT,
     search_filter TEXT,
-    search_optional INTEGER CHECK (search_optional IN (0, 1)),
+    optional INTEGER CHECK (optional IN (0, 1)),
     look_take INTEGER,
     look_filter TEXT,
     look_optional INTEGER CHECK (look_optional IN (0, 1)),
@@ -539,7 +540,7 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
 INSERT INTO card_types VALUES (51, 'Sorcery'), (52, 'Instant'), (53, 'Instant'), (54, 'Creature'),
                              (55, 'Enchantment');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, search_destination, search_filter,
-                          search_optional) VALUES
+                          optional) VALUES
     (51, 1, 'cast', 'search_library', 0, 'you', NULL, NULL, NULL),
     (52, 1, 'cast', 'search_library', 0, 'you', 'graveyard', NULL, NULL),
     (53, 1, 'cast', 'search_library', 0, 'you', 'library_top', 'instant|sorcery', NULL),
@@ -597,8 +598,39 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, amou
     (64, 2, 'cast', 'draw', 1, 'you', NULL, NULL),
     (65, 1, 'cast', 'discard', 0, 'player', 1, NULL),
     (66, 1, 'cast', 'discard_hand', 0, 'each_player', NULL, NULL),
-    (66, 2, 'cast', 'draw', 3, 'you', NULL, NULL),
-    (66, 3, 'cast', 'draw', 3, 'each_opponent', NULL, NULL),
+    (66, 2, 'cast', 'draw', 3, 'each_player', NULL, NULL),
     (67, 1, 'cast', 'discard_chosen', 2, 'opponent', NULL, 'instant|sorcery');
+
+-- "You may" fixtures (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (68, 'Hesitant Spark', '{R}',
+         'You may have this spell deal 2 damage to target creature. You may have this spell deal 1 damage to target player.',
+         NULL, NULL),
+    (69, 'Tidewatch Familiar', '{1}{U}', 'When this creature enters, you may draw a card.', 1, 1);
+INSERT INTO card_types VALUES (68, 'Sorcery'), (69, 'Creature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, optional) VALUES
+    (68, 1, 'cast', 'damage', 2, 'creature', 1),
+    (68, 2, 'cast', 'damage', 1, 'player', 1),
+    (69, 1, 'enters', 'draw', 1, 'you', 1);
+
+-- "Each player" and "each opponent" fixtures (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (70, 'Mutual Purge', '{1}{B}', 'Each player discards a card.', NULL, NULL),
+    (71, 'Shared Insight', '{U}', 'Each player draws a card.', NULL, NULL),
+    (72, 'Grim Tithe', '{1}{B}',
+         'Each player loses 2 life, mills two cards, then discards a card at random.', NULL, NULL),
+    (73, 'Ember Tide', '{R}', 'Ember Tide deals 1 damage to each player. Each player gains 3 life.', NULL, NULL),
+    (74, 'Taxing Whisper', '{B}', 'Each opponent discards a card and loses 1 life.', NULL, NULL);
+INSERT INTO card_types VALUES (70, 'Instant'), (71, 'Instant'), (72, 'Sorcery'), (73, 'Instant'), (74, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (70, 1, 'cast', 'discard', 1, 'each_player'),
+    (71, 1, 'cast', 'draw', 1, 'each_player'),
+    (72, 1, 'cast', 'lose_life', 2, 'each_player'),
+    (72, 2, 'cast', 'mill', 2, 'each_player'),
+    (72, 3, 'cast', 'discard_random', 1, 'each_player'),
+    (73, 1, 'cast', 'damage', 1, 'each_player'),
+    (73, 2, 'cast', 'gain_life', 3, 'each_player'),
+    (74, 1, 'cast', 'discard', 1, 'each_opponent'),
+    (74, 2, 'cast', 'lose_life', 1, 'each_opponent');
 
 COMMIT;

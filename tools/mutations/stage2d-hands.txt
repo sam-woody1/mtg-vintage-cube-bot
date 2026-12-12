@@ -1,0 +1,30 @@
+# Stage 2 part 4: hands and discards. "label | SQL" per line.
+probe doesn't look | DELETE FROM card_effects WHERE card_id=1115 AND position=1
+probe doesn't draw | DELETE FROM card_effects WHERE card_id=1115 AND position=2
+duress takes creatures | UPDATE card_effects SET look_filter='nonland' WHERE card_id=1169
+duress takes lands | UPDATE card_effects SET look_filter='noncreature' WHERE card_id=1169
+duress self-discard | UPDATE card_effects SET action='discard' WHERE card_id=1169
+inquisition mv 4 | UPDATE card_effects SET look_filter='nonland mv<=4' WHERE card_id=1171
+inquisition mv 2 | UPDATE card_effects SET look_filter='nonland mv<=2' WHERE card_id=1171
+inquisition no filter | UPDATE card_effects SET look_filter=NULL WHERE card_id=1171
+thoughtseize no life | DELETE FROM card_effects WHERE card_id=1174 AND position=2
+thoughtseize life first | UPDATE card_effects SET position=9 WHERE card_id=1174 AND position=1; UPDATE card_effects SET position=1 WHERE card_id=1174 AND position=2; UPDATE card_effects SET position=2 WHERE card_id=1174 AND position=9
+thoughtseize takes 2 | UPDATE card_effects SET amount=2 WHERE card_id=1174 AND position=1
+hymn takes 1 | UPDATE card_effects SET amount=1 WHERE card_id=1179
+hymn is chosen | UPDATE card_effects SET action='discard' WHERE card_id=1179
+looting discards 1 | UPDATE card_effects SET amount=1 WHERE card_id=1237 AND position=2
+looting no flashback | DELETE FROM card_graveyard_casting WHERE card_id=1237
+looting cheap flashback | UPDATE card_graveyard_casting SET mana_cost='{1}{R}' WHERE card_id=1237
+looting stays after flashback | UPDATE card_graveyard_casting SET exile_on_leave_stack=0 WHERE card_id=1237
+wheel only you | UPDATE card_effects SET target='you' WHERE card_id=1242 AND position=1
+wheel draws 6 | UPDATE card_effects SET amount=6 WHERE card_id=1242 AND position=2
+wheel only caster draws | UPDATE card_effects SET target='you' WHERE card_id=1242 AND position=2
+wheel only opponent draws | UPDATE card_effects SET target='each_opponent' WHERE card_id=1242 AND position=2
+critique no discard | DELETE FROM card_effects WHERE card_id=1413 AND position=3
+critique draws 1 | UPDATE card_effects SET amount=1 WHERE card_id=1413 AND position=2
+critique creatures only | UPDATE card_effects SET target='creature' WHERE card_id=1413 AND position=1
+relic 5 options | UPDATE card_mana_abilities SET produces='{U}{U}|{U}{B}|{U}{R}|{B}{B}|{B}{R}' WHERE card_id=1442
+relic wrong combination | UPDATE card_mana_abilities SET produces='{U}{U}|{U}{B}|{U}{G}|{B}{B}|{B}{R}|{R}{R}' WHERE card_id=1442
+relic costs 2 | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1442
+relic doesn't tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1442
+relic discards 2 | UPDATE card_effects SET amount=2 WHERE card_id=1442 AND position=2

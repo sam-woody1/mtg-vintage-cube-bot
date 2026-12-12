@@ -125,7 +125,7 @@ Part 2: library search (done, 10 cards)
 - **Any card.** `search_type` is now optional. A `search_library` row with no restrictions finds any card.
 - **`search_filter`** takes the target filter terms (no controller or tapped terms), so searches can use mana value, colors, "A or B" types and so on.
 - **New destinations.** `graveyard` (Entomb) and `library_top`: the library is shuffled and the card goes on top without leaving it. A `battlefield` search must find only permanents, either by its type or because every filter alternative names a permanent type.
-- **Optional searches** (`search_optional`, "you may search"). `decline_library_search` or `search_action::decline` skips the search and the shuffle, and `library_search_view::may_decline` reports it. The CLI uses `-2`.
+- **Optional searches** ("you may search"). Now the general `optional` column (see the engine refactor below): saying no skips the search and the shuffle.
 - Engine tests are in `tests/search_filter_tests.cpp` and use original fixture cards 51–55. They include 8 database rows the loader must reject.
 - Playable: Demonic Tutor, Vampiric Tutor, Imperial Seal, Entomb, Enlightened Tutor, Mystical Tutor, Spellseeker, Trinket Mage, Environmental Scientist and Lórien Revealed (Islandcycling). Tests are in `tests/cube_stage2b_tests.cpp`.
 - A mutation run changed 21 rows. After adding an enchantment fixture and a sorcery case for Spellseeker, every change fails the suite.
@@ -164,7 +164,7 @@ Part 4: hands and discards (done, 9 cards)
   - `discard`: the player discards `amount` (or X) cards of their choice.
   - `discard_chosen`: the player reveals their hand and the controller picks `amount` cards matching `look_filter`.
   - `look_hand`: the controller looks at a player's hand.
-  - `discard_hand`: a player discards their hand. The new `each_player` target (allowed only here) discards both hands at once.
+  - `discard_hand`: a player discards their hand. The new `each_player` target discards both hands at once. (The engine refactor below extended `each_player` to draws, discards, life, damage and mill.)
 - **How the choice works.** Resolution pauses with a `hand_choice_request`. Only the chooser sees it, through `hand_choice_for`. `choose_hand_cards` or the `hand_choice_action` game action picks exactly the required cards. `decision_kind::hand_choice` exposes it to clients, the CLI prompts for card numbers, and the replay policy takes the first eligible cards. When there is no real choice (no more eligible cards than the count), the cards go without a pause.
 - **Hidden information.** Looking at or revealing a hand records which of its cards the other player has seen. `known_hand_cards` lists those still in the hand; a card that leaves and comes back, or is drawn later, is unknown.
 - The loader now accepts `amount_x` on damage, draw and life effects (Traumatic Critique).
@@ -184,8 +184,20 @@ Remaining parts:
 - **Broader library search.** Any card, several types, "A or B" subtypes, a mana value limit, and destination top of library or graveyard (Entomb, Vampiric Tutor).
 - **Library manipulation.** Look at the top N, choose what goes to hand, top, bottom or graveyard, plus scry, surveil and reveal. Implemented as a private choice like `library_search_for`.
 - **Discard as a cost** (Bone Shards, Mox Diamond), carried over from part 4.
-- **Optional effects ("you may")**: declining a triggered ability or an action on resolution, as on Eternal Witness.
+- **Optional effects ("you may")**: engine support is done (the `optional` column); cards that need it can now be authored.
 - **Bounce**, **tap/untap effects**, **edicts and sacrifice as an effect or additional cost**, and **put onto the battlefield from hand** (Show and Tell, Sneak Attack base).
+
+## Engine refactor after Stage 2 part 4 (done)
+
+Carried out from `docs/architecture-audit.md` before Stage 3. Still 160 playable cards; no card behaviour changed except where noted.
+- **Loader reads columns by name.** A `named_row` maps names to columns once per query, the `NULL AS` fallbacks are gone, and a missing table or column stops the load.
+- **One paused-choice slot.** `resolution_progress::choice` is a variant of the search, look, hand and yes/no requests, with one "who is choosing" check. Follow-up work after a paused zone move (shuffle, finish cleanup) is a queue rather than one-off flags.
+- **"You may".** `card_effects.optional` asks the controller as the instruction resolves (`decision_kind::optional_choice`, `choose_optional`, `optional_action`; CLI `1`/`0`). It replaces `search_optional` and `decline_library_search`. `look_optional` stays: "you may put one into your hand" looks either way and only the pick is optional. Fixture cards 68–69.
+- **Each player and each opponent.** Draws and discards go one player at a time in APNAP order and survive pauses between players; "each player discards" collects every player's choice and then discards together. Damage, life, mill and random discards happen at once. Wheel of Fortune and Ashen Reset now use one `each_player` draw row. Fixture cards 70–74.
+- **Effect data.** Per-mechanic settings are one `effect_details` variant (`effect` shrank from 384 to 168 bytes); `effect` has a constructor for its five core fields, so tests no longer build it by position. The loader checks each action in its own `switch` case, and resolution's special cases are one `resolve_instruction` switch.
+- **Shared card definitions.** Instances and stack entries hold a `card_ref` (a shared, immutable definition). Copying a game went from about 25 µs to 1.7 µs.
+- **Actions by object ID.** Every game action names cards and permanents by object ID (`target::permanent_id`); positions are refused.
+- **Tests.** Every cube card's costs are checked against its oracle text. Flametongue Kavu and Flame Slash now check exact damage. `tools/mutate-cards.mjs` with `--auto` kills every generated mutation.
 
 ## Stage 3: keywords, counters, tokens and combat (~34 new cards)
 
@@ -235,4 +247,4 @@ Remaining parts:
 
 - **Tooling language.** Settled: Node LTS is installed and all tooling is `.mjs`.
 - **Deferred from Stage 1.** See the end of the Stage 1 section.
-- **Two players only.** The engine is two-player, so "each opponent" equals "the opponent". That is fine for cube drafts played one-on-one.
+- **Two players only.** The engine is two-player, so "each opponent" equals "the opponent". That is fine for cube drafts played one-on-one. `each_player` instructions still follow APNAP order, which matters when a draw or discard needs a choice.

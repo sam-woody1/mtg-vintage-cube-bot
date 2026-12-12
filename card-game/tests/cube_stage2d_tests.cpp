@@ -13,16 +13,6 @@ const std::vector<std::string> cube_stage2d_cards_with_tests = {
 };
 
 namespace {
-mana_pool pool_of(int w, int u, int b, int r, int g, int c) {
-    mana_pool pool;
-    pool.white = w;
-    pool.blue = u;
-    pool.black = b;
-    pool.red = r;
-    pool.green = g;
-    pool.colorless = c;
-    return pool;
-}
 
 bool same_pool(const mana_pool& a, const mana_pool& b) {
     return a.white == b.white && a.blue == b.blue && a.black == b.black && a.red == b.red && a.green == b.green &&
@@ -39,14 +29,13 @@ struct fixture {
     }
     card get(const std::string& name) const { return find_card(all, name); }
     std::vector<int> set_hand(int player, const std::vector<std::string>& names) {
-        b.players[player].hand.clear();
-        std::vector<int> ids;
-        for (const auto& name : names) ids.push_back(b.players[player].hand[put_in_hand(b, player, get(name))].id);
-        return ids;
+        std::vector<card> cards;
+        for (const auto& name : names) cards.push_back(get(name));
+        return ::set_hand(b, player, cards);
     }
     int count_in(const std::vector<card_instance>& zone, const std::string& name) const {
         return static_cast<int>(std::count_if(zone.begin(), zone.end(),
-                                              [&](const auto& each) { return each.source.card_name == name; }));
+                                              [&](const auto& each) { return each.source->card_name == name; }));
     }
     // Casts from player 0's hand with `pool` and lets both players pass.
     bool cast(const std::string& name, const mana_pool& pool, std::vector<target> targets = {},
@@ -71,10 +60,6 @@ struct fixture {
     }
 };
 
-void report(bool ok, const std::string& name, const char* what) {
-    if (!ok) std::cout << "  " << name << ": " << what << "\n";
-    CHECK(ok);
-}
 
 const target opponent{1, -1};
 
@@ -156,7 +141,7 @@ void test_hymn(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.players[1].hand.size() == 1 && f.b.players[1].graveyard.size() == 2, "Hymn to Tourach",
                "two cards");
         report(!hand_choice_for(f.b, 0) && !hand_choice_for(f.b, 1), "Hymn to Tourach", "at random, not chosen");
-        if (!f.b.players[1].hand.empty()) kept_cards.insert(f.b.players[1].hand.front().source.card_name);
+        if (!f.b.players[1].hand.empty()) kept_cards.insert(f.b.players[1].hand.front().source->card_name);
     }
     report(kept_cards.size() > 1, "Hymn to Tourach", "the cards vary");
     fixture f(deck, all);
@@ -181,7 +166,7 @@ void test_faithless_looting(const std::vector<card>& deck, const std::vector<car
     // Flashback {2}{R}, then it is exiled.
     const auto& graveyard = f.b.players[0].graveyard;
     const auto found = std::find_if(graveyard.begin(), graveyard.end(),
-                                    [](const auto& each) { return each.source.card_name == "Faithless Looting"; });
+                                    [](const auto& each) { return each.source->card_name == "Faithless Looting"; });
     CHECK(found != graveyard.end());
     if (found == graveyard.end()) return;
     const int looting = found->id;

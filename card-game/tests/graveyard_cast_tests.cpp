@@ -173,7 +173,7 @@ void test_cannot_target_its_own_graveyard_object(const std::vector<card>& deck) 
 void test_milled_catalog_spell() {
     const auto demo = load_deck("cards.db", "Graveyard Demonstration");
     CHECK(demo.size() == 40);
-    const auto is_echo = [](const card_instance& object) { return object.source.card_name == "Emberline Echo"; };
+    const auto is_echo = [](const card_instance& object) { return object.source->card_name == "Emberline Echo"; };
     Battle b;
     int echo_identity = 0;
     for (unsigned seed = 0; seed < 100 && echo_identity == 0; ++seed) {

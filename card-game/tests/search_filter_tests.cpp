@@ -2,10 +2,8 @@
 // destinations, and optional ("you may") searches. Uses original fixture cards from cards.sql.
 #include "effects.h"
 #include "game_actions.h"
-#include "sqlite3.h"
 #include "test_support.h"
 
-#include <filesystem>
 
 namespace {
 struct fixture {
@@ -38,7 +36,7 @@ struct fixture {
     }
     bool in(const std::vector<card_instance>& objects, const std::string& name) const {
         return std::any_of(objects.begin(), objects.end(), [&](const auto& object) {
-            return object.source.card_name == name;
+            return object.source->card_name == name;
         });
     }
 };
@@ -50,11 +48,10 @@ void test_any_card_to_hand(const std::vector<card>& deck, const std::vector<card
     f.b.players[0].mana.black = 1;
     f.b.players[0].mana.colorless = 1;
     CHECK(play_card(f.b, 0, index) && pass_pair(f.b));
+    CHECK(!optional_choice_for(f.b, 0));   // a mandatory search asks no yes or no
     const auto view = library_search_for(f.b, 0);
-    CHECK(view && !view->may_decline && view->options.size() == f.b.players[0].library.size());
+    CHECK(view && view->options.size() == f.b.players[0].library.size());
     if (!view) return;
-    CHECK(!decline_library_search(f.b, 0, view->request_id));   // a mandatory search
-    CHECK(!apply_game_action(f.b, {0, search_action{view->request_id, std::nullopt, true}}));
     const auto size = f.b.players[0].library.size();
     CHECK(apply_game_action(f.b, {0, search_action{view->request_id, target_card}}));
     CHECK(f.in(f.b.players[0].hand, "Tusked Charger") && f.b.players[0].library.size() == size - 1);
@@ -97,7 +94,7 @@ void test_library_top(const std::vector<card>& deck, const std::vector<card>& al
     // The card stays in the library (same object) and is now on top, above a shuffled library.
     CHECK(library.size() == size && library.back().id == sorcery);
     CHECK(f.b.priority.stack.empty());
-    CHECK(engine_detail::draw_card(f.b, 0) && f.b.players[0].hand.back().source.card_name == "Divination");
+    CHECK(engine_detail::draw_card(f.b, 0) && f.b.players[0].hand.back().source->card_name == "Divination");
 }
 
 void test_optional_search(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -110,18 +107,26 @@ void test_optional_search(const std::vector<card>& deck, const std::vector<card>
         f.b.players[0].mana.colorless = 2;
         CHECK(play_card(f.b, 0, index));
         resolve_pending(f.b);
-        const auto view = library_search_for(f.b, 0);
-        CHECK(view && view->may_decline && f.offered(*view, cheap) && !f.offered(*view, costly));
-        if (!view) continue;
+        // "You may search": the yes or no comes first, from the controller only.
+        const auto ask = optional_choice_for(f.b, 0);
+        CHECK(ask && ask->source_name == "Tinkerer's Scout" && ask->action == "search_library");
+        CHECK(current_decision(f.b).kind == decision_kind::optional_choice && !optional_choice_for(f.b, 1));
+        CHECK(!library_search_for(f.b, 0) && priority_player(f.b) == -1);
+        if (!ask) continue;
+        CHECK(!choose_optional(f.b, 1, ask->request_id, true));
+        CHECK(!choose_optional(f.b, 0, ask->request_id + 1, true));
         const auto before = f.library_ids(0);
         const auto rng = f.b.rng;
         if (decline) {
-            CHECK(!apply_game_action(f.b, {0, search_action{view->request_id, cheap, true}}));
-            CHECK(apply_game_action(f.b, {0, search_action{view->request_id, std::nullopt, true}}));
+            CHECK(apply_game_action(f.b, {0, optional_action{ask->request_id, false}}));
             // Not searching means no shuffle: the library order and the random state are untouched.
             CHECK(f.library_ids(0) == before && f.b.rng == rng);
-            CHECK(!f.in(f.b.players[0].hand, "Ruin Ledger"));
+            CHECK(!f.in(f.b.players[0].hand, "Ruin Ledger") && !library_search_for(f.b, 0));
         } else {
+            CHECK(apply_game_action(f.b, {0, optional_action{ask->request_id, true}}));
+            const auto view = library_search_for(f.b, 0);
+            CHECK(view && f.offered(*view, cheap) && !f.offered(*view, costly));
+            if (!view) continue;
             CHECK(apply_game_action(f.b, {0, search_action{view->request_id, cheap}}));
             CHECK(f.in(f.b.players[0].hand, "Ruin Ledger"));
         }
@@ -131,7 +136,6 @@ void test_optional_search(const std::vector<card>& deck, const std::vector<card>
 
 // Each bad search row must stop the database from loading.
 void test_loader_rejects_bad_searches() {
-    struct bad_row { const char* sql; const char* reason; };
     const bad_row cases[] = {
         {"UPDATE card_effects SET search_filter = 'you_control' WHERE card_id = 51", "controller term"},
         {"UPDATE card_effects SET search_filter = 'tapped' WHERE card_id = 51", "tapped term"},
@@ -139,27 +143,9 @@ void test_loader_rejects_bad_searches() {
         {"UPDATE card_effects SET search_destination = 'battlefield' WHERE card_id = 53", "nonpermanents onto the battlefield"},
         {"UPDATE card_effects SET search_destination = 'battlefield' WHERE card_id = 51", "any card onto the battlefield"},
         {"UPDATE card_effects SET search_enters_tapped = 1 WHERE card_id = 52", "tapped into a graveyard"},
-        {"UPDATE card_effects SET search_optional = 1 WHERE card_id = 43 AND position = 1", "search option on draw"},
         {"UPDATE card_effects SET search_filter = 'land' WHERE card_id = 43 AND position = 1", "search filter on draw"},
     };
-    const std::filesystem::path copy = std::filesystem::temp_directory_path() / "card_game_search_test.db";
-    for (const auto& [sql, reason] : cases) {
-        std::filesystem::remove(copy);   // MinGW's copy_file can't overwrite
-        std::filesystem::copy_file("cards.db", copy);
-        sqlite3* db = nullptr;
-        const bool edited = sqlite3_open(copy.string().c_str(), &db) == SQLITE_OK &&
-                            sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK && sqlite3_changes(db) == 1;
-        sqlite3_close(db);
-        bool rejected = false;
-        try {
-            load_all_cards(copy.string());
-        } catch (const std::runtime_error&) {
-            rejected = true;
-        }
-        if (!edited || !rejected) std::cout << "  bad search accepted: " << reason << "\n";
-        CHECK(edited && rejected);
-    }
-    std::filesystem::remove(copy);
+    expect_rejected_rows(cases, "bad search");
 }
 }
 

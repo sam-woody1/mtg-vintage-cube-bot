@@ -1,10 +1,8 @@
 // Engine tests for discards chosen from a hand, looking at a hand, and discarding whole hands.
 // Uses original fixture cards from cards.sql.
 #include "game_actions.h"
-#include "sqlite3.h"
 #include "test_support.h"
 
-#include <filesystem>
 
 namespace {
 struct fixture {
@@ -18,14 +16,13 @@ struct fixture {
     card get(const std::string& name) const { return find_card(all, name); }
     // Replaces a player's hand. Returns the new cards' object IDs in order.
     std::vector<int> set_hand(int player, const std::vector<std::string>& names) {
-        b.players[player].hand.clear();
-        std::vector<int> ids;
-        for (const auto& name : names) ids.push_back(b.players[player].hand[put_in_hand(b, player, get(name))].id);
-        return ids;
+        std::vector<card> cards;
+        for (const auto& name : names) cards.push_back(get(name));
+        return ::set_hand(b, player, cards);
     }
     bool in_graveyard(int player, int object_count, const std::string& name) const {
         int found = 0;
-        for (const auto& each : b.players[player].graveyard) found += each.source.card_name == name;
+        for (const auto& each : b.players[player].graveyard) found += each.source->card_name == name;
         return found == object_count;
     }
     // Casts from player 0's hand with enough mana and lets both players pass.
@@ -191,7 +188,6 @@ void test_replay_default(const std::vector<card>& deck, const std::vector<card>&
 }
 
 void test_loader_rejects_bad_hand_effects() {
-    struct bad_row { const char* sql; const char* reason; };
     const bad_row cases[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 62", "discard_chosen on yourself"},
         {"UPDATE card_effects SET amount = 0 WHERE card_id = 62", "discard_chosen of nothing"},
@@ -204,27 +200,11 @@ void test_loader_rejects_bad_hand_effects() {
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 64 AND position = 1", "look_hand with an amount"},
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 64 AND position = 1", "look at your own hand"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 66 AND position = 1", "discard_hand with an amount"},
-        {"UPDATE card_effects SET target = 'each_player' WHERE card_id = 66 AND position = 2", "each_player draw"},
+        {"UPDATE card_effects SET target = 'each_player' WHERE card_id = 64 AND position = 1", "look at each hand"},
+        {"UPDATE card_effects SET target = 'each_player' WHERE card_id = 67", "each player chooses for you"},
         {"UPDATE card_effects SET amount_x = NULL WHERE card_id = 65", "no amount or X"},
     };
-    const std::filesystem::path copy = std::filesystem::temp_directory_path() / "card_game_hand_test.db";
-    for (const auto& [sql, reason] : cases) {
-        std::filesystem::remove(copy);   // MinGW's copy_file can't overwrite
-        std::filesystem::copy_file("cards.db", copy);
-        sqlite3* db = nullptr;
-        const bool edited = sqlite3_open(copy.string().c_str(), &db) == SQLITE_OK &&
-                            sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK && sqlite3_changes(db) == 1;
-        sqlite3_close(db);
-        bool rejected = false;
-        try {
-            load_all_cards(copy.string());
-        } catch (const std::runtime_error&) {
-            rejected = true;
-        }
-        if (!edited || !rejected) std::cout << "  bad hand effect accepted: " << reason << "\n";
-        CHECK(edited && rejected);
-    }
-    std::filesystem::remove(copy);
+    expect_rejected_rows(cases, "bad hand effect");
 }
 }
 

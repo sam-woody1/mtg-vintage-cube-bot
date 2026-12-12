@@ -5,6 +5,7 @@
 #include "combat.h"
 #include "continuous_effects.h"
 #include "effects.h"
+#include "game_actions.h"
 #include "mana_abilities.h"
 #include "zones.h"
 
@@ -85,15 +86,15 @@ static void show_battlefield(const Battle& b, const Player& p){
     }
     for(std::size_t i = 0; i < p.battlefield.size(); ++i){
         const permanent& perm = p.battlefield[i];
-        std::cout << "  " << i << ": " << perm.source.card_name;
+        std::cout << "  " << i << ": " << perm.source->card_name;
         if(current_has_type(b, perm, card_type::creature))
             std::cout << " " << current_power(b, perm) << "/" << current_toughness(b, perm);
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
-        if (has_printed_abilities(b, perm) && !perm.source.activated_abilities.empty()) {
+        if (has_printed_abilities(b, perm) && !perm.source->activated_abilities.empty()) {
             std::cout << " (abilities";
-            for (const auto& ability : perm.source.activated_abilities) std::cout << ' ' << ability.index;
+            for (const auto& ability : perm.source->activated_abilities) std::cout << ' ' << ability.index;
             std::cout << ')';
         }
         std::cout << "\n";
@@ -123,10 +124,10 @@ static void show_board(const Battle& b, int acting){
         if (!b.players[i].graveyard.empty()) {
             std::cout << "  Graveyard:\n";
             for (const auto& object : b.players[i].graveyard) {
-                std::cout << "    ID " << object.id << ": " << object.source.card_name;
-                if (object.source.cast_from_graveyard) {
+                std::cout << "    ID " << object.id << ": " << object.source->card_name;
+                if (object.source->cast_from_graveyard) {
                     std::cout << " (graveyard casting)";
-                    if (!object.source.rules_text.empty()) std::cout << " " << object.source.rules_text;
+                    if (!object.source->rules_text.empty()) std::cout << " " << object.source->rules_text;
                 }
                 show_permission_ids(b, acting, object.id);
                 std::cout << '\n';
@@ -136,7 +137,7 @@ static void show_board(const Battle& b, int acting){
     if (!b.exile.empty()) {
         std::cout << "Exile:\n";
         for (const auto& object : b.exile) {
-            std::cout << "  ID " << object.id << ": " << object.source.card_name;
+            std::cout << "  ID " << object.id << ": " << object.source->card_name;
             show_permission_ids(b, acting, object.id);
             std::cout << '\n';
         }
@@ -179,7 +180,7 @@ static bool do_trigger_choice(Battle& b, int player) {
     std::cout << "Player " << player << ", choose an ability to put on the stack.\n";
     for (std::size_t i = 0; i < pending.size(); ++i)
         if (pending[i].controller == player)
-            std::cout << i << ": " << pending[i].source.card_name
+            std::cout << i << ": " << pending[i].source->card_name
                       << " (ability " << pending[i].ability_index << ")\n";
     int index;
     if (!read_int(index)) return false;
@@ -207,7 +208,7 @@ static bool do_activation(Battle& b, int player) {
         std::cout << "That permanent has lost its printed abilities.\n";
         return true;
     }
-    const auto& abilities = source.source.activated_abilities;
+    const auto& abilities = source.source->activated_abilities;
     const auto ability = std::find_if(abilities.begin(), abilities.end(), [ability_index](const auto& definition) {
         return definition.index == ability_index;
     });
@@ -236,16 +237,11 @@ static bool do_activation(Battle& b, int player) {
 static bool do_library_search(Battle& b, int player) {
     const auto search = library_search_for(b, player);
     if (!search) return false;
-    std::cout << "Player " << player << ", choose a card from your library (-1 to find nothing"
-              << (search->may_decline ? ", -2 to not search" : "") << ").\n";
+    std::cout << "Player " << player << ", choose a card from your library (-1 to find nothing).\n";
     for (std::size_t i = 0; i < search->options.size(); ++i)
         std::cout << i << ": " << search->options[i].name << '\n';
     int index;
     if (!read_int(index)) return false;
-    if (index == -2 && search->may_decline) {
-        if (!decline_library_search(b, player, search->request_id)) std::cout << "Invalid library choice.\n";
-        return true;
-    }
     std::optional<int> object;
     if (index >= 0 && static_cast<std::size_t>(index) < search->options.size())
         object = search->options[index].object_id;
@@ -270,6 +266,18 @@ static bool read_order(const library_look_view& look, std::vector<int>& group, c
             ordered.push_back(look.cards[index].object_id);
     }
     group = ordered;   // an invalid order is rejected by choose_library_look
+    return true;
+}
+
+static bool do_optional_choice(Battle& b, int player) {
+    const auto choice = optional_choice_for(b, player);
+    if (!choice) return false;
+    std::cout << "Player " << player << ", " << choice->source_name << ": do you want to " << choice->action
+              << "? (1 = yes, 0 = no): ";
+    int answer;
+    if (!read_int(answer)) return false;
+    if ((answer != 0 && answer != 1) || !choose_optional(b, player, choice->request_id, answer == 1))
+        std::cout << "Invalid choice.\n";
     return true;
 }
 
@@ -337,7 +345,7 @@ static bool do_graveyard_cast(Battle& b, int player) {
         std::cout << "No card with that ID in your graveyard.\n";
         return true;
     }
-    const auto& definition = b.players[player].graveyard[location->index].source;
+    const card& definition = b.players[player].graveyard[location->index].source;
     if (!definition.cast_from_graveyard) {
         std::cout << "That card has no graveyard casting permission.\n";
         return true;
@@ -377,7 +385,7 @@ static bool do_priority(Battle& b, int player){
     const Player& p = b.players[player];
     show_board(b, player);
     for (const auto& entry : b.priority.stack)
-        std::cout << "Stack " << entry.id << ": " << entry.source.card_name
+        std::cout << "Stack " << entry.id << ": " << entry.source->card_name
                   << (entry.kind != stack_entry_kind::spell ? " (ability)" : "") << '\n';
 
     std::cout << "Player " << player << " has priority.\n"
@@ -423,7 +431,7 @@ static bool do_priority(Battle& b, int player){
         if(!read_targets(p.hand[i].source, effect_event::cast, targets)) return false;
         // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
         cost_choice choice;
-        if (p.hand[i].source.cost.x_count > 0) {
+        if (p.hand[i].source->cost.x_count > 0) {
             std::cout << "X: ";
             if (!read_int(choice.x)) return false;
         }
@@ -584,11 +592,11 @@ static bool do_combat_damage(Battle& b) {
     std::vector<combat_damage_assignment> assignments;
     for (const auto& choice : choices) {
         const permanent* attacker = find_permanent(b, choice.attacker_id);
-        std::cout << "Assign " << choice.damage << " damage from " << attacker->source.card_name << ".\n";
+        std::cout << "Assign " << choice.damage << " damage from " << attacker->source->card_name << ".\n";
         combat_damage_assignment assignment{choice.attacker_id, {}};
         for (const auto& option : choice.blockers) {
             const permanent* blocker = find_permanent(b, option.id);
-            std::cout << "Damage to " << blocker->source.card_name << " (ID " << option.id;
+            std::cout << "Damage to " << blocker->source->card_name << " (ID " << option.id;
             if (choice.can_damage_defender) std::cout << ", " << option.lethal_damage << " to trample over";
             std::cout << ") > ";
             int amount;
@@ -649,61 +657,28 @@ int main(int argc, char* argv[]){
             }
         }   
     }
-    while (b.step != turn_step::game_over){
-        const int replacement_player = zone_choice_player(b);
-        if (replacement_player >= 0) {
-            if (!do_zone_choice(b, replacement_player)) return 1;
-            continue;
-        }
-        const int event_player = event_choice_player(b);
-        if (event_player >= 0) {
-            if (!do_game_event_choice(b, event_player)) return 1;
-            continue;
-        }
-        const int search_player = library_search_player(b);
-        if (search_player >= 0) {
-            if (!do_library_search(b, search_player)) return 1;
-            continue;
-        }
-        const int look_player = library_look_player(b);
-        if (look_player >= 0) {
-            if (!do_library_look(b, look_player)) return 1;
-            continue;
-        }
-        const int hand_player = hand_choice_player(b);
-        if (hand_player >= 0) {
-            if (!do_hand_choice(b, hand_player)) return 1;
-            continue;
-        }
-        const int trigger_player = trigger_choice_player(b);
-        if (trigger_player >= 0) {
-            if (!do_trigger_choice(b, trigger_player)) return 1;
-            continue;
-        }
-        const int acting = priority_player(b);
-        if (acting >= 0) {
-            if (!do_priority(b, acting)) return 1;
-            continue;
-        }
+    // current_decision is the single source of truth for who acts next and how.
+    for (game_decision decision = current_decision(b); decision.kind != decision_kind::finished;
+         decision = current_decision(b)) {
         bool ok = true;
-        switch(b.step){
-            case turn_step::declare_attackers:
-                ok = do_attacks(b);  // shows the board itself, if anything can attack
-                break;
-            case turn_step::declare_blockers:
-                ok = do_blocks(b);   // shows the board itself, for the defender
-                break;
-            case turn_step::combat_damage:
-                ok = do_combat_damage(b);
-                break;
-            case turn_step::cleanup:
-                ok = do_discard(b);  // advance_step won't leave cleanup until the hand is small enough
-                break;
-            default:                 // no decision needed in this step
-                advance_step(b);
-                break;
+        switch (decision.kind) {
+            case decision_kind::replacement: ok = do_zone_choice(b, decision.player); break;
+            case decision_kind::game_event: ok = do_game_event_choice(b, decision.player); break;
+            case decision_kind::library_search: ok = do_library_search(b, decision.player); break;
+            case decision_kind::library_look: ok = do_library_look(b, decision.player); break;
+            case decision_kind::hand_choice: ok = do_hand_choice(b, decision.player); break;
+            case decision_kind::optional_choice: ok = do_optional_choice(b, decision.player); break;
+            case decision_kind::trigger: ok = do_trigger_choice(b, decision.player); break;
+            case decision_kind::priority: ok = do_priority(b, decision.player); break;
+            case decision_kind::attackers: ok = do_attacks(b); break;   // shows the board itself
+            case decision_kind::blockers: ok = do_blocks(b); break;     // shows the board to the defender
+            case decision_kind::combat_damage: ok = do_combat_damage(b); break;
+            case decision_kind::discard: ok = do_discard(b); break;     // down to the maximum hand size
+            case decision_kind::advance: advance_step(b); break;        // no decision needed in this step
+            case decision_kind::opening_hand:                           // handled before the loop
+            case decision_kind::finished: break;
         }
-        if(!ok) return 1;            // input ended
+        if (!ok) return 1;   // input ended
     }
 
     if(b.winner == draw_result) std::cout << "Draw!\n";

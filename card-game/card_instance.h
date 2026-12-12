@@ -2,13 +2,35 @@
 
 #include "cards.h"
 
+#include <memory>
+
+// A card definition shared by every object made from it. Definitions never change during a game
+// (changes go through continuous effects), so copying a game copies pointers, not card text.
+class card_ref {
+public:
+    card_ref() : card_(blank()) {}
+    card_ref(card definition) : card_(std::make_shared<const card>(std::move(definition))) {}   // NOLINT: implicit
+    card_ref(std::shared_ptr<const card> definition) : card_(definition ? std::move(definition) : blank()) {}
+    const card* operator->() const { return card_.get(); }
+    const card& operator*() const { return *card_; }
+    operator const card&() const { return *card_; }   // NOLINT: implicit, so it passes as a card
+    const card& get() const { return *card_; }
+
+private:
+    static const std::shared_ptr<const card>& blank() {
+        static const auto empty = std::make_shared<const card>();
+        return empty;
+    }
+    std::shared_ptr<const card> card_;
+};
+
 struct card_identity {
     int id = 0;                // persists for the whole game
     int owner = -1;
 };
 
 struct card_instance {
-    card source;               // card definition, independent of identity
+    card_ref source;           // card definition, independent of identity
     int id = 0;                // identifies this incarnation in its current zone
     card_identity identity;
 };

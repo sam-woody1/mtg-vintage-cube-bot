@@ -89,10 +89,10 @@ void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& 
         for (const auto& item : assignment.blockers) {
             const int slot = battlefield_index(defending, item.blocker_id);
             if (slot >= 0) hits.push_back({{defender_side, item.blocker_id}, item.damage,
-                                          attacker->id, attacker->source.card_name, deathtouch, true});
+                                          attacker->id, attacker->source->card_name, deathtouch, true});
         }
         hits.push_back({{defender_side}, assignment.to_defender, attacker->id,
-                        attacker->source.card_name, deathtouch, true});
+                        attacker->source->card_name, deathtouch, true});
     }
     for (const permanent& blocker : defending.battlefield) {
         if (blocker.blocking_id <= 0 || !current_has_type(b, blocker, card_type::creature)) continue;
@@ -100,7 +100,7 @@ void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& 
         if (slot >= 0 && attacking.battlefield[slot].attacking &&
             current_has_type(b, attacking.battlefield[slot], card_type::creature)) {
             hits.push_back({{attacker_side, blocker.blocking_id}, current_power(b, blocker),
-                blocker.id, blocker.source.card_name, current_has_keyword(b, blocker, keyword::deathtouch), true});
+                blocker.id, blocker.source->card_name, current_has_keyword(b, blocker, keyword::deathtouch), true});
         }
     }
     b.combat_damage_dealt = true;

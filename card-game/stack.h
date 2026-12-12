@@ -4,6 +4,9 @@
 #include "library_search.h"
 #include "library_look.h"
 #include "hand_choice.h"
+#include "optional_choice.h"
+
+#include <variant>
 
 struct Battle;
 
@@ -14,6 +17,9 @@ struct target {
     int stack_id = 0;          // selects a stack item when positive
     int graveyard_id = 0;      // selects a graveyard object when positive
     int exile_id = 0;         // selects an exile object when positive
+    // Selects a permanent by object ID. Game actions must use this instead of permanent_index;
+    // apply_game_action turns it into the permanent's current position.
+    int permanent_id = 0;
 };
 
 struct stack_target {
@@ -29,7 +35,7 @@ enum class stack_entry_kind { spell, trigger, activated_ability };
 struct stack_entry {
     stack_entry_kind kind;
     int controller;
-    card source;
+    card_ref source;
     effect_event event;
     std::vector<stack_target> targets;
     int ability_index = 1;
@@ -45,9 +51,16 @@ struct resolution_progress {
     std::size_t next_effect = 0;
     std::size_t next_target = 0;
     std::vector<bool> legal_targets;
-    std::optional<library_search_request> search;
-    std::optional<library_look_request> look;
-    std::optional<hand_choice_request> hand_choice;
+    // The choice resolution is waiting for, if any. Exactly one can be pending at a time.
+    std::optional<std::variant<library_search_request, library_look_request, hand_choice_request,
+                               optional_choice_request>> choice;
+    std::optional<bool> optional_answer;   // the reply to the "you may" for the next instruction
+    // A draw or discard instruction is carried out one player at a time in APNAP order (rule
+    // 101.4): the players still to go, kept across pauses.
+    std::vector<int> players_left;
+    // The cards chosen so far for the current discard. They are discarded together once every
+    // player has chosen.
+    std::vector<int> held_discards;
 };
 
 struct priority_state {

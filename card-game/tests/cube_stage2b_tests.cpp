@@ -37,15 +37,11 @@ struct fixture {
     template <typename Zone>
     bool in(const Zone& objects, const std::string& name) const {
         return std::any_of(objects.begin(), objects.end(), [&](const auto& object) {
-            return object.source.card_name == name;
+            return object.source->card_name == name;
         });
     }
 };
 
-void report(bool ok, const std::string& name, const char* what) {
-    if (!ok) std::cout << "  " << name << ": " << what << "\n";
-    CHECK(ok);
-}
 
 void test_demonic_tutor(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
@@ -55,7 +51,7 @@ void test_demonic_tutor(const std::vector<card>& deck, const std::vector<card>& 
     f.b.players[0].mana.colorless = 1;
     CHECK(play_card(f.b, 0, index) && pass_pair(f.b));
     const auto view = library_search_for(f.b, 0);
-    CHECK(view && !view->may_decline && view->options.size() == f.b.players[0].library.size());
+    CHECK(view && !optional_choice_for(f.b, 0) && view->options.size() == f.b.players[0].library.size());
     CHECK(choose_library_card(f.b, 0, f.request(), wanted));
     CHECK(f.in(f.b.players[0].hand, "Black Lotus") && !f.in(f.b.players[0].library, "Black Lotus"));
     CHECK(f.b.priority.stack.empty() && f.b.players[0].life == 20);
@@ -70,7 +66,7 @@ void test_top_tutors(const std::vector<card>& deck, const std::vector<card>& all
         const int index = f.hand(0, name);
         f.b.players[0].mana.black = 1;
         CHECK(play_card(f.b, 0, index) && pass_pair(f.b));
-        report(f.offered(wanted) && !library_search_for(f.b, 0)->may_decline, name, "offers any card");
+        report(f.offered(wanted) && !optional_choice_for(f.b, 0), name, "offers any card");
         CHECK(choose_library_card(f.b, 0, f.request(), wanted));
         const auto& library = f.b.players[0].library;
         report(library.size() == size && library.back().id == wanted, name, "puts the card on top");
@@ -148,22 +144,23 @@ void test_enter_searches(const std::vector<card>& deck, const std::vector<card>&
             f.b.players[0].mana.colorless = 2;
             CHECK(play_card(f.b, 0, index));
             resolve_pending(f.b);
-            const auto view = library_search_for(f.b, 0);
-            report(view && view->may_decline, creature, "the search is optional");
-            report(f.offered(wanted) && f.offered(also_found) && !f.offered(excluded), creature, "card choices");
+            const auto ask = optional_choice_for(f.b, 0);
+            report(ask && !library_search_for(f.b, 0), creature, "the search is optional");
+            if (!ask) continue;
             const auto hand_size = f.b.players[0].hand.size();
             std::vector<int> order;
             for (const auto& object : f.b.players[0].library) order.push_back(object.id);
+            CHECK(choose_optional(f.b, 0, ask->request_id, !decline));
             if (decline) {
-                CHECK(apply_game_action(f.b, {0, search_action{f.request(), std::nullopt, true}}));
                 std::vector<int> after;
                 for (const auto& object : f.b.players[0].library) after.push_back(object.id);
                 report(after == order && f.b.players[0].hand.size() == hand_size, creature,
                        "declining skips the shuffle");
             } else {
+                report(f.offered(wanted) && f.offered(also_found) && !f.offered(excluded), creature, "card choices");
                 CHECK(choose_library_card(f.b, 0, f.request(), wanted));
                 report(f.b.players[0].hand.size() == hand_size + 1 && f.b.players[0].hand.back().id != 0 &&
-                       f.b.players[0].hand.back().source.card_name == found, creature, "finds the card");
+                       f.b.players[0].hand.back().source->card_name == found, creature, "finds the card");
             }
             CHECK(f.b.priority.stack.empty() && f.in(f.b.players[0].battlefield, creature));
         }
@@ -190,7 +187,7 @@ void test_lorien_revealed(const std::vector<card>& deck, const std::vector<card>
     CHECK(activate_ability(g.b, 0, card_id, 1));
     CHECK(g.in(g.b.players[0].graveyard, "Lórien Revealed"));
     resolve_pending(g.b);
-    CHECK(g.offered(island) && !g.offered(other) && !library_search_for(g.b, 0)->may_decline);
+    CHECK(g.offered(island) && !g.offered(other) && !optional_choice_for(g.b, 0));
     CHECK(choose_library_card(g.b, 0, g.request(), island));
     CHECK(g.in(g.b.players[0].hand, "Underground Sea") && g.b.priority.stack.empty());
 }

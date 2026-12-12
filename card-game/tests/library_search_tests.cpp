@@ -6,7 +6,7 @@ namespace {
 int hand_index(const Battle& b, int player, const std::string& name) {
     const auto& hand = b.players[player].hand;
     const auto found = std::find_if(hand.begin(), hand.end(), [&](const auto& object) {
-        return object.source.card_name == name;
+        return object.source->card_name == name;
     });
     return found == hand.end() ? -1 : static_cast<int>(found - hand.begin());
 }
@@ -35,7 +35,7 @@ std::vector<int> run_search_demo(const std::vector<card>& deck, unsigned seed, b
     auto& player = b.players[0];
     if (player.battlefield.size() != 2) return {};
     const auto& crossing = player.battlefield.back();
-    if (crossing.source.card_name != "Trailmark Crossing") return {};
+    if (crossing.source->card_name != "Trailmark Crossing") return {};
     const int crossing_id = crossing.id;
     const int physical_crossing = crossing.identity.id;
     CHECK(!activate_ability(b, 0, crossing_id, 1)); // Mana has not been paid.
@@ -60,7 +60,7 @@ std::vector<int> run_search_demo(const std::vector<card>& deck, unsigned seed, b
     CHECK(view && !view->options.empty());
     if (!view || view->options.empty()) return {};
     std::vector<std::string> names;
-    for (const auto& object : player.library) names.push_back(object.source.card_name);
+    for (const auto& object : player.library) names.push_back(object.source->card_name);
     std::sort(names.begin(), names.end());
     CHECK(view->inspected_names == names);
     CHECK(std::all_of(view->options.begin(), view->options.end(), [](const auto& option) {
@@ -75,7 +75,7 @@ std::vector<int> run_search_demo(const std::vector<card>& deck, unsigned seed, b
     if (!chosen_location) return {};
     const int physical_choice = player.library[chosen_location->index].identity.id;
     const auto wrong_type = std::find_if(player.library.begin(), player.library.end(), [](const auto& object) {
-        return !object.source.has_type(card_type::creature);
+        return !object.source->has_type(card_type::creature);
     });
     CHECK(wrong_type != player.library.end());
     if (wrong_type == player.library.end()) return {};
@@ -113,8 +113,8 @@ void test_empty_and_repeated_search(const std::vector<card>& starter) {
     advance_to(b, turn_step::main1);
     card spell;
     spell.types = {card_type::instant};
-    const effect search{effect_event::cast, effect_action::search_library, 0,
-                        target_kind::you, 1, library_search_spec{card_type::creature}};
+    effect search{effect_event::cast, effect_action::search_library, 0, target_kind::you};
+    search.details = library_search_spec{card_type::creature};
     spell.effects = {search, search, {effect_event::cast, effect_action::gain_life, 1, target_kind::you}};
     CHECK(pass_priority(b, 0));
     CHECK(play_card(b, 1, put_in_hand(b, 1, spell)));
@@ -143,7 +143,7 @@ void run_library_search_tests(const std::vector<card>& starter) {
     CHECK(fixture.activated_abilities.front().tap_source);
     CHECK(fixture.activated_abilities.front().sacrifice == sacrifice_cost::source);
     CHECK(fixture.activated_abilities.front().mana.generic_cost == 1);
-    CHECK(fixture.effects[1].search && fixture.effects[1].search->type == card_type::creature);
+    CHECK(fixture.effects[1].search() && fixture.effects[1].search()->type == card_type::creature);
     const auto seed = demo_seed(demo);
     const auto first = run_search_demo(demo, seed);
     CHECK(!first.empty());

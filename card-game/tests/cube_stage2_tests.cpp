@@ -31,19 +31,15 @@ struct fixture {
     }
     bool in(const std::vector<card_instance>& objects, const std::string& name) const {
         return std::any_of(objects.begin(), objects.end(), [&](const auto& object) {
-            return object.source.card_name == name;
+            return object.source->card_name == name;
         });
     }
     bool on_battlefield(int player, const std::string& name) const {
         const auto& field = b.players[player].battlefield;
-        return std::any_of(field.begin(), field.end(), [&](const auto& object) { return object.source.card_name == name; });
+        return std::any_of(field.begin(), field.end(), [&](const auto& object) { return object.source->card_name == name; });
     }
 };
 
-void report(bool ok, const std::string& name, const char* what) {
-    if (!ok) std::cout << "  " << name << ": " << what << "\n";
-    CHECK(ok);
-}
 
 // Strip Mine destroys any land; Wasteland only a nonbasic one. Both tap for {C}.
 void test_land_destruction(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -87,6 +83,7 @@ void test_cut_down(const std::vector<card>& deck, const std::vector<card>& all) 
 void test_exorcise(const std::vector<card>& deck, const std::vector<card>& all) {
     struct exorcise_case { const char* name; bool legal; };
     for (const auto& [name, legal] : {exorcise_case{"Ruin Ledger", true}, exorcise_case{"Tusked Charger", true},
+                                      exorcise_case{"Quiet Lantern Ward", true},
                                       exorcise_case{"Grizzly Bear", false},
                                       exorcise_case{"Raging Boar", false}, exorcise_case{"Cinderbank Road", false}}) {
         fixture f(deck, all);
@@ -126,11 +123,13 @@ void test_unearth(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int boar = f.graveyard(0, "Raging Boar");          // mana value 3
     const int charger = f.graveyard(0, "Tusked Charger");    // mana value 5
+    const int brute = f.graveyard(0, "Venomhide Brute");     // mana value 4, just over the limit
     const int theirs = f.graveyard(1, "Grizzly Bear");
     const int spell = f.graveyard(0, "Divination");
     const int index = f.hand(0, "Unearth");
     f.b.players[0].mana.black = 1;
     CHECK(!play_card(f.b, 0, index, {{-1, -1, 0, charger}}));
+    CHECK(!play_card(f.b, 0, index, {{-1, -1, 0, brute}}));
     CHECK(!play_card(f.b, 0, index, {{-1, -1, 0, theirs}}));
     CHECK(!play_card(f.b, 0, index, {{-1, -1, 0, spell}}));
     CHECK(cast_and_resolve(f.b, 0, index, {{-1, -1, 0, boar}}));
@@ -169,14 +168,16 @@ void test_auriok_salvagers(const std::vector<card>& deck, const std::vector<card
     const int salvagers = f.id(f.field(0, "Auriok Salvagers"));
     const int cheap = f.graveyard(0, "Ruin Ledger");          // {1}
     const int costly = f.graveyard(0, "Echo Reservoir");      // {3}
+    const int two = f.graveyard(0, "Mind Stone");             // {2}, just over the limit
     const int theirs = f.graveyard(1, "Ruin Ledger");
     f.b.players[0].mana.white = 2;
     f.b.players[0].mana.colorless = 2;
     CHECK(!activate_ability(f.b, 0, salvagers, 1, {{-1, -1, 0, costly}}));
+    CHECK(!activate_ability(f.b, 0, salvagers, 1, {{-1, -1, 0, two}}));
     CHECK(!activate_ability(f.b, 0, salvagers, 1, {{-1, -1, 0, theirs}}));
     CHECK(activate_ability(f.b, 0, salvagers, 1, {{-1, -1, 0, cheap}}));
     resolve_pending(f.b);
-    CHECK(f.b.players[0].hand.back().source.card_name == "Ruin Ledger");
+    CHECK(f.b.players[0].hand.back().source->card_name == "Ruin Ledger");
     CHECK(f.b.players[0].mana.white == 1 && f.b.players[0].mana.colorless == 1);
     CHECK(f.in(f.b.players[1].graveyard, "Ruin Ledger") && f.in(f.b.players[0].graveyard, "Echo Reservoir"));
 }

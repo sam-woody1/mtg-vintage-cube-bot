@@ -24,10 +24,7 @@ struct fixture {
     }
     card get(const std::string& name) const { return find_card(all, name); }
     int hand(int player, const std::string& name) { return put_in_hand(b, player, get(name)); }
-    int on_top(const std::string& name) {
-        b.players[0].library.push_back(engine_detail::make_card_instance(b, 0, get(name)));
-        return b.players[0].library.back().id;
-    }
+    int on_top(const std::string& name) { return put_on_library_top(b, 0, get(name)); }
     const std::vector<card_instance>& library() const { return b.players[0].library; }
     int from_top(std::size_t depth) const { return library()[library().size() - 1 - depth].id; }
     std::vector<int> look_ids() const {
@@ -42,10 +39,6 @@ struct fixture {
     }
 };
 
-void report(bool ok, const std::string& name, const char* what) {
-    if (!ok) std::cout << "  " << name << ": " << what << "\n";
-    CHECK(ok);
-}
 
 std::string colors_made(const mana_ability& ability) {
     std::string result;
@@ -74,7 +67,7 @@ void test_surveil_lands(const std::vector<card>& deck, const std::vector<card>& 
             const int index = f.hand(0, name);
             CHECK(play_card(f.b, 0, index));
             const auto& land = f.b.players[0].battlefield.back();
-            report(land.source.card_name == name && land.tapped, name, "enters tapped");
+            report(land.source->card_name == name && land.tapped, name, "enters tapped");
             const auto abilities = mana_abilities_of(f.b, land);
             report(abilities.size() == 1 && colors_made(abilities.front()) == pair, name, "taps for its two colors");
             resolve_pending(f.b);
@@ -83,7 +76,7 @@ void test_surveil_lands(const std::vector<card>& deck, const std::vector<card>& 
             if (to_graveyard) {
                 CHECK(f.choose({{}, {}, {top}}));
                 const auto& graveyard = f.b.players[0].graveyard;
-                report(!graveyard.empty() && graveyard.back().source.card_name == "Grizzly Bear", name,
+                report(!graveyard.empty() && graveyard.back().source->card_name == "Grizzly Bear", name,
                        "into the graveyard");
             } else {
                 CHECK(f.choose({{top}}));
@@ -106,7 +99,7 @@ void test_preordain(const std::vector<card>& deck, const std::vector<card>& all)
     CHECK(!f.choose({{first}, {}, {second}}));
     CHECK(f.choose({{}, {first, second}}));
     // Both went to the bottom, so the draw is the third card.
-    CHECK(f.b.players[0].hand.back().source.card_name == "Ruin Ledger" && f.library().front().id == second);
+    CHECK(f.b.players[0].hand.back().source->card_name == "Ruin Ledger" && f.library().front().id == second);
     CHECK(std::none_of(f.library().begin(), f.library().end(), [&](const auto& c) { return c.id == third; }));
     CHECK(f.b.priority.stack.empty());
 }
@@ -130,7 +123,7 @@ void test_ponder(const std::vector<card>& deck, const std::vector<card>& all) {
             CHECK(f.b.rng != rng);
         } else {
             // Ruin Ledger was put on top and drawn; Grizzly Bear is next.
-            CHECK(f.b.players[0].hand.back().source.card_name == "Ruin Ledger" && f.from_top(0) == first &&
+            CHECK(f.b.players[0].hand.back().source->card_name == "Ruin Ledger" && f.from_top(0) == first &&
                   f.from_top(1) == second);
         }
     }
@@ -180,8 +173,8 @@ void test_divining_top(const std::vector<card>& deck, const std::vector<card>& a
     const auto hand_size = f.b.players[0].hand.size();
     CHECK(activate_ability(f.b, 0, top, 2));
     resolve_pending(f.b);
-    CHECK(f.b.players[0].hand.size() == hand_size + 1 && f.b.players[0].hand.back().source.card_name == "Ruin Ledger");
-    CHECK(!find_permanent(f.b, top) && f.library().back().source.card_name == "Sensei's Divining Top");
+    CHECK(f.b.players[0].hand.size() == hand_size + 1 && f.b.players[0].hand.back().source->card_name == "Ruin Ledger");
+    CHECK(!find_permanent(f.b, top) && f.library().back().source->card_name == "Sensei's Divining Top");
     CHECK(f.b.priority.stack.empty());
 }
 }

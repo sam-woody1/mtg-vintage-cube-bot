@@ -20,8 +20,8 @@ bool grant_temporary_cast_permission(Battle& b, int player, int object_id,
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location || !is_permission_source(location->area)) return false;
     const auto* object = engine_detail::spell_cast_card_at(b, *location);
-    if (!object || object->source.has_type(card_type::land)) return false;
-    const auto& definition = object->source;
+    if (!object || object->source->has_type(card_type::land)) return false;
+    const card& definition = object->source;
     if (!definition.is_permanent() && !definition.has_type(card_type::instant) &&
         !definition.has_type(card_type::sorcery)) return false;
 
