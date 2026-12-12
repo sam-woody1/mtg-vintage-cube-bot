@@ -9,6 +9,30 @@
 #include <algorithm>
 #include <utility>
 
+namespace {
+int removable_counters(const permanent& source, const std::string& kind) {
+    if (kind != "any") return source.counter_count(kind);
+    int total = 0;
+    for (const auto& [name, count] : source.counters) total += count;
+    return total;
+}
+
+// "Remove a counter": with several kinds, -1/-1 counters go first, then the rest in name order.
+// (The player would choose; every cube card using "any" only ever has one kind.)
+void remove_cost_counters(permanent& source, const std::string& kind, int count) {
+    while (count > 0 && !source.counters.empty()) {
+        auto it = source.counters.find(kind == "any" ? "-1/-1" : kind);
+        if (it == source.counters.end()) {
+            if (kind != "any") return;
+            it = source.counters.begin();
+        }
+        const int taken = std::min(count, it->second);
+        count -= taken;
+        if ((it->second -= taken) == 0) source.counters.erase(it);
+    }
+}
+}
+
 bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                       const std::vector<target>& targets, const activation_payment& payment) {
     if (player < 0 || player > 1 || priority_player(b) != player || ability_index <= 0) return false;
@@ -31,6 +55,9 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     });
     if (ability == definitions.end() || ability->from_hand != (source == nullptr)) return false;
     if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
+    if (ability->remove_counter_count > 0 && (!source || removable_counters(*source, ability->remove_counter_kind) <
+                                                         ability->remove_counter_count))
+        return false;
     if (ability->sorcery_speed && !engine_detail::sorcery_timing(b, player)) return false;
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     const auto& instructions = definition.effects;
@@ -58,6 +85,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     state.mana = remaining;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) source->tapped = true;
+    if (ability->remove_counter_count > 0) remove_cost_counters(*source, ability->remove_counter_kind,
+                                                                ability->remove_counter_count);
     // The costs that move objects are paid together.
     std::vector<zone_move> moves;
     for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});

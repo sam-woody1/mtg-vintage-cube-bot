@@ -83,6 +83,8 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
             return b.players[player].hand.size() == 7;
         case activation_condition_kind::control_artifacts_at_least:
             return count_controlled(b, player, card_type::artifact) >= condition.count;
+        case activation_condition_kind::your_turn:
+            return b.active_player == player;
     }
     return false;
 }

@@ -23,6 +23,16 @@ static void apply_timed_change(Battle& b, const std::vector<target>& targets,
 }
 
 // Everything an effect with this target kind affects.
+bool engine_detail::untap_permanent(permanent& object) {
+    if (!object.tapped) return false;
+    if (auto stun = object.counters.find("stun"); stun != object.counters.end()) {
+        if (--stun->second == 0) object.counters.erase(stun);
+        return false;
+    }
+    object.tapped = false;
+    return true;
+}
+
 static std::vector<target> affected(const Battle& b, int controller, const effect& e, const target& chosen) {
     const target_kind kind = e.target;
     if (engine_detail::is_chosen_target(kind)) {
@@ -33,6 +43,9 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
     switch (kind) {
         case target_kind::you:
             result.push_back(target{controller, -1});
+            break;
+        case target_kind::target_controller:   // resolution fills in the player
+            if (chosen.player_index >= 0 && chosen.permanent_index < 0) result.push_back(chosen);
             break;
         case target_kind::opponent:
         case target_kind::each_opponent:          // same thing with two players
@@ -52,6 +65,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
             for (int p = 0; p < 2; ++p) {
                 const auto& field = b.players[p].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i) {
+                    if (e.filter.another && field[i].id == chosen.permanent_id) continue;   // "each other"
                     if (current_has_type(b, field[i], card_type::creature) &&
                         (e.filter.empty() || matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))) {
                         result.push_back(target{p, static_cast<int>(i)});
@@ -146,6 +160,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                     engine_detail::reveal_hand(b, controller, each.player_index);
             break;
         case effect_action::untap_source:   // handled during resolution, which knows the source
+        case effect_action::source_to_opponent:
         case effect_action::source_to_library_top:
         case effect_action::library_look:   // resolution pauses for the player's choice
         case effect_action::discard:
@@ -234,7 +249,17 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             if (e.token)
                 for (const target& each : targets)
                     if (each.player_index >= 0 && each.permanent_index == -1)
-                        engine_detail::create_tokens(b, each.player_index, card_ref(e.token), e.amount);
+                        engine_detail::create_tokens(b, each.player_index, card_ref(e.token), e.amount,
+                                                     e.token_tapped, e.token_attacking);
+            break;
+        case effect_action::remove_counters:
+            for (int id : permanent_ids(b, targets))
+                if (permanent* object = find_permanent(b, id)) {
+                    auto found = object->counters.find(e.counter_kind);
+                    if (found == object->counters.end()) continue;
+                    found->second -= std::min(found->second, e.amount);
+                    if (found->second == 0) object->counters.erase(found);
+                }
             break;
         case effect_action::put_counters:
         case effect_action::double_counters:

@@ -96,7 +96,9 @@ enum class effect_action {
     return_it,               // return it from exile to the battlefield under its owner's control
     put_counters,            // put `amount` counters of `counter_kind` on each recipient
     double_counters,         // each recipient gets as many more counters of `counter_kind` as it has
-    create_token             // each recipient player creates `amount` tokens of `token`
+    create_token,            // each recipient player creates `amount` tokens of `token`
+    remove_counters,         // remove up to `amount` counters of `counter_kind` from each recipient
+    source_to_opponent       // an opponent gains control of the ability's source
 };
 
 struct card;
@@ -106,7 +108,9 @@ enum class target_kind {
     graveyard_permanent, own_graveyard_permanent, exile_card, permanent,
     each_player,   // both players: draws and discards go in APNAP order, the rest at once
     targeting_object,  // the spell or ability whose targeting triggered this (ward: "counter it")
-    self               // the permanent whose ability this is ("this creature gets +1/+1")
+    self,              // the permanent whose ability this is ("this creature gets +1/+1")
+    target_controller, // "its controller": who controlled the previous instruction's target
+    target_opponent    // "target opponent": a chosen player who is an opponent
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -126,6 +130,7 @@ enum class keyword {
     flash,           // may be cast any time you could cast an instant
     first_strike,    // deals combat damage in the first-strike damage step
     double_strike,   // deals combat damage in both combat damage steps
+    battle_cry,      // the loader adds its attack trigger
     prowess          // whenever you cast a noncreature spell, it gets +1/+1 until end of turn
 };
 
@@ -165,6 +170,7 @@ struct target_alternative {
     filter_controller controller = filter_controller::any;
     std::optional<bool> tapped = std::nullopt;
     std::optional<bool> token = std::nullopt;   // 'token' or 'nontoken'
+    std::optional<bool> attacking = std::nullopt;   // 'attacking'
     std::vector<std::string> subtypes{};   // has every one of these printed subtypes ("Forest")
 };
 
@@ -231,6 +237,7 @@ enum class effect_condition {
     none,
     threshold,      // its controller has seven or more cards in their graveyard
     no_threshold,
+    if_you_did,     // the previous "you may" instruction of this ability was done ("When you do")
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -265,10 +272,19 @@ struct effect {
     // The amount is the mana value of the first target, as it last existed ("You lose life
     // equal to that card's mana value").
     bool amount_is_target_mana_value = false;
+    // The amount is the number of artifacts the damaged player controls (amount_from
+    // 'recipient_artifacts').
+    bool amount_is_recipient_artifacts = false;
     // What happens to each object this instruction puts onto the battlefield or exiles:
     std::string counter_kind{};                 // put_counters, double_counters: "+1/+1", "wish", ...
     int token_card_id = 0;                      // create_token: the token's definition (a token card)
     std::shared_ptr<const card> token{};        // filled in once every card has loaded
+    bool token_tapped = false;                  // create_token: the tokens enter tapped
+    bool token_attacking = false;               // ... and attacking (rule 508.4), during combat
+    // "up to N targets": a target may be left unchosen. Instructions with the same target_group
+    // share one word "target", so they can't name the same object twice (rule 115.3).
+    bool target_optional = false;
+    int target_group = 0;
     std::optional<keyword> then_gains{};        // "That creature gains haste"
     bool then_gains_until_end_of_turn = false;  // ... "until end of turn"
     bool then_delayed = false;   // this ability's 'delayed' rows trigger for it at the next end step
@@ -321,7 +337,8 @@ enum class activation_condition_kind {
     control_subtype,                     // you control a permanent with one of `subtypes`
     entered_this_turn_or_control_basic,  // the source entered this turn, or you control a basic land
     exactly_seven_cards_in_hand,
-    control_artifacts_at_least           // you control `count` or more artifacts (metalcraft: 3)
+    control_artifacts_at_least,          // you control `count` or more artifacts (metalcraft: 3)
+    your_turn                            // "Activate only during your turn"
 };
 
 struct activation_condition {
@@ -341,6 +358,9 @@ struct activated_ability {
     int life = 0;   // life paid as part of the cost
     activation_condition condition{};
     bool from_hand = false;   // activated from hand; discarding the card is part of the cost (cycling)
+    // "Remove N counters of a kind from this permanent" is part of the cost; "any" is any kind.
+    std::string remove_counter_kind{};
+    int remove_counter_count = 0;
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -453,6 +473,8 @@ struct target_spec {
     // as it is; otherwise the card's colors.
     int source_object_id = 0;
     color_mask source_colors = 0;
+    bool optional = false;   // "up to": may be left unchosen
+    int group = 0;           // targets sharing a group must be different objects
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.

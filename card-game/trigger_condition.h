@@ -14,7 +14,8 @@ enum class trigger_event {
     draws,                // a player draws a card
     discards,             // a player discards a card
     plays_land,           // a player plays a land
-    becomes_target        // a permanent becomes the target of a spell or ability (`player` controls it)
+    becomes_target,       // a permanent becomes the target of a spell or ability (`player` controls it)
+    creates_tokens        // a player creates one or more tokens at once (`player` creates them)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

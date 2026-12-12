@@ -201,7 +201,7 @@ static void untap_step(Battle& b){
     b.turn_number++; 
     b.players[b.active_player].turns_started++;
     for(permanent& c : b.players[b.active_player].battlefield){
-        if (!(c.source->doesnt_untap && has_printed_abilities(b, c))) c.tapped = false;
+        if (!(c.source->doesnt_untap && has_printed_abilities(b, c)) && c.tapped) engine_detail::untap_permanent(c);
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;

@@ -4,10 +4,20 @@
 
 #include <algorithm>
 
+bool engine_detail::no_target(const target& selection) {
+    return selection.player_index < 0 && selection.permanent_index < 0 && selection.permanent_id == 0 &&
+           selection.stack_id == 0 && selection.graveyard_id == 0 && selection.exile_id == 0;
+}
+
+bool engine_detail::no_target(const stack_target& stored) {
+    return stored.player_index < 0 && stored.permanent_id == 0 && stored.stack_id == 0 && stored.graveyard_id == 0 &&
+           stored.exile_id == 0;
+}
+
 bool engine_detail::is_chosen_target(target_kind kind) {
     return kind == target_kind::any || kind == target_kind::creature ||
            kind == target_kind::player || kind == target_kind::spell || kind == target_kind::permanent ||
-           kind == target_kind::exile_card || is_graveyard_card_target(kind);
+           kind == target_kind::exile_card || kind == target_kind::target_opponent || is_graveyard_card_target(kind);
 }
 
 std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index, int source_object_id) {
@@ -15,7 +25,7 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
     for (const effect& e : c.effects)
         if (e.event == when && e.ability_index == ability_index && engine_detail::is_chosen_target(e.target))
             specs.push_back({e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
-                             printed_colors(c)});
+                             printed_colors(c), e.target_optional, e.target_group});
     return specs;
 }
 
@@ -60,6 +70,7 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
         (chooser < 0 || subject.controller != 1 - chooser)) return false;
     if (alternative.tapped && subject.tapped != alternative.tapped) return false;
     if (alternative.token && (!subject.printed || subject.printed->token != *alternative.token)) return false;
+    if (alternative.attacking && subject.attacking != alternative.attacking) return false;
     for (const auto& subtype : alternative.subtypes)
         if (!subject.printed || !subject.printed->has_subtype(subtype)) return false;
     return true;
@@ -94,6 +105,7 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     }
     subject.controller = object.controller;
     subject.tapped = object.tapped;
+    subject.attacking = object.attacking;
     return subject;
 }
 
@@ -194,7 +206,9 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
                finds_spell(b, spec, controller, t.stack_id);
     }
     if (t.stack_id != 0 || t.player_index < 0 || t.player_index > 1) return false;
-    if (t.permanent_index == -1) return kind == target_kind::any || kind == target_kind::player;
+    if (t.permanent_index == -1)
+        return kind == target_kind::any || kind == target_kind::player ||
+               (kind == target_kind::target_opponent && controller >= 0 && t.player_index == 1 - controller);
     const auto& field = b.players[t.player_index].battlefield;
     if (t.permanent_index < 0 || static_cast<std::size_t>(t.permanent_index) >= field.size()) return false;
     return permanent_qualifies(b, spec, field[t.permanent_index], controller);
@@ -208,6 +222,10 @@ std::optional<std::vector<stack_target>> capture_targets(
     captured.reserve(selections.size());
     for (std::size_t i = 0; i < specs.size(); ++i) {
         const auto& selection = selections[i];
+        if (specs[i].optional && engine_detail::no_target(selection)) {   // "up to": left unchosen
+            captured.push_back({});
+            continue;
+        }
         if (!is_valid_target(b, specs[i], selection, controller)) return std::nullopt;
         if (selection.graveyard_id > 0) {
             captured.push_back({-1, 0, 0, selection.graveyard_id});
@@ -221,12 +239,20 @@ std::optional<std::vector<stack_target>> capture_targets(
             const auto& object = b.players[selection.player_index].battlefield[selection.permanent_index];
             captured.push_back({-1, object.id});
         }
+        // One word "target" can't name the same object twice (rule 115.3).
+        for (std::size_t j = 0; j < i; ++j)
+            if (specs[j].group != 0 && specs[j].group == specs[i].group && !engine_detail::no_target(captured[j]) &&
+                captured[j].player_index == captured[i].player_index && captured[j].permanent_id == captured[i].permanent_id &&
+                captured[j].stack_id == captured[i].stack_id && captured[j].graveyard_id == captured[i].graveyard_id &&
+                captured[j].exile_id == captured[i].exile_id)
+                return std::nullopt;
     }
     return captured;
 }
 
 bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, int controller) {
     return std::all_of(specs.begin(), specs.end(), [&](const target_spec& spec) {
+        if (spec.optional) return true;   // "up to": none is a legal choice
         const target_kind kind = spec.kind;
         if (is_graveyard_card_target(kind)) return finds_graveyard_card(b, spec, controller);
         if (kind == target_kind::exile_card) return finds_exiled_card(b, spec, controller);

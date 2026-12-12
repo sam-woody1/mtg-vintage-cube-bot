@@ -220,6 +220,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"put_counters", effect_action::put_counters},
     {"double_counters", effect_action::double_counters},
     {"create_token", effect_action::create_token},
+    {"remove_counters", effect_action::remove_counters},
+    {"source_to_opponent", effect_action::source_to_opponent},
     {"return_to_hand", effect_action::return_to_hand},
     {"look_hand", effect_action::look_hand},
     {"discard_hand", effect_action::discard_hand},
@@ -271,6 +273,8 @@ static target_kind parse_target(std::string_view text) {
     if (text == "permanent") return target_kind::permanent;
     if (text == "each_player") return target_kind::each_player;
     if (text == "targeting_object") return target_kind::targeting_object;
+    if (text == "target_controller") return target_kind::target_controller;
+    if (text == "target_opponent") return target_kind::target_opponent;
     if (text == "self") return target_kind::self;
 
     throw std::runtime_error("Unknown effect target: " + std::string(text));
@@ -292,6 +296,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "flash")      return keyword::flash;
     if (text == "first_strike") return keyword::first_strike;
     if (text == "double_strike") return keyword::double_strike;
+    if (text == "battle_cry") return keyword::battle_cry;
     if (text == "prowess")    return keyword::prowess;
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
@@ -417,6 +422,28 @@ static void add_prowess(card& c) {
     prowess.ability_index = index;
     c.triggers.push_back(prowess);
     c.effects.push_back(effect(effect_event::triggered, effect_action::adjust_stats, 1, target_kind::self, index));
+}
+
+// Battle cry (rule 702.91): "Whenever this creature attacks, each other attacking creature gets
+// +1/+0 until end of turn."
+static void add_battle_cry(card& c) {
+    if (!c.has_type(card_type::creature)) throw std::runtime_error(c.card_name + ": battle cry needs a creature");
+    int index = 0;
+    for (const auto& ability : c.triggers) index = std::max(index, ability.ability_index);
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::triggered) index = std::max(index, e.ability_index);
+    ++index;
+    triggered_ability cry;
+    cry.condition.event = trigger_event::attacks;
+    cry.condition.subject = trigger_subject::self;
+    cry.ability_index = index;
+    c.triggers.push_back(cry);
+    effect boost(effect_event::triggered, effect_action::apply_continuous, 0, target_kind::each_creature, index);
+    boost.filter = parse_target_filter("another attacking", true);
+    continuous_change change{continuous_operation::adjust_stats};
+    change.stats = {1, 0};
+    boost.details = change;
+    c.effects.push_back(boost);
 }
 
 // '+1/+1', '-1/-1', or a lowercase name such as 'wish'.
@@ -683,6 +710,11 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
                 add_once(alternative.subtypes, term);
                 continue;
             }
+            if (term == "attacking") {
+                if (alternative.attacking) throw std::runtime_error("target_filter repeats attacking");
+                alternative.attacking = true;
+                continue;
+            }
             if (term == "token" || term == "nontoken") {
                 if (alternative.token) throw std::runtime_error("target_filter names token twice");
                 alternative.token = term == "token";
@@ -800,13 +832,18 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             set_details(std::move(choice));
         }
         if (row.supplied("amount_from")) {
-            if (row.text("amount_from") != "target_mana_value")
-                throw std::runtime_error("unknown amount_from: " + row.text("amount_from"));
-            e.amount_is_target_mana_value = true;
+            const auto from = row.text("amount_from");
+            if (from == "target_mana_value") e.amount_is_target_mana_value = true;
+            else if (from == "recipient_artifacts") e.amount_is_recipient_artifacts = true;
+            else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
         if (row.supplied("counter_kind")) e.counter_kind = parse_counter_kind(row.text("counter_kind"));
         if (row.supplied("token_card_id")) e.token_card_id = row.integer("token_card_id");
+        if (row.supplied("token_tapped")) e.token_tapped = row.flag("token_tapped");
+        if (row.supplied("token_attacking")) e.token_attacking = row.flag("token_attacking");
+        if (row.supplied("target_optional")) e.target_optional = row.flag("target_optional");
+        if (row.supplied("target_group")) e.target_group = row.integer("target_group");
         if (row.supplied("then_until_end_of_turn")) {
             if (!e.then_gains) throw std::runtime_error("then_until_end_of_turn needs then_gains");
             e.then_gains_until_end_of_turn = row.flag("then_until_end_of_turn");
@@ -820,6 +857,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             const auto condition = row.text("condition");
             if (condition == "threshold") e.condition = effect_condition::threshold;
             else if (condition == "no_threshold") e.condition = effect_condition::no_threshold;
+            else if (condition == "if_you_did") e.condition = effect_condition::if_you_did;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         if (row.supplied("optional")) e.optional = row.flag("optional");
@@ -897,6 +935,8 @@ static activation_condition read_condition(sqlite3_stmt* statement, int kind_col
         condition.kind = activation_condition_kind::entered_this_turn_or_control_basic;
     else if (kind == "exactly_seven_cards_in_hand")
         condition.kind = activation_condition_kind::exactly_seven_cards_in_hand;
+    else if (kind == "your_turn")
+        condition.kind = activation_condition_kind::your_turn;
     else
         throw std::runtime_error("Unknown activation condition: " + kind);
     if (has_argument) throw std::runtime_error(kind + " takes no condition_argument");
@@ -942,8 +982,17 @@ static activated_ability read_activation_row(const named_row& row, const std::st
         ability.life = read_life_cost(row.statement(), row.index("life"));
         ability.condition = read_condition(row.statement(), row.index("condition"), row.index("condition_argument"));
         ability.from_hand = row.flag("from_hand");
+        if (row.supplied("remove_counter_kind")) {
+            const auto kind = row.text("remove_counter_kind");
+            ability.remove_counter_kind = kind == "any" ? kind : parse_counter_kind(kind);
+            ability.remove_counter_count = row.integer("remove_counter_count");
+            if (ability.remove_counter_count <= 0) throw std::runtime_error("removing counters needs a count above 0");
+        } else if (row.integer("remove_counter_count") != 0) {
+            throw std::runtime_error("remove_counter_count needs remove_counter_kind");
+        }
         if (ability.mana.x_count > 0) throw std::runtime_error("{X} in activation costs is not supported yet");
         if (ability.from_hand && (ability.tap_source || ability.sacrifice_source || !ability.sacrifices.empty() ||
+                                  ability.remove_counter_count > 0 ||
                                   ability.return_source_to_hand ||
                                   ability.condition.kind != activation_condition_kind::none))
             throw std::runtime_error("an ability activated from hand cannot tap, sacrifice or have a condition");
@@ -1047,9 +1096,16 @@ static void validate_graveyard_effect(const card& c, const effect& e, bool hits_
 }
 
 // Who an instruction's target kind reaches.
+// The kinds a player picks as the spell or ability is put on the stack (engine_detail::is_chosen_target).
+static bool is_chosen_target_kind(target_kind kind) {
+    return kind == target_kind::any || kind == target_kind::creature || kind == target_kind::player ||
+           kind == target_kind::spell || kind == target_kind::permanent || kind == target_kind::exile_card ||
+           kind == target_kind::target_opponent || is_graveyard_card_target(kind);
+}
 static bool one_player(target_kind kind) {
     return kind == target_kind::player || kind == target_kind::you || kind == target_kind::opponent ||
-           kind == target_kind::each_opponent;
+           kind == target_kind::each_opponent || kind == target_kind::target_controller ||
+           kind == target_kind::target_opponent;
 }
 static bool reaches_players(target_kind kind) { return one_player(kind) || kind == target_kind::each_player; }
 static bool reaches_creatures(target_kind kind) {
@@ -1117,7 +1173,7 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
 static void validate_target_filter(const card& c, const effect& e) {
     if (e.filter.empty()) return;
     const bool on_battlefield = e.target == target_kind::creature || e.target == target_kind::permanent ||
-                                (e.target == target_kind::each_creature && !e.filter.another);
+                                e.target == target_kind::each_creature;
     if (!on_battlefield && e.target != target_kind::spell && e.target != target_kind::exile_card &&
         !is_graveyard_card_target(e.target))
         throw std::runtime_error(c.card_name + ": target_filter needs a chosen card, spell or permanent target");
@@ -1140,6 +1196,7 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (delayed_action != (e.event == effect_event::delayed))
         fail("sacrifice_it, exile_it and return_it are the only 'delayed' actions, and only valid there");
     const bool no_target = e.action == effect_action::prevent_combat_damage ||
+                           e.action == effect_action::source_to_opponent ||
                            e.action == effect_action::untap_source ||
                            e.action == effect_action::source_to_library_top || delayed_action;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
@@ -1156,12 +1213,26 @@ static void validate_effect_action(const card& c, const effect& e) {
             std::end(each_player_actions))
         fail("this action can't affect each player");
     if (t == target_kind::permanent && e.action != effect_action::apply_continuous &&
-        e.action != effect_action::destroy && e.action != effect_action::exile)
+        e.action != effect_action::destroy && e.action != effect_action::exile &&
+        e.action != effect_action::put_counters && e.action != effect_action::remove_counters)
         fail("continuous changes require a battlefield recipient and amount 0");
-    if (e.token_card_id != 0 && e.action != effect_action::create_token)
-        fail("token_card_id is for create_token");
+    if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token)
+        fail("token_card_id, token_tapped and token_attacking are for create_token");
+    if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
+    if (e.amount_is_recipient_artifacts &&
+        (e.action != effect_action::damage || e.amount != 0 ||
+         (t != target_kind::opponent && t != target_kind::target_opponent && t != target_kind::player)))
+        fail("amount_from 'recipient_artifacts' is for damage to a player, with amount 0");
+    if (e.condition == effect_condition::if_you_did &&
+        std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+            return &earlier < &e && earlier.optional && earlier.event == e.event && earlier.ability_index == e.ability_index;
+        }))
+        fail("if_you_did needs an earlier 'you may' instruction in the same ability");
+    if ((e.target_optional || e.target_group != 0) && !is_chosen_target_kind(t))
+        fail("target_optional and target_group need a chosen target");
+    if (e.target_group < 0) fail("target_group is positive");
     if (!e.counter_kind.empty() && e.action != effect_action::put_counters &&
-        e.action != effect_action::double_counters)
+        e.action != effect_action::double_counters && e.action != effect_action::remove_counters)
         fail("counter_kind is for put_counters and double_counters");
     if (t == target_kind::self) {
         // A permanent's own ability; a spell or a card elsewhere has no "this permanent".
@@ -1190,7 +1261,8 @@ static void validate_effect_action(const card& c, const effect& e) {
 
     switch (e.action) {
         case effect_action::damage:
-            if (e.amount <= 0 && !e.amount_is_x) fail("effect needs an amount greater than 0");
+            if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_recipient_artifacts)
+                fail("effect needs an amount greater than 0");
             break;
         case effect_action::damage_unpreventable:
         case effect_action::prevent_damage:
@@ -1290,6 +1362,11 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (!reaches_players(t) || !positive_or_x(e) || e.token_card_id <= 0)
                 fail("create_token needs a player recipient, a positive amount or X, and a token_card_id");
             break;
+        case effect_action::remove_counters:
+            if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::self) ||
+                e.amount <= 0 || e.amount_is_x || e.counter_kind.empty())
+                fail("remove_counters needs a permanent recipient, a counter_kind and a positive amount");
+            break;
         case effect_action::put_counters:
         case effect_action::double_counters: {
             const bool recipient = t == target_kind::creature || t == target_kind::permanent ||
@@ -1302,6 +1379,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         }
         case effect_action::source_to_library_top:
             if (e.event != effect_event::activated) fail("source_to_library_top belongs to an activated ability");
+            break;
+        case effect_action::source_to_opponent:
+            if (e.event == effect_event::cast || !c.is_permanent())
+                fail("source_to_opponent belongs to a permanent's ability");
             break;
         case effect_action::return_to_hand:
             if ((t != target_kind::spell && t != target_kind::creature && t != target_kind::permanent) ||
@@ -1408,7 +1489,8 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"put_into_graveyard", trigger_event::put_into_graveyard}, {"cast", trigger_event::cast},
         {"attacks", trigger_event::attacks}, {"step_begins", trigger_event::step_begins},
         {"draws", trigger_event::draws}, {"discards", trigger_event::discards},
-        {"plays_land", trigger_event::plays_land}, {"becomes_target", trigger_event::becomes_target}};
+        {"plays_land", trigger_event::plays_land}, {"becomes_target", trigger_event::becomes_target},
+        {"creates_tokens", trigger_event::creates_tokens}};
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -1452,7 +1534,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                  event == trigger_event::put_into_graveyard;
         const bool player_event = event == trigger_event::cast || event == trigger_event::step_begins ||
                                   event == trigger_event::draws || event == trigger_event::discards ||
-                                  event == trigger_event::plays_land;
+                                  event == trigger_event::plays_land || event == trigger_event::creates_tokens;
         const bool on_battlefield_object = event == trigger_event::enters ||
                                            event == trigger_event::leaves_battlefield ||
                                            event == trigger_event::attacks;
@@ -1462,7 +1544,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         if (condition.step.has_value() != (event == trigger_event::step_begins))
             fail("a step goes with step_begins, which needs one");
         if (condition.player != trigger_player::any && !player_event && event != trigger_event::becomes_target)
-            fail("trigger player is for cast, step_begins, draws, discards, plays_land and becomes_target");
+            fail("trigger player is for cast, step_begins, draws, discards, plays_land, creates_tokens and becomes_target");
         if (condition.nth_this_turn != 0 && event != trigger_event::cast && event != trigger_event::draws)
             fail("nth_this_turn is for cast and draws");
         if ((condition.from || condition.to) && !zone_change) fail("trigger zones are for zone changes");
@@ -1472,7 +1554,8 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             fail("this event already fixes that zone");
         if (condition.subject != trigger_subject::any &&
             (event == trigger_event::step_begins || event == trigger_event::draws ||
-             event == trigger_event::discards || event == trigger_event::plays_land))
+             event == trigger_event::discards || event == trigger_event::plays_land ||
+             event == trigger_event::creates_tokens))
             fail("this event is about a player: use subject 'any'");
         if (event == trigger_event::step_begins && !ability.filter.empty()) fail("a step has no object to filter");
         for (const auto& alternative : ability.filter.alternatives)
@@ -1555,6 +1638,13 @@ static void validate_card(const card& c) {
         validate_target_filter(c, e);
         validate_effect_action(c, e);
         validate_target_mana_value(c, e);
+        // "Its controller" reads an earlier instruction's chosen target in the same ability.
+        if (e.target == target_kind::target_controller &&
+            std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                return &earlier < &e && earlier.event == e.event && earlier.ability_index == e.ability_index &&
+                       is_chosen_target_kind(earlier.target);
+            }))
+            throw std::runtime_error(c.card_name + ": target_controller needs an earlier chosen target");
     }
     if (is_spell && !has_cast_effect)
         throw std::runtime_error(c.card_name + ": instant/sorcery has no 'cast' effect in card_effects");
@@ -1799,8 +1889,10 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         card& c = card_for_id(cards, index_by_id, card_id, "card_keywords");
         add_keyword(c, column_string(keyword_query.get(), 1));
     }
-    for (card& c : cards)
+    for (card& c : cards) {
         if (c.has_keyword(keyword::prowess)) add_prowess(c);
+        if (c.has_keyword(keyword::battle_cry)) add_battle_cry(c);
+    }
     if (require_table(db.get(), "card_entering_counters")) {
         auto rows = prepare(db.get(), "SELECT card_id, counter_kind, amount FROM card_entering_counters "
                                       "ORDER BY card_id, counter_kind;");

@@ -199,7 +199,8 @@ void test_retrofitter_foundry(const std::vector<card>& deck, const std::vector<c
            "only a Thopter");
     report(f.activate(foundry, 4, {}, {thopter}), "Retrofitter Foundry", "sacrifices the Thopter");
     resolve_pending(f.b);
-    report(f.is_token(0, "Construct", 4, 4, 0) && f.count(0, "Thopter") == 0, "Retrofitter Foundry", "a 4/4 Construct");
+    report(f.is_token(0, "Construct", 4, 4, 0) && f.count(0, "Construct") == 1 && f.count(0, "Thopter") == 0,
+           "Retrofitter Foundry", "a 4/4 Construct");
     report(!f.activate(foundry, 2, pool_of(0, 0, 0, 0, 0, 2)), "Retrofitter Foundry", "tapped: no more Servos");
 }
 
@@ -220,7 +221,7 @@ void test_legion_extruder(const std::vector<card>& deck, const std::vector<card>
     report(f.activate(extruder, 1, pool_of(0, 0, 0, 0, 0, 2), {ring}) && !find_permanent(f.b, ring) &&
            find_permanent(f.b, extruder)->tapped, "Legion Extruder", "{2}, {T}, sacrifice");
     resolve_pending(f.b);
-    report(f.is_token(0, "Golem", 3, 3, 0) &&
+    report(f.is_token(0, "Golem", 3, 3, 0) && f.count(0, "Golem") == 1 &&
            current_has_type(f.b, *find_permanent(f.b, f.first(0, "Golem")), card_type::artifact),
            "Legion Extruder", "a 3/3 colorless Golem artifact creature token");
 }
@@ -322,7 +323,7 @@ void test_generous_ent(const std::vector<card>& deck, const std::vector<card>& a
     const int food = f.first(0, "Food");
     report(ent && f.has(ent, keyword::reach) && current_power(f.b, *find_permanent(f.b, ent)) == 5 &&
            current_toughness(f.b, *find_permanent(f.b, ent)) == 7, "Generous Ent", "a 5/7 with reach");
-    report(f.is_token(0, "Food", 0, 0, 0) && current_has_type(f.b, *find_permanent(f.b, food), card_type::artifact),
+    report(f.is_token(0, "Food", 0, 0, 0) && f.count(0, "Food") == 1 && current_has_type(f.b, *find_permanent(f.b, food), card_type::artifact),
            "Generous Ent", "enters: a Food token");
     // Food: {2}, {T}, Sacrifice this artifact: You gain 3 life.
     const int life = f.b.players[0].life;

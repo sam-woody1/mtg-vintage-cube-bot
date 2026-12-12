@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "cdbd5b1e46140650bce09148b74f920e40171210c9758e96229692d5e432ac54",
-      "entries": 52
+      "sha256": "5a0ba90031f381e8246dabd242d6f6a101c228e2cb9105591c1a21524ad49da8",
+      "entries": 53
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "9c52222e1bd34727d840cec4fcbc8ae22c689e4758e684de5372fb76876fa910",
-      "entries": 201
+      "sha256": "e8e8919f6993d633a7554adb034f154aead81753151b9a2d351a2339adc04bbc",
+      "entries": 209
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 201,
-      "registered_without_gameplay": 351
+      "implemented_with_behaviour_test": 209,
+      "registered_without_gameplay": 343
     },
     "tags": {
       "activated_ability": 216,
@@ -1032,7 +1032,7 @@
       "missing_primitives": [
         "counters"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 21,
@@ -1417,7 +1417,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 30,
@@ -1533,7 +1533,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 33,
@@ -2419,7 +2419,7 @@
         "counters",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 56,
@@ -3246,7 +3246,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 75,
@@ -5150,7 +5150,7 @@
       "missing_primitives": [
         "counters"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 131,
@@ -7113,7 +7113,7 @@
       "missing_primitives": [
         "counters"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 187,
@@ -7650,7 +7650,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 200,

@@ -22,7 +22,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
 | 2 | Targeting, search, hand and library (181 after part 8; one part left) | ~168 | ~75 |
-| 3 | Keywords, counters, tokens, combat (in progress: 201) | ~202 | ~34 |
+| 3 | Keywords, counters, tokens, combat (in progress: 209) | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
 | 6 | Planeswalkers, attachments, faces, copy | 552 | ~99 |
@@ -306,6 +306,20 @@ Part 3: tokens (done, 10 cards)
 - Playable: Thraben Inspector, Monastery Mentor, Third Path Iconoclast, Ravenous Robots, Retrofitter Foundry, Legion Extruder, Thopter Foundry, Lingering Souls, Titania, Protector of Argoth and Generous Ent. Tests are in `tests/cube_stage3c_tests.cpp`.
 - Engine mutations fail the suite: no color indicator, ignoring or inverting the token filter, no enters event, no entered turn, no entering counters, the wrong controller, one token instead of N, tokens lingering in any zone, a deck holding a token, a token loop or a token with a mana cost accepted. Card mutations are in `tools/mutations/stage3c-tokens.txt`.
 - Still to do for tokens: Treasure (a sacrifice mana ability), tokens that enter tapped and attacking, copies of tokens and permanents, and tokens made for an opponent.
+
+Part 4: Treasure, counter costs and stun, attacking tokens and battle cry, "up to" targets (done, 8 cards)
+- **Treasure** is a token definition with Lotus Petal's ability ({T}, sacrifice: one mana of any color).
+- **Counter costs:** `remove_counter_kind` and `remove_counter_count` on activated abilities ('any' is any kind; with several kinds, -1/-1 counters go first). `remove_counters` removes up to N counters of a kind.
+- **Stun counters:** a permanent with one that would untap loses a stun counter instead (rule 122.1d), in the untap step and for untap effects.
+- **Attacking tokens:** `token_tapped` and `token_attacking` on create_token. The tokens attack only in a combat their controller is attacking in; they were never declared, so they raise no attack triggers.
+- **Battle cry:** a keyword; the loader adds "each other attacking creature gets +1/+0 until end of turn". The filter term `attacking`; `each_creature` with `another` leaves out the source.
+- **"Up to" targets:** `target_optional` lets a target be left unchosen; rows with the same `target_group` must name different objects (rule 115.3). A spell or ability that chose no targets still resolves; one whose chosen targets are all illegal doesn't.
+- **Also:** `target_controller` ("its controller"); `target_opponent`; the `if_you_did` condition ("When you do"); `amount_from 'recipient_artifacts'`; the activation condition `your_turn`; `source_to_opponent`; the trigger event `creates_tokens` (once per batch of tokens).
+- Engine tests are in `tests/stage3_extra_tests.cpp`, with fixture cards 111-115 and 15 rejected rows. Writing them found a bug: per-player draws ignored "its controller" and "target opponent", which is now fixed.
+- Playable: Generous Plunderer, Glen Elendra Guardian, Cryogen Relic, Wishclaw Talisman, Staff of the Storyteller, Hero of Bladehold, Sanguine Evangelist and Agent Bishop, Man in Black. Tests are in `tests/cube_stage3d_tests.cpp`.
+- Engine mutations fail the suite for each new rule. Two that can't change any result yet are left: re-checking an unchosen target, and clearing a stale "its controller" (both need a card with two separate targets). Card mutations are in `tools/mutations/stage3d-treasure-combat.txt`.
+- Limits: Generous Plunderer's target opponent is chosen when its upkeep trigger goes on the stack, not when the reflexive trigger triggers (the same player with one opponent).
+- Still to do: Treasure cards needing more (Ragavan's dash and exile-and-cast, Magda, Hullbreacher's draw replacement, Currency Converter, Reckoner Bankbuster's crew, Bloodtithe Harvester's discard cost), "up to X" targets (Pest Infestation), Flitterwing Nuisance, Moonshadow, Kappa Cannoneer, Adeline and Goblin Rabblemaster.
 
 ## Stage 4: triggers, delayed effects and variable amounts (~62 new cards)
 

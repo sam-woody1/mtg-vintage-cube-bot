@@ -3,29 +3,37 @@
 // binary runs against it. A mutation is caught ("killed") when a test fails or the loader rejects
 // the database. A mutation that leaves every test passing is a survivor and fails this script.
 //
-// Usage: node tools/mutate-cards.mjs [--build card-game/build-cube] [--auto] [tools/mutations/*.txt]
+// Usage: node tools/mutate-cards.mjs [--build card-game/build-cube] [--jobs N] [--auto] [tools/mutations/*.txt]
+// Mutations run N at a time (default: the number of logical CPUs), each worker in its own folder
+// with its own copy of the test binary and cards.db. Results print in list order.
 // Mutation files hold one mutation per line, "label | SQL"; blank lines and '#' comments are
 // skipped. The SQL may hold several statements. --auto also derives mutations from every cube
 // card (id >= 1000): each effect row deleted, each positive amount raised by one, each
 // activated or mana ability made to cost {1} more or to flip its tap cost. Survivors of --auto
 // can be equivalent mutants; review them. The test binary's DLLs must be on PATH.
 import { DatabaseSync } from "node:sqlite";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
 const args = process.argv.slice(2);
 let build = "card-game/build-cube";
 const files = [];
 let auto = false;
+let jobs = availableParallelism();
 for (let i = 0; i < args.length; ++i) {
   if (args[i] === "--build") build = args[++i];
+  else if (args[i] === "--jobs") jobs = Number(args[++i]);
   else if (args[i] === "--auto") auto = true;
   else files.push(args[i]);
 }
 if (files.length === 0 && !auto) {
-  console.error("usage: node tools/mutate-cards.mjs [--build dir] mutation-file...");
+  console.error("usage: node tools/mutate-cards.mjs [--build dir] [--jobs N] [--auto] mutation-file...");
+  process.exit(2);
+}
+if (!Number.isInteger(jobs) || jobs < 1) {
+  console.error("--jobs needs a whole number of at least 1");
   process.exit(2);
 }
 
@@ -33,20 +41,33 @@ const exeName = process.platform === "win32" ? "card_engine_tests.exe" : "card_e
 const work = mkdtempSync(join(tmpdir(), "card-mutants-"));
 const pristine = join(work, "pristine.db");
 copyFileSync(resolve(build, "cards.db"), pristine);
-copyFileSync(resolve(build, exeName), join(work, exeName));
+// One folder per worker: the tests write scratch databases beside cards.db.
+const workers = Array.from({ length: jobs }, (_, i) => {
+  const folder = join(work, `worker-${i}`);
+  mkdirSync(folder);
+  copyFileSync(resolve(build, exeName), join(folder, exeName));
+  return folder;
+});
 
-function runTests() {
-  const run = spawnSync(join(work, exeName), [], { cwd: work, encoding: "utf8", maxBuffer: 64 << 20 });
-  const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
-  // The summary is the test binary's last stdout line; stderr (failure detail) may come after it.
-  const summary = (run.stdout ?? "").match(/(\d+) passed, (\d+) failed\s*$/);
-  if (summary) return { kind: Number(summary[2]) > 0 ? "failed" : "passed", detail: summary[0].trim() };
-  if (/Could not load cards\.db/.test(output)) return { kind: "rejected", detail: "loader rejected the data" };
-  return { kind: "crashed", detail: `no summary (exit ${run.status})` };
+function runTests(folder) {
+  return new Promise((done) => {
+    const child = spawn(join(folder, exeName), [], { cwd: folder });
+    let stdout = "", stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.on("error", (error) => done({ kind: "crashed", detail: error.message }));
+    child.on("close", (status) => {
+      // The summary is the test binary's last stdout line; stderr (failure detail) may come after it.
+      const summary = stdout.match(/(\d+) passed, (\d+) failed\s*$/);
+      if (summary) return done({ kind: Number(summary[2]) > 0 ? "failed" : "passed", detail: summary[0].trim() });
+      if (/Could not load cards\.db/.test(stdout + stderr)) return done({ kind: "rejected", detail: "loader rejected the data" });
+      done({ kind: "crashed", detail: `no summary (exit ${status})` });
+    });
+  });
 }
 
-copyFileSync(pristine, join(work, "cards.db"));
-const baseline = runTests();
+copyFileSync(pristine, join(workers[0], "cards.db"));
+const baseline = await runTests(workers[0]);
 if (baseline.kind !== "passed") {
   console.error(`Baseline does not pass: ${baseline.detail}`);
   process.exit(1);
@@ -85,34 +106,42 @@ const groups = files.map((file) => [basename(file), readFileSync(file, "utf8").s
 })]);
 if (auto) groups.push(["auto (cube card rows)", autoMutations()]);
 
-let survivors = 0, crashes = 0, broken = 0, total = 0;
-for (const [group, mutations] of groups) {
-  console.log(`# ${group}`);
-  mutations.forEach(([label, sql]) => {
-    ++total;
-    copyFileSync(pristine, join(work, "cards.db"));
-    const db = new DatabaseSync(join(work, "cards.db"));
-    let changes = 0;
-    try {
-      db.exec("BEGIN");
-      const before = db.prepare("SELECT total_changes() AS n").get().n;
-      db.exec(sql);
-      changes = db.prepare("SELECT total_changes() AS n").get().n - before;
-      db.exec("COMMIT");
-    } catch (error) {
-      db.close();
-      ++broken;
-      console.log(`  BROKEN   ${label}: ${error.message}`);
-      return;
-    }
+// Applies one mutation to the worker's own cards.db. Returns why it is broken, or null.
+function prepare(folder, sql) {
+  const path = join(folder, "cards.db");
+  copyFileSync(pristine, path);
+  const db = new DatabaseSync(path);
+  try {
+    db.exec("BEGIN");
+    const before = db.prepare("SELECT total_changes() AS n").get().n;
+    db.exec(sql);
+    const changes = db.prepare("SELECT total_changes() AS n").get().n - before;
+    db.exec("COMMIT");
+    return changes === 0 ? "changed no rows" : null;
+  } catch (error) {
+    return error.message;
+  } finally {
     db.close();
-    if (changes === 0) {
-      ++broken;
-      console.log(`  BROKEN   ${label}: changed no rows`);
-      return;
+  }
+}
+
+const queue = groups.flatMap(([group, mutations], g) => mutations.map(([label, sql]) => ({ g, label, sql })));
+const results = new Array(queue.length);
+let survivors = 0, crashes = 0, broken = 0;
+let printed = 0, lastGroup = -1;
+// Prints finished results in list order, as soon as everything before them has finished.
+function flush() {
+  while (printed < queue.length && results[printed]) {
+    const { g, label } = queue[printed];
+    if (g !== lastGroup) {
+      for (let skipped = lastGroup + 1; skipped <= g; ++skipped) console.log(`# ${groups[skipped][0]}`);
+      lastGroup = g;
     }
-    const result = runTests();
-    if (result.kind === "passed") {
+    const result = results[printed++];
+    if (result.kind === "broken") {
+      ++broken;
+      console.log(`  BROKEN   ${label}: ${result.detail}`);
+    } else if (result.kind === "passed") {
       ++survivors;
       console.log(`  SURVIVED ${label}`);
     } else if (result.kind === "crashed") {
@@ -121,8 +150,20 @@ for (const [group, mutations] of groups) {
     } else {
       console.log(`  killed   ${label} (${result.detail})`);
     }
-  });
+  }
 }
+
+let next = 0;
+await Promise.all(workers.map(async (folder) => {
+  while (next < queue.length) {
+    const index = next++;
+    const why = prepare(folder, queue[index].sql);
+    results[index] = why ? { kind: "broken", detail: why } : await runTests(folder);
+    flush();
+  }
+}));
+for (let skipped = lastGroup + 1; skipped < groups.length; ++skipped) console.log(`# ${groups[skipped][0]}`);
+const total = queue.length;
 rmSync(work, { recursive: true, force: true });
 console.log(`${total} mutations: ${total - survivors - crashes - broken} killed cleanly, ${survivors} survived, ` +
             `${crashes} crashed, ${broken} broken`);

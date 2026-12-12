@@ -1,0 +1,54 @@
+# Stage 3 part 4: Treasure, counter costs and stun, attacking tokens and battle cry, up-to targets.
+treasure no sacrifice | UPDATE card_mana_abilities SET sacrifice_source=0 WHERE card_id=3013
+treasure red only | UPDATE card_mana_abilities SET produces='{R}' WHERE card_id=3013
+treasure two mana | UPDATE card_mana_abilities SET produces='{W}{W}|{U}{U}|{B}{B}|{R}{R}|{G}{G}' WHERE card_id=3013
+plunderer any upkeep | UPDATE card_triggers SET player='any' WHERE card_id=1199 AND ability_index=1
+plunderer not optional | UPDATE card_effects SET optional=0 WHERE card_id=1199 AND position=1 AND ability_index=1
+plunderer no condition | UPDATE card_effects SET condition=NULL WHERE card_id=1199 AND position=2
+plunderer untapped gift | UPDATE card_effects SET token_tapped=0 WHERE card_id=1199 AND position=2
+plunderer gift to you | UPDATE card_effects SET target='you' WHERE card_id=1199 AND position=2
+plunderer fixed damage | UPDATE card_effects SET amount=2, amount_from=NULL WHERE card_id=1199 AND ability_index=2
+plunderer damages you | UPDATE card_effects SET target='you' WHERE card_id=1199 AND ability_index=2
+plunderer no menace | DELETE FROM card_keywords WHERE card_id=1199
+glen no counter | DELETE FROM card_entering_counters WHERE card_id=1074
+glen two counters | UPDATE card_entering_counters SET amount=2 WHERE card_id=1074
+glen only -1/-1 | UPDATE card_activated_abilities SET remove_counter_kind='-1/-1' WHERE card_id=1074
+glen free | UPDATE card_activated_abilities SET remove_counter_count=0, remove_counter_kind=NULL WHERE card_id=1074
+glen cheaper | UPDATE card_activated_abilities SET mana_cost='{U}' WHERE card_id=1074
+glen any spell | UPDATE card_effects SET target_filter=NULL WHERE card_id=1074 AND position=1
+glen you draw | UPDATE card_effects SET target='you' WHERE card_id=1074 AND position=2
+glen no draw | DELETE FROM card_effects WHERE card_id=1074 AND position=2
+relic no enter draw | DELETE FROM card_triggers WHERE card_id=1130 AND ability_index=1
+relic no leave draw | DELETE FROM card_triggers WHERE card_id=1130 AND ability_index=2
+relic untapped ok | UPDATE card_effects SET target_filter=NULL WHERE card_id=1130 AND event='activated'
+relic target required | UPDATE card_effects SET target_optional=0 WHERE card_id=1130 AND event='activated'
+relic two stun | UPDATE card_effects SET amount=2 WHERE card_id=1130 AND event='activated'
+relic no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1130
+wishclaw two wishes | UPDATE card_entering_counters SET amount=2 WHERE card_id=1186
+wishclaw no counter cost | UPDATE card_activated_abilities SET remove_counter_count=0, remove_counter_kind=NULL WHERE card_id=1186
+wishclaw any turn | UPDATE card_activated_abilities SET condition=NULL WHERE card_id=1186
+wishclaw no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1186
+wishclaw kept | DELETE FROM card_effects WHERE card_id=1186 AND position=2
+wishclaw to top | UPDATE card_effects SET search_destination='library_top' WHERE card_id=1186 AND position=1
+staff no spirit | DELETE FROM card_effects WHERE card_id=1055 AND ability_index=1 AND event='triggered'
+staff any token | UPDATE card_triggers SET filter=NULL WHERE card_id=1055 AND ability_index=2
+staff any player | UPDATE card_triggers SET player='any' WHERE card_id=1055 AND ability_index=2
+staff no counter cost | UPDATE card_activated_abilities SET remove_counter_count=0, remove_counter_kind=NULL WHERE card_id=1055
+staff no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1055
+staff wrong counter | UPDATE card_effects SET counter_kind='wish' WHERE card_id=1055 AND ability_index=2
+hero no battle cry | DELETE FROM card_keywords WHERE card_id=1032 AND keyword='battle_cry'
+hero one soldier | UPDATE card_effects SET amount=1 WHERE card_id=1032
+hero not attacking | UPDATE card_effects SET token_attacking=0 WHERE card_id=1032
+hero untapped | UPDATE card_effects SET token_tapped=0, token_attacking=0 WHERE card_id=1032
+white soldier colorless | UPDATE token_cards SET colors='' WHERE card_id=3014
+evangelist no battle cry | DELETE FROM card_keywords WHERE card_id=1029 AND keyword='battle_cry'
+evangelist no enter bat | DELETE FROM card_triggers WHERE card_id=1029 AND ability_index=1
+evangelist leaves | UPDATE card_triggers SET event='leaves_battlefield', from_zone=NULL WHERE card_id=1029 AND ability_index=2
+bat no flying | DELETE FROM card_keywords WHERE card_id=3015
+bat white | UPDATE token_cards SET colors='W' WHERE card_id=3015
+bishop any turn | UPDATE card_triggers SET player='any' WHERE card_id=1020
+bishop upkeep | UPDATE card_triggers SET step='upkeep' WHERE card_id=1020
+bishop one target | DELETE FROM card_effects WHERE card_id=1020 AND position=2
+bishop required | UPDATE card_effects SET target_optional=0 WHERE card_id=1020
+bishop same twice | UPDATE card_effects SET target_group=NULL WHERE card_id=1020
+bishop yours only | UPDATE card_effects SET target_filter='you_control' WHERE card_id=1020

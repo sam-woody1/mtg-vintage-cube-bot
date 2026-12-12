@@ -71,6 +71,8 @@ CREATE TABLE card_subtypes (
 --   sacrifice_filter, which may be this one) or 'another' (one other than this). The player
 --   names it as they pay. sacrifice_filter takes target filter terms such as 'creature' or 'land'.
 --   return_to_hand: returning this permanent to its owner's hand is part of the cost.
+--   remove_counter_kind / remove_counter_count: removing that many counters of that kind from
+--   this permanent is part of the cost; 'any' is a counter of any kind.
 --   sorcery_speed: "Activate only as a sorcery" (your main phase, with an empty stack).
 --   mana_cost may contain hybrid ({U/B}) and Phyrexian ({B/P}) symbols.
 CREATE TABLE card_activated_abilities (
@@ -84,9 +86,12 @@ CREATE TABLE card_activated_abilities (
     sorcery_speed INTEGER NOT NULL DEFAULT 0 CHECK (sorcery_speed IN (0, 1)),
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
-                                        'exactly_seven_cards_in_hand', 'control_artifacts_at_least')),
+                                        'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
+                                        'your_turn')),
     condition_argument TEXT,
     from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
+    remove_counter_kind TEXT,
+    remove_counter_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -123,7 +128,8 @@ CREATE TABLE card_mana_abilities (
     self_damage INTEGER NOT NULL DEFAULT 0 CHECK (self_damage >= 0),
     produces TEXT NOT NULL,
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
-                                        'exactly_seven_cards_in_hand', 'control_artifacts_at_least')),
+                                        'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
+                                        'your_turn')),
     condition_argument TEXT,
     discard_hand INTEGER NOT NULL DEFAULT 0 CHECK (discard_hand IN (0, 1)),
     multiplier TEXT NOT NULL DEFAULT 'one'
@@ -194,7 +200,7 @@ CREATE TABLE card_triggers (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
-        'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target')),
+        'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -274,6 +280,15 @@ CREATE TABLE card_triggers (
 --   unless_pays_life (3) is the same with life; a player with less life than that can't pay.
 --   Target 'self' is the permanent whose ability it is (adjust_stats, apply_continuous,
 --   put_counters, double_counters); it does nothing once that object has left the battlefield.
+--   Target 'target_controller' is the controller of the previous instruction's chosen target as
+--   it was chosen ("Counter target spell. Its controller draws a card.").
+--   target_optional: "up to N targets" is N rows that may each be left unchosen. Rows with the same
+--   target_group share one word "target" and must name different objects. A spell or ability
+--   that chose no targets still resolves.
+--   create_token: token_tapped, and token_attacking (which needs token_tapped) for tokens that
+--   enter tapped and attacking; they attack only in a combat their controller is attacking in.
+--   remove_counters removes up to `amount` counters of `counter_kind`. A stun counter is removed
+--   instead of the permanent untapping (rule 122.1d).
 --   put_counters puts `amount` counters of `counter_kind` ('+1/+1', '-1/-1' or a lowercase name)
 --   on a creature, permanent, 'self' or 'each_creature' (with target_filter, "each creature you
 --   control"). double_counters (amount 0) gives each as many more of that kind as it has.
@@ -315,7 +330,7 @@ CREATE TABLE card_effects (
     continuous_toughness INTEGER,
     mana TEXT,
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
-    condition TEXT CHECK (condition IN ('threshold', 'no_threshold')),
+    condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did')),
     target_filter TEXT,
     search_filter TEXT,
     optional INTEGER CHECK (optional IN (0, 1)),
@@ -328,12 +343,16 @@ CREATE TABLE card_effects (
     unless_pays_life INTEGER CHECK (unless_pays_life > 0),
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     choice_filter TEXT,
-    amount_from TEXT CHECK (amount_from IN ('target_mana_value')),
+    amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     then_delayed INTEGER CHECK (then_delayed IN (0, 1)),
     counter_kind TEXT,
     token_card_id INTEGER REFERENCES cards(id),
+    token_tapped INTEGER CHECK (token_tapped IN (0, 1)),
+    token_attacking INTEGER CHECK (token_attacking IN (0, 1)),
+    target_optional INTEGER CHECK (target_optional IN (0, 1)),
+    target_group INTEGER,
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -355,8 +374,8 @@ CREATE TABLE card_entering_counters (
 );
 
 -- Keywords: flying, haste, trample, vigilance, deathtouch, reach, defender, menace, lifelink,
--- indestructible, hexproof, shroud, flash, first_strike, double_strike, prowess (the loader adds
--- its trigger). Ward is a becomes_target trigger written as card_triggers rows.
+-- indestructible, hexproof, shroud, flash, first_strike, double_strike, prowess and battle_cry (the
+-- loader adds their triggers). Ward is a becomes_target trigger written as card_triggers rows.
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -942,5 +961,31 @@ INSERT INTO card_subtypes VALUES (109, 'Squire');
 INSERT INTO token_cards (card_id, colors) VALUES (109, 'W');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, token_card_id)
     VALUES (110, 1, 'cast', 'create_token', 2, 'you', 109);
+
+-- Up-to targets, stun counters, counter costs, "its controller", battle cry and attacking tokens
+-- (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (111, 'Twin Blessing', '{W}', 'Put a +1/+1 counter on each of up to two target creatures. You gain 1 life.', NULL, NULL),
+    (112, 'Stunning Glare', '{U}', 'Put two stun counters on target creature.', NULL, NULL),
+    (113, 'Charge Lantern', '{1}', 'This artifact enters with two charge counters on it. {1}, Remove a charge counter from this artifact: Draw a card. {2}: Remove up to two charge counters from target permanent.', NULL, NULL),
+    (114, 'Return Postage', '{U}', 'Return target creature to its owner''s hand. Its controller draws a card.', NULL, NULL),
+    (115, 'Rallying Captain', '{1}{W}', 'Battle cry. Whenever this creature attacks, create a 1/1 white Squire creature token that''s tapped and attacking.', 2, 2);
+INSERT INTO card_types VALUES (111, 'Instant'), (112, 'Sorcery'), (113, 'Artifact'), (114, 'Instant'), (115, 'Creature');
+INSERT INTO card_keywords VALUES (115, 'battle_cry');
+INSERT INTO card_entering_counters VALUES (113, 'charge', 2);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, remove_counter_kind, remove_counter_count)
+    VALUES (113, 1, '{1}', 'charge', 1), (113, 2, '{2}', NULL, 0);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (115, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind,
+                          target_optional, target_group, token_card_id, token_tapped, token_attacking) VALUES
+    (111, 1, 'cast', 'put_counters', 1, 'creature', 1, '+1/+1', 1, 1, NULL, NULL, NULL),
+    (111, 2, 'cast', 'put_counters', 1, 'creature', 1, '+1/+1', 1, 1, NULL, NULL, NULL),
+    (111, 3, 'cast', 'gain_life', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (112, 1, 'cast', 'put_counters', 2, 'creature', 1, 'stun', NULL, NULL, NULL, NULL, NULL),
+    (113, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (113, 1, 'activated', 'remove_counters', 2, 'permanent', 2, 'charge', NULL, NULL, NULL, NULL, NULL),
+    (114, 1, 'cast', 'return_to_hand', 0, 'creature', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (114, 2, 'cast', 'draw', 1, 'target_controller', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (115, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, NULL, 109, 1, 1);
 
 COMMIT;

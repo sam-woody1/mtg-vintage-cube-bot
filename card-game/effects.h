@@ -26,6 +26,7 @@ struct filter_subject {
     std::optional<int> toughness;
     int controller = -1;
     std::optional<bool> tapped;      // permanents only
+    std::optional<bool> attacking;   // permanents only
 };
 filter_subject card_filter_subject(const card& source, int controller, int x = 0);
 // A permanent's current characteristics (after continuous effects), controller and tapped state.
@@ -35,6 +36,11 @@ bool matches_filter(const target_filter& filter, const filter_subject& subject, 
 
 namespace engine_detail {
 bool is_chosen_target(target_kind kind);
+// An "up to" target left unchosen: no player and no object.
+bool no_target(const target& selection);
+bool no_target(const stack_target& stored);
+// Untaps a permanent, unless a stun counter is removed instead (rule 122.1d). True if it untapped.
+bool untap_permanent(permanent& object);
 target locate_target(const Battle& b, const stack_target& stored);
 void apply_effect(Battle& b, int controller, const effect& e, const target& t,
                   int source_id = 0, const std::string& source_name = {});

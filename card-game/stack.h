@@ -63,6 +63,8 @@ struct resolution_progress {
     std::optional<bool> optional_answer;   // the reply to the "you may" for the next instruction
     std::optional<bool> payment_answer;    // whether "unless its controller pays" was paid
     std::optional<color_mask> chosen_color;   // "the color of your choice" (0: colorless)
+    int target_controller = -1;   // "its controller": the last chosen target's, as it was chosen
+    bool did_optional = false;    // the last "you may" instruction was done ("When you do")
     // A draw or discard instruction is carried out one player at a time in APNAP order (rule
     // 101.4): the players still to go, kept across pauses.
     std::vector<int> players_left;

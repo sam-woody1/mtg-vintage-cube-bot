@@ -15,6 +15,7 @@ bool condition_holds(const Battle& b, int controller, effect_condition condition
         case effect_condition::none: return true;
         case effect_condition::threshold: return threshold;
         case effect_condition::no_threshold: return !threshold;
+        case effect_condition::if_you_did: return true;   // resolution tracks it
     }
     return false;
 }
@@ -25,6 +26,8 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
     switch (instruction.target) {
         case target_kind::you: return {entry.controller};
         case target_kind::player:
+        case target_kind::target_opponent:
+        case target_kind::target_controller:   // resolution put the player in `chosen`
             if (chosen.player_index >= 0 && chosen.permanent_index == -1) return {chosen.player_index};
             return {};
         case target_kind::opponent:
@@ -138,7 +141,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 break;
             case effect_action::untap_chosen:
                 for (int id : held)
-                    if (auto* object = find_permanent(b, id)) object->tapped = false;
+                    if (auto* object = find_permanent(b, id)) engine_detail::untap_permanent(*object);
                 break;
             default: engine_detail::discard_cards(b, held); break;
         }
@@ -157,8 +160,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     const auto must_wait = [&b] { return b.step == turn_step::game_over || pending_game_event(b); };
     switch (instruction.action) {
         case effect_action::untap_source:
-            if (auto* source = find_permanent(b, entry.source_object_id)) source->tapped = false;
+            if (auto* source = find_permanent(b, entry.source_object_id)) untap_permanent(*source);
             return false;
+        case effect_action::source_to_opponent:
+            if (find_permanent(b, entry.source_object_id))
+                change_control(b, entry.source_object_id, 1 - entry.controller);
+            return must_wait();
         case effect_action::sacrifice_it:
             // Only what you control can be sacrificed (rule 701.21a).
             if (const auto* object = find_permanent(b, entry.event_object_id);
@@ -223,7 +230,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 : 0;
         track(progress, progress.next_effect - 1, {identity_of(b, moved)});
     }
-    if (instruction.amount_is_x || instruction.amount_is_target_mana_value) {
+    if (instruction.amount_is_recipient_artifacts) {
+        effect with_amount = instruction;
+        const int recipient = instruction.target == target_kind::opponent ? 1 - entry.controller : chosen.player_index;
+        with_amount.amount = 0;
+        if (recipient >= 0)
+            for (const auto& object : b.players[recipient].battlefield)
+                if (current_has_type(b, object, card_type::artifact)) ++with_amount.amount;
+        apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_x || instruction.amount_is_target_mana_value) {
         effect with_amount = instruction;
         with_amount.amount = instruction.amount_is_x ? entry.x
             : progress.target_mana_values.empty()    ? 0
@@ -264,18 +279,39 @@ void engine_detail::resolve_top(Battle& b) {
     }
     resolution_progress progress;
     progress.legal_targets.reserve(specs.size());
+    bool any_chosen = false;
     for (std::size_t i = 0; i < specs.size(); ++i) {
+        const bool chosen = !no_target(entry.targets[i]);
+        any_chosen = any_chosen || chosen;
         const auto located = locate_target(b, entry.targets[i]);
-        progress.legal_targets.push_back(is_valid_target(b, specs[i], located, entry.controller));
+        progress.legal_targets.push_back(chosen && is_valid_target(b, specs[i], located, entry.controller));
         progress.target_mana_values.push_back(target_mana_value(b, entry.targets[i]));
     }
-    if (!specs.empty() && std::none_of(progress.legal_targets.begin(), progress.legal_targets.end(),
-                                      [](bool legal) { return legal; })) {
+    // It doesn't resolve if every target it chose is now illegal (rule 608.2b). With "up to" targets
+    // it may have chosen none, and then it resolves.
+    if (any_chosen && std::none_of(progress.legal_targets.begin(), progress.legal_targets.end(),
+                                   [](bool legal) { return legal; })) {
         finish_resolution(b, entry);
         return;
     }
     b.priority.resolving = std::move(progress);
     resume_resolution(b);
+}
+
+namespace {
+// Who controls a chosen target as an instruction resolves: a spell's or ability's controller, a
+// permanent's controller, or the player. -1 for a card in a graveyard or exile.
+int target_controller(const Battle& b, const target& chosen) {
+    if (chosen.stack_id > 0) {
+        for (const auto& item : b.priority.stack)
+            if (item.id == chosen.stack_id) return item.controller;
+        return -1;
+    }
+    if (chosen.player_index >= 0 && chosen.permanent_index >= 0)
+        return b.players[chosen.player_index].battlefield[chosen.permanent_index].controller;
+    if (chosen.player_index >= 0) return chosen.player_index;
+    return -1;
+}
 }
 
 void engine_detail::resume_resolution(Battle& b) {
@@ -308,6 +344,12 @@ void engine_detail::resume_resolution(Battle& b) {
             }
             declined = !*progress.optional_answer;
             progress.optional_answer.reset();
+        }
+        if (instruction.optional) progress.did_optional = target_legal && !declined;
+        if (instruction.condition == effect_condition::if_you_did && !progress.did_optional) {
+            if (chosen_target) ++progress.next_target;
+            ++progress.next_effect;
+            continue;
         }
         // What a counter instruction counters: its target, or (ward) what targeted its source.
         const int countered_id = instruction.target == target_kind::targeting_object ? entry.event_stack_id
@@ -363,7 +405,16 @@ void engine_detail::resume_resolution(Battle& b) {
         target chosen{};
         if (chosen_target) {
             const auto next = progress.next_target++;
-            if (progress.legal_targets[next]) chosen = locate_target(b, entry.targets[next]);
+            if (progress.legal_targets[next]) {
+                chosen = locate_target(b, entry.targets[next]);
+                progress.target_controller = target_controller(b, chosen);
+            } else {
+                progress.target_controller = -1;
+            }
+        } else if (instruction.target == target_kind::target_controller) {
+            if (progress.target_controller >= 0) chosen = target{progress.target_controller, -1};
+        } else if (instruction.target == target_kind::each_creature && instruction.filter.another) {
+            chosen.permanent_id = entry.source_object_id;   // "each other ...": not the source
         } else if (instruction.target == target_kind::targeting_object) {
             chosen.stack_id = entry.event_stack_id;
         } else if (instruction.target == target_kind::self) {

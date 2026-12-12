@@ -900,4 +900,100 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           search_subtype, search_destination)
     VALUES (1293, 1, 'activated', 'search_library', 0, 'you', 1, 'Land', 'Forest', 'hand');
 
+-- Stage 3 part 4: Treasure, counter costs and stun, attacking tokens and battle cry, "up to" targets.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
+    (3013, 'Treasure', '{T}, Sacrifice this artifact: Add one mana of any color.', NULL, NULL),
+    (3014, 'White Soldier', '', 1, 1),
+    (3015, 'Bat', 'Flying', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3013, 'Artifact'), (3014, 'Creature'), (3015, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3013, 'Treasure'), (3014, 'Soldier'), (3015, 'Bat');
+INSERT INTO token_cards (card_id, colors) VALUES (3013, ''), (3014, 'W'), (3015, 'B');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3015, 'flying');
+INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_source, produces)
+    VALUES (3013, 1, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Generous Plunderer: Menace / At the beginning of your upkeep, you may create a Treasure token.
+-- When you do, target opponent creates a tapped Treasure token. / Whenever this creature attacks,
+-- it deals damage to defending player equal to the number of artifacts they control.
+-- (The target opponent is chosen as the upkeep trigger goes on the stack; with one opponent it
+-- is the same player the reflexive trigger would target.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
+    (1199, 1, 'step_begins', 'any', 'you', 'upkeep'),
+    (1199, 2, 'attacks', 'self', 'any', NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          optional, condition, token_tapped, amount_from) VALUES
+    (1199, 1, 'triggered', 'create_token', 1, 'you', 1, 3013, 1, NULL, NULL, NULL),
+    (1199, 2, 'triggered', 'create_token', 1, 'target_opponent', 1, 3013, NULL, 'if_you_did', 1, NULL),
+    (1199, 1, 'triggered', 'damage', 0, 'opponent', 2, NULL, NULL, NULL, NULL, 'recipient_artifacts');
+
+-- Glen Elendra Guardian: Flash / Flying / This creature enters with a -1/-1 counter on it. /
+-- {1}{U}, Remove a counter from this creature: Counter target noncreature spell. Its controller
+-- draws a card.
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (1074, '-1/-1', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, remove_counter_kind, remove_counter_count)
+    VALUES (1074, 1, '{1}{U}', 'any', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1074, 1, 'activated', 'counter', 0, 'spell', 1, 'noncreature'),
+    (1074, 2, 'activated', 'draw', 1, 'target_controller', 1, NULL);
+
+-- Cryogen Relic: When this artifact enters or leaves the battlefield, draw a card. / {1}{U},
+-- Sacrifice this artifact: Put a stun counter on up to one target tapped creature.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1130, 1, 'enters', 'self'), (1130, 2, 'leaves_battlefield', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice) VALUES (1130, 1, '{1}{U}', 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          counter_kind, target_optional) VALUES
+    (1130, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL),
+    (1130, 1, 'triggered', 'draw', 1, 'you', 2, NULL, NULL, NULL),
+    (1130, 1, 'activated', 'put_counters', 1, 'creature', 1, 'tapped', 'stun', 1);
+
+-- Wishclaw Talisman: This artifact enters with three wish counters on it. / {1}, {T}, Remove a
+-- wish counter from this artifact: Search your library for a card, put it into your hand, then
+-- shuffle. An opponent gains control of this artifact. Activate only during your turn.
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (1186, 'wish', 3);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, condition,
+                                      remove_counter_kind, remove_counter_count)
+    VALUES (1186, 1, '{1}', 1, 'your_turn', 'wish', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1186, 1, 'activated', 'search_library', 0, 'you', 1),
+    (1186, 2, 'activated', 'source_to_opponent', 0, 'none', 1);
+
+-- Staff of the Storyteller: When this artifact enters, create a 1/1 white Spirit creature token
+-- with flying. / Whenever you create one or more creature tokens, put a story counter on this
+-- artifact. / {W}, {T}, Remove a story counter from this artifact: Draw a card.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1055, 1, 'enters', 'self', 'any', NULL),
+    (1055, 2, 'creates_tokens', 'any', 'you', 'creature');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, remove_counter_kind,
+                                      remove_counter_count)
+    VALUES (1055, 1, '{W}', 1, 'story', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, counter_kind) VALUES
+    (1055, 1, 'triggered', 'create_token', 1, 'you', 1, 3009, NULL),
+    (1055, 1, 'triggered', 'put_counters', 1, 'self', 2, NULL, 'story'),
+    (1055, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL);
+
+-- Hero of Bladehold: Battle cry / Whenever this creature attacks, create two 1/1 white Soldier
+-- creature tokens that are tapped and attacking.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1032, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          token_tapped, token_attacking)
+    VALUES (1032, 1, 'triggered', 'create_token', 2, 'you', 1, 3014, 1, 1);
+
+-- Sanguine Evangelist: Battle cry / When this creature enters or dies, create a 1/1 black Bat
+-- creature token with flying.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, from_zone) VALUES
+    (1029, 1, 'enters', 'self', NULL), (1029, 2, 'put_into_graveyard', 'self', 'battlefield');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id) VALUES
+    (1029, 1, 'triggered', 'create_token', 1, 'you', 1, 3015),
+    (1029, 1, 'triggered', 'create_token', 1, 'you', 2, 3015);
+
+-- Agent Bishop, Man in Black: At the beginning of combat on your turn, put a +1/+1 counter on
+-- each of up to two target creatures.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1020, 1, 'step_begins', 'any', 'you', 'begin_combat');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind,
+                          target_optional, target_group) VALUES
+    (1020, 1, 'triggered', 'put_counters', 1, 'creature', 1, '+1/+1', 1, 1),
+    (1020, 2, 'triggered', 'put_counters', 1, 'creature', 1, '+1/+1', 1, 1);
+
 COMMIT;

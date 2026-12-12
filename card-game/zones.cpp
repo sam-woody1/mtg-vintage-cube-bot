@@ -281,12 +281,19 @@ void engine_detail::shuffle_library(Battle& b, int player) {
     std::shuffle(library.begin(), library.end(), b.rng);
 }
 
-std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const card_ref& definition, int count) {
+std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const card_ref& definition, int count,
+                                             bool tapped, bool attacking) {
+    // Attacking only in a combat its controller is attacking in, before combat damage is over.
+    const bool in_combat = b.had_attackers && controller == b.active_player &&
+                           (b.step == turn_step::declare_attackers || b.step == turn_step::declare_blockers ||
+                            b.step == turn_step::combat_damage);
     std::vector<int> ids;
     if (b.step == turn_step::game_over || !valid_player(controller) || !definition->token) return ids;
     for (int i = 0; i < count; ++i) {
         permanent token{{definition, b.next_object_id++, {b.next_card_id++, controller}}, controller};
         token.entered_turn = b.turn_number;
+        token.tapped = tapped;
+        token.attacking = attacking && in_combat;
         for (const auto& [kind, amount] : definition->entering_counters) token.counters[kind] += amount;
         ids.push_back(token.id);
         b.players[controller].battlefield.push_back(std::move(token));
@@ -297,6 +304,12 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
         const auto& entered = b.players[location->player].battlefield[location->index];
         game_event event{trigger_event::enters, id, controller, std::nullopt, trigger_zone::battlefield};
         event.object = permanent_filter_subject(b, entered);
+        raise_event(b, event);
+    }
+    // "Whenever you create one or more tokens": once for the whole batch.
+    if (const auto first = ids.empty() ? std::nullopt : locate_card(b, ids.front())) {
+        game_event event{trigger_event::creates_tokens, ids.front(), controller};
+        event.object = permanent_filter_subject(b, b.players[first->player].battlefield[first->index]);
         raise_event(b, event);
     }
     return ids;
