@@ -199,6 +199,15 @@ Carried out from `docs/architecture-audit.md` before Stage 3. Still 160 playable
 - **Actions by object ID.** Every game action names cards and permanents by object ID (`target::permanent_id`); positions are refused.
 - **Tests.** Every cube card's costs are checked against its oracle text. Flametongue Kavu and Flame Slash now check exact damage. `tools/mutate-cards.mjs` with `--auto` kills every generated mutation.
 
+## General trigger events (done)
+
+Audit item 8, done before Stage 3. Still 160 playable cards; no card behaviour changed.
+- **Trigger conditions.** A `card_triggers` row says what an ability waits for: `enters`, `leaves_battlefield`, `put_into_graveyard`, `cast`, `attacks`, `step_begins`, `draws`, `discards` or `plays_land`; whether it is about this object, another or any; whose action or turn (`you`, `opponent`); zones; the step; and "Nth this turn". A target filter (`noncreature`, `creature opponent_controls`) checks the event's object. Its instructions are `card_effects` rows with event `triggered`. The loader refuses fields that don't fit the event.
+- **One event path.** The engine raises a game event wherever one of these happens and every matching ability triggers, from the battlefield, or from the stack ("when you cast this spell") or graveyard ("put into a graveyard from anywhere") for the card itself. Leaving the battlefield is matched before the move, so abilities look back in time. Triggered stack entries record their source and event object.
+- **Old events are presets.** enters, dies, upkeep, attacks and the other seven events are conditions on the same matcher, so the four hand-written collection sites are gone.
+- **Discards are marked.** Discards from effects, cleanup, cycling and Lion's Eye Diamond raise `discards`; other hand-to-graveyard moves don't. Players count spells cast and cards drawn each turn.
+- **Tests.** Fixture cards 75–81 cover each event, both players, the Nth draw, look-back on simultaneous moves, and 13 rejected rows.
+
 ## Stage 3: keywords, counters, tokens and combat (~34 new cards)
 
 - **Keywords:** flash, lifelink, first strike, double strike (check against the existing combat damage steps), menace, reach, defender, indestructible, hexproof, shroud, ward, protection (from colour, player, everything) and prowess.
@@ -208,7 +217,7 @@ Carried out from `docs/architecture-audit.md` before Stage 3. Still 160 playable
 
 ## Stage 4: triggers, delayed effects and variable amounts (~62 new cards)
 
-- **General event bus for triggers:** cast, draw, discard, sacrifice, land play, damage dealt, becomes target, leaves the battlefield.
+- **More trigger events** on the general matcher (cast, draw, discard, land play and leaving the battlefield are done): sacrifice, damage dealt, becomes target, counters, tokens created.
 - **Delayed triggers:** next end step, next upkeep, "until your next turn".
 - **Linked exile** ("until this leaves the battlefield"), as on Portable Hole and Skyclave Apparition.
 - **Variable amounts:** X, "for each", "equal to its power", devotion.

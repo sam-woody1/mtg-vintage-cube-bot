@@ -4,6 +4,7 @@
 #include "combat.h"
 #include "continuous_effects.h"
 #include "mana_abilities.h"
+#include "triggers.h"
 #include "zones.h"
 #include <algorithm>
 #include <functional>
@@ -25,9 +26,13 @@ static bool play_land(Battle& b, int player_index, int hand_index){
     if (!is_main_phase_of(b, player_index) || !b.priority.stack.empty()) return false;
     if (p.lands_played_this_turn >= 1) return false; 
 
+    const card_ref land = p.hand[hand_index].source;
     if (!engine_detail::request_card_move(b, p.hand[hand_index].id, {zone::battlefield, player_index}))
         return false;
     p.lands_played_this_turn++;
+    engine_detail::game_event played{trigger_event::plays_land, 0, player_index};
+    played.object = card_filter_subject(land, player_index);
+    engine_detail::raise_event(b, played);
     engine_detail::grant_priority(b, player_index);
     return true;
 }
@@ -118,6 +123,11 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
     if (payment->life > 0) lose_life(p, payment->life);
+    // The spell becomes cast once its costs are paid (rule 601.2i).
+    engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
+    cast.object = card_filter_subject(entry.source, player_index, entry.x);
+    cast.nth_this_turn = ++p.spells_cast_this_turn;
+    engine_detail::raise_event(b, cast);
     engine_detail::grant_priority(b, player_index);
     return true; 
 }
@@ -180,6 +190,7 @@ static void untap_step(Battle& b){
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;
+    for (Player& each : b.players) each.spells_cast_this_turn = each.cards_drawn_this_turn = 0;
     b.had_attackers = false;
 
 }
@@ -207,10 +218,21 @@ void engine_detail::complete_cleanup(Battle& b){
     }
 }
 
-static void upkeep_step(Battle& b){
-    for (const permanent& perm : b.players[b.active_player].battlefield)
-        if (has_printed_abilities(b, perm))
-            engine_detail::collect_trigger(b, b.active_player, perm.source, effect_event::upkeep);
+// "At the beginning of ..." triggers trigger as the step begins, after its turn-based actions.
+static void raise_step_begins(Battle& b) {
+    std::optional<trigger_step> step;
+    switch (b.step) {
+        case turn_step::upkeep: step = trigger_step::upkeep; break;
+        case turn_step::draw: step = trigger_step::draw; break;
+        case turn_step::main1: step = trigger_step::main1; break;
+        case turn_step::begin_combat: step = trigger_step::begin_combat; break;
+        case turn_step::main2: step = trigger_step::main2; break;
+        case turn_step::end: step = trigger_step::end; break;
+        default: return;
+    }
+    engine_detail::game_event event{trigger_event::step_begins, 0, b.active_player};
+    event.step = step;
+    engine_detail::raise_event(b, event);
 }
 
 static void enter_step(Battle& b){
@@ -219,8 +241,7 @@ static void enter_step(Battle& b){
         case turn_step::untap: untap_step(b); return;
         case turn_step::declare_attackers:
         case turn_step::declare_blockers: return;
-        case turn_step::upkeep: upkeep_step(b); break;
-        case turn_step::draw: draw_step(b); break; 
+        case turn_step::draw: draw_step(b); break;
         case turn_step::combat_damage:
             b.combat_damage_dealt = false;
             engine_detail::begin_combat_damage(b);
@@ -230,6 +251,7 @@ static void enter_step(Battle& b){
             return;
         default: break;
     }
+    raise_step_begins(b);
     engine_detail::grant_priority(b, b.active_player);
 }
 
@@ -351,7 +373,7 @@ bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes){
     std::sort(hand_indexes.begin(), hand_indexes.end(), std::greater<int>());
 
     std::vector<zone_move> moves;
-    for (int index : hand_indexes) moves.push_back({p.hand[index].id, {zone::graveyard}});
+    for (int index : hand_indexes) moves.push_back({p.hand[index].id, {zone::graveyard}, true});
     engine_detail::move_cards_simultaneously(b, moves);
     engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::complete_cleanup});
     return true;

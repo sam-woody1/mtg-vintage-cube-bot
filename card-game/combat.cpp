@@ -1,5 +1,6 @@
 #include "combat.h"
 #include "continuous_effects.h"
+#include "triggers.h"
 
 bool can_attack(const Battle& b, const permanent& perm){
     if(!current_has_type(b, perm, card_type::creature)) return false;
@@ -27,8 +28,9 @@ bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes){
 
     for (const int index : attacker_indexes) {
         const auto& attacker = p.battlefield[index];
-        if (has_printed_abilities(b, attacker))
-            engine_detail::collect_trigger(b, b.active_player, attacker.source, effect_event::attacks);
+        engine_detail::game_event event{trigger_event::attacks, attacker.id, b.active_player};
+        event.object = permanent_filter_subject(b, attacker);
+        engine_detail::raise_event(b, event);
     }
     b.combat_declared = true;
     b.had_attackers = !attacker_indexes.empty();

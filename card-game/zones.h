@@ -26,6 +26,7 @@ struct zone_destination {
 struct zone_move {
     int object_id;
     zone_destination destination;
+    bool discard = false;   // a hand card discarded: raises a discards event once it moves
 };
 
 namespace engine_detail {

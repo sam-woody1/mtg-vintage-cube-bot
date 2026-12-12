@@ -650,6 +650,7 @@ int main() {
         run_hand_choice_tests(deck, all);
         run_optional_choice_tests(deck, all);
         run_each_player_tests(deck, all);
+        run_trigger_event_tests(deck, all);
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
         run_cube_stage1b_tests(deck, all);

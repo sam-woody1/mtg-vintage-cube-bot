@@ -5,6 +5,7 @@ BEGIN TRANSACTION;
 DROP TABLE IF EXISTS decks_cards;
 DROP TABLE IF EXISTS decks;
 DROP TABLE IF EXISTS card_keywords;
+DROP TABLE IF EXISTS card_triggers;
 DROP TABLE IF EXISTS card_effects;
 DROP TABLE IF EXISTS card_activated_abilities;
 DROP TABLE IF EXISTS card_mana_abilities;
@@ -148,6 +149,37 @@ CREATE TABLE card_draw_replacements (
     only_empty_hand INTEGER NOT NULL DEFAULT 0 CHECK (only_empty_hand IN (0, 1)),
     CHECK (kind <> 'mill_and_return' OR (opponent = 0 AND only_empty_hand = 0)),
     PRIMARY KEY (card_id, position)
+);
+
+-- Triggered abilities (rule 603). The ability's instructions are card_effects rows with event
+-- 'triggered' and the same ability_index. The older events (enters, dies, upkeep, attacks, ...)
+-- still work as effect events of their own.
+--   event   : enters, leaves_battlefield, put_into_graveyard, cast, attacks, step_begins, draws,
+--             discards or plays_land.
+--   subject : 'self' (this object), 'another' (any other object) or 'any'. Player events
+--             (step_begins, draws, discards, plays_land) use 'any'.
+--   filter  : target filter terms the event's object must match; "you_control" means the
+--             ability's controller ('creature you_control', 'noncreature').
+--   player  : for cast, step_begins, draws, discards and plays_land: who acted, or whose turn it
+--             is ('you', 'opponent' or 'any').
+--   from_zone / to_zone : for enters (from), leaves_battlefield (to) and put_into_graveyard (from).
+--   step    : for step_begins: upkeep, draw, main1, begin_combat, main2 or end.
+--   nth_this_turn : for cast and draws: only that player's Nth this turn ("your second spell").
+-- Only the source's own cast and its being put into a graveyard from anywhere other than the
+-- battlefield are seen from outside the battlefield.
+CREATE TABLE card_triggers (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    ability_index INTEGER NOT NULL CHECK (ability_index > 0),
+    event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
+        'attacks', 'step_begins', 'draws', 'discards', 'plays_land')),
+    subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any')),
+    filter TEXT,
+    player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
+    from_zone TEXT CHECK (from_zone IN ('library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack')),
+    to_zone TEXT CHECK (to_zone IN ('library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack')),
+    step TEXT CHECK (step IN ('upkeep', 'draw', 'main1', 'begin_combat', 'main2', 'end')),
+    nth_this_turn INTEGER NOT NULL DEFAULT 0 CHECK (nth_this_turn >= 0),
+    PRIMARY KEY (card_id, ability_index)
 );
 
 -- Each ability is identified by (card_id, event, ability_index).
@@ -632,5 +664,49 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target) VALU
     (73, 2, 'cast', 'gain_life', 3, 'each_player'),
     (74, 1, 'cast', 'discard', 1, 'each_opponent'),
     (74, 2, 'cast', 'lose_life', 1, 'each_opponent');
+
+-- General trigger fixtures (original cards), using card_triggers.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (75, 'Ember Familiar', '{1}{R}',
+         'Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent.', 2, 2),
+    (76, 'Second Wind Sprite', '{1}{U}', 'Whenever you draw your second card each turn, you gain 2 life.', 1, 1),
+    (77, 'Vigil Banner', '{2}',
+         'At the beginning of combat on your turn, you gain 1 life. At the beginning of each opponent''s end step, you gain 2 life.',
+         NULL, NULL),
+    (78, 'Restless Ghoul', '{1}{B}',
+         'When this card is put into a graveyard from anywhere, each opponent loses 2 life.', 2, 1),
+    (79, 'Gravemind Scribe', '{2}{B}',
+         'Whenever you discard a card, each opponent loses 1 life. Whenever an opponent plays a land, you gain 1 life.',
+         1, 3),
+    (80, 'Hollow Echo', '{2}{U}', 'When you cast this spell, draw a card. You gain 3 life.', NULL, NULL),
+    (81, 'Tidal Sentry', '{2}{W}',
+         'Whenever another creature leaves the battlefield, you gain 1 life. Whenever a creature an opponent controls enters, that player loses 1 life.',
+         2, 2);
+INSERT INTO card_types VALUES (75, 'Creature'), (76, 'Creature'), (77, 'Artifact'), (78, 'Creature'), (79, 'Creature'),
+                             (80, 'Sorcery'), (81, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player, from_zone, to_zone, step,
+                           nth_this_turn) VALUES
+    (75, 1, 'cast', 'any', 'noncreature', 'you', NULL, NULL, NULL, 0),
+    (76, 1, 'draws', 'any', NULL, 'you', NULL, NULL, NULL, 2),
+    (77, 1, 'step_begins', 'any', NULL, 'you', NULL, NULL, 'begin_combat', 0),
+    (77, 2, 'step_begins', 'any', NULL, 'opponent', NULL, NULL, 'end', 0),
+    (78, 1, 'put_into_graveyard', 'self', NULL, 'any', NULL, NULL, NULL, 0),
+    (79, 1, 'discards', 'any', NULL, 'you', NULL, NULL, NULL, 0),
+    (79, 2, 'plays_land', 'any', NULL, 'opponent', NULL, NULL, NULL, 0),
+    (80, 1, 'cast', 'self', NULL, 'any', NULL, NULL, NULL, 0),
+    (81, 1, 'leaves_battlefield', 'another', 'creature', 'any', NULL, NULL, NULL, 0),
+    (81, 2, 'enters', 'any', 'creature opponent_controls', 'any', NULL, NULL, NULL, 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (75, 1, 'triggered', 'damage', 1, 'each_opponent', 1),
+    (76, 1, 'triggered', 'gain_life', 2, 'you', 1),
+    (77, 1, 'triggered', 'gain_life', 1, 'you', 1),
+    (77, 2, 'triggered', 'gain_life', 2, 'you', 2),
+    (78, 1, 'triggered', 'lose_life', 2, 'each_opponent', 1),
+    (79, 1, 'triggered', 'lose_life', 1, 'each_opponent', 1),
+    (79, 2, 'triggered', 'gain_life', 1, 'you', 2),
+    (80, 1, 'triggered', 'draw', 1, 'you', 1),
+    (80, 2, 'cast', 'gain_life', 3, 'you', 1),
+    (81, 1, 'triggered', 'gain_life', 1, 'you', 1),
+    (81, 2, 'triggered', 'lose_life', 1, 'opponent', 2);
 
 COMMIT;

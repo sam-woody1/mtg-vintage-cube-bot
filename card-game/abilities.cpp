@@ -77,7 +77,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) source->tapped = true;
     if (*sacrifice != 0) engine_detail::move_card(b, *sacrifice, {zone::graveyard});
-    if (ability->from_hand) engine_detail::move_card(b, source_id, {zone::graveyard});   // discard as a cost
+    if (ability->from_hand)   // discarding the card is the cost
+        engine_detail::move_cards_simultaneously(b, {{source_id, {zone::graveyard}, true}});
     engine_detail::grant_priority(b, player);
     return true;
 }

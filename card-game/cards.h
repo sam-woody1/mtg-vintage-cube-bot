@@ -3,6 +3,7 @@
 #include "continuous_effect_types.h"
 #include "zone_replacement_rule.h"
 #include "draw_rule.h"
+#include "trigger_condition.h"
 
 #include <algorithm>
 #include <array>
@@ -64,7 +65,8 @@ struct mana_cost {
 enum class effect_event {
     cast, enters, enters_tapped, dies, upkeep, attacks, activated,
     put_into_graveyard_from_battlefield,   // this permanent, of any type (dies covers creatures)
-    other_creature_dies, other_creature_you_control_enters, land_you_control_enters
+    other_creature_dies, other_creature_you_control_enters, land_you_control_enters,
+    triggered   // a triggered ability defined in card_triggers (matched by ability_index)
 };
 enum class effect_action {
     damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control, search_library,
@@ -299,6 +301,20 @@ struct mana_ability {
     activation_condition condition{};
 };
 
+// A triggered ability: when its condition matches a game event, the effect rows with event
+// `effects` and this ability_index go on the stack. card_triggers rows use effect_event::triggered;
+// the older events (enters, dies, upkeep, ...) are presets, matched from the effect rows.
+struct triggered_ability {
+    trigger_condition condition;
+    target_filter filter{};   // the event's object must match; "you" is this ability's controller
+    effect_event effects = effect_event::triggered;
+    int ability_index = 1;
+};
+
+// The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,
+// activated and triggered. The engine matches these straight from a card's effect rows.
+const triggered_ability* preset_trigger(effect_event event);
+
 struct graveyard_casting {
     mana_cost cost;
     bool exile_on_leave_stack = false;
@@ -340,6 +356,7 @@ struct card{
     std::vector<effect> effects;    // what the card does, in order (from card_effects)
     std::vector<activated_ability> activated_abilities{};
     std::vector<mana_ability> mana_abilities{};
+    std::vector<triggered_ability> triggers{};
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
     std::vector<keyword> keywords;  // flying, haste... (from card_keywords)
     std::vector<zone_replacement_rule> zone_replacements{};

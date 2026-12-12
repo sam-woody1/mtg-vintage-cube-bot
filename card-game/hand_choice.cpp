@@ -30,7 +30,7 @@ void hold(Battle& b, const std::vector<int>& ids) {
 
 void engine_detail::discard_cards(Battle& b, const std::vector<int>& object_ids) {
     std::vector<zone_move> moves;
-    for (int id : object_ids) moves.push_back({id, {zone::graveyard}});
+    for (int id : object_ids) moves.push_back({id, {zone::graveyard}, true});
     if (!moves.empty()) move_cards_simultaneously(b, moves);
 }
 

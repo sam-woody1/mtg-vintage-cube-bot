@@ -14,7 +14,7 @@ Stage 3 (keywords, counters, tokens and combat).
 | 5. Copying a game | Done: shared `card_ref` definitions and a Release default. A copy takes 1.7 µs instead of 25. |
 | 6. Positions and IDs | Done for game actions. The engine's positional functions remain for the CLI and tests. |
 | 7. One player | Done for 1v1: APNAP draws and discards, simultaneous discards after the choices, and batched mills. |
-| 8. Trigger events | Open: design at the start of Stage 3. |
+| 8. Trigger events | Done: general game events matched against trigger conditions (`card_triggers`). |
 | 9. Test helpers | Done, plus `tools/mutate-cards.mjs --auto` and an oracle cost check. |
 | 10. Minor | The pause/continue difference is gone. `opponent` is still not a real target. |
 
@@ -175,6 +175,14 @@ Evidence:
 Fix: before Stage 3, design a general event (what happened, to which object, controlled by
 whom) and match it against a trigger's conditions, reusing the target filter language.
 Adding one enum value per trigger won't scale to 124 cards.
+
+Done: `trigger_condition.h` describes what an ability waits for (event, subject, player, zones,
+step, Nth this turn) plus a target filter on the event's object. The engine raises one
+`game_event` per happening (`engine_detail::raise_event` in `triggers.cpp`) at the zone-change,
+cast, step, draw, discard, land-play and attack points, and every matching ability triggers with
+its source and event object recorded. The 11 old events are presets of the same matcher, so no
+existing row changed. Combat damage, sacrifice, becoming a target and counters are still to add
+as events when Stage 3 and 4 cards need them.
 
 ### 9. Test helpers are copied between files (low; cheap)
 

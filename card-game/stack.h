@@ -43,7 +43,8 @@ struct stack_entry {
     std::optional<card_identity> physical_card = std::nullopt;
     bool exile_on_leave_stack = false;
     int x = 0;                   // the value chosen for {X} as the spell was cast
-    int source_object_id = 0;    // an activated ability's source permanent
+    int source_object_id = 0;    // the source object of an activated or triggered ability
+    int event_object_id = 0;     // a triggered ability: the object its event happened to
     bool uncounterable = false;  // "that spell can't be countered"
 };
 
@@ -83,7 +84,6 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
 namespace engine_detail {
 void push_stack(Battle& b, stack_entry entry);
 void counter_spell(Battle& b, int id);
-void collect_trigger(Battle& b, int controller, const card& source, effect_event event);
 void grant_priority(Battle& b, int player);
 void next_step(Battle& b);
 void resolve_top(Battle& b);

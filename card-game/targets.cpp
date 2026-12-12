@@ -76,12 +76,7 @@ filter_subject card_filter_subject(const card& source, int controller, int x) {
     return subject;
 }
 
-namespace {
-filter_subject card_subject(const card& source, int controller, int x = 0) {
-    return card_filter_subject(source, controller, x);
-}
-
-filter_subject permanent_subject(const Battle& b, const permanent& object) {
+filter_subject permanent_filter_subject(const Battle& b, const permanent& object) {
     const auto current = current_characteristics(b, object);
     filter_subject subject;
     subject.types = current.types;
@@ -95,6 +90,15 @@ filter_subject permanent_subject(const Battle& b, const permanent& object) {
     subject.controller = object.controller;
     subject.tapped = object.tapped;
     return subject;
+}
+
+namespace {
+filter_subject card_subject(const card& source, int controller, int x = 0) {
+    return card_filter_subject(source, controller, x);
+}
+
+filter_subject permanent_subject(const Battle& b, const permanent& object) {
+    return permanent_filter_subject(b, object);
 }
 
 bool passes(const target_filter& filter, const filter_subject& subject, int chooser) {

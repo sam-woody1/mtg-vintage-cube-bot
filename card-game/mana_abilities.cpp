@@ -152,7 +152,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     bool moved = false;
     std::vector<zone_move> to_graveyard;
     if (ability->discard_hand)
-        for (const auto& card_in_hand : state.hand) to_graveyard.push_back({card_in_hand.id, {zone::graveyard}});
+        for (const auto& card_in_hand : state.hand) to_graveyard.push_back({card_in_hand.id, {zone::graveyard}, true});
     if (ability->sacrifice_source) to_graveyard.push_back({object_id, {zone::graveyard}});
     if (to_graveyard.size() == 1) {
         moved = engine_detail::request_card_move(b, to_graveyard.front().object_id, {zone::graveyard});

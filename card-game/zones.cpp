@@ -1,7 +1,7 @@
 #include "zones.h"
 #include "battle.h"
 #include "casting_permissions.h"
-#include "zone_triggers.h"
+#include "triggers.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -166,21 +166,54 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     for (int player = 0; player < 2; ++player)
         b.players[player].life -= batch.life_reserved[player];
     // Leaves-the-battlefield triggers use one pre-event view, including
-    // watchers that are also leaving and creatures whose destination changed.
+    // watchers that are also leaving and creatures whose destination changed (rule 603.10).
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
-        if (from && from->area == zone::battlefield && plan.move.destination.area == zone::graveyard)
-            collect_death_triggers(b, *from);
+        if (!from || from->area != zone::battlefield || plan.move.destination.area == zone::battlefield) continue;
+        const auto& leaving = b.players[from->player].battlefield[from->index];
+        game_event event{trigger_event::leaves_battlefield, leaving.id, leaving.controller,
+                         trigger_zone::battlefield, trigger_zone_of(plan.move.destination.area)};
+        event.object = permanent_filter_subject(b, leaving);
+        raise_event(b, event);
+        if (plan.move.destination.area == zone::graveyard) {
+            event.kind = trigger_event::put_into_graveyard;
+            raise_event(b, event);
+        }
     }
-    std::vector<int> ids, entered;
+    // Arrivals are raised once everything has moved, so objects arriving together see each other.
+    std::vector<game_event> arrivals;
+    std::vector<int> ids;
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
         if (!from || from->area == plan.move.destination.area) continue;
+        const auto origin = trigger_zone_of(from->area);
+        const auto destination = plan.move.destination.area;
         const int id = move(b, *from, plan.move.destination);
         ids.push_back(id);
-        if (plan.move.destination.area == zone::battlefield) entered.push_back(id);
+        if (destination == zone::battlefield) {
+            game_event event{trigger_event::enters, id, -1, origin, trigger_zone::battlefield};
+            arrivals.push_back(event);
+        } else if (destination == zone::graveyard) {
+            const auto owner = locate_card(b, id);
+            const int player = owner ? owner->player : -1;
+            if (origin != trigger_zone::battlefield)
+                arrivals.push_back({trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard});
+            if (plan.move.discard)
+                arrivals.push_back({trigger_event::discards, id, player, trigger_zone::hand, trigger_zone::graveyard});
+        }
     }
-    collect_entry_triggers(b, entered);
+    for (auto& event : arrivals) {
+        const auto location = locate_card(b, event.object_id);
+        if (!location) continue;
+        if (location->area == zone::battlefield) {
+            const auto& entered = b.players[location->player].battlefield[location->index];
+            event.player = entered.controller;
+            event.object = permanent_filter_subject(b, entered);
+        } else {
+            event.object = card_filter_subject(definition_at(b, *location), event.player);
+        }
+        raise_event(b, event);
+    }
     return ids;
 }
 
@@ -233,7 +266,12 @@ bool engine_detail::draw_card(Battle& b, int player) {
         return false;
     }
     // The supported replacements do not apply to a library-to-hand move.
-    move(b, {zone::library, player, library.size() - 1}, {zone::hand});
+    const int id = move(b, {zone::library, player, library.size() - 1}, {zone::hand});
+    // raise_event ignores opening hands, and the count restarts at the first untap.
+    game_event drew{trigger_event::draws, id, player, trigger_zone::library, trigger_zone::hand};
+    drew.object = card_filter_subject(b.players[player].hand.back().source, player);
+    drew.nth_this_turn = ++b.players[player].cards_drawn_this_turn;
+    raise_event(b, drew);
     return true;
 }
 

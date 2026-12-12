@@ -1,0 +1,105 @@
+#include "triggers.h"
+#include "battle.h"
+#include "continuous_effects.h"
+#include "zones.h"
+
+#include <algorithm>
+
+namespace {
+using engine_detail::game_event;
+
+bool matches(const triggered_ability& ability, const game_event& event, int controller, int source_id) {
+    const auto& condition = ability.condition;
+    if (condition.event != event.kind) return false;
+    switch (condition.subject) {
+        case trigger_subject::self:
+            if (event.object_id == 0 || event.object_id != source_id) return false;
+            break;
+        case trigger_subject::another:
+            if (event.object_id == 0 || event.object_id == source_id) return false;
+            break;
+        case trigger_subject::any: break;
+    }
+    if (condition.player == trigger_player::you && event.player != controller) return false;
+    if (condition.player == trigger_player::opponent && (event.player < 0 || event.player == controller))
+        return false;
+    if (condition.from && condition.from != event.from) return false;
+    if (condition.to && condition.to != event.to) return false;
+    if (condition.step && condition.step != event.step) return false;
+    if (condition.nth_this_turn > 0 && condition.nth_this_turn != event.nth_this_turn) return false;
+    if (!ability.filter.empty() && (!event.object || !matches_filter(ability.filter, *event.object, controller)))
+        return false;
+    return true;
+}
+
+// `self_only`: the source isn't on the battlefield, so only abilities about itself work.
+void trigger_one(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event,
+                 const triggered_ability& ability, int ability_index, bool self_only) {
+    if (self_only && ability.condition.subject != trigger_subject::self) return;
+    if (!matches(ability, event, controller, source_id)) return;
+    stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
+    entry.source_object_id = source_id;
+    entry.event_object_id = event.object_id;
+    b.priority.pending.push_back(std::move(entry));
+}
+
+bool has_triggers(const card& source) {
+    return !source.triggers.empty() || std::any_of(source.effects.begin(), source.effects.end(),
+        [](const effect& e) { return preset_trigger(e.event) != nullptr; });
+}
+
+// `self_only`: the source isn't on the battlefield, so only abilities about itself work.
+void trigger_from(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event,
+                  bool self_only = false) {
+    for (const auto& ability : source->triggers)
+        trigger_one(b, source, controller, source_id, event, ability, ability.ability_index, self_only);
+    // The older events: one ability per event and ability index, from the effect rows.
+    const auto& effects = source->effects;
+    for (std::size_t i = 0; i < effects.size(); ++i) {
+        const auto* preset = preset_trigger(effects[i].event);
+        if (!preset) continue;
+        const bool repeat = std::any_of(effects.begin(), effects.begin() + i, [&](const effect& earlier) {
+            return earlier.event == effects[i].event && earlier.ability_index == effects[i].ability_index;
+        });
+        if (!repeat) trigger_one(b, source, controller, source_id, event, *preset, effects[i].ability_index, self_only);
+    }
+}
+}
+
+trigger_zone engine_detail::trigger_zone_of(zone area) {
+    switch (area) {
+        case zone::library: return trigger_zone::library;
+        case zone::hand: return trigger_zone::hand;
+        case zone::stack: return trigger_zone::stack;
+        case zone::battlefield: return trigger_zone::battlefield;
+        case zone::graveyard: return trigger_zone::graveyard;
+        case zone::exile: break;
+    }
+    return trigger_zone::exile;
+}
+
+void engine_detail::raise_event(Battle& b, const game_event& event) {
+    if (b.step == turn_step::game_over || b.step == turn_step::opening_hand) return;
+    bool object_on_battlefield = false;
+    for (const auto& player : b.players) {
+        for (const auto& source : player.battlefield) {
+            object_on_battlefield |= source.id == event.object_id;
+            if (has_triggers(source.source) && has_printed_abilities(b, source))
+                trigger_from(b, source.source, source.controller, source.id, event);
+        }
+    }
+    if (event.object_id == 0 || object_on_battlefield) return;
+    // The object's own abilities, from where it is now.
+    const auto location = locate_card(b, event.object_id);
+    if (!location) return;
+    if (location->area == zone::stack) {
+        const auto& spell = b.priority.stack[location->index];
+        trigger_from(b, spell.source, spell.controller, spell.id, event, true);
+    } else if (location->area != zone::library) {
+        const auto& player = b.players[location->player < 0 ? 0 : location->player];
+        const card_instance& object = location->area == zone::exile ? b.exile[location->index]
+                                    : location->area == zone::hand ? player.hand[location->index]
+                                                                    : player.graveyard[location->index];
+        trigger_from(b, object.source, object.identity.owner, object.id, event, true);
+    }
+}

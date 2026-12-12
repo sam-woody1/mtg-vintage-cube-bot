@@ -1,0 +1,28 @@
+#pragma once
+
+#include "effects.h"
+#include "trigger_condition.h"
+
+namespace engine_detail {
+// Something that happened in the game, as triggered abilities see it.
+struct game_event {
+    trigger_event kind;
+    int object_id = 0;    // the object it happened to (its ID in the zone it is in when raised)
+    int player = -1;      // who acted, or whose turn it is (step_begins)
+    std::optional<trigger_zone> from{};
+    std::optional<trigger_zone> to{};
+    std::optional<trigger_step> step{};
+    std::optional<filter_subject> object{};   // the object's characteristics when it happened
+    int nth_this_turn = 0;                    // cast and draws: how many this turn, this one included
+};
+
+// Every triggered ability that can see the event and whose condition matches it triggers: it
+// waits in b.priority.pending until a player would next receive priority (rule 603.3).
+// Abilities of permanents on the battlefield see every event. A card's own ability also sees an
+// event about itself elsewhere: "when you cast this spell" on the stack, "put into a graveyard
+// from anywhere" in the graveyard. Leaves-the-battlefield events must be raised before the
+// object moves, so abilities look back in time (rule 603.10).
+void raise_event(Battle& b, const game_event& event);
+
+trigger_zone trigger_zone_of(zone area);
+}

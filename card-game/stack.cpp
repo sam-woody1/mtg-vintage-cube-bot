@@ -83,16 +83,6 @@ void engine_detail::counter_spell(Battle& b, int id) {
     move_card(b, id, {zone::graveyard});
 }
 
-void engine_detail::collect_trigger(Battle& b, int controller, const card& source, effect_event event) {
-    std::vector<int> seen;
-    for (const effect& item : source.effects) {
-        if (item.event != event ||
-            std::find(seen.begin(), seen.end(), item.ability_index) != seen.end()) continue;
-        seen.push_back(item.ability_index);
-        b.priority.pending.push_back({stack_entry_kind::trigger, controller, source, event, {}, item.ability_index});
-    }
-}
-
 void engine_detail::grant_priority(Battle& b, int player) {
     if (b.step == turn_step::game_over) return;
     auto& priority = b.priority;

@@ -106,7 +106,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 for (const auto& card_in_hand : b.players[each.player_index].hand) hand.push_back(card_in_hand.id);
                 std::shuffle(hand.begin(), hand.end(), b.rng);
                 hand.resize(std::min(hand.size(), static_cast<std::size_t>(std::max(e.amount, 0))));
-                for (int id : hand) moves.push_back({id, {zone::graveyard}});
+                for (int id : hand) moves.push_back({id, {zone::graveyard}, true});
             }
             if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
             break;
@@ -128,7 +128,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
                 for (const auto& card_in_hand : b.players[each.player_index].hand)
-                    moves.push_back({card_in_hand.id, {zone::graveyard}});
+                    moves.push_back({card_in_hand.id, {zone::graveyard}, true});
             }
             if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
             break;

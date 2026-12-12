@@ -148,6 +148,7 @@ void run_library_look_tests(const std::vector<card>& deck, const std::vector<car
 void run_hand_choice_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_optional_choice_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_each_player_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_trigger_event_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);

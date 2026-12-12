@@ -170,6 +170,7 @@ static effect_event parse_event(std::string_view text) {
     if (text == "other_creature_dies") return effect_event::other_creature_dies;
     if (text == "other_creature_you_control_enters") return effect_event::other_creature_you_control_enters;
     if (text == "land_you_control_enters") return effect_event::land_you_control_enters;
+    if (text == "triggered") return effect_event::triggered;
 
     throw std::runtime_error("Unknown effect event: " + std::string(text));
 }
@@ -1094,6 +1095,172 @@ static void validate_effect_action(const card& c, const effect& e) {
     }
 }
 
+// The older trigger events, as conditions on the general game event.
+static std::optional<triggered_ability> make_preset(effect_event event) {
+    triggered_ability ability;
+    ability.effects = event;
+    auto& condition = ability.condition;
+    switch (event) {
+        case effect_event::enters: break;
+        case effect_event::enters_tapped: ability.filter = parse_target_filter("tapped"); break;
+        case effect_event::dies:
+            condition.event = trigger_event::leaves_battlefield;
+            condition.to = trigger_zone::graveyard;
+            ability.filter = parse_target_filter("creature");
+            break;
+        case effect_event::put_into_graveyard_from_battlefield:
+            condition.event = trigger_event::leaves_battlefield;
+            condition.to = trigger_zone::graveyard;
+            break;
+        case effect_event::upkeep:
+            condition.event = trigger_event::step_begins;
+            condition.subject = trigger_subject::any;
+            condition.player = trigger_player::you;
+            condition.step = trigger_step::upkeep;
+            break;
+        case effect_event::attacks: condition.event = trigger_event::attacks; break;
+        case effect_event::other_creature_dies:
+            condition.event = trigger_event::leaves_battlefield;
+            condition.subject = trigger_subject::another;
+            condition.to = trigger_zone::graveyard;
+            ability.filter = parse_target_filter("creature");
+            break;
+        case effect_event::other_creature_you_control_enters:
+            condition.subject = trigger_subject::another;
+            ability.filter = parse_target_filter("creature you_control");
+            break;
+        case effect_event::land_you_control_enters:
+            condition.subject = trigger_subject::any;
+            ability.filter = parse_target_filter("land you_control");
+            break;
+        case effect_event::cast:
+        case effect_event::activated:
+        case effect_event::triggered:
+            return std::nullopt;
+    }
+    return ability;
+}
+
+const triggered_ability* preset_trigger(effect_event event) {
+    static const auto presets = [] {
+        std::vector<std::optional<triggered_ability>> all;
+        for (int i = 0; i <= static_cast<int>(effect_event::triggered); ++i)
+            all.push_back(make_preset(static_cast<effect_event>(i)));
+        return all;
+    }();
+    const auto& preset = presets[static_cast<std::size_t>(event)];
+    return preset ? &*preset : nullptr;
+}
+
+static std::optional<trigger_zone> parse_trigger_zone(const named_row& row, const char* column) {
+    if (!row.supplied(column)) return std::nullopt;
+    const std::string text = row.text(column);
+    if (text == "library") return trigger_zone::library;
+    if (text == "hand") return trigger_zone::hand;
+    if (text == "battlefield") return trigger_zone::battlefield;
+    if (text == "graveyard") return trigger_zone::graveyard;
+    if (text == "exile") return trigger_zone::exile;
+    if (text == "stack") return trigger_zone::stack;
+    throw std::runtime_error(std::string("unknown ") + column + ": " + text);
+}
+
+static triggered_ability read_trigger_row(const named_row& row) {
+    triggered_ability ability;
+    ability.ability_index = read_ability_index(row.statement(), row.index("ability_index"));
+    auto& condition = ability.condition;
+    const std::string event = row.text("event");
+    static const std::pair<const char*, trigger_event> events[] = {
+        {"enters", trigger_event::enters}, {"leaves_battlefield", trigger_event::leaves_battlefield},
+        {"put_into_graveyard", trigger_event::put_into_graveyard}, {"cast", trigger_event::cast},
+        {"attacks", trigger_event::attacks}, {"step_begins", trigger_event::step_begins},
+        {"draws", trigger_event::draws}, {"discards", trigger_event::discards},
+        {"plays_land", trigger_event::plays_land}};
+    const auto found = std::find_if(std::begin(events), std::end(events),
+                                    [&](const auto& each) { return event == each.first; });
+    if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
+    condition.event = found->second;
+    const std::string subject = row.text("subject");
+    if (subject == "self") condition.subject = trigger_subject::self;
+    else if (subject == "another") condition.subject = trigger_subject::another;
+    else if (subject == "any") condition.subject = trigger_subject::any;
+    else throw std::runtime_error("unknown trigger subject: " + subject);
+    const std::string player = row.text("player");
+    if (player == "any") condition.player = trigger_player::any;
+    else if (player == "you") condition.player = trigger_player::you;
+    else if (player == "opponent") condition.player = trigger_player::opponent;
+    else throw std::runtime_error("unknown trigger player: " + player);
+    condition.from = parse_trigger_zone(row, "from_zone");
+    condition.to = parse_trigger_zone(row, "to_zone");
+    if (row.supplied("step")) {
+        const std::string step = row.text("step");
+        static const std::pair<const char*, trigger_step> steps[] = {
+            {"upkeep", trigger_step::upkeep}, {"draw", trigger_step::draw}, {"main1", trigger_step::main1},
+            {"begin_combat", trigger_step::begin_combat}, {"main2", trigger_step::main2}, {"end", trigger_step::end}};
+        const auto named = std::find_if(std::begin(steps), std::end(steps),
+                                        [&](const auto& each) { return step == each.first; });
+        if (named == std::end(steps)) throw std::runtime_error("unknown trigger step: " + step);
+        condition.step = named->second;
+    }
+    condition.nth_this_turn = row.integer("nth_this_turn");
+    if (row.supplied("filter")) ability.filter = parse_target_filter(row.text("filter"));
+    return ability;
+}
+
+// Each condition may only use the fields its event has, and its source must be somewhere it can
+// see the event from.
+static void validate_triggers(const card& c, bool is_spell, bool is_land) {
+    const auto fail = [&c](const std::string& why) { throw std::runtime_error(c.card_name + ": " + why); };
+    for (const auto& ability : c.triggers) {
+        if (ability.effects != effect_event::triggered) continue;   // presets are checked as effect events
+        const auto& condition = ability.condition;
+        const trigger_event event = condition.event;
+        const bool zone_change = event == trigger_event::enters || event == trigger_event::leaves_battlefield ||
+                                 event == trigger_event::put_into_graveyard;
+        const bool player_event = event == trigger_event::cast || event == trigger_event::step_begins ||
+                                  event == trigger_event::draws || event == trigger_event::discards ||
+                                  event == trigger_event::plays_land;
+        const bool on_battlefield_object = event == trigger_event::enters ||
+                                           event == trigger_event::leaves_battlefield ||
+                                           event == trigger_event::attacks;
+        if (std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+                return e.event == effect_event::triggered && e.ability_index == ability.ability_index;
+            })) fail("a card_triggers row has no 'triggered' effect rows");
+        if (condition.step.has_value() != (event == trigger_event::step_begins))
+            fail("a step goes with step_begins, which needs one");
+        if (condition.player != trigger_player::any && !player_event)
+            fail("trigger player is for cast, step_begins, draws, discards and plays_land");
+        if (condition.nth_this_turn != 0 && event != trigger_event::cast && event != trigger_event::draws)
+            fail("nth_this_turn is for cast and draws");
+        if ((condition.from || condition.to) && !zone_change) fail("trigger zones are for zone changes");
+        if ((event == trigger_event::enters && condition.to) ||
+            (event == trigger_event::leaves_battlefield && condition.from) ||
+            (event == trigger_event::put_into_graveyard && condition.to))
+            fail("this event already fixes that zone");
+        if (condition.subject != trigger_subject::any &&
+            (event == trigger_event::step_begins || event == trigger_event::draws ||
+             event == trigger_event::discards || event == trigger_event::plays_land))
+            fail("this event is about a player: use subject 'any'");
+        if (event == trigger_event::step_begins && !ability.filter.empty()) fail("a step has no object to filter");
+        for (const auto& alternative : ability.filter.alternatives)
+            if (alternative.tapped && !on_battlefield_object) fail("tapped and untapped filter only permanents");
+        // Where the source must be to see it: on the battlefield, except for its own cast and for
+        // being put into a graveyard from anywhere other than the battlefield.
+        const bool own_cast = event == trigger_event::cast && condition.subject == trigger_subject::self;
+        const bool own_graveyard = event == trigger_event::put_into_graveyard &&
+                                   condition.subject == trigger_subject::self &&
+                                   condition.from != trigger_zone::battlefield;
+        if (own_cast && is_land) fail("a land is never cast");
+        if (!own_cast && !own_graveyard && (is_spell || (!is_land && !c.is_permanent())))
+            fail("this trigger needs a battlefield source");
+    }
+    for (const auto& e : c.effects) {
+        if (e.event != effect_event::triggered) continue;
+        if (std::count_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                return ability.effects == effect_event::triggered && ability.ability_index == e.ability_index;
+            }) != 1) fail("'triggered' effect rows need exactly one card_triggers row");
+    }
+}
+
 static void validate_card(const card& c) {
     const bool is_spell = c.has_type(card_type::instant) || c.has_type(card_type::sorcery);
     const bool is_land = c.has_type(card_type::land);
@@ -1107,6 +1274,7 @@ static void validate_card(const card& c) {
     }
     if (is_spell && !has_cast_effect)
         throw std::runtime_error(c.card_name + ": instant/sorcery has no 'cast' effect in card_effects");
+    validate_triggers(c, is_spell, is_land);
 }
 
 // ---------------------------------------------------------------------------
@@ -1281,6 +1449,19 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         const int card_id = sqlite3_column_int(effect_query.get(), effect_row.index("card_id"));
         card& c = card_for_id(cards, index_by_id, card_id, "card_effects");
         c.effects.push_back(read_effect_row(effect_row, c.card_name));
+    }
+    if (require_table(db.get(), "card_triggers")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_triggers ORDER BY card_id, ability_index;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")),
+                                  "card_triggers");
+            try {
+                c.triggers.push_back(read_trigger_row(row));
+            } catch (const std::runtime_error& error) {
+                throw std::runtime_error(c.card_name + ": " + error.what());
+            }
+        }
     }
 
     // 4. Every keyword row, attached to its card.

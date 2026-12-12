@@ -30,6 +30,8 @@ struct Player {
     mana_pool mana;
     std::vector<restricted_mana> restricted_mana{};   // empties with the main pool
     int lands_played_this_turn = 0;
+    int spells_cast_this_turn = 0;    // for "your second spell each turn"
+    int cards_drawn_this_turn = 0;    // for "their second card each turn"
     int turns_started = 0;   // turns this player has begun, counting the current one
     int mulligans = 0;
     bool mulligan_bottomed = false;
