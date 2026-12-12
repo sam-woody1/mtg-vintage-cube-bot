@@ -22,6 +22,17 @@ enum class turn_step {
     game_over
 };
 
+// "At the beginning of the next end step, sacrifice it": set up as an instruction resolves
+// (rule 603.7). It triggers once, at the beginning of the next end step after it was set up, and
+// its ability is the source's 'delayed' rows with `ability_index`, about `object_id`.
+struct delayed_trigger {
+    card_ref source;
+    int controller;
+    int ability_index;
+    int source_object_id;
+    int object_id;
+};
+
 namespace engine_detail {
 struct zone_move_followup {
     enum class kind { shuffle_library, complete_cleanup } what;
@@ -42,6 +53,7 @@ struct Battle {
     std::vector<temporary_cast_permission> cast_permissions;
     int next_cast_permission_id = 1;
     std::vector<continuous_effect> continuous_effects;
+    std::vector<delayed_trigger> delayed_triggers;
     std::optional<engine_detail::zone_move_batch> zone_moves;
     int next_zone_choice_id = 1;
     // Steps that wait for a paused zone move to finish, run in order (see continue_after_game_event).

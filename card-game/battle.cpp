@@ -247,6 +247,7 @@ static void raise_step_begins(Battle& b) {
     engine_detail::game_event event{trigger_event::step_begins, 0, b.active_player};
     event.step = step;
     engine_detail::raise_event(b, event);
+    if (b.step == turn_step::end) engine_detail::fire_delayed_triggers(b);
 }
 
 static void enter_step(Battle& b){

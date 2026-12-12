@@ -146,6 +146,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::put_from_hand:
         case effect_action::sacrifice:
         case effect_action::untap_chosen:
+        case effect_action::return_top_graveyard_creature:
+        case effect_action::sacrifice_it:
+        case effect_action::exile_it:
+        case effect_action::return_it:
             break;
         case effect_action::lose_life:
             for (const auto& each : targets)

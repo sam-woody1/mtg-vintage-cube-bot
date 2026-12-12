@@ -193,3 +193,6 @@ Orcish Lumberjack
 Show and Tell
 Frantic Search
 Reanimate
+Sneak Attack
+Shallow Grave
+Flickerwisp

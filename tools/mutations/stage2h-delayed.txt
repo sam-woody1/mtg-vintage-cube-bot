@@ -1,0 +1,16 @@
+# Stage 2 part 8: follow-ups and delayed triggers. "label | SQL" per line.
+sneak costs {1} | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1250
+sneak taps | UPDATE card_activated_abilities SET tap_source=1 WHERE card_id=1250
+sneak any card | UPDATE card_effects SET choice_filter=NULL WHERE card_id=1250 AND event='activated'
+sneak no haste | UPDATE card_effects SET then_gains=NULL WHERE card_id=1250 AND event='activated'
+sneak trample | UPDATE card_effects SET then_gains='trample' WHERE card_id=1250 AND event='activated'
+sneak exiles | UPDATE card_effects SET action='exile_it' WHERE card_id=1250 AND event='delayed'
+sneak no sacrifice | DELETE FROM card_effects WHERE card_id=1250 AND event='delayed'; UPDATE card_effects SET then_delayed=NULL WHERE card_id=1250
+grave no haste | UPDATE card_effects SET then_gains=NULL, then_until_end_of_turn=NULL WHERE card_id=1162 AND event='cast'
+grave sacrifices | UPDATE card_effects SET action='sacrifice_it' WHERE card_id=1162 AND event='delayed'
+grave stays | DELETE FROM card_effects WHERE card_id=1162 AND event='delayed'; UPDATE card_effects SET then_delayed=NULL WHERE card_id=1162
+wisp not another | UPDATE card_effects SET target_filter=NULL WHERE card_id=1025 AND event='enters'
+wisp creatures only | UPDATE card_effects SET target='creature' WHERE card_id=1025 AND event='enters'
+wisp destroys | UPDATE card_effects SET action='destroy', then_delayed=NULL WHERE card_id=1025 AND event='enters'; DELETE FROM card_effects WHERE card_id=1025 AND event='delayed'
+wisp never returns | DELETE FROM card_effects WHERE card_id=1025 AND event='delayed'; UPDATE card_effects SET then_delayed=NULL WHERE card_id=1025
+wisp no flying | DELETE FROM card_keywords WHERE card_id=1025

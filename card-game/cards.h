@@ -66,8 +66,11 @@ enum class effect_event {
     cast, enters, enters_tapped, dies, upkeep, attacks, activated,
     put_into_graveyard_from_battlefield,   // this permanent, of any type (dies covers creatures)
     other_creature_dies, other_creature_you_control_enters, land_you_control_enters,
-    triggered   // a triggered ability defined in card_triggers (matched by ability_index)
+    triggered,  // a triggered ability defined in card_triggers (matched by ability_index)
+    delayed     // "at the beginning of the next end step": set up by a then_delayed instruction
 };
+// How many effect events there are. `delayed` must stay the last one.
+constexpr std::size_t effect_event_count = static_cast<std::size_t>(effect_event::delayed) + 1;
 enum class effect_action {
     damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control, search_library,
     return_graveyard_to_battlefield, return_graveyard_to_owner_battlefield, return_graveyard_to_hand,
@@ -84,7 +87,12 @@ enum class effect_action {
     return_to_hand,          // a spell or permanent goes to its owner's hand
     put_from_hand,           // the player may put up to `amount` matching cards from hand onto the battlefield
     sacrifice,               // the player sacrifices `amount` matching permanents of their choice
-    untap_chosen             // the player untaps up to `amount` matching permanents they control
+    untap_chosen,            // the player untaps up to `amount` matching permanents they control
+    return_top_graveyard_creature,   // the top creature card of your graveyard onto the battlefield
+    // Delayed instructions, about the object the delayed trigger was set up for ("it"):
+    sacrifice_it,            // its controller sacrifices it, if the trigger's controller still controls it
+    exile_it,                // exile it, if it's still on the battlefield
+    return_it                // return it from exile to the battlefield under its owner's control
 };
 enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
@@ -140,7 +148,8 @@ struct target_alternative {
 
 struct target_filter {
     std::vector<target_alternative> alternatives{};   // empty: no further restriction
-    bool empty() const { return alternatives.empty(); }
+    bool another = false;   // "another target ...": not the ability's own source (term 'another')
+    bool empty() const { return alternatives.empty(); }   // 'another' always comes with an alternative
 };
 // library_top: "then shuffle and put that card on top".
 enum class search_destination { hand, battlefield, library_top, graveyard };
@@ -233,6 +242,10 @@ struct effect {
     // The amount is the mana value of the first target, as it last existed ("You lose life
     // equal to that card's mana value").
     bool amount_is_target_mana_value = false;
+    // What happens to each object this instruction puts onto the battlefield or exiles:
+    std::optional<keyword> then_gains{};        // "That creature gains haste"
+    bool then_gains_until_end_of_turn = false;  // ... "until end of turn"
+    bool then_delayed = false;   // this ability's 'delayed' rows trigger for it at the next end step
     effect_condition condition = effect_condition::none;
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
@@ -405,6 +418,7 @@ struct card{
 struct target_spec {
     target_kind kind = target_kind::none;
     target_filter filter{};
+    int excluded_id = 0;   // "another": the source permanent's object ID, which can't be chosen
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.

@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 178) | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 181) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -225,9 +225,22 @@ Part 7: choices while resolving (done, 3 cards)
   - Liliana of the Veil: planeswalkers. Sheoldred's Edict: modes and tokens.
   - Archon of Cruelty: "creature or planeswalker".
 
+Part 8: follow-ups and delayed triggers (done, 3 cards)
+- **Follow-ups on moved cards.** `then_gains` (a keyword, with `then_until_end_of_turn` for "until end of turn") applies to each card an instruction puts onto the battlefield. `then_delayed` sets up a delayed trigger for each card it puts onto the battlefield or exiles. Cards are followed by their physical identity once the move has finished, so a move that paused for a replacement choice still counts. A card a replacement sent somewhere else is not followed.
+- **Delayed triggers** (rule 603.7): `Battle::delayed_triggers`. Each fires once, at the beginning of the next end step after it was set up, so one set up during an end step waits for the next one. Its instructions are the card's `delayed` rows with the same ability index: `sacrifice_it` (only if the trigger's controller still controls it), `exile_it`, or `return_it` (from exile, under its owner's control). They act only on that exact object: one that left and came back is new.
+- **Top creature card.** `return_top_graveyard_creature` puts the top creature card of your graveyard onto the battlefield.
+- **"Another target".** The `another` term in `target_filter` excludes the ability's own source (`target_spec::excluded_id`). It is checked at targeting, when triggers are removed for lack of targets, and at resolution. Only target filters on a permanent's abilities may use it.
+- **Bug fixed:** the preset trigger table was sized from a fixed enum value, so the new `delayed` event read past its end. That was undefined behaviour, which crashed the suite now and then. The table is now sized from `effect_event_count`, with a bounds check. It was found by building with `_GLIBCXX_DEBUG`, after two mutation runs crashed instead of failing.
+- Engine tests are in `tests/delayed_trigger_tests.cpp` and use original fixture cards 98–101. They include 12 database rows the loader must reject.
+- Playable: Sneak Attack, Shallow Grave and Flickerwisp. Tests are in `tests/cube_stage2h_tests.cpp`.
+- A mutation run changed 15 rows (`tools/mutations/stage2h-delayed.txt`), and each one fails the suite. Engine mutations also fail it: firing at the wrong step, every gain lasting until end of turn, sacrificing what you don't control, returning under your control, the wrong graveyard card, the wrong exiled card, ignoring "another" when choosing or keeping triggers, following a move before it has finished, and delayed triggers that repeat. Two mutations can't change behaviour, because an object's ID changes when it changes zones: dropping the exile check on return_it (that check was removed) and ignoring "another" at resolution.
+- Deferred:
+  - Through the Breach and Goryo's Vengeance: splice onto Arcane.
+  - Flash: "sacrifice it unless you pay its mana cost reduced by {2}".
+  - Corpse Dance: buyback. Phelia: +1/+1 counters. Memory Jar and Teferi: other delayed effects.
+
 Remaining parts:
 - **Discard as a cost** (Mox Diamond's replacement, Psychic Frog), carried over from part 4.
-- **Delayed triggers and haste until end of turn** (Sneak Attack, Through the Breach, Flash).
 
 ## Engine refactor after Stage 2 part 4 (done)
 

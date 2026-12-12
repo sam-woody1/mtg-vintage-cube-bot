@@ -169,7 +169,8 @@ std::optional<game_action> play_demo_action(Battle& b) {
         }
         case decision_kind::trigger: {
             const auto& entry = b.priority.pending.front();
-            auto picks = choose_targets(b, player, targets_needed(entry.source, entry.event, entry.ability_index));
+            auto picks = choose_targets(b, player, targets_needed(entry.source, entry.event, entry.ability_index,
+                                                                  entry.source_object_id));
             if (!picks) return std::nullopt;
             action.payload = trigger_action{0, std::move(*picks)};
             break;

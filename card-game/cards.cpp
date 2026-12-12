@@ -171,6 +171,7 @@ static effect_event parse_event(std::string_view text) {
     if (text == "other_creature_you_control_enters") return effect_event::other_creature_you_control_enters;
     if (text == "land_you_control_enters") return effect_event::land_you_control_enters;
     if (text == "triggered") return effect_event::triggered;
+    if (text == "delayed") return effect_event::delayed;
 
     throw std::runtime_error("Unknown effect event: " + std::string(text));
 }
@@ -210,6 +211,10 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"put_from_hand", effect_action::put_from_hand},
     {"sacrifice", effect_action::sacrifice},
     {"untap_chosen", effect_action::untap_chosen},
+    {"return_top_graveyard_creature", effect_action::return_top_graveyard_creature},
+    {"sacrifice_it", effect_action::sacrifice_it},
+    {"exile_it", effect_action::exile_it},
+    {"return_it", effect_action::return_it},
     {"return_to_hand", effect_action::return_to_hand},
     {"look_hand", effect_action::look_hand},
     {"discard_hand", effect_action::discard_hand},
@@ -392,7 +397,7 @@ static int read_ability_index(sqlite3_stmt* statement, int column) {
     return static_cast<int>(index);
 }
 
-static target_filter parse_target_filter(const std::string& text);
+static target_filter parse_target_filter(const std::string& text, bool allow_another = false);
 static bool read_flag(sqlite3_stmt* statement, int column, const char* label);
 
 // Columns 6-10 and 21-22. Every search_library row gets a spec; with no type or filter it
@@ -553,7 +558,8 @@ static std::vector<mana_cost> parse_produced_options(const std::string& text) {
 
 // Parses a target_filter such as "nonbasic land" or "artifact|enchantment|creature power>=4".
 // Alternatives are separated by '|'; the terms of one alternative by single spaces.
-static target_filter parse_target_filter(const std::string& text) {
+// 'another' is only a target term: other filters (searches, choices, costs) never see the source.
+static target_filter parse_target_filter(const std::string& text, bool allow_another) {
     static const std::pair<const char*, card_type> types[] = {
         {"creature", card_type::creature}, {"instant", card_type::instant}, {"sorcery", card_type::sorcery},
         {"land", card_type::land}, {"artifact", card_type::artifact}, {"enchantment", card_type::enchantment}};
@@ -602,6 +608,12 @@ static target_filter parse_target_filter(const std::string& text) {
                     known = true;
                 }
             if (known) continue;
+            if (term == "another") {
+                if (!allow_another) throw std::runtime_error("'another' is only valid in target_filter");
+                if (filter.another) throw std::runtime_error("target_filter repeats another");
+                filter.another = true;
+                continue;
+            }
             if (term == "you_control" || term == "opponent_controls") {
                 if (alternative.controller != filter_controller::any)
                     throw std::runtime_error("target_filter names a controller twice");
@@ -731,6 +743,12 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                 throw std::runtime_error("unknown amount_from: " + row.text("amount_from"));
             e.amount_is_target_mana_value = true;
         }
+        if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
+        if (row.supplied("then_until_end_of_turn")) {
+            if (!e.then_gains) throw std::runtime_error("then_until_end_of_turn needs then_gains");
+            e.then_gains_until_end_of_turn = row.flag("then_until_end_of_turn");
+        }
+        if (row.supplied("then_delayed")) e.then_delayed = row.flag("then_delayed");
         if (row.supplied("amount_x")) e.amount_is_x = row.flag("amount_x");
         if (e.amount_is_x && e.amount != 0) throw std::runtime_error("amount_x needs amount 0");
         if (e.amount_is_target_mana_value && (e.amount != 0 || e.amount_is_x))
@@ -764,7 +782,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             set_details(std::move(spec));
         }
         if (row.supplied("target_filter"))
-            e.filter = parse_target_filter(row.text("target_filter"));
+            e.filter = parse_target_filter(row.text("target_filter"), true);
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
     }
@@ -1034,6 +1052,8 @@ static void validate_target_filter(const card& c, const effect& e) {
     if (!on_battlefield && e.target != target_kind::spell && e.target != target_kind::exile_card &&
         !is_graveyard_card_target(e.target))
         throw std::runtime_error(c.card_name + ": target_filter needs a chosen card, spell or permanent target");
+    if (e.filter.another && (!on_battlefield || !c.is_permanent() || e.event == effect_event::cast))
+        throw std::runtime_error(c.card_name + ": 'another' needs a permanent's ability with a creature or permanent target");
     for (const auto& alternative : e.filter.alternatives) {
         if (alternative.tapped && !on_battlefield)
             throw std::runtime_error(c.card_name + ": tapped and untapped filter only permanents");
@@ -1046,9 +1066,13 @@ static void validate_target_filter(const card& c, const effect& e) {
 static void validate_effect_action(const card& c, const effect& e) {
     const auto fail = [&c](const char* why) { throw std::runtime_error(c.card_name + ": " + why); };
     const target_kind t = e.target;
+    const bool delayed_action = e.action == effect_action::sacrifice_it || e.action == effect_action::exile_it ||
+                                e.action == effect_action::return_it;
+    if (delayed_action != (e.event == effect_event::delayed))
+        fail("sacrifice_it, exile_it and return_it are the only 'delayed' actions, and only valid there");
     const bool no_target = e.action == effect_action::prevent_combat_damage ||
                            e.action == effect_action::untap_source ||
-                           e.action == effect_action::source_to_library_top;
+                           e.action == effect_action::source_to_library_top || delayed_action;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     if (!no_target && t == target_kind::none) fail("effect has no target (use 'you', 'any', ...)");
     // "Each player" instructions the engine carries out for both players: draws and discards
@@ -1160,6 +1184,14 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount <= 0 || e.amount_is_x)
                 fail("untap_chosen needs target 'you' and a positive amount");
             break;
+        case effect_action::return_top_graveyard_creature:
+            if (t != target_kind::you || e.amount != 0)
+                fail("return_top_graveyard_creature needs target 'you' and amount 0");
+            break;
+        case effect_action::sacrifice_it:
+        case effect_action::exile_it:
+        case effect_action::return_it:
+            break;   // checked above
         case effect_action::source_to_library_top:
             if (e.event != effect_event::activated) fail("source_to_library_top belongs to an activated ability");
             break;
@@ -1227,6 +1259,7 @@ static std::optional<triggered_ability> make_preset(effect_event event) {
         case effect_event::cast:
         case effect_event::activated:
         case effect_event::triggered:
+        case effect_event::delayed:
             return std::nullopt;
     }
     return ability;
@@ -1235,11 +1268,13 @@ static std::optional<triggered_ability> make_preset(effect_event event) {
 const triggered_ability* preset_trigger(effect_event event) {
     static const auto presets = [] {
         std::vector<std::optional<triggered_ability>> all;
-        for (int i = 0; i <= static_cast<int>(effect_event::triggered); ++i)
+        for (std::size_t i = 0; i < effect_event_count; ++i)
             all.push_back(make_preset(static_cast<effect_event>(i)));
         return all;
     }();
-    const auto& preset = presets[static_cast<std::size_t>(event)];
+    const auto index = static_cast<std::size_t>(event);
+    if (index >= presets.size()) return nullptr;
+    const auto& preset = presets[index];
     return preset ? &*preset : nullptr;
 }
 
@@ -1352,6 +1387,39 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
     }
 }
 
+// then_gains and then_delayed follow the objects an instruction puts onto the battlefield (or,
+// for then_delayed, exiles). Each then_delayed instruction has 'delayed' rows with its ability
+// index, and those rows fit where it put the object: sacrifice_it and exile_it for the
+// battlefield, return_it for exile.
+static void validate_follow_ups(const card& c) {
+    const auto fail = [&c](const char* why) { throw std::runtime_error(c.card_name + ": " + why); };
+    for (const effect& e : c.effects) {
+        const bool to_battlefield = e.action == effect_action::put_from_hand ||
+                                    e.action == effect_action::return_graveyard_to_battlefield ||
+                                    e.action == effect_action::return_graveyard_to_owner_battlefield ||
+                                    e.action == effect_action::return_top_graveyard_creature;
+        const bool to_exile = e.action == effect_action::exile && e.target == target_kind::permanent;
+        if (e.then_gains && !to_battlefield) fail("then_gains needs an instruction that puts a card onto the battlefield");
+        if (e.then_delayed && !to_battlefield && !to_exile)
+            fail("then_delayed needs an instruction that puts a card onto the battlefield or exiles a permanent");
+        if (e.event == effect_event::delayed) {
+            const auto setup = std::find_if(c.effects.begin(), c.effects.end(), [&e](const effect& other) {
+                return other.then_delayed && other.ability_index == e.ability_index;
+            });
+            if (setup == c.effects.end()) fail("'delayed' rows need a then_delayed instruction with their ability index");
+            const bool exiled = setup->action == effect_action::exile;
+            if (exiled != (e.action == effect_action::return_it))
+                fail("return_it follows an exile; sacrifice_it and exile_it follow a move onto the battlefield");
+        }
+        if (e.then_delayed && std::none_of(c.effects.begin(), c.effects.end(), [&e](const effect& other) {
+                return other.event == effect_event::delayed && other.ability_index == e.ability_index;
+            }))
+            fail("then_delayed needs 'delayed' rows with the same ability index");
+    }
+    if (std::count_if(c.effects.begin(), c.effects.end(), [](const effect& e) { return e.then_delayed; }) > 1)
+        fail("only one instruction may set up delayed triggers");
+}
+
 // amount_from 'target_mana_value' reads the first target of the same spell or ability, which has
 // to be a card or permanent.
 static void validate_target_mana_value(const card& c, const effect& e) {
@@ -1382,6 +1450,7 @@ static void validate_card(const card& c) {
     }
     if (is_spell && !has_cast_effect)
         throw std::runtime_error(c.card_name + ": instant/sorcery has no 'cast' effect in card_effects");
+    validate_follow_ups(c);
     validate_triggers(c, is_spell, is_land);
 }
 

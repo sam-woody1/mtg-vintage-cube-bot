@@ -4,6 +4,14 @@
 -- Snapshot: https://api.scryfall.com/cards/collection (2026-12-11T16:21:35.459Z)
 BEGIN TRANSACTION;
 
+-- Flickerwisp (CubeList.txt line 25) https://scryfall.com/card/2x2/11/flickerwisp
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1025, 'Flickerwisp', '{1}{W}{W}', 'Flying
+When this creature enters, exile another target permanent. Return that card to the battlefield under its owner''s control at the beginning of the next end step.', 3, 1, NULL);
+INSERT INTO card_types VALUES (1025, 'Creature');
+INSERT INTO card_subtypes VALUES (1025, 'Elemental');
+INSERT INTO card_keywords VALUES (1025, 'flying');
+
 -- Auriok Salvagers (CubeList.txt line 31) https://scryfall.com/card/2xm/6/auriok-salvagers
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1031, 'Auriok Salvagers', '{3}{W}', '{1}{W}: Return target artifact card with mana value 1 or less from your graveyard to your hand.', 2, 4, NULL);
@@ -162,6 +170,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Threshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1160, 'Instant');
 
+-- Shallow Grave (CubeList.txt line 162) https://scryfall.com/card/mir/141/shallow-grave
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1162, 'Shallow Grave', '{1}{B}', 'Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1162, 'Instant');
+
 -- Dismember (CubeList.txt line 165) https://scryfall.com/card/mm2/79/dismember
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1165, 'Dismember', '{1}{B/P}{B/P}', '({B/P} can be paid with either {B} or 2 life.)
@@ -279,6 +292,11 @@ INSERT INTO card_types VALUES (1244, 'Artifact');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1247, 'Goblin Bombardment', '{1}{R}', 'Sacrifice a creature: This enchantment deals 1 damage to any target.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1247, 'Enchantment');
+
+-- Sneak Attack (CubeList.txt line 250) https://scryfall.com/card/dmr/139/sneak-attack
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1250, 'Sneak Attack', '{3}{R}', '{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1250, 'Enchantment');
 
 -- Avacyn's Pilgrim (CubeList.txt line 252) https://scryfall.com/card/mic/132/avacyns-pilgrim
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

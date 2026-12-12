@@ -690,4 +690,29 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, amou
     (1173, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'graveyard_creature', NULL),
     (1173, 2, 'cast', 'lose_life', 0, 'you', 'target_mana_value');
 
+-- ---------------------------------------------------------------------------
+-- Stage 2: follow-ups and delayed triggers
+-- ---------------------------------------------------------------------------
+
+-- Sneak Attack: {R}: You may put a creature card from your hand onto the battlefield. That
+-- creature gains haste. Sacrifice the creature at the beginning of the next end step.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1250, 1, '{R}', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter,
+                          then_gains, then_delayed) VALUES
+    (1250, 1, 'activated', 'put_from_hand', 1, 'you', 1, 'creature', 'haste', 1),
+    (1250, 1, 'delayed', 'sacrifice_it', 0, 'none', 1, NULL, NULL, NULL);
+
+-- Shallow Grave: Return the top creature card of your graveyard to the battlefield. That
+-- creature gains haste until end of turn. Exile it at the beginning of the next end step.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, then_gains, then_until_end_of_turn,
+                          then_delayed) VALUES
+    (1162, 1, 'cast', 'return_top_graveyard_creature', 0, 'you', 'haste', 1, 1),
+    (1162, 1, 'delayed', 'exile_it', 0, 'none', NULL, NULL, NULL);
+
+-- Flickerwisp: When this creature enters, exile another target permanent. Return that card to
+-- the battlefield under its owner's control at the beginning of the next end step.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, then_delayed) VALUES
+    (1025, 1, 'enters', 'exile', 0, 'permanent', 'another', 1),
+    (1025, 1, 'delayed', 'return_it', 0, 'none', NULL, NULL);
+
 COMMIT;

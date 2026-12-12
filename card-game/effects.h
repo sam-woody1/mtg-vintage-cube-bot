@@ -2,8 +2,10 @@
 #include "battle.h"
 
 
+// `source_object_id` is the ability's source on the battlefield, which an "another" target
+// can't be.
 std::vector<target_spec> targets_needed(const card& c, effect_event event = effect_event::cast,
-                                        int ability_index = 1);
+                                        int ability_index = 1, int source_object_id = 0);
 bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, int controller = -1);
 inline bool is_valid_target(const Battle& b, target_kind kind, const target& t, int controller = -1) {
     return is_valid_target(b, target_spec{kind}, t, controller);

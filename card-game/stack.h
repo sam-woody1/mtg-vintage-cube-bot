@@ -69,6 +69,10 @@ struct resolution_progress {
     // Each target's mana value as resolution began, for amounts that read it after the target
     // has moved (last known information, rule 608.2h). -1 for a player.
     std::vector<int> target_mana_values;
+    // Physical cards (card_identity::id) the current instruction moved, whose then_gains and
+    // then_delayed are still to be applied once the move has finished, and that instruction.
+    std::vector<int> follow_up_cards;
+    std::size_t follow_up_effect = 0;
 };
 
 struct priority_state {

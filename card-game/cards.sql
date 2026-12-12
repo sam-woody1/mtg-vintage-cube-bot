@@ -242,6 +242,15 @@ CREATE TABLE card_triggers (
 --   ("each opponent sacrifices a creature"); all of them if fewer.
 --   untap_chosen: target 'you'; you untap up to `amount` permanents you control matching
 --   choice_filter ("untap up to three lands").
+--   return_top_graveyard_creature: target 'you', amount 0. The top creature card of your
+--   graveyard goes onto the battlefield.
+--   then_gains (a keyword) and then_until_end_of_turn: each card put onto the battlefield by
+--   this instruction gains it ("That creature gains haste [until end of turn]").
+--   then_delayed = 1: for each card this instruction puts onto the battlefield or exiles, the
+--   rows with event 'delayed' and the same ability_index trigger at the beginning of the next
+--   end step. Their actions (target 'none', amount 0) are about that object: sacrifice_it and
+--   exile_it after a move onto the battlefield, return_it (to the battlefield under its
+--   owner's control) after an exile.
 --   amount_from 'target_mana_value' (lose_life, amount 0): the amount is the mana value of the
 --   first target ("You lose life equal to that card's mana value").
 --   discard_hand: the player discards their hand (amount 0). Target 'each_player' (only allowed
@@ -308,6 +317,9 @@ CREATE TABLE card_effects (
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value')),
+    then_gains TEXT,
+    then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
+    then_delayed INTEGER CHECK (then_delayed IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -818,5 +830,32 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, choi
     (96, 1, 'cast', 'untap_chosen', 2, 'you', 'land', NULL),
     (97, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'graveyard_creature', NULL, NULL),
     (97, 2, 'cast', 'lose_life', 0, 'you', NULL, 'target_mana_value');
+
+-- Follow-ups and delayed triggers: haste, "at the beginning of the next end step", and
+-- "another target" (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (98, 'Ambush Gate', '{2}{R}',
+         '{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.',
+         NULL, NULL),
+    (99, 'Fleeting Rise', '{1}{B}',
+         'Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.',
+         NULL, NULL),
+    (100, 'Blink Warden', '{1}{W}{W}',
+         'When this creature enters, exile another target permanent. Return that card to the battlefield under its owner''s control at the beginning of the next end step.',
+         1, 1),
+    (101, 'Swift Recall', '{B}',
+         'Return target creature card from your graveyard to the battlefield. It gains trample until end of turn.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (98, 'Enchantment'), (99, 'Instant'), (100, 'Creature'), (101, 'Sorcery');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (98, 1, '{R}', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter,
+                          target_filter, then_gains, then_until_end_of_turn, then_delayed) VALUES
+    (98, 1, 'activated', 'put_from_hand', 1, 'you', 1, 'creature', NULL, 'haste', NULL, 1),
+    (98, 1, 'delayed', 'sacrifice_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL),
+    (99, 1, 'cast', 'return_top_graveyard_creature', 0, 'you', 1, NULL, NULL, 'haste', 1, 1),
+    (99, 1, 'delayed', 'exile_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL),
+    (100, 1, 'enters', 'exile', 0, 'permanent', 1, NULL, 'another', NULL, NULL, 1),
+    (100, 1, 'delayed', 'return_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL),
+    (101, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 1, NULL, NULL, 'trample', 1, NULL);
 
 COMMIT;

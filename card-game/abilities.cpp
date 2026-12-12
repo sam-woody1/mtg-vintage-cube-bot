@@ -37,7 +37,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (std::none_of(instructions.begin(), instructions.end(), [ability_index](const effect& item) {
         return item.event == effect_event::activated && item.ability_index == ability_index;
     })) return false;
-    auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index),
+    auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index, source_id),
                                     targets, player);
     if (!captured) return false;
     const auto sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices,

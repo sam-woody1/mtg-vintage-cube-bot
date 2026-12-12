@@ -9,11 +9,11 @@ bool engine_detail::is_chosen_target(target_kind kind) {
            kind == target_kind::exile_card || is_graveyard_card_target(kind);
 }
 
-std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index) {
+std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index, int source_object_id) {
     std::vector<target_spec> specs;
     for (const effect& e : c.effects)
         if (e.event == when && e.ability_index == ability_index && engine_detail::is_chosen_target(e.target))
-            specs.push_back({e.target, e.filter});
+            specs.push_back({e.target, e.filter, e.filter.another ? source_object_id : 0});
     return specs;
 }
 
@@ -154,6 +154,7 @@ bool permanent_qualifies(const Battle& b, const target_spec& spec, const permane
     const bool kind_allows = (spec.kind == target_kind::permanent && object.id > 0) ||
                              ((spec.kind == target_kind::any || spec.kind == target_kind::creature) &&
                               is_creature(b, object));
+    if (spec.excluded_id != 0 && object.id == spec.excluded_id) return false;
     return kind_allows && passes(spec.filter, permanent_subject(b, object), controller);
 }
 }

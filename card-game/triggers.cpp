@@ -4,6 +4,7 @@
 #include "zones.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 using engine_detail::game_event;
@@ -64,6 +65,16 @@ void trigger_from(Battle& b, const card_ref& source, int controller, int source_
         if (!repeat) trigger_one(b, source, controller, source_id, event, *preset, effects[i].ability_index, self_only);
     }
 }
+}
+
+void engine_detail::fire_delayed_triggers(Battle& b) {
+    for (auto& delayed : std::exchange(b.delayed_triggers, {})) {
+        stack_entry entry{stack_entry_kind::trigger, delayed.controller, delayed.source, effect_event::delayed, {},
+                          delayed.ability_index};
+        entry.source_object_id = delayed.source_object_id;
+        entry.event_object_id = delayed.object_id;
+        b.priority.pending.push_back(std::move(entry));
+    }
 }
 
 trigger_zone engine_detail::trigger_zone_of(zone area) {

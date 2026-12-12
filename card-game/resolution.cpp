@@ -3,6 +3,7 @@
 #include "zones.h"
 #include "hand_choice.h"
 #include "permanent_choice.h"
+#include "continuous_effects.h"
 
 #include <algorithm>
 #include <utility>
@@ -30,6 +31,55 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
         case target_kind::each_opponent: return {1 - entry.controller};
         case target_kind::each_player: return {b.active_player, 1 - b.active_player};
         default: return {};
+    }
+}
+
+bool has_follow_ups(const effect& instruction) {
+    return instruction.then_gains || instruction.then_delayed;
+}
+
+// The physical card of an object, or 0 if it can't be found.
+int identity_of(const Battle& b, int object_id) {
+    const auto location = engine_detail::locate_card(b, object_id);
+    return location ? engine_detail::identity_at(b, *location).id : 0;
+}
+
+// Remembers which cards the instruction at `index` is about to move.
+void track(resolution_progress& progress, std::size_t index, const std::vector<int>& cards) {
+    progress.follow_up_effect = index;
+    for (int card : cards)
+        if (card > 0) progress.follow_up_cards.push_back(card);
+}
+
+// Once the move has finished: "That creature gains haste" and "At the beginning of the next end
+// step, sacrifice it" for each tracked card where the instruction put it. A card that went
+// somewhere else (a replacement effect moved it) is a new object the instruction doesn't follow.
+void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    if (progress.follow_up_cards.empty() || b.zone_moves) return;
+    const effect& instruction = entry.source->effects[progress.follow_up_effect];
+    const bool exiled = instruction.action == effect_action::exile;
+    for (int card : std::exchange(progress.follow_up_cards, {})) {
+        int object_id = 0;
+        if (exiled) {
+            for (const auto& each : b.exile)
+                if (each.identity.id == card) object_id = each.id;
+        } else {
+            for (const auto& player : b.players)
+                for (const auto& each : player.battlefield)
+                    if (each.identity.id == card) object_id = each.id;
+        }
+        if (object_id == 0) continue;
+        if (instruction.then_gains) {
+            continuous_effect gains;
+            gains.target_id = object_id;
+            gains.change.operation = continuous_operation::grant_keyword;
+            gains.change.ability = *instruction.then_gains;
+            gains.expires_at_cleanup = instruction.then_gains_until_end_of_turn;
+            add_continuous_effect(b, gains);
+        }
+        if (instruction.then_delayed)
+            b.delayed_triggers.push_back({entry.source, entry.controller, entry.ability_index, entry.source_object_id,
+                                          object_id});
     }
 }
 
@@ -73,6 +123,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
     if (!progress.held_objects.empty()) {
         // Every player's picks happen at the same time.
         const auto held = std::exchange(progress.held_objects, {});
+        if (has_follow_ups(instruction)) {
+            std::vector<int> cards;
+            for (int id : held) cards.push_back(identity_of(b, id));
+            track(progress, progress.next_effect - 1, cards);
+        }
         std::vector<zone_move> moves;
         switch (instruction.action) {
             case effect_action::put_from_hand:
@@ -88,6 +143,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             default: engine_detail::discard_cards(b, held); break;
         }
         if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+        apply_follow_ups(b, entry, progress);
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
     }
     return false;
@@ -103,6 +159,31 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::untap_source:
             if (auto* source = find_permanent(b, entry.source_object_id)) source->tapped = false;
             return false;
+        case effect_action::sacrifice_it:
+            // Only what you control can be sacrificed (rule 701.21a).
+            if (const auto* object = find_permanent(b, entry.event_object_id);
+                object && object->controller == entry.controller)
+                move_card(b, entry.event_object_id, {zone::graveyard});
+            return must_wait();
+        case effect_action::exile_it:
+            if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::exile});
+            return must_wait();
+        case effect_action::return_it:
+            // The ID is the exiled card's: one that has left exile since is a new object.
+            if (locate_card(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::battlefield});
+            return must_wait();
+        case effect_action::return_top_graveyard_creature: {
+            const auto& graveyard = b.players[entry.controller].graveyard;
+            const auto top = std::find_if(graveyard.rbegin(), graveyard.rend(), [](const card_instance& each) {
+                return each.source->has_type(card_type::creature);
+            });
+            if (top == graveyard.rend()) return false;
+            const int id = top->id;
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, {top->identity.id});
+            move_card(b, id, {zone::battlefield, entry.controller});
+            apply_follow_ups(b, entry, progress);
+            return must_wait();
+        }
         case effect_action::source_to_library_top:
             if (find_permanent(b, entry.source_object_id)) move_card(b, entry.source_object_id, {zone::library});
             return must_wait();
@@ -134,6 +215,14 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         default:
             break;
     }
+    if (has_follow_ups(instruction)) {
+        const int moved = chosen.graveyard_id > 0 ? chosen.graveyard_id
+            : chosen.player_index >= 0 && chosen.permanent_index >= 0 &&
+                    static_cast<std::size_t>(chosen.permanent_index) < b.players[chosen.player_index].battlefield.size()
+                ? b.players[chosen.player_index].battlefield[chosen.permanent_index].id
+                : 0;
+        track(progress, progress.next_effect - 1, {identity_of(b, moved)});
+    }
     if (instruction.amount_is_x || instruction.amount_is_target_mana_value) {
         effect with_amount = instruction;
         with_amount.amount = instruction.amount_is_x ? entry.x
@@ -143,6 +232,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     } else {
         apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source->card_name);
     }
+    apply_follow_ups(b, entry, progress);
     return must_wait();
 }
 
@@ -167,7 +257,7 @@ void engine_detail::resolve_top(Battle& b) {
         return;
     }
 
-    const auto specs = targets_needed(entry.source, entry.event, entry.ability_index);
+    const auto specs = targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id);
     if (specs.size() != entry.targets.size()) {
         finish_resolution(b, entry);
         return;
@@ -193,6 +283,8 @@ void engine_detail::resume_resolution(Battle& b) {
     auto& progress = *b.priority.resolving;
     // An instruction can remove a lower spell and invalidate vector references.
     const stack_entry entry = b.priority.stack.back();
+    // A move that paused for a replacement choice has finished: follow the cards it moved.
+    apply_follow_ups(b, entry, progress);
     // An instruction paused partway through its players carries on first.
     if ((!progress.players_left.empty() || !progress.held_objects.empty()) &&
         continue_per_player(b, entry, progress))
