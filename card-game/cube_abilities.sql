@@ -669,4 +669,25 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_filter, produces)
     VALUES (1193, 1, 'Forest', '{R}{R}{R}|{R}{R}{G}|{R}{G}{G}|{G}{G}{G}');
 
+-- ---------------------------------------------------------------------------
+-- Stage 2: choices while resolving (put from hand, untap, life by mana value)
+-- ---------------------------------------------------------------------------
+
+-- Show and Tell: Each player may put an artifact, creature, enchantment, or land card from
+-- their hand onto the battlefield.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter)
+    VALUES (1119, 1, 'cast', 'put_from_hand', 1, 'each_player', 'artifact|creature|enchantment|land');
+
+-- Frantic Search: Draw two cards, then discard two cards. Untap up to three lands.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter) VALUES
+    (1111, 1, 'cast', 'draw', 2, 'you', NULL),
+    (1111, 2, 'cast', 'discard', 2, 'you', NULL),
+    (1111, 3, 'cast', 'untap_chosen', 3, 'you', 'land');
+
+-- Reanimate: Put target creature card from a graveyard onto the battlefield under your
+-- control. You lose life equal to that card's mana value.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_from) VALUES
+    (1173, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'graveyard_creature', NULL),
+    (1173, 2, 'cast', 'lose_life', 0, 'you', 'target_mana_value');
+
 COMMIT;

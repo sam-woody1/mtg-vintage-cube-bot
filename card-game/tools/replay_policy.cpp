@@ -162,6 +162,11 @@ std::optional<game_action> play_demo_action(Battle& b) {
             action.payload = hand_choice_action{choice->request_id, default_hand_choice(*choice)};
             break;
         }
+        case decision_kind::permanent_choice: {
+            const auto choice = permanent_choice_for(b, player);
+            action.payload = permanent_choice_action{choice->request_id, default_permanent_choice(*choice)};
+            break;
+        }
         case decision_kind::trigger: {
             const auto& entry = b.priority.pending.front();
             auto picks = choose_targets(b, player, targets_needed(entry.source, entry.event, entry.ability_index));

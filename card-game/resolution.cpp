@@ -1,6 +1,8 @@
 #include "battle.h"
 #include "effects.h"
 #include "zones.h"
+#include "hand_choice.h"
+#include "permanent_choice.h"
 
 #include <algorithm>
 #include <utility>
@@ -31,6 +33,14 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
     }
 }
 
+// The mana value of a targeted card or permanent, or -1 for a player or a target that is gone.
+int target_mana_value(const Battle& b, const stack_target& stored) {
+    for (int id : {stored.permanent_id, stored.stack_id, stored.graveyard_id, stored.exile_id})
+        if (const auto location = engine_detail::locate_card(b, id))
+            return engine_detail::definition_at(b, *location).cost.mana_value();
+    return -1;
+}
+
 // Carries on with the current per-player instruction. True if resolution has to wait.
 bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     const effect& instruction = entry.source->effects[progress.next_effect - 1];
@@ -38,16 +48,46 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
     while (!progress.players_left.empty()) {
         const int player = progress.players_left.front();
         progress.players_left.erase(progress.players_left.begin());
-        if (instruction.action == effect_action::draw) {
-            engine_detail::draw_cards(b, player, count);
-        } else {
-            const int chooser = instruction.action == effect_action::discard ? player : entry.controller;
-            if (engine_detail::start_hand_discard(b, chooser, player, count, instruction.card_choice())) return true;
+        const auto& filter = instruction.card_choice();
+        switch (instruction.action) {
+            case effect_action::draw: engine_detail::draw_cards(b, player, count); break;
+            case effect_action::put_from_hand:
+                if (engine_detail::start_hand_put(b, player, count, filter)) return true;
+                break;
+            case effect_action::sacrifice:
+                if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::sacrifice, count,
+                                                          filter))
+                    return true;
+                break;
+            case effect_action::untap_chosen:
+                if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::untap, count, filter))
+                    return true;
+                break;
+            default: {
+                const int chooser = instruction.action == effect_action::discard ? player : entry.controller;
+                if (engine_detail::start_hand_discard(b, chooser, player, count, filter)) return true;
+            }
         }
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
     }
-    if (!progress.held_discards.empty()) {
-        engine_detail::discard_cards(b, std::exchange(progress.held_discards, {}));
+    if (!progress.held_objects.empty()) {
+        // Every player's picks happen at the same time.
+        const auto held = std::exchange(progress.held_objects, {});
+        std::vector<zone_move> moves;
+        switch (instruction.action) {
+            case effect_action::put_from_hand:
+                for (int id : held) moves.push_back({id, {zone::battlefield}});
+                break;
+            case effect_action::sacrifice:
+                for (int id : held) moves.push_back({id, {zone::graveyard}});
+                break;
+            case effect_action::untap_chosen:
+                for (int id : held)
+                    if (auto* object = find_permanent(b, id)) object->tapped = false;
+                break;
+            default: engine_detail::discard_cards(b, held); break;
+        }
+        if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
     }
     return false;
@@ -73,6 +113,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::draw:
         case effect_action::discard:
         case effect_action::discard_chosen:
+        case effect_action::put_from_hand:
+        case effect_action::sacrifice:
+        case effect_action::untap_chosen:
             progress.players_left = recipients(b, entry, instruction, chosen);
             return continue_per_player(b, entry, progress);
         case effect_action::search_library:
@@ -91,10 +134,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         default:
             break;
     }
-    if (instruction.amount_is_x) {
-        effect with_x = instruction;
-        with_x.amount = entry.x;
-        apply_effect(b, entry.controller, with_x, chosen, entry.id, entry.source->card_name);
+    if (instruction.amount_is_x || instruction.amount_is_target_mana_value) {
+        effect with_amount = instruction;
+        with_amount.amount = instruction.amount_is_x ? entry.x
+            : progress.target_mana_values.empty()    ? 0
+                                                     : std::max(progress.target_mana_values.front(), 0);
+        apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else {
         apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source->card_name);
     }
@@ -129,9 +174,11 @@ void engine_detail::resolve_top(Battle& b) {
     }
     resolution_progress progress;
     progress.legal_targets.reserve(specs.size());
-    for (std::size_t i = 0; i < specs.size(); ++i)
-        progress.legal_targets.push_back(is_valid_target(b, specs[i], locate_target(b, entry.targets[i]),
-                                                        entry.controller));
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+        const auto located = locate_target(b, entry.targets[i]);
+        progress.legal_targets.push_back(is_valid_target(b, specs[i], located, entry.controller));
+        progress.target_mana_values.push_back(target_mana_value(b, entry.targets[i]));
+    }
     if (!specs.empty() && std::none_of(progress.legal_targets.begin(), progress.legal_targets.end(),
                                       [](bool legal) { return legal; })) {
         finish_resolution(b, entry);
@@ -147,7 +194,7 @@ void engine_detail::resume_resolution(Battle& b) {
     // An instruction can remove a lower spell and invalidate vector references.
     const stack_entry entry = b.priority.stack.back();
     // An instruction paused partway through its players carries on first.
-    if ((!progress.players_left.empty() || !progress.held_discards.empty()) &&
+    if ((!progress.players_left.empty() || !progress.held_objects.empty()) &&
         continue_per_player(b, entry, progress))
         return;
     while (progress.next_effect < entry.source->effects.size()) {

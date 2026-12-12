@@ -4,6 +4,7 @@
 #include "library_search.h"
 #include "library_look.h"
 #include "hand_choice.h"
+#include "permanent_choice.h"
 #include "mana_payment.h"
 #include "optional_choice.h"
 
@@ -55,15 +56,19 @@ struct resolution_progress {
     std::vector<bool> legal_targets;
     // The choice resolution is waiting for, if any. Exactly one can be pending at a time.
     std::optional<std::variant<library_search_request, library_look_request, hand_choice_request,
-                               optional_choice_request, mana_payment_request>> choice;
+                               optional_choice_request, mana_payment_request, permanent_choice_request>> choice;
     std::optional<bool> optional_answer;   // the reply to the "you may" for the next instruction
     std::optional<bool> payment_answer;    // whether "unless its controller pays" was paid
     // A draw or discard instruction is carried out one player at a time in APNAP order (rule
     // 101.4): the players still to go, kept across pauses.
     std::vector<int> players_left;
-    // The cards chosen so far for the current discard. They are discarded together once every
-    // player has chosen.
-    std::vector<int> held_discards;
+    // The objects chosen so far for the current per-player instruction (discards, cards put onto
+    // the battlefield, sacrifices, untaps). They are acted on together once every player has
+    // chosen (rule 101.4).
+    std::vector<int> held_objects;
+    // Each target's mana value as resolution began, for amounts that read it after the target
+    // has moved (last known information, rule 608.2h). -1 for a player.
+    std::vector<int> target_mana_values;
 };
 
 struct priority_state {

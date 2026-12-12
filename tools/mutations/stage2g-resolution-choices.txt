@@ -1,0 +1,19 @@
+# Stage 2 part 7: choices while resolving. "label | SQL" per line.
+show and tell only you | UPDATE card_effects SET target='you' WHERE card_id=1119
+show and tell any card | UPDATE card_effects SET choice_filter=NULL WHERE card_id=1119
+show and tell creatures only | UPDATE card_effects SET choice_filter='creature' WHERE card_id=1119
+show and tell two cards | UPDATE card_effects SET amount=2 WHERE card_id=1119
+frantic draws one | UPDATE card_effects SET amount=1 WHERE card_id=1111 AND position=1
+frantic discards one | UPDATE card_effects SET amount=1 WHERE card_id=1111 AND position=2
+frantic no discard | DELETE FROM card_effects WHERE card_id=1111 AND position=2
+frantic untaps two | UPDATE card_effects SET amount=2 WHERE card_id=1111 AND position=3
+frantic untaps four | UPDATE card_effects SET amount=4 WHERE card_id=1111 AND position=3
+frantic untaps anything | UPDATE card_effects SET choice_filter=NULL WHERE card_id=1111 AND position=3
+frantic no untap | DELETE FROM card_effects WHERE card_id=1111 AND position=3
+reanimate own graveyard | UPDATE card_effects SET target='own_graveyard_creature' WHERE card_id=1173 AND position=1
+reanimate any card | UPDATE card_effects SET target='graveyard_card' WHERE card_id=1173 AND position=1
+reanimate to owner | UPDATE card_effects SET action='return_graveyard_to_owner_battlefield' WHERE card_id=1173 AND position=1
+reanimate to hand | UPDATE card_effects SET action='return_graveyard_to_hand' WHERE card_id=1173 AND position=1
+reanimate no life | DELETE FROM card_effects WHERE card_id=1173 AND position=2
+reanimate fixed life | UPDATE card_effects SET amount_from=NULL, amount=3 WHERE card_id=1173 AND position=2
+reanimate opponent loses | UPDATE card_effects SET target='opponent' WHERE card_id=1173 AND position=2

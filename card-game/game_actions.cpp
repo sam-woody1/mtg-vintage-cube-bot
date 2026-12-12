@@ -16,6 +16,8 @@ game_decision current_decision(const Battle& b) {
         return {decision_kind::library_look, chooser};
     if (const int chooser = hand_choice_player(b); chooser >= 0)
         return {decision_kind::hand_choice, chooser};
+    if (const int chooser = permanent_choice_player(b); chooser >= 0)
+        return {decision_kind::permanent_choice, chooser};
     if (const int chooser = optional_choice_player(b); chooser >= 0)
         return {decision_kind::optional_choice, chooser};
     if (const int chooser = mana_payment_player(b); chooser >= 0)
@@ -127,6 +129,10 @@ struct dispatch {
     bool operator()(const hand_choice_action& action) const {
         return decision == decision_kind::hand_choice &&
             choose_hand_cards(b, player, action.request_id, action.object_ids);
+    }
+    bool operator()(const permanent_choice_action& action) const {
+        return decision == decision_kind::permanent_choice &&
+            choose_permanents(b, player, action.request_id, action.object_ids);
     }
     bool operator()(const optional_action& action) const {
         return decision == decision_kind::optional_choice &&

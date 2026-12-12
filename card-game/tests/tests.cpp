@@ -653,6 +653,7 @@ int main() {
         run_trigger_event_tests(deck, all);
         run_counter_variant_tests(deck, all);
         run_sacrifice_cost_tests(deck, all);
+        run_resolution_choice_tests(deck, all);
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
         run_cube_stage1b_tests(deck, all);
@@ -662,6 +663,7 @@ int main() {
         run_cube_stage2d_tests(deck, all);
         run_cube_stage2e_tests(deck, all);
         run_cube_stage2f_tests(deck, all);
+        run_cube_stage2g_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

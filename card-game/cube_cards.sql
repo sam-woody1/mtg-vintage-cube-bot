@@ -85,6 +85,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1109, 'Instant');
 
+-- Frantic Search (CubeList.txt line 111) https://scryfall.com/card/trc/438/frantic-search
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1111, 'Frantic Search', '{2}{U}', 'Draw two cards, then discard two cards. Untap up to three lands.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1111, 'Instant');
+
 -- Gitaxian Probe (CubeList.txt line 115) https://scryfall.com/card/nph/35/gitaxian-probe
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1115, 'Gitaxian Probe', '{U/P}', '({U/P} can be paid with either {U} or 2 life.)
@@ -102,6 +107,11 @@ INSERT INTO card_types VALUES (1116, 'Sorcery');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1117, 'Preordain', '{U}', 'Scry 2, then draw a card. (To scry 2, look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1117, 'Sorcery');
+
+-- Show and Tell (CubeList.txt line 119) https://scryfall.com/card/cn2/121/show-and-tell
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1119, 'Show and Tell', '{2}{U}', 'Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1119, 'Sorcery');
 
 -- Stock Up (CubeList.txt line 120) https://scryfall.com/card/dft/67/stock-up
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -177,6 +187,11 @@ INSERT INTO card_types VALUES (1171, 'Sorcery');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1172, 'Mind Twist', '{X}{B}', 'Target player discards X cards at random.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1172, 'Sorcery');
+
+-- Reanimate (CubeList.txt line 173) https://scryfall.com/card/dsc/155/reanimate
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1173, 'Reanimate', '{B}', 'Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card''s mana value.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1173, 'Sorcery');
 
 -- Thoughtseize (CubeList.txt line 174) https://scryfall.com/card/2xm/109/thoughtseize
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

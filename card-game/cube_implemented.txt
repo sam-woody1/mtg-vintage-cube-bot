@@ -190,3 +190,6 @@ Goblin Bombardment
 Zuran Orb
 Recurring Nightmare
 Orcish Lumberjack
+Show and Tell
+Frantic Search
+Reanimate

@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 175) | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 178) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -208,9 +208,26 @@ Part 6: sacrifice as a cost (done, 6 cards)
   - Bone Shards and Bitter Triumph: "creature or planeswalker" targets (Stage 6). Discard as a cost goes with them.
   - Mox Diamond: a replacement that discards a land. Thopter Foundry, Legion Extruder and Castle Doom: tokens. Sylvan Safekeeper: shroud. Broadside Bombardiers: boast and the sacrificed permanent's mana value. Bolas's Citadel: casting from the library.
 
+Part 7: choices while resolving (done, 3 cards)
+- **Three per-player actions** that pause for the player's choice, carried out for each player in APNAP order and then acted on together (rule 101.4). The picks are held in `resolution_progress::held_objects`, which replaces `held_discards`.
+  - `put_from_hand`: "may put up to N matching cards from your hand onto the battlefield". It reuses the hand choice with `put_onto_battlefield` (between 0 and `count` picks); each card enters under its owner's control.
+  - `sacrifice` (edicts): "sacrifices N matching permanents of their choice". There is no choice when the player has N or fewer, so they all go.
+  - `untap_chosen`: "untap up to N lands". Only tapped permanents are offered; with N or fewer they all untap.
+  - `choice_filter` names what may be picked.
+- **A permanent choice.** `permanent_choice_request` and `view`, `choose_permanents`, `decision_kind::permanent_choice` and `permanent_choice_action`. The CLI asks by index (-1 stops an "up to"), and the replay policy takes the first options.
+- **Life by mana value.** `amount_from = 'target_mana_value'` on `lose_life` uses the first target's mana value as resolution began (last known information), so Reanimate still counts after the card has moved. The loader requires that first target to be a card or permanent.
+- Engine tests are in `tests/resolution_choice_tests.cpp` and use original fixture cards 93–97. They include 11 database rows the loader must reject.
+- Playable: Show and Tell, Frantic Search and Reanimate. Tests are in `tests/cube_stage2g_tests.cpp`.
+- A mutation run changed 18 rows (`tools/mutations/stage2g-resolution-choices.txt`), and each one fails the suite after two tests were tightened. Engine mutations also fail it: offering untapped lands, ignoring the filter, sacrificing fewer, always asking, using the wrong battlefield, putting cards under the wrong player, moving them one at a time, and losing the mana value snapshot. The one-at-a-time case needed a new test (a dying watcher must still see the others die).
+- Deferred:
+  - Portal to Phyrexia: "it's a Phyrexian in addition to its other types".
+  - Sneak Attack, Through the Breach and Flash: haste until end of turn, a delayed sacrifice, and paying the reduced cost.
+  - Liliana of the Veil: planeswalkers. Sheoldred's Edict: modes and tokens.
+  - Archon of Cruelty: "creature or planeswalker".
+
 Remaining parts:
 - **Discard as a cost** (Mox Diamond's replacement, Psychic Frog), carried over from part 4.
-- **Tap/untap effects**, **edicts and sacrifice as an effect**, and **put onto the battlefield from hand** (Show and Tell, Sneak Attack base).
+- **Delayed triggers and haste until end of turn** (Sneak Attack, Through the Breach, Flash).
 
 ## Engine refactor after Stage 2 part 4 (done)
 

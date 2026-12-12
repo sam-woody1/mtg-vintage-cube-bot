@@ -207,6 +207,9 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"source_to_library_top", effect_action::source_to_library_top},
     {"discard", effect_action::discard},
     {"discard_chosen", effect_action::discard_chosen},
+    {"put_from_hand", effect_action::put_from_hand},
+    {"sacrifice", effect_action::sacrifice},
+    {"untap_chosen", effect_action::untap_chosen},
     {"return_to_hand", effect_action::return_to_hand},
     {"look_hand", effect_action::look_hand},
     {"discard_hand", effect_action::discard_hand},
@@ -712,8 +715,26 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (has_mana != (e.action == effect_action::add_mana))
             throw std::runtime_error("the mana column is required by add_mana and only valid there");
         if (has_mana) set_details(mana_options{parse_produced_options(row.text("mana"))});
+        const bool chooses = e.action == effect_action::put_from_hand || e.action == effect_action::sacrifice ||
+                             e.action == effect_action::untap_chosen;
+        if (row.supplied("choice_filter")) {
+            if (!chooses)
+                throw std::runtime_error("choice_filter is only valid on put_from_hand, sacrifice and untap_chosen");
+            card_choice_spec choice{parse_target_filter(row.text("choice_filter"))};
+            for (const auto& alternative : choice.filter.alternatives)
+                if (alternative.controller != filter_controller::any || alternative.tapped)
+                    throw std::runtime_error("choice_filter can't name a controller or tapped state");
+            set_details(std::move(choice));
+        }
+        if (row.supplied("amount_from")) {
+            if (row.text("amount_from") != "target_mana_value")
+                throw std::runtime_error("unknown amount_from: " + row.text("amount_from"));
+            e.amount_is_target_mana_value = true;
+        }
         if (row.supplied("amount_x")) e.amount_is_x = row.flag("amount_x");
         if (e.amount_is_x && e.amount != 0) throw std::runtime_error("amount_x needs amount 0");
+        if (e.amount_is_target_mana_value && (e.amount != 0 || e.amount_is_x))
+            throw std::runtime_error("amount_from needs amount 0 and no amount_x");
         if (row.supplied("condition")) {
             const auto condition = row.text("condition");
             if (condition == "threshold") e.condition = effect_condition::threshold;
@@ -1035,7 +1056,8 @@ static void validate_effect_action(const card& c, const effect& e) {
     static const effect_action each_player_actions[] = {
         effect_action::draw, effect_action::discard, effect_action::discard_random, effect_action::discard_hand,
         effect_action::lose_life, effect_action::gain_life, effect_action::damage,
-        effect_action::damage_unpreventable, effect_action::mill};
+        effect_action::damage_unpreventable, effect_action::mill, effect_action::put_from_hand,
+        effect_action::sacrifice};
     if (t == target_kind::each_player &&
         std::find(std::begin(each_player_actions), std::end(each_player_actions), e.action) ==
             std::end(each_player_actions))
@@ -1061,7 +1083,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::draw:
         case effect_action::gain_life:
         case effect_action::lose_life:
-            if (e.amount <= 0 && !e.amount_is_x) fail("effect needs an amount greater than 0");
+            if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_target_mana_value)
+                fail("effect needs an amount greater than 0");
             if (!reaches_players(t)) fail("draw and life effects require a player recipient");
             break;
         case effect_action::skip_next_draw:
@@ -1127,6 +1150,15 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::untap_source:
             if (e.event != effect_event::activated) fail("untap_source belongs to an activated ability");
+            break;
+        case effect_action::put_from_hand:
+        case effect_action::sacrifice:
+            if (!reaches_players(t) || e.amount <= 0 || e.amount_is_x)
+                fail("put_from_hand and sacrifice need a player recipient and a positive amount");
+            break;
+        case effect_action::untap_chosen:
+            if (t != target_kind::you || e.amount <= 0 || e.amount_is_x)
+                fail("untap_chosen needs target 'you' and a positive amount");
             break;
         case effect_action::source_to_library_top:
             if (e.event != effect_event::activated) fail("source_to_library_top belongs to an activated ability");
@@ -1320,6 +1352,22 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
     }
 }
 
+// amount_from 'target_mana_value' reads the first target of the same spell or ability, which has
+// to be a card or permanent.
+static void validate_target_mana_value(const card& c, const effect& e) {
+    if (!e.amount_is_target_mana_value) return;
+    if (e.action != effect_action::lose_life) throw std::runtime_error(c.card_name + ": amount_from needs lose_life");
+    for (const effect& other : c.effects) {
+        if (other.event != e.event || other.ability_index != e.ability_index) continue;
+        const target_kind t = other.target;
+        if (t == target_kind::any || t == target_kind::player) break;
+        if (t == target_kind::creature || t == target_kind::permanent || t == target_kind::spell ||
+            t == target_kind::exile_card || is_graveyard_card_target(t))
+            return;
+    }
+    throw std::runtime_error(c.card_name + ": amount_from needs a card or permanent as the first target");
+}
+
 static void validate_card(const card& c) {
     const bool is_spell = c.has_type(card_type::instant) || c.has_type(card_type::sorcery);
     const bool is_land = c.has_type(card_type::land);
@@ -1330,6 +1378,7 @@ static void validate_card(const card& c) {
         validate_effect_event(c, e, is_spell, is_land);
         validate_target_filter(c, e);
         validate_effect_action(c, e);
+        validate_target_mana_value(c, e);
     }
     if (is_spell && !has_cast_effect)
         throw std::runtime_error(c.card_name + ": instant/sorcery has no 'cast' effect in card_effects");

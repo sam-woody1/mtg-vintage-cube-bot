@@ -81,7 +81,10 @@ enum class effect_action {
     discard_chosen,          // the player reveals their hand; the controller picks cards to discard
     look_hand,               // the controller looks at the player's hand
     discard_hand,            // the player discards their hand
-    return_to_hand           // a spell or permanent goes to its owner's hand
+    return_to_hand,          // a spell or permanent goes to its owner's hand
+    put_from_hand,           // the player may put up to `amount` matching cards from hand onto the battlefield
+    sacrifice,               // the player sacrifices `amount` matching permanents of their choice
+    untap_chosen             // the player untaps up to `amount` matching permanents they control
 };
 enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
@@ -203,6 +206,8 @@ enum class effect_condition {
 // effect resolves ("two mana in any combination of colors").
 struct mana_options { std::vector<mana_cost> options; };
 // discard_chosen: which cards in the hand may be picked.
+// Which cards or permanents a player may pick for discard_chosen, put_from_hand, sacrifice and
+// untap_chosen. Empty: any.
 struct card_choice_spec { target_filter filter; };
 
 // Where a countered spell goes ("if that spell is countered this way, put it ... instead").
@@ -225,6 +230,9 @@ struct effect {
     target_kind target = target_kind::none;
     int ability_index = 1;
     bool amount_is_x = false;   // the amount is the spell's X
+    // The amount is the mana value of the first target, as it last existed ("You lose life
+    // equal to that card's mana value").
+    bool amount_is_target_mana_value = false;
     effect_condition condition = effect_condition::none;
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves

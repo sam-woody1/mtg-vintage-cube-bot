@@ -22,8 +22,12 @@ std::vector<int> eligible_ids(const Battle& b, int owner, const target_filter& f
     return ids;
 }
 
+int minimum(const hand_choice_request& request) {
+    return request.put_onto_battlefield ? 0 : request.count;
+}
+
 void hold(Battle& b, const std::vector<int>& ids) {
-    auto& held = b.priority.resolving->held_discards;
+    auto& held = b.priority.resolving->held_objects;
     held.insert(held.end(), ids.begin(), ids.end());
 }
 }
@@ -42,7 +46,8 @@ int hand_choice_player(const Battle& b) {
 std::optional<hand_choice_view> hand_choice_for(const Battle& b, int viewer) {
     const auto* request = pending_choice(b);
     if (!request || request->chooser != viewer) return std::nullopt;
-    hand_choice_view view{request->id, request->owner, request->count, {}};
+    hand_choice_view view{request->id, request->owner, request->count, {}, minimum(*request),
+                          request->put_onto_battlefield};
     for (const auto& object : b.players[request->owner].hand)
         view.cards.push_back({object.id, object.source->card_name, eligible(request->filter, object, request->owner)});
     return view;
@@ -51,7 +56,8 @@ std::optional<hand_choice_view> hand_choice_for(const Battle& b, int viewer) {
 bool choose_hand_cards(Battle& b, int player, int request_id, const std::vector<int>& object_ids) {
     const auto* request = pending_choice(b);
     if (!request || request->chooser != player || request->id != request_id ||
-        object_ids.size() != static_cast<std::size_t>(request->count) ||
+        object_ids.size() > static_cast<std::size_t>(request->count) ||
+        object_ids.size() < static_cast<std::size_t>(minimum(*request)) ||
         std::set<int>(object_ids.begin(), object_ids.end()).size() != object_ids.size())
         return false;
     const auto allowed = eligible_ids(b, request->owner, request->filter);
@@ -97,5 +103,14 @@ bool engine_detail::start_hand_discard(Battle& b, int chooser, int owner, int co
     }
     b.priority.resolving->choice =
         hand_choice_request{b.priority.next_search_id++, chooser, owner, static_cast<int>(picks), filter};
+    return true;
+}
+
+bool engine_detail::start_hand_put(Battle& b, int owner, int count, const target_filter& filter) {
+    const auto ids = eligible_ids(b, owner, filter);
+    if (ids.empty() || count <= 0) return false;
+    // "May": even with few eligible cards, putting none is a choice.
+    b.priority.resolving->choice = hand_choice_request{
+        b.priority.next_search_id++, owner, owner, std::min(count, static_cast<int>(ids.size())), filter, true};
     return true;
 }

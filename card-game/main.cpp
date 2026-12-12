@@ -286,22 +286,51 @@ static bool do_optional_choice(Battle& b, int player) {
     return true;
 }
 
+// Reads up to `count` indexes into a list of `size` (at least `min`; -1 stops early).
+static std::optional<std::vector<int>> read_picks(int count, int min, std::size_t size) {
+    std::vector<int> picks;
+    for (int n = 0; n < count; ++n) {
+        int index;
+        if (!read_int(index)) return std::nullopt;
+        if (index == -1 && n >= min) break;
+        if (index >= 0 && static_cast<std::size_t>(index) < size) picks.push_back(index);
+    }
+    return picks;
+}
+
 static bool do_hand_choice(Battle& b, int player) {
     const auto choice = hand_choice_for(b, player);
     if (!choice) return false;
-    std::cout << "Player " << player << ", choose exactly " << choice->count << " marked card(s) from "
-              << (choice->owner == player ? "your hand" : "player " + std::to_string(choice->owner) + "'s hand")
-              << " to discard.\n";
+    if (choice->put_onto_battlefield)
+        std::cout << "Player " << player << ", choose up to " << choice->count
+                  << " marked card(s) from your hand to put onto the battlefield (-1 to stop).\n";
+    else
+        std::cout << "Player " << player << ", choose exactly " << choice->count << " marked card(s) from "
+                  << (choice->owner == player ? "your hand" : "player " + std::to_string(choice->owner) + "'s hand")
+                  << " to discard.\n";
     for (std::size_t i = 0; i < choice->cards.size(); ++i)
         std::cout << i << ": " << choice->cards[i].name << (choice->cards[i].eligible ? " *" : "") << '\n';
+    const auto indexes = read_picks(choice->count, choice->min, choice->cards.size());
+    if (!indexes) return false;
     std::vector<int> picks;
-    for (int n = 0; n < choice->count; ++n) {
-        int index;
-        if (!read_int(index)) return false;
-        if (index >= 0 && static_cast<std::size_t>(index) < choice->cards.size())
-            picks.push_back(choice->cards[index].object_id);
-    }
+    for (int index : *indexes) picks.push_back(choice->cards[index].object_id);
     if (!choose_hand_cards(b, player, choice->request_id, picks)) std::cout << "Invalid choice.\n";
+    return true;
+}
+
+static bool do_permanent_choice(Battle& b, int player) {
+    const auto choice = permanent_choice_for(b, player);
+    if (!choice) return false;
+    if (choice->purpose == permanent_choice_purpose::sacrifice)
+        std::cout << "Player " << player << ", choose exactly " << choice->count << " permanent(s) to sacrifice.\n";
+    else
+        std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to untap (-1 to stop).\n";
+    for (std::size_t i = 0; i < choice->options.size(); ++i) std::cout << i << ": " << choice->options[i].name << '\n';
+    const auto indexes = read_picks(choice->count, choice->min, choice->options.size());
+    if (!indexes) return false;
+    std::vector<int> picks;
+    for (int index : *indexes) picks.push_back(choice->options[index].object_id);
+    if (!choose_permanents(b, player, choice->request_id, picks)) std::cout << "Invalid choice.\n";
     return true;
 }
 
@@ -705,6 +734,7 @@ int main(int argc, char* argv[]){
             case decision_kind::library_search: ok = do_library_search(b, decision.player); break;
             case decision_kind::library_look: ok = do_library_look(b, decision.player); break;
             case decision_kind::hand_choice: ok = do_hand_choice(b, decision.player); break;
+            case decision_kind::permanent_choice: ok = do_permanent_choice(b, decision.player); break;
             case decision_kind::optional_choice: ok = do_optional_choice(b, decision.player); break;
             case decision_kind::mana_payment: ok = do_mana_payment(b, decision.player); break;
             case decision_kind::trigger: ok = do_trigger_choice(b, decision.player); break;

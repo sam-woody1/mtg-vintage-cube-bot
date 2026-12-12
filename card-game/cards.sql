@@ -235,6 +235,15 @@ CREATE TABLE card_triggers (
 --   controller chooses `amount` cards from it, which that player discards. look_filter limits
 --   which cards may be chosen ('nonland'); fewer are chosen only if fewer qualify.
 --   look_hand: the controller looks at the player's hand (amount 0).
+--   put_from_hand: the player may put up to `amount` cards matching choice_filter from their
+--   hand onto the battlefield. With 'each_player' both choose (active player first) and the
+--   cards enter at the same time.
+--   sacrifice: the player sacrifices `amount` permanents matching choice_filter of their choice
+--   ("each opponent sacrifices a creature"); all of them if fewer.
+--   untap_chosen: target 'you'; you untap up to `amount` permanents you control matching
+--   choice_filter ("untap up to three lands").
+--   amount_from 'target_mana_value' (lose_life, amount 0): the amount is the mana value of the
+--   first target ("You lose life equal to that card's mana value").
 --   discard_hand: the player discards their hand (amount 0). Target 'each_player' (only allowed
 --   here) discards every hand at once.
 --   Library looks (target 'you'; amount = how many of the top cards, or amount_x):
@@ -297,6 +306,8 @@ CREATE TABLE card_effects (
     look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random')),
     unless_pays TEXT,
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
+    choice_filter TEXT,
+    amount_from TEXT CHECK (amount_from IN ('target_mana_value')),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -786,5 +797,26 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (89, 1, 'activated', 'gain_life', 2, 'you', 1),
     (91, 1, 'activated', 'gain_life', 3, 'you', 1),
     (92, 1, 'cast', 'draw', 2, 'you', 1);
+
+-- Choices as a spell resolves: put from hand, sacrifice, untap, and life by mana value
+-- (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (93, 'Mutual Display', '{2}{U}',
+         'Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.',
+         NULL, NULL),
+    (94, 'Grim Decree', '{1}{B}', 'Each opponent sacrifices a creature of their choice.', NULL, NULL),
+    (95, 'Double Decree', '{3}{B}', 'Each player sacrifices two creatures of their choice.', NULL, NULL),
+    (96, 'Lode Refresh', '{U}', 'Untap up to two lands.', NULL, NULL),
+    (97, 'Grave Bargain', '{1}{B}',
+         'Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card''s mana value.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (93, 'Sorcery'), (94, 'Sorcery'), (95, 'Instant'), (96, 'Instant'), (97, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter, amount_from) VALUES
+    (93, 1, 'cast', 'put_from_hand', 1, 'each_player', 'artifact|creature|enchantment|land', NULL),
+    (94, 1, 'cast', 'sacrifice', 1, 'each_opponent', 'creature', NULL),
+    (95, 1, 'cast', 'sacrifice', 2, 'each_player', 'creature', NULL),
+    (96, 1, 'cast', 'untap_chosen', 2, 'you', 'land', NULL),
+    (97, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'graveyard_creature', NULL, NULL),
+    (97, 2, 'cast', 'lose_life', 0, 'you', NULL, 'target_mana_value');
 
 COMMIT;
