@@ -381,6 +381,51 @@ static bool do_permitted_cast(Battle& b, int player) {
     return true;
 }
 
+// The mana commands, shared by priority and payments. Nothing if `cmd` isn't one of them;
+// otherwise whether input can continue.
+static std::optional<bool> do_mana_command(Battle& b, int player, const std::string& cmd) {
+    const Player& p = b.players[player];
+    if(cmd == "mana" || cmd == "mana-hand"){
+        int index, ability, option;
+        if(!read_int(index) || !read_int(ability) || !read_int(option)) return false;
+        const bool from_hand = cmd == "mana-hand";
+        const std::size_t size = from_hand ? p.hand.size() : p.battlefield.size();
+        if (index < 0 || static_cast<std::size_t>(index) >= size) {
+            std::cout << "Nothing at " << index << ".\n";
+            return true;
+        }
+        const int id = from_hand ? p.hand[index].id : p.battlefield[index].id;
+        if (!activate_mana_ability(b, player, id, ability, option)) std::cout << "Can't activate that.\n";
+        return true;
+    }
+    if(cmd == "tap"){
+        int i;
+        if(!read_int(i)) return false;
+        if(!tap_for_mana(b, player, i)) std::cout << "Can't tap that.\n";
+        return true;
+    }
+    return std::nullopt;
+}
+
+static bool do_mana_payment(Battle& b, int player) {
+    const auto request = mana_payment_for(b, player);
+    if (!request) return false;
+    show_board(b, player);
+    std::cout << "Player " << player << ", " << request->source_name << " counters " << request->spell_name
+              << " unless you pay " << mana_text(request->cost) << ".\n"
+              << "Commands: pay, decline, tap <battlefield index>, mana <battlefield index> <ability> <option>, "
+                 "mana-hand <hand index> <ability> <option>\n> ";
+    std::string cmd;
+    if (!(std::cin >> cmd)) return false;
+    if (cmd == "pay" || cmd == "decline") {
+        if (!choose_mana_payment(b, player, request->request_id, cmd == "pay")) std::cout << "You can't pay that.\n";
+        return true;
+    }
+    if (const auto result = do_mana_command(b, player, cmd)) return *result;
+    std::cout << "Unknown command.\n";
+    return true;
+}
+
 static bool do_priority(Battle& b, int player){
     const Player& p = b.players[player];
     show_board(b, player);
@@ -404,21 +449,8 @@ static bool do_priority(Battle& b, int player){
         return do_graveyard_cast(b, player);
     } else if (cmd == "cast-permitted") {
         return do_permitted_cast(b, player);
-    } else if(cmd == "mana" || cmd == "mana-hand"){
-        int index, ability, option;
-        if(!read_int(index) || !read_int(ability) || !read_int(option)) return false;
-        const bool from_hand = cmd == "mana-hand";
-        const std::size_t size = from_hand ? p.hand.size() : p.battlefield.size();
-        if (index < 0 || static_cast<std::size_t>(index) >= size) {
-            std::cout << "Nothing at " << index << ".\n";
-            return true;
-        }
-        const int id = from_hand ? p.hand[index].id : p.battlefield[index].id;
-        if (!activate_mana_ability(b, player, id, ability, option)) std::cout << "Can't activate that.\n";
-    } else if(cmd == "tap"){
-        int i;
-        if(!read_int(i)) return false;
-        if(!tap_for_mana(b, player, i)) std::cout << "Can't tap that.\n";
+    } else if (const auto result = do_mana_command(b, player, cmd)) {
+        return *result;
     } else if(cmd == "play"){
         int i;
         if(!read_int(i)) return false;
@@ -668,6 +700,7 @@ int main(int argc, char* argv[]){
             case decision_kind::library_look: ok = do_library_look(b, decision.player); break;
             case decision_kind::hand_choice: ok = do_hand_choice(b, decision.player); break;
             case decision_kind::optional_choice: ok = do_optional_choice(b, decision.player); break;
+            case decision_kind::mana_payment: ok = do_mana_payment(b, decision.player); break;
             case decision_kind::trigger: ok = do_trigger_choice(b, decision.player); break;
             case decision_kind::priority: ok = do_priority(b, decision.player); break;
             case decision_kind::attackers: ok = do_attacks(b); break;   // shows the board itself

@@ -74,13 +74,24 @@ void engine_detail::push_stack(Battle& b, stack_entry entry) {
     b.priority.stack.push_back(std::move(entry));
 }
 
-void engine_detail::counter_spell(Battle& b, int id) {
-    auto& stack = b.priority.stack;
-    const auto spell = std::find_if(stack.begin(), stack.end(), [id](const stack_entry& entry) {
-        return entry.id == id && entry.kind == stack_entry_kind::spell;
-    });
-    if (spell == stack.end() || spell->uncounterable) return;
-    move_card(b, id, {zone::graveyard});
+const stack_entry* engine_detail::find_spell(const Battle& b, int id) {
+    for (const auto& entry : b.priority.stack)
+        if (entry.id == id && entry.kind == stack_entry_kind::spell) return &entry;
+    return nullptr;
+}
+
+void engine_detail::counter_spell(Battle& b, int id, spell_destination destination) {
+    const auto* spell = find_spell(b, id);
+    if (!spell || spell->uncounterable) return;
+    // A replacement such as flashback's exile still applies to the new destination.
+    zone_destination to{zone::graveyard};
+    switch (destination) {
+        case spell_destination::graveyard: break;
+        case spell_destination::library_top: to = {zone::library}; break;
+        case spell_destination::hand: to = {zone::hand}; break;
+        case spell_destination::exile: to = {zone::exile}; break;
+    }
+    request_card_move(b, id, to);
 }
 
 void engine_detail::grant_priority(Battle& b, int player) {

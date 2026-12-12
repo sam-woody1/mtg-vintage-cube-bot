@@ -207,6 +207,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"source_to_library_top", effect_action::source_to_library_top},
     {"discard", effect_action::discard},
     {"discard_chosen", effect_action::discard_chosen},
+    {"return_to_hand", effect_action::return_to_hand},
     {"look_hand", effect_action::look_hand},
     {"discard_hand", effect_action::discard_hand},
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
@@ -720,6 +721,27 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         if (row.supplied("optional")) e.optional = row.flag("optional");
+        if (row.supplied("unless_pays") || row.supplied("spell_destination")) {
+            if (e.action != effect_action::counter)
+                throw std::runtime_error("unless_pays and spell_destination are only valid on counter");
+            counter_spec spec;
+            if (row.supplied("unless_pays")) {
+                const auto cost = parse_mana_cost(row.text("unless_pays"));
+                if (cost.mana_value() <= 0 || cost.x_count > 0 || !cost.hybrid.empty() ||
+                    std::any_of(cost.phyrexian.begin(), cost.phyrexian.end(), [](int n) { return n > 0; }))
+                    throw std::runtime_error("unless_pays needs a plain mana cost such as {2}");
+                spec.unless_pays = cost;
+            }
+            if (row.supplied("spell_destination")) {
+                const auto where = row.text("spell_destination");
+                if (where == "library_top") spec.destination = spell_destination::library_top;
+                else if (where == "hand") spec.destination = spell_destination::hand;
+                else if (where == "exile") spec.destination = spell_destination::exile;
+                else throw std::runtime_error("unknown spell_destination: " + where);
+            }
+            if (spec.unless_pays && e.optional) throw std::runtime_error("an optional counter can't have unless_pays");
+            set_details(std::move(spec));
+        }
         if (row.supplied("target_filter"))
             e.filter = parse_target_filter(row.text("target_filter"));
     } catch (const std::exception& error) {
@@ -991,7 +1013,9 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (t == target_kind::permanent && e.action != effect_action::apply_continuous &&
         e.action != effect_action::destroy && e.action != effect_action::exile)
         fail("continuous changes require a battlefield recipient and amount 0");
-    if ((e.action == effect_action::counter) != (t == target_kind::spell)) fail("counter requires a spell target");
+    if (e.action == effect_action::counter && t != target_kind::spell) fail("counter requires a spell target");
+    if (t == target_kind::spell && e.action != effect_action::counter && e.action != effect_action::return_to_hand)
+        fail("a spell target needs counter or return_to_hand");
     validate_graveyard_effect(c, e, reaches_players(t));
 
     switch (e.action) {
@@ -1076,6 +1100,11 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::source_to_library_top:
             if (e.event != effect_event::activated) fail("source_to_library_top belongs to an activated ability");
+            break;
+        case effect_action::return_to_hand:
+            if ((t != target_kind::spell && t != target_kind::creature && t != target_kind::permanent) ||
+                e.amount != 0)
+                fail("return_to_hand needs a spell, creature or permanent target and amount 0");
             break;
         case effect_action::exile_return:
         case effect_action::change_control:

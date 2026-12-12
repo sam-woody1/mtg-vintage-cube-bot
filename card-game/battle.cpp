@@ -320,7 +320,7 @@ void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, u
 
 // Shorthand for the built-in ability when it has a single output, such as a basic land.
 bool tap_for_mana(Battle& b, int player_index, int permanent_index){
-    if (player_index < 0 || player_index > 1 || priority_player(b) != player_index) return false;
+    if (!may_activate_mana_abilities(b, player_index)) return false;
     Player& p = b.players[player_index];
     if(permanent_index < 0 || 
         static_cast<std::size_t>(permanent_index) >= p.battlefield.size()) return false;

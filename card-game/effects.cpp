@@ -161,8 +161,18 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         }
         case effect_action::counter:
-            for (const target& each : targets) engine_detail::counter_spell(b, each.stack_id);
+            for (const target& each : targets)
+                engine_detail::counter_spell(b, each.stack_id, e.counter().destination);
             break;
+        case effect_action::return_to_hand: {
+            std::vector<zone_move> moves;
+            for (const target& each : targets)
+                if (each.stack_id > 0 && engine_detail::find_spell(b, each.stack_id))
+                    moves.push_back({each.stack_id, {zone::hand}});
+            for (int id : permanent_ids(b, targets)) moves.push_back({id, {zone::hand}});
+            if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+            break;
+        }
         case effect_action::exile:
             for (int id : permanent_ids(b, targets))
                 engine_detail::move_card(b, id, {zone::exile});

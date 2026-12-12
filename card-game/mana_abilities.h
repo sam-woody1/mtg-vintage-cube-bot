@@ -17,6 +17,8 @@ std::vector<mana_ability> hand_mana_abilities(const card& definition);
 // `allocation` optionally pays the ability's own mana cost exactly. Mana abilities do not
 // use the stack; the player keeps priority.
 // `choice` settles hybrid symbols in the ability's cost (Sunken Ruins).
+// With priority, or while being asked to pay mana (rule 605.3a).
+bool may_activate_mana_abilities(const Battle& b, int player);
 bool activate_mana_ability(Battle& b, int player, int object_id, int ability_index, int option = 0,
                            const std::optional<mana_pool>& allocation = std::nullopt,
                            const cost_choice& choice = {});

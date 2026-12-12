@@ -226,6 +226,11 @@ CREATE TABLE card_triggers (
 --     makes it "you may" / "up to", and look_rest is 'bottom' (any order, the default) or
 --     'bottom_random'.
 --   source_to_library_top: puts the activated ability's source on top of its owner's library.
+--   counter: counters the target spell. unless_pays ('{3}') lets the spell's controller pay
+--   that much as it resolves to keep the spell (they may activate mana abilities first).
+--   spell_destination ('library_top', 'hand' or 'exile') is where a spell countered this way
+--   goes instead of its owner's graveyard; an uncounterable spell stays where it is.
+--   return_to_hand: the target spell, creature or permanent goes to its owner's hand (amount 0).
 --   untap_source: untaps the activated ability's source (target 'none').
 --   amount_x = 1: the amount is the spell's X (amount 0).
 --   condition: 'threshold' / 'no_threshold' -- the instruction applies only if its controller
@@ -270,6 +275,8 @@ CREATE TABLE card_effects (
     look_optional INTEGER CHECK (look_optional IN (0, 1)),
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
     look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random')),
+    unless_pays TEXT,
+    spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -708,5 +715,27 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (80, 2, 'cast', 'gain_life', 3, 'you', 1),
     (81, 1, 'triggered', 'gain_life', 1, 'you', 1),
     (81, 2, 'triggered', 'lose_life', 1, 'opponent', 2);
+
+-- Counterspell variants and bounce (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (82, 'Toll Ward', '{1}{U}', 'Counter target spell unless its controller pays {2}.'),
+    (83, 'Recall Rebuke', '{1}{U}',
+         'Counter target spell. If that spell is countered this way, put it on top of its owner''s library instead of into that player''s graveyard.'),
+    (84, 'Tidal Refusal', '{U}{U}',
+         'Counter target spell. If that spell is countered this way, put it into its owner''s hand instead of into that player''s graveyard.'),
+    (85, 'Banishing Toll', '{U}',
+         'Counter target noncreature spell unless its controller pays {1}. If that spell is countered this way, exile it instead of putting it into its owner''s graveyard.'),
+    (86, 'Wayward Gust', '{U}', 'Return target spell to its owner''s hand.'),
+    (87, 'Driftback', '{1}{U}', 'Return target creature to its owner''s hand.');
+INSERT INTO card_types VALUES (82, 'Instant'), (83, 'Instant'), (84, 'Instant'), (85, 'Instant'), (86, 'Instant'),
+                             (87, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, unless_pays,
+                          spell_destination) VALUES
+    (82, 1, 'cast', 'counter', 0, 'spell', NULL, '{2}', NULL),
+    (83, 1, 'cast', 'counter', 0, 'spell', NULL, NULL, 'library_top'),
+    (84, 1, 'cast', 'counter', 0, 'spell', NULL, NULL, 'hand'),
+    (85, 1, 'cast', 'counter', 0, 'spell', 'noncreature', '{1}', 'exile'),
+    (86, 1, 'cast', 'return_to_hand', 0, 'spell', NULL, NULL, NULL),
+    (87, 1, 'cast', 'return_to_hand', 0, 'creature', NULL, NULL, NULL);
 
 COMMIT;

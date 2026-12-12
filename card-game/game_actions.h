@@ -9,7 +9,8 @@
 
 enum class decision_kind {
     finished, opening_hand, advance, replacement, library_search, library_look, trigger,
-    priority, attackers, blockers, combat_damage, discard, game_event, hand_choice, optional_choice
+    priority, attackers, blockers, combat_damage, discard, game_event, hand_choice, optional_choice,
+    mana_payment   // "unless its controller pays": pay, decline, or activate mana abilities first
 };
 
 struct game_decision {
@@ -31,6 +32,8 @@ struct look_action { int request_id; library_look_choice choice; };
 struct hand_choice_action { int request_id; std::vector<int> object_ids; };
 // Yes or no to a "you may" instruction.
 struct optional_action { int request_id; bool accept; };
+// Pay or decline the cost of "counter target spell unless its controller pays".
+struct payment_action { int request_id; bool pay; };
 struct trigger_action { std::size_t pending_index; std::vector<target> targets; };
 struct pass_action {};
 struct play_action {
@@ -76,7 +79,8 @@ struct discard_action { std::vector<int> object_ids; };
 using action_payload = std::variant<keep_action, mulligan_action, bottom_action, advance_action,
     replacement_action, search_action, trigger_action, pass_action, play_action, tap_action,
     graveyard_cast_action, permitted_cast_action, activate_action, attack_action, block_action,
-    damage_action, discard_action, game_event_action, mana_action, look_action, hand_choice_action, optional_action>;
+    damage_action, discard_action, game_event_action, mana_action, look_action, hand_choice_action, optional_action,
+    payment_action>;
 
 struct game_action {
     int player;

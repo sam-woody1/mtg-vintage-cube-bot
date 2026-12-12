@@ -149,6 +149,7 @@ void run_hand_choice_tests(const std::vector<card>& deck, const std::vector<card
 void run_optional_choice_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_each_player_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_trigger_event_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_counter_variant_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);
@@ -157,6 +158,7 @@ void run_cube_stage2_tests(const std::vector<card>& deck, const std::vector<card
 void run_cube_stage2b_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage2c_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage2d_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage2e_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -167,3 +169,4 @@ extern const std::vector<std::string> cube_stage2_cards_with_tests;    // cube_s
 extern const std::vector<std::string> cube_stage2b_cards_with_tests;   // cube_stage2b_tests.cpp
 extern const std::vector<std::string> cube_stage2c_cards_with_tests;   // cube_stage2c_tests.cpp
 extern const std::vector<std::string> cube_stage2d_cards_with_tests;   // cube_stage2d_tests.cpp
+extern const std::vector<std::string> cube_stage2e_cards_with_tests;   // cube_stage2e_tests.cpp

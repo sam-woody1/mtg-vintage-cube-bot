@@ -15,6 +15,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1040, 'Enlightened Tutor', '{W}', 'Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1040, 'Instant');
 
+-- Reprieve (CubeList.txt line 44) https://scryfall.com/card/ltr/26/reprieve
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1044, 'Reprieve', '{1}{W}', 'Return target spell to its owner''s hand.
+Draw a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1044, 'Instant');
+
 -- Exorcise (CubeList.txt line 49) https://scryfall.com/card/dsk/8/exorcise
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1049, 'Exorcise', '{1}{W}', 'Exile target artifact, enchantment, or creature with power 4 or greater.', NULL, NULL, NULL);
@@ -42,6 +48,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1095, 'Mystical Tutor', '{U}', 'Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1095, 'Instant');
 
+-- Spell Pierce (CubeList.txt line 97) https://scryfall.com/card/dft/64/spell-pierce
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1097, 'Spell Pierce', '{U}', 'Counter target noncreature spell unless its controller pays {2}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1097, 'Instant');
+
 -- Stern Scolding (CubeList.txt line 98) https://scryfall.com/card/hoc/183/stern-scolding
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1098, 'Stern Scolding', '{U}', 'Counter target creature spell with power or toughness 2 or less.', NULL, NULL, NULL);
@@ -51,6 +62,28 @@ INSERT INTO card_types VALUES (1098, 'Instant');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1101, 'Counterspell', '{U}{U}', 'Counter target spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1101, 'Instant');
+
+-- Mana Leak (CubeList.txt line 106) https://scryfall.com/card/2x2/58/mana-leak
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1106, 'Mana Leak', '{1}{U}', 'Counter target spell unless its controller pays {3}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1106, 'Instant');
+
+-- Memory Lapse (CubeList.txt line 107) https://scryfall.com/card/ema/60/memory-lapse
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1107, 'Memory Lapse', '{1}{U}', 'Counter target spell. If that spell is countered this way, put it on top of its owner''s library instead of into that player''s graveyard.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1107, 'Instant');
+
+-- Miscalculation (CubeList.txt line 108) https://scryfall.com/card/ulg/36/miscalculation
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1108, 'Miscalculation', '{1}{U}', 'Counter target spell unless its controller pays {2}.
+Cycling {2} ({2}, Discard this card: Draw a card.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1108, 'Instant');
+
+-- Remand (CubeList.txt line 109) https://scryfall.com/card/j25/349/remand
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1109, 'Remand', '{1}{U}', 'Counter target spell. If that spell is countered this way, put it into its owner''s hand instead of into that player''s graveyard.
+Draw a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1109, 'Instant');
 
 -- Gitaxian Probe (CubeList.txt line 115) https://scryfall.com/card/nph/35/gitaxian-probe
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -80,6 +113,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1123, 'Lórien Revealed', '{3}{U}{U}', 'Draw three cards.
 Islandcycling {1} ({1}, Discard this card: Search your library for an Island card, reveal it, put it into your hand, then shuffle.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1123, 'Sorcery');
+
+-- Aether Spellbomb (CubeList.txt line 128) https://scryfall.com/card/jmp/456/aether-spellbomb
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1128, 'Aether Spellbomb', '{1}', '{U}, Sacrifice this artifact: Return target creature to its owner''s hand.
+{1}, Sacrifice this artifact: Draw a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1128, 'Artifact');
 
 -- Cut Down (CubeList.txt line 153) https://scryfall.com/card/dmu/89/cut-down
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -392,6 +431,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}: Add {C}{C}{C}.
 {3}: Untap this artifact.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1362, 'Artifact');
+
+-- No More Lies (CubeList.txt line 375) https://scryfall.com/card/mkm/221/no-more-lies
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1375, 'No More Lies', '{W}{U}', 'Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner''s graveyard.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1375, 'Instant');
 
 -- Baleful Strix (CubeList.txt line 382) https://scryfall.com/card/otc/215/baleful-strix
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -894,6 +938,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1528, 'Gaea''s Cradle', '', '{T}: Add {G} for each creature you control.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1528, 'Land');
 INSERT INTO card_supertypes VALUES (1528, 'Legendary');
+
+-- Karakas (CubeList.txt line 531) https://scryfall.com/card/uma/244/karakas
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1531, 'Karakas', '', '{T}: Add {W}.
+{T}: Return target legendary creature to its owner''s hand.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1531, 'Land');
+INSERT INTO card_supertypes VALUES (1531, 'Legendary');
 
 -- Library of Alexandria (CubeList.txt line 532) https://scryfall.com/card/vma/303/library-of-alexandria
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

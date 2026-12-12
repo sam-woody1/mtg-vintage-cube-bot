@@ -109,9 +109,13 @@ std::vector<mana_ability> hand_mana_abilities(const card& definition) {
     return result;
 }
 
+bool may_activate_mana_abilities(const Battle& b, int player) {
+    return player >= 0 && player <= 1 && (priority_player(b) == player || mana_payment_player(b) == player);
+}
+
 bool activate_mana_ability(Battle& b, int player, int object_id, int ability_index, int option,
                            const std::optional<mana_pool>& allocation, const cost_choice& choice) {
-    if (player < 0 || player > 1 || priority_player(b) != player || option < 0) return false;
+    if (!may_activate_mana_abilities(b, player) || option < 0) return false;
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location) return false;
 
@@ -177,6 +181,8 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (ability->self_damage > 0)
         engine_detail::deal_damage(b, {{{player, 0}, ability->self_damage, object_id, source_name}});
 
+    // Paying for something mid-resolution: triggers wait until a player next gets priority.
+    if (b.priority.resolving) return true;
     if (moved || ability->life > 0 || ability->self_damage > 0) engine_detail::grant_priority(b, player);
     else b.priority.one_pass = false;
     return true;

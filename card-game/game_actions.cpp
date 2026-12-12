@@ -18,6 +18,8 @@ game_decision current_decision(const Battle& b) {
         return {decision_kind::hand_choice, chooser};
     if (const int chooser = optional_choice_player(b); chooser >= 0)
         return {decision_kind::optional_choice, chooser};
+    if (const int chooser = mana_payment_player(b); chooser >= 0)
+        return {decision_kind::mana_payment, chooser};
     if (const int chooser = trigger_choice_player(b); chooser >= 0)
         return {decision_kind::trigger, chooser};
     if (const int chooser = priority_player(b); chooser >= 0)
@@ -130,6 +132,13 @@ struct dispatch {
         return decision == decision_kind::optional_choice &&
             choose_optional(b, player, action.request_id, action.accept);
     }
+    bool operator()(const payment_action& action) const {
+        return decision == decision_kind::mana_payment &&
+            choose_mana_payment(b, player, action.request_id, action.pay);
+    }
+    bool paying_or_priority() const {
+        return decision == decision_kind::priority || decision == decision_kind::mana_payment;
+    }
     bool operator()(const trigger_action& action) const {
         const auto targets = located(b, action.targets);
         return decision == decision_kind::trigger && targets &&
@@ -144,10 +153,10 @@ struct dispatch {
     }
     bool operator()(tap_action action) const {
         const auto index = position(action.object_id, b.players[player].battlefield);
-        return decision == decision_kind::priority && index && tap_for_mana(b, player, *index);
+        return paying_or_priority() && index && tap_for_mana(b, player, *index);
     }
     bool operator()(const mana_action& action) const {
-        return decision == decision_kind::priority && activate_mana_ability(b, player, action.object_id,
+        return paying_or_priority() && activate_mana_ability(b, player, action.object_id,
             action.ability_index, action.option, action.allocation, action.choice);
     }
     bool operator()(const graveyard_cast_action& action) const {

@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 160) | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 169) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -179,13 +179,23 @@ Part 4: hands and discards (done, 9 cards)
   - Tokens or counters: Seasoned Pyromancer, Occult Epiphany, Archon of Cruelty, Fear of Missing Out.
   - Discard triggers: Inti, Ivora, Currency Converter.
 
+Part 5: counterspell variants and bounce (done, 9 cards)
+- **"Unless its controller pays."** A `counter` row's `unless_pays` ('{3}') asks the targeted spell's controller, as the counterspell resolves, whether to pay. Nothing is asked if the spell is gone or can't be countered.
+  - The decision is a `mana_payment_request`: `mana_payment_for` shows it, `choose_mana_payment` or the `payment_action` game action answers it, and `decision_kind::mana_payment` exposes it. The CLI offers pay, decline and the mana commands; the replay policy pays when its pool can.
+  - While deciding, that player (only) may activate mana abilities (rule 605.3a). Triggers from those abilities wait, and state-based actions aren't checked until the counterspell finishes.
+- **Where a countered spell goes.** `spell_destination` ('library_top', 'hand' or 'exile') applies only if the spell is countered this way, so an uncounterable spell stays put. Flashback's exile still wins.
+- **`return_to_hand`** puts a target spell, creature or permanent into its owner's hand. A spell that can't be countered can still be returned.
+- Engine tests are in `tests/counter_variant_tests.cpp` and use original fixture cards 82–87. They include 10 database rows the loader must reject.
+- Playable: Spell Pierce, Mana Leak, Miscalculation, No More Lies, Memory Lapse, Remand, Reprieve, Aether Spellbomb and Karakas. Tests are in `tests/cube_stage2e_tests.cpp`.
+- A mutation run changed 30 rows (`tools/mutations/stage2e-counters.txt`), and each one fails the suite. Engine mutations (an inverted payment, asking the wrong player, letting the other player use mana abilities, granting priority mid-payment, a free payment, ignoring destinations or "can't be countered") also fail it. Two needed new tests.
+- Deferred. Each card also needs a mechanic from a later stage:
+  - Daze, Force of Will and Force of Negation: alternative costs.
+  - Mana Drain: a delayed trigger with a variable amount. Lose Focus: replicate (copies).
+  - Mystic Confluence: modes. Brazen Borrower: adventure. Otawara: channel with cost reduction.
+
 Remaining parts:
-- **Target filter spec.** Replaces the growing `target_kind` enum with a filter: types, `non-` types, colours, mana value and power comparisons, controller, and tapped or attacking state. The existing kinds become presets.
-- **Broader library search.** Any card, several types, "A or B" subtypes, a mana value limit, and destination top of library or graveyard (Entomb, Vampiric Tutor).
-- **Library manipulation.** Look at the top N, choose what goes to hand, top, bottom or graveyard, plus scry, surveil and reveal. Implemented as a private choice like `library_search_for`.
-- **Discard as a cost** (Bone Shards, Mox Diamond), carried over from part 4.
-- **Optional effects ("you may")**: engine support is done (the `optional` column); cards that need it can now be authored.
-- **Bounce**, **tap/untap effects**, **edicts and sacrifice as an effect or additional cost**, and **put onto the battlefield from hand** (Show and Tell, Sneak Attack base).
+- **Discard and sacrifice as a cost** (Bone Shards, Tinker, Natural Order, Mox Diamond), carried over from part 4.
+- **Tap/untap effects**, **edicts and sacrifice as an effect**, and **put onto the battlefield from hand** (Show and Tell, Sneak Attack base).
 
 ## Engine refactor after Stage 2 part 4 (done)
 

@@ -80,7 +80,8 @@ enum class effect_action {
     discard,                 // the player discards `amount` cards of their choice
     discard_chosen,          // the player reveals their hand; the controller picks cards to discard
     look_hand,               // the controller looks at the player's hand
-    discard_hand             // the player discards their hand
+    discard_hand,            // the player discards their hand
+    return_to_hand           // a spell or permanent goes to its owner's hand
 };
 enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
@@ -203,10 +204,18 @@ struct mana_options { std::vector<mana_cost> options; };
 // discard_chosen: which cards in the hand may be picked.
 struct card_choice_spec { target_filter filter; };
 
+// Where a countered spell goes ("if that spell is countered this way, put it ... instead").
+enum class spell_destination { graveyard, library_top, hand, exile };
+// counter: "unless its controller pays {N}", and where the spell goes.
+struct counter_spec {
+    std::optional<mana_cost> unless_pays{};
+    spell_destination destination = spell_destination::graveyard;
+};
+
 // The settings that only some actions carry. Which alternative an action needs is fixed by the
 // action, and the loader checks it.
 using effect_details = std::variant<std::monostate, library_search_spec, temporary_cast_spec, continuous_change,
-                                    library_look_spec, mana_options, card_choice_spec>;
+                                    library_look_spec, mana_options, card_choice_spec, counter_spec>;
 
 struct effect {
     effect_event event = effect_event::cast;
@@ -238,6 +247,11 @@ struct effect {
         static const std::vector<mana_cost> none;
         const auto* found = std::get_if<mana_options>(&details);
         return found ? found->options : none;
+    }
+    const counter_spec& counter() const {
+        static const counter_spec plain;
+        const auto* found = std::get_if<counter_spec>(&details);
+        return found ? *found : plain;
     }
     const target_filter& card_choice() const {
         static const target_filter any;

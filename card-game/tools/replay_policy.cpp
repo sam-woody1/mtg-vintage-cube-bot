@@ -152,6 +152,11 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::optional_choice:   // "you may": always yes
             action.payload = optional_action{optional_choice_for(b, player)->request_id, true};
             break;
+        case decision_kind::mana_payment: {   // pay from the pool if it can
+            const auto request = mana_payment_for(b, player);
+            action.payload = payment_action{request->request_id, can_pay(b.players[player].mana, request->cost)};
+            break;
+        }
         case decision_kind::hand_choice: {
             const auto choice = hand_choice_for(b, player);
             action.payload = hand_choice_action{choice->request_id, default_hand_choice(*choice)};

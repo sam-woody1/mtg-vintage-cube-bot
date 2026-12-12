@@ -573,4 +573,60 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1442, 1, 'activated', 'draw', 2, 'you', 1),
     (1442, 2, 'activated', 'discard', 1, 'you', 1);
 
+
+-- ---------------------------------------------------------------------------
+-- Stage 2: counterspell variants and bounce
+-- ---------------------------------------------------------------------------
+
+-- Spell Pierce: Counter target noncreature spell unless its controller pays {2}.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, unless_pays)
+    VALUES (1097, 1, 'cast', 'counter', 0, 'spell', 'noncreature', '{2}');
+
+-- Mana Leak: Counter target spell unless its controller pays {3}.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, unless_pays)
+    VALUES (1106, 1, 'cast', 'counter', 0, 'spell', '{3}');
+
+-- Miscalculation: Counter target spell unless its controller pays {2}. / Cycling {2}
+INSERT INTO card_effects (card_id, position, event, action, amount, target, unless_pays)
+    VALUES (1108, 1, 'cast', 'counter', 0, 'spell', '{2}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES (1108, 1, '{2}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1108, 1, 'activated', 'draw', 1, 'you', 1);
+
+-- No More Lies: Counter target spell unless its controller pays {3}. If that spell is countered
+-- this way, exile it instead of putting it into its owner's graveyard.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, unless_pays, spell_destination)
+    VALUES (1375, 1, 'cast', 'counter', 0, 'spell', '{3}', 'exile');
+
+-- Memory Lapse: Counter target spell. If that spell is countered this way, put it on top of its
+-- owner's library instead of into that player's graveyard.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, spell_destination)
+    VALUES (1107, 1, 'cast', 'counter', 0, 'spell', 'library_top');
+
+-- Remand: Counter target spell. If that spell is countered this way, put it into its owner's
+-- hand instead of into that player's graveyard. / Draw a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, spell_destination) VALUES
+    (1109, 1, 'cast', 'counter', 0, 'spell', 'hand'),
+    (1109, 2, 'cast', 'draw', 1, 'you', NULL);
+
+-- Reprieve: Return target spell to its owner's hand. / Draw a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1044, 1, 'cast', 'return_to_hand', 0, 'spell'),
+    (1044, 2, 'cast', 'draw', 1, 'you');
+
+-- Aether Spellbomb: {U}, Sacrifice this artifact: Return target creature to its owner's hand.
+-- / {1}, Sacrifice this artifact: Draw a card.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice) VALUES
+    (1128, 1, '{U}', 'source'),
+    (1128, 2, '{1}', 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1128, 1, 'activated', 'return_to_hand', 0, 'creature', 1),
+    (1128, 1, 'activated', 'draw', 1, 'you', 2);
+
+-- Karakas: {T}: Add {W}. / {T}: Return target legendary creature to its owner's hand.
+UPDATE cards SET produces = '{W}' WHERE id = 1531;
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES (1531, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (1531, 1, 'activated', 'return_to_hand', 0, 'creature', 1, 'legendary');
+
 COMMIT;

@@ -4,6 +4,7 @@
 #include "library_search.h"
 #include "library_look.h"
 #include "hand_choice.h"
+#include "mana_payment.h"
 #include "optional_choice.h"
 
 #include <variant>
@@ -54,8 +55,9 @@ struct resolution_progress {
     std::vector<bool> legal_targets;
     // The choice resolution is waiting for, if any. Exactly one can be pending at a time.
     std::optional<std::variant<library_search_request, library_look_request, hand_choice_request,
-                               optional_choice_request>> choice;
+                               optional_choice_request, mana_payment_request>> choice;
     std::optional<bool> optional_answer;   // the reply to the "you may" for the next instruction
+    std::optional<bool> payment_answer;    // whether "unless its controller pays" was paid
     // A draw or discard instruction is carried out one player at a time in APNAP order (rule
     // 101.4): the players still to go, kept across pauses.
     std::vector<int> players_left;
@@ -83,7 +85,9 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
 
 namespace engine_detail {
 void push_stack(Battle& b, stack_entry entry);
-void counter_spell(Battle& b, int id);
+const stack_entry* find_spell(const Battle& b, int id);
+// Does nothing to an uncounterable spell. The spell goes to its owner's graveyard unless told otherwise.
+void counter_spell(Battle& b, int id, spell_destination destination = spell_destination::graveyard);
 void grant_priority(Battle& b, int player);
 void next_step(Battle& b);
 void resolve_top(Battle& b);

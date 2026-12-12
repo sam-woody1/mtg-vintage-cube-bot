@@ -170,6 +170,21 @@ void engine_detail::resume_resolution(Battle& b) {
             declined = !*progress.optional_answer;
             progress.optional_answer.reset();
         }
+        // "Counter target spell unless its controller pays": that player decides first. Nothing
+        // is asked if the target is gone or can't be countered, since paying would change nothing.
+        if (instruction.action == effect_action::counter && instruction.counter().unless_pays && target_legal) {
+            const auto* spell = find_spell(b, entry.targets[progress.next_target].stack_id);
+            if (spell && !spell->uncounterable) {
+                if (!progress.payment_answer) {
+                    progress.choice = mana_payment_request{b.priority.next_search_id++, spell->controller,
+                                                           entry.source->card_name, spell->source->card_name,
+                                                           *instruction.counter().unless_pays};
+                    return;
+                }
+                declined = *progress.payment_answer;   // paid: the spell isn't countered
+                progress.payment_answer.reset();
+            }
+        }
         ++progress.next_effect;
         target chosen{};
         if (chosen_target) {

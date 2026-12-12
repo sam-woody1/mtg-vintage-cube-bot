@@ -1,0 +1,31 @@
+# Stage 2 part 5: counterspell variants and bounce. "label | SQL" per line.
+pierce any spell | UPDATE card_effects SET target_filter=NULL WHERE card_id=1097
+pierce tax 1 | UPDATE card_effects SET unless_pays='{1}' WHERE card_id=1097
+pierce tax 3 | UPDATE card_effects SET unless_pays='{3}' WHERE card_id=1097
+pierce hard counter | UPDATE card_effects SET unless_pays=NULL WHERE card_id=1097
+leak tax 2 | UPDATE card_effects SET unless_pays='{2}' WHERE card_id=1106
+leak noncreature | UPDATE card_effects SET target_filter='noncreature' WHERE card_id=1106
+leak hard counter | UPDATE card_effects SET unless_pays=NULL WHERE card_id=1106
+leak exiles | UPDATE card_effects SET spell_destination='exile' WHERE card_id=1106
+miscalculation tax 3 | UPDATE card_effects SET unless_pays='{3}' WHERE card_id=1108 AND event='cast'
+miscalculation cycling {1} | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1108
+miscalculation cycling draws 2 | UPDATE card_effects SET amount=2 WHERE card_id=1108 AND event='activated'
+lies to graveyard | UPDATE card_effects SET spell_destination=NULL WHERE card_id=1375
+lies tax 2 | UPDATE card_effects SET unless_pays='{2}' WHERE card_id=1375
+lies hard counter | UPDATE card_effects SET unless_pays=NULL WHERE card_id=1375
+lapse to graveyard | UPDATE card_effects SET spell_destination=NULL WHERE card_id=1107
+lapse to hand | UPDATE card_effects SET spell_destination='hand' WHERE card_id=1107
+lapse taxes | UPDATE card_effects SET unless_pays='{1}' WHERE card_id=1107
+remand to library | UPDATE card_effects SET spell_destination='library_top' WHERE card_id=1109 AND position=1
+remand to graveyard | UPDATE card_effects SET spell_destination=NULL WHERE card_id=1109 AND position=1
+remand no draw | DELETE FROM card_effects WHERE card_id=1109 AND position=2
+reprieve counters | UPDATE card_effects SET action='counter' WHERE card_id=1044 AND position=1
+reprieve no draw | DELETE FROM card_effects WHERE card_id=1044 AND position=2
+spellbomb bounce {1} | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1128 AND ability_index=1
+spellbomb keeps itself | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1128 AND ability_index=1
+spellbomb destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1128 AND ability_index=1
+spellbomb draw free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1128 AND ability_index=2
+spellbomb draws 2 | UPDATE card_effects SET amount=2 WHERE card_id=1128 AND ability_index=2
+karakas any creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=1531
+karakas untapped | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1531
+karakas taps for U | UPDATE cards SET produces='{U}' WHERE id=1531
