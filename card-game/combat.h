@@ -8,6 +8,9 @@ struct block {
     int attacker_id;
 };
 
+// Indexes of the player's creatures that must attack and can (rule 508.1d). The smallest legal
+// declaration: every legal one contains these.
+std::vector<int> required_attackers(const Battle& b, int player);
 bool can_attack(const Battle& b, const permanent& perm);
 bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes);
 bool declare_blockers(Battle& b, const std::vector<block>& blocks);

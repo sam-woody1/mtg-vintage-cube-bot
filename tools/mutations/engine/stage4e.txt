@@ -1,0 +1,82 @@
+# Stage 4 part 5: fading and granted this-turn triggers.
+
+=== granted triggers fire from the battlefield
+@ triggers.cpp
+<<<
+        if (!ability.granted)
+            trigger_one(
+>>>
+        if (true)
+            trigger_one(
+
+=== granted triggers never fire
+@ triggers.cpp
+<<<
+            if (ability.granted && ability.ability_index == each.ability_index)
+>>>
+            if (false)
+
+=== granted triggers last forever
+@ battle.cpp
+<<<
+    b.turn_triggers.clear();
+>>>
+
+=== grant does nothing
+@ resolution.cpp
+<<<
+            b.turn_triggers.push_back({entry.source, entry.controller, instruction.amount, entry.source_object_id});
+>>>
+            ;
+
+=== fading never sacrifices
+@ resolution.cpp
+<<<
+            if (source->controller == entry.controller) move_card(b, source->id, sacrifice_destination());
+>>>
+            ;
+
+=== fading sacrifice not marked
+@ resolution.cpp
+<<<
+            if (source->controller == entry.controller) move_card(b, source->id, sacrifice_destination());
+>>>
+            if (source->controller == entry.controller) move_card(b, source->id, {zone::graveyard});
+
+=== fading removes nothing
+@ resolution.cpp
+<<<
+                if (--found->second == 0) source->counters.erase(found);
+>>>
+                ;
+
+=== granted self allowed
+@ cards.cpp
+<<<
+        if (ability.granted && condition.subject == trigger_subject::self)
+>>>
+        if (false)
+
+=== granted without a grant
+@ cards.cpp
+<<<
+        if (ability.granted && std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+                return e.action == effect_action::grant_trigger && e.amount == ability.ability_index;
+            }))
+>>>
+        if (false)
+
+=== grant names anything
+@ cards.cpp
+<<<
+                    return ability.granted && ability.ability_index == e.amount;
+>>>
+                    return true;
+
+=== fading anywhere
+@ cards.cpp
+<<<
+            if (t != target_kind::none || e.amount != 1 || e.counter_kind.empty() || !c.is_permanent() ||
+                (e.event != effect_event::triggered && e.event != effect_event::upkeep))
+>>>
+            if (t != target_kind::none)

@@ -1,0 +1,26 @@
+# Stage 4 part 1: linked exile, the Baubles.
+hole mana value 3 | UPDATE card_effects SET target_filter='nonland opponent_controls mv<=3' WHERE card_id=1053
+hole any controller | UPDATE card_effects SET target_filter='nonland mv<=2' WHERE card_id=1053
+hole lands too | UPDATE card_effects SET target_filter='opponent_controls mv<=2' WHERE card_id=1053
+hole for good | UPDATE card_effects SET link=NULL WHERE card_id=1053
+bat not optional | UPDATE card_effects SET optional=0 WHERE card_id=1139 AND position=2
+bat for good | UPDATE card_effects SET link=NULL WHERE card_id=1139
+bat no look | DELETE FROM card_effects WHERE card_id=1139 AND position=1
+bat lands too | UPDATE card_effects SET look_filter=NULL WHERE card_id=1139
+bat no lifelink | DELETE FROM card_keywords WHERE card_id=1139 AND keyword='lifelink'
+bat no flying | DELETE FROM card_keywords WHERE card_id=1139 AND keyword='flying'
+mishra end step | UPDATE card_effects SET delay_step='end' WHERE card_id=1324
+mishra random hand | UPDATE card_effects SET action='look_random_hand' WHERE card_id=1324 AND position=1 AND event='activated'
+mishra draws two | UPDATE card_effects SET amount=2 WHERE card_id=1324 AND event='delayed'
+mishra no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1324
+mishra no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1324
+mishra opponent draws | UPDATE card_effects SET target='opponent' WHERE card_id=1324 AND event='delayed'
+urza end step | UPDATE card_effects SET delay_step=NULL WHERE card_id=1332
+urza top card | UPDATE card_effects SET action='look_library_top' WHERE card_id=1332 AND position=1 AND event='activated'
+urza no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1332
+urza draws two | UPDATE card_effects SET amount=2 WHERE card_id=1332 AND event='delayed'
+sculler lands too | UPDATE card_effects SET look_filter=NULL WHERE card_id=1407
+sculler two cards | UPDATE card_effects SET amount=2 WHERE card_id=1407 AND action='exile_chosen'
+sculler for good | UPDATE card_effects SET link=NULL WHERE card_id=1407
+sculler never returns | DELETE FROM card_triggers WHERE card_id=1407 AND ability_index=2
+sculler returns on leave | UPDATE card_effects SET link='until_source_leaves' WHERE card_id=1407

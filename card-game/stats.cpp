@@ -46,11 +46,11 @@ void expire_stat_modifiers(permanent& object) {
 }
 
 int current_power(const Battle& b, const permanent& object) {
-    if (b.continuous_effects.empty()) return current_stats(object).power;
+    if (no_continuous_effects(b)) return current_stats(object).power;
     return current_characteristics(b, object).stats.power;
 }
 
 int current_toughness(const Battle& b, const permanent& object) {
-    if (b.continuous_effects.empty()) return current_stats(object).toughness;
+    if (no_continuous_effects(b)) return current_stats(object).toughness;
     return current_characteristics(b, object).stats.toughness;
 }

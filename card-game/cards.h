@@ -98,19 +98,41 @@ enum class effect_action {
     double_counters,         // each recipient gets as many more counters of `counter_kind` as it has
     create_token,            // each recipient player creates `amount` tokens of `token`
     remove_counters,         // remove up to `amount` counters of `counter_kind` from each recipient
-    source_to_opponent       // an opponent gains control of the ability's source
+    source_to_opponent,      // an opponent gains control of the ability's source
+    top_to_hand,             // put the top `amount` cards of your library into your hand (revealed)
+    into_library,            // put the target into its owner's library `amount`th from the top
+    exile_chosen,            // the player reveals their hand; the controller picks cards to exile
+    return_linked,           // return the cards exiled with this permanent to where they came from
+    schedule,                // set up this ability's 'delayed' rows for the next `delay_step`
+    look_library_top,        // the controller looks at the top card of each recipient's library
+    look_random_hand,        // the controller looks at a card at random from each recipient's hand
+    shuffle_self_into_library,  // the spell goes into its owner's library as it finishes, which is shuffled
+    exile_self,              // the spell is exiled as it finishes ("Exile Time Spiral")
+    shuffle_hand_graveyard,  // each recipient shuffles their hand and graveyard into their library
+    exile_hand,              // each recipient exiles their hand face down
+    extra_turn,              // the recipient takes an extra turn after this one
+    grant_trigger,           // the controller gets the source's granted trigger `amount` until end of turn
+    remove_counter_or_sacrifice   // fading: remove a `counter_kind` counter from the source; if you can't, sacrifice it
+};
+
+// How an exile is linked to the permanent whose ability exiled the card (rule 610.3).
+enum class exile_link {
+    none,
+    until_source_leaves,   // "until this leaves the battlefield": it returns when the source leaves
+    exiled_with_source     // "the exiled card": a later return_linked instruction returns it
 };
 
 struct card;
 enum class target_kind {
-    none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
+    none, any, creature, player, you, opponent, each_creature, each_permanent, each_opponent, spell,
     graveyard_card, own_graveyard_card, graveyard_creature, own_graveyard_creature,
     graveyard_permanent, own_graveyard_permanent, exile_card, permanent,
     each_player,   // both players: draws and discards go in APNAP order, the rest at once
     targeting_object,  // the spell or ability whose targeting triggered this (ward: "counter it")
     self,              // the permanent whose ability this is ("this creature gets +1/+1")
     target_controller, // "its controller": who controlled the previous instruction's target
-    target_opponent    // "target opponent": a chosen player who is an opponent
+    target_opponent,   // "target opponent": a chosen player who is an opponent
+    event_object       // "that creature": the permanent the trigger's event was about
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -131,7 +153,9 @@ enum class keyword {
     first_strike,    // deals combat damage in the first-strike damage step
     double_strike,   // deals combat damage in both combat damage steps
     battle_cry,      // the loader adds its attack trigger
-    prowess          // whenever you cast a noncreature spell, it gets +1/+1 until end of turn
+    prowess,         // whenever you cast a noncreature spell, it gets +1/+1 until end of turn
+    exalted,         // whenever a creature you control attacks alone, it gets +1/+1 until end of turn
+    ravenous         // enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters
 };
 
 enum class card_type {
@@ -153,8 +177,9 @@ struct stat_bound {
     filter_stat stat = filter_stat::mana_value;
     bool at_most = true;   // value <= limit; false means value >= limit
     int limit = 0;
+    bool of_x = false;     // the limit is X ("mv<=x"), filled in as the spell resolves
     bool operator==(const stat_bound& other) const {
-        return stat == other.stat && at_most == other.at_most && limit == other.limit;
+        return stat == other.stat && at_most == other.at_most && limit == other.limit && of_x == other.of_x;
     }
 };
 enum class filter_controller { any, you, opponent };
@@ -178,6 +203,20 @@ struct target_filter {
     std::vector<target_alternative> alternatives{};   // empty: no further restriction
     bool another = false;   // "another target ...": not the ability's own source (term 'another')
     bool empty() const { return alternatives.empty(); }   // 'another' always comes with an alternative
+    bool uses_x() const {
+        for (const auto& alternative : alternatives)
+            for (const auto& bound : alternative.bounds)
+                if (bound.of_x) return true;
+        return false;
+    }
+    // This filter with X filled in.
+    target_filter with_x(int x) const {
+        target_filter result = *this;
+        for (auto& alternative : result.alternatives)
+            for (auto& bound : alternative.bounds)
+                if (bound.of_x) bound.limit = x;
+        return result;
+    }
 };
 // library_top: "then shuffle and put that card on top".
 enum class search_destination { hand, battlefield, library_top, graveyard };
@@ -275,6 +314,15 @@ struct effect {
     // The amount is the number of artifacts the damaged player controls (amount_from
     // 'recipient_artifacts').
     bool amount_is_recipient_artifacts = false;
+    // The amount is the first target's power as resolution began ("gains life equal to its power").
+    bool amount_is_target_power = false;
+    // The amount is the total mana value of the cards an earlier top_to_hand instruction of the
+    // same ability moved ("You lose life equal to its mana value").
+    bool amount_is_moved_mana_value = false;
+    bool amount_is_source_power = false;   // the source's power (last known, if it has left)
+    bool amount_is_count = false;          // permanents the controller controls matching count_filter
+    target_filter count_filter{};
+    int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
     // What happens to each object this instruction puts onto the battlefield or exiles:
     std::string counter_kind{};                 // put_counters, double_counters: "+1/+1", "wish", ...
     int token_card_id = 0;                      // create_token: the token's definition (a token card)
@@ -288,6 +336,9 @@ struct effect {
     std::optional<keyword> then_gains{};        // "That creature gains haste"
     bool then_gains_until_end_of_turn = false;  // ... "until end of turn"
     bool then_delayed = false;   // this ability's 'delayed' rows trigger for it at the next end step
+    exile_link link = exile_link::none;            // exile, exile_chosen: linked to the source
+    trigger_step delay_step = trigger_step::end;   // schedule: when the 'delayed' rows trigger
+    bool delay_your_main = false;                  // schedule: at your next main phase instead
     effect_condition condition = effect_condition::none;
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
@@ -361,6 +412,8 @@ struct activated_ability {
     // "Remove N counters of a kind from this permanent" is part of the cost; "any" is any kind.
     std::string remove_counter_kind{};
     int remove_counter_count = 0;
+    int discard_cost = 0;           // "Discard N cards" is part of the cost (cost_choice::discard_ids)
+    int exile_graveyard_cost = 0;   // "Exile N cards from your graveyard" (cost_choice::exile_ids)
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -400,6 +453,34 @@ struct triggered_ability {
     target_filter filter{};   // the event's object must match; "you" is this ability's controller
     effect_event effects = effect_event::triggered;
     int ability_index = 1;
+    // Not the permanent's own: a grant_trigger instruction gives it to the controller for the rest
+    // of the turn, whether or not the permanent stays ("this turn", rule 603.7).
+    bool granted = false;
+};
+
+// What a static ability does (see docs/static-abilities-design.md). The first two change
+// characteristics and feed the layer system; the rest change a rule, asked by a query in
+// static_abilities.h.
+enum class static_effect {
+    adjust_stats,          // affected permanents get +power/+toughness
+    grant_keyword,         // affected permanents have a keyword
+    extra_land_plays,      // its controller may play `amount` more lands each turn (-1: any number)
+    cost_increase,         // spells matching spell_filter cost `amount` more generic mana
+    attacks_each_combat,   // affected creatures attack each combat if able
+    doesnt_untap           // this permanent doesn't untap during its controller's untap step
+};
+enum class static_condition { none, delirium };   // delirium: 4+ card types in its controller's graveyard
+
+struct static_ability {
+    static_effect effect = static_effect::adjust_stats;
+    bool affects_self = false;          // "this creature"; otherwise `filter`, from the source's view
+    target_filter filter{};             // 'you_control' is the source's controller, 'another' leaves it out
+    continuous_change change{};         // adjust_stats, grant_keyword
+    int amount = 0;                     // extra_land_plays, cost_increase
+    target_filter spell_filter{};       // cost_increase: which spells (empty: every spell)
+    trigger_player player = trigger_player::any;   // cost_increase: whose spells (any = each player's)
+    static_condition condition = static_condition::none;
+    int position = 0;
 };
 
 // The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,
@@ -451,13 +532,22 @@ struct card{
     std::vector<mana_ability> mana_abilities{};
     std::vector<triggered_ability> triggers{};
     std::vector<sacrifice_requirement> additional_sacrifices{};   // "As an additional cost to cast this spell"
+    bool x_life_cost = false;   // "As an additional cost to cast this spell, pay X life": X is chosen without {X}
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
     std::vector<keyword> keywords;  // flying, haste... (from card_keywords)
     // "This creature enters with N counters on it" (card_entering_counters; rule 614.1c).
     std::vector<std::pair<std::string, int>> entering_counters{};
+    std::vector<std::string> entering_counters_x{};   // "enters with X ... counters on it"
     std::vector<zone_replacement_rule> zone_replacements{};
     std::vector<draw_rule> draw_replacements{};
     bool doesnt_untap = false;   // "doesn't untap during your untap step"
+    // Static abilities (card_static_abilities; rule 604): active while it is on the battlefield.
+    std::vector<static_ability> statics{};
+    bool has_characteristic_statics() const {
+        return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
+            return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword;
+        });
+    }
 
     bool has_keyword(keyword k) const {
         return std::find(keywords.begin(), keywords.end(), k) != keywords.end();

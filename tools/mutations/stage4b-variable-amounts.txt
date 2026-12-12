@@ -1,0 +1,28 @@
+# Stage 4 part 2: variable amounts.
+absent lands too | UPDATE card_effects SET target_filter=NULL WHERE card_id=1045
+absent on top | UPDATE card_effects SET amount_x=NULL, amount=1 WHERE card_id=1045
+gsz any color | UPDATE card_effects SET search_filter='mv<=x' WHERE card_id=1300 AND position=1
+gsz any mana value | UPDATE card_effects SET search_filter='green' WHERE card_id=1300 AND position=1
+gsz to hand | UPDATE card_effects SET search_destination='hand' WHERE card_id=1300 AND position=1
+gsz stays in graveyard | DELETE FROM card_effects WHERE card_id=1300 AND position=2
+ballista fixed counters | UPDATE card_entering_counters SET per_x=0, amount=1 WHERE card_id=1307
+ballista free growth | UPDATE card_activated_abilities SET mana_cost='{3}' WHERE card_id=1307 AND ability_index=1
+ballista two damage | UPDATE card_effects SET amount=2 WHERE card_id=1307 AND ability_index=2
+ballista wrong counter | UPDATE card_activated_abilities SET remove_counter_kind='charge' WHERE card_id=1307 AND ability_index=2
+ballista grows twice | UPDATE card_effects SET amount=2 WHERE card_id=1307 AND ability_index=1
+rabbit not ravenous | DELETE FROM card_keywords WHERE card_id=1011
+rabbit one token | UPDATE card_effects SET amount_from=NULL, amount=1 WHERE card_id=1011
+ouro opponent's creatures | UPDATE card_effects SET target_filter=NULL WHERE card_id=1288
+ouro one counter | UPDATE card_effects SET amount_from=NULL, amount=1 WHERE card_id=1288
+ouro every turn | UPDATE card_triggers SET player='any' WHERE card_id=1288
+harvester no blood | DELETE FROM card_effects WHERE card_id=1388 AND event='triggered'
+harvester any artifact | UPDATE card_effects SET count_filter='artifact' WHERE card_id=1388 AND event='activated'
+harvester once | UPDATE card_effects SET amount_multiplier=-1 WHERE card_id=1388 AND event='activated'
+harvester instant speed | UPDATE card_activated_abilities SET sorcery_speed=0 WHERE card_id=1388
+harvester no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1388
+deluge free | DELETE FROM card_additional_costs WHERE card_id=1183
+deluge pump | UPDATE card_effects SET amount_multiplier=NULL WHERE card_id=1183
+deluge yours only | UPDATE card_effects SET target_filter='you_control' WHERE card_id=1183
+rivalry free | DELETE FROM card_additional_costs WHERE card_id=1424
+rivalry creatures only | UPDATE card_effects SET target_filter='creature mv<=x' WHERE card_id=1424
+rivalry any mana value | UPDATE card_effects SET target_filter='artifact|creature' WHERE card_id=1424

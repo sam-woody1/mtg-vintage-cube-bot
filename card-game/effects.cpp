@@ -1,4 +1,5 @@
 #include "effects.h"
+#include "rng.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "graveyard_effects.h"
@@ -52,6 +53,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
             result.push_back(target{1 - controller, -1});
             break;
         case target_kind::self:               // resolution finds the source, if it is still there
+        case target_kind::event_object:       // resolution finds the event's object
             if (chosen.permanent_index >= 0) result.push_back(chosen);
             break;
         case target_kind::targeting_object:   // resolution fills in the spell or ability's ID
@@ -60,6 +62,14 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
         case target_kind::each_player:
             result.push_back(target{b.active_player, -1});
             result.push_back(target{1 - b.active_player, -1});
+            break;
+        case target_kind::each_permanent:   // "all artifacts and creatures with ...": its filter applies
+            for (int p = 0; p < 2; ++p) {
+                const auto& field = b.players[p].battlefield;
+                for (std::size_t i = 0; i < field.size(); ++i)
+                    if (e.filter.empty() || matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))
+                        result.push_back(target{p, static_cast<int>(i)});
+            }
             break;
         case target_kind::each_creature:   // "each creature [you control]": its filter applies
             for (int p = 0; p < 2; ++p) {
@@ -114,10 +124,29 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                     gain_life(b.players[each.player_index], e.amount);
             break;
         case effect_action::add_mana:
-            // Several alternatives need a choice; resolution asks for it before getting here.
+            // Several alternatives need a choice; resolution asks for it before getting here. With
+            // amount_x the mana is added X times ("add {C} equal to that spell's mana value").
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1 && e.mana().size() == 1)
-                    add_mana(b.players[each.player_index].mana, e.mana().front());
+                    for (int i = 0; i < (e.amount_is_x ? e.amount : 1); ++i)
+                        add_mana(b.players[each.player_index].mana, e.mana().front());
+            break;
+        case effect_action::shuffle_hand_graveyard: {   // everything moves first, then each library is shuffled
+            std::vector<zone_move> moves;
+            std::vector<int> players;
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                players.push_back(each.player_index);
+                for (const auto& object : b.players[each.player_index].hand) moves.push_back({object.id, {zone::library}});
+                for (const auto& object : b.players[each.player_index].graveyard) moves.push_back({object.id, {zone::library}});
+            }
+            if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+            for (int player : players) engine_detail::shuffle_library(b, player);
+            break;
+        }
+        case effect_action::extra_turn:
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1) b.extra_turns.push_back(each.player_index);
             break;
         case effect_action::discard_random: {   // each player's cards are picked, then all go at once
             std::vector<zone_move> moves;
@@ -125,7 +154,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
                 std::vector<int> hand;
                 for (const auto& card_in_hand : b.players[each.player_index].hand) hand.push_back(card_in_hand.id);
-                std::shuffle(hand.begin(), hand.end(), b.rng);
+                engine_rng::shuffle(hand, b.rng);
                 hand.resize(std::min(hand.size(), static_cast<std::size_t>(std::max(e.amount, 0))));
                 for (int id : hand) moves.push_back({id, {zone::graveyard}, true});
             }
@@ -161,6 +190,15 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         case effect_action::untap_source:   // handled during resolution, which knows the source
         case effect_action::source_to_opponent:
+        case effect_action::top_to_hand:
+        case effect_action::exile_chosen:
+        case effect_action::shuffle_self_into_library:
+        case effect_action::exile_self:
+        case effect_action::exile_hand:
+        case effect_action::grant_trigger:
+        case effect_action::remove_counter_or_sacrifice:
+        case effect_action::return_linked:
+        case effect_action::schedule:
         case effect_action::source_to_library_top:
         case effect_action::library_look:   // resolution pauses for the player's choice
         case effect_action::discard:
@@ -212,6 +250,31 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             for (int id : permanent_ids(b, targets))
                 engine_detail::move_card(b, id, {zone::exile});
             break;
+        case effect_action::look_library_top:   // the controller now knows that card
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                const auto& library = b.players[each.player_index].library;
+                if (!library.empty())
+                    b.players[each.player_index].library_seen_by[controller].push_back(library.back().id);
+            }
+            break;
+        case effect_action::look_random_hand:
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                auto& owner = b.players[each.player_index];
+                if (owner.hand.empty() || each.player_index == controller) continue;
+                const int id = owner.hand[engine_rng::below(b.rng, static_cast<std::uint32_t>(owner.hand.size()))].id;
+                if (std::find(owner.hand_seen_by_opponent.begin(), owner.hand_seen_by_opponent.end(), id) ==
+                    owner.hand_seen_by_opponent.end())
+                    owner.hand_seen_by_opponent.push_back(id);
+            }
+            break;
+        case effect_action::into_library: {
+            zone_destination destination{zone::library};
+            destination.library_depth = e.amount - 1;
+            for (int id : permanent_ids(b, targets)) engine_detail::move_card(b, id, destination);
+            break;
+        }
         case effect_action::exile_return: {
             std::vector<zone_move> returns;
             for (int id : permanent_ids(b, targets))
@@ -243,7 +306,15 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             }
             break;
         case effect_action::apply_continuous:
-            if (const auto* change = e.continuous()) apply_timed_change(b, targets, *change);
+            if (const auto* change = e.continuous()) {
+                if (e.amount_is_count) {   // "+1/+0 for each ...": the change once per counted object
+                    continuous_change scaled = *change;
+                    scaled.stats = {change->stats.power * e.amount, change->stats.toughness * e.amount};
+                    if (e.amount != 0) apply_timed_change(b, targets, scaled);
+                } else {
+                    apply_timed_change(b, targets, *change);
+                }
+            }
             break;
         case effect_action::create_token:
             if (e.token)

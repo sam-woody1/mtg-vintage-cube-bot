@@ -1,0 +1,113 @@
+#include "static_abilities.h"
+#include "battle.h"
+#include "continuous_effects.h"
+#include "effects.h"
+
+#include <algorithm>
+#include <climits>
+
+namespace {
+// A timed "loses all abilities" effect on this permanent. Statics are not consulted here, so
+// computing characteristics never loops (see the design doc).
+bool lost_abilities(const Battle& b, const permanent& source) {
+    return std::any_of(b.continuous_effects.begin(), b.continuous_effects.end(), [&](const continuous_effect& effect) {
+        if (effect.change.operation != continuous_operation::remove_abilities) return false;
+        if (effect.target_id != 0) return effect.target_id == source.id;
+        const auto& filter = effect.filter;
+        return (!filter.controller || *filter.controller == source.controller) &&
+               (!filter.type || source.source->has_type(*filter.type)) &&
+               (!filter.color || (printed_colors(source.source) & color_bit(*filter.color)) != 0) &&
+               (!filter.ability || source.source->has_keyword(*filter.ability));
+    });
+}
+
+bool condition_holds(const Battle& b, const static_ability& ability, int controller) {
+    switch (ability.condition) {
+        case static_condition::none: return true;
+        case static_condition::delirium: return has_delirium(b, controller);
+    }
+    return false;
+}
+
+bool caster_matches(trigger_player player, int controller, int caster) {
+    switch (player) {
+        case trigger_player::any: return true;
+        case trigger_player::you: return caster == controller;
+        case trigger_player::opponent: return caster != controller;
+    }
+    return false;
+}
+}
+
+std::vector<active_static> active_statics(const Battle& b) {
+    std::vector<active_static> result;
+    for (const auto& player : b.players)
+        for (const auto& source : player.battlefield) {
+            if (source.source->statics.empty() || lost_abilities(b, source)) continue;
+            for (const auto& ability : source.source->statics)
+                if (condition_holds(b, ability, source.controller)) result.push_back({&source, &ability});
+        }
+    return result;
+}
+
+bool any_characteristic_statics(const Battle& b) {
+    for (const auto& player : b.players)
+        for (const auto& source : player.battlefield)
+            if (source.source->has_characteristic_statics()) return true;
+    return false;
+}
+
+bool static_affects(const Battle& b, const active_static& active, const permanent& object) {
+    if (active.ability->affects_self) return object.id == active.source->id;
+    if (active.ability->filter.another && object.id == active.source->id) return false;
+    return matches_filter(active.ability->filter, permanent_filter_subject(b, object), active.source->controller);
+}
+
+bool has_delirium(const Battle& b, int player) {
+    static constexpr card_type kinds[] = {card_type::creature, card_type::instant, card_type::sorcery,
+                                          card_type::land, card_type::artifact, card_type::enchantment};
+    int found = 0;
+    for (const auto kind : kinds)
+        if (std::any_of(b.players[player].graveyard.begin(), b.players[player].graveyard.end(),
+                        [kind](const card_instance& each) { return each.source->has_type(kind); }))
+            ++found;
+    return found >= 4;
+}
+
+int land_plays_allowed(const Battle& b, int player) {
+    int allowed = 1;
+    for (const auto& active : active_statics(b)) {
+        if (active.ability->effect != static_effect::extra_land_plays || active.source->controller != player) continue;
+        if (active.ability->amount < 0) return INT_MAX;
+        allowed += active.ability->amount;
+    }
+    return allowed;
+}
+
+mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost) {
+    mana_cost result = cost;
+    for (const auto& active : active_statics(b)) {
+        const auto& ability = *active.ability;
+        if (ability.effect != static_effect::cost_increase ||
+            !caster_matches(ability.player, active.source->controller, caster))
+            continue;
+        if (!ability.spell_filter.empty() &&
+            !matches_filter(ability.spell_filter, card_filter_subject(spell, caster), active.source->controller))
+            continue;
+        result.generic_cost += ability.amount;
+    }
+    return result;
+}
+
+bool must_attack(const Battle& b, const permanent& object) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::attacks_each_combat && static_affects(b, active, object))
+            return true;
+    return false;
+}
+
+bool untaps_during_untap(const Battle& b, const permanent& object) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::doesnt_untap && static_affects(b, active, object)) return false;
+    return true;
+}

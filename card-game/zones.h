@@ -21,6 +21,10 @@ struct zone_destination {
     int controller = -1;   // battlefield only, defaults to the owner
     bool library_bottom = false;
     bool enters_tapped = false;
+    int library_depth = 0;   // library: how many cards stay above it (0: on top)
+    int x = 0;               // battlefield: the value of X its spell was cast with
+    bool face_down = false;  // exile: face down
+    bool sacrificed = false; // from the battlefield: it is being sacrificed (raises a sacrificed event)
 };
 
 struct zone_move {
@@ -32,6 +36,15 @@ struct zone_move {
 namespace engine_detail {
 card_instance make_card_instance(Battle& b, int owner, card source);
 std::optional<zone_location> locate_card(const Battle& b, int object_id);
+// Returns the cards exiled with this permanent (by its battlefield ID). `leaving`: only those
+// exiled "until it leaves the battlefield".
+void return_linked_exiles(Battle& b, int source_object_id, bool leaving);
+// Where a sacrificed permanent goes (rule 701.21a): its owner's graveyard, marked as sacrificed.
+inline zone_destination sacrifice_destination() {
+    zone_destination to{zone::graveyard};
+    to.sacrificed = true;
+    return to;
+}
 // Movement returns the new object ID. Hand, graveyard and library destinations
 // always use the card's owner. The input handle expires on a successful move.
 std::optional<int> move_card(Battle& b, int object_id, zone_destination destination);

@@ -20,6 +20,7 @@ struct permanent : card_instance {
     int blocking_id = -1;   
     bool blocked = false;   
     std::vector<stat_modifier> stat_modifiers{};
+    int x = 0;   // the value of X its spell was cast with (rule 107.3m); 0 otherwise
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.
     std::map<std::string, int> counters{};
@@ -50,6 +51,9 @@ struct Player {
     std::vector<permanent> battlefield;
     std::vector<card_instance> graveyard;
     std::vector<int> hand_seen_by_opponent{};   // object IDs of hand cards the opponent has seen
+    // Object IDs of library cards each player has looked at (indexed by viewer); a shuffle forgets them.
+    std::vector<int> library_seen_by[2]{};
+    int times_shuffled = 0;   // how many times this player's library has been shuffled
 };
 
 void lose_life (Player& player, int amount);

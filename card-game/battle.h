@@ -30,7 +30,27 @@ struct delayed_trigger {
     int controller;
     int ability_index;
     int source_object_id;
-    int object_id;
+    int object_id;                              // "it", or 0 when it isn't about an object
+    trigger_step step = trigger_step::end;      // the next beginning of this step
+    bool your_main = false;                     // instead: the controller's next main phase
+    int amount = 0;                             // an amount fixed when it was set up (the trigger's X)
+};
+
+// A triggered ability a player has until end of turn (rule 603.7): the source's granted ability
+// `ability_index`.
+struct turn_trigger {
+    card_ref source;
+    int controller;
+    int ability_index;
+    int source_object_id;
+};
+
+// A card exiled by a permanent's ability and linked to it (rule 610.3, 607).
+struct linked_exile {
+    int source_object_id;   // the permanent whose ability exiled it
+    int card;               // card_identity::id of the exiled card
+    zone return_to;         // where it returns: the battlefield or its owner's hand
+    bool on_leave;          // returns as soon as the source leaves the battlefield
 };
 
 namespace engine_detail {
@@ -54,6 +74,13 @@ struct Battle {
     int next_cast_permission_id = 1;
     std::vector<continuous_effect> continuous_effects;
     std::vector<delayed_trigger> delayed_triggers;
+    std::vector<linked_exile> linked_exiles;
+    // Each object's power as it last existed on the battlefield (rule 608.2h), by its ID there.
+    std::map<int, int> last_known_power;
+    // Extra turns still to come; the last one added is taken first (rule 500.7).
+    std::vector<int> extra_turns;
+    std::vector<turn_trigger> turn_triggers;   // granted "this turn" triggers; they end at cleanup
+    int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order
     std::optional<engine_detail::zone_move_batch> zone_moves;
     int next_zone_choice_id = 1;
     // Steps that wait for a paused zone move to finish, run in order (see continue_after_game_event).

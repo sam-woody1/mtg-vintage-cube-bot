@@ -1,0 +1,34 @@
+thalia taxes creature spells | UPDATE card_static_abilities SET spell_filter=NULL WHERE card_id=1017
+thalia taxes opponents only | UPDATE card_static_abilities SET player='opponent' WHERE card_id=1017
+thalia taxes you only | UPDATE card_static_abilities SET player='you' WHERE card_id=1017
+thalia costs 2 more | UPDATE card_static_abilities SET amount=2 WHERE card_id=1017
+thalia no first strike | DELETE FROM card_keywords WHERE card_id=1017
+drc surveils for any spell | UPDATE card_triggers SET filter=NULL WHERE card_id=1191
+drc surveils for opponents | UPDATE card_triggers SET player='any' WHERE card_id=1191
+drc surveil 2 | UPDATE card_effects SET amount=2 WHERE card_id=1191
+drc stats without delirium | UPDATE card_static_abilities SET condition=NULL WHERE card_id=1191 AND position=1
+drc flying without delirium | UPDATE card_static_abilities SET condition=NULL WHERE card_id=1191 AND position=2
+drc attacks without delirium | UPDATE card_static_abilities SET condition=NULL WHERE card_id=1191 AND position=3
+drc +2/+1 | UPDATE card_static_abilities SET continuous_toughness=1 WHERE card_id=1191 AND position=1
+drc no flying | DELETE FROM card_static_abilities WHERE card_id=1191 AND position=2
+drc no attack requirement | DELETE FROM card_static_abilities WHERE card_id=1191 AND position=3
+rabble all goblins attack | UPDATE card_static_abilities SET filter='creature Goblin you_control' WHERE card_id=1209
+rabble every creature attacks | UPDATE card_static_abilities SET filter='another creature you_control' WHERE card_id=1209
+rabble opponents' goblins attack | UPDATE card_static_abilities SET filter='another creature Goblin' WHERE card_id=1209
+rabble token every turn | UPDATE card_triggers SET player='any' WHERE card_id=1209 AND ability_index=1
+rabble token at upkeep | UPDATE card_triggers SET step='upkeep' WHERE card_id=1209 AND ability_index=1
+rabble two tokens | UPDATE card_effects SET amount=2 WHERE card_id=1209 AND action='create_token'
+rabble counts itself | UPDATE card_effects SET count_filter='creature Goblin attacking' WHERE card_id=1209 AND action='apply_continuous'
+rabble counts every attacker | UPDATE card_effects SET count_filter='another creature attacking' WHERE card_id=1209 AND action='apply_continuous'
+rabble counts idle goblins | UPDATE card_effects SET count_filter='another creature Goblin' WHERE card_id=1209 AND action='apply_continuous'
+rabble +1/+1 each | UPDATE card_effects SET continuous_toughness=1 WHERE card_id=1209 AND action='apply_continuous'
+goblin token without haste | DELETE FROM card_keywords WHERE card_id=3019
+goblin token not a goblin | DELETE FROM card_subtypes WHERE card_id=3019
+goblin token green | UPDATE token_cards SET colors='G' WHERE card_id=3019
+goblin token 2/1 | UPDATE cards SET power=2 WHERE id=3019
+fastbond one extra land | UPDATE card_static_abilities SET amount=1 WHERE card_id=1305
+fastbond damage from the first land | UPDATE card_triggers SET min_nth_this_turn=0 WHERE card_id=1305
+fastbond damage from the third land | UPDATE card_triggers SET min_nth_this_turn=3 WHERE card_id=1305
+fastbond any player's lands | UPDATE card_triggers SET player='any' WHERE card_id=1305
+fastbond damages the opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1305
+fastbond deals 2 | UPDATE card_effects SET amount=2 WHERE card_id=1305

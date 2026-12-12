@@ -1,0 +1,140 @@
+# Stage 3 part 5: combat damage triggers, discard and graveyard-exile costs, amounts from objects.
+
+=== combat damage trigger never raised
+@ damage.cpp
+<<<
+            if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
+>>>
+            if (const permanent* source = nullptr) {
+
+=== noncombat damage raises it too
+@ damage.cpp
+<<<
+            if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
+>>>
+            if (const permanent* source = find_permanent(b, hit.source_id)) {
+
+=== event player is the attacker
+@ damage.cpp
+<<<
+engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, hit.recipient.player};
+>>>
+engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, source->controller};
+
+=== event has no object filter
+@ damage.cpp
+<<<
+                event.object = permanent_filter_subject(b, *source);
+
+>>>
+
+
+=== discard count unchecked
+@ abilities.cpp
+<<<
+    if (static_cast<int>(picks.size()) != count) return false;
+>>>
+    if (static_cast<int>(picks.size()) > count) return false;
+
+=== duplicate picks allowed
+@ abilities.cpp
+<<<
+        if (std::find(picks.begin(), picks.begin() + i, picks[i]) != picks.begin() + i) return false;
+>>>
+
+=== picks from any zone
+@ abilities.cpp
+<<<
+        if (std::none_of(zone_cards.begin(), zone_cards.end(), [&](const card_instance& each) { return each.id == picks[i]; }))
+            return false;
+>>>
+
+
+=== discard cost not paid
+@ abilities.cpp
+<<<
+    for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
+>>>
+
+
+=== discard cost isn't a discard
+@ abilities.cpp
+<<<
+    for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
+>>>
+    for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}});
+
+=== exile cost not paid
+@ abilities.cpp
+<<<
+    for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});
+>>>
+
+
+=== exile cost goes to the hand
+@ abilities.cpp
+<<<
+    for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});
+>>>
+    for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::hand}});
+
+=== discard picks read from the graveyard
+@ abilities.cpp
+<<<
+    if (!cards_fit(b.players[player].hand, payment.choice.discard_ids
+>>>
+    if (!cards_fit(b.players[player].graveyard, payment.choice.discard_ids
+
+=== top_to_hand takes one card
+@ resolution.cpp
+<<<
+            int count = instruction.amount;
+            for (auto it = library.rbegin();
+>>>
+            int count = 1;
+            for (auto it = library.rbegin();
+
+=== top_to_hand takes the bottom
+@ resolution.cpp
+<<<
+            for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count) {
+                moves.push_back({it->id, {zone::hand}});
+>>>
+            for (auto it = library.begin(); count > 0 && it != library.end(); ++it, --count) {
+                moves.push_back({it->id, {zone::hand}});
+
+=== mana value of the last card only
+@ resolution.cpp
+<<<
+                progress.moved_mana_value += it->source->cost.mana_value();
+>>>
+                progress.moved_mana_value = it->source->cost.mana_value();
+
+
+=== moved value reads the target
+@ resolution.cpp
+<<<
+                           : instruction.amount_is_moved_mana_value ? progress.moved_mana_value
+>>>
+                           : instruction.amount_is_moved_mana_value ? first(progress.target_mana_values)
+
+=== power reads mana value
+@ resolution.cpp
+<<<
+                           : instruction.amount_is_target_power     ? first(progress.target_powers)
+>>>
+                           : instruction.amount_is_target_power     ? first(progress.target_mana_values)
+
+=== power read as toughness plus one
+@ resolution.cpp
+<<<
+    return object ? current_power(b, *object) : -1;
+>>>
+    return object ? current_toughness(b, *object) + 1 : -1;
+
+=== power read when the instruction applies
+@ resolution.cpp
+<<<
+        progress.target_powers.push_back(target_power(b, entry.targets[i]));
+>>>
+        progress.target_powers.push_back(0);

@@ -137,8 +137,8 @@ void test_rejected_rows() {
         {"INSERT INTO card_effects (card_id, position, event, action, amount, target, counter_kind) "
          "VALUES (5, 2, 'cast', 'double_counters', 2, 'each_creature', '+1/+1')", "double_counters with an amount"},
         {"UPDATE card_effects SET counter_kind = '+1/+1' WHERE card_id = 5", "counter_kind on gain_life"},
-        {"INSERT INTO card_entering_counters VALUES (5, '+1/+1', 1)", "an instant entering with counters"},
-        {"INSERT INTO card_entering_counters VALUES (107, 'Wish', 1)", "an entering counter with a bad name"},
+        {"INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (5, '+1/+1', 1)", "an instant entering with counters"},
+        {"INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (107, 'Wish', 1)", "an entering counter with a bad name"},
     };
     expect_rejected_rows(cases, "counter rows");
 }

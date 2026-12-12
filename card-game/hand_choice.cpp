@@ -85,6 +85,15 @@ std::vector<int> known_hand_cards(const Battle& b, int viewer) {
     return ids;
 }
 
+std::vector<int> known_library_cards(const Battle& b, int viewer, int owner) {
+    const auto& library = b.players[owner].library;
+    const auto& seen = b.players[owner].library_seen_by[viewer];
+    std::vector<int> ids;
+    for (auto it = library.rbegin(); it != library.rend(); ++it)
+        if (std::find(seen.begin(), seen.end(), it->id) != seen.end()) ids.push_back(it->id);
+    return ids;
+}
+
 void engine_detail::reveal_hand(Battle& b, int viewer, int owner) {
     if (viewer == owner) return;
     auto& seen = b.players[owner].hand_seen_by_opponent;

@@ -37,6 +37,14 @@ void run_cube_catalog_tests() {
     all_tested.insert(all_tested.end(), cube_stage3b_cards_with_tests.begin(), cube_stage3b_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage3c_cards_with_tests.begin(), cube_stage3c_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage3d_cards_with_tests.begin(), cube_stage3d_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage3e_cards_with_tests.begin(), cube_stage3e_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage3f_cards_with_tests.begin(), cube_stage3f_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage4a_cards_with_tests.begin(), cube_stage4a_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage4b_cards_with_tests.begin(), cube_stage4b_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage4c_cards_with_tests.begin(), cube_stage4c_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage4d_cards_with_tests.begin(), cube_stage4d_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage4e_cards_with_tests.begin(), cube_stage4e_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage5a_cards_with_tests.begin(), cube_stage5a_cards_with_tests.end());
     const std::set<std::string> tested(all_tested.begin(), all_tested.end());
     CHECK(tested.size() == all_tested.size());
     CHECK(linked == tested);

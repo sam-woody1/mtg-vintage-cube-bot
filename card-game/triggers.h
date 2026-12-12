@@ -27,6 +27,6 @@ void raise_event(Battle& b, const game_event& event);
 
 trigger_zone trigger_zone_of(zone area);
 
-// The end step has begun: every delayed trigger waiting for it triggers.
-void fire_delayed_triggers(Battle& b);
+// A step has begun: every delayed trigger waiting for it triggers.
+void fire_delayed_triggers(Battle& b, trigger_step step);
 }

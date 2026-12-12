@@ -31,6 +31,19 @@ void remove_cost_counters(permanent& source, const std::string& kind, int count)
         if ((it->second -= taken) == 0) source.counters.erase(it);
     }
 }
+
+// The picks for a "discard N" or "exile N from your graveyard" cost: exactly `count` different
+// cards from `zone_cards`. (The source is on the battlefield: abilities activated from hand can't
+// have these costs.)
+bool cards_fit(const std::vector<card_instance>& zone_cards, const std::vector<int>& picks, int count) {
+    if (static_cast<int>(picks.size()) != count) return false;
+    for (std::size_t i = 0; i < picks.size(); ++i) {
+        if (std::find(picks.begin(), picks.begin() + i, picks[i]) != picks.begin() + i) return false;
+        if (std::none_of(zone_cards.begin(), zone_cards.end(), [&](const card_instance& each) { return each.id == picks[i]; }))
+            return false;
+    }
+    return true;
+}
 }
 
 bool activate_ability(Battle& b, int player, int source_id, int ability_index,
@@ -70,6 +83,9 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     const auto sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices,
                                                            payment.choice.sacrifice_ids);
     if (!sacrifices) return false;
+    if (!cards_fit(b.players[player].hand, payment.choice.discard_ids, ability->discard_cost) ||
+        !cards_fit(b.players[player].graveyard, payment.choice.exile_ids, ability->exile_graveyard_cost))
+        return false;
 
     auto& state = b.players[player];
     const auto cost = choose_payment(state.mana, state.life - ability->life, ability->mana, payment.choice,
@@ -89,10 +105,12 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                                                                 ability->remove_counter_count);
     // The costs that move objects are paid together.
     std::vector<zone_move> moves;
-    for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});
-    if (ability->sacrifice_source) moves.push_back({source_id, {zone::graveyard}});
+    for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
+    if (ability->sacrifice_source) moves.push_back({source_id, engine_detail::sacrifice_destination()});
     if (ability->return_source_to_hand) moves.push_back({source_id, {zone::hand}});
     if (ability->from_hand) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
+    for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
+    for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     engine_detail::grant_priority(b, player);
     return true;

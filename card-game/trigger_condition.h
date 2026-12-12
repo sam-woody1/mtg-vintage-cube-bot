@@ -15,7 +15,10 @@ enum class trigger_event {
     discards,             // a player discards a card
     plays_land,           // a player plays a land
     becomes_target,       // a permanent becomes the target of a spell or ability (`player` controls it)
-    creates_tokens        // a player creates one or more tokens at once (`player` creates them)
+    creates_tokens,       // a player creates one or more tokens at once (`player` creates them)
+    deals_combat_damage,  // a creature deals combat damage to a player (`player` is the one dealt damage)
+    attacks_alone,        // a creature is the only one declared as an attacker (`player` attacks)
+    sacrificed            // a player sacrifices a permanent (`player` sacrifices it)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),
@@ -36,5 +39,7 @@ struct trigger_condition {
     std::optional<trigger_zone> from{};
     std::optional<trigger_zone> to{};
     std::optional<trigger_step> step{};
-    int nth_this_turn = 0;   // cast and draws: only the player's Nth this turn (0: every one)
+    int nth_this_turn = 0;   // cast, draws, plays_land: only the player's Nth this turn (0: every one)
+    int min_nth_this_turn = 0;   // ... or only their Nth and later ("if it wasn't the first")
+    int min_source_x = 0;    // only if X for the source permanent was at least this (ravenous)
 };

@@ -22,9 +22,9 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
 | 2 | Targeting, search, hand and library (181 after part 8; one part left) | ~168 | ~75 |
-| 3 | Keywords, counters, tokens, combat (in progress: 209) | ~202 | ~34 |
-| 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
-| 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
+| 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
+| 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
+| 5 | Static effects, alternative costs, modes, choices (251 after part 1) | ~453 | ~189 |
 | 6 | Planeswalkers, attachments, faces, copy | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
@@ -263,7 +263,7 @@ Audit item 8, done before Stage 3. Still 160 playable cards; no card behaviour c
 - **Discards are marked.** Discards from effects, cleanup, cycling and Lion's Eye Diamond raise `discards`; other hand-to-graveyard moves don't. Players count spells cast and cards drawn each turn.
 - **Tests.** Fixture cards 75–81 cover each event, both players, the Nth draw, look-back on simultaneous moves, and 13 rejected rows.
 
-## Stage 3: keywords, counters, tokens and combat (~34 new cards)
+## Stage 3: keywords, counters, tokens and combat (done, 42 cards)
 
 - **Keywords:** flash, lifelink, first strike, double strike (check against the existing combat damage steps), menace, reach, defender, indestructible, hexproof, shroud, ward, protection (from colour, player, everything) and prowess.
 - **Counters:** a counter map on permanents covering +1/+1, -1/-1 (with annihilation), stun and named counters. Counters feed the layer evaluator.
@@ -295,7 +295,7 @@ Part 2: counters (done, 3 cards)
 - Engine tests are in `tests/counter_tests.cpp`, with fixture cards 107 (Seasoned Recruit, a 0/0 entering with two +1/+1 counters) and 108 (Withering Shade, -1/-1 counters), and 8 rejected rows.
 - Playable: Luminarch Aspirant, Super Shredder and Bristly Bill, Spine Sower. Tests are in `tests/cube_stage3b_tests.cpp`.
 - A mutation run changed 20 rows (`tools/mutations/stage3b-counters.txt`), and each one fails the suite. Engine mutations also fail it: ignoring -1/-1 counters or all counters in either stat path, no annihilation, keeping empty counter entries, no entering counters, setting instead of adding, and ignoring the each_creature filter.
-- Still to do for counters: removing counters as a cost (Glen Elendra Guardian, Wishclaw Talisman, Staff of the Storyteller), stun counters (Cryogen Relic), "up to N targets" (Agent Bishop), level up (Hexdrinker) and fading (Parallax Wave).
+- Removing counters as a cost, stun counters and "up to N targets" were done in part 4. Level up and fading moved to Stage 4.
 
 Part 3: tokens (done, 10 cards)
 - **Token definitions** are `cards` rows with no mana cost plus a `token_cards` row giving their colors (a color indicator, so they keep a color without a cost). They carry types, subtypes, keywords and abilities like any card. A deck can't list one. Cube token definitions use IDs from 3001 in `cube_abilities.sql`.
@@ -305,7 +305,7 @@ Part 3: tokens (done, 10 cards)
 - Engine tests are in `tests/token_tests.cpp`, with fixture cards 109 (Squire, a token) and 110 (Call the Squires), and 9 rejected rows plus a deck that lists a token.
 - Playable: Thraben Inspector, Monastery Mentor, Third Path Iconoclast, Ravenous Robots, Retrofitter Foundry, Legion Extruder, Thopter Foundry, Lingering Souls, Titania, Protector of Argoth and Generous Ent. Tests are in `tests/cube_stage3c_tests.cpp`.
 - Engine mutations fail the suite: no color indicator, ignoring or inverting the token filter, no enters event, no entered turn, no entering counters, the wrong controller, one token instead of N, tokens lingering in any zone, a deck holding a token, a token loop or a token with a mana cost accepted. Card mutations are in `tools/mutations/stage3c-tokens.txt`.
-- Still to do for tokens: Treasure (a sacrifice mana ability), tokens that enter tapped and attacking, copies of tokens and permanents, and tokens made for an opponent.
+- Treasure, tokens that enter tapped and attacking, and tokens made for an opponent were done in part 4. Copies are in Stage 6.
 
 Part 4: Treasure, counter costs and stun, attacking tokens and battle cry, "up to" targets (done, 8 cards)
 - **Treasure** is a token definition with Lotus Petal's ability ({T}, sacrifice: one mana of any color).
@@ -319,7 +319,31 @@ Part 4: Treasure, counter costs and stun, attacking tokens and battle cry, "up t
 - Playable: Generous Plunderer, Glen Elendra Guardian, Cryogen Relic, Wishclaw Talisman, Staff of the Storyteller, Hero of Bladehold, Sanguine Evangelist and Agent Bishop, Man in Black. Tests are in `tests/cube_stage3d_tests.cpp`.
 - Engine mutations fail the suite for each new rule. Two that can't change any result yet are left: re-checking an unchosen target, and clearing a stale "its controller" (both need a card with two separate targets). Card mutations are in `tools/mutations/stage3d-treasure-combat.txt`.
 - Limits: Generous Plunderer's target opponent is chosen when its upkeep trigger goes on the stack, not when the reflexive trigger triggers (the same player with one opponent).
-- Still to do: Treasure cards needing more (Ragavan's dash and exile-and-cast, Magda, Hullbreacher's draw replacement, Currency Converter, Reckoner Bankbuster's crew, Bloodtithe Harvester's discard cost), "up to X" targets (Pest Infestation), Flitterwing Nuisance, Moonshadow, Kappa Cannoneer, Adeline and Goblin Rabblemaster.
+- The cards still to do moved to Stage 4.
+
+Part 5: combat damage triggers, discard and graveyard-exile costs, amounts from objects (done, 4 cards)
+- **Combat damage triggers:** the trigger event `deals_combat_damage`, raised once per creature that deals combat damage to a player. Its `player` is the player dealt damage, so "to an opponent" is player 'opponent'. Prevented damage isn't dealt and doesn't trigger.
+- **Discard and exile costs:** `discard_cost` and `exile_graveyard_cost` on activated abilities. The player names the cards in `cost_choice::discard_ids` and `exile_ids`: exactly that many different cards from their own hand or graveyard, never the ability's source. Discarding as a cost is a discard, so "whenever you discard" sees it. The command-line game asks for them.
+- **Amounts from objects:** `amount_from 'target_power'` (the first target's power as resolution began, for "gains life equal to its power"), and the action `top_to_hand` with `amount_from 'moved_mana_value'` (the total mana value of the cards it moved).
+- **Blood** is a token definition: {1}, {T}, discard a card, sacrifice it: draw a card.
+- Engine tests are in `tests/stage3_combat_tests.cpp`, with fixture cards 116-120 and 15 rejected rows.
+- Playable: Swords to Plowshares, Dark Confidant, Ivora, Insatiable Heir and Psychic Frog. Tests are in `tests/cube_stage3e_tests.cpp`.
+- Mutations: `tools/mutations/stage3e-combat-costs.txt` (cards) and `tools/mutations/engine/stage3e.txt` (engine).
+- Limits: revealing a card isn't recorded for the opponent. "Or planeswalker" waits for planeswalkers (Stage 6).
+- The cards still to do moved to Stage 4.
+
+Part 6: exalted, "that creature", basic-land entry, into library (done, 10 cards)
+- **Exalted:** a keyword. The loader adds "whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn"; each instance triggers. The trigger event `attacks_alone` is raised when exactly one creature is declared as an attacker.
+- **"That creature":** the recipient `event_object` is the permanent a triggered ability's event was about (enters, attacks, attacks alone, combat damage).
+- **Entering tapped:** the zone replacement `enter_tapped_unless_control_basic`.
+- **Into a library:** the action `into_library` puts the target into its owner's library `amount`th from the top (Oust: second). A short library takes it as deep as it goes.
+- Engine tests are in `tests/stage3_part6_tests.cpp`, with fixture cards 121-125 and 7 rejected rows.
+- Playable: Ignoble Hierarch, Noble Hierarch, Oust and Abandoned Air Temple, plus six cards the engine already supported: Selfless Spirit, Loran of the Third Path, Sheoldred, the Apocalypse, Sylvan Safekeeper, Lotus Cobra and Eternal Witness. Tests are in `tests/cube_stage3f_tests.cpp`.
+- Mutations: `tools/mutations/stage3f-exalted-more.txt` (cards) and `tools/mutations/engine/stage3f.txt` (engine).
+
+## Engine mutation runner
+
+`tools/mutate-engine.mjs` runs engine mutants (blocks of "replace this text with that" in `tools/mutations/engine/*.txt`) on a snapshot of `card-game` in a scratch folder, several at a time. The real sources can be edited while it runs.
 
 ## Stage 4: triggers, delayed effects and variable amounts (~62 new cards)
 
@@ -328,8 +352,80 @@ Part 4: Treasure, counter costs and stun, attacking tokens and battle cry, "up t
 - **Linked exile** ("until this leaves the battlefield"), as on Portable Hole and Skyclave Apparition.
 - **Variable amounts:** X, "for each", "equal to its power", devotion.
 - **Mass effects:** destroy all, return all, each player draws seven, and Wheel- and Timetwister-style effects.
+- **Carried over from Stage 3** (each needs one of the above or one more mechanic; part 5 says where each one went):
+  - Treasure and Blood cards: Ragavan (dash; exile and cast), Magda, Hullbreacher (replacing an opponent's draws), Currency Converter, Reckoner Bankbuster (crew) and Bloodtithe Harvester (counting your Blood tokens).
+  - Combat: Goblin Rabblemaster (must attack), Adeline (power equal to a count), Kappa Cannoneer, Flitterwing Nuisance ("this turn" triggers), Leatherhead (a hexproof counter; "that player"), Malcolm, Black Widow and Barrowgoyf (combat damage triggers that need more).
+  - Others: Pest Infestation ("up to X" targets), Moonshadow (cards put into a graveyard together), Hexdrinker (level up) and Parallax Wave (fading).
+
+Part 1: linked exile, scheduled delayed triggers, looking at cards (done, 5 cards)
+- **Linked exile** (rule 610.3): the `link` column on an exile of a chosen permanent, or on the new action `exile_chosen` (as `discard_chosen`, but the cards are exiled).
+  - `until_source_leaves`: the cards return as soon as the permanent leaves the battlefield. If it has already left when the ability resolves, nothing is exiled.
+  - `exiled_with_source`: "the exiled card", returned by a later `return_linked` instruction.
+  - A permanent returns under its owner's control; a card from a hand returns to that hand.
+- **Scheduled delayed triggers:** the action `schedule` sets up the ability's 'delayed' rows for the next `delay_step` ('end' or 'upkeep'), with no object ("Draw a card at the beginning of the next turn's upkeep").
+- **Looking at cards:** `look_library_top` and `look_random_hand`. What a player has seen in a library is forgotten when it is shuffled.
+- Engine tests are in `tests/stage4_part1_tests.cpp`, with fixture cards 126-129 and 13 rejected rows. They include a returning card whose entry asks its owner a question.
+- Playable: Portable Hole, Deep-Cavern Bat, Tidehollow Sculler, Mishra's Bauble and Urza's Bauble. Tests are in `tests/cube_stage4a_tests.cpp`.
+- Goryo's Vengeance and Through the Breach can be spliced onto each other (they are the cube's only Arcane cards), so they wait for splice in Stage 5.
+- Mutations: `tools/mutations/stage4a-linked-exile.txt` (cards) and `tools/mutations/engine/stage4a.txt` (engine).
+
+Part 2: variable amounts (done, 8 cards)
+- **X in more places:** the filter term `mv<=x` (mana value X or less) for searches and `each_permanent`; X life as an additional cost (`x_life`, rule 119.4); entering counters per X (`per_x`); X passed on to the permanent it becomes (`min_source_x` triggers, ravenous).
+- **Amounts from the game:** `amount_from 'source_power'` (last known power if it left), `'count'` with `count_filter` (permanents you control), and `amount_multiplier` (×2, ×-1).
+- **Also:** `shuffle_self_into_library`; the target kind `each_permanent` (destroy, exile or return every permanent matching a filter, or every permanent).
+- Engine tests are in `tests/stage4_part2_tests.cpp`, with fixture cards 130-137 and 17 rejected rows.
+- Playable: Unexpectedly Absent, Green Sun's Zenith, Walking Ballista, Jacked Rabbit, Ouroboroid, Bloodtithe Harvester, Toxic Deluge and Vicious Rivalry. Tests are in `tests/cube_stage4b_tests.cpp`.
+- Mutations: `tools/mutations/stage4b-variable-amounts.txt` and `tools/mutations/engine/stage4b.txt`. The first run found that X life could exceed your life total, that "beneath the top X" ignored X, and that the X filter wasn't filled in on fixed amounts; all are fixed.
+
+Part 3: mass effects and turns (done, 7 cards)
+- **Wheels:** `shuffle_hand_graveyard` (each recipient, all at once, then each library is shuffled); `exile_self` for "Exile Time Spiral".
+- **Face-down exile:** `exile_hand` exiles each recipient's hand face down (rule 406.3; the CLI shows "a face-down card"). With link `exiled_with_source`, a later `return_linked` puts the cards back into their owners' hands.
+- **Extra turns:** `extra_turn` (rule 500.7): the most recently created one is taken first, then the usual order resumes.
+- **Delayed amounts:** `schedule` with `delay_step 'your_next_main'` waits for the controller's next main phase; with `amount_from 'target_mana_value'` it fixes X for the delayed rows ("add {C} equal to that spell's mana value"). `add_mana` with `amount_x` adds X mana.
+- `each_permanent` with no filter is every permanent (Upheaval).
+- Engine tests are in `tests/stage4_part3_tests.cpp`, with fixture cards 138-142 and 10 rejected rows.
+- Playable: Upheaval, Timetwister, Time Spiral, Memory Jar, Mana Drain, Time Walk and Time Warp. Tests are in `tests/cube_stage4c_tests.cpp`.
+- Echo of Eons waits for flashback-style casting of a wheel (Stage 5).
+
+Part 4: sacrifice triggers (done, 2 cards)
+- **The `sacrificed` trigger event** (rule 701.21): every sacrifice marks its move (`sacrifice_destination()`): activated and mana ability costs, a spell's additional costs, chosen sacrifices while resolving, and "sacrifice it". `player` is the one who sacrificed it; the object is seen as it was on the battlefield.
+- A trigger may now `untap_source`.
+- Engine tests are in `tests/stage4_part4_tests.cpp`, with fixture cards 143-144 and 4 rejected rows.
+- Playable: Tireless Tracker and Baloth Prime. Tests are in `tests/cube_stage4d_tests.cpp`.
+
+Part 5: fading, "this turn" triggers and the Stage 3 stragglers (done, 2 cards)
+- **Fading** (rule 702.32): `remove_counter_or_sacrifice`, a permanent's trigger that removes a counter of a kind or, if it can't, sacrifices the permanent.
+- **Granted "this turn" triggers** (rule 603.7): a `card_triggers` row with `granted = 1` isn't the permanent's own; a `grant_trigger` instruction gives it to the controller until cleanup, whether or not the permanent stays.
+- A linked exile may target a creature.
+- Engine tests are in `tests/stage4_part5_tests.cpp`, with fixture cards 145-146 and 9 rejected rows.
+- Playable: Parallax Wave and Flitterwing Nuisance. Tests are in `tests/cube_stage4e_tests.cpp`.
+- The other stragglers each need a later mechanic, so they moved:
+  - Stage 5: Ragavan (dash), Magda (an anthem for other Dwarves), Hullbreacher (replacing an opponent's draws), Goblin Rabblemaster ("attack each combat if able"; done in Stage 5 part 1), Kappa Cannoneer (improvise and ward), Malcolm and Black Widow (casting a card without paying its cost), Currency Converter (a choice among its linked cards with a result that depends on the card's type), Leatherhead (a hexproof counter and a reflexive trigger targeting "that player's" permanent), Moonshadow ("one or more cards put into your graveyard" as one event), Pest Infestation and Candelabra of Tawnos (X targets, and X in an activation cost).
+  - Stage 6: Reckoner Bankbuster (crew), Adeline and Barrowgoyf (characteristic-defining power), Hexdrinker (level up).
+- Stage 4 also left cards whose trigger is done but that need a Stage 5 mechanic, for example Mana Crypt (a coin flip), Mana Vault ("doesn't untap"), Fastbond (extra land plays; done in Stage 5 part 1), Screaming Nemesis ("can't gain life") and Surrak ("can't be countered"). They are counted in Stage 5.
+- Mutations: `tools/mutations/stage4{c,d,e}-*.txt` (cards) and `tools/mutations/engine/stage4{c,d,e}.txt` (engine).
 
 ## Stage 5: static effects, alternative costs, modes and choices (~189 new cards, to be split)
+
+### Part 1: static abilities (done, 251 playable)
+
+- Design: [static-abilities-design.md](static-abilities-design.md).
+- New table `card_static_abilities`, which replaces the old flag table (Grim and Basalt Monolith's
+  "doesn't untap" moved into it). Effects:
+  - Characteristic: `adjust_stats` and `grant_keyword`, fed into the layer system.
+  - Rule: `extra_land_plays`, `cost_increase`, `attacks_each_combat` and `doesnt_untap`.
+  - Condition: `delirium`.
+- Query functions in `static_abilities.h`: `land_plays_allowed`, `adjusted_spell_cost`,
+  `must_attack`, `untaps_during_untap` and `has_delirium`. Also `required_attackers` in
+  `combat.h`, which policies and test helpers use as the smallest legal attack.
+- Triggers: `min_nth_this_turn` ("if it wasn't the first"); `plays_land` now counts its Nth.
+- Effects: `apply_continuous` with `amount_from 'count'` scales a stat change ("+1/+0 for
+  each"); count filters accept `another`.
+- Engine tests are in `tests/static_ability_tests.cpp`, with fixture cards 147-153 and 20
+  rejected rows.
+- Playable: Thalia, Guardian of Thraben; Dragon's Rage Channeler; Goblin Rabblemaster (Goblin
+  token 3019); Fastbond. Tests are in `tests/cube_stage5a_tests.cpp`.
+- Mutations: `tools/mutations/stage5a-statics.txt` and `tools/mutations/engine/stage5a.txt`.
 
 - **Static ability layer:** anthems, "can't" rules, cost modification (Thalia, Anointed Peacekeeper), extra land plays, play lands or cast spells from other zones (Crucible of Worlds, Yawgmoth's Will, Bolas's Citadel).
 - **Alternative and additional costs:** Force of Will, Daze, evoke, kicker, flashback, escape, dash, ninjutsu.

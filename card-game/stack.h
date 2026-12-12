@@ -75,6 +75,10 @@ struct resolution_progress {
     // Each target's mana value as resolution began, for amounts that read it after the target
     // has moved (last known information, rule 608.2h). -1 for a player.
     std::vector<int> target_mana_values;
+    bool spell_to_library = false;   // shuffle_self_into_library: where the spell goes as it finishes
+    bool spell_to_exile = false;     // exile_self
+    std::vector<int> target_powers;   // each target's power as resolution began; -1 if not a permanent
+    int moved_mana_value = 0;         // the total mana value of the cards the last top_to_hand moved
     // Physical cards (card_identity::id) the current instruction moved, whose then_gains and
     // then_delayed are still to be applied once the move has finished, and that instruction.
     std::vector<int> follow_up_cards;

@@ -33,4 +33,5 @@ struct card_instance {
     card_ref source;           // card definition, independent of identity
     int id = 0;                // identifies this incarnation in its current zone
     card_identity identity;
+    bool face_down = false;    // exiled face down: no player may look at it (rule 406.3)
 };

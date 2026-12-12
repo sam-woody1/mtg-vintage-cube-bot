@@ -1,7 +1,9 @@
 #include "damage.h"
 #include "battle.h"
 #include "continuous_effects.h"
+#include "effects.h"
 #include "protection.h"
+#include "triggers.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -55,7 +57,13 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
         if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer))
             gain_life(b.players[gainer], hit.amount);
         if (hit.recipient.permanent_id == 0) {
-            if (valid_player(hit.recipient.player)) lose_life(b.players[hit.recipient.player], hit.amount);
+            if (!valid_player(hit.recipient.player)) continue;
+            lose_life(b.players[hit.recipient.player], hit.amount);
+            if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
+                engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, hit.recipient.player};
+                event.object = permanent_filter_subject(b, *source);
+                engine_detail::raise_event(b, event);
+            }
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
             object->damage_marked = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
                                                             std::int64_t{object->damage_marked} + hit.amount));

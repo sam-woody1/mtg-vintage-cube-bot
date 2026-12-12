@@ -1,3 +1,4 @@
+#include "rng.h"
 #include "abilities.h"
 #include "library_search.h"
 #include "zone_test_support.h"
@@ -92,7 +93,7 @@ std::vector<int> run_search_demo(const std::vector<card>& deck, unsigned seed, b
     auto expected = old_order;
     if (pick_card) expected.erase(expected.begin() + chosen_location->index);
     auto expected_rng = old_rng;
-    std::shuffle(expected.begin(), expected.end(), expected_rng);
+    engine_rng::shuffle(expected, expected_rng);
     CHECK(choose_library_card(b, 0, view->request_id, pick_card ? std::optional<int>{chosen} : std::nullopt));
     if (pick_card) {
         CHECK(player.hand.size() == old_hand_size + 1 && player.hand.back().identity.id == physical_choice);

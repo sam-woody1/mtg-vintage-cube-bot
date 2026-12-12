@@ -1,4 +1,5 @@
 #include "battle.h"
+#include "static_abilities.h"
 #include "effects.h"
 #include "player.h"
 #include "combat.h"
@@ -29,13 +30,14 @@ static bool can_cast_now(const Battle& b, int player_index, const card& c){
 static bool play_land(Battle& b, int player_index, int hand_index){
     Player& p = b.players[player_index];
     if (!is_main_phase_of(b, player_index) || !b.priority.stack.empty()) return false;
-    if (p.lands_played_this_turn >= 1) return false; 
+    if (p.lands_played_this_turn >= land_plays_allowed(b, player_index)) return false;
 
     const card_ref land = p.hand[hand_index].source;
     if (!engine_detail::request_card_move(b, p.hand[hand_index].id, {zone::battlefield, player_index}))
         return false;
     p.lands_played_this_turn++;
     engine_detail::game_event played{trigger_event::plays_land, 0, player_index};
+    played.nth_this_turn = p.lands_played_this_turn;
     played.object = card_filter_subject(land, player_index);
     engine_detail::raise_event(b, played);
     engine_detail::grant_priority(b, player_index);
@@ -76,12 +78,21 @@ std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spe
             mana_pool copy = extra.mana;
             for (int i = 0; i < 6; ++i) *pool_slots(combined, i) += *pool_slots(copy, i);
         }
-    const auto chosen = choose_payment(combined, p.life, cost, choice, allocation);
+    // "Pay X life": X is chosen as the spell is cast and paid with the other costs; a player can
+    // pay only as much life as they have (rule 119.4).
+    cost_choice mana_choice = choice;
+    int x_life = 0;
+    if (spell.x_life_cost) {
+        if (choice.x < 0) return std::nullopt;   // paying more life than you have fails below
+        x_life = choice.x;
+        mana_choice.x = 0;
+    }
+    const auto chosen = choose_payment(combined, p.life - x_life, cost, mana_choice, allocation);
     if (!chosen) return std::nullopt;
     mana_pool after = combined;
     if (!(allocation ? pay(after, chosen->mana, *allocation) : pay(after, chosen->mana))) return std::nullopt;
 
-    spell_payment result{p.mana, p.restricted_mana, chosen->life};
+    spell_payment result{p.mana, p.restricted_mana, chosen->life + x_life};
     for (int i = 0; i < 6; ++i) {
         int used = *pool_slots(combined, i) - *pool_slots(after, i);
         for (auto& extra : result.restricted) {
@@ -118,7 +129,9 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
             return target.graveyard_id == object.id || target.exile_id == object.id;
         })) return false;
-    const auto payment = plan_spell_payment(p, definition, cost, choice, allocation);
+    // Increases from static abilities (rule 601.2f), fixed as the spell is cast.
+    const mana_cost total = adjusted_spell_cost(b, player_index, definition, cost);
+    const auto payment = plan_spell_payment(p, definition, total, choice, allocation);
     if (!payment) return false;
     // Sacrifices are paid with the other costs, after the spell is on the stack (rule 601.2h).
     const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, definition.additional_sacrifices,
@@ -127,14 +140,14 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (!engine_detail::move_spell_to_stack(b, from, player_index, std::move(*captured), exile_on_leave_stack))
         return false;
     auto& entry = b.priority.stack.back();
-    entry.x = cost.x_count > 0 ? choice.x : 0;
+    entry.x = cost.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     entry.uncounterable = payment->uncounterable;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
     if (payment->life > 0) lose_life(p, payment->life);
     if (!sacrifices->empty()) {
         std::vector<zone_move> moves;
-        for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});
+        for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
         engine_detail::move_cards_simultaneously(b, moves);
     }
     // The spell becomes cast once its costs are paid (rule 601.2i).
@@ -201,7 +214,7 @@ static void untap_step(Battle& b){
     b.turn_number++; 
     b.players[b.active_player].turns_started++;
     for(permanent& c : b.players[b.active_player].battlefield){
-        if (!(c.source->doesnt_untap && has_printed_abilities(b, c)) && c.tapped) engine_detail::untap_permanent(c);
+        if (untaps_during_untap(b, c) && c.tapped) engine_detail::untap_permanent(c);
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;
@@ -220,6 +233,7 @@ void engine_detail::complete_cleanup(Battle& b){
     expire_continuous_effects(b);
     b.damage_prevention.clear();
     b.timed_draw_rules.clear();
+    b.turn_triggers.clear();
     for (Player& pl : b.players)
         for(permanent& c : pl.battlefield){
             c.damage_marked = 0;
@@ -248,7 +262,7 @@ static void raise_step_begins(Battle& b) {
     engine_detail::game_event event{trigger_event::step_begins, 0, b.active_player};
     event.step = step;
     engine_detail::raise_event(b, event);
-    if (b.step == turn_step::end) engine_detail::fire_delayed_triggers(b);
+    engine_detail::fire_delayed_triggers(b, *step);
 }
 
 static void enter_step(Battle& b){
@@ -301,7 +315,16 @@ void engine_detail::next_step(Battle& b){
             enter_step(b);
             return;
         }
-        b.active_player = 1 - b.active_player; 
+        if (!b.extra_turns.empty()) {   // extra turns come directly after this one (rule 500.7)
+            if (b.resume_player < 0) b.resume_player = 1 - b.active_player;
+            b.active_player = b.extra_turns.back();
+            b.extra_turns.pop_back();
+        } else if (b.resume_player >= 0) {   // then the usual order resumes
+            b.active_player = b.resume_player;
+            b.resume_player = -1;
+        } else {
+            b.active_player = 1 - b.active_player;
+        }
         b.step = turn_step::untap;
     } else if (b.step == turn_step::upkeep && b.turn_number == 1) {
         b.step = turn_step::main1;

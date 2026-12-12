@@ -1,0 +1,178 @@
+# Stage 3 part 4: counter costs, stun, attacking tokens, battle cry, up-to targets.
+# Two equivalent mutants are left out: re-checking an unchosen target, and clearing a stale
+# "its controller" (both need a card with two separate targets).
+
+=== non-optional target may be empty
+@ targets.cpp
+<<<
+        if (specs[i].optional && engine_detail::no_target(selection)) {
+>>>
+        if (engine_detail::no_target(selection)) {
+
+=== grouped targets may repeat
+@ targets.cpp
+<<<
+            if (specs[j].group != 0 && specs[j].group == specs[i].group
+>>>
+            if (false && specs[j].group == specs[i].group
+
+=== optional target needs a legal target
+@ targets.cpp
+<<<
+        if (spec.optional) return true;   // "up to": none is a legal choice
+>>>
+
+
+=== choosing no targets fizzles
+@ resolution.cpp
+<<<
+    if (any_chosen && std::none_of(
+>>>
+    if (!specs.empty() && std::none_of(
+
+=== no stun
+@ effects.cpp
+<<<
+    if (auto stun = object.counters.find("stun"); stun != object.counters.end()) {
+>>>
+    if (false) { auto stun = object.counters.end();
+
+=== all stun counters removed at once
+@ effects.cpp
+<<<
+        if (--stun->second == 0) object.counters.erase(stun);
+>>>
+        object.counters.erase(stun);
+
+=== an untapped permanent loses stun
+@ effects.cpp
+<<<
+    if (!object.tapped) return false;
+>>>
+
+
+=== untap step ignores stun
+@ battle.cpp
+<<<
+ && c.tapped) engine_detail::untap_permanent(c);
+>>>
+) c.tapped = false;
+
+=== counter cost not checked
+@ abilities.cpp
+<<<
+    if (ability->remove_counter_count > 0 && (!source || removable_counters(*source, ability->remove_counter_kind) <
+>>>
+    if (false && (!source || removable_counters(*source, ability->remove_counter_kind) <
+
+=== counter cost not paid
+@ abilities.cpp
+<<<
+    if (ability->remove_counter_count > 0) remove_cost_counters(*source, ability->remove_counter_kind,
+>>>
+    if (false) remove_cost_counters(*source, ability->remove_counter_kind,
+
+=== 'any' counter reads its own kind
+@ abilities.cpp
+<<<
+    if (kind != "any") return source.counter_count(kind);
+>>>
+    if (true) return source.counter_count(kind);
+
+=== remove_counters removes one
+@ effects.cpp
+<<<
+                    found->second -= std::min(found->second, e.amount);
+>>>
+                    found->second -= 1;
+
+=== emptied counters stay
+@ effects.cpp
+<<<
+                    if (found->second == 0) object->counters.erase(found);
+>>>
+
+
+=== tokens attack outside combat
+@ zones.cpp
+<<<
+        token.attacking = attacking && in_combat;
+>>>
+        token.attacking = attacking;
+
+=== tokens never tapped
+@ zones.cpp
+<<<
+        token.tapped = tapped;
+>>>
+
+
+=== tokens never attacking
+@ zones.cpp
+<<<
+        token.attacking = attacking && in_combat;
+>>>
+        token.attacking = false;
+
+=== battle cry pumps itself
+@ effects.cpp
+<<<
+                    if (e.filter.another && field[i].id == chosen.permanent_id) continue;   // "each other"
+>>>
+
+
+=== attacking filter ignored
+@ targets.cpp
+<<<
+    if (alternative.attacking && subject.attacking != alternative.attacking) return false;
+>>>
+
+
+=== its controller = you
+@ resolution.cpp
+<<<
+                progress.target_controller = target_controller(b, chosen);
+>>>
+                progress.target_controller = entry.controller;
+
+=== if_you_did always true
+@ resolution.cpp
+<<<
+        if (instruction.optional) progress.did_optional = target_legal && !declined;
+>>>
+        if (instruction.optional) progress.did_optional = true;
+
+=== target opponent = any player
+@ targets.cpp
+<<<
+(kind == target_kind::target_opponent && controller >= 0 && t.player_index == 1 - controller)
+>>>
+(kind == target_kind::target_opponent)
+
+=== your_turn on any turn
+@ mana_abilities.cpp
+<<<
+            return b.active_player == player;
+>>>
+            return true;
+
+=== source_to_opponent keeps the source
+@ resolution.cpp
+<<<
+                change_control(b, entry.source_object_id, 1 - entry.controller);
+>>>
+
+
+=== no creates_tokens event
+@ zones.cpp
+<<<
+    if (const auto first = ids.empty() ? std::nullopt : locate_card(b, ids.front())) {
+>>>
+    if (const auto first = std::optional<zone_location>{}) {
+
+=== recipient_artifacts counts all permanents
+@ resolution.cpp
+<<<
+                if (current_has_type(b, object, card_type::artifact)) ++with_amount.amount;
+>>>
+                ++with_amount.amount;

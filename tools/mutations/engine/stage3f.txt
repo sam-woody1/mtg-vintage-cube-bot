@@ -1,0 +1,98 @@
+# Stage 3 part 6: exalted, that creature, basic-land entry, into library.
+
+=== attacks alone never raised
+@ combat.cpp
+<<<
+    if (attacker_indexes.size() == 1) {   // "attacks alone" (rule 506.5)
+>>>
+    if (false) {   // "attacks alone" (rule 506.5)
+
+=== attacks alone with several attackers
+@ combat.cpp
+<<<
+    if (attacker_indexes.size() == 1) {   // "attacks alone" (rule 506.5)
+>>>
+    if (!attacker_indexes.empty()) {   // "attacks alone" (rule 506.5)
+
+=== attacks alone without the attacker's filter
+@ combat.cpp
+<<<
+        event.object = permanent_filter_subject(b, attacker);
+        engine_detail::raise_event(b, event);
+    }
+    b.combat_declared = true;
+>>>
+        engine_detail::raise_event(b, event);
+    }
+    b.combat_declared = true;
+
+=== exalted for any player
+@ cards.cpp
+<<<
+    exalted.condition.player = trigger_player::you;
+>>>
+
+
+=== exalted gives +2/+2
+@ cards.cpp
+<<<
+    c.effects.push_back(effect(effect_event::triggered, effect_action::adjust_stats, 1, target_kind::event_object, index));
+>>>
+    c.effects.push_back(effect(effect_event::triggered, effect_action::adjust_stats, 2, target_kind::event_object, index));
+
+=== exalted pumps itself
+@ cards.cpp
+<<<
+    c.effects.push_back(effect(effect_event::triggered, effect_action::adjust_stats, 1, target_kind::event_object, index));
+>>>
+    c.effects.push_back(effect(effect_event::triggered, effect_action::adjust_stats, 1, target_kind::self, index));
+
+=== that creature is the source
+@ resolution.cpp
+<<<
+            const int wanted = instruction.target == target_kind::self ? entry.source_object_id : entry.event_object_id;
+>>>
+            const int wanted = entry.source_object_id;
+
+=== any land counts as basic
+@ zone_replacements.cpp
+<<<
+                return current_has_type(b, object, card_type::land) &&
+                       object.source->has_supertype(card_supertype::basic);
+>>>
+                return current_has_type(b, object, card_type::land);
+
+=== basic condition never checked
+@ zone_replacements.cpp
+<<<
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic) &&
+>>>
+                        false) &&
+
+=== basic condition always taps
+@ zone_replacements.cpp
+<<<
+            return std::none_of(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+>>>
+            return true || std::none_of(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+
+=== into library on top
+@ effects.cpp
+<<<
+            destination.library_depth = e.amount - 1;
+>>>
+
+
+=== into library one deeper
+@ effects.cpp
+<<<
+            destination.library_depth = e.amount - 1;
+>>>
+            destination.library_depth = e.amount;
+
+=== depth counted from the bottom
+@ zones.cpp
+<<<
+            else owner.library.insert(owner.library.end() - std::min<std::ptrdiff_t>(std::max(to.library_depth, 0),
+>>>
+            else owner.library.insert(owner.library.begin() + std::min<std::ptrdiff_t>(std::max(to.library_depth, 0),

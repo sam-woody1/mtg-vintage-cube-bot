@@ -1,3 +1,4 @@
+#include "rng.h"
 #include "library_search.h"
 #include "zone_test_support.h"
 
@@ -59,7 +60,7 @@ void test_search_to_battlefield(const card& forest, const card& mountain, const 
     auto expected = before;
     auto expected_rng = rng_before;
     if (pick) expected.erase(expected.begin() + location->index);
-    std::shuffle(expected.begin(), expected.end(), expected_rng);
+    engine_rng::shuffle(expected, expected_rng);
     CHECK(choose_library_card(b, 0, view->request_id, pick ? std::optional<int>{land} : std::nullopt));
     CHECK(library_order(player) == expected && b.rng == expected_rng);
     CHECK(player.life == 22 && player.hand.size() == hand_size && player.lands_played_this_turn == 1);

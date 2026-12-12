@@ -1,0 +1,20 @@
+# Stage 4 part 3: mass effects, wheels and turns.
+upheaval nonland only | UPDATE card_effects SET target_filter='nonland' WHERE card_id=1127
+upheaval destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1127
+twister draws six | UPDATE card_effects SET amount=6 WHERE card_id=1121 AND position=2
+twister keeps graveyards | UPDATE card_effects SET action='discard_hand' WHERE card_id=1121 AND position=1
+twister only you | UPDATE card_effects SET target='you' WHERE card_id=1121 AND position=2
+spiral stays | DELETE FROM card_effects WHERE card_id=1126 AND position=1
+spiral untaps five | UPDATE card_effects SET amount=5 WHERE card_id=1126 AND position=4
+spiral untaps anything | UPDATE card_effects SET choice_filter=NULL WHERE card_id=1126 AND position=4
+spiral draws six | UPDATE card_effects SET amount=6 WHERE card_id=1126 AND position=3
+jar keeps exile | DELETE FROM card_effects WHERE card_id=1370 AND event='delayed' AND position=2
+jar no discard | DELETE FROM card_effects WHERE card_id=1370 AND event='delayed' AND position=1
+jar only you | UPDATE card_effects SET target='you' WHERE card_id=1370 AND position=1 AND event='activated'
+jar no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1370
+jar upkeep | UPDATE card_effects SET delay_step='upkeep' WHERE card_id=1370 AND action='schedule'
+drain blue | UPDATE card_effects SET mana='{U}' WHERE card_id=1105 AND event='delayed'
+drain end step | UPDATE card_effects SET delay_step='end' WHERE card_id=1105 AND action='schedule'
+drain no counter | DELETE FROM card_effects WHERE card_id=1105 AND position=1 AND event='cast'
+walk for the opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1118
+warp only you | UPDATE card_effects SET target='you' WHERE card_id=1124

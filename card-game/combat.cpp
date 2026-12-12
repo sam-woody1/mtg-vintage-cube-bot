@@ -2,8 +2,17 @@
 #include "continuous_effects.h"
 #include "triggers.h"
 #include "protection.h"
+#include "static_abilities.h"
 
 #include <algorithm>
+
+std::vector<int> required_attackers(const Battle& b, int player) {
+    std::vector<int> required;
+    const auto& field = b.players[player].battlefield;
+    for (std::size_t i = 0; i < field.size(); ++i)
+        if (can_attack(b, field[i]) && must_attack(b, field[i])) required.push_back(static_cast<int>(i));
+    return required;
+}
 
 bool can_attack(const Battle& b, const permanent& perm){
     if(!current_has_type(b, perm, card_type::creature)) return false;
@@ -24,6 +33,12 @@ bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes){
             if(attacker_indexes[j] ==index) return false; 
     }
 
+    // Requirements (rule 508.1d): each creature that must attack and can, does. No restriction
+    // here limits how many may attack, so obeying every requirement is always possible.
+    for (const int required : required_attackers(b, b.active_player))
+        if (std::find(attacker_indexes.begin(), attacker_indexes.end(), required) == attacker_indexes.end())
+            return false;
+
     for (const int index : attacker_indexes){
         permanent& perm = p.battlefield[index];
         perm.attacking = true; 
@@ -33,6 +48,12 @@ bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes){
     for (const int index : attacker_indexes) {
         const auto& attacker = p.battlefield[index];
         engine_detail::game_event event{trigger_event::attacks, attacker.id, b.active_player};
+        event.object = permanent_filter_subject(b, attacker);
+        engine_detail::raise_event(b, event);
+    }
+    if (attacker_indexes.size() == 1) {   // "attacks alone" (rule 506.5)
+        const auto& attacker = p.battlefield[attacker_indexes.front()];
+        engine_detail::game_event event{trigger_event::attacks_alone, attacker.id, b.active_player};
         event.object = permanent_filter_subject(b, attacker);
         engine_detail::raise_event(b, event);
     }

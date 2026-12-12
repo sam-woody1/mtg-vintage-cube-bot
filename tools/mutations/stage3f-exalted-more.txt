@@ -1,0 +1,40 @@
+# Stage 3 part 6: exalted, basic-land entry, into library, and cards the engine already supported.
+spirit no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1015
+spirit all creatures | UPDATE card_effects SET target_filter=NULL WHERE card_id=1015
+spirit hexproof | UPDATE card_effects SET continuous_argument='hexproof' WHERE card_id=1015
+spirit no flying | DELETE FROM card_keywords WHERE card_id=1015
+loran any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1026 AND event='triggered'
+loran target required | UPDATE card_effects SET target_optional=0 WHERE card_id=1026 AND event='triggered'
+loran no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1026
+loran only you draw | DELETE FROM card_effects WHERE card_id=1026 AND event='activated' AND position=2
+loran opponent not targeted | UPDATE card_effects SET target='opponent' WHERE card_id=1026 AND event='activated' AND position=2
+loran no vigilance | DELETE FROM card_keywords WHERE card_id=1026
+oust top | UPDATE card_effects SET amount=1 WHERE card_id=1046 AND position=1
+oust you gain | UPDATE card_effects SET target='you' WHERE card_id=1046 AND position=2
+oust two life | UPDATE card_effects SET amount=2 WHERE card_id=1046 AND position=2
+oust exile | UPDATE card_effects SET action='exile', amount=0 WHERE card_id=1046 AND position=1
+sheoldred any draw gains | UPDATE card_triggers SET player='any' WHERE card_id=1146 AND ability_index=1
+sheoldred any draw loses | UPDATE card_triggers SET player='any' WHERE card_id=1146 AND ability_index=2
+sheoldred you lose | UPDATE card_effects SET target='you' WHERE card_id=1146 AND ability_index=2
+sheoldred one life | UPDATE card_effects SET amount=1 WHERE card_id=1146 AND ability_index=1
+sheoldred no deathtouch | DELETE FROM card_keywords WHERE card_id=1146
+ignoble no exalted | DELETE FROM card_keywords WHERE card_id=1258
+ignoble white | UPDATE card_mana_abilities SET produces='{W}|{R}|{G}' WHERE card_id=1258
+noble no exalted | DELETE FROM card_keywords WHERE card_id=1260
+noble black | UPDATE card_mana_abilities SET produces='{G}|{W}|{B}' WHERE card_id=1260
+noble two mana | UPDATE card_mana_abilities SET produces='{G}{G}|{W}|{U}' WHERE card_id=1260
+safekeeper any permanent | UPDATE card_activated_abilities SET sacrifice_filter=NULL WHERE card_id=1261
+safekeeper any creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=1261
+safekeeper hexproof | UPDATE card_effects SET continuous_argument='hexproof' WHERE card_id=1261
+cobra any land | UPDATE card_triggers SET filter='land' WHERE card_id=1268
+cobra any permanent | UPDATE card_triggers SET filter='you_control' WHERE card_id=1268
+cobra green only | UPDATE card_effects SET mana='{G}' WHERE card_id=1268
+witness not optional | UPDATE card_effects SET optional=0 WHERE card_id=1277
+witness any graveyard | UPDATE card_effects SET target='graveyard_card' WHERE card_id=1277
+witness to battlefield | UPDATE card_effects SET target='own_graveyard_permanent', action='return_graveyard_to_battlefield' WHERE card_id=1277
+temple always tapped | UPDATE card_zone_replacements SET kind='enter_tapped' WHERE card_id=1519
+temple never tapped | DELETE FROM card_zone_replacements WHERE card_id=1519
+temple blue | UPDATE card_mana_abilities SET produces='{U}' WHERE card_id=1519
+temple every creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=1519
+temple no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1519
+temple two counters | UPDATE card_effects SET amount=2 WHERE card_id=1519

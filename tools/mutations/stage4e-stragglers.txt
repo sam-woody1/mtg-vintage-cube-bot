@@ -1,0 +1,14 @@
+# Stage 4 part 5: Stage 3 stragglers.
+wave four counters | UPDATE card_entering_counters SET amount=4 WHERE card_id=1058
+wave no fading | DELETE FROM card_effects WHERE card_id=1058 AND action='remove_counter_or_sacrifice'
+wave each upkeep | UPDATE card_triggers SET player='any' WHERE card_id=1058 AND ability_index=1
+wave no return | DELETE FROM card_effects WHERE card_id=1058 AND action='return_linked'
+wave forever | UPDATE card_effects SET link=NULL WHERE card_id=1058 AND action='exile'
+wave free | UPDATE card_activated_abilities SET remove_counter_kind=NULL, remove_counter_count=0 WHERE card_id=1058
+wave exiles permanents | UPDATE card_effects SET target='permanent' WHERE card_id=1058 AND action='exile'
+nuisance no counter | DELETE FROM card_entering_counters WHERE card_id=1061
+nuisance cheap | UPDATE card_activated_abilities SET mana_cost='{U}' WHERE card_id=1061
+nuisance free | UPDATE card_activated_abilities SET remove_counter_kind=NULL, remove_counter_count=0 WHERE card_id=1061
+nuisance any creature | UPDATE card_triggers SET filter='creature' WHERE card_id=1061
+nuisance draws two | UPDATE card_effects SET amount=2 WHERE card_id=1061 AND action='draw'
+nuisance permanent | UPDATE card_triggers SET granted=0 WHERE card_id=1061

@@ -22,7 +22,7 @@ add_library(card_engine STATIC
     abilities.cpp battle.cpp cards.cpp casting_permissions.cpp combat.cpp combat_damage.cpp
     continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp graveyard_effects.cpp
     hand_choice.cpp library_look.cpp optional_choice.cpp protection.cpp color_choice.cpp mana_payment.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
-    zone_replacements.cpp sacrifice_costs.cpp permanent_choice.cpp triggers.cpp zones.cpp)
+    zone_replacements.cpp sacrifice_costs.cpp permanent_choice.cpp static_abilities.cpp triggers.cpp zones.cpp)
 target_compile_features(card_engine PUBLIC cxx_std_17)
 target_include_directories(card_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(card_engine PRIVATE card_game_sqlite)
@@ -62,11 +62,11 @@ if(BUILD_TESTING)
         tests/graveyard_effect_tests.cpp tests/graveyard_cast_tests.cpp
         tests/casting_permission_tests.cpp tests/continuous_effect_tests.cpp tests/effects_catalog_tests.cpp
         tests/zone_replacement_tests.cpp tests/zone_event_tests.cpp
-        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp tests/hand_choice_tests.cpp tests/optional_choice_tests.cpp tests/each_player_tests.cpp tests/trigger_event_tests.cpp tests/counter_variant_tests.cpp tests/sacrifice_cost_tests.cpp tests/resolution_choice_tests.cpp tests/delayed_trigger_tests.cpp tests/keyword_tests.cpp tests/counter_tests.cpp tests/token_tests.cpp tests/stage3_extra_tests.cpp
+        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp tests/hand_choice_tests.cpp tests/optional_choice_tests.cpp tests/each_player_tests.cpp tests/trigger_event_tests.cpp tests/counter_variant_tests.cpp tests/sacrifice_cost_tests.cpp tests/resolution_choice_tests.cpp tests/delayed_trigger_tests.cpp tests/keyword_tests.cpp tests/counter_tests.cpp tests/token_tests.cpp tests/stage3_extra_tests.cpp tests/stage3_combat_tests.cpp tests/stage3_part6_tests.cpp tests/stage4_part1_tests.cpp tests/stage4_part2_tests.cpp tests/stage4_part3_tests.cpp tests/stage4_part4_tests.cpp tests/stage4_part5_tests.cpp tests/rng_tests.cpp tests/static_ability_tests.cpp
         tests/cube_catalog_tests.cpp
         tests/cube_card_tests.cpp tests/cube_stage1_tests.cpp tests/cube_stage1b_tests.cpp
         tests/cube_stage2_tests.cpp tests/cube_stage2b_tests.cpp
-        tests/cube_stage2c_tests.cpp tests/cube_stage2d_tests.cpp tests/cube_stage2e_tests.cpp tests/cube_stage2f_tests.cpp tests/cube_stage2g_tests.cpp tests/cube_stage2h_tests.cpp tests/cube_stage3a_tests.cpp tests/cube_stage3b_tests.cpp tests/cube_stage3c_tests.cpp tests/cube_stage3d_tests.cpp)
+        tests/cube_stage2c_tests.cpp tests/cube_stage2d_tests.cpp tests/cube_stage2e_tests.cpp tests/cube_stage2f_tests.cpp tests/cube_stage2g_tests.cpp tests/cube_stage2h_tests.cpp tests/cube_stage3a_tests.cpp tests/cube_stage3b_tests.cpp tests/cube_stage3c_tests.cpp tests/cube_stage3d_tests.cpp tests/cube_stage3e_tests.cpp tests/cube_stage3f_tests.cpp tests/cube_stage4a_tests.cpp tests/cube_stage4b_tests.cpp tests/cube_stage4c_tests.cpp tests/cube_stage4d_tests.cpp tests/cube_stage4e_tests.cpp tests/cube_stage5a_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)

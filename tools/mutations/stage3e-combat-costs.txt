@@ -1,0 +1,36 @@
+# Stage 3 part 5: combat damage triggers, discard and graveyard-exile costs, amounts from objects.
+blood no discard | UPDATE card_activated_abilities SET discard_cost=0 WHERE card_id=3016
+blood two discards | UPDATE card_activated_abilities SET discard_cost=2 WHERE card_id=3016
+blood free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=3016
+blood no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=3016
+blood no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=3016
+blood not an artifact | UPDATE card_types SET type='Enchantment' WHERE card_id=3016
+swords to its owner's hand | UPDATE card_effects SET action='return_to_hand' WHERE card_id=1042 AND position=1
+swords destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1042 AND position=1
+swords you gain | UPDATE card_effects SET target='you' WHERE card_id=1042 AND position=2
+swords fixed life | UPDATE card_effects SET amount=2, amount_from=NULL WHERE card_id=1042 AND position=2
+swords mana value | UPDATE card_effects SET amount_from='target_mana_value', action='lose_life' WHERE card_id=1042 AND position=2
+swords no life | DELETE FROM card_effects WHERE card_id=1042 AND position=2
+confidant any upkeep | UPDATE card_triggers SET player='any' WHERE card_id=1137
+confidant end step | UPDATE card_triggers SET step='end' WHERE card_id=1137
+confidant two cards | UPDATE card_effects SET amount=2 WHERE card_id=1137 AND position=1
+confidant no loss | DELETE FROM card_effects WHERE card_id=1137 AND position=2
+confidant fixed loss | UPDATE card_effects SET amount=1, amount_from=NULL WHERE card_id=1137 AND position=2
+confidant gains | UPDATE card_effects SET action='gain_life' WHERE card_id=1137 AND position=2
+confidant opponent loses | UPDATE card_effects SET target='opponent' WHERE card_id=1137 AND position=2
+confidant draws | UPDATE card_effects SET action='draw', amount=1 WHERE card_id=1137 AND position=1; UPDATE card_effects SET amount_from=NULL, amount=1 WHERE card_id=1137 AND position=2
+ivora no enter blood | DELETE FROM card_triggers WHERE card_id=1203 AND ability_index=1
+ivora no combat blood | DELETE FROM card_triggers WHERE card_id=1203 AND ability_index=2
+ivora combat trigger on any creature | UPDATE card_triggers SET subject='any' WHERE card_id=1203 AND ability_index=2
+ivora any discard | UPDATE card_triggers SET player='any' WHERE card_id=1203 AND ability_index=3
+ivora wrong token | UPDATE card_effects SET token_card_id=3013 WHERE card_id=1203 AND ability_index=1
+ivora no trample | DELETE FROM card_keywords WHERE card_id=1203
+ivora two counters | UPDATE card_effects SET amount=2 WHERE card_id=1203 AND ability_index=3
+frog any creature draws | UPDATE card_triggers SET subject='any' WHERE card_id=1383
+frog combat damage to you | UPDATE card_triggers SET player='you' WHERE card_id=1383
+frog free counter | UPDATE card_activated_abilities SET discard_cost=0 WHERE card_id=1383 AND ability_index=1
+frog costs mana | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1383 AND ability_index=1
+frog exile two | UPDATE card_activated_abilities SET exile_graveyard_cost=2 WHERE card_id=1383 AND ability_index=2
+frog discard for flying | UPDATE card_activated_abilities SET exile_graveyard_cost=0, discard_cost=1 WHERE card_id=1383 AND ability_index=2
+frog haste instead | UPDATE card_effects SET continuous_argument='haste' WHERE card_id=1383 AND ability_index=2
+frog two counters | UPDATE card_effects SET amount=2 WHERE card_id=1383 AND event='activated' AND ability_index=1

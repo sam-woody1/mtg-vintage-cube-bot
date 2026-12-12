@@ -353,8 +353,15 @@ Scryfall, so a typo in either fails the suite.
 `node tools/mutate-cards.mjs tools/mutations/*.txt` changes card rows one at a
 time in a scratch copy of `cards.db` and checks that each change fails the
 suite or the loader. `--auto` also derives mutations from every cube row
-(deleted rows, amounts, costs and {T}). The build defaults to Release with
-warnings on.
+(deleted rows, amounts, costs and {T}). It runs one mutation per CPU at a
+time; `--jobs N` sets how many.
+
+`node tools/mutate-engine.mjs tools/mutations/engine/*.txt` does the same for
+engine code: each mutant replaces one piece of source text, and the engine is
+rebuilt and tested. It works on a snapshot copy of `card-game`, so the sources
+can be edited while it runs.
+
+The build defaults to Release with warnings on.
 
 ## Rules audit
 

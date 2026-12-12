@@ -29,6 +29,11 @@ bool condition_requires_tapped(const Battle& b, zone_replacement_kind kind, int 
             }) > 2;
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
             return b.active_player != controller || player.turns_started > 3;
+        case zone_replacement_kind::enter_tapped_unless_control_basic:
+            return std::none_of(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+                return current_has_type(b, object, card_type::land) &&
+                       object.source->has_supertype(card_supertype::basic);
+            });
         default:
             return true;
     }
@@ -73,7 +78,8 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
                 rule.kind == zone_replacement_kind::pay_life_or_enter_tapped) {
                 add({plan.move.object_id, i + 1, rule});
             } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
-                        rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns) &&
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns ||
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic) &&
                        condition_requires_tapped(b, rule.kind, entry_controller(plan))) {
                 add({plan.move.object_id, i + 1, rule});
             }
@@ -105,6 +111,7 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
         case zone_replacement_kind::enter_tapped:
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
+        case zone_replacement_kind::enter_tapped_unless_control_basic:
         case zone_replacement_kind::permanents_enter_tapped:
             plan.move.destination.enters_tapped = true;
             break;

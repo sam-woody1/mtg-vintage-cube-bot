@@ -1,0 +1,164 @@
+# Stage 4 part 2: variable amounts.
+
+=== X filter never filled in
+@ resolution.cpp
+<<<
+        if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);   // "mana value X or less"
+>>>
+
+=== search X not filled in
+@ resolution.cpp
+<<<
+            spec.filter = spec.filter.with_x(entry.x);   // "with mana value X or less"
+>>>
+
+=== X bound off by one
+@ cards.h
+<<<
+                if (bound.of_x) bound.limit = x;
+>>>
+                if (bound.of_x) bound.limit = x + 1;
+
+=== multiplier ignored
+@ resolution.cpp
+<<<
+        with_amount.amount *= instruction.amount_multiplier;
+>>>
+
+=== beneath X is on X
+@ resolution.cpp
+<<<
+        if (instruction.action == effect_action::into_library && instruction.amount_is_x) with_amount.amount += 1;
+>>>
+
+=== source power from the source always 0 when gone
+@ resolution.cpp
+<<<
+    return known == b.last_known_power.end() ? 0 : std::max(known->second, 0);
+>>>
+    return 0;
+
+=== last known power not recorded
+@ zones.cpp
+<<<
+    if (from.area == zone::battlefield)
+        b.last_known_power[
+>>>
+    if (false)
+        b.last_known_power[
+
+=== count ignores the filter
+@ resolution.cpp
+<<<
+        if (filter.empty() || matches_filter(filter, permanent_filter_subject(b, object), player)) ++count;
+>>>
+        ++count;
+
+=== count of both players
+@ resolution.cpp
+<<<
+    for (const auto& object : b.players[player].battlefield)
+        if (filter.empty()
+>>>
+    for (const auto& object : b.players[1 - player].battlefield)
+        if (filter.empty()
+
+=== X life not paid
+@ battle.cpp
+<<<
+    spell_payment result{p.mana, p.restricted_mana, chosen->life + x_life};
+>>>
+    spell_payment result{p.mana, p.restricted_mana, chosen->life};
+
+=== X life sets no X
+@ battle.cpp
+<<<
+    entry.x = cost.x_count > 0 || definition.x_life_cost ? choice.x : 0;
+>>>
+    entry.x = cost.x_count > 0 ? choice.x : 0;
+
+=== X not passed to the permanent
+@ resolution.cpp
+<<<
+        destination.x = entry.x;
+>>>
+
+=== X counters not placed
+@ zones.cpp
+<<<
+                for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
+>>>
+                ;
+
+=== ravenous threshold ignored
+@ triggers.cpp
+<<<
+        if (!object || object->x < ability.condition.min_source_x) return;
+>>>
+        if (!object) return;
+
+=== ravenous at 4
+@ cards.cpp
+<<<
+    draw.condition.min_source_x = 5;
+>>>
+    draw.condition.min_source_x = 4;
+
+=== spell not shuffled into library
+@ resolution.cpp
+<<<
+        if (to_library) destination = zone_destination{zone::library};
+>>>
+
+=== library not shuffled
+@ resolution.cpp
+<<<
+        if (to_library) engine_detail::shuffle_library(b, owner);
+>>>
+
+=== each_permanent ignores filter
+@ effects.cpp
+<<<
+                    if (e.filter.empty() || matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))
+                        result.push_back(target{p, static_cast<int>(i)});
+>>>
+                    result.push_back(target{p, static_cast<int>(i)});
+
+=== each_permanent only yours
+@ effects.cpp
+<<<
+        case target_kind::each_permanent:   // "all artifacts and creatures with ...": its filter applies
+            for (int p = 0; p < 2; ++p) {
+>>>
+        case target_kind::each_permanent:   // "all artifacts and creatures with ...": its filter applies
+            for (int p = controller; p == controller; ++p) {
+
+=== X target filter allowed
+@ cards.cpp
+<<<
+    if (e.filter.uses_x() && e.target != target_kind::each_permanent && e.target != target_kind::each_creature)
+        throw
+>>>
+    if (false)
+        throw
+
+=== x_life on spells with X
+@ cards.cpp
+<<<
+                    if (c.x_life_cost || c.cost.x_count > 0 || row.supplied("filter"))
+>>>
+                    if (c.x_life_cost || row.supplied("filter"))
+
+=== per_x without X
+@ cards.cpp
+<<<
+            if (per_x && c.cost.x_count == 0)
+>>>
+            if (false)
+
+=== multiplier on fixed amounts
+@ cards.cpp
+<<<
+        throw std::runtime_error(c.card_name + ": amount_multiplier needs amount_x or amount_from");
+>>>
+        ;

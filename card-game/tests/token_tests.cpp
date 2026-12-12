@@ -114,20 +114,19 @@ void test_filters(const std::vector<card>& deck, const std::vector<card>& all) {
 }
 
 void test_deck_rejects_tokens() {
-    const std::filesystem::path copy = "cards.token-deck-test.db";
-    std::filesystem::remove(copy);
-    std::filesystem::copy_file("cards.db", copy);
+    const std::string copy = scratch_database("token-deck-test");
+    CHECK(!copy.empty());
     sqlite3* db = nullptr;
-    const bool edited = sqlite3_open(copy.string().c_str(), &db) == SQLITE_OK &&
+    const bool edited = !copy.empty() && sqlite3_open(copy.c_str(), &db) == SQLITE_OK &&
                         sqlite3_exec(db, "INSERT INTO decks_cards VALUES (1, 109, 1)", nullptr, nullptr, nullptr) == SQLITE_OK;
     sqlite3_close(db);
     bool rejected = false;
     try {
-        load_deck(copy.string(), "Red Green Starter");
+        load_deck(copy, "Red Green Starter");
     } catch (const std::runtime_error&) {
         rejected = true;
     }
-    std::filesystem::remove(copy);
+    remove_scratch_database(copy);
     CHECK(edited && rejected);
 }
 

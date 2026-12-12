@@ -130,7 +130,10 @@ void test_ponder(const std::vector<card>& deck, const std::vector<card>& all) {
 }
 
 void test_stock_up(const std::vector<card>& deck, const std::vector<card>& all) {
+    // Several seeds, so a random bottom order can't match the chosen one by chance.
+    for (const unsigned seed : {1u, 2u, 3u, 4u}) {
     fixture f(deck, all);
+    f.b.rng.seed(seed);
     std::vector<int> top;
     for (const char* name : {"Tusked Charger", "Mountain", "Ruin Ledger", "Divination", "Grizzly Bear"})
         top.insert(top.begin(), f.on_top(name));   // top.front() is the top card
@@ -148,6 +151,7 @@ void test_stock_up(const std::vector<card>& deck, const std::vector<card>& all) 
     CHECK(f.b.players[0].hand.size() == hand_size + 2);
     // Bottom, top down as chosen: Tusked Charger, Ruin Ledger, then Mountain at the very bottom.
     CHECK(f.library()[0].id == top[3] && f.library()[1].id == top[2] && f.library()[2].id == top[4]);
+    }
 }
 
 void test_divining_top(const std::vector<card>& deck, const std::vector<card>& all) {

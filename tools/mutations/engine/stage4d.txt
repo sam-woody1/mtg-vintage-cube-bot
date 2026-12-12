@@ -1,0 +1,66 @@
+# Stage 4 part 4: sacrifice triggers.
+
+=== sacrifice raises nothing
+@ zones.cpp
+<<<
+        if (plan.move.destination.sacrificed) {
+>>>
+        if (false) {
+
+=== cost sacrifices unmarked
+@ abilities.cpp
+<<<
+    for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
+>>>
+    for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});
+
+=== source sacrifice unmarked
+@ abilities.cpp
+<<<
+    if (ability->sacrifice_source) moves.push_back({source_id, engine_detail::sacrifice_destination()});
+>>>
+    if (ability->sacrifice_source) moves.push_back({source_id, {zone::graveyard}});
+
+=== mana sacrifice unmarked
+@ mana_abilities.cpp
+<<<
+    if (ability->sacrifice_source) to_graveyard.push_back({object_id, engine_detail::sacrifice_destination()});
+>>>
+    if (ability->sacrifice_source) to_graveyard.push_back({object_id, {zone::graveyard}});
+
+=== single mana move loses the mark
+@ mana_abilities.cpp
+<<<
+        moved = engine_detail::request_card_move(b, to_graveyard.front().object_id, to_graveyard.front().destination);
+>>>
+        moved = engine_detail::request_card_move(b, to_graveyard.front().object_id, {zone::graveyard});
+
+=== spell cost unmarked
+@ battle.cpp
+<<<
+        for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
+>>>
+        for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});
+
+=== chosen sacrifice unmarked
+@ resolution.cpp
+<<<
+                for (int id : held) moves.push_back({id, engine_detail::sacrifice_destination()});
+>>>
+                for (int id : held) moves.push_back({id, {zone::graveyard}});
+
+=== untap_source on spells
+@ cards.cpp
+<<<
+            if (e.event != effect_event::activated && (e.event != effect_event::triggered || !c.is_permanent()))
+>>>
+            if (false)
+
+=== sacrificed player refused
+@ cards.cpp
+<<<
+            event != trigger_event::sacrificed)
+            fail(
+>>>
+            true)
+            fail(

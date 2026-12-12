@@ -35,6 +35,8 @@ struct cost_choice {
     std::vector<int> hybrid{};             // per hybrid symbol, in order: 0 = first color, 1 = second
     std::vector<bool> phyrexian_life{};    // per Phyrexian symbol, WUBRG order: true = pay 2 life
     std::vector<int> sacrifice_ids{};      // per "sacrifice a ..." cost, in order: the permanent's ID
+    std::vector<int> discard_ids{};        // the hand cards discarded for a "discard" cost
+    std::vector<int> exile_ids{};          // the graveyard cards exiled for an "exile from your graveyard" cost
 };
 
 // A cost after its choices: plain mana plus life.

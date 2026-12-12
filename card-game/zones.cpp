@@ -1,4 +1,5 @@
 #include "zones.h"
+#include "rng.h"
 #include "battle.h"
 #include "casting_permissions.h"
 #include "triggers.h"
@@ -61,16 +62,21 @@ const card_instance& instance_at(const Battle& b, zone_location location) {
 
 int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_target> targets = {},
          bool exile_on_leave_stack = false) {
+    if (from.area == zone::battlefield)
+        b.last_known_power[b.players[from.player].battlefield[from.index].id] =
+            current_power(b, b.players[from.player].battlefield[from.index]);
     card_instance object = remove_card(b, from);
     engine_detail::revoke_cast_permissions(b, object.id);
     const int new_id = b.next_object_id++;
     object.id = new_id;
+    object.face_down = to.area == zone::exile && to.face_down;
     auto& owner = b.players[object.identity.owner];
     const int controller = to.controller == -1 ? object.identity.owner : to.controller;
     switch (to.area) {
         case zone::library:
             if (to.library_bottom) owner.library.insert(owner.library.begin(), std::move(object));
-            else owner.library.push_back(std::move(object));
+            else owner.library.insert(owner.library.end() - std::min<std::ptrdiff_t>(std::max(to.library_depth, 0),
+                                          static_cast<std::ptrdiff_t>(owner.library.size())), std::move(object));
             break;
         case zone::hand: owner.hand.push_back(std::move(object)); break;
         case zone::graveyard: owner.graveyard.push_back(std::move(object)); break;
@@ -79,6 +85,9 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             permanent incoming{std::move(object), controller};
             incoming.tapped = to.enters_tapped;
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
+            incoming.x = std::max(to.x, 0);
+            if (incoming.x > 0)
+                for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
             incoming.entered_turn = b.turn_number;
             b.players[controller].battlefield.push_back(std::move(incoming));
             break;
@@ -180,13 +189,20 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             event.kind = trigger_event::put_into_graveyard;
             raise_event(b, event);
         }
+        if (plan.move.destination.sacrificed) {   // even if a replacement sends it elsewhere (rule 701.21a)
+            event.kind = trigger_event::sacrificed;
+            event.to.reset();
+            raise_event(b, event);
+        }
     }
     // Arrivals are raised once everything has moved, so objects arriving together see each other.
     std::vector<game_event> arrivals;
     std::vector<int> ids;
+    std::vector<int> left_battlefield;
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
         if (!from || from->area == plan.move.destination.area) continue;
+        if (from->area == zone::battlefield) left_battlefield.push_back(plan.move.object_id);
         const auto origin = trigger_zone_of(from->area);
         const auto destination = plan.move.destination.area;
         const int id = move(b, *from, plan.move.destination);
@@ -215,6 +231,8 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         }
         raise_event(b, event);
     }
+    // "Until this leaves the battlefield": the linked cards return at once (rule 610.3a).
+    for (int source : left_battlefield) return_linked_exiles(b, source, true);
     return ids;
 }
 
@@ -278,7 +296,24 @@ bool engine_detail::draw_card(Battle& b, int player) {
 
 void engine_detail::shuffle_library(Battle& b, int player) {
     auto& library = b.players[player].library;
-    std::shuffle(library.begin(), library.end(), b.rng);
+    engine_rng::shuffle(library, b.rng);
+    for (auto& seen : b.players[player].library_seen_by) seen.clear();
+    ++b.players[player].times_shuffled;
+}
+
+void engine_detail::return_linked_exiles(Battle& b, int source_object_id, bool leaving) {
+    std::vector<zone_move> moves;
+    auto& links = b.linked_exiles;
+    for (auto it = links.begin(); it != links.end();) {
+        if (it->source_object_id != source_object_id || (leaving && !it->on_leave)) {
+            ++it;
+            continue;
+        }
+        for (const auto& each : b.exile)
+            if (each.identity.id == it->card) moves.push_back({each.id, {it->return_to}});
+        it = links.erase(it);
+    }
+    if (!moves.empty()) move_cards_simultaneously(b, moves);
 }
 
 std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const card_ref& definition, int count,

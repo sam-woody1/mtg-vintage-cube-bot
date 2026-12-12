@@ -48,6 +48,9 @@ std::vector<int> default_hand_choice(const hand_choice_view& view);
 // Cards in the opponent's hand that `viewer` has seen there (by looking or a reveal).
 // A card that leaves the hand and returns is a new object and unknown again.
 std::vector<int> known_hand_cards(const Battle& b, int viewer);
+// Object IDs of cards in `owner`'s library that `viewer` has looked at and that are still there,
+// top first ("look at the top card of target player's library").
+std::vector<int> known_library_cards(const Battle& b, int viewer, int owner);
 
 namespace engine_detail {
 // `viewer` sees `owner`'s whole hand.

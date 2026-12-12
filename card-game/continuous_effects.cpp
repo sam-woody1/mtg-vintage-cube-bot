@@ -1,5 +1,7 @@
 #include "continuous_effects.h"
 #include "battle.h"
+#include "effects.h"
+#include "static_abilities.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -38,10 +40,45 @@ layer operation_layer(continuous_operation operation) {
     return layer::type;
 }
 
-bool matches(const continuous_effect& effect, const projection& object) {
-    const auto& filter = effect.filter;
-    return (effect.target_id == 0 || effect.target_id == object.object->id) &&
-        (!filter.controller || *filter.controller == object.object->controller) &&
+// One effect in the layer system: a timed effect from Battle::continuous_effects, or a
+// characteristic static ability of a permanent (static_abilities.h), which picks the permanents it
+// affects with a target filter seen from its source.
+struct layered {
+    const continuous_change* change;
+    const continuous_filter* filter;   // timed effects
+    int target_id = 0;                 // 0: every permanent the filter or selector allows
+    const target_filter* selector = nullptr;   // statics
+    int selector_controller = -1;
+    int excluded_id = 0;               // 'another': not the source
+};
+
+// The object as the layers have made it so far, as a target filter sees it.
+filter_subject projected_subject(const projection& object) {
+    filter_subject subject;
+    subject.types = object.view.types;
+    subject.printed = &object.object->source.get();
+    subject.colors = object.view.colors;
+    subject.mana_value = object.object->source->cost.mana_value();
+    if (object.view.has_type(card_type::creature)) {
+        subject.power = static_cast<int>(object.power);
+        subject.toughness = static_cast<int>(object.toughness);
+    }
+    subject.controller = object.object->controller;
+    subject.tapped = object.object->tapped;
+    subject.attacking = object.object->attacking;
+    return subject;
+}
+
+bool matches(const layered& effect, const projection& object) {
+    if (effect.target_id != 0 && effect.target_id != object.object->id) return false;
+    if (effect.selector) {
+        if (effect.excluded_id != 0 && effect.excluded_id == object.object->id) return false;
+        return effect.selector->empty() ||
+               matches_filter(*effect.selector, projected_subject(object), effect.selector_controller);
+    }
+    if (!effect.filter) return true;
+    const auto& filter = *effect.filter;
+    return (!filter.controller || *filter.controller == object.object->controller) &&
         (!filter.type || object.view.has_type(*filter.type)) &&
         (!filter.color || (object.view.colors & color_bit(*filter.color)) != 0) &&
         (!filter.ability || object.view.has_keyword(*filter.ability));
@@ -83,32 +120,41 @@ void apply(const continuous_change& change, projection& object) {
     }
 }
 
-bool reads_layer(const continuous_filter& filter, layer current) {
+bool reads_layer(const layered& effect, layer current) {
+    if (effect.selector) {
+        for (const auto& alternative : effect.selector->alternatives) {
+            if (current == layer::type && (!alternative.types.empty() || !alternative.excluded_types.empty()))
+                return true;
+            if (current == layer::color && (alternative.colors != 0 || alternative.excluded_colors != 0)) return true;
+        }
+        return false;
+    }
+    if (!effect.filter) return false;
+    const auto& filter = *effect.filter;
     return (current == layer::type && filter.type) || (current == layer::color && filter.color) ||
         (current == layer::ability && filter.ability);
 }
 
-bool depends_on(const continuous_effect& waiting, const continuous_effect& other,
-                const std::vector<projection>& board) {
+bool depends_on(const layered& waiting, const layered& other, const std::vector<projection>& board) {
     for (const auto& object : board) {
         if (!matches(other, object)) continue;
         auto changed = object;
-        apply(other.change, changed);
+        apply(*other.change, changed);
         if (matches(waiting, object) != matches(waiting, changed)) return true;
     }
     return false;
 }
 
-std::size_t next_effect(const std::vector<const continuous_effect*>& pending, layer current,
+std::size_t next_effect(const std::vector<const layered*>& pending, layer current,
                         const std::vector<projection>& board) {
     if (pending.size() < 2 || std::none_of(pending.begin(), pending.end(), [&](const auto* effect) {
-        return reads_layer(effect->filter, current);
+        return reads_layer(*effect, current);
     })) return 0;
 
     const auto size = pending.size();
     std::vector<std::vector<bool>> reaches(size, std::vector<bool>(size));
     for (std::size_t i = 0; i < size; ++i) {
-        if (!reads_layer(pending[i]->filter, current)) continue;
+        if (!reads_layer(*pending[i], current)) continue;
         for (std::size_t j = 0; j < size; ++j)
             if (i != j) reaches[i][j] = depends_on(*pending[i], *pending[j], board);
     }
@@ -128,17 +174,19 @@ std::size_t next_effect(const std::vector<const continuous_effect*>& pending, la
     return 0;
 }
 
-void apply_layer(const Battle& b, layer current, std::vector<projection>& board) {
-    std::vector<const continuous_effect*> pending;
-    for (const auto& effect : b.continuous_effects)
-        if (operation_layer(effect.change.operation) == current) pending.push_back(&effect);
+// Statics come first: their timestamps are when their sources entered, before any timed effect
+// that could matter for the operations statics may use so far (see the design doc).
+void apply_layer(const std::vector<layered>& effects, layer current, std::vector<projection>& board) {
+    std::vector<const layered*> pending;
+    for (const auto& effect : effects)
+        if (operation_layer(effect.change->operation) == current) pending.push_back(&effect);
 
-    const auto apply_to_board = [&](const continuous_effect& effect) {
+    const auto apply_to_board = [&](const layered& effect) {
         for (auto& object : board)
-            if (matches(effect, object)) apply(effect.change, object);
+            if (matches(effect, object)) apply(*effect.change, object);
     };
     if (std::none_of(pending.begin(), pending.end(), [&](const auto* effect) {
-        return reads_layer(effect->filter, current);
+        return reads_layer(*effect, current);
     })) {
         for (const auto* effect : pending) apply_to_board(*effect);
         return;
@@ -205,19 +253,37 @@ void expire_continuous_effects(Battle& b) {
     effects.erase(std::remove_if(effects.begin(), effects.end(), expired), effects.end());
 }
 
+bool no_continuous_effects(const Battle& b) {
+    return b.continuous_effects.empty() && !any_characteristic_statics(b);
+}
+
 static permanent_characteristics characteristics(const Battle& b, const permanent& object,
                                                 bool entering) {
-    if (b.continuous_effects.empty()) {
+    if (no_continuous_effects(b)) {
         auto base = printed(object);
         base.view.stats = current_stats(object);
         return std::move(base.view);
     }
+    std::vector<layered> effects;
+    for (const auto& active : active_statics(b)) {
+        const auto& ability = *active.ability;
+        if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword) continue;
+        layered effect{&ability.change, nullptr};
+        if (ability.affects_self) {
+            effect.target_id = active.source->id;
+        } else {
+            effect.selector = &ability.filter;
+            effect.selector_controller = active.source->controller;
+            if (ability.filter.another) effect.excluded_id = active.source->id;
+        }
+        effects.push_back(effect);
+    }
+    for (const auto& timed : b.continuous_effects) effects.push_back({&timed.change, &timed.filter, timed.target_id});
 
     // Dependency order can depend on other permanents. When none of the
     // selectors reads its own layer, only the requested permanent is needed.
-    const bool needs_board = std::any_of(b.continuous_effects.begin(), b.continuous_effects.end(),
-        [](const continuous_effect& effect) {
-            return reads_layer(effect.filter, operation_layer(effect.change.operation));
+    const bool needs_board = std::any_of(effects.begin(), effects.end(), [](const layered& effect) {
+            return reads_layer(effect, operation_layer(effect.change->operation));
         });
     std::vector<projection> board;
     board.reserve(needs_board ? b.players[0].battlefield.size() + b.players[1].battlefield.size() : 1);
@@ -241,20 +307,20 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         base.view.stats = current_stats(object);
         return std::move(base.view);
     }
-    apply_layer(b, layer::type, board);
-    apply_layer(b, layer::color, board);
-    apply_layer(b, layer::ability, board);
+    apply_layer(effects, layer::type, board);
+    apply_layer(effects, layer::color, board);
+    apply_layer(effects, layer::ability, board);
     apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
-    apply_layer(b, layer::base_stats, board);
+    apply_layer(effects, layer::base_stats, board);
     apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
     for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)
         const int net = item.object->counter_count("+1/+1") - item.object->counter_count("-1/-1");
         item.power += net;
         item.toughness += net;
     }
-    apply_layer(b, layer::stat_adjustments, board);
+    apply_layer(effects, layer::stat_adjustments, board);
     apply_local_stats(board, stat_operation::swap, continuous_operation::swap_stats);
-    apply_layer(b, layer::stat_swap, board);
+    apply_layer(effects, layer::stat_swap, board);
     return result(board[index]);
 }
 
@@ -267,17 +333,17 @@ permanent_characteristics entering_characteristics(const Battle& b, const perman
 }
 
 bool current_has_type(const Battle& b, const permanent& object, card_type type) {
-    return b.continuous_effects.empty() ? object.source->has_type(type) :
+    return no_continuous_effects(b) ? object.source->has_type(type) :
         current_characteristics(b, object).has_type(type);
 }
 
 bool current_has_keyword(const Battle& b, const permanent& object, keyword ability) {
-    return b.continuous_effects.empty() ? object.source->has_keyword(ability) :
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) :
         current_characteristics(b, object).has_keyword(ability);
 }
 
 bool has_printed_abilities(const Battle& b, const permanent& object) {
-    return b.continuous_effects.empty() || current_characteristics(b, object).printed_abilities;
+    return no_continuous_effects(b) || current_characteristics(b, object).printed_abilities;
 }
 
 color_mask cost_colors(const mana_cost& cost) {

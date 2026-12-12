@@ -1,0 +1,176 @@
+=== one land a turn regardless
+@ battle.cpp
+<<<
+    if (p.lands_played_this_turn >= land_plays_allowed(b, player_index)) return false;
+>>>
+    if (p.lands_played_this_turn >= 1) return false;
+
+=== land plays not counted for triggers
+@ battle.cpp
+<<<
+    played.nth_this_turn = p.lands_played_this_turn;
+>>>
+
+=== cost increases ignored
+@ battle.cpp
+<<<
+    const mana_cost total = adjusted_spell_cost(b, player_index, definition, cost);
+>>>
+    const mana_cost total = cost;
+
+=== every caster pays an opponent tax
+@ static_abilities.cpp
+<<<
+        case trigger_player::opponent: return caster != controller;
+>>>
+        case trigger_player::opponent: return true;
+
+=== spell filter ignored
+@ static_abilities.cpp
+<<<
+        if (!ability.spell_filter.empty() &&
+>>>
+        if (false &&
+
+=== an opponent's land plays count
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect != static_effect::extra_land_plays || active.source->controller != player) continue;
+>>>
+        if (active.ability->effect != static_effect::extra_land_plays) continue;
+
+=== any number means two
+@ static_abilities.cpp
+<<<
+        if (active.ability->amount < 0) return INT_MAX;
+>>>
+        if (active.ability->amount < 0) return 2;
+
+=== delirium at three types
+@ static_abilities.cpp
+<<<
+    return found >= 4;
+>>>
+    return found >= 3;
+
+=== conditions always hold
+@ static_abilities.cpp
+<<<
+        case static_condition::delirium: return has_delirium(b, controller);
+>>>
+        case static_condition::delirium: return true;
+
+=== statics survive losing abilities
+@ static_abilities.cpp
+<<<
+            if (source.source->statics.empty() || lost_abilities(b, source)) continue;
+>>>
+            if (source.source->statics.empty()) continue;
+
+=== must-attack includes the source
+@ static_abilities.cpp
+<<<
+    if (active.ability->filter.another && object.id == active.source->id) return false;
+>>>
+
+=== doesnt_untap ignored
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::doesnt_untap && static_affects(b, active, object)) return false;
+>>>
+        if (false) return false;
+
+=== anthem includes its source
+@ continuous_effects.cpp
+<<<
+            if (ability.filter.another) effect.excluded_id = active.source->id;
+>>>
+
+=== anthem seen from the opponent
+@ continuous_effects.cpp
+<<<
+            effect.selector_controller = active.source->controller;
+>>>
+            effect.selector_controller = 1 - active.source->controller;
+
+=== fast path ignores statics
+@ continuous_effects.cpp
+<<<
+    return b.continuous_effects.empty() && !any_characteristic_statics(b);
+>>>
+    return b.continuous_effects.empty();
+
+=== power fast path ignores statics
+@ stats.cpp
+<<<
+    if (no_continuous_effects(b)) return current_stats(object).power;
+>>>
+    if (b.continuous_effects.empty()) return current_stats(object).power;
+
+=== requirements not enforced
+@ combat.cpp
+<<<
+        if (std::find(attacker_indexes.begin(), attacker_indexes.end(), required) == attacker_indexes.end())
+            return false;
+>>>
+
+=== required even when unable
+@ combat.cpp
+<<<
+        if (can_attack(b, field[i]) && must_attack(b, field[i])) required.push_back(static_cast<int>(i));
+>>>
+        if (must_attack(b, field[i])) required.push_back(static_cast<int>(i));
+
+=== min nth ignored
+@ triggers.cpp
+<<<
+    if (condition.min_nth_this_turn > 0 && event.nth_this_turn < condition.min_nth_this_turn) return false;
+>>>
+
+=== counted change applied once
+@ effects.cpp
+<<<
+                    scaled.stats = {change->stats.power * e.amount, change->stats.toughness * e.amount};
+>>>
+                    scaled.stats = change->stats;
+
+=== count includes its source
+@ resolution.cpp
+<<<
+        if ((!filter.another || object.id != source_id) &&
+>>>
+        if (true &&
+
+=== cost increase of nothing allowed
+@ cards.cpp
+<<<
+    if (ability.effect == static_effect::cost_increase && ability.amount <= 0) fail("cost_increase needs a positive amount");
+>>>
+
+=== static on any card
+@ cards.cpp
+<<<
+    if (!c.statics.empty() && !c.is_permanent() && !is_land)
+>>>
+    if (false)
+
+=== spell filter may be tapped
+@ cards.cpp
+<<<
+            if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+>>>
+            if (false)
+
+=== counted continuous for anything
+@ cards.cpp
+<<<
+                (!e.amount_is_count || e.continuous()->operation != continuous_operation::adjust_stats))
+>>>
+                false)
+
+=== min nth for any event
+@ cards.cpp
+<<<
+        if ((condition.nth_this_turn != 0 || condition.min_nth_this_turn != 0) && !counted)
+>>>
+        if (condition.nth_this_turn != 0 && !counted)

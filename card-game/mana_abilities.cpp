@@ -163,10 +163,10 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     std::vector<zone_move> to_graveyard;
     if (ability->discard_hand)
         for (const auto& card_in_hand : state.hand) to_graveyard.push_back({card_in_hand.id, {zone::graveyard}, true});
-    if (ability->sacrifice_source) to_graveyard.push_back({object_id, {zone::graveyard}});
-    for (int id : *sacrifices) to_graveyard.push_back({id, {zone::graveyard}});
+    if (ability->sacrifice_source) to_graveyard.push_back({object_id, engine_detail::sacrifice_destination()});
+    for (int id : *sacrifices) to_graveyard.push_back({id, engine_detail::sacrifice_destination()});
     if (to_graveyard.size() == 1) {
-        moved = engine_detail::request_card_move(b, to_graveyard.front().object_id, {zone::graveyard});
+        moved = engine_detail::request_card_move(b, to_graveyard.front().object_id, to_graveyard.front().destination);
     } else if (!to_graveyard.empty()) {
         engine_detail::move_cards_simultaneously(b, to_graveyard);
         moved = true;

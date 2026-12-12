@@ -1,0 +1,173 @@
+# Stage 4 part 1: linked exile, scheduled delayed triggers, looking at cards.
+
+=== leaving never returns linked cards
+@ zones.cpp
+<<<
+    for (int source : left_battlefield) return_linked_exiles(b, source, true);
+>>>
+
+=== leaving source not recorded
+@ zones.cpp
+<<<
+        if (from->area == zone::battlefield) left_battlefield.push_back(plan.move.object_id);
+>>>
+
+=== leaving returns 'the exiled card' too
+@ zones.cpp
+<<<
+        if (it->source_object_id != source_object_id || (leaving && !it->on_leave)) {
+>>>
+        if (it->source_object_id != source_object_id) {
+
+=== links never erased
+@ zones.cpp
+<<<
+        it = links.erase(it);
+>>>
+        ++it;
+
+=== links for any source
+@ zones.cpp
+<<<
+        if (it->source_object_id != source_object_id || (leaving && !it->on_leave)) {
+>>>
+        if (leaving && !it->on_leave) {
+
+=== shuffle keeps seen cards
+@ zones.cpp
+<<<
+    for (auto& seen : b.players[player].library_seen_by) seen.clear();
+>>>
+
+=== return_linked does nothing
+@ resolution.cpp
+<<<
+            return_linked_exiles(b, entry.source_object_id, false);
+>>>
+
+=== link not recorded
+@ resolution.cpp
+<<<
+        if (instruction.link != exile_link::none)
+            b.linked_exiles.push_back(
+>>>
+        if (false)
+            b.linked_exiles.push_back(
+
+=== hand cards return to the battlefield
+@ resolution.cpp
+<<<
+                                       instruction.action == effect_action::exile_chosen ||
+                                               instruction.action == effect_action::exile_hand
+                                           ? zone::hand
+>>>
+                                       false
+                                           ? zone::hand
+
+=== exiles after the source left
+@ resolution.cpp
+<<<
+        if (instruction.link == exile_link::until_source_leaves && !find_permanent(b, entry.source_object_id)) continue;
+>>>
+
+=== schedule ignores its step
+@ resolution.cpp
+<<<
+                                  instruction.delay_step};
+>>>
+                                  trigger_step::end};
+
+=== exile_chosen discards
+@ resolution.cpp
+<<<
+            case effect_action::exile_chosen:
+                for (int id : held) moves.push_back({id, {zone::exile}});
+>>>
+            case effect_action::exile_chosen:
+                for (int id : held) moves.push_back({id, {zone::graveyard}});
+
+=== delayed triggers fire at any step
+@ triggers.cpp
+<<<
+        if (it->your_main ? main_phase && b.active_player == it->controller : it->step == step) {
+>>>
+        if (it->your_main ? main_phase && b.active_player == it->controller : true) {
+
+=== top card not seen
+@ effects.cpp
+<<<
+                    b.players[each.player_index].library_seen_by[controller].push_back(library.back().id);
+>>>
+                    ;
+
+=== seen by the wrong player
+@ hand_choice.cpp
+<<<
+    const auto& seen = b.players[owner].library_seen_by[viewer];
+>>>
+    const auto& seen = b.players[owner].library_seen_by[1 - viewer];
+
+=== random look at your own hand
+@ effects.cpp
+<<<
+                if (owner.hand.empty() || each.player_index == controller) continue;
+>>>
+                if (owner.hand.empty()) continue;
+
+=== random look sees nothing
+@ effects.cpp
+<<<
+                    owner.hand_seen_by_opponent.push_back(id);
+>>>
+                    ;
+
+=== exile_chosen from your own hand allowed
+@ cards.cpp
+<<<
+            if (!one_player(t) || t == target_kind::you || e.amount <= 0 || e.amount_is_x)
+                fail("exile_chosen
+>>>
+            if (!one_player(t) || e.amount <= 0 || e.amount_is_x)
+                fail("exile_chosen
+
+=== unpaired linked exile allowed
+@ cards.cpp
+<<<
+    if (returns_linked != marks_linked) fail(
+>>>
+    if (false) fail(
+
+=== delayed rows may target
+@ cards.cpp
+<<<
+    if (e.event == effect_event::delayed && is_chosen_target_kind(t))
+>>>
+    if (false)
+
+=== schedule without delayed rows
+@ cards.cpp
+<<<
+                fail("schedule needs 'delayed' rows with the same ability index");
+>>>
+                ;
+
+=== link on a spell
+@ cards.cpp
+<<<
+            if (e.event == effect_event::cast || e.event == effect_event::delayed)
+                fail("link needs
+>>>
+            if (false)
+                fail("link needs
+
+=== delay_step on any action
+@ cards.cpp
+<<<
+            if (e.action != effect_action::schedule) throw std::runtime_error("delay_step belongs to schedule");
+>>>
+
+=== object actions after schedule
+@ cards.cpp
+<<<
+                if (about_object) fail("sacrifice_it, exile_it and return_it follow then_delayed, not schedule");
+>>>

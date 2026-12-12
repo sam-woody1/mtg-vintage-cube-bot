@@ -38,7 +38,7 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
 }
 
 bool has_follow_ups(const effect& instruction) {
-    return instruction.then_gains || instruction.then_delayed;
+    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none;
 }
 
 // The physical card of an object, or 0 if it can't be found.
@@ -60,7 +60,8 @@ void track(resolution_progress& progress, std::size_t index, const std::vector<i
 void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     if (progress.follow_up_cards.empty() || b.zone_moves) return;
     const effect& instruction = entry.source->effects[progress.follow_up_effect];
-    const bool exiled = instruction.action == effect_action::exile;
+    const bool exiled = instruction.action == effect_action::exile || instruction.action == effect_action::exile_chosen ||
+                        instruction.action == effect_action::exile_hand;
     for (int card : std::exchange(progress.follow_up_cards, {})) {
         int object_id = 0;
         if (exiled) {
@@ -83,7 +84,30 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
         if (instruction.then_delayed)
             b.delayed_triggers.push_back({entry.source, entry.controller, entry.ability_index, entry.source_object_id,
                                           object_id});
+        if (instruction.link != exile_link::none)
+            b.linked_exiles.push_back({entry.source_object_id, card,
+                                       instruction.action == effect_action::exile_chosen ||
+                                               instruction.action == effect_action::exile_hand
+                                           ? zone::hand
+                                           : zone::battlefield,
+                                       instruction.link == exile_link::until_source_leaves});
     }
+}
+
+// The source's power, or its last known power once it has left the battlefield (rule 608.2h).
+int source_power(const Battle& b, int source_object_id) {
+    if (const permanent* object = find_permanent(b, source_object_id)) return std::max(current_power(b, *object), 0);
+    const auto known = b.last_known_power.find(source_object_id);
+    return known == b.last_known_power.end() ? 0 : std::max(known->second, 0);
+}
+
+// How many permanents `player` controls that match `filter`.
+int count_controlled(const Battle& b, int player, const target_filter& filter, int source_id) {
+    int count = 0;
+    for (const auto& object : b.players[player].battlefield)
+        if ((!filter.another || object.id != source_id) &&
+            (filter.empty() || matches_filter(filter, permanent_filter_subject(b, object), player))) ++count;
+    return count;
 }
 
 // The mana value of a targeted card or permanent, or -1 for a player or a target that is gone.
@@ -92,6 +116,12 @@ int target_mana_value(const Battle& b, const stack_target& stored) {
         if (const auto location = engine_detail::locate_card(b, id))
             return engine_detail::definition_at(b, *location).cost.mana_value();
     return -1;
+}
+
+// The power of a targeted permanent, or -1 for anything else.
+int target_power(const Battle& b, const stack_target& stored) {
+    const permanent* object = stored.permanent_id > 0 ? find_permanent(b, stored.permanent_id) : nullptr;
+    return object ? current_power(b, *object) : -1;
 }
 
 // Carries on with the current per-player instruction. True if resolution has to wait.
@@ -137,7 +167,10 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 for (int id : held) moves.push_back({id, {zone::battlefield}});
                 break;
             case effect_action::sacrifice:
-                for (int id : held) moves.push_back({id, {zone::graveyard}});
+                for (int id : held) moves.push_back({id, engine_detail::sacrifice_destination()});
+                break;
+            case effect_action::exile_chosen:
+                for (int id : held) moves.push_back({id, {zone::exile}});
                 break;
             case effect_action::untap_chosen:
                 for (int id : held)
@@ -170,7 +203,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // Only what you control can be sacrificed (rule 701.21a).
             if (const auto* object = find_permanent(b, entry.event_object_id);
                 object && object->controller == entry.controller)
-                move_card(b, entry.event_object_id, {zone::graveyard});
+                move_card(b, entry.event_object_id, sacrifice_destination());
             return must_wait();
         case effect_action::exile_it:
             if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::exile});
@@ -194,6 +227,64 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::source_to_library_top:
             if (find_permanent(b, entry.source_object_id)) move_card(b, entry.source_object_id, {zone::library});
             return must_wait();
+        case effect_action::return_linked:
+            return_linked_exiles(b, entry.source_object_id, false);
+            return must_wait();
+        case effect_action::shuffle_self_into_library:
+            progress.spell_to_library = true;
+            return false;
+        case effect_action::schedule: {
+            delayed_trigger later{entry.source, entry.controller, entry.ability_index, entry.source_object_id, 0,
+                                  instruction.delay_step};
+            later.your_main = instruction.delay_your_main;
+            // "that spell's mana value", fixed now for the delayed rows' amount_x.
+            if (instruction.amount_is_target_mana_value && !progress.target_mana_values.empty())
+                later.amount = std::max(progress.target_mana_values.front(), 0);
+            b.delayed_triggers.push_back(later);
+            return false;
+        }
+        case effect_action::exile_self:
+            progress.spell_to_exile = true;
+            return false;
+        case effect_action::grant_trigger:
+            b.turn_triggers.push_back({entry.source, entry.controller, instruction.amount, entry.source_object_id});
+            return false;
+        case effect_action::remove_counter_or_sacrifice: {   // rule 702.32a
+            permanent* source = find_permanent(b, entry.source_object_id);
+            if (!source) return false;
+            if (auto found = source->counters.find(instruction.counter_kind); found != source->counters.end()) {
+                if (--found->second == 0) source->counters.erase(found);
+                return false;
+            }
+            if (source->controller == entry.controller) move_card(b, source->id, sacrifice_destination());
+            return must_wait();
+        }
+        case effect_action::exile_hand: {   // all at once, face down; linked cards are followed
+            std::vector<zone_move> moves;
+            std::vector<int> cards;
+            for (int player : recipients(b, entry, instruction, chosen))
+                for (const auto& each : b.players[player].hand) {
+                    zone_destination to{zone::exile};
+                    to.face_down = true;
+                    moves.push_back({each.id, to});
+                    cards.push_back(each.identity.id);
+                }
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            apply_follow_ups(b, entry, progress);
+            return must_wait();
+        }
+        case effect_action::top_to_hand: {   // the cards move together; "its mana value" is their total
+            const auto& library = b.players[entry.controller].library;
+            std::vector<zone_move> moves;
+            int count = instruction.amount;
+            for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count) {
+                moves.push_back({it->id, {zone::hand}});
+                progress.moved_mana_value += it->source->cost.mana_value();
+            }
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            return must_wait();
+        }
         case effect_action::library_look:
             return instruction.look() &&
                 start_library_look(b, entry.controller, *instruction.look(),
@@ -201,6 +292,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::draw:
         case effect_action::discard:
         case effect_action::discard_chosen:
+        case effect_action::exile_chosen:
         case effect_action::put_from_hand:
         case effect_action::sacrifice:
         case effect_action::untap_chosen:
@@ -210,9 +302,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             if (instruction.target != target_kind::you || !instruction.search() ||
                 !instruction.search()->valid_destination())
                 return false;
-            progress.choice = library_search_request{b.priority.next_search_id++, entry.controller,
-                                                     *instruction.search()};
+        {
+            library_search_spec spec = *instruction.search();
+            spec.filter = spec.filter.with_x(entry.x);   // "with mana value X or less"
+            progress.choice = library_search_request{b.priority.next_search_id++, entry.controller, spec};
             return true;
+        }
         case effect_action::add_mana:
             if (instruction.mana().size() > 1) {
                 start_mana_choice(b, entry.controller, instruction.mana());
@@ -238,11 +333,25 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             for (const auto& object : b.players[recipient].battlefield)
                 if (current_has_type(b, object, card_type::artifact)) ++with_amount.amount;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
-    } else if (instruction.amount_is_x || instruction.amount_is_target_mana_value) {
+    } else if (instruction.amount_is_x || instruction.amount_is_target_mana_value ||
+               instruction.amount_is_target_power || instruction.amount_is_moved_mana_value ||
+               instruction.amount_is_source_power || instruction.amount_is_count || instruction.filter.uses_x()) {
+        const auto first = [](const std::vector<int>& values) { return values.empty() ? 0 : std::max(values.front(), 0); };
         effect with_amount = instruction;
-        with_amount.amount = instruction.amount_is_x ? entry.x
-            : progress.target_mana_values.empty()    ? 0
-                                                     : std::max(progress.target_mana_values.front(), 0);
+        if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);   // "mana value X or less"
+        with_amount.amount = !instruction.amount_is_x && !instruction.amount_is_target_mana_value &&
+                                     !instruction.amount_is_target_power && !instruction.amount_is_moved_mana_value &&
+                                     !instruction.amount_is_source_power && !instruction.amount_is_count
+                                 ? instruction.amount
+                           : instruction.amount_is_x                ? entry.x
+                           : instruction.amount_is_target_power     ? first(progress.target_powers)
+                           : instruction.amount_is_moved_mana_value ? progress.moved_mana_value
+                           : instruction.amount_is_source_power     ? source_power(b, entry.source_object_id)
+                           : instruction.amount_is_count            ? count_controlled(b, entry.controller, instruction.count_filter, entry.source_object_id)
+                                                                    : first(progress.target_mana_values);
+        with_amount.amount *= instruction.amount_multiplier;
+        // "Just beneath the top X cards": X cards stay above it.
+        if (instruction.action == effect_action::into_library && instruction.amount_is_x) with_amount.amount += 1;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else {
         apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source->card_name);
@@ -252,12 +361,19 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
 }
 
 void finish_resolution(Battle& b, const stack_entry& entry) {
+    const bool to_library = b.priority.resolving && b.priority.resolving->spell_to_library;
+    const bool to_exile = b.priority.resolving && b.priority.resolving->spell_to_exile;
     b.priority.resolving.reset();
     if (entry.kind == stack_entry_kind::spell) {
-        const zone_destination destination = entry.source->is_permanent()
+        zone_destination destination = entry.source->is_permanent()
             ? zone_destination{zone::battlefield, entry.controller}
             : zone_destination{zone::graveyard};
+        if (to_library) destination = zone_destination{zone::library};
+        if (to_exile) destination = zone_destination{zone::exile};
+        destination.x = entry.x;
+        const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
         engine_detail::move_card(b, entry.id, destination);
+        if (to_library) engine_detail::shuffle_library(b, owner);
     } else {
         b.priority.stack.pop_back();
     }
@@ -286,6 +402,7 @@ void engine_detail::resolve_top(Battle& b) {
         const auto located = locate_target(b, entry.targets[i]);
         progress.legal_targets.push_back(chosen && is_valid_target(b, specs[i], located, entry.controller));
         progress.target_mana_values.push_back(target_mana_value(b, entry.targets[i]));
+        progress.target_powers.push_back(target_power(b, entry.targets[i]));
     }
     // It doesn't resolve if every target it chose is now illegal (rule 608.2b). With "up to" targets
     // it may have chosen none, and then it resolves.
@@ -417,16 +534,18 @@ void engine_detail::resume_resolution(Battle& b) {
             chosen.permanent_id = entry.source_object_id;   // "each other ...": not the source
         } else if (instruction.target == target_kind::targeting_object) {
             chosen.stack_id = entry.event_stack_id;
-        } else if (instruction.target == target_kind::self) {
+        } else if (instruction.target == target_kind::self || instruction.target == target_kind::event_object) {
             // The same object only: one that left and came back is new (rule 400.7).
+            const int wanted = instruction.target == target_kind::self ? entry.source_object_id : entry.event_object_id;
             for (int player = 0; player < 2; ++player) {
                 const auto& field = b.players[player].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i)
-                    if (entry.source_object_id > 0 && field[i].id == entry.source_object_id)
-                        chosen = target{player, static_cast<int>(i)};
+                    if (wanted > 0 && field[i].id == wanted) chosen = target{player, static_cast<int>(i)};
             }
         }
         if (declined || !condition_holds(b, entry.controller, instruction.condition)) continue;
+        // "Until this leaves the battlefield" does nothing once the source has left (rule 610.3c).
+        if (instruction.link == exile_link::until_source_leaves && !find_permanent(b, entry.source_object_id)) continue;
         if (resolve_instruction(b, entry, progress, adjusted, chosen)) return;
     }
     finish_resolution(b, entry);

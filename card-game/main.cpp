@@ -137,7 +137,7 @@ static void show_board(const Battle& b, int acting){
     if (!b.exile.empty()) {
         std::cout << "Exile:\n";
         for (const auto& object : b.exile) {
-            std::cout << "  ID " << object.id << ": " << object.source->card_name;
+            std::cout << "  ID " << object.id << ": " << (object.face_down ? "a face-down card" : object.source->card_name);
             show_permission_ids(b, acting, object.id);
             std::cout << '\n';
         }
@@ -209,6 +209,20 @@ static bool read_sacrifices(const Battle& b, int player, std::size_t count, cost
     return true;
 }
 
+// Asks for `count` card indexes in a hand or graveyard. False if input ended; an index that names
+// nothing is passed on as ID 0, which the engine refuses.
+static bool read_card_picks(const std::vector<card_instance>& cards, int count, const char* prompt,
+                            std::vector<int>& ids) {
+    for (int i = 0; i < count; ++i) {
+        std::cout << prompt;
+        int index;
+        if (!read_int(index)) return false;
+        const bool exists = index >= 0 && static_cast<std::size_t>(index) < cards.size();
+        ids.push_back(exists ? cards[index].id : 0);
+    }
+    return true;
+}
+
 static bool do_activation(Battle& b, int player) {
     int index, ability_index;
     if (!read_int(index) || !read_int(ability_index)) return false;
@@ -234,6 +248,12 @@ static bool do_activation(Battle& b, int player) {
     if (!read_targets(source.source, effect_event::activated, targets, ability_index)) return false;
     activation_payment payment;
     if (!read_sacrifices(b, player, ability->sacrifices.size(), payment.choice)) return false;
+    const auto& state = b.players[player];
+    if (!read_card_picks(state.hand, ability->discard_cost, "Hand index of the card to discard > ",
+                         payment.choice.discard_ids) ||
+        !read_card_picks(state.graveyard, ability->exile_graveyard_cost, "Graveyard index of the card to exile > ",
+                         payment.choice.exile_ids))
+        return false;
     if (!activate_ability(b, player, source.id, ability_index, targets, payment))
         std::cout << "Can't activate that ability.\n";
     return true;
@@ -510,8 +530,8 @@ static bool do_priority(Battle& b, int player){
         if(!read_targets(p.hand[i].source, effect_event::cast, targets)) return false;
         // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
         cost_choice choice;
-        if (p.hand[i].source->cost.x_count > 0) {
-            std::cout << "X: ";
+        if (p.hand[i].source->cost.x_count > 0 || p.hand[i].source->x_life_cost) {
+            std::cout << (p.hand[i].source->x_life_cost ? "X (life to pay): " : "X: ");
             if (!read_int(choice.x)) return false;
         }
         if (!read_sacrifices(b, player, p.hand[i].source->additional_sacrifices.size(), choice)) return false;
@@ -610,7 +630,8 @@ static const char* replacement_name(zone_replacement_kind kind) {
     switch (kind) {
         case zone_replacement_kind::enter_tapped:
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
-        case zone_replacement_kind::enter_tapped_unless_first_three_turns: return "enter tapped";
+        case zone_replacement_kind::enter_tapped_unless_first_three_turns:
+        case zone_replacement_kind::enter_tapped_unless_control_basic: return "enter tapped";
         case zone_replacement_kind::pay_life_or_enter_tapped: return "pay life or enter tapped";
         case zone_replacement_kind::permanents_enter_tapped: return "permanents enter tapped";
         case zone_replacement_kind::exile_uncast_creature: return "exile a creature that wasn't cast";

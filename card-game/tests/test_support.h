@@ -1,6 +1,7 @@
 #pragma once
 
 #include "battle.h"
+#include "game_actions.h"
 #include "combat.h"
 #include "zones.h"
 
@@ -65,7 +66,9 @@ inline void assign_default_damage(Battle& b) {
 }
 
 inline void advance_one(Battle& b) {
-    if (b.step == turn_step::declare_attackers && !b.combat_declared) declare_attackers(b, {});
+    // The fewest attackers allowed: none, or the creatures that must attack.
+    if (b.step == turn_step::declare_attackers && !b.combat_declared)
+        declare_attackers(b, required_attackers(b, b.active_player));
     if (b.step == turn_step::declare_blockers && !b.combat_declared) declare_blockers(b, {});
     resolve_pending(b);
     if (!pass_pair(b)) advance_step(b);
@@ -126,6 +129,11 @@ inline std::vector<int> set_hand(Battle& b, int player, const std::vector<card>&
 // and the loader must refuse it.
 struct bad_row { const char* sql; const char* reason; bool schema_change = false; };
 void expect_rejected_rows(const bad_row* rows, std::size_t count, const char* what);
+// A fresh copy of cards.db named for this process ("cards.<label>.<pid>.db"), so two test runs
+// never share it. Copying retries for a moment if the file is locked (a sync client or virus
+// scanner holding it). Empty if no copy could be made. remove_scratch_database never throws.
+std::string scratch_database(const char* label);
+void remove_scratch_database(const std::string& path);
 template <std::size_t N>
 void expect_rejected_rows(const bad_row (&rows)[N], const char* what) { expect_rejected_rows(rows, N, what); }
 
@@ -163,6 +171,15 @@ void run_keyword_tests(const std::vector<card>& deck, const std::vector<card>& a
 void run_counter_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_token_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_stage3_extra_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_stage3_combat_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_stage3_part6_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_stage4_part1_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_stage4_part2_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_stage4_part3_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_stage4_part4_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_stage4_part5_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_rng_tests();
+void run_static_ability_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);
@@ -179,6 +196,14 @@ void run_cube_stage3a_tests(const std::vector<card>& deck, const std::vector<car
 void run_cube_stage3b_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage3c_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage3d_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage3e_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage3f_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage4a_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage4b_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage4c_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage4d_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage4e_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage5a_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -197,3 +222,77 @@ extern const std::vector<std::string> cube_stage3a_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage3b_cards_with_tests;   // cube_stage3b_tests.cpp
 extern const std::vector<std::string> cube_stage3c_cards_with_tests;   // cube_stage3c_tests.cpp
 extern const std::vector<std::string> cube_stage3d_cards_with_tests;   // cube_stage3d_tests.cpp
+extern const std::vector<std::string> cube_stage3e_cards_with_tests;   // cube_stage3e_tests.cpp
+extern const std::vector<std::string> cube_stage3f_cards_with_tests;   // cube_stage3f_tests.cpp
+extern const std::vector<std::string> cube_stage4a_cards_with_tests;   // cube_stage4a_tests.cpp
+extern const std::vector<std::string> cube_stage4b_cards_with_tests;   // cube_stage4b_tests.cpp
+extern const std::vector<std::string> cube_stage4c_cards_with_tests;   // cube_stage4c_tests.cpp
+extern const std::vector<std::string> cube_stage4d_cards_with_tests;   // cube_stage4d_tests.cpp
+extern const std::vector<std::string> cube_stage4e_cards_with_tests;   // cube_stage4e_tests.cpp
+extern const std::vector<std::string> cube_stage5a_cards_with_tests;   // cube_stage5a_tests.cpp
+
+// A started game in player 0's first main phase with empty mana pools, and the helpers most
+// behaviour tests need. Test files derive from it to add their own.
+struct game_fixture {
+    Battle b;
+    const std::vector<card>& all;
+    game_fixture(const std::vector<card>& deck, const std::vector<card>& all_cards)
+        : b(started_battle(deck)), all(all_cards) {
+        advance_to(b, turn_step::main1);
+        b.players[0].mana = b.players[1].mana = {};
+    }
+    card get(const std::string& name) const { return find_card(all, name); }
+    // Puts a card straight onto the battlefield, ready to attack or tap; returns its object ID.
+    int field(int player, const std::string& name) {
+        const int id = b.players[player].battlefield[put_on_battlefield(b, player, get(name))].id;
+        find_permanent(b, id)->summoning_sick = false;
+        return id;
+    }
+    // Casts or plays a card from `player`'s hand with this mana; returns the new stack item's ID
+    // (0 if refused, or the land's object ID for a land).
+    int start(int player, const std::string& name, const mana_pool& pool, std::vector<target> targets = {}) {
+        const int index = put_in_hand(b, player, get(name));
+        b.players[player].mana = pool;
+        if (!apply_game_action(b, {player, play_action{b.players[player].hand[index].id, std::move(targets), {}}}))
+            return 0;
+        return b.priority.stack.empty() ? -1 : b.priority.stack.back().id;
+    }
+    // Player 0 casts it and everything resolves.
+    bool cast(const std::string& name, const mana_pool& pool, std::vector<target> targets = {}) {
+        if (!start(0, name, pool, std::move(targets))) return false;
+        resolve_pending(b);
+        return true;
+    }
+    int first(int player, const std::string& name) const {
+        for (const auto& each : b.players[player].battlefield)
+            if (each.source->card_name == name) return each.id;
+        return 0;
+    }
+    int count(int player, const std::string& name) const {
+        const auto& field = b.players[player].battlefield;
+        return static_cast<int>(std::count_if(field.begin(), field.end(),
+                                              [&](const auto& each) { return each.source->card_name == name; }));
+    }
+    int counters(int id, const std::string& kind) const {
+        const permanent* object = find_permanent(b, id);
+        return object ? object->counter_count(kind) : -1;
+    }
+    int index_of(int player, int id) const {
+        const auto& objects = b.players[player].battlefield;
+        for (std::size_t i = 0; i < objects.size(); ++i)
+            if (objects[i].id == id) return static_cast<int>(i);
+        return -1;
+    }
+    // On to `player`'s next upkeep, with hands emptied so cleanup never stops to discard.
+    void next_upkeep_of(int player) {
+        for (int turns = 0; turns < 4; ++turns) {   // a stuck game fails instead of hanging
+            b.players[0].hand.clear();
+            b.players[1].hand.clear();
+            advance_to(b, turn_step::cleanup);
+            advance_to(b, turn_step::upkeep);
+            resolve_pending(b);
+            if (b.active_player == player && b.step == turn_step::upkeep) return;
+        }
+        CHECK(!"next_upkeep_of: the game didn't reach that player's upkeep");
+    }
+};

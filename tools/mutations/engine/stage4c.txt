@@ -1,0 +1,128 @@
+# Stage 4 part 3: mass effects, wheels, extra turns, delayed amounts, face-down exile.
+
+=== no filter matches nothing
+@ effects.cpp
+<<<
+                    if (e.filter.empty() || matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))
+>>>
+                    if (matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))
+
+=== extra turn ignored
+@ effects.cpp
+<<<
+                if (each.player_index >= 0 && each.permanent_index == -1) b.extra_turns.push_back(each.player_index);
+>>>
+                ;
+
+=== extra turns first in, first out
+@ battle.cpp
+<<<
+            b.active_player = b.extra_turns.back();
+            b.extra_turns.pop_back();
+>>>
+            b.active_player = b.extra_turns.front();
+            b.extra_turns.erase(b.extra_turns.begin());
+
+=== usual order not resumed
+@ battle.cpp
+<<<
+            if (b.resume_player < 0) b.resume_player = 1 - b.active_player;
+>>>
+
+=== hands not shuffled in
+@ effects.cpp
+<<<
+                for (const auto& object : b.players[each.player_index].hand) moves.push_back({object.id, {zone::library}});
+>>>
+
+=== graveyards not shuffled in
+@ effects.cpp
+<<<
+                for (const auto& object : b.players[each.player_index].graveyard) moves.push_back({object.id, {zone::library}});
+>>>
+
+=== libraries not shuffled
+@ effects.cpp
+<<<
+            for (int player : players) engine_detail::shuffle_library(b, player);
+>>>
+
+=== spell not exiled
+@ resolution.cpp
+<<<
+        if (to_exile) destination = zone_destination{zone::exile};
+>>>
+
+=== exiled face up
+@ resolution.cpp
+<<<
+                    to.face_down = true;
+>>>
+
+=== face down kept on return
+@ zones.cpp
+<<<
+    object.face_down = to.area == zone::exile && to.face_down;
+>>>
+    object.face_down = object.face_down || to.face_down;
+
+=== exiled hands not followed
+@ resolution.cpp
+<<<
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);
+>>>
+
+=== exiled hands return to the battlefield
+@ resolution.cpp
+<<<
+                                       instruction.action == effect_action::exile_chosen ||
+                                               instruction.action == effect_action::exile_hand
+>>>
+                                       instruction.action == effect_action::exile_chosen
+
+=== main phase of anyone
+@ triggers.cpp
+<<<
+        if (it->your_main ? main_phase && b.active_player == it->controller : it->step == step) {
+>>>
+        if (it->your_main ? main_phase : it->step == step) {
+
+=== delayed amount not fixed
+@ resolution.cpp
+<<<
+                later.amount = std::max(progress.target_mana_values.front(), 0);
+>>>
+                later.amount = 0;
+
+=== delayed amount not passed
+@ triggers.cpp
+<<<
+        entry.x = delayed.amount;
+>>>
+
+=== X mana added once
+@ effects.cpp
+<<<
+                    for (int i = 0; i < (e.amount_is_x ? e.amount : 1); ++i)
+>>>
+                    for (int i = 0; i < 1; ++i)
+
+=== extra turn for anyone
+@ cards.cpp
+<<<
+            if (!one_player(t) || e.amount != 0) fail("extra_turn needs one player and amount 0");
+>>>
+            if (e.amount != 0) fail("extra_turn needs one player and amount 0");
+
+=== scheduled X without a schedule
+@ cards.cpp
+<<<
+            return other.action == effect_action::schedule && other.amount_is_target_mana_value &&
+>>>
+            return other.action == effect_action::schedule &&
+
+=== X mana of a choice
+@ cards.cpp
+<<<
+            if (e.amount_is_x && e.mana().size() != 1) fail("add_mana with amount_x adds one kind of mana");
+>>>

@@ -21,6 +21,8 @@ struct permanent_characteristics {
 
 bool add_continuous_effect(Battle& b, const continuous_effect& effect);
 void expire_continuous_effects(Battle& b);
+// No timed effect and no characteristic static ability: printed characteristics are current.
+bool no_continuous_effects(const Battle& b);
 permanent_characteristics current_characteristics(const Battle& b, const permanent& object);
 permanent_characteristics entering_characteristics(const Battle& b, const permanent& object);
 bool current_has_type(const Battle& b, const permanent& object, card_type type);

@@ -28,6 +28,7 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
     if (condition.to && condition.to != event.to) return false;
     if (condition.step && condition.step != event.step) return false;
     if (condition.nth_this_turn > 0 && condition.nth_this_turn != event.nth_this_turn) return false;
+    if (condition.min_nth_this_turn > 0 && event.nth_this_turn < condition.min_nth_this_turn) return false;
     if (!ability.filter.empty() && (!event.object || !matches_filter(ability.filter, *event.object, controller)))
         return false;
     return true;
@@ -38,6 +39,10 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
                  const triggered_ability& ability, int ability_index, bool self_only) {
     if (self_only && ability.condition.subject != trigger_subject::self) return;
     if (!matches(ability, event, controller, source_id)) return;
+    if (ability.condition.min_source_x > 0) {
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || object->x < ability.condition.min_source_x) return;
+    }
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
     entry.event_object_id = event.object_id;
@@ -54,7 +59,8 @@ bool has_triggers(const card& source) {
 void trigger_from(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event,
                   bool self_only = false) {
     for (const auto& ability : source->triggers)
-        trigger_one(b, source, controller, source_id, event, ability, ability.ability_index, self_only);
+        if (!ability.granted)
+            trigger_one(b, source, controller, source_id, event, ability, ability.ability_index, self_only);
     // The older events: one ability per event and ability index, from the effect rows.
     const auto& effects = source->effects;
     for (std::size_t i = 0; i < effects.size(); ++i) {
@@ -68,12 +74,24 @@ void trigger_from(Battle& b, const card_ref& source, int controller, int source_
 }
 }
 
-void engine_detail::fire_delayed_triggers(Battle& b) {
-    for (auto& delayed : std::exchange(b.delayed_triggers, {})) {
+void engine_detail::fire_delayed_triggers(Battle& b, trigger_step step) {
+    std::vector<delayed_trigger> firing;
+    auto& waiting = b.delayed_triggers;
+    for (auto it = waiting.begin(); it != waiting.end();) {
+        const bool main_phase = step == trigger_step::main1 || step == trigger_step::main2;
+        if (it->your_main ? main_phase && b.active_player == it->controller : it->step == step) {
+            firing.push_back(std::move(*it));
+            it = waiting.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto& delayed : firing) {
         stack_entry entry{stack_entry_kind::trigger, delayed.controller, delayed.source, effect_event::delayed, {},
                           delayed.ability_index};
         entry.source_object_id = delayed.source_object_id;
         entry.event_object_id = delayed.object_id;
+        entry.x = delayed.amount;
         b.priority.pending.push_back(std::move(entry));
     }
 }
@@ -100,6 +118,12 @@ void engine_detail::raise_event(Battle& b, const game_event& event) {
                 trigger_from(b, source.source, source.controller, source.id, event);
         }
     }
+    // Granted "this turn" abilities belong to the player, not to an object (a copy: one may be added).
+    const auto granted = b.turn_triggers;
+    for (const auto& each : granted)
+        for (const auto& ability : each.source->triggers)
+            if (ability.granted && ability.ability_index == each.ability_index)
+                trigger_one(b, each.source, each.controller, -1, event, ability, ability.ability_index, false);
     if (event.object_id == 0 || object_on_battlefield) return;
     // The object's own abilities, from where it is now.
     const auto location = locate_card(b, event.object_id);

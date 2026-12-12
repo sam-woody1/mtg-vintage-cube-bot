@@ -1,4 +1,5 @@
 #include "library_look.h"
+#include "rng.h"
 #include "battle.h"
 #include "effects.h"
 #include "zones.h"
@@ -99,7 +100,7 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
 
     auto top = take_in_order(looked, choice.top);
     auto bottom = take_in_order(looked, choice.bottom);
-    if (spec.bottom_random) std::shuffle(bottom.begin(), bottom.end(), b.rng);
+    if (spec.bottom_random) engine_rng::shuffle(bottom, b.rng);
     // The library's front is its bottom and its back its top.
     library.insert(library.begin(), std::make_move_iterator(bottom.rbegin()), std::make_move_iterator(bottom.rend()));
     library.insert(library.end(), std::make_move_iterator(top.rbegin()), std::make_move_iterator(top.rend()));

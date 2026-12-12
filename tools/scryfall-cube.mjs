@@ -25,14 +25,14 @@ const supportedTypes = ["Creature", "Instant", "Sorcery", "Land", "Artifact", "E
 const supportedSupertypes = ["Basic", "Legendary", "Snow", "World", "Ongoing"];
 const supportedKeywords = new Map(
   ["flying", "haste", "trample", "vigilance", "deathtouch", "reach", "defender", "menace", "lifelink",
-   "indestructible", "hexproof", "shroud", "flash", "prowess"].map(name => [name, name])
+   "indestructible", "hexproof", "shroud", "flash", "prowess", "exalted", "ravenous"].map(name => [name, name])
     .concat([["first strike", "first_strike"], ["double strike", "double_strike"], ["battle cry", "battle_cry"]]),
 );
 // Colored, colorless and generic symbols, two-color hybrid ({R/W}), Phyrexian ({B/P}) and {X}.
 const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
 // Keywords and ability words whose rules are written by hand in cube_abilities.sql.
 // They need no card_keywords row.
-const handWrittenKeywords = new Set(["ward", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
+const handWrittenKeywords = new Set(["ward", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
   "scry", "surveil", "threshold", "typecycling"]);
 
 const [command, flag, ...extra] = process.argv.slice(2);

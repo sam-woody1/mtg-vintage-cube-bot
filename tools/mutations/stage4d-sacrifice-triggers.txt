@@ -1,0 +1,14 @@
+# Stage 4 part 4: sacrifice triggers.
+tracker any land | UPDATE card_triggers SET filter='land' WHERE card_id=1282 AND ability_index=1
+tracker any artifact | UPDATE card_triggers SET filter='artifact' WHERE card_id=1282 AND ability_index=2
+tracker no counter | DELETE FROM card_effects WHERE card_id=1282 AND ability_index=2
+tracker food | UPDATE card_effects SET token_card_id=3011 WHERE card_id=1282 AND ability_index=1
+tracker any player | UPDATE card_triggers SET player='any' WHERE card_id=1282 AND ability_index=2
+baloth untapped | DELETE FROM card_zone_replacements WHERE card_id=1285
+baloth five stun | UPDATE card_entering_counters SET amount=5 WHERE card_id=1285
+baloth untapped beast | UPDATE card_effects SET token_tapped=0 WHERE card_id=1285 AND action='create_token'
+baloth no untap | DELETE FROM card_effects WHERE card_id=1285 AND action='untap_source'
+baloth any permanent | UPDATE card_triggers SET filter=NULL WHERE card_id=1285
+baloth any player | UPDATE card_triggers SET player='any' WHERE card_id=1285
+baloth gains 3 | UPDATE card_effects SET amount=3 WHERE card_id=1285 AND action='gain_life'
+baloth sacrifice anything | UPDATE card_activated_abilities SET sacrifice_filter=NULL WHERE card_id=1285
