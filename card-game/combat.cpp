@@ -1,11 +1,15 @@
 #include "combat.h"
 #include "continuous_effects.h"
 #include "triggers.h"
+#include "protection.h"
+
+#include <algorithm>
 
 bool can_attack(const Battle& b, const permanent& perm){
     if(!current_has_type(b, perm, card_type::creature)) return false;
     if(perm.tapped) return false; 
     if(perm.summoning_sick && !current_has_keyword(b, perm, keyword::haste)) return false;
+    if (current_has_keyword(b, perm, keyword::defender)) return false;
     return true;
 }
 bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes){
@@ -41,8 +45,10 @@ bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes){
 static bool can_block(const Battle& b, const permanent& blocker, const permanent& attacker){
     if(!current_has_type(b, blocker, card_type::creature)) return false;
     if (blocker.tapped) return false;
-    if (current_has_keyword(b, attacker, keyword::flying) &&
-        !current_has_keyword(b, blocker, keyword::flying)) return false;
+    // Protection: it can't be blocked by creatures with the quality (rule 702.16f).
+    if (has_protection_from(b, attacker, permanent_qualities(b, blocker))) return false;
+    if (current_has_keyword(b, attacker, keyword::flying) && !current_has_keyword(b, blocker, keyword::flying) &&
+        !current_has_keyword(b, blocker, keyword::reach)) return false;
     return true;
 }
 bool declare_blockers(Battle& b, const std::vector<block>& blocks){
@@ -64,6 +70,13 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
         for(std::size_t j = 0; j < i; ++j){
             if(blocks[j].blocker_index == b1.blocker_index) return false;
         }
+    }
+
+    // Menace: blocked by two or more creatures, or not at all (rule 702.111b).
+    for (const block& b1 : blocks) {
+        const auto blockers = std::count_if(blocks.begin(), blocks.end(),
+                                            [&](const block& other) { return other.attacker_id == b1.attacker_id; });
+        if (blockers == 1 && current_has_keyword(b, *find_permanent(b, b1.attacker_id), keyword::menace)) return false;
     }
 
     for (const block& b1 : blocks){

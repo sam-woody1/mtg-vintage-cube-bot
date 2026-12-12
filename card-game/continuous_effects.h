@@ -11,6 +11,7 @@ struct permanent_characteristics {
     std::vector<card_type> types;
     color_mask colors = 0;
     std::vector<keyword> keywords;
+    std::vector<protection> protections;
     bool printed_abilities = true;
     combat_stats stats{};
 

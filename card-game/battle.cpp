@@ -22,7 +22,7 @@ bool engine_detail::sorcery_timing(const Battle& b, int player) {
 }
 
 static bool can_cast_now(const Battle& b, int player_index, const card& c){
-    if(c.has_type(card_type::instant)) return true;
+    if (c.has_type(card_type::instant) || c.has_keyword(keyword::flash)) return true;
     return engine_detail::sorcery_timing(b, player_index);
 }
 
@@ -142,6 +142,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     cast.object = card_filter_subject(entry.source, player_index, entry.x);
     cast.nth_this_turn = ++p.spells_cast_this_turn;
     engine_detail::raise_event(b, cast);
+    engine_detail::raise_targeting_events(b, entry);
     engine_detail::grant_priority(b, player_index);
     return true; 
 }
@@ -259,6 +260,7 @@ static void enter_step(Battle& b){
         case turn_step::draw: draw_step(b); break;
         case turn_step::combat_damage:
             b.combat_damage_dealt = false;
+            engine_detail::begin_combat_damage_step(b);
             engine_detail::begin_combat_damage(b);
             return;
         case turn_step::cleanup:
@@ -305,8 +307,11 @@ void engine_detail::next_step(Battle& b){
         b.step = turn_step::main1;
     } else if (b.step == turn_step::declare_attackers && !b.had_attackers) {
         b.step = turn_step::end_combat;
+    } else if (b.step == turn_step::combat_damage && b.combat_damage_step == Battle::damage_step::first_strike) {
+        b.combat_damage_step = Battle::damage_step::regular;   // the second combat damage step
     } else{
         if (b.step == turn_step::end_combat) end_combat_step(b);
+        if (b.step == turn_step::combat_damage) b.combat_damage_step = Battle::damage_step::only;
         b.step = static_cast<turn_step>(static_cast<int>(b.step) + 1);
     }
     
@@ -347,10 +352,13 @@ bool tap_for_mana(Battle& b, int player_index, int permanent_index){
 
 // Use the pointer right away; don't store it (removing a permanent can invalidate it).
 permanent* find_permanent(Battle& b, int id){
-    for(Player& p : b.players)
-        for(permanent& perm: p.battlefield)
-            if(perm.id == id) return &perm;
+    return const_cast<permanent*>(find_permanent(static_cast<const Battle&>(b), id));
+}
 
+const permanent* find_permanent(const Battle& b, int id) {
+    for (const Player& p : b.players)
+        for (const permanent& perm : p.battlefield)
+            if (perm.id == id) return &perm;
     return nullptr;
 }
 

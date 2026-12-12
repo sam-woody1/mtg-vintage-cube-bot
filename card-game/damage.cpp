@@ -1,5 +1,7 @@
 #include "damage.h"
 #include "battle.h"
+#include "continuous_effects.h"
+#include "protection.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -27,9 +29,31 @@ std::vector<std::size_t> matching_hits(const damage_batch& batch, const preventi
     return hits;
 }
 
+// Who gains life for damage from this source, if it has lifelink (rule 702.15b). A permanent
+// deals combat damage itself. A spell's damage comes from the spell; an ability's from its
+// source, as it last existed on the battlefield if it has left.
+int lifelink_player(const Battle& b, int source_id) {
+    if (source_id <= 0) return -1;
+    for (const auto& player : b.players)
+        for (const auto& object : player.battlefield)
+            if (object.id == source_id)
+                return current_has_keyword(b, object, keyword::lifelink) ? object.controller : -1;
+    for (const auto& entry : b.priority.stack) {
+        if (entry.id != source_id) continue;
+        for (const auto& player : b.players)
+            for (const auto& object : player.battlefield)
+                if (object.id == entry.source_object_id)
+                    return current_has_keyword(b, object, keyword::lifelink) ? object.controller : -1;
+        return entry.source->has_keyword(keyword::lifelink) ? entry.controller : -1;
+    }
+    return -1;
+}
+
 void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
     for (const auto& hit : hits) {
         if (hit.amount <= 0) continue;
+        if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer))
+            gain_life(b.players[gainer], hit.amount);
         if (hit.recipient.permanent_id == 0) {
             if (valid_player(hit.recipient.player)) lose_life(b.players[hit.recipient.player], hit.amount);
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
@@ -127,6 +151,13 @@ bool prevent_combat_damage_this_turn(Battle& b, std::string source) {
 
 void engine_detail::deal_damage(Battle& b, std::vector<damage_hit> hits) {
     if (b.step == turn_step::game_over || pending_game_event(b)) return;
+    // Protection prevents damage from sources with its quality (rule 702.16e).
+    for (auto& hit : hits) {
+        if (hit.amount <= 0 || !hit.preventable || hit.recipient.permanent_id <= 0) continue;
+        const permanent* object = find_permanent(b, hit.recipient.permanent_id);
+        const auto source = describe_source(b, hit.source_id);
+        if (object && source && has_protection_from(b, *object, *source)) hit.amount = 0;
+    }
     if (b.damage_prevention.empty()) {
         apply_damage_results(b, hits);
         return;

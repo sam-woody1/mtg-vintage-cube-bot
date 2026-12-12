@@ -38,15 +38,42 @@ bool check_state_based_actions(Battle& b) {
     }
 
     bool changed = false;
+    // A token that has left the battlefield ceases to exist (rule 704.5d).
+    const auto gone = [](const card_instance& object) { return object.source->token; };
+    const auto erase_tokens = [&](auto& objects) {
+        const auto before = objects.size();
+        objects.erase(std::remove_if(objects.begin(), objects.end(), gone), objects.end());
+        if (objects.size() != before) changed = true;
+    };
+    for (auto& player : b.players) {
+        erase_tokens(player.hand);
+        erase_tokens(player.graveyard);
+        erase_tokens(player.library);
+    }
+    erase_tokens(b.exile);
+    // A permanent with both +1/+1 and -1/-1 counters loses that many of each (rule 704.5q).
+    for (auto& player : b.players)
+        for (auto& object : player.battlefield) {
+            const int pairs = std::min(object.counter_count("+1/+1"), object.counter_count("-1/-1"));
+            if (pairs == 0) continue;
+            for (const char* kind : {"+1/+1", "-1/-1"})
+                if ((object.counters[kind] -= pairs) == 0) object.counters.erase(kind);
+            changed = true;
+        }
     for (;;) {
         // Evaluate both battlefields before applying this batch.
         std::vector<int> deaths;
         for (int controller = 0; controller < 2; ++controller) {
             const auto& field = b.players[controller].battlefield;
             for (const auto& object : field) {
-                const bool lethal = current_has_type(b, object, card_type::creature) &&
-                    (object.damage_marked >= current_toughness(b, object) || object.hit_by_deathtouch);
-                if (lethal || object.destroyed) deaths.push_back(object.id);
+                // Toughness 0 or less puts a creature into the graveyard (704.5f), indestructible or
+                // not; lethal damage, deathtouch damage and "destroy" destroy it (704.5g-h).
+                const bool creature = current_has_type(b, object, card_type::creature);
+                const int toughness = creature ? current_toughness(b, object) : 1;
+                const bool destroyed = object.destroyed ||
+                    (creature && (object.damage_marked >= toughness || object.hit_by_deathtouch));
+                if (toughness <= 0 || (destroyed && !current_has_keyword(b, object, keyword::indestructible)))
+                    deaths.push_back(object.id);
             }
         }
         // The legend rule (704.5j) needs its controller's choice; it pauses the game.

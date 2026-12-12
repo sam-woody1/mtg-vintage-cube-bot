@@ -41,6 +41,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
     entry.event_object_id = event.object_id;
+    entry.event_stack_id = event.stack_object_id;
     b.priority.pending.push_back(std::move(entry));
 }
 

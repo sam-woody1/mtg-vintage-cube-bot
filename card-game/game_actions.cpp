@@ -20,6 +20,8 @@ game_decision current_decision(const Battle& b) {
         return {decision_kind::permanent_choice, chooser};
     if (const int chooser = optional_choice_player(b); chooser >= 0)
         return {decision_kind::optional_choice, chooser};
+    if (const int chooser = color_choice_player(b); chooser >= 0)
+        return {decision_kind::color_choice, chooser};
     if (const int chooser = mana_payment_player(b); chooser >= 0)
         return {decision_kind::mana_payment, chooser};
     if (const int chooser = trigger_choice_player(b); chooser >= 0)
@@ -137,6 +139,9 @@ struct dispatch {
     bool operator()(const optional_action& action) const {
         return decision == decision_kind::optional_choice &&
             choose_optional(b, player, action.request_id, action.accept);
+    }
+    bool operator()(const color_action& action) const {
+        return decision == decision_kind::color_choice && choose_color(b, player, action.request_id, action.color);
     }
     bool operator()(const payment_action& action) const {
         return decision == decision_kind::mana_payment &&

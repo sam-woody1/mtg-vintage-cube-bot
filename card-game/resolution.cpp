@@ -309,29 +309,74 @@ void engine_detail::resume_resolution(Battle& b) {
             declined = !*progress.optional_answer;
             progress.optional_answer.reset();
         }
-        // "Counter target spell unless its controller pays": that player decides first. Nothing
-        // is asked if the target is gone or can't be countered, since paying would change nothing.
-        if (instruction.action == effect_action::counter && instruction.counter().unless_pays && target_legal) {
-            const auto* spell = find_spell(b, entry.targets[progress.next_target].stack_id);
-            if (spell && !spell->uncounterable) {
+        // What a counter instruction counters: its target, or (ward) what targeted its source.
+        const int countered_id = instruction.target == target_kind::targeting_object ? entry.event_stack_id
+                               : chosen_target && target_legal ? entry.targets[progress.next_target].stack_id : 0;
+        // "Counter it unless its controller pays": that player decides first. Nothing is asked if
+        // it is gone or can't be countered, since paying would change nothing.
+        if (instruction.action == effect_action::counter && countered_id > 0) {
+            const auto& spec = instruction.counter();
+            const auto* countered = find_stack_entry(b, countered_id);
+            if (countered && !countered->uncounterable && spec.unless_pays) {
                 if (!progress.payment_answer) {
-                    progress.choice = mana_payment_request{b.priority.next_search_id++, spell->controller,
-                                                           entry.source->card_name, spell->source->card_name,
-                                                           *instruction.counter().unless_pays};
+                    progress.choice = mana_payment_request{b.priority.next_search_id++, countered->controller,
+                                                           entry.source->card_name, countered->source->card_name,
+                                                           *spec.unless_pays};
                     return;
                 }
-                declined = *progress.payment_answer;   // paid: the spell isn't countered
+                declined = *progress.payment_answer;   // paid: it isn't countered
                 progress.payment_answer.reset();
+            } else if (countered && !countered->uncounterable && spec.unless_pays_life > 0) {
+                // Life can be paid only if the player has at least that much (rule 119.4).
+                auto& payer = b.players[countered->controller];
+                if (payer.life >= spec.unless_pays_life) {
+                    if (!progress.optional_answer) {
+                        progress.choice = optional_choice_request{b.priority.next_search_id++, countered->controller,
+                            entry.source->card_name, "pay " + std::to_string(spec.unless_pays_life) + " life"};
+                        return;
+                    }
+                    if (*progress.optional_answer) {
+                        lose_life(payer, spec.unless_pays_life);
+                        declined = true;
+                    }
+                    progress.optional_answer.reset();
+                }
             }
+        }
+        // "Protection from the color of your choice": the controller chooses as it resolves.
+        effect adjusted = instruction;
+        if (instruction.action == effect_action::apply_continuous && instruction.continuous()->shield.choose_color &&
+            target_legal && !declined) {
+            if (!progress.chosen_color) {
+                progress.choice = color_choice_request{b.priority.next_search_id++, entry.controller,
+                    entry.source->card_name, instruction.continuous()->shield.choice_allows_colorless};
+                return;
+            }
+            auto change = *instruction.continuous();
+            change.shield.choose_color = false;
+            change.shield.colors = *progress.chosen_color;
+            change.shield.colorless = *progress.chosen_color == 0;
+            adjusted.details = change;
+            progress.chosen_color.reset();
         }
         ++progress.next_effect;
         target chosen{};
         if (chosen_target) {
             const auto next = progress.next_target++;
             if (progress.legal_targets[next]) chosen = locate_target(b, entry.targets[next]);
+        } else if (instruction.target == target_kind::targeting_object) {
+            chosen.stack_id = entry.event_stack_id;
+        } else if (instruction.target == target_kind::self) {
+            // The same object only: one that left and came back is new (rule 400.7).
+            for (int player = 0; player < 2; ++player) {
+                const auto& field = b.players[player].battlefield;
+                for (std::size_t i = 0; i < field.size(); ++i)
+                    if (entry.source_object_id > 0 && field[i].id == entry.source_object_id)
+                        chosen = target{player, static_cast<int>(i)};
+            }
         }
         if (declined || !condition_holds(b, entry.controller, instruction.condition)) continue;
-        if (resolve_instruction(b, entry, progress, instruction, chosen)) return;
+        if (resolve_instruction(b, entry, progress, adjusted, chosen)) return;
     }
     finish_resolution(b, entry);
 }

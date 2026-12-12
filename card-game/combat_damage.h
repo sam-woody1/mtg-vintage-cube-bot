@@ -3,6 +3,7 @@
 #include <vector>
 
 struct Battle;
+struct permanent;
 
 struct combat_blocker {
     int id;
@@ -35,4 +36,9 @@ bool assign_combat_damage(Battle& b, int player, const std::vector<combat_damage
 
 namespace engine_detail {
 void begin_combat_damage(Battle& b);
+// Decides whether this combat damage step is the only one, the first-strike step, or the
+// regular step that follows it, and records who strikes first.
+void begin_combat_damage_step(Battle& b);
+// Whether this attacking or blocking creature deals combat damage in the current step.
+bool deals_combat_damage_now(const Battle& b, const permanent& creature);
 }

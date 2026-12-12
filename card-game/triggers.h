@@ -14,6 +14,7 @@ struct game_event {
     std::optional<trigger_step> step{};
     std::optional<filter_subject> object{};   // the object's characteristics when it happened
     int nth_this_turn = 0;                    // cast and draws: how many this turn, this one included
+    int stack_object_id = 0;                  // becomes_target: the spell or ability that targets it
 };
 
 // Every triggered ability that can see the event and whose condition matches it triggers: it

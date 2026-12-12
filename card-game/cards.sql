@@ -5,6 +5,8 @@ BEGIN TRANSACTION;
 DROP TABLE IF EXISTS decks_cards;
 DROP TABLE IF EXISTS decks;
 DROP TABLE IF EXISTS card_keywords;
+DROP TABLE IF EXISTS card_entering_counters;
+DROP TABLE IF EXISTS token_cards;
 DROP TABLE IF EXISTS card_triggers;
 DROP TABLE IF EXISTS card_effects;
 DROP TABLE IF EXISTS card_activated_abilities;
@@ -175,13 +177,14 @@ CREATE TABLE card_draw_replacements (
 -- 'triggered' and the same ability_index. The older events (enters, dies, upkeep, attacks, ...)
 -- still work as effect events of their own.
 --   event   : enters, leaves_battlefield, put_into_graveyard, cast, attacks, step_begins, draws,
---             discards or plays_land.
+--             discards, plays_land or becomes_target (a permanent becomes the target of a
+--             spell or ability; ward).
 --   subject : 'self' (this object), 'another' (any other object) or 'any'. Player events
 --             (step_begins, draws, discards, plays_land) use 'any'.
 --   filter  : target filter terms the event's object must match; "you_control" means the
 --             ability's controller ('creature you_control', 'noncreature').
 --   player  : for cast, step_begins, draws, discards and plays_land: who acted, or whose turn it
---             is ('you', 'opponent' or 'any').
+--             is ('you', 'opponent' or 'any'). For becomes_target: who controls the spell or ability.
 --   from_zone / to_zone : for enters (from), leaves_battlefield (to) and put_into_graveyard (from).
 --   step    : for step_begins: upkeep, draw, main1, begin_combat, main2 or end.
 --   nth_this_turn : for cast and draws: only that player's Nth this turn ("your second spell").
@@ -191,7 +194,7 @@ CREATE TABLE card_triggers (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
-        'attacks', 'step_begins', 'draws', 'discards', 'plays_land')),
+        'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -268,6 +271,14 @@ CREATE TABLE card_triggers (
 --   that much as it resolves to keep the spell (they may activate mana abilities first).
 --   spell_destination ('library_top', 'hand' or 'exile') is where a spell countered this way
 --   goes instead of its owner's graveyard; an uncounterable spell stays where it is.
+--   unless_pays_life (3) is the same with life; a player with less life than that can't pay.
+--   Target 'self' is the permanent whose ability it is (adjust_stats, apply_continuous,
+--   put_counters, double_counters); it does nothing once that object has left the battlefield.
+--   put_counters puts `amount` counters of `counter_kind` ('+1/+1', '-1/-1' or a lowercase name)
+--   on a creature, permanent, 'self' or 'each_creature' (with target_filter, "each creature you
+--   control"). double_counters (amount 0) gives each as many more of that kind as it has.
+--   Target 'targeting_object' is for a becomes_target trigger (ward): it counters the spell or
+--   ability that targeted the trigger's source. A countered ability is removed from the stack.
 --   return_to_hand: the target spell, creature or permanent goes to its owner's hand (amount 0).
 --   untap_source: untaps the activated ability's source (target 'none').
 --   amount_x = 1: the amount is the spell's X (amount 0).
@@ -314,16 +325,38 @@ CREATE TABLE card_effects (
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
     look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random')),
     unless_pays TEXT,
+    unless_pays_life INTEGER CHECK (unless_pays_life > 0),
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     then_delayed INTEGER CHECK (then_delayed IN (0, 1)),
+    counter_kind TEXT,
+    token_card_id INTEGER REFERENCES cards(id),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
--- Keywords: flying, haste, trample, vigilance, deathtouch
+-- Token definitions (rule 111): a cards row with no mana cost, its types, keywords and abilities
+-- as for any card, and a row here with its colors ('' for colorless, else letters from WUBRG).
+-- A deck can't list one. create_token (amount, target a player, token_card_id) makes them.
+CREATE TABLE token_cards (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    colors TEXT NOT NULL DEFAULT ''
+);
+
+-- "This permanent enters with N counters on it" (rule 614.1c). counter_kind is '+1/+1', '-1/-1'
+-- or a lowercase name ('wish', 'stun').
+CREATE TABLE card_entering_counters (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    counter_kind TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    PRIMARY KEY (card_id, counter_kind)
+);
+
+-- Keywords: flying, haste, trample, vigilance, deathtouch, reach, defender, menace, lifelink,
+-- indestructible, hexproof, shroud, flash, first_strike, double_strike, prowess (the loader adds
+-- its trigger). Ward is a becomes_target trigger written as card_triggers rows.
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -857,5 +890,57 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (100, 1, 'enters', 'exile', 0, 'permanent', 1, NULL, 'another', NULL, NULL, 1),
     (100, 1, 'delayed', 'return_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL),
     (101, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 1, NULL, NULL, 'trample', 1, NULL);
+
+-- Keywords (original card): every keyword added in Stage 3's first batch, so the loader reads them.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (102, 'Many-Gifted Sentinel', '{4}{W}',
+         'Flash. Reach, defender, menace, lifelink, indestructible, hexproof.', 2, 5);
+INSERT INTO card_types VALUES (102, 'Creature');
+INSERT INTO card_keywords VALUES (102, 'flash'), (102, 'reach'), (102, 'defender'), (102, 'menace'),
+                                 (102, 'lifelink'), (102, 'indestructible'), (102, 'hexproof');
+
+-- Ward (original cards): a becomes_target trigger that counters what targeted it unless its
+-- controller pays.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (103, 'Warded Sentry', '{1}{U}', 'Ward {2}', 2, 2),
+    (104, 'Bloodward Adept', '{1}{B}', 'Ward—Pay 3 life.', 2, 2);
+INSERT INTO card_types VALUES (103, 'Creature'), (104, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player)
+    VALUES (103, 1, 'becomes_target', 'self', 'opponent'), (104, 1, 'becomes_target', 'self', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays)
+    VALUES (103, 1, 'triggered', 'counter', 0, 'targeting_object', 1, '{2}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays_life)
+    VALUES (104, 1, 'triggered', 'counter', 0, 'targeting_object', 1, 3);
+
+-- Prowess and 'self' (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (105, 'Ember Adept', '{1}{R}',
+         'Prowess. Whenever you cast your second spell each turn, you gain 1 life.', 1, 2),
+    (106, 'Swelling Brute', '{2}{G}', '{1}: This creature gets +1/+1 until end of turn.', 2, 2);
+INSERT INTO card_types VALUES (105, 'Creature'), (106, 'Creature');
+INSERT INTO card_keywords VALUES (105, 'prowess');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, nth_this_turn)
+    VALUES (105, 1, 'cast', 'any', 'you', 2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (105, 1, 'triggered', 'gain_life', 1, 'you', 1),
+           (106, 1, 'activated', 'adjust_stats', 1, 'self', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (106, 1, '{1}', 0);
+
+-- Counters (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (107, 'Seasoned Recruit', '{1}{W}', 'This creature enters with two +1/+1 counters on it.', 0, 0),
+    (108, 'Withering Shade', '{1}{B}', 'This creature enters with two -1/-1 counters on it.', 3, 3);
+INSERT INTO card_types VALUES (107, 'Creature'), (108, 'Creature');
+INSERT INTO card_entering_counters VALUES (107, '+1/+1', 2), (108, '-1/-1', 2);
+
+-- Tokens (original cards). 109 is a token's definition, not a card a deck can hold.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (109, 'Squire', '', '', 1, 1),
+    (110, 'Call the Squires', '{1}{W}', 'Create two 1/1 white Squire creature tokens.', NULL, NULL);
+INSERT INTO card_types VALUES (109, 'Creature'), (110, 'Sorcery');
+INSERT INTO card_subtypes VALUES (109, 'Squire');
+INSERT INTO token_cards (card_id, colors) VALUES (109, 'W');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, token_card_id)
+    VALUES (110, 1, 'cast', 'create_token', 2, 'you', 109);
 
 COMMIT;

@@ -14,10 +14,22 @@ constexpr color_mask color_bit(card_color color) {
     return static_cast<color_mask>(color);
 }
 
+// Protection (rule 702.16) from sources with a quality: its damage is prevented, and it can't
+// block or target the protected permanent (or enchant or equip it).
+struct protection {
+    color_mask colors = 0;     // from each of these colors
+    bool colorless = false;    // from colorless sources
+    bool everything = false;   // from everything
+    int player = -1;           // from sources this player controls
+    // "the color of your choice": resolution asks, then fills in `colors` (or `colorless`).
+    bool choose_color = false;
+    bool choice_allows_colorless = false;   // "from colorless or from the color of your choice"
+};
+
 enum class continuous_operation {
     add_type, remove_type, set_type,
     set_colors,
-    grant_keyword, remove_keyword, remove_abilities,
+    grant_keyword, remove_keyword, remove_abilities, grant_protection,
     set_stats, adjust_stats, swap_stats
 };
 
@@ -27,6 +39,7 @@ struct continuous_change {
     keyword ability{};
     color_mask colors = 0;
     combat_stats stats{};
+    protection shield{};   // grant_protection
 };
 
 struct continuous_filter {

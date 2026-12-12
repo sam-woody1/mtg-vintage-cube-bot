@@ -286,6 +286,19 @@ static bool do_optional_choice(Battle& b, int player) {
     return true;
 }
 
+static bool do_color_choice(Battle& b, int player) {
+    const auto choice = color_choice_for(b, player);
+    if (!choice) return false;
+    std::cout << "Player " << player << ", " << choice->source_name << ": choose a color (1 = white, 2 = blue, "
+              << "3 = black, 4 = red, 5 = green" << (choice->allow_colorless ? ", 0 = colorless" : "") << "): ";
+    int answer;
+    if (!read_int(answer)) return false;
+    const color_mask color = answer >= 1 && answer <= 5 ? color_mask{1} << (answer - 1) : 0;
+    if ((answer < 0 || answer > 5) || !choose_color(b, player, choice->request_id, color))
+        std::cout << "Invalid choice.\n";
+    return true;
+}
+
 // Reads up to `count` indexes into a list of `size` (at least `min`; -1 stops early).
 static std::optional<std::vector<int>> read_picks(int count, int min, std::size_t size) {
     std::vector<int> picks;
@@ -736,6 +749,7 @@ int main(int argc, char* argv[]){
             case decision_kind::hand_choice: ok = do_hand_choice(b, decision.player); break;
             case decision_kind::permanent_choice: ok = do_permanent_choice(b, decision.player); break;
             case decision_kind::optional_choice: ok = do_optional_choice(b, decision.player); break;
+            case decision_kind::color_choice: ok = do_color_choice(b, decision.player); break;
             case decision_kind::mana_payment: ok = do_mana_payment(b, decision.player); break;
             case decision_kind::trigger: ok = do_trigger_choice(b, decision.player); break;
             case decision_kind::priority: ok = do_priority(b, decision.player); break;

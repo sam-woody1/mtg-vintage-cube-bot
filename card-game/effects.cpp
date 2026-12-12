@@ -38,15 +38,22 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
         case target_kind::each_opponent:          // same thing with two players
             result.push_back(target{1 - controller, -1});
             break;
+        case target_kind::self:               // resolution finds the source, if it is still there
+            if (chosen.permanent_index >= 0) result.push_back(chosen);
+            break;
+        case target_kind::targeting_object:   // resolution fills in the spell or ability's ID
+            if (chosen.stack_id > 0) result.push_back(chosen);
+            break;
         case target_kind::each_player:
             result.push_back(target{b.active_player, -1});
             result.push_back(target{1 - b.active_player, -1});
             break;
-        case target_kind::each_creature:
+        case target_kind::each_creature:   // "each creature [you control]": its filter applies
             for (int p = 0; p < 2; ++p) {
                 const auto& field = b.players[p].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i) {
-                    if (current_has_type(b, field[i], card_type::creature)) {
+                    if (current_has_type(b, field[i], card_type::creature) &&
+                        (e.filter.empty() || matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))) {
                         result.push_back(target{p, static_cast<int>(i)});
                     }
                 }
@@ -158,9 +165,15 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         case effect_action::draw:   // resolution draws for one player at a time
             break;
-        case effect_action::destroy:
-            engine_detail::move_battlefield_to_graveyard(b, permanent_ids(b, targets));
+        case effect_action::destroy: {   // indestructible permanents aren't destroyed (rule 702.12b)
+            std::vector<int> destroyed;
+            for (int id : permanent_ids(b, targets))
+                if (const permanent* object = find_permanent(b, id);
+                    object && !current_has_keyword(b, *object, keyword::indestructible))
+                    destroyed.push_back(id);
+            engine_detail::move_battlefield_to_graveyard(b, destroyed);
             break;
+        }
         case effect_action::adjust_stats: {
             continuous_change change{continuous_operation::adjust_stats};
             change.stats = {e.amount, e.amount};
@@ -216,6 +229,21 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         case effect_action::apply_continuous:
             if (const auto* change = e.continuous()) apply_timed_change(b, targets, *change);
+            break;
+        case effect_action::create_token:
+            if (e.token)
+                for (const target& each : targets)
+                    if (each.player_index >= 0 && each.permanent_index == -1)
+                        engine_detail::create_tokens(b, each.player_index, card_ref(e.token), e.amount);
+            break;
+        case effect_action::put_counters:
+        case effect_action::double_counters:
+            for (int id : permanent_ids(b, targets))
+                if (permanent* object = find_permanent(b, id)) {
+                    const int added = e.action == effect_action::put_counters ? e.amount
+                                                                              : object->counter_count(e.counter_kind);
+                    if (added > 0) object->counters[e.counter_kind] += added;
+                }
             break;
         case effect_action::search_library:
             // Resolution schedules the private choice before applying later effects.

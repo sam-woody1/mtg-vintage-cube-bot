@@ -7,6 +7,7 @@
 #include "permanent_choice.h"
 #include "mana_payment.h"
 #include "optional_choice.h"
+#include "color_choice.h"
 
 #include <variant>
 
@@ -47,6 +48,7 @@ struct stack_entry {
     int x = 0;                   // the value chosen for {X} as the spell was cast
     int source_object_id = 0;    // the source object of an activated or triggered ability
     int event_object_id = 0;     // a triggered ability: the object its event happened to
+    int event_stack_id = 0;      // a becomes_target trigger: the spell or ability that targeted it
     bool uncounterable = false;  // "that spell can't be countered"
 };
 
@@ -56,9 +58,11 @@ struct resolution_progress {
     std::vector<bool> legal_targets;
     // The choice resolution is waiting for, if any. Exactly one can be pending at a time.
     std::optional<std::variant<library_search_request, library_look_request, hand_choice_request,
-                               optional_choice_request, mana_payment_request, permanent_choice_request>> choice;
+                               optional_choice_request, mana_payment_request, permanent_choice_request,
+                               color_choice_request>> choice;
     std::optional<bool> optional_answer;   // the reply to the "you may" for the next instruction
     std::optional<bool> payment_answer;    // whether "unless its controller pays" was paid
+    std::optional<color_mask> chosen_color;   // "the color of your choice" (0: colorless)
     // A draw or discard instruction is carried out one player at a time in APNAP order (rule
     // 101.4): the players still to go, kept across pauses.
     std::vector<int> players_left;
@@ -93,8 +97,14 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
                     const std::vector<target>& targets = {});
 
 namespace engine_detail {
+// Puts an ability on the stack; each permanent it targets becomes a target (ward).
 void push_stack(Battle& b, stack_entry entry);
+// Each permanent a spell or ability on the stack targets becomes the target of it, once each
+// (becomes_target). Raised as it is put on the stack, or as a spell becomes cast.
+void raise_targeting_events(Battle& b, const stack_entry& entry);
 const stack_entry* find_spell(const Battle& b, int id);
+// A spell or ability on the stack.
+const stack_entry* find_stack_entry(const Battle& b, int id);
 // Does nothing to an uncounterable spell. The spell goes to its owner's graveyard unless told otherwise.
 void counter_spell(Battle& b, int id, spell_destination destination = spell_destination::graveyard);
 void grant_priority(Battle& b, int player);

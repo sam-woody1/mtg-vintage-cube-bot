@@ -21,8 +21,8 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 181) | ~168 | ~75 |
-| 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
+| 2 | Targeting, search, hand and library (181 after part 8; one part left) | ~168 | ~75 |
+| 3 | Keywords, counters, tokens, combat (in progress: 201) | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
 | 6 | Planeswalkers, attachments, faces, copy | 552 | ~99 |
@@ -269,6 +269,43 @@ Audit item 8, done before Stage 3. Still 160 playable cards; no card behaviour c
 - **Counters:** a counter map on permanents covering +1/+1, -1/-1 (with annihilation), stun and named counters. Counters feed the layer evaluator.
 - **Tokens:** a token definition table, plus predefined Treasure, Food, Clue and Blood. Tokens cease to exist when they leave the battlefield.
 - **Combat triggers and restrictions:** combat damage to a player, beginning of combat, "whenever you attack", can't block, and can't be blocked (by power or count).
+
+Part 1: keywords (done, 7 cards)
+- **Keywords** in `card_keywords` (and in `then_gains` and `grant_keyword` effects): reach, defender, menace, lifelink, indestructible, hexproof, shroud, flash, first strike, double strike and prowess. `tools/scryfall-cube.mjs` maps them from Scryfall.
+  - Reach blocks flying. Defender can't attack. Menace can't be blocked by just one creature (rule 702.111b).
+  - Lifelink (702.15b): the controller gains life equal to the damage dealt, after prevention, in combat or not. Damage from an ability counts if its source has lifelink, as the source last existed on the battlefield if it has left. A spell's damage counts if the spell has lifelink.
+  - Indestructible (702.12b): not destroyed by lethal damage, deathtouch damage or a `destroy` instruction. Toughness 0 or less still puts it into its owner's graveyard, and the legend rule still applies.
+  - Hexproof and shroud (702.11, 702.18): shroud stops every player from targeting it; hexproof stops only its controller's opponents.
+  - Flash: a card with flash may be cast whenever an instant could be.
+  - First and double strike (510.4): if an attacking or blocking creature has either as combat damage begins, there are two combat damage steps. Creatures that had first or double strike then deal damage in the first; the others, and those with double strike now, in the second. `Battle::first_strikers` is rebuilt for each combat.
+  - Prowess (702.108): the loader gives each card with prowess the trigger "whenever you cast a noncreature spell, this gets +1/+1 until end of turn", with the next free ability index.
+- **Ward** is a `becomes_target` trigger (`card_triggers`, player `opponent`) whose instruction is `counter` with target `targeting_object`, and `unless_pays` ('{2}') or `unless_pays_life` (3). A permanent becomes a target when an ability is put on the stack, or when a spell becomes cast, once per spell or ability. Countering an ability removes it from the stack; its costs stay paid. A player can pay life only if they have at least that much (119.4). The generator treats ward as hand-written.
+- **Protection** (702.16) is granted by `apply_continuous` with `grant_protection`: from colors ('R'), 'colorless', 'everything', 'chosen_color' or 'chosen_color_or_colorless'. Chosen colors are asked as the instruction resolves (`color_choice_request`, `choose_color`, `color_action`; CLI 1–5, 0 for colorless). Protection prevents damage from sources with the quality (not unpreventable damage), stops blocks by such creatures, and stops targeting by spells and abilities from such sources. A permanent's ability uses that permanent's current colors; spells and cards elsewhere use their mana cost's colors. Losing all abilities loses protection. Auras and Equipment come later.
+- **`self` target**: the permanent whose ability it is (`adjust_stats`, `apply_continuous`). It does nothing once that object has left the battlefield.
+- Engine tests are in `tests/keyword_tests.cpp`. They build creatures in code, plus fixture cards 102–106: Many-Gifted Sentinel (every new keyword loads), Warded Sentry and Bloodward Adept (ward), Ember Adept (prowess beside its own trigger) and Swelling Brute (`self`). They include 9 rejected rows.
+- Playable: Cathar Commando, Faerie Mastermind, Snapcaster Mage, Griselbrand, Sylvan Caryatid, Mother of Runes and Giver of Runes. Tests are in `tests/cube_stage3a_tests.cpp`. Snapcaster Mage's flashback is the existing temporary cast permission: the card's own mana cost, then exile it.
+- A mutation run changed 45 rows (`tools/mutations/stage3a-keywords.txt`), and each one fails the suite. Engine mutations also fail it, for every rule above: blocking, lifelink amounts and recipients, indestructible against damage and `destroy`, the two combat damage steps and who deals damage in each, a stale first-striker list, ward's payer, life and abilities, prowess's filter, player and index, `self` on the wrong object, and each protection check, quality and color choice.
+- Most cards with these keywords also need something later in Stage 3 or beyond: Ocelot Pride and Monastery Mentor (tokens), Kappa Cannoneer and Moonshadow (counters), Fury and Solitude (evoke), Thalia (cost increases), True-Name Nemesis (choosing a player as it enters), Hexdrinker (level up).
+
+Part 2: counters (done, 3 cards)
+- **Counters** are a map from kind to number on each permanent: '+1/+1', '-1/-1' or a lowercase name ('wish', 'stun'). They stay through a change of control and are lost when the permanent changes zones.
+- **Stats:** +1/+1 and -1/-1 counters apply with the other power and toughness adjustments (rule 613.4c): after effects that set them, before switching them. A permanent with both loses that many of each as a state-based action (704.5q); -1/-1 counters that bring toughness to 0 kill it.
+- **Instructions:** `put_counters` (amount, `counter_kind`) on a creature, permanent, `self` or `each_creature`; `double_counters` (amount 0). `each_creature` now honours `target_filter`, for "each creature you control".
+- **Entering with counters:** `card_entering_counters` rows (rule 614.1c), for permanents only.
+- Engine tests are in `tests/counter_tests.cpp`, with fixture cards 107 (Seasoned Recruit, a 0/0 entering with two +1/+1 counters) and 108 (Withering Shade, -1/-1 counters), and 8 rejected rows.
+- Playable: Luminarch Aspirant, Super Shredder and Bristly Bill, Spine Sower. Tests are in `tests/cube_stage3b_tests.cpp`.
+- A mutation run changed 20 rows (`tools/mutations/stage3b-counters.txt`), and each one fails the suite. Engine mutations also fail it: ignoring -1/-1 counters or all counters in either stat path, no annihilation, keeping empty counter entries, no entering counters, setting instead of adding, and ignoring the each_creature filter.
+- Still to do for counters: removing counters as a cost (Glen Elendra Guardian, Wishclaw Talisman, Staff of the Storyteller), stun counters (Cryogen Relic), "up to N targets" (Agent Bishop), level up (Hexdrinker) and fading (Parallax Wave).
+
+Part 3: tokens (done, 10 cards)
+- **Token definitions** are `cards` rows with no mana cost plus a `token_cards` row giving their colors (a color indicator, so they keep a color without a cost). They carry types, subtypes, keywords and abilities like any card. A deck can't list one. Cube token definitions use IDs from 3001 in `cube_abilities.sql`.
+- **Creating tokens:** `create_token` (amount or X, a player recipient, `token_card_id`). The loader links each instruction to its token's definition, innermost first, so a token's own abilities can make tokens; a loop is rejected. Tokens enter from no zone, together, and each raises an enters event.
+- **Leaving the battlefield:** a token that leaves still triggers leaves and dies abilities, then ceases to exist as a state-based action (rule 704.5d).
+- **Filters:** the terms `token` and `nontoken`.
+- Engine tests are in `tests/token_tests.cpp`, with fixture cards 109 (Squire, a token) and 110 (Call the Squires), and 9 rejected rows plus a deck that lists a token.
+- Playable: Thraben Inspector, Monastery Mentor, Third Path Iconoclast, Ravenous Robots, Retrofitter Foundry, Legion Extruder, Thopter Foundry, Lingering Souls, Titania, Protector of Argoth and Generous Ent. Tests are in `tests/cube_stage3c_tests.cpp`.
+- Engine mutations fail the suite: no color indicator, ignoring or inverting the token filter, no enters event, no entered turn, no entering counters, the wrong controller, one token instead of N, tokens lingering in any zone, a deck holding a token, a token loop or a token with a mana cost accepted. Card mutations are in `tools/mutations/stage3c-tokens.txt`.
+- Still to do for tokens: Treasure (a sacrifice mana ability), tokens that enter tapped and attacking, copies of tokens and permanents, and tokens made for an opponent.
 
 ## Stage 4: triggers, delayed effects and variable amounts (~62 new cards)
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "card_instance.h"
+#include <map>
 #include <string>
 #include <vector>
 #include "mana.h"
@@ -19,6 +20,13 @@ struct permanent : card_instance {
     int blocking_id = -1;   
     bool blocked = false;   
     std::vector<stat_modifier> stat_modifiers{};
+    // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
+    // changes zones is a new object without them.
+    std::map<std::string, int> counters{};
+    int counter_count(const std::string& kind) const {
+        const auto found = counters.find(kind);
+        return found == counters.end() ? 0 : found->second;
+    }
 };
 
 struct Player {

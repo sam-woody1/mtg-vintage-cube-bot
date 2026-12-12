@@ -71,6 +71,9 @@ struct Battle {
     bool combat_declared = false;  // mandatory declaration for the current combat step
     bool had_attackers = false;
     bool combat_damage_dealt = false;
+    // Combat with first or double strike has two combat damage steps (rule 510.4).
+    enum class damage_step { only, first_strike, regular } combat_damage_step = damage_step::only;
+    std::vector<int> first_strikers;   // had first or double strike as the first-strike step began
     bool cleanup_priority = false;
     std::mt19937 rng;
 };
@@ -95,6 +98,7 @@ bool mulligan(Battle& b, int player_index);
 bool put_on_bottom(Battle& b, int player_index, std::vector<int> hand_indexes);
 bool tap_for_mana (Battle& b, int player_index, int permanent_index);
 permanent* find_permanent(Battle& b, int id);   // nullptr if nothing has that id (it left the battlefield)
+const permanent* find_permanent(const Battle& b, int id);
 // deathtouch = the damage comes from a deathtouch source (any amount kills a creature)
 void mark_damage(Battle& b, const target& t, int amount, bool deathtouch = false);
 int current_power(const Battle& b, const permanent& p);

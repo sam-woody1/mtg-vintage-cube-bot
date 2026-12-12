@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
@@ -92,13 +93,20 @@ enum class effect_action {
     // Delayed instructions, about the object the delayed trigger was set up for ("it"):
     sacrifice_it,            // its controller sacrifices it, if the trigger's controller still controls it
     exile_it,                // exile it, if it's still on the battlefield
-    return_it                // return it from exile to the battlefield under its owner's control
+    return_it,               // return it from exile to the battlefield under its owner's control
+    put_counters,            // put `amount` counters of `counter_kind` on each recipient
+    double_counters,         // each recipient gets as many more counters of `counter_kind` as it has
+    create_token             // each recipient player creates `amount` tokens of `token`
 };
+
+struct card;
 enum class target_kind {
     none, any, creature, player, you, opponent, each_creature, each_opponent, spell,
     graveyard_card, own_graveyard_card, graveyard_creature, own_graveyard_creature,
     graveyard_permanent, own_graveyard_permanent, exile_card, permanent,
-    each_player   // both players: draws and discards go in APNAP order, the rest at once
+    each_player,   // both players: draws and discards go in APNAP order, the rest at once
+    targeting_object,  // the spell or ability whose targeting triggered this (ward: "counter it")
+    self               // the permanent whose ability this is ("this creature gets +1/+1")
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -106,7 +114,20 @@ constexpr bool is_graveyard_card_target(target_kind kind) {
            kind == target_kind::graveyard_creature || kind == target_kind::own_graveyard_creature ||
            kind == target_kind::graveyard_permanent || kind == target_kind::own_graveyard_permanent;
 }
-enum class keyword {flying, haste, trample, vigilance, deathtouch};
+enum class keyword {
+    flying, haste, trample, vigilance, deathtouch,
+    reach,           // can block creatures with flying
+    defender,        // can't attack
+    menace,          // can't be blocked except by two or more creatures
+    lifelink,        // damage it deals also makes its controller gain that much life
+    indestructible,  // not destroyed by lethal damage, deathtouch or "destroy"
+    hexproof,        // can't be the target of spells or abilities opponents control
+    shroud,          // can't be the target of spells or abilities
+    flash,           // may be cast any time you could cast an instant
+    first_strike,    // deals combat damage in the first-strike damage step
+    double_strike,   // deals combat damage in both combat damage steps
+    prowess          // whenever you cast a noncreature spell, it gets +1/+1 until end of turn
+};
 
 enum class card_type {
     creature,
@@ -143,6 +164,7 @@ struct target_alternative {
     std::vector<stat_bound> bounds{}; // power and toughness bounds fail for noncreatures
     filter_controller controller = filter_controller::any;
     std::optional<bool> tapped = std::nullopt;
+    std::optional<bool> token = std::nullopt;   // 'token' or 'nontoken'
     std::vector<std::string> subtypes{};   // has every one of these printed subtypes ("Forest")
 };
 
@@ -224,6 +246,7 @@ enum class spell_destination { graveyard, library_top, hand, exile };
 // counter: "unless its controller pays {N}", and where the spell goes.
 struct counter_spec {
     std::optional<mana_cost> unless_pays{};
+    int unless_pays_life = 0;   // "unless that player pays N life" 
     spell_destination destination = spell_destination::graveyard;
 };
 
@@ -243,6 +266,9 @@ struct effect {
     // equal to that card's mana value").
     bool amount_is_target_mana_value = false;
     // What happens to each object this instruction puts onto the battlefield or exiles:
+    std::string counter_kind{};                 // put_counters, double_counters: "+1/+1", "wish", ...
+    int token_card_id = 0;                      // create_token: the token's definition (a token card)
+    std::shared_ptr<const card> token{};        // filled in once every card has loaded
     std::optional<keyword> then_gains{};        // "That creature gains haste"
     bool then_gains_until_end_of_turn = false;  // ... "until end of turn"
     bool then_delayed = false;   // this ability's 'delayed' rows trigger for it at the next end step
@@ -367,6 +393,8 @@ struct graveyard_casting {
 
 struct card{
     int id = 0;
+    bool token = false;              // a token's definition (token_cards); never in a deck
+    color_mask color_indicator = 0;  // colors it has besides its mana cost's (rule 204)
 
     mana_cost cost;
     std::string card_name;
@@ -405,6 +433,8 @@ struct card{
     std::vector<sacrifice_requirement> additional_sacrifices{};   // "As an additional cost to cast this spell"
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
     std::vector<keyword> keywords;  // flying, haste... (from card_keywords)
+    // "This creature enters with N counters on it" (card_entering_counters; rule 614.1c).
+    std::vector<std::pair<std::string, int>> entering_counters{};
     std::vector<zone_replacement_rule> zone_replacements{};
     std::vector<draw_rule> draw_replacements{};
     bool doesnt_untap = false;   // "doesn't untap during your untap step"
@@ -419,10 +449,16 @@ struct target_spec {
     target_kind kind = target_kind::none;
     target_filter filter{};
     int excluded_id = 0;   // "another": the source permanent's object ID, which can't be chosen
+    // The spell or ability's source, for protection: a permanent's ability uses that permanent
+    // as it is; otherwise the card's colors.
+    int source_object_id = 0;
+    color_mask source_colors = 0;
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.
 color_mask cost_colors(const mana_cost& cost);
+// A card's colors: its mana cost's and its color indicator's.
+inline color_mask printed_colors(const card& c) { return cost_colors(c.cost) | c.color_indicator; }
 
 // Load one card by its exact name. Throws std::runtime_error if the
 // database can't be opened, the card isn't found, or any card's data is invalid.

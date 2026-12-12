@@ -18,7 +18,8 @@ bool needs_choice(const combat_damage_choice& route) {
 std::vector<combat_damage_choice> damage_routes(const Battle& b) {
     std::vector<combat_damage_choice> routes;
     for (const permanent& attacker : b.players[b.active_player].battlefield) {
-        if (!attacker.attacking || !current_has_type(b, attacker, card_type::creature)) continue;
+        if (!attacker.attacking || !current_has_type(b, attacker, card_type::creature) ||
+            !engine_detail::deals_combat_damage_now(b, attacker)) continue;
         const int power = current_power(b, attacker);
         if (power <= 0) continue;
         combat_damage_choice route{attacker.id, power, {}, !attacker.blocked};
@@ -95,7 +96,8 @@ void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& 
                         attacker->source->card_name, deathtouch, true});
     }
     for (const permanent& blocker : defending.battlefield) {
-        if (blocker.blocking_id <= 0 || !current_has_type(b, blocker, card_type::creature)) continue;
+        if (blocker.blocking_id <= 0 || !current_has_type(b, blocker, card_type::creature) ||
+            !engine_detail::deals_combat_damage_now(b, blocker)) continue;
         const int slot = battlefield_index(attacking, blocker.blocking_id);
         if (slot >= 0 && attacking.battlefield[slot].attacking &&
             current_has_type(b, attacking.battlefield[slot], card_type::creature)) {
@@ -138,6 +140,33 @@ bool assign_combat_damage(Battle& b, int player, const std::vector<combat_damage
     if (matched != assignments.size()) return false;
     deal_combat_damage(b, plan);
     return true;
+}
+
+void engine_detail::begin_combat_damage_step(Battle& b) {
+    if (b.combat_damage_step == Battle::damage_step::regular) return;   // the second step
+    const auto strikes_first = [&](const permanent& object) {
+        return current_has_keyword(b, object, keyword::first_strike) ||
+               current_has_keyword(b, object, keyword::double_strike);
+    };
+    b.first_strikers.clear();
+    for (const Player& player : b.players)
+        for (const permanent& object : player.battlefield)
+            if ((object.attacking || object.blocking_id > 0) && current_has_type(b, object, card_type::creature) &&
+                strikes_first(object))
+                b.first_strikers.push_back(object.id);
+    b.combat_damage_step = b.first_strikers.empty() ? Battle::damage_step::only : Battle::damage_step::first_strike;
+}
+
+bool engine_detail::deals_combat_damage_now(const Battle& b, const permanent& creature) {
+    const bool struck_first = std::find(b.first_strikers.begin(), b.first_strikers.end(), creature.id) !=
+                              b.first_strikers.end();
+    switch (b.combat_damage_step) {
+        case Battle::damage_step::only: return true;
+        case Battle::damage_step::first_strike: return struck_first;
+        case Battle::damage_step::regular:
+            return !struck_first || current_has_keyword(b, creature, keyword::double_strike);
+    }
+    return false;
 }
 
 void engine_detail::begin_combat_damage(Battle& b) {

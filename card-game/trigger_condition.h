@@ -13,7 +13,8 @@ enum class trigger_event {
     step_begins,          // a step or phase begins
     draws,                // a player draws a card
     discards,             // a player discards a card
-    plays_land            // a player plays a land
+    plays_land,           // a player plays a land
+    becomes_target        // a permanent becomes the target of a spell or ability (`player` controls it)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

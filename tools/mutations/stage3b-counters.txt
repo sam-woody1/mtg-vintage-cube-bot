@@ -1,0 +1,21 @@
+# Stage 3 part 2: counters. "label | SQL" per line.
+aspirant opponent's turn too | UPDATE card_triggers SET player='any' WHERE card_id=1013
+aspirant upkeep | UPDATE card_triggers SET step='upkeep' WHERE card_id=1013
+aspirant any creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=1013
+aspirant two counters | UPDATE card_effects SET amount=2 WHERE card_id=1013
+aspirant -1/-1 | UPDATE card_effects SET counter_kind='-1/-1' WHERE card_id=1013
+aspirant on itself | UPDATE card_effects SET target='self', target_filter=NULL WHERE card_id=1013
+shredder any permanent | UPDATE card_triggers SET subject='any' WHERE card_id=1142
+shredder enters | UPDATE card_triggers SET event='enters' WHERE card_id=1142
+shredder two | UPDATE card_effects SET amount=2 WHERE card_id=1142
+shredder no menace | DELETE FROM card_keywords WHERE card_id=1142
+shredder named counter | UPDATE card_effects SET counter_kind='shred' WHERE card_id=1142
+bill any land | UPDATE card_triggers SET filter='land' WHERE card_id=1263
+bill any permanent | UPDATE card_triggers SET filter='you_control' WHERE card_id=1263
+bill own creatures | UPDATE card_effects SET target_filter='you_control' WHERE card_id=1263 AND event='triggered'
+bill two counters | UPDATE card_effects SET amount=2 WHERE card_id=1263 AND event='triggered'
+bill cheaper | UPDATE card_activated_abilities SET mana_cost='{2}{G}{G}' WHERE card_id=1263
+bill taps | UPDATE card_activated_abilities SET tap_source=1 WHERE card_id=1263
+bill doubles everyone's | UPDATE card_effects SET target_filter=NULL WHERE card_id=1263 AND event='activated'
+bill adds one | UPDATE card_effects SET action='put_counters', amount=1 WHERE card_id=1263 AND event='activated'
+bill doubles wish | UPDATE card_effects SET counter_kind='wish' WHERE card_id=1263 AND event='activated'

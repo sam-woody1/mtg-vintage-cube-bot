@@ -78,6 +78,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         case zone::battlefield: {
             permanent incoming{std::move(object), controller};
             incoming.tapped = to.enters_tapped;
+            for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.entered_turn = b.turn_number;
             b.players[controller].battlefield.push_back(std::move(incoming));
             break;
@@ -278,6 +279,27 @@ bool engine_detail::draw_card(Battle& b, int player) {
 void engine_detail::shuffle_library(Battle& b, int player) {
     auto& library = b.players[player].library;
     std::shuffle(library.begin(), library.end(), b.rng);
+}
+
+std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const card_ref& definition, int count) {
+    std::vector<int> ids;
+    if (b.step == turn_step::game_over || !valid_player(controller) || !definition->token) return ids;
+    for (int i = 0; i < count; ++i) {
+        permanent token{{definition, b.next_object_id++, {b.next_card_id++, controller}}, controller};
+        token.entered_turn = b.turn_number;
+        for (const auto& [kind, amount] : definition->entering_counters) token.counters[kind] += amount;
+        ids.push_back(token.id);
+        b.players[controller].battlefield.push_back(std::move(token));
+    }
+    for (int id : ids) {   // raised once all have entered, so tokens created together see each other
+        const auto location = locate_card(b, id);
+        if (!location) continue;
+        const auto& entered = b.players[location->player].battlefield[location->index];
+        game_event event{trigger_event::enters, id, controller, std::nullopt, trigger_zone::battlefield};
+        event.object = permanent_filter_subject(b, entered);
+        raise_event(b, event);
+    }
+    return ids;
 }
 
 bool engine_detail::change_control(Battle& b, int permanent_id, int controller) {

@@ -1,5 +1,6 @@
 #include "effects.h"
 #include "continuous_effects.h"
+#include "protection.h"
 
 #include <algorithm>
 
@@ -13,7 +14,8 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
     std::vector<target_spec> specs;
     for (const effect& e : c.effects)
         if (e.event == when && e.ability_index == ability_index && engine_detail::is_chosen_target(e.target))
-            specs.push_back({e.target, e.filter, e.filter.another ? source_object_id : 0});
+            specs.push_back({e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
+                             printed_colors(c)});
     return specs;
 }
 
@@ -57,6 +59,7 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
     if (alternative.controller == filter_controller::opponent &&
         (chooser < 0 || subject.controller != 1 - chooser)) return false;
     if (alternative.tapped && subject.tapped != alternative.tapped) return false;
+    if (alternative.token && (!subject.printed || subject.printed->token != *alternative.token)) return false;
     for (const auto& subtype : alternative.subtypes)
         if (!subject.printed || !subject.printed->has_subtype(subtype)) return false;
     return true;
@@ -68,7 +71,7 @@ filter_subject card_filter_subject(const card& source, int controller, int x) {
     filter_subject subject;
     subject.types = source.types;
     subject.printed = &source;
-    subject.colors = cost_colors(source.cost);
+    subject.colors = printed_colors(source);
     subject.mana_value = source.cost.mana_value() + x * source.cost.x_count;   // rule 202.3e
     if (source.has_type(card_type::creature)) {
         subject.power = source.power;
@@ -155,6 +158,15 @@ bool permanent_qualifies(const Battle& b, const target_spec& spec, const permane
                              ((spec.kind == target_kind::any || spec.kind == target_kind::creature) &&
                               is_creature(b, object));
     if (spec.excluded_id != 0 && object.id == spec.excluded_id) return false;
+    // Shroud: no one may target it. Hexproof: its controller's opponents may not (rule 702.11).
+    if (current_has_keyword(b, object, keyword::shroud)) return false;
+    // Protection: not the target of spells or abilities from sources with the quality (702.16b).
+    const permanent* source = spec.source_object_id > 0 ? find_permanent(b, spec.source_object_id) : nullptr;
+    if (has_protection_from(b, object, source ? permanent_qualities(b, *source)
+                                              : source_qualities{spec.source_colors, controller}))
+        return false;
+    if (controller >= 0 && controller != object.controller && current_has_keyword(b, object, keyword::hexproof))
+        return false;
     return kind_allows && passes(spec.filter, permanent_subject(b, object), controller);
 }
 }

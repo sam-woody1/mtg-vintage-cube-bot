@@ -2,6 +2,8 @@
 #include "battle.h"
 #include "effects.h"
 #include "zones.h"
+#include "triggers.h"
+#include "continuous_effects.h"
 
 #include <algorithm>
 #include <utility>
@@ -70,9 +72,27 @@ bool pass_priority(Battle& b, int player) {
     return true;
 }
 
+void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) {
+    std::vector<int> targeted;
+    for (const auto& each : entry.targets)
+        if (each.permanent_id > 0 && std::find(targeted.begin(), targeted.end(), each.permanent_id) == targeted.end())
+            targeted.push_back(each.permanent_id);
+    const int id = entry.id;
+    const int controller = entry.controller;
+    for (int permanent_id : targeted) {
+        const permanent* object = find_permanent(b, permanent_id);
+        if (!object) continue;
+        game_event event{trigger_event::becomes_target, permanent_id, controller};
+        event.object = permanent_filter_subject(b, *object);
+        event.stack_object_id = id;
+        raise_event(b, event);
+    }
+}
+
 void engine_detail::push_stack(Battle& b, stack_entry entry) {
     entry.id = b.next_object_id++;
     b.priority.stack.push_back(std::move(entry));
+    raise_targeting_events(b, b.priority.stack.back());
 }
 
 const stack_entry* engine_detail::find_spell(const Battle& b, int id) {
@@ -81,9 +101,23 @@ const stack_entry* engine_detail::find_spell(const Battle& b, int id) {
     return nullptr;
 }
 
+const stack_entry* engine_detail::find_stack_entry(const Battle& b, int id) {
+    for (const auto& entry : b.priority.stack)
+        if (entry.id == id) return &entry;
+    return nullptr;
+}
+
 void engine_detail::counter_spell(Battle& b, int id, spell_destination destination) {
     const auto* spell = find_spell(b, id);
-    if (!spell || spell->uncounterable) return;
+    if (!spell) {
+        // A countered ability is removed from the stack and does nothing (rule 701.6b).
+        auto& stack = b.priority.stack;
+        stack.erase(std::remove_if(stack.begin(), stack.end(), [&](const stack_entry& entry) {
+            return entry.id == id && entry.kind != stack_entry_kind::spell;
+        }), stack.end());
+        return;
+    }
+    if (spell->uncounterable) return;
     // A replacement such as flashback's exile still applies to the new destination.
     zone_destination to{zone::graveyard};
     switch (destination) {

@@ -47,4 +47,7 @@ bool move_spell_to_stack(Battle& b, zone_location from, int caster, std::vector<
 bool draw_card(Battle& b, int player);
 void shuffle_library(Battle& b, int player);
 bool change_control(Battle& b, int permanent_id, int controller);
+// `controller` creates `count` tokens of `definition` (rule 111.2): they enter from no zone, at
+// once, and each raises an enters event. Returns their object IDs.
+std::vector<int> create_tokens(Battle& b, int controller, const card_ref& definition, int count);
 }

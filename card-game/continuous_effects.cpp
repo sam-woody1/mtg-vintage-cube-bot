@@ -17,7 +17,7 @@ struct projection {
 };
 
 projection printed(const permanent& object) {
-    return {&object, {object.source->types, cost_colors(object.source->cost), object.source->keywords},
+    return {&object, {object.source->types, printed_colors(object.source), object.source->keywords, {}},
             object.source->power.value_or(0), object.source->toughness.value_or(0)};
 }
 
@@ -29,7 +29,8 @@ layer operation_layer(continuous_operation operation) {
         case continuous_operation::set_colors: return layer::color;
         case continuous_operation::grant_keyword:
         case continuous_operation::remove_keyword:
-        case continuous_operation::remove_abilities: return layer::ability;
+        case continuous_operation::remove_abilities:
+        case continuous_operation::grant_protection: return layer::ability;
         case continuous_operation::set_stats: return layer::base_stats;
         case continuous_operation::adjust_stats: return layer::stat_adjustments;
         case continuous_operation::swap_stats: return layer::stat_swap;
@@ -66,8 +67,10 @@ void apply(const continuous_change& change, projection& object) {
         case continuous_operation::remove_keyword: remove_value(view.keywords, change.ability); break;
         case continuous_operation::remove_abilities:
             view.keywords.clear();
+            view.protections.clear();
             view.printed_abilities = false;
             break;
+        case continuous_operation::grant_protection: view.protections.push_back(change.shield); break;
         case continuous_operation::set_stats:
             object.power = change.stats.power;
             object.toughness = change.stats.toughness;
@@ -244,6 +247,11 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
     apply_layer(b, layer::base_stats, board);
     apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
+    for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)
+        const int net = item.object->counter_count("+1/+1") - item.object->counter_count("-1/-1");
+        item.power += net;
+        item.toughness += net;
+    }
     apply_layer(b, layer::stat_adjustments, board);
     apply_local_stats(board, stat_operation::swap, continuous_operation::swap_stats);
     apply_layer(b, layer::stat_swap, board);

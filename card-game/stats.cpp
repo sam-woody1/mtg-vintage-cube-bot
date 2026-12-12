@@ -25,6 +25,10 @@ combat_stats current_stats(const permanent& object) {
             toughness += modifier.value.toughness;
         }
     }
+    // +1/+1 and -1/-1 counters apply with the other adjustments (rule 613.4c).
+    const int net = object.counter_count("+1/+1") - object.counter_count("-1/-1");
+    power += net;
+    toughness += net;
     for (const auto& modifier : object.stat_modifiers)
         if (modifier.operation == stat_operation::swap) std::swap(power, toughness);
 

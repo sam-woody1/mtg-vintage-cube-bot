@@ -1,0 +1,46 @@
+# Stage 3 part 1: keywords. "label | SQL" per line.
+commando no flash | DELETE FROM card_keywords WHERE card_id=1009 AND keyword='flash'
+commando costs {2} | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1009
+commando free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1009
+commando keeps itself | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1009
+commando any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1009
+commando artifacts only | UPDATE card_effects SET target_filter='artifact' WHERE card_id=1009
+commando exiles | UPDATE card_effects SET action='exile' WHERE card_id=1009
+mastermind no flash | DELETE FROM card_keywords WHERE card_id=1062 AND keyword='flash'
+mastermind no flying | DELETE FROM card_keywords WHERE card_id=1062 AND keyword='flying'
+mastermind first card | UPDATE card_triggers SET nth_this_turn=1 WHERE card_id=1062
+mastermind every card | UPDATE card_triggers SET nth_this_turn=0 WHERE card_id=1062
+mastermind your draws | UPDATE card_triggers SET player='you' WHERE card_id=1062
+mastermind any draws | UPDATE card_triggers SET player='any' WHERE card_id=1062
+mastermind draws two | UPDATE card_effects SET amount=2 WHERE card_id=1062 AND event='triggered'
+mastermind ability costs {2}{U} | UPDATE card_activated_abilities SET mana_cost='{2}{U}' WHERE card_id=1062
+mastermind ability taps | UPDATE card_activated_abilities SET tap_source=1 WHERE card_id=1062
+mastermind only you draw | UPDATE card_effects SET target='you' WHERE card_id=1062 AND event='activated'
+snapcaster no flash | DELETE FROM card_keywords WHERE card_id=1065 AND keyword='flash'
+snapcaster any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=1065
+snapcaster any graveyard | UPDATE card_effects SET target='graveyard_card' WHERE card_id=1065
+snapcaster no exile | UPDATE card_effects SET cast_permission_exile=0 WHERE card_id=1065
+snapcaster costs {1} | UPDATE card_effects SET cast_permission_cost='{1}' WHERE card_id=1065
+snapcaster free | UPDATE card_effects SET cast_permission_cost='' WHERE card_id=1065
+griselbrand pays 6 | UPDATE card_activated_abilities SET life=6 WHERE card_id=1151
+griselbrand draws six | UPDATE card_effects SET amount=6 WHERE card_id=1151
+griselbrand no lifelink | DELETE FROM card_keywords WHERE card_id=1151 AND keyword='lifelink'
+griselbrand no flying | DELETE FROM card_keywords WHERE card_id=1151 AND keyword='flying'
+caryatid no defender | DELETE FROM card_keywords WHERE card_id=1273 AND keyword='defender'
+caryatid no hexproof | DELETE FROM card_keywords WHERE card_id=1273 AND keyword='hexproof'
+caryatid shroud | UPDATE card_keywords SET keyword='shroud' WHERE card_id=1273 AND keyword='hexproof'
+caryatid green only | UPDATE card_mana_abilities SET produces='{G}' WHERE card_id=1273
+caryatid haste | INSERT INTO card_keywords VALUES (1273, 'haste')
+mother no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1005
+mother costs {W} | UPDATE card_activated_abilities SET mana_cost='{W}' WHERE card_id=1005
+mother any creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=1005
+mother another | UPDATE card_effects SET target_filter='another you_control' WHERE card_id=1005
+mother colorless too | UPDATE card_effects SET continuous_argument='chosen_color_or_colorless' WHERE card_id=1005
+mother always red | UPDATE card_effects SET continuous_argument='R' WHERE card_id=1005
+mother everything | UPDATE card_effects SET continuous_argument='everything' WHERE card_id=1005
+mother hexproof | UPDATE card_effects SET continuous_operation='grant_keyword', continuous_argument='hexproof' WHERE card_id=1005
+giver itself too | UPDATE card_effects SET target_filter='you_control' WHERE card_id=1003
+giver opponents' creatures | UPDATE card_effects SET target_filter='another' WHERE card_id=1003
+giver no colorless | UPDATE card_effects SET continuous_argument='chosen_color' WHERE card_id=1003
+giver colorless only | UPDATE card_effects SET continuous_argument='colorless' WHERE card_id=1003
+giver no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1003

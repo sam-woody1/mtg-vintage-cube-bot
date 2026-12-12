@@ -1,0 +1,73 @@
+# Stage 3 part 3: tokens. "label | SQL" per line.
+clue no sacrifice | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=3001
+clue cheaper | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=3001
+clue draws two | UPDATE card_effects SET amount=2 WHERE card_id=3001
+clue a creature | INSERT INTO card_types VALUES (3001, 'Creature')
+inspector two clues | UPDATE card_effects SET amount=2 WHERE card_id=1007
+inspector any enters | UPDATE card_triggers SET subject='any' WHERE card_id=1007
+inspector makes food | UPDATE card_effects SET token_card_id=3011 WHERE card_id=1007
+monk no prowess | DELETE FROM card_keywords WHERE card_id=3002
+monk colorless | UPDATE token_cards SET colors='' WHERE card_id=3002
+monk 2/2 | UPDATE cards SET power=2, toughness=2 WHERE id=3002
+mentor any spell | UPDATE card_triggers SET filter=NULL WHERE card_id=1027
+mentor any player | UPDATE card_triggers SET player='any' WHERE card_id=1027
+mentor no prowess | DELETE FROM card_keywords WHERE card_id=1027
+mentor makes soldiers | UPDATE card_effects SET token_card_id=3003 WHERE card_id=1027
+soldier not artifact | DELETE FROM card_types WHERE card_id=3003 AND type='Artifact'
+soldier white | UPDATE token_cards SET colors='W' WHERE card_id=3003
+iconoclast any spell | UPDATE card_triggers SET filter=NULL WHERE card_id=1412
+iconoclast any player | UPDATE card_triggers SET player='any' WHERE card_id=1412
+iconoclast two | UPDATE card_effects SET amount=2 WHERE card_id=1412
+robots noncreature | UPDATE card_triggers SET filter='noncreature' WHERE card_id=1205
+robots any player | UPDATE card_triggers SET player='any' WHERE card_id=1205
+robots haste all yours | UPDATE card_effects SET target_filter='you_control' WHERE card_id=1205 AND event='activated'
+robots haste all tokens | UPDATE card_effects SET target_filter='token' WHERE card_id=1205 AND event='activated'
+robots no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1205
+robots flying | UPDATE card_effects SET continuous_argument='flying' WHERE card_id=1205 AND event='activated'
+robot not artifact | DELETE FROM card_types WHERE card_id=3012 AND type='Artifact'
+foundry untap cheaper | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1342 AND ability_index=1
+foundry servo no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1342 AND ability_index=2
+foundry servo cheaper | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1342 AND ability_index=2
+foundry thopter any creature | UPDATE card_activated_abilities SET sacrifice_filter='creature' WHERE card_id=1342 AND ability_index=3
+foundry thopter free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1342 AND ability_index=3
+foundry construct any | UPDATE card_activated_abilities SET sacrifice_filter='artifact' WHERE card_id=1342 AND ability_index=4
+foundry construct no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1342 AND ability_index=4
+servo not artifact | DELETE FROM card_types WHERE card_id=3004 AND type='Artifact'
+thopter no flying | DELETE FROM card_keywords WHERE card_id=3005
+construct 3/3 | UPDATE cards SET power=3, toughness=3 WHERE id=3006
+extruder 3 damage | UPDATE card_effects SET amount=3 WHERE card_id=1246 AND event='triggered'
+extruder sacrifice self | UPDATE card_activated_abilities SET sacrifice='permanent' WHERE card_id=1246
+extruder any permanent | UPDATE card_activated_abilities SET sacrifice_filter='permanent' WHERE card_id=1246
+extruder cheaper | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1246
+extruder no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1246
+golem 2/2 | UPDATE cards SET power=2, toughness=2 WHERE id=3007
+golem not artifact | DELETE FROM card_types WHERE card_id=3007 AND type='Artifact'
+thopter foundry tokens too | UPDATE card_activated_abilities SET sacrifice_filter='artifact' WHERE card_id=1439
+thopter foundry any | UPDATE card_activated_abilities SET sacrifice_filter='nontoken' WHERE card_id=1439
+thopter foundry another | UPDATE card_activated_abilities SET sacrifice='another' WHERE card_id=1439
+thopter foundry free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1439
+thopter foundry taps | UPDATE card_activated_abilities SET tap_source=1 WHERE card_id=1439
+thopter foundry no life | DELETE FROM card_effects WHERE card_id=1439 AND position=2
+blue thopter colorless | UPDATE token_cards SET colors='' WHERE card_id=3008
+blue thopter no flying | DELETE FROM card_keywords WHERE card_id=3008
+souls one | UPDATE card_effects SET amount=1 WHERE card_id=1409
+souls flashback cheaper | UPDATE card_graveyard_casting SET mana_cost='{B}' WHERE card_id=1409
+souls flashback stays | UPDATE card_graveyard_casting SET exile_on_leave_stack=0 WHERE card_id=1409
+spirit no flying | DELETE FROM card_keywords WHERE card_id=3009
+spirit black | UPDATE token_cards SET colors='B' WHERE card_id=3009
+titania any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=1292 AND ability_index=1
+titania any graveyard | UPDATE card_effects SET target='graveyard_permanent' WHERE card_id=1292 AND ability_index=1
+titania any land | UPDATE card_triggers SET filter='land' WHERE card_id=1292 AND ability_index=2
+titania any permanent | UPDATE card_triggers SET filter='you_control' WHERE card_id=1292 AND ability_index=2
+titania from anywhere | UPDATE card_triggers SET from_zone=NULL WHERE card_id=1292 AND ability_index=2
+titania leaves | UPDATE card_triggers SET event='leaves_battlefield' WHERE card_id=1292 AND ability_index=2
+elemental 3/3 | UPDATE cards SET power=3, toughness=3 WHERE id=3010
+elemental red | UPDATE token_cards SET colors='R' WHERE card_id=3010
+ent no food | DELETE FROM card_effects WHERE card_id=1293 AND event='triggered'
+ent clue | UPDATE card_effects SET token_card_id=3001 WHERE card_id=1293
+ent cycling cheaper | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1293
+ent any land | UPDATE card_effects SET search_subtype=NULL WHERE card_id=1293 AND event='activated'
+ent to battlefield | UPDATE card_effects SET search_destination='battlefield' WHERE card_id=1293 AND event='activated'
+food no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=3011
+food 2 life | UPDATE card_effects SET amount=2 WHERE card_id=3011
+food cheaper | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=3011

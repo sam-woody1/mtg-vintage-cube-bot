@@ -1,6 +1,8 @@
 #include "cards.h"
 #include "sqlite3.h"
+#include <algorithm>
 #include <charconv>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -215,6 +217,9 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"sacrifice_it", effect_action::sacrifice_it},
     {"exile_it", effect_action::exile_it},
     {"return_it", effect_action::return_it},
+    {"put_counters", effect_action::put_counters},
+    {"double_counters", effect_action::double_counters},
+    {"create_token", effect_action::create_token},
     {"return_to_hand", effect_action::return_to_hand},
     {"look_hand", effect_action::look_hand},
     {"discard_hand", effect_action::discard_hand},
@@ -265,6 +270,8 @@ static target_kind parse_target(std::string_view text) {
     if (text == "exile_card") return target_kind::exile_card;
     if (text == "permanent") return target_kind::permanent;
     if (text == "each_player") return target_kind::each_player;
+    if (text == "targeting_object") return target_kind::targeting_object;
+    if (text == "self") return target_kind::self;
 
     throw std::runtime_error("Unknown effect target: " + std::string(text));
 }
@@ -275,6 +282,17 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "trample")    return keyword::trample;
     if (text == "vigilance")  return keyword::vigilance;
     if (text == "deathtouch") return keyword::deathtouch;
+    if (text == "reach")      return keyword::reach;
+    if (text == "defender")   return keyword::defender;
+    if (text == "menace")     return keyword::menace;
+    if (text == "lifelink")   return keyword::lifelink;
+    if (text == "indestructible") return keyword::indestructible;
+    if (text == "hexproof")   return keyword::hexproof;
+    if (text == "shroud")     return keyword::shroud;
+    if (text == "flash")      return keyword::flash;
+    if (text == "first_strike") return keyword::first_strike;
+    if (text == "double_strike") return keyword::double_strike;
+    if (text == "prowess")    return keyword::prowess;
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -381,6 +399,33 @@ static void add_type(card& target, const std::string& type_text) {
     }
 }
 
+static target_filter parse_target_filter(const std::string& text, bool allow_another = false);
+
+// Prowess (rule 702.108): "Whenever you cast a noncreature spell, this creature gets +1/+1 until
+// end of turn." It becomes the card's triggered ability with the next free ability index.
+static void add_prowess(card& c) {
+    int index = 0;
+    for (const auto& ability : c.triggers) index = std::max(index, ability.ability_index);
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::triggered) index = std::max(index, e.ability_index);
+    ++index;
+    triggered_ability prowess;
+    prowess.condition.event = trigger_event::cast;
+    prowess.condition.subject = trigger_subject::any;
+    prowess.condition.player = trigger_player::you;
+    prowess.filter = parse_target_filter("noncreature");
+    prowess.ability_index = index;
+    c.triggers.push_back(prowess);
+    c.effects.push_back(effect(effect_event::triggered, effect_action::adjust_stats, 1, target_kind::self, index));
+}
+
+// '+1/+1', '-1/-1', or a lowercase name such as 'wish'.
+static std::string parse_counter_kind(const std::string& text) {
+    const bool named = !text.empty() && std::all_of(text.begin(), text.end(), [](char ch) { return ch >= 'a' && ch <= 'z'; });
+    if (text != "+1/+1" && text != "-1/-1" && !named) throw std::runtime_error("unknown counter kind: " + text);
+    return text;
+}
+
 static void add_keyword(card& target, const std::string& keyword_text) {
     try {
         target.keywords.push_back(parse_keyword(keyword_text));
@@ -397,7 +442,6 @@ static int read_ability_index(sqlite3_stmt* statement, int column) {
     return static_cast<int>(index);
 }
 
-static target_filter parse_target_filter(const std::string& text, bool allow_another = false);
 static bool read_flag(sqlite3_stmt* statement, int column, const char* label);
 
 // Columns 6-10 and 21-22. Every search_library row gets a spec; with no type or filter it
@@ -489,6 +533,7 @@ static continuous_operation parse_continuous_operation(std::string_view text) {
     if (text == "grant_keyword") return continuous_operation::grant_keyword;
     if (text == "remove_keyword") return continuous_operation::remove_keyword;
     if (text == "remove_abilities") return continuous_operation::remove_abilities;
+    if (text == "grant_protection") return continuous_operation::grant_protection;
     if (text == "set_stats") return continuous_operation::set_stats;
     if (text == "adjust_stats") return continuous_operation::adjust_stats;
     if (text == "swap_stats") return continuous_operation::swap_stats;
@@ -526,9 +571,10 @@ static std::optional<continuous_change> read_continuous(const named_row& row, ef
     const bool edits_keyword = change.operation == continuous_operation::grant_keyword ||
                                change.operation == continuous_operation::remove_keyword;
     const bool changes_color = change.operation == continuous_operation::set_colors;
+    const bool protects = change.operation == continuous_operation::grant_protection;
     const bool uses_numbers = change.operation == continuous_operation::set_stats ||
                               change.operation == continuous_operation::adjust_stats;
-    if (row.supplied("continuous_argument") != (sets_type || edits_keyword || changes_color) ||
+    if (row.supplied("continuous_argument") != (sets_type || edits_keyword || changes_color || protects) ||
         row.supplied("continuous_power") != uses_numbers || row.supplied("continuous_toughness") != uses_numbers)
         throw std::runtime_error("Continuous operation received the wrong arguments");
     if (sets_type) {
@@ -537,6 +583,16 @@ static std::optional<continuous_change> read_continuous(const named_row& row, ef
     }
     if (edits_keyword) change.ability = parse_keyword(row.text("continuous_argument"));
     if (changes_color) change.colors = parse_colors(row.text("continuous_argument"));
+    if (protects) {
+        // 'everything', 'colorless', color letters ('R', 'WU'), 'chosen_color' or
+        // 'chosen_color_or_colorless'.
+        const std::string from = row.text("continuous_argument");
+        if (from == "everything") change.shield.everything = true;
+        else if (from == "colorless") change.shield.colorless = true;
+        else if (from == "chosen_color") change.shield.choose_color = true;
+        else if (from == "chosen_color_or_colorless") change.shield.choose_color = change.shield.choice_allows_colorless = true;
+        else change.shield.colors = parse_colors(from);
+    }
     if (uses_numbers) change.stats = {row.integer("continuous_power"),
                                       row.integer("continuous_toughness")};
     return change;
@@ -625,6 +681,11 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
                 if (term.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'-") != std::string::npos)
                     throw std::runtime_error("Unknown target_filter term: " + term);
                 add_once(alternative.subtypes, term);
+                continue;
+            }
+            if (term == "token" || term == "nontoken") {
+                if (alternative.token) throw std::runtime_error("target_filter names token twice");
+                alternative.token = term == "token";
                 continue;
             }
             if (term == "tapped" || term == "untapped") {
@@ -744,6 +805,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             e.amount_is_target_mana_value = true;
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
+        if (row.supplied("counter_kind")) e.counter_kind = parse_counter_kind(row.text("counter_kind"));
+        if (row.supplied("token_card_id")) e.token_card_id = row.integer("token_card_id");
         if (row.supplied("then_until_end_of_turn")) {
             if (!e.then_gains) throw std::runtime_error("then_until_end_of_turn needs then_gains");
             e.then_gains_until_end_of_turn = row.flag("then_until_end_of_turn");
@@ -760,9 +823,9 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         if (row.supplied("optional")) e.optional = row.flag("optional");
-        if (row.supplied("unless_pays") || row.supplied("spell_destination")) {
+        if (row.supplied("unless_pays") || row.supplied("spell_destination") || row.supplied("unless_pays_life")) {
             if (e.action != effect_action::counter)
-                throw std::runtime_error("unless_pays and spell_destination are only valid on counter");
+                throw std::runtime_error("unless_pays, unless_pays_life and spell_destination are only valid on counter");
             counter_spec spec;
             if (row.supplied("unless_pays")) {
                 const auto cost = parse_mana_cost(row.text("unless_pays"));
@@ -771,6 +834,11 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                     throw std::runtime_error("unless_pays needs a plain mana cost such as {2}");
                 spec.unless_pays = cost;
             }
+            if (row.supplied("unless_pays_life")) {
+                spec.unless_pays_life = row.integer("unless_pays_life");
+                if (spec.unless_pays_life <= 0 || spec.unless_pays)
+                    throw std::runtime_error("unless_pays_life needs a positive amount and no unless_pays");
+            }
             if (row.supplied("spell_destination")) {
                 const auto where = row.text("spell_destination");
                 if (where == "library_top") spec.destination = spell_destination::library_top;
@@ -778,7 +846,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                 else if (where == "exile") spec.destination = spell_destination::exile;
                 else throw std::runtime_error("unknown spell_destination: " + where);
             }
-            if (spec.unless_pays && e.optional) throw std::runtime_error("an optional counter can't have unless_pays");
+            if ((spec.unless_pays || spec.unless_pays_life > 0) && e.optional) throw std::runtime_error("an optional counter can't have unless_pays");
             set_details(std::move(spec));
         }
         if (row.supplied("target_filter"))
@@ -985,7 +1053,7 @@ static bool one_player(target_kind kind) {
 }
 static bool reaches_players(target_kind kind) { return one_player(kind) || kind == target_kind::each_player; }
 static bool reaches_creatures(target_kind kind) {
-    return kind == target_kind::creature || kind == target_kind::each_creature;
+    return kind == target_kind::creature || kind == target_kind::each_creature || kind == target_kind::self;
 }
 static bool positive_or_x(const effect& e) { return e.amount_is_x ? e.amount == 0 : e.amount > 0; }
 
@@ -1048,7 +1116,8 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
 
 static void validate_target_filter(const card& c, const effect& e) {
     if (e.filter.empty()) return;
-    const bool on_battlefield = e.target == target_kind::creature || e.target == target_kind::permanent;
+    const bool on_battlefield = e.target == target_kind::creature || e.target == target_kind::permanent ||
+                                (e.target == target_kind::each_creature && !e.filter.another);
     if (!on_battlefield && e.target != target_kind::spell && e.target != target_kind::exile_card &&
         !is_graveyard_card_target(e.target))
         throw std::runtime_error(c.card_name + ": target_filter needs a chosen card, spell or permanent target");
@@ -1089,7 +1158,32 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (t == target_kind::permanent && e.action != effect_action::apply_continuous &&
         e.action != effect_action::destroy && e.action != effect_action::exile)
         fail("continuous changes require a battlefield recipient and amount 0");
-    if (e.action == effect_action::counter && t != target_kind::spell) fail("counter requires a spell target");
+    if (e.token_card_id != 0 && e.action != effect_action::create_token)
+        fail("token_card_id is for create_token");
+    if (!e.counter_kind.empty() && e.action != effect_action::put_counters &&
+        e.action != effect_action::double_counters)
+        fail("counter_kind is for put_counters and double_counters");
+    if (t == target_kind::self) {
+        // A permanent's own ability; a spell or a card elsewhere has no "this permanent".
+        if (!c.is_permanent() || e.event == effect_event::cast)
+            fail("target 'self' is for a permanent's own abilities");
+        if (e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
+            e.action != effect_action::put_counters && e.action != effect_action::double_counters)
+            fail("target 'self' works with adjust_stats, apply_continuous and counters");
+        if (c.has_type(card_type::land) || (!c.has_type(card_type::creature) && e.action == effect_action::adjust_stats))
+            fail("adjust_stats on 'self' needs a creature");
+    }
+    if (e.action == effect_action::counter && t != target_kind::spell && t != target_kind::targeting_object)
+        fail("counter requires a spell target, or targeting_object");
+    if (t == target_kind::targeting_object) {
+        // Only a "becomes the target" trigger knows what targeted its source.
+        const bool from_targeting = e.action == effect_action::counter && e.event == effect_event::triggered &&
+            std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                return ability.effects == effect_event::triggered && ability.ability_index == e.ability_index &&
+                       ability.condition.event == trigger_event::becomes_target;
+            });
+        if (!from_targeting) fail("targeting_object is for counter in a becomes_target trigger");
+    }
     if (t == target_kind::spell && e.action != effect_action::counter && e.action != effect_action::return_to_hand)
         fail("a spell target needs counter or return_to_hand");
     validate_graveyard_effect(c, e, reaches_players(t));
@@ -1192,6 +1286,20 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::exile_it:
         case effect_action::return_it:
             break;   // checked above
+        case effect_action::create_token:
+            if (!reaches_players(t) || !positive_or_x(e) || e.token_card_id <= 0)
+                fail("create_token needs a player recipient, a positive amount or X, and a token_card_id");
+            break;
+        case effect_action::put_counters:
+        case effect_action::double_counters: {
+            const bool recipient = t == target_kind::creature || t == target_kind::permanent ||
+                                   t == target_kind::self || t == target_kind::each_creature;
+            const bool amount_ok = e.action == effect_action::put_counters ? e.amount > 0 : e.amount == 0;
+            if (!recipient || !amount_ok || e.amount_is_x || e.counter_kind.empty())
+                fail("put_counters needs a permanent recipient, a counter_kind and a positive amount; "
+                     "double_counters amount 0");
+            break;
+        }
         case effect_action::source_to_library_top:
             if (e.event != effect_event::activated) fail("source_to_library_top belongs to an activated ability");
             break;
@@ -1300,7 +1408,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"put_into_graveyard", trigger_event::put_into_graveyard}, {"cast", trigger_event::cast},
         {"attacks", trigger_event::attacks}, {"step_begins", trigger_event::step_begins},
         {"draws", trigger_event::draws}, {"discards", trigger_event::discards},
-        {"plays_land", trigger_event::plays_land}};
+        {"plays_land", trigger_event::plays_land}, {"becomes_target", trigger_event::becomes_target}};
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -1353,8 +1461,8 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             })) fail("a card_triggers row has no 'triggered' effect rows");
         if (condition.step.has_value() != (event == trigger_event::step_begins))
             fail("a step goes with step_begins, which needs one");
-        if (condition.player != trigger_player::any && !player_event)
-            fail("trigger player is for cast, step_begins, draws, discards and plays_land");
+        if (condition.player != trigger_player::any && !player_event && event != trigger_event::becomes_target)
+            fail("trigger player is for cast, step_begins, draws, discards, plays_land and becomes_target");
         if (condition.nth_this_turn != 0 && event != trigger_event::cast && event != trigger_event::draws)
             fail("nth_this_turn is for cast and draws");
         if ((condition.from || condition.to) && !zone_change) fail("trigger zones are for zone changes");
@@ -1490,6 +1598,31 @@ std::vector<cube_catalog_entry> load_cube_catalog(const std::string& database_pa
                            column_optional_int(row, 6)});
     }
     return entries;
+}
+
+// Gives each create_token instruction its token's definition. A token's own instructions may
+// create tokens too ("Whenever this token attacks, create a Treasure token"), so definitions are
+// built innermost first; a loop of tokens creating each other is rejected.
+static void resolve_token_definitions(std::vector<card>& cards, const std::unordered_map<int, std::size_t>& index_by_id) {
+    std::unordered_map<int, std::shared_ptr<const card>> built;
+    std::vector<int> building;
+    std::function<std::shared_ptr<const card>(const card&, int)> definition = [&](const card& user, int id) {
+        const auto found = index_by_id.find(id);
+        if (found == index_by_id.end() || !cards[found->second].token)
+            throw std::runtime_error(user.card_name + ": token_card_id " + std::to_string(id) + " isn't a token card");
+        if (const auto done = built.find(id); done != built.end()) return done->second;
+        if (std::find(building.begin(), building.end(), id) != building.end())
+            throw std::runtime_error(cards[found->second].card_name + ": tokens create each other in a loop");
+        building.push_back(id);
+        card copy = cards[found->second];
+        for (effect& e : copy.effects)
+            if (e.action == effect_action::create_token) e.token = definition(copy, e.token_card_id);
+        building.pop_back();
+        return built[id] = std::make_shared<const card>(std::move(copy));
+    };
+    for (card& c : cards)
+        for (effect& e : c.effects)
+            if (e.action == effect_action::create_token) e.token = definition(c, e.token_card_id);
 }
 
 std::vector<card> load_all_cards(const std::string& database_path) {
@@ -1666,15 +1799,42 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         card& c = card_for_id(cards, index_by_id, card_id, "card_keywords");
         add_keyword(c, column_string(keyword_query.get(), 1));
     }
+    for (card& c : cards)
+        if (c.has_keyword(keyword::prowess)) add_prowess(c);
+    if (require_table(db.get(), "card_entering_counters")) {
+        auto rows = prepare(db.get(), "SELECT card_id, counter_kind, amount FROM card_entering_counters "
+                                      "ORDER BY card_id, counter_kind;");
+        while (next_row(db.get(), rows.get())) {
+            card& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 0), "card_entering_counters");
+            if (!c.is_permanent()) throw std::runtime_error(c.card_name + ": only permanents enter with counters");
+            c.entering_counters.emplace_back(parse_counter_kind(column_string(rows.get(), 1)),
+                                             sqlite3_column_int(rows.get(), 2));
+        }
+    }
+
+    if (require_table(db.get(), "token_cards")) {
+        auto rows = prepare(db.get(), "SELECT card_id, colors FROM token_cards ORDER BY card_id;");
+        while (next_row(db.get(), rows.get())) {
+            card& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 0), "token_cards");
+            c.token = true;
+            c.color_indicator = parse_colors(column_string(rows.get(), 1));
+            if (c.cost.mana_value() != 0 || c.cost.x_count != 0)
+                throw std::runtime_error(c.card_name + ": a token has no mana cost");
+            if (!c.is_permanent() && !c.has_type(card_type::land))
+                throw std::runtime_error(c.card_name + ": a token is a permanent");
+        }
+    }
 
     for (const card& c : cards) {
         validate_card(c);
     }
+    resolve_token_definitions(cards, index_by_id);
     return cards;
 }
 
 
 std::vector<card> load_deck(const std::string& database_path, const std::string& deck_name){
+    // Tokens aren't cards a deck can hold (rule 111.1).
     // 1. Load (and validate) every card once, then index them by id.
     std::unordered_map<int, card> card_by_id;
     for (const card& c : load_all_cards(database_path)) {
@@ -1709,6 +1869,7 @@ std::vector<card> load_deck(const std::string& database_path, const std::string&
             throw std::runtime_error(deck_name + ": lists card_id " + std::to_string(card_id)
                                      + ", but no card has that id");
         }
+        if (found->second.token) throw std::runtime_error(deck_name + ": lists the token " + found->second.card_name);
         for (int i = 0; i < count; ++i) {
             deck.push_back(found->second);
         }

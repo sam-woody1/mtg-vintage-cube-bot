@@ -60,6 +60,20 @@ void test_sneak_attack(const std::vector<card>& deck, const std::vector<card>& a
            f.named(0, "Sneak Attack"), "Sneak Attack", "sacrificed at the beginning of the next end step");
 }
 
+// "a creature card": one, even with two in hand.
+void test_sneak_attack_one_card(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int sneak = f.field(0, "Sneak Attack");
+    const auto hand = set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Flametongue Kavu")});
+    f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
+    report(activate_ability(f.b, 0, sneak, 1, {}, {}) && pass_pair(f.b), "Sneak Attack", "activates");
+    const auto view = hand_choice_for(f.b, 0);
+    report(view && view->count == 1 && !choose_hand_cards(f.b, 0, view->request_id, {hand[0], hand[1]}) &&
+           choose_hand_cards(f.b, 0, view->request_id, {hand[0]}), "Sneak Attack", "only one creature card");
+    resolve_pending(f.b);
+    report(f.named(0, "Grizzly Bear") && !f.named(0, "Flametongue Kavu"), "Sneak Attack", "puts just that one");
+}
+
 void test_shallow_grave(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -101,6 +115,7 @@ void test_flickerwisp(const std::vector<card>& deck, const std::vector<card>& al
 void run_cube_stage2h_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Cube cards: Stage 2 follow-ups and delayed triggers\n";
     test_sneak_attack(deck, all);
+    test_sneak_attack_one_card(deck, all);
     test_shallow_grave(deck, all);
     test_flickerwisp(deck, all);
 }

@@ -149,6 +149,9 @@ std::optional<game_action> play_demo_action(Battle& b) {
             action.payload = look_action{look->request_id, default_library_look(*look)};
             break;
         }
+        case decision_kind::color_choice:   // the first color allowed
+            action.payload = color_action{color_choice_for(b, player)->request_id, color_bit(card_color::white)};
+            break;
         case decision_kind::optional_choice:   // "you may": always yes
             action.payload = optional_action{optional_choice_for(b, player)->request_id, true};
             break;

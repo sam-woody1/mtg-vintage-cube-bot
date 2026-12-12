@@ -715,4 +715,189 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (1025, 1, 'enters', 'exile', 0, 'permanent', 'another', 1),
     (1025, 1, 'delayed', 'return_it', 0, 'none', NULL, NULL);
 
+-- Stage 3 part 1: keywords. Flash, reach, defender, menace, lifelink, indestructible, hexproof
+-- and shroud come from card_keywords; these rows add each card's other abilities.
+
+-- Cathar Commando: Flash / {1}, Sacrifice this creature: Destroy target artifact or enchantment.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice)
+    VALUES (1009, 1, '{1}', 0, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (1009, 1, 'activated', 'destroy', 0, 'permanent', 1, 'artifact|enchantment');
+
+-- Faerie Mastermind: Flash / Flying / Whenever an opponent draws their second card each turn,
+-- you draw a card. / {3}{U}: Each player draws a card.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, nth_this_turn)
+    VALUES (1062, 1, 'draws', 'any', 'opponent', 2);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source)
+    VALUES (1062, 1, '{3}{U}', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1062, 1, 'triggered', 'draw', 1, 'you', 1),
+    (1062, 1, 'activated', 'draw', 1, 'each_player', 1);
+
+-- Snapcaster Mage: Flash / When this creature enters, target instant or sorcery card in your
+-- graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.
+-- (Flashback: cast it from the graveyard for that cost, then exile it.)
+INSERT INTO card_effects (card_id, position, event, action, target, target_filter,
+                          cast_permission_cost, cast_permission_exile)
+    VALUES (1065, 1, 'enters', 'grant_temporary_cast', 'own_graveyard_card', 'instant|sorcery', NULL, 1);
+
+-- Griselbrand: Flying, lifelink / Pay 7 life: Draw seven cards.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, life)
+    VALUES (1151, 1, '', 0, 7);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1151, 1, 'activated', 'draw', 7, 'you', 1);
+
+-- Sylvan Caryatid: Defender, hexproof / {T}: Add one mana of any color.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1273, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Giver of Runes: {T}: Another target creature you control gains protection from colorless or
+-- from the color of your choice until end of turn.
+-- Mother of Runes: {T}: Target creature you control gains protection from the color of your
+-- choice until end of turn.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source)
+    VALUES (1003, 1, '', 1), (1005, 1, '', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument) VALUES
+    (1003, 1, 'activated', 'apply_continuous', 0, 'creature', 1, 'another you_control',
+     'grant_protection', 'chosen_color_or_colorless'),
+    (1005, 1, 'activated', 'apply_continuous', 0, 'creature', 1, 'you_control', 'grant_protection', 'chosen_color');
+
+-- Stage 3 part 2: counters.
+
+-- Luminarch Aspirant: At the beginning of combat on your turn, put a +1/+1 counter on target
+-- creature you control.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1013, 1, 'step_begins', 'any', 'you', 'begin_combat');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, counter_kind)
+    VALUES (1013, 1, 'triggered', 'put_counters', 1, 'creature', 1, 'you_control', '+1/+1');
+
+-- Super Shredder: Menace / Whenever another permanent leaves the battlefield, put a +1/+1
+-- counter on Super Shredder.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1142, 1, 'leaves_battlefield', 'another');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (1142, 1, 'triggered', 'put_counters', 1, 'self', 1, '+1/+1');
+
+-- Bristly Bill, Spine Sower: Landfall — Whenever a land you control enters, put a +1/+1 counter
+-- on target creature. / {3}{G}{G}: Double the number of +1/+1 counters on each creature you control.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter)
+    VALUES (1263, 1, 'enters', 'any', 'land you_control');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1263, 1, '{3}{G}{G}', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, counter_kind)
+    VALUES (1263, 1, 'triggered', 'put_counters', 1, 'creature', 1, NULL, '+1/+1'),
+           (1263, 1, 'activated', 'double_counters', 0, 'each_creature', 1, 'you_control', '+1/+1');
+
+-- Stage 3 part 3: tokens. Token definitions use IDs from 3001; they aren't cube cards.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
+    (3001, 'Clue', '{2}, Sacrifice this artifact: Draw a card.', NULL, NULL),
+    (3002, 'Monk', 'Prowess', 1, 1),
+    (3003, 'Soldier', '', 1, 1),
+    (3004, 'Servo', '', 1, 1),
+    (3005, 'Thopter', 'Flying', 1, 1),
+    (3006, 'Construct', '', 4, 4),
+    (3007, 'Golem', '', 3, 3),
+    (3008, 'Blue Thopter', 'Flying', 1, 1),
+    (3009, 'Spirit', 'Flying', 1, 1),
+    (3010, 'Elemental', '', 5, 3),
+    (3011, 'Food', '{2}, {T}, Sacrifice this artifact: You gain 3 life.', NULL, NULL),
+    (3012, 'Robot', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES
+    (3001, 'Artifact'), (3002, 'Creature'), (3003, 'Artifact'), (3003, 'Creature'), (3004, 'Artifact'),
+    (3004, 'Creature'), (3005, 'Artifact'), (3005, 'Creature'), (3006, 'Artifact'), (3006, 'Creature'),
+    (3007, 'Artifact'), (3007, 'Creature'), (3008, 'Artifact'), (3008, 'Creature'), (3009, 'Creature'),
+    (3010, 'Creature'), (3011, 'Artifact'), (3012, 'Artifact'), (3012, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES
+    (3001, 'Clue'), (3002, 'Monk'), (3003, 'Soldier'), (3004, 'Servo'), (3005, 'Thopter'), (3006, 'Construct'),
+    (3007, 'Golem'), (3008, 'Thopter'), (3009, 'Spirit'), (3010, 'Elemental'), (3011, 'Food'), (3012, 'Robot');
+INSERT INTO token_cards (card_id, colors) VALUES
+    (3001, ''), (3002, 'W'), (3003, ''), (3004, ''), (3005, ''), (3006, ''), (3007, ''), (3008, 'U'),
+    (3009, 'W'), (3010, 'G'), (3011, ''), (3012, '');
+INSERT INTO card_keywords (card_id, keyword) VALUES
+    (3002, 'prowess'), (3005, 'flying'), (3008, 'flying'), (3009, 'flying');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice) VALUES
+    (3001, 1, '{2}', 0, 'source'),
+    (3011, 1, '{2}', 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (3001, 1, 'activated', 'draw', 1, 'you', 1),
+    (3011, 1, 'activated', 'gain_life', 3, 'you', 1);
+
+-- Thraben Inspector: When this creature enters, investigate.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1007, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
+    VALUES (1007, 1, 'triggered', 'create_token', 1, 'you', 1, 3001);
+
+-- Monastery Mentor: Prowess / Whenever you cast a noncreature spell, create a 1/1 white Monk
+-- creature token with prowess.
+-- Third Path Iconoclast: Whenever you cast a noncreature spell, create a 1/1 colorless Soldier
+-- artifact creature token.
+-- Ravenous Robots: Whenever you cast an artifact spell, create a 1/1 colorless Robot artifact
+-- creature token. / {R}, {T}: Creature tokens you control gain haste until end of turn.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1027, 1, 'cast', 'any', 'you', 'noncreature'),
+    (1412, 1, 'cast', 'any', 'you', 'noncreature'),
+    (1205, 1, 'cast', 'any', 'you', 'artifact');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id) VALUES
+    (1027, 1, 'triggered', 'create_token', 1, 'you', 1, 3002),
+    (1412, 1, 'triggered', 'create_token', 1, 'you', 1, 3003),
+    (1205, 1, 'triggered', 'create_token', 1, 'you', 1, 3012);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1205, 1, '{R}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument)
+    VALUES (1205, 1, 'activated', 'apply_continuous', 0, 'each_creature', 1, 'token you_control',
+            'grant_keyword', 'haste');
+
+-- Retrofitter Foundry: {3}: Untap this artifact. / {2}, {T}: Create a 1/1 colorless Servo artifact
+-- creature token. / {1}, {T}, Sacrifice a Servo: Create a 1/1 colorless Thopter artifact creature
+-- token with flying. / {T}, Sacrifice a Thopter: Create a 4/4 colorless Construct artifact creature token.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice, sacrifice_filter) VALUES
+    (1342, 1, '{3}', 0, 'none', NULL),
+    (1342, 2, '{2}', 1, 'none', NULL),
+    (1342, 3, '{1}', 1, 'permanent', 'Servo'),
+    (1342, 4, '', 1, 'permanent', 'Thopter');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id) VALUES
+    (1342, 1, 'activated', 'untap_source', 0, 'none', 1, NULL),
+    (1342, 1, 'activated', 'create_token', 1, 'you', 2, 3004),
+    (1342, 1, 'activated', 'create_token', 1, 'you', 3, 3005),
+    (1342, 1, 'activated', 'create_token', 1, 'you', 4, 3006);
+
+-- Legion Extruder: When this artifact enters, it deals 2 damage to any target. / {2}, {T},
+-- Sacrifice another artifact: Create a 3/3 colorless Golem artifact creature token.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1246, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice, sacrifice_filter)
+    VALUES (1246, 1, '{2}', 1, 'another', 'artifact');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id) VALUES
+    (1246, 1, 'triggered', 'damage', 2, 'any', 1, NULL),
+    (1246, 1, 'activated', 'create_token', 1, 'you', 1, 3007);
+
+-- Thopter Foundry: {1}, Sacrifice a nontoken artifact: Create a 1/1 blue Thopter artifact creature
+-- token with flying. You gain 1 life.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice, sacrifice_filter)
+    VALUES (1439, 1, '{1}', 'permanent', 'artifact nontoken');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id) VALUES
+    (1439, 1, 'activated', 'create_token', 1, 'you', 1, 3008),
+    (1439, 2, 'activated', 'gain_life', 1, 'you', 1, NULL);
+
+-- Lingering Souls: Create two 1/1 white Spirit creature tokens with flying. / Flashback {1}{B}
+INSERT INTO card_effects (card_id, position, event, action, amount, target, token_card_id)
+    VALUES (1409, 1, 'cast', 'create_token', 2, 'you', 3009);
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (1409, '{1}{B}', 1);
+
+-- Titania, Protector of Argoth: When Titania enters, return target land card from your graveyard
+-- to the battlefield. / Whenever a land you control is put into a graveyard from the battlefield,
+-- create a 5/3 green Elemental creature token.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_zone) VALUES
+    (1292, 1, 'enters', 'self', NULL, NULL),
+    (1292, 2, 'put_into_graveyard', 'any', 'land you_control', 'battlefield');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, token_card_id) VALUES
+    (1292, 1, 'triggered', 'return_graveyard_to_battlefield', 0, 'own_graveyard_permanent', 1, 'land', NULL),
+    (1292, 1, 'triggered', 'create_token', 1, 'you', 2, NULL, 3010);
+
+-- Generous Ent: Reach / When this creature enters, create a Food token. / Forestcycling {1}
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1293, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
+    VALUES (1293, 1, 'triggered', 'create_token', 1, 'you', 1, 3011);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES (1293, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, search_type,
+                          search_subtype, search_destination)
+    VALUES (1293, 1, 'activated', 'search_library', 0, 'you', 1, 'Land', 'Forest', 'hand');
+
 COMMIT;
