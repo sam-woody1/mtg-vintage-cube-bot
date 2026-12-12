@@ -52,9 +52,14 @@ struct stack_entry {
     bool uncounterable = false;  // "that spell can't be countered"
     bool kicked = false;         // a spell cast with its kicker paid
     bool evoked = false;         // a spell cast for its evoke cost
+    std::vector<int> modes{};    // a modal spell's chosen modes, in printed order (rule 700.2)
 };
 
 struct resolution_progress {
+    // The card's effects this entry carries out, by index, in order: its event and ability, and
+    // for a modal spell each chosen mode's instructions (instruction_order). next_effect and
+    // follow_up_effect count positions in it.
+    std::vector<std::size_t> order;
     std::size_t next_effect = 0;
     std::size_t next_target = 0;
     std::vector<bool> legal_targets;

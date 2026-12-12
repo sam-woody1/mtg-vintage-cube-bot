@@ -24,7 +24,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 2 | Targeting, search, hand and library (181 after part 8; one part left) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
-| 5 | Static effects, alternative costs, modes, choices (260 after part 2) | ~453 | ~189 |
+| 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
 | 6 | Planeswalkers, attachments, faces, copy | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
@@ -457,6 +457,36 @@ Part 5: fading, "this turn" triggers and the Stage 3 stragglers (done, 2 cards)
   - Subtlety targets a creature spell and puts it on top or bottom.
   - Consult the Star Charts looks at a number of cards equal to your land count.
 - Mutations: `tools/mutations/stage5b-alt-costs.txt` and `tools/mutations/engine/stage5b.txt`.
+
+### Part 3: modal spells and escalate (done, 266 playable)
+
+- New table `card_modes`: how many modes a spell chooses (`choose_min`, `choose_max`), whether a
+  mode may be chosen more than once (`repeatable`), and escalate (`escalate_discard`: cards
+  discarded for each mode after the first, rule 702.120).
+- `card_effects.mode` puts each instruction in a mode. A mode can have several instructions
+  ("target opponent loses 2 life and you gain 2 life").
+- Casting: `cost_choice.modes` lists the chosen modes, and escalate's discards go in
+  `cost_choice.discard_ids`. The engine sorts the modes into printed order (rule 700.2). Targets
+  are chosen for each mode in that order, and a repeated mode gets its own targets each time.
+- `instruction_order` lists the instructions an entry carries out. Resolution and
+  `targets_needed` both use it, so targets and instructions line up for modal spells and for
+  everything else.
+- New condition `target_matches` with `condition_filter` ("counter target spell if it's
+  blue"). The target can be any spell or permanent; the check happens as it resolves.
+- Only instants and sorceries are modal so far (a permanent has no cast instructions), and a modal instruction can't depend on an
+  earlier one (`if_you_did`, `target_controller`).
+- The terminal demo asks for modes (and escalate discards) before targets.
+- Engine tests are in `tests/modal_spell_tests.cpp`, with fixture cards 162-165 and 19
+  rejected rows.
+- Playable: Mystic Confluence, Fiery Confluence, Kolaghan's Command, Abrade, Pyroblast and
+  Collective Brutality. Tests are in `tests/cube_stage5c_tests.cpp`.
+- Waiting for later parts:
+  - Modal triggered and activated abilities: Cosmogrand Zenith, Territorial Kavu, The Mightstone
+    and Weakstone, Cankerbloom, Umezawa's Jitte (also needs Equipment), Hawkeye, Ertai
+    Resurrected, The Ruinous Wrecking Crew.
+  - Planeswalkers (Stage 6): Sheoldred's Edict.
+  - Suplex needs "if it would die this turn, exile it instead".
+- Mutations: `tools/mutations/stage5c-modal.txt` and `tools/mutations/engine/stage5c.txt`.
 
 - **Static ability layer:** anthems, "can't" rules, cost modification (Thalia, Anointed Peacekeeper), extra land plays, play lands or cast spells from other zones (Crucible of Worlds, Yawgmoth's Will, Bolas's Citadel).
 - **Alternative and additional costs:** Force of Will, Daze, evoke, kicker, flashback, escape, dash, ninjutsu.

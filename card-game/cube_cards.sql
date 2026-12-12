@@ -300,6 +300,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Counter target spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1112, 'Instant');
 
+-- Mystic Confluence (CubeList.txt line 113) https://scryfall.com/card/cmm/108/mystic-confluence
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1113, 'Mystic Confluence', '{3}{U}{U}', 'Choose three. You may choose the same mode more than once.
+• Counter target spell unless its controller pays {3}.
+• Return target creature to its owner''s hand.
+• Draw a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1113, 'Instant');
+
 -- Gitaxian Probe (CubeList.txt line 115) https://scryfall.com/card/nph/35/gitaxian-probe
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1115, 'Gitaxian Probe', '{U/P}', '({U/P} can be paid with either {U} or 2 life.)
@@ -513,6 +521,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Cycling {2} ({2}, Discard this card: Draw a card.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1175, 'Sorcery');
 
+-- Collective Brutality (CubeList.txt line 177) https://scryfall.com/card/inr/101/collective-brutality
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1177, 'Collective Brutality', '{1}{B}', 'Escalate—Discard a card. (Pay this cost for each mode chosen beyond the first.)
+Choose one or more —
+• Target opponent reveals their hand. You choose an instant or sorcery card from it. That player discards that card.
+• Target creature gets -2/-2 until end of turn.
+• Target opponent loses 2 life and you gain 2 life.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1177, 'Sorcery');
+
 -- Demonic Tutor (CubeList.txt line 178) https://scryfall.com/card/cmm/150/demonic-tutor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1178, 'Demonic Tutor', '{1}{B}', 'Search your library for a card, put that card into your hand, then shuffle.', NULL, NULL, NULL);
@@ -615,6 +632,20 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1228, 'Lightning Bolt', '{R}', 'Lightning Bolt deals 3 damage to any target.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1228, 'Instant');
 
+-- Pyroblast (CubeList.txt line 229) https://scryfall.com/card/ema/142/pyroblast
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1229, 'Pyroblast', '{R}', 'Choose one —
+• Counter target spell if it''s blue.
+• Destroy target permanent if it''s blue.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1229, 'Instant');
+
+-- Abrade (CubeList.txt line 231) https://scryfall.com/card/trc/449/abrade
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1231, 'Abrade', '{1}{R}', 'Choose one —
+• Abrade deals 3 damage to target creature.
+• Destroy target artifact.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1231, 'Instant');
+
 -- Faithless Looting (CubeList.txt line 237) https://scryfall.com/card/soc/244/faithless-looting
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1237, 'Faithless Looting', '{R}', 'Draw two cards, then discard two cards.
@@ -636,6 +667,14 @@ INSERT INTO card_types VALUES (1239, 'Sorcery');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1242, 'Wheel of Fortune', '{2}{R}', 'Each player discards their hand, then draws seven cards.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1242, 'Sorcery');
+
+-- Fiery Confluence (CubeList.txt line 243) https://scryfall.com/card/tle/165/fiery-confluence
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1243, 'Fiery Confluence', '{2}{R}{R}', 'Choose three. You may choose the same mode more than once.
+• Fiery Confluence deals 1 damage to each creature.
+• Fiery Confluence deals 2 damage to each opponent.
+• Destroy target artifact.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1243, 'Sorcery');
 
 -- Pyrite Spellbomb (CubeList.txt line 244) https://scryfall.com/card/2xm/283/pyrite-spellbomb
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1026,6 +1065,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}, Sacrifice this creature: Target creature gets -X/-X until end of turn, where X is twice the number of Blood tokens you control. Activate only as a sorcery.', 3, 2, NULL);
 INSERT INTO card_types VALUES (1388, 'Creature');
 INSERT INTO card_subtypes VALUES (1388, 'Vampire');
+
+-- Kolaghan's Command (CubeList.txt line 392) https://scryfall.com/card/2x2/239/kolaghans-command
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1392, 'Kolaghan''s Command', '{1}{B}{R}', 'Choose two —
+• Return target creature card from your graveyard to your hand.
+• Target player discards a card.
+• Destroy target artifact.
+• Kolaghan''s Command deals 2 damage to any target.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1392, 'Instant');
 
 -- Manamorphose (CubeList.txt line 394) https://scryfall.com/card/2xm/208/manamorphose
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

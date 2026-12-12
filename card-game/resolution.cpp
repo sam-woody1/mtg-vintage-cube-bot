@@ -18,6 +18,21 @@ bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition
         case effect_condition::if_you_did: return true;   // resolution tracks it
         case effect_condition::kicked: return entry.kicked;
         case effect_condition::not_kicked: return !entry.kicked;
+        case effect_condition::target_matches: return true;   // resolution checks the target
+    }
+    return false;
+}
+
+// "If it's blue": whether the chosen target, as it is now, matches the instruction's condition_filter.
+bool target_still_matches(const Battle& b, const effect& instruction, const target& chosen, int controller) {
+    if (chosen.stack_id > 0) {
+        const auto* spell = engine_detail::find_stack_entry(b, chosen.stack_id);
+        return spell && matches_filter(instruction.condition_filter,
+                                       card_filter_subject(spell->source, spell->controller, spell->x), controller);
+    }
+    if (chosen.player_index >= 0 && chosen.permanent_index >= 0) {
+        const auto& object = b.players[chosen.player_index].battlefield[chosen.permanent_index];
+        return matches_filter(instruction.condition_filter, permanent_filter_subject(b, object), controller);
     }
     return false;
 }
@@ -61,7 +76,7 @@ void track(resolution_progress& progress, std::size_t index, const std::vector<i
 // somewhere else (a replacement effect moved it) is a new object the instruction doesn't follow.
 void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     if (progress.follow_up_cards.empty() || b.zone_moves) return;
-    const effect& instruction = entry.source->effects[progress.follow_up_effect];
+    const effect& instruction = entry.source->effects[progress.order[progress.follow_up_effect]];
     const bool exiled = instruction.action == effect_action::exile || instruction.action == effect_action::exile_chosen ||
                         instruction.action == effect_action::exile_hand;
     for (int card : std::exchange(progress.follow_up_cards, {})) {
@@ -128,7 +143,7 @@ int target_power(const Battle& b, const stack_target& stored) {
 
 // Carries on with the current per-player instruction. True if resolution has to wait.
 bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progress& progress) {
-    const effect& instruction = entry.source->effects[progress.next_effect - 1];
+    const effect& instruction = entry.source->effects[progress.order[progress.next_effect - 1]];
     const int count = instruction.amount_is_x ? entry.x : instruction.amount;
     while (!progress.players_left.empty()) {
         const int player = progress.players_left.front();
@@ -402,12 +417,14 @@ void engine_detail::resolve_top(Battle& b) {
         return;
     }
 
-    const auto specs = targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id);
+    const auto specs = targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id,
+                                      entry.modes);
     if (specs.size() != entry.targets.size()) {
         finish_resolution(b, entry);
         return;
     }
     resolution_progress progress;
+    progress.order = instruction_order(entry.source, entry.event, entry.ability_index, entry.modes);
     progress.legal_targets.reserve(specs.size());
     bool any_chosen = false;
     for (std::size_t i = 0; i < specs.size(); ++i) {
@@ -456,12 +473,8 @@ void engine_detail::resume_resolution(Battle& b) {
     if ((!progress.players_left.empty() || !progress.held_objects.empty()) &&
         continue_per_player(b, entry, progress))
         return;
-    while (progress.next_effect < entry.source->effects.size()) {
-        const effect& instruction = entry.source->effects[progress.next_effect];
-        if (instruction.event != entry.event || instruction.ability_index != entry.ability_index) {
-            ++progress.next_effect;
-            continue;
-        }
+    while (progress.next_effect < progress.order.size()) {
+        const effect& instruction = entry.source->effects[progress.order[progress.next_effect]];
         const bool chosen_target = is_chosen_target(instruction.target);
         const bool target_legal = !chosen_target || progress.legal_targets[progress.next_target];
         // "You may": ask as the instruction resolves. An instruction whose target became illegal
@@ -558,6 +571,9 @@ void engine_detail::resume_resolution(Battle& b) {
             }
         }
         if (declined || !condition_holds(b, entry, instruction.condition)) continue;
+        if (instruction.condition == effect_condition::target_matches &&
+            !target_still_matches(b, instruction, chosen, entry.controller))
+            continue;
         // "Until this leaves the battlefield" does nothing once the source has left (rule 610.3c).
         if (instruction.link == exile_link::until_source_leaves && !find_permanent(b, entry.source_object_id)) continue;
         if (resolve_instruction(b, entry, progress, adjusted, chosen)) return;

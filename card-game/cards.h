@@ -297,6 +297,7 @@ enum class effect_condition {
     if_you_did,     // the previous "you may" instruction of this ability was done ("When you do")
     kicked,         // the spell was cast with its kicker paid (rule 702.33d)
     not_kicked,
+    target_matches, // its target still matches condition_filter as it resolves ("if it's blue")
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -361,6 +362,8 @@ struct effect {
     trigger_step delay_step = trigger_step::end;   // schedule: when the 'delayed' rows trigger
     bool delay_your_main = false;                  // schedule: at your next main phase instead
     effect_condition condition = effect_condition::none;
+    target_filter condition_filter{};      // target_matches: what the target must be
+    int mode = 0;                          // a modal spell's mode this instruction belongs to (0: not modal)
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
     effect_details details{};
@@ -575,6 +578,16 @@ struct card{
     bool x_life_cost = false;   // "As an additional cost to cast this spell, pay X life": X is chosen without {X}
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
     std::vector<cost_option> cost_options{};   // alternative costs, evoke and kicker
+    // A modal spell (rule 700.2): how many modes are chosen as it is cast, whether a mode may be
+    // chosen more than once, and escalate (rule 702.120): cards discarded for each mode after the first.
+    struct mode_rule {
+        int count = 0;           // the modes printed: effects carry 1..count
+        int choose_min = 1;
+        int choose_max = 1;
+        bool repeatable = false;
+        int escalate_discard = 0;
+    };
+    std::optional<mode_rule> modes{};
     const cost_option* cost_option_at(int position) const {
         for (const auto& option : cost_options)
             if (option.position == position) return &option;

@@ -5,7 +5,12 @@
 // `source_object_id` is the ability's source on the battlefield, which an "another" target
 // can't be.
 std::vector<target_spec> targets_needed(const card& c, effect_event event = effect_event::cast,
-                                        int ability_index = 1, int source_object_id = 0);
+                                        int ability_index = 1, int source_object_id = 0,
+                                        const std::vector<int>& modes = {});
+// The indexes of c's effects an ability or spell carries out, in order. A modal spell's chosen
+// modes (in printed order, a repeated mode once each time) replace its modal effects.
+std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,
+                                           const std::vector<int>& modes = {});
 bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, int controller = -1);
 inline bool is_valid_target(const Battle& b, target_kind kind, const target& t, int controller = -1) {
     return is_valid_target(b, target_spec{kind}, t, controller);

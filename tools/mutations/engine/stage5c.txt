@@ -1,0 +1,178 @@
+=== modes ignored at resolution
+@ resolution.cpp
+<<<
+    progress.order = instruction_order(entry.source, entry.event, entry.ability_index, entry.modes);
+>>>
+    progress.order = instruction_order(entry.source, entry.event, entry.ability_index, {});
+
+=== modes never recorded
+@ battle.cpp
+<<<
+    entry.modes = *modes;
+>>>
+
+=== modes not sorted
+@ battle.cpp
+<<<
+    std::sort(modes.begin(), modes.end());
+>>>
+
+=== too few modes allowed
+@ battle.cpp
+<<<
+    if (chosen < rule.choose_min || chosen > rule.choose_max) return std::nullopt;
+>>>
+    if (chosen > rule.choose_max) return std::nullopt;
+
+=== too many modes allowed
+@ battle.cpp
+<<<
+    if (chosen < rule.choose_min || chosen > rule.choose_max) return std::nullopt;
+>>>
+    if (chosen < rule.choose_min) return std::nullopt;
+
+=== mode out of range allowed
+@ battle.cpp
+<<<
+        if (modes[i] < 1 || modes[i] > rule.count) return std::nullopt;
+>>>
+        if (modes[i] < 0) return std::nullopt;
+
+=== repeats always allowed
+@ battle.cpp
+<<<
+        if (!rule.repeatable && i > 0 && modes[i] == modes[i - 1]) return std::nullopt;
+>>>
+
+=== modes on a plain spell
+@ battle.cpp
+<<<
+        if (!choice.modes.empty()) return std::nullopt;
+        return std::vector<int>{};
+>>>
+        return std::vector<int>{};
+
+=== targets ignore modes
+@ battle.cpp
+<<<
+    auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes), targets,
+>>>
+    auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, choice.modes), targets,
+
+=== escalate free
+@ battle.cpp
+<<<
+    const int wanted = definition.modes ? definition.modes->escalate_discard * std::max(0, modes - 1) : 0;
+>>>
+    const int wanted = 0;
+
+=== escalate per mode
+@ battle.cpp
+<<<
+    const int wanted = definition.modes ? definition.modes->escalate_discard * std::max(0, modes - 1) : 0;
+>>>
+    const int wanted = definition.modes ? definition.modes->escalate_discard * modes : 0;
+
+=== discard the spell itself
+@ battle.cpp
+<<<
+        if (id == spell_id || !in_hand || std::count(seen.begin(), seen.end(), id) ||
+>>>
+        if (!in_hand || std::count(seen.begin(), seen.end(), id) ||
+
+=== discard the same card twice
+@ battle.cpp
+<<<
+        if (id == spell_id || !in_hand || std::count(seen.begin(), seen.end(), id) ||
+>>>
+        if (id == spell_id || !in_hand ||
+
+=== discard from anywhere
+@ battle.cpp
+<<<
+        if (id == spell_id || !in_hand || std::count(seen.begin(), seen.end(), id) ||
+>>>
+        if (id == spell_id || std::count(seen.begin(), seen.end(), id) ||
+
+=== discards stay in hand
+@ battle.cpp
+<<<
+    for (int id : choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});   // discarded
+>>>
+
+=== land with modes
+@ battle.cpp
+<<<
+choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() && play_land
+>>>
+choice.return_ids.empty() && play_land
+
+=== mode-0 effects skipped
+@ targets.cpp
+<<<
+        if (belongs(c.effects[i]) && c.effects[i].mode == 0) order.push_back(i);
+>>>
+
+=== repeated mode once
+@ targets.cpp
+<<<
+    for (int mode : modes)
+        for (std::size_t i = 0; i < c.effects.size(); ++i)
+>>>
+    for (int mode = 1; mode <= 9; ++mode)
+        if (std::count(modes.begin(), modes.end(), mode))
+        for (std::size_t i = 0; i < c.effects.size(); ++i)
+
+=== blue check ignored
+@ resolution.cpp
+<<<
+            !target_still_matches(b, instruction, chosen, entry.controller))
+>>>
+            false)
+
+=== blue check on spells ignored
+@ resolution.cpp
+<<<
+        return spell && matches_filter(instruction.condition_filter,
+>>>
+        return spell || matches_filter(instruction.condition_filter,
+
+=== blue check on permanents ignored
+@ resolution.cpp
+<<<
+        return matches_filter(instruction.condition_filter, permanent_filter_subject(b, object), controller);
+>>>
+        return true;
+
+=== loader modes on triggers
+@ cards.cpp
+<<<
+            if (e.mode < 1 || e.event != effect_event::cast)
+>>>
+            if (e.mode < 1)
+
+=== loader allows missing mode
+@ cards.cpp
+<<<
+            fail("mode " + std::to_string(mode) + " has no instructions");
+>>>
+            (void)0;
+
+=== loader allows unmoded rows
+@ cards.cpp
+<<<
+        if (e.event == effect_event::cast && e.mode == 0) fail("every instruction of a modal spell belongs to a mode");
+>>>
+
+=== loader allows choose beyond count
+@ cards.cpp
+<<<
+    if (!rule.repeatable && rule.choose_max > rule.count) fail("more modes chosen than there are, without repeats");
+>>>
+
+=== loader condition filter without target
+@ cards.cpp
+<<<
+            if (!is_chosen_target_kind(e.target))
+                throw std::runtime_error("target_matches needs a chosen target");
+>>>

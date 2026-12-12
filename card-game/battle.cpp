@@ -158,6 +158,43 @@ static bool cost_moves_fit(const Battle& b, int player, int spell_id, const cost
     return true;
 }
 
+// A modal spell's chosen modes in printed order (rule 700.2), or nothing if the choice isn't
+// allowed. A spell that isn't modal chooses none.
+static std::optional<std::vector<int>> chosen_modes(const card& definition, const cost_choice& choice) {
+    if (!definition.modes) {
+        if (!choice.modes.empty()) return std::nullopt;
+        return std::vector<int>{};
+    }
+    const auto& rule = *definition.modes;
+    auto modes = choice.modes;
+    const int chosen = static_cast<int>(modes.size());
+    if (chosen < rule.choose_min || chosen > rule.choose_max) return std::nullopt;
+    std::sort(modes.begin(), modes.end());
+    for (std::size_t i = 0; i < modes.size(); ++i) {
+        if (modes[i] < 1 || modes[i] > rule.count) return std::nullopt;
+        if (!rule.repeatable && i > 0 && modes[i] == modes[i - 1]) return std::nullopt;
+    }
+    return modes;
+}
+
+// Escalate's discards: the right number of distinct cards from the hand, other than the spell and
+// the cards exiled to pay for it.
+static bool discards_fit(const Battle& b, int player, int spell_id, const card& definition, int modes,
+                         const cost_choice& choice) {
+    const int wanted = definition.modes ? definition.modes->escalate_discard * std::max(0, modes - 1) : 0;
+    if (static_cast<int>(choice.discard_ids.size()) != wanted) return false;
+    const auto& hand = b.players[player].hand;
+    std::vector<int> seen;
+    for (int id : choice.discard_ids) {
+        const bool in_hand = std::any_of(hand.begin(), hand.end(), [id](const card_instance& each) { return each.id == id; });
+        if (id == spell_id || !in_hand || std::count(seen.begin(), seen.end(), id) ||
+            std::count(choice.pitch_ids.begin(), choice.pitch_ids.end(), id))
+            return false;
+        seen.push_back(id);
+    }
+    return true;
+}
+
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
 // card from hand for its own mana cost; rule 118.9a allows one alternative cost per spell).
 static bool cast_spell(Battle& b, int player_index, zone_location from, const card_instance& object,
@@ -182,12 +219,16 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         kicker = &*found;
     }
     if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
+    const auto modes = chosen_modes(definition, choice);
+    if (!modes || !discards_fit(b, player_index, object.id, definition, static_cast<int>(modes->size()), choice))
+        return false;
     mana_cost base = option ? option->mana : cost;
     if (kicker) base += kicker->mana;
 
     // check everything before changing anything
     if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
-    auto captured = capture_targets(b, targets_needed(definition), targets, player_index);
+    auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes), targets,
+                                    player_index);
     if(!captured) return false;
     // The source will be on the stack by the time its targets are chosen.
     if (std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
@@ -210,6 +251,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.uncounterable = payment->uncounterable;
     entry.kicked = kicker != nullptr;
     entry.evoked = option && option->kind == cost_option_kind::evoke;
+    entry.modes = *modes;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
     if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
@@ -218,6 +260,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
     for (int id : choice.pitch_ids) moves.push_back({id, {zone::exile}});
     for (int id : choice.return_ids) moves.push_back({id, {zone::hand}});
+    for (int id : choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});   // discarded
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     // The spell becomes cast once its costs are paid (rule 601.2i).
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
@@ -244,7 +287,7 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     if(p.hand[hand_index].source->has_type(card_type::land))
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
-               choice.return_ids.empty() && play_land(b, player_index, hand_index);
+               choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() && play_land(b, player_index, hand_index);
     const auto& object = p.hand[hand_index];
     return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
                       object, object.source->cost, false, targets, allocation, choice, true);

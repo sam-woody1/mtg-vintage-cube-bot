@@ -148,8 +148,9 @@ static void show_board(const Battle& b, int acting){
 }
 
 // Asks for one target per entry in targets_needed. play_card checks they're legal.
-static bool read_targets(const card& c, effect_event event, std::vector<target>& targets, int ability_index = 1){
-    for(const target_spec& spec : targets_needed(c, event, ability_index)){
+static bool read_targets(const card& c, effect_event event, std::vector<target>& targets, int ability_index = 1,
+                         const std::vector<int>& modes = {}){
+    for(const target_spec& spec : targets_needed(c, event, ability_index, 0, modes)){
         const target_kind kind = spec.kind;
         if (kind == target_kind::spell) {
             std::cout << "Target spell ID: ";
@@ -211,6 +212,28 @@ static bool read_sacrifices(const Battle& b, int player, std::size_t count, cost
 
 static bool read_card_picks(const std::vector<card_instance>& cards, int count, const char* prompt,
                             std::vector<int>& ids);
+
+// A modal spell: which modes, by number (targets then follow in printed mode order), and the
+// cards discarded for escalate. False if input ended.
+static bool read_modes(const Battle& b, int player, const card& spell, cost_choice& choice) {
+    if (!spell.modes) return true;
+    const auto& rule = *spell.modes;
+    std::cout << "Choose " << rule.choose_min;
+    if (rule.choose_max != rule.choose_min) std::cout << " to " << rule.choose_max;
+    std::cout << " of modes 1-" << rule.count << (rule.repeatable ? " (repeats allowed)" : "")
+              << ". How many > ";
+    int count;
+    if (!read_int(count)) return false;
+    for (int i = 0; i < count; ++i) {
+        std::cout << "Mode > ";
+        int mode;
+        if (!read_int(mode)) return false;
+        choice.modes.push_back(mode);
+    }
+    const int discards = rule.escalate_discard * std::max(0, count - 1);
+    return read_card_picks(b.players[player].hand, discards, "Hand index of a card to discard (escalate) > ",
+                           choice.discard_ids);
+}
 
 // For a card with alternative costs, evoke or kicker: which one to use, and the cards and
 // permanents it moves. False if input ended.
@@ -459,8 +482,10 @@ static bool do_graveyard_cast(Battle& b, int player) {
         return true;
     }
     std::vector<target> targets;
-    if (!read_targets(definition, effect_event::cast, targets)) return false;
-    if (!cast_from_graveyard(b, player, id, targets))
+    cost_choice choice;
+    if (!read_modes(b, player, definition, choice)) return false;
+    if (!read_targets(definition, effect_event::cast, targets, 1, choice.modes)) return false;
+    if (!cast_from_graveyard(b, player, id, targets, std::nullopt, choice))
         std::cout << "Can't cast that card from the graveyard.\n";
     return true;
 }
@@ -483,8 +508,10 @@ static bool do_permitted_cast(Battle& b, int player) {
         if (!read_int(permission)) return false;
     }
     std::vector<target> targets;
-    if (!read_targets(object->source, effect_event::cast, targets)) return false;
-    if (!cast_with_permission(b, player, id, targets, std::nullopt, permission))
+    cost_choice choice;
+    if (!read_modes(b, player, object->source, choice)) return false;
+    if (!read_targets(object->source, effect_event::cast, targets, 1, choice.modes)) return false;
+    if (!cast_with_permission(b, player, id, targets, std::nullopt, permission, choice))
         std::cout << "Can't cast that card with this permission.\n";
     return true;
 }
@@ -568,9 +595,10 @@ static bool do_priority(Battle& b, int player){
             return true;
         }
         std::vector<target> targets;
-        if(!read_targets(p.hand[i].source, effect_event::cast, targets)) return false;
-        // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
         cost_choice choice;
+        if (!read_modes(b, player, *p.hand[i].source, choice)) return false;
+        if(!read_targets(p.hand[i].source, effect_event::cast, targets, 1, choice.modes)) return false;
+        // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
         if (p.hand[i].source->cost.x_count > 0 || p.hand[i].source->x_life_cost) {
             std::cout << (p.hand[i].source->x_life_cost ? "X (life to pay): " : "X: ");
             if (!read_int(choice.x)) return false;

@@ -1436,3 +1436,51 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target) VALU
     (1125, 2, 'cast', 'draw', 7, 'each_player');
 
 COMMIT;
+
+-- Stage 5 part 3: modal spells.
+-- Mystic Confluence: Choose three. You may choose the same mode more than once. • Counter target
+-- spell unless its controller pays {3}. • Return target creature to its owner's hand. • Draw a card.
+INSERT INTO card_modes (card_id, choose_min, choose_max, repeatable) VALUES (1113, 3, 3, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, unless_pays, mode) VALUES
+    (1113, 1, 'cast', 'counter', 0, 'spell', '{3}', 1),
+    (1113, 2, 'cast', 'return_to_hand', 0, 'creature', NULL, 2),
+    (1113, 3, 'cast', 'draw', 1, 'you', NULL, 3);
+
+-- Fiery Confluence: Choose three. You may choose the same mode more than once. • 1 damage to each
+-- creature. • 2 damage to each opponent. • Destroy target artifact.
+INSERT INTO card_modes (card_id, choose_min, choose_max, repeatable) VALUES (1243, 3, 3, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode) VALUES
+    (1243, 1, 'cast', 'damage', 1, 'each_creature', NULL, 1),
+    (1243, 2, 'cast', 'damage', 2, 'each_opponent', NULL, 2),
+    (1243, 3, 'cast', 'destroy', 0, 'permanent', 'artifact', 3);
+
+-- Kolaghan's Command: Choose two — • Return target creature card from your graveyard to your hand.
+-- • Target player discards a card. • Destroy target artifact. • 2 damage to any target.
+INSERT INTO card_modes (card_id, choose_min, choose_max) VALUES (1392, 2, 2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode) VALUES
+    (1392, 1, 'cast', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 'creature', 1),
+    (1392, 2, 'cast', 'discard', 1, 'player', NULL, 2),
+    (1392, 3, 'cast', 'destroy', 0, 'permanent', 'artifact', 3),
+    (1392, 4, 'cast', 'damage', 2, 'any', NULL, 4);
+
+-- Abrade: Choose one — • 3 damage to target creature. • Destroy target artifact.
+INSERT INTO card_modes (card_id, choose_min, choose_max) VALUES (1231, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode) VALUES
+    (1231, 1, 'cast', 'damage', 3, 'creature', NULL, 1),
+    (1231, 2, 'cast', 'destroy', 0, 'permanent', 'artifact', 2);
+
+-- Pyroblast: Choose one — • Counter target spell if it's blue. • Destroy target permanent if it's blue.
+INSERT INTO card_modes (card_id, choose_min, choose_max) VALUES (1229, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, mode, condition, condition_filter) VALUES
+    (1229, 1, 'cast', 'counter', 0, 'spell', 1, 'target_matches', 'blue'),
+    (1229, 2, 'cast', 'destroy', 0, 'permanent', 2, 'target_matches', 'blue');
+
+-- Collective Brutality: Escalate—Discard a card. Choose one or more — • Target opponent reveals
+-- their hand. You choose an instant or sorcery card from it. That player discards that card.
+-- • Target creature gets -2/-2 until end of turn. • Target opponent loses 2 life and you gain 2 life.
+INSERT INTO card_modes (card_id, choose_min, choose_max, escalate_discard) VALUES (1177, 1, 3, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_filter, mode) VALUES
+    (1177, 1, 'cast', 'discard_chosen', 1, 'target_opponent', 'instant|sorcery', 1),
+    (1177, 2, 'cast', 'adjust_stats', -2, 'creature', NULL, 2),
+    (1177, 3, 'cast', 'lose_life', 2, 'target_opponent', NULL, 3),
+    (1177, 4, 'cast', 'gain_life', 2, 'you', NULL, 3);

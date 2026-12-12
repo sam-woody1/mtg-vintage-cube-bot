@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS card_mana_abilities;
 DROP TABLE IF EXISTS card_static_abilities;
 DROP TABLE IF EXISTS card_graveyard_casting;
 DROP TABLE IF EXISTS card_cost_options;
+DROP TABLE IF EXISTS card_modes;
 DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
 DROP TABLE IF EXISTS card_draw_replacements;
@@ -174,6 +175,17 @@ CREATE TABLE card_cost_options (
     condition TEXT CHECK (condition IN ('not_your_turn', 'your_turn', 'control')),
     condition_filter TEXT,
     PRIMARY KEY (card_id, position)
+);
+
+-- A modal spell (rule 700.2): its effects carry mode numbers 1..N, and the caster chooses
+-- between choose_min and choose_max of them. repeatable: a mode may be chosen more than once.
+-- escalate_discard: cards discarded for each mode chosen after the first (rule 702.120).
+CREATE TABLE card_modes (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    choose_min INTEGER NOT NULL DEFAULT 1 CHECK (choose_min >= 1),
+    choose_max INTEGER NOT NULL DEFAULT 1,
+    repeatable INTEGER NOT NULL DEFAULT 0 CHECK (repeatable IN (0, 1)),
+    escalate_discard INTEGER NOT NULL DEFAULT 0 CHECK (escalate_discard >= 0)
 );
 
 CREATE TABLE card_zone_replacements (
@@ -428,7 +440,10 @@ CREATE TABLE card_effects (
     continuous_toughness INTEGER,
     mana TEXT,
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
-    condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked')),
+    condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked',
+                                        'target_matches')),
+    condition_filter TEXT,   -- target_matches: "if it's blue"
+    mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
     target_filter TEXT,
     search_filter TEXT,
     optional INTEGER CHECK (optional IN (0, 1)),
@@ -1352,6 +1367,35 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, cond
     (159, 1, 'cast', 'graveyard_to_bottom', 0, 'player', NULL),
     (160, 1, 'cast', 'damage', 2, 'any', NULL),
     (161, 1, 'cast', 'counter', 0, 'spell', NULL);
+-- Fixture cards 162-165, Stage 5 part 3: modal spells. Choose one with different targets, choose
+-- three with repeats, escalate with a two-instruction mode, and "if it's blue" (target_matches).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (162, 'Split Decision', '{1}{R}',
+         'Choose one — • Split Decision deals 2 damage to target creature. • Destroy target artifact.', NULL, NULL),
+    (163, 'Triple Tide', '{3}{U}',
+         'Choose three. You may choose the same mode more than once. • Triple Tide deals 1 damage to any target. • You gain 1 life. • Draw a card.',
+         NULL, NULL),
+    (164, 'Grim Choice', '{B}',
+         'Escalate—Discard a card. Choose one or more — • Target opponent loses 2 life and you gain 2 life. • Target creature gets -1/-1 until end of turn. • Draw a card.',
+         NULL, NULL),
+    (165, 'Azure Snuff', '{R}',
+         'Choose one — • Counter target spell if it''s blue. • Destroy target permanent if it''s blue.', NULL, NULL);
+INSERT INTO card_types VALUES (162, 'Instant'), (163, 'Instant'), (164, 'Sorcery'), (165, 'Instant');
+INSERT INTO card_modes (card_id, choose_min, choose_max, repeatable, escalate_discard) VALUES
+    (162, 1, 1, 0, 0), (163, 3, 3, 1, 0), (164, 1, 3, 0, 1), (165, 1, 1, 0, 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode, condition,
+                          condition_filter) VALUES
+    (162, 1, 'cast', 'damage', 2, 'creature', NULL, 1, NULL, NULL),
+    (162, 2, 'cast', 'destroy', 0, 'permanent', 'artifact', 2, NULL, NULL),
+    (163, 1, 'cast', 'damage', 1, 'any', NULL, 1, NULL, NULL),
+    (163, 2, 'cast', 'gain_life', 1, 'you', NULL, 2, NULL, NULL),
+    (163, 3, 'cast', 'draw', 1, 'you', NULL, 3, NULL, NULL),
+    (164, 1, 'cast', 'lose_life', 2, 'target_opponent', NULL, 1, NULL, NULL),
+    (164, 2, 'cast', 'gain_life', 2, 'you', NULL, 1, NULL, NULL),
+    (164, 3, 'cast', 'adjust_stats', -1, 'creature', NULL, 2, NULL, NULL),
+    (164, 4, 'cast', 'draw', 1, 'you', NULL, 3, NULL, NULL),
+    (165, 1, 'cast', 'counter', 0, 'spell', NULL, 1, 'target_matches', 'blue'),
+    (165, 2, 'cast', 'destroy', 0, 'permanent', NULL, 2, 'target_matches', 'blue');
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
 UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;

@@ -1,0 +1,36 @@
+mystic choose two | UPDATE card_modes SET choose_min=2, choose_max=2 WHERE card_id=1113
+mystic no repeats | UPDATE card_modes SET repeatable=0 WHERE card_id=1113
+mystic unless 2 | UPDATE card_effects SET unless_pays='{2}' WHERE card_id=1113 AND position=1
+mystic hard counter | UPDATE card_effects SET unless_pays=NULL WHERE card_id=1113 AND position=1
+mystic bounces to your hand | UPDATE card_effects SET action='destroy' WHERE card_id=1113 AND position=2
+mystic draws two | UPDATE card_effects SET amount=2 WHERE card_id=1113 AND position=3
+fiery choose two | UPDATE card_modes SET choose_min=2, choose_max=2 WHERE card_id=1243
+fiery 2 to each creature | UPDATE card_effects SET amount=2 WHERE card_id=1243 AND position=1
+fiery only their creatures | UPDATE card_effects SET target_filter='opponent_controls' WHERE card_id=1243 AND position=1
+fiery 3 to opponents | UPDATE card_effects SET amount=3 WHERE card_id=1243 AND position=2
+fiery hits each player | UPDATE card_effects SET target='each_player' WHERE card_id=1243 AND position=2
+fiery destroys any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1243 AND position=3
+kolaghan choose one | UPDATE card_modes SET choose_min=1, choose_max=1 WHERE card_id=1392
+kolaghan repeats | UPDATE card_modes SET repeatable=1 WHERE card_id=1392
+kolaghan returns any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=1392 AND position=1
+kolaghan discards two | UPDATE card_effects SET amount=2 WHERE card_id=1392 AND position=2
+kolaghan opponent only | UPDATE card_effects SET target='target_opponent' WHERE card_id=1392 AND position=2
+kolaghan destroys any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1392 AND position=3
+kolaghan 3 damage | UPDATE card_effects SET amount=3 WHERE card_id=1392 AND position=4
+kolaghan damage creatures only | UPDATE card_effects SET target='creature' WHERE card_id=1392 AND position=4
+abrade choose two | UPDATE card_modes SET choose_min=1, choose_max=2 WHERE card_id=1231
+abrade 2 damage | UPDATE card_effects SET amount=2 WHERE card_id=1231 AND position=1
+abrade damage any target | UPDATE card_effects SET target='any' WHERE card_id=1231 AND position=1
+abrade destroys any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1231 AND position=2
+pyro counters anything | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1229 AND position=1
+pyro destroys anything | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1229 AND position=2
+pyro red | UPDATE card_effects SET condition_filter='red' WHERE card_id=1229 AND position=1
+pyro targets blue spells only | UPDATE card_effects SET target_filter='blue', condition=NULL, condition_filter=NULL WHERE card_id=1229 AND position=1
+brutality choose one | UPDATE card_modes SET choose_max=1, escalate_discard=0 WHERE card_id=1177
+brutality free escalate | UPDATE card_modes SET escalate_discard=0 WHERE card_id=1177
+brutality escalate two | UPDATE card_modes SET escalate_discard=2 WHERE card_id=1177
+brutality takes any card | UPDATE card_effects SET look_filter=NULL WHERE card_id=1177 AND position=1
+brutality takes instants only | UPDATE card_effects SET look_filter='instant' WHERE card_id=1177 AND position=1
+brutality -1/-1 | UPDATE card_effects SET amount=-1 WHERE card_id=1177 AND position=2
+brutality no drain gain | DELETE FROM card_effects WHERE card_id=1177 AND position=4
+brutality lose 3 | UPDATE card_effects SET amount=3 WHERE card_id=1177 AND position=3

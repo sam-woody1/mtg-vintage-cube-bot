@@ -722,6 +722,8 @@ static std::vector<mana_cost> parse_produced_options(const std::string& text) {
 }
 
 // Parses a target_filter such as "nonbasic land" or "artifact|enchantment|creature power>=4".
+static bool is_chosen_target_kind(target_kind kind);
+
 // Alternatives are separated by '|'; the terms of one alternative by single spaces.
 // 'another' is only a target term: other filters (searches, choices, costs) never see the source.
 static target_filter parse_target_filter(const std::string& text, bool allow_another) {
@@ -987,7 +989,24 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "if_you_did") e.condition = effect_condition::if_you_did;
             else if (condition == "kicked") e.condition = effect_condition::kicked;
             else if (condition == "not_kicked") e.condition = effect_condition::not_kicked;
+            else if (condition == "target_matches") e.condition = effect_condition::target_matches;
             else throw std::runtime_error("Unknown effect condition: " + condition);
+        }
+        if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches))
+            throw std::runtime_error("condition_filter belongs to (and is needed by) a target_matches condition");
+        if (e.condition == effect_condition::target_matches) {
+            if (!is_chosen_target_kind(e.target))
+                throw std::runtime_error("target_matches needs a chosen target");
+            e.condition_filter = parse_target_filter(row.text("condition_filter"));
+            if (e.condition_filter.another)
+                throw std::runtime_error("condition_filter can't use 'another'");
+        }
+        if (row.supplied("mode")) {
+            e.mode = row.integer("mode");
+            if (e.mode < 1 || e.event != effect_event::cast)
+                throw std::runtime_error("mode belongs to a spell's own effects");
+            if (e.condition == effect_condition::if_you_did || e.target == target_kind::target_controller)
+                throw std::runtime_error("a modal instruction can't depend on an earlier instruction");
         }
         if (row.supplied("optional")) e.optional = row.flag("optional");
         if (row.supplied("unless_pays") || row.supplied("spell_destination") || row.supplied("unless_pays_life")) {
@@ -2074,6 +2093,29 @@ static void validate_target_mana_value(const card& c, const effect& e) {
                                   : "amount_from needs a card or permanent as the first target");
 }
 
+// A modal spell: a card_modes row and modes 1..N on its own effects, each with an instruction.
+// A permanent can't be modal: its card has no cast instructions (validate_card_shape).
+static void validate_modes(const card& c) {
+    const bool modal_effects = std::any_of(c.effects.begin(), c.effects.end(), [](const effect& e) { return e.mode > 0; });
+    if (!c.modes) {
+        if (modal_effects) throw std::runtime_error(c.card_name + ": modal effects need a card_modes row");
+        return;
+    }
+    const auto fail = [&](const std::string& why) { throw std::runtime_error(c.card_name + ": " + why); };
+    const auto& rule = *c.modes;
+    if (rule.count < 2) fail("a modal spell has two or more modes");
+    for (int mode = 1; mode <= rule.count; ++mode)
+        if (std::none_of(c.effects.begin(), c.effects.end(), [mode](const effect& e) { return e.mode == mode; }))
+            fail("mode " + std::to_string(mode) + " has no instructions");
+    for (const effect& e : c.effects)
+        if (e.event == effect_event::cast && e.mode == 0) fail("every instruction of a modal spell belongs to a mode");
+    if (rule.choose_max < rule.choose_min) fail("choose_max is below choose_min");
+    if (!rule.repeatable && rule.choose_max > rule.count) fail("more modes chosen than there are, without repeats");
+    if (rule.repeatable && rule.choose_max < 2) fail("repeatable modes need two or more choices");
+    if (rule.escalate_discard > 0 && (rule.choose_max < 2 || rule.repeatable))
+        fail("escalate pays for each mode after the first, of different modes");
+}
+
 static void validate_card(const card& c) {
     const bool is_spell = c.has_type(card_type::instant) || c.has_type(card_type::sorcery);
     const bool is_land = c.has_type(card_type::land);
@@ -2098,6 +2140,7 @@ static void validate_card(const card& c) {
             if (e.amount_kicked > 0 && e.condition != effect_condition::none)
                 throw std::runtime_error(c.card_name + ": amount_kicked is for an instruction that always happens");
     }
+    validate_modes(c);
     if (!c.statics.empty() && !c.is_permanent() && !is_land)
         throw std::runtime_error(c.card_name + ": static abilities belong to permanents");
     for (const auto& ability : c.statics)
@@ -2307,6 +2350,20 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         }
     }
 
+    if (require_table(db.get(), "card_modes")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_modes ORDER BY card_id;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")), "card_modes");
+            card::mode_rule rule;
+            rule.choose_min = row.integer("choose_min");
+            rule.choose_max = row.integer("choose_max");
+            rule.repeatable = row.flag("repeatable");
+            rule.escalate_discard = row.integer("escalate_discard");
+            c.modes = rule;   // count is set once every effect is loaded
+        }
+    }
+
     if (require_table(db.get(), "card_zone_replacements")) {
         auto rows = prepare(db.get(),
             "SELECT card_id, kind, life FROM card_zone_replacements ORDER BY card_id, position;");
@@ -2432,6 +2489,9 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         }
     }
 
+    for (card& c : cards)
+        if (c.modes)
+            for (const effect& e : c.effects) c.modes->count = std::max(c.modes->count, e.mode);
     for (const card& c : cards) {
         validate_card(c);
     }

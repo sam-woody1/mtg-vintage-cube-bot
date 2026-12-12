@@ -43,6 +43,9 @@ struct cost_choice {
     bool kicked = false;
     std::vector<int> pitch_ids{};          // hand cards exiled ("exile a blue card from your hand")
     std::vector<int> return_ids{};         // permanents returned to hand ("return an Island you control")
+    // A modal spell: the modes chosen, by number (repeats allowed only where the card says so).
+    // Escalate's discards go in discard_ids.
+    std::vector<int> modes{};
 };
 
 // A cost after its choices: plain mana plus life.

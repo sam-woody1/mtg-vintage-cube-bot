@@ -20,12 +20,27 @@ bool engine_detail::is_chosen_target(target_kind kind) {
            kind == target_kind::exile_card || kind == target_kind::target_opponent || is_graveyard_card_target(kind);
 }
 
-std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index, int source_object_id) {
+std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,
+                                           const std::vector<int>& modes) {
+    std::vector<std::size_t> order;
+    const auto belongs = [&](const effect& e) { return e.event == event && e.ability_index == ability_index; };
+    for (std::size_t i = 0; i < c.effects.size(); ++i)
+        if (belongs(c.effects[i]) && c.effects[i].mode == 0) order.push_back(i);
+    for (int mode : modes)
+        for (std::size_t i = 0; i < c.effects.size(); ++i)
+            if (belongs(c.effects[i]) && c.effects[i].mode == mode) order.push_back(i);
+    return order;
+}
+
+std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index, int source_object_id,
+                                        const std::vector<int>& modes) {
     std::vector<target_spec> specs;
-    for (const effect& e : c.effects)
-        if (e.event == when && e.ability_index == ability_index && engine_detail::is_chosen_target(e.target))
+    for (std::size_t i : instruction_order(c, when, ability_index, modes)) {
+        const effect& e = c.effects[i];
+        if (engine_detail::is_chosen_target(e.target))
             specs.push_back({e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
                              printed_colors(c), e.target_optional, e.target_group});
+    }
     return specs;
 }
 
