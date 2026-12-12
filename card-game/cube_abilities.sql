@@ -629,4 +629,44 @@ INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
     VALUES (1531, 1, 'activated', 'return_to_hand', 0, 'creature', 1, 'legendary');
 
+-- ---------------------------------------------------------------------------
+-- Stage 2: sacrifice as a cost
+-- ---------------------------------------------------------------------------
+
+-- Tinker: As an additional cost to cast this spell, sacrifice an artifact. / Search your library
+-- for an artifact card, put that card onto the battlefield, then shuffle.
+INSERT INTO card_additional_costs (card_id, position, kind, filter) VALUES (1122, 1, 'sacrifice', 'artifact');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_destination)
+    VALUES (1122, 1, 'cast', 'search_library', 0, 'you', 'Artifact', 'battlefield');
+
+-- Natural Order: As an additional cost to cast this spell, sacrifice a green creature. / Search
+-- your library for a green creature card, put it onto the battlefield, then shuffle.
+INSERT INTO card_additional_costs (card_id, position, kind, filter) VALUES (1303, 1, 'sacrifice', 'creature green');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_filter, search_destination)
+    VALUES (1303, 1, 'cast', 'search_library', 0, 'you', 'creature green', 'battlefield');
+
+-- Goblin Bombardment: Sacrifice a creature: This enchantment deals 1 damage to any target.
+INSERT INTO card_activated_abilities (card_id, ability_index, sacrifice, sacrifice_filter)
+    VALUES (1247, 1, 'permanent', 'creature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1247, 1, 'activated', 'damage', 1, 'any', 1);
+
+-- Zuran Orb: Sacrifice a land: You gain 2 life.
+INSERT INTO card_activated_abilities (card_id, ability_index, sacrifice, sacrifice_filter)
+    VALUES (1333, 1, 'permanent', 'land');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1333, 1, 'activated', 'gain_life', 2, 'you', 1);
+
+-- Recurring Nightmare: Sacrifice a creature, Return this enchantment to its owner's hand: Return
+-- target creature card from your graveyard to the battlefield. Activate only as a sorcery.
+INSERT INTO card_activated_abilities (card_id, ability_index, sacrifice, sacrifice_filter, return_to_hand,
+                                      sorcery_speed)
+    VALUES (1190, 1, 'permanent', 'creature', 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1190, 1, 'activated', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 1);
+
+-- Orcish Lumberjack: {T}, Sacrifice a Forest: Add three mana in any combination of {R} and/or {G}.
+INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_filter, produces)
+    VALUES (1193, 1, 'Forest', '{R}{R}{R}|{R}{R}{G}|{R}{G}{G}|{G}{G}{G}');
+
 COMMIT;

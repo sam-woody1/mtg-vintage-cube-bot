@@ -11,6 +11,7 @@ DROP TABLE IF EXISTS card_activated_abilities;
 DROP TABLE IF EXISTS card_mana_abilities;
 DROP TABLE IF EXISTS card_static_abilities;
 DROP TABLE IF EXISTS card_graveyard_casting;
+DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
 DROP TABLE IF EXISTS card_draw_replacements;
 DROP TABLE IF EXISTS card_subtypes;
@@ -64,14 +65,21 @@ CREATE TABLE card_subtypes (
 --   control_artifacts_at_least (condition_argument is the count, e.g. '3' for metalcraft).
 --   from_hand: activated from its owner's hand by discarding the card as part of the cost
 --   (cycling). It can't also tap, sacrifice or have a condition.
+--   sacrifice: 'source' (this permanent), 'permanent' (a permanent you control matching
+--   sacrifice_filter, which may be this one) or 'another' (one other than this). The player
+--   names it as they pay. sacrifice_filter takes target filter terms such as 'creature' or 'land'.
+--   return_to_hand: returning this permanent to its owner's hand is part of the cost.
+--   sorcery_speed: "Activate only as a sorcery" (your main phase, with an empty stack).
 --   mana_cost may contain hybrid ({U/B}) and Phyrexian ({B/P}) symbols.
 CREATE TABLE card_activated_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
     mana_cost TEXT NOT NULL DEFAULT '',
     tap_source INTEGER NOT NULL DEFAULT 0 CHECK (tap_source IN (0, 1)),
-    sacrifice TEXT NOT NULL DEFAULT 'none'
-        CHECK (sacrifice IN ('none', 'source', 'creature', 'another_creature')),
+    sacrifice TEXT NOT NULL DEFAULT 'none' CHECK (sacrifice IN ('none', 'source', 'permanent', 'another')),
+    sacrifice_filter TEXT,
+    return_to_hand INTEGER NOT NULL DEFAULT 0 CHECK (return_to_hand IN (0, 1)),
+    sorcery_speed INTEGER NOT NULL DEFAULT 0 CHECK (sorcery_speed IN (0, 1)),
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least')),
@@ -90,6 +98,17 @@ CREATE TABLE card_activated_abilities (
 --   spend_restriction: the mana goes to a separate pool and can pay only for artifact spells,
 --   or only for legendary spells, which then can't be countered.
 --   condition / condition_argument: as for card_activated_abilities.
+-- Additional costs of instants and sorceries (rule 601.2b): "As an additional cost to cast this
+-- spell, sacrifice a <filter>". The player names what they sacrifice as they cast it
+-- (cost_choice::sacrifice_ids, in position order). kind: 'sacrifice'.
+CREATE TABLE card_additional_costs (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('sacrifice')),
+    filter TEXT,
+    PRIMARY KEY (card_id, position)
+);
+
 CREATE TABLE card_mana_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
@@ -97,6 +116,7 @@ CREATE TABLE card_mana_abilities (
     tap_source INTEGER NOT NULL DEFAULT 1 CHECK (tap_source IN (0, 1)),
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     sacrifice_source INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_source IN (0, 1)),
+    sacrifice_filter TEXT,   -- also sacrifice a permanent you control matching this ('Forest')
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand IN (0, 1)),
     self_damage INTEGER NOT NULL DEFAULT 0 CHECK (self_damage >= 0),
     produces TEXT NOT NULL,
@@ -737,5 +757,34 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (85, 1, 'cast', 'counter', 0, 'spell', 'noncreature', '{1}', 'exile'),
     (86, 1, 'cast', 'return_to_hand', 0, 'spell', NULL, NULL, NULL),
     (87, 1, 'cast', 'return_to_hand', 0, 'creature', NULL, NULL, NULL);
+
+-- Sacrifice as a cost (original cards).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (88, 'Ritual Pyre', '{1}{R}',
+         'As an additional cost to cast this spell, sacrifice a creature. Ritual Pyre deals 3 damage to any target.',
+         NULL, NULL),
+    (89, 'Offering Altar', '{1}', 'Sacrifice another artifact: You gain 2 life.', NULL, NULL),
+    (90, 'Grove Tapper', '{G}', '{T}, Sacrifice a Forest: Add {G}{G}{G}.', 1, 1),
+    (91, 'Echoing Crypt', '{1}{B}',
+         'Sacrifice a creature, Return this enchantment to its owner''s hand: You gain 3 life. Activate only as a sorcery.',
+         NULL, NULL),
+    (92, 'Twin Offering', '{U}',
+         'As an additional cost to cast this spell, sacrifice a land and sacrifice an artifact. Draw two cards.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (88, 'Sorcery'), (89, 'Artifact'), (90, 'Creature'), (91, 'Enchantment'), (92, 'Sorcery');
+INSERT INTO card_additional_costs (card_id, position, kind, filter) VALUES
+    (88, 1, 'sacrifice', 'creature'),
+    (92, 1, 'sacrifice', 'land'),
+    (92, 2, 'sacrifice', 'artifact');
+INSERT INTO card_activated_abilities (card_id, ability_index, sacrifice, sacrifice_filter, return_to_hand,
+                                      sorcery_speed) VALUES
+    (89, 1, 'another', 'artifact', 0, 0),
+    (91, 1, 'permanent', 'creature', 1, 1);
+INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_filter, produces) VALUES (90, 1, 'Forest', '{G}{G}{G}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (88, 1, 'cast', 'damage', 3, 'any', 1),
+    (89, 1, 'activated', 'gain_life', 2, 'you', 1),
+    (91, 1, 'activated', 'gain_life', 3, 'you', 1),
+    (92, 1, 'cast', 'draw', 2, 'you', 1);
 
 COMMIT;

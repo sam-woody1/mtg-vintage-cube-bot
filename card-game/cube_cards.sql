@@ -108,6 +108,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1120, 'Stock Up', '{2}{U}', 'Look at the top five cards of your library. Put two of them into your hand and the rest on the bottom of your library in any order.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1120, 'Sorcery');
 
+-- Tinker (CubeList.txt line 122) https://scryfall.com/card/ulg/45/tinker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1122, 'Tinker', '{2}{U}', 'As an additional cost to cast this spell, sacrifice an artifact.
+Search your library for an artifact card, put that card onto the battlefield, then shuffle.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1122, 'Sorcery');
+
 -- Lórien Revealed (CubeList.txt line 123) https://scryfall.com/card/hoc/179/l%C3%B3rien-revealed
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1123, 'Lórien Revealed', '{3}{U}{U}', 'Draw three cards.
@@ -198,6 +204,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1180, 'Night''s Whisper', '{1}{B}', 'You draw two cards and lose 2 life.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1180, 'Sorcery');
 
+-- Recurring Nightmare (CubeList.txt line 190) https://scryfall.com/card/tpr/113/recurring-nightmare
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1190, 'Recurring Nightmare', '{2}{B}', 'Sacrifice a creature, Return this enchantment to its owner''s hand: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1190, 'Enchantment');
+
+-- Orcish Lumberjack (CubeList.txt line 193) https://scryfall.com/card/vma/179/orcish-lumberjack
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1193, 'Orcish Lumberjack', '{R}', '{T}, Sacrifice a Forest: Add three mana in any combination of {R} and/or {G}.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1193, 'Creature');
+INSERT INTO card_subtypes VALUES (1193, 'Orc');
+
 -- Simian Spirit Guide (CubeList.txt line 215) https://scryfall.com/card/tsr/190/simian-spirit-guide
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1215, 'Simian Spirit Guide', '{2}{R}', 'Exile this card from your hand: Add {R}.', 2, 2, NULL);
@@ -242,6 +259,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1244, 'Pyrite Spellbomb', '{1}', '{R}, Sacrifice this artifact: It deals 2 damage to any target.
 {1}, Sacrifice this artifact: Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1244, 'Artifact');
+
+-- Goblin Bombardment (CubeList.txt line 247) https://scryfall.com/card/mh2/279/goblin-bombardment
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1247, 'Goblin Bombardment', '{1}{R}', 'Sacrifice a creature: This enchantment deals 1 damage to any target.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1247, 'Enchantment');
 
 -- Avacyn's Pilgrim (CubeList.txt line 252) https://scryfall.com/card/mic/132/avacyns-pilgrim
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -295,6 +317,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1274, 'Creature');
 INSERT INTO card_subtypes VALUES (1274, 'Elf'), (1274, 'Spirit');
 
+-- Natural Order (CubeList.txt line 303) https://scryfall.com/card/ema/177/natural-order
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1303, 'Natural Order', '{2}{G}{G}', 'As an additional cost to cast this spell, sacrifice a green creature.
+Search your library for a green creature card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1303, 'Sorcery');
+
 -- Black Lotus (CubeList.txt line 318) https://scryfall.com/card/ydmu/35/black-lotus
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1318, 'Black Lotus', '{0}', '{T}, Sacrifice this artifact: Add three mana of any one color.', NULL, NULL, NULL);
@@ -346,6 +374,11 @@ INSERT INTO card_types VALUES (1330, 'Artifact');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1331, 'Mox Sapphire', '{0}', '{T}: Add {U}.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1331, 'Artifact');
+
+-- Zuran Orb (CubeList.txt line 333) https://scryfall.com/card/mh2/300/zuran-orb
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1333, 'Zuran Orb', '{0}', 'Sacrifice a land: You gain 2 life.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1333, 'Artifact');
 
 -- Chromatic Star (CubeList.txt line 335) https://scryfall.com/card/tsr/263/chromatic-star
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

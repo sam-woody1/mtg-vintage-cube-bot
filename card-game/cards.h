@@ -132,6 +132,7 @@ struct target_alternative {
     std::vector<stat_bound> bounds{}; // power and toughness bounds fail for noncreatures
     filter_controller controller = filter_controller::any;
     std::optional<bool> tapped = std::nullopt;
+    std::vector<std::string> subtypes{};   // has every one of these printed subtypes ("Forest")
 };
 
 struct target_filter {
@@ -260,7 +261,12 @@ struct effect {
     }
 };
 
-enum class sacrifice_cost { none, source, creature, another_creature };
+// "Sacrifice a <filter>" in a cost (rule 701.21). The player picks which permanent as they pay
+// (cost_choice::sacrifice_ids, in the order the requirements are listed).
+struct sacrifice_requirement {
+    target_filter filter{};   // empty: any permanent; the controller is always the payer
+    bool another = false;     // not the ability's source ("Sacrifice another creature")
+};
 
 // "Activate only if ..." restrictions shared by mana and other activated abilities.
 enum class activation_condition_kind {
@@ -281,7 +287,10 @@ struct activated_ability {
     int index = 1;
     mana_cost mana;
     bool tap_source = false;
-    sacrifice_cost sacrifice = sacrifice_cost::none;
+    bool sacrifice_source = false;
+    std::vector<sacrifice_requirement> sacrifices{};
+    bool return_source_to_hand = false;   // "Return this to its owner's hand" is part of the cost
+    bool sorcery_speed = false;           // "Activate only as a sorcery"
     int life = 0;   // life paid as part of the cost
     activation_condition condition{};
     bool from_hand = false;   // activated from hand; discarding the card is part of the cost (cycling)
@@ -306,6 +315,7 @@ struct mana_ability {
     bool tap_source = true;
     int life = 0;
     bool sacrifice_source = false;
+    std::vector<sacrifice_requirement> sacrifices{};
     bool exile_from_hand = false;   // activated from hand; exiling the card is the cost
     int self_damage = 0;            // the source deals this much damage to its controller
     bool discard_hand = false;      // discarding your hand is part of the cost
@@ -371,6 +381,7 @@ struct card{
     std::vector<activated_ability> activated_abilities{};
     std::vector<mana_ability> mana_abilities{};
     std::vector<triggered_ability> triggers{};
+    std::vector<sacrifice_requirement> additional_sacrifices{};   // "As an additional cost to cast this spell"
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
     std::vector<keyword> keywords;  // flying, haste... (from card_keywords)
     std::vector<zone_replacement_rule> zone_replacements{};

@@ -57,6 +57,8 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
     if (alternative.controller == filter_controller::opponent &&
         (chooser < 0 || subject.controller != 1 - chooser)) return false;
     if (alternative.tapped && subject.tapped != alternative.tapped) return false;
+    for (const auto& subtype : alternative.subtypes)
+        if (!subject.printed || !subject.printed->has_subtype(subtype)) return false;
     return true;
 }
 

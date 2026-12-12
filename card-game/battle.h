@@ -90,6 +90,8 @@ int current_toughness(const Battle& b, const permanent& p);
 bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes);
 
 namespace engine_detail {
+// Your main phase with an empty stack: when sorceries are cast (rule 307.1).
+bool sorcery_timing(const Battle& b, int player);
 void complete_cleanup(Battle& b);
 void finish_game(Battle& b, int winner);
 

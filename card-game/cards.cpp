@@ -271,13 +271,6 @@ static keyword parse_keyword(std::string_view text) {
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
 
-static sacrifice_cost parse_sacrifice_cost(std::string_view text) {
-    if (text == "none") return sacrifice_cost::none;
-    if (text == "source") return sacrifice_cost::source;
-    if (text == "creature") return sacrifice_cost::creature;
-    if (text == "another_creature") return sacrifice_cost::another_creature;
-    throw std::runtime_error("Unknown sacrifice cost: " + std::string(text));
-}
 
 // Parses text like "{2}{G}{G}". An empty string is a cost of 0.
 // Also used for what a land produces, e.g. "{G}".
@@ -612,6 +605,13 @@ static target_filter parse_target_filter(const std::string& text) {
                 alternative.controller = term == "you_control" ? filter_controller::you : filter_controller::opponent;
                 continue;
             }
+            // A capitalised term is a subtype ("Forest", "Goblin").
+            if (!negated && term.front() >= 'A' && term.front() <= 'Z') {
+                if (term.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'-") != std::string::npos)
+                    throw std::runtime_error("Unknown target_filter term: " + term);
+                add_once(alternative.subtypes, term);
+                continue;
+            }
             if (term == "tapped" || term == "untapped") {
                 if (alternative.tapped) throw std::runtime_error("target_filter names tapped state twice");
                 alternative.tapped = term == "tapped";
@@ -802,20 +802,46 @@ static int read_life_cost(sqlite3_stmt* statement, int column) {
     return life;
 }
 
-// Columns: card_id, ability_index, mana_cost, tap_source, sacrifice, life, condition, condition_argument,
-//          from_hand
+// A sacrifice filter: the payer always controls what they sacrifice, and its tapped state
+// doesn't matter.
+static target_filter read_sacrifice_filter(const std::string& text) {
+    auto filter = parse_target_filter(text);
+    for (const auto& alternative : filter.alternatives)
+        if (alternative.controller != filter_controller::any || alternative.tapped)
+            throw std::runtime_error("a sacrifice filter can't name a controller or tapped state");
+    return filter;
+}
+
 static activated_ability read_activation_row(const named_row& row, const std::string& card_name) {
     try {
-        activated_ability ability{read_ability_index(row.statement(), row.index("ability_index")), parse_mana_cost(row.text("mana_cost")),
-                                  row.flag("tap_source"),
-                                  parse_sacrifice_cost(row.text("sacrifice"))};
+        activated_ability ability;
+        ability.index = read_ability_index(row.statement(), row.index("ability_index"));
+        ability.mana = parse_mana_cost(row.text("mana_cost"));
+        ability.tap_source = row.flag("tap_source");
+        const auto sacrifice = row.text("sacrifice");
+        const bool has_filter = row.supplied("sacrifice_filter");
+        if (sacrifice == "source") {
+            ability.sacrifice_source = true;
+        } else if (sacrifice == "permanent" || sacrifice == "another") {
+            ability.sacrifices.push_back({has_filter ? read_sacrifice_filter(row.text("sacrifice_filter"))
+                                                     : target_filter{}, sacrifice == "another"});
+        } else if (sacrifice != "none") {
+            throw std::runtime_error("Unknown sacrifice cost: " + sacrifice);
+        }
+        if (has_filter && ability.sacrifices.empty())
+            throw std::runtime_error("sacrifice_filter needs sacrifice 'permanent' or 'another'");
+        ability.return_source_to_hand = row.flag("return_to_hand");
+        ability.sorcery_speed = row.flag("sorcery_speed");
         ability.life = read_life_cost(row.statement(), row.index("life"));
         ability.condition = read_condition(row.statement(), row.index("condition"), row.index("condition_argument"));
         ability.from_hand = row.flag("from_hand");
         if (ability.mana.x_count > 0) throw std::runtime_error("{X} in activation costs is not supported yet");
-        if (ability.from_hand && (ability.tap_source || ability.sacrifice != sacrifice_cost::none ||
+        if (ability.from_hand && (ability.tap_source || ability.sacrifice_source || !ability.sacrifices.empty() ||
+                                  ability.return_source_to_hand ||
                                   ability.condition.kind != activation_condition_kind::none))
             throw std::runtime_error("an ability activated from hand cannot tap, sacrifice or have a condition");
+        if (ability.return_source_to_hand && ability.sacrifice_source)
+            throw std::runtime_error("a source can't be both sacrificed and returned to hand");
         return ability;
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
@@ -832,6 +858,8 @@ static mana_ability read_mana_ability_row(const named_row& row, const std::strin
         ability.tap_source = row.flag("tap_source");
         ability.life = read_life_cost(row.statement(), row.index("life"));
         ability.sacrifice_source = row.flag("sacrifice_source");
+        if (row.supplied("sacrifice_filter"))
+            ability.sacrifices.push_back({read_sacrifice_filter(row.text("sacrifice_filter")), false});
         ability.exile_from_hand = row.flag("exile_from_hand");
         ability.self_damage = row.integer("self_damage");
         if (ability.self_damage < 0) throw std::runtime_error("self_damage cannot be negative");
@@ -849,7 +877,9 @@ static mana_ability read_mana_ability_row(const named_row& row, const std::strin
         else if (restriction != "none") throw std::runtime_error("Unknown spend restriction: " + restriction);
         if (ability.cost.x_count > 0 || ability.cost.phyrexian_count() > 0)
             throw std::runtime_error("{X} and Phyrexian symbols in mana ability costs are not supported");
-        if (ability.exile_from_hand && (ability.tap_source || ability.sacrifice_source))
+        if (ability.sacrifice_source && !ability.sacrifices.empty())
+            throw std::runtime_error("a mana ability sacrifices either its source or sacrifice_filter");
+        if (ability.exile_from_hand && (ability.tap_source || ability.sacrifice_source || !ability.sacrifices.empty()))
             throw std::runtime_error("a hand mana ability cannot also tap or sacrifice its source");
         return ability;
     } catch (const std::exception& error) {
@@ -1423,6 +1453,23 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             const auto ability = column_string(rows.get(), 1);
             if (ability != "doesnt_untap") throw std::runtime_error(c.card_name + ": unknown static ability " + ability);
             c.doesnt_untap = true;
+        }
+    }
+    if (require_table(db.get(), "card_additional_costs")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_additional_costs ORDER BY card_id, position;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")),
+                                  "card_additional_costs");
+            try {
+                if (row.text("kind") != "sacrifice") throw std::runtime_error("unknown additional cost: " + row.text("kind"));
+                if (c.is_permanent() || c.has_type(card_type::land))
+                    throw std::runtime_error("additional costs are only for instants and sorceries so far");
+                c.additional_sacrifices.push_back({row.supplied("filter") ? read_sacrifice_filter(row.text("filter"))
+                                                                         : target_filter{}, false});
+            } catch (const std::runtime_error& error) {
+                throw std::runtime_error(c.card_name + ": " + error.what());
+            }
         }
     }
     if (require_table(db.get(), "card_graveyard_casting")) {

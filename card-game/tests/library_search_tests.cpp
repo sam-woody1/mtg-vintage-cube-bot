@@ -141,7 +141,7 @@ void run_library_search_tests(const std::vector<card>& starter) {
     CHECK(fixture.activated_abilities.size() == 1 && fixture.effects.size() == 3);
     if (fixture.activated_abilities.size() != 1 || fixture.effects.size() != 3) return;
     CHECK(fixture.activated_abilities.front().tap_source);
-    CHECK(fixture.activated_abilities.front().sacrifice == sacrifice_cost::source);
+    CHECK(fixture.activated_abilities.front().sacrifice_source);
     CHECK(fixture.activated_abilities.front().mana.generic_cost == 1);
     CHECK(fixture.effects[1].search() && fixture.effects[1].search()->type == card_type::creature);
     const auto seed = demo_seed(demo);

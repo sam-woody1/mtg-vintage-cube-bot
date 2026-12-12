@@ -1,0 +1,27 @@
+# Stage 2 part 6: sacrifice as a cost. "label | SQL" per line.
+tinker no sacrifice | DELETE FROM card_additional_costs WHERE card_id=1122
+tinker sacrifices a creature | UPDATE card_additional_costs SET filter='creature' WHERE card_id=1122
+tinker finds any card | UPDATE card_effects SET search_type=NULL WHERE card_id=1122
+tinker to hand | UPDATE card_effects SET search_destination='hand' WHERE card_id=1122
+order no sacrifice | DELETE FROM card_additional_costs WHERE card_id=1303
+order any creature | UPDATE card_additional_costs SET filter='creature' WHERE card_id=1303
+order finds any creature | UPDATE card_effects SET search_filter='creature' WHERE card_id=1303
+order to hand | UPDATE card_effects SET search_destination='hand' WHERE card_id=1303
+bombardment any permanent | UPDATE card_activated_abilities SET sacrifice_filter=NULL WHERE card_id=1247
+bombardment another | UPDATE card_activated_abilities SET sacrifice='source', sacrifice_filter=NULL WHERE card_id=1247
+bombardment costs {1} | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1247
+bombardment 2 damage | UPDATE card_effects SET amount=2 WHERE card_id=1247
+orb any permanent | UPDATE card_activated_abilities SET sacrifice_filter=NULL WHERE card_id=1333
+orb creature | UPDATE card_activated_abilities SET sacrifice_filter='creature' WHERE card_id=1333
+orb 3 life | UPDATE card_effects SET amount=3 WHERE card_id=1333
+orb free | UPDATE card_activated_abilities SET sacrifice='none', sacrifice_filter=NULL WHERE card_id=1333
+nightmare stays | UPDATE card_activated_abilities SET return_to_hand=0 WHERE card_id=1190
+nightmare instant speed | UPDATE card_activated_abilities SET sorcery_speed=0 WHERE card_id=1190
+nightmare no sacrifice | UPDATE card_activated_abilities SET sacrifice='none', sacrifice_filter=NULL WHERE card_id=1190
+nightmare sacrifices a land | UPDATE card_activated_abilities SET sacrifice_filter='land' WHERE card_id=1190
+nightmare to hand | UPDATE card_effects SET action='return_graveyard_to_hand' WHERE card_id=1190
+lumberjack any land | UPDATE card_mana_abilities SET sacrifice_filter='land' WHERE card_id=1193
+lumberjack no sacrifice | UPDATE card_mana_abilities SET sacrifice_filter=NULL WHERE card_id=1193
+lumberjack no tap | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1193
+lumberjack two mana | UPDATE card_mana_abilities SET produces='{R}{R}|{R}{G}|{G}{G}' WHERE card_id=1193
+lumberjack missing combination | UPDATE card_mana_abilities SET produces='{R}{R}{R}|{R}{G}{G}|{G}{G}{G}' WHERE card_id=1193

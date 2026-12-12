@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "00d13406a0caccb10256052896abaa095fa19a7fc94ca07d31239595b75f81da",
-      "entries": 44
+      "sha256": "cb2b6642fc15f86dc5ed0a2c7d2d173d603e295126b3d2a1d15f26cdcc08b7f9",
+      "entries": 45
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "be5e3fd237d9ee1e7ebb635b490a040a78d5a8834c38ae136e51f454b9380fc6",
-      "entries": 169
+      "sha256": "08c22b43466d79575a78c34393a25aa7193604c59c71ee24850572cb212476bc",
+      "entries": 175
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 169,
-      "registered_without_gameplay": 383
+      "implemented_with_behaviour_test": 175,
+      "registered_without_gameplay": 377
     },
     "tags": {
       "activated_ability": 216,
@@ -4888,7 +4888,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 123,
@@ -7258,7 +7258,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 191,
@@ -7357,7 +7357,7 @@
       "missing_primitives": [
         "mana_choice_or_restriction"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 194,
@@ -9541,7 +9541,7 @@
         "target"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 248,
@@ -11824,7 +11824,7 @@
       "missing_primitives": [
         "alternative_or_additional_cost"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 304,
@@ -12932,7 +12932,7 @@
         "sacrifice"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 334,

@@ -98,6 +98,12 @@ inline int put_in_hand(Battle& b, int player, const card& c) {
     return static_cast<int>(b.players[player].hand.size()) - 1;
 }
 
+// Puts a card in a player's graveyard. Returns its object ID.
+inline int add_to_graveyard(Battle& b, int player, const card& c) {
+    b.players[player].graveyard.push_back(engine_detail::make_card_instance(b, player, c));
+    return b.players[player].graveyard.back().id;
+}
+
 // Prints `name: what` and fails the check when `ok` is false.
 void report(bool ok, const std::string& name, const char* what);
 mana_pool pool_of(int w, int u, int b, int r, int g, int c);
@@ -150,6 +156,7 @@ void run_optional_choice_tests(const std::vector<card>& deck, const std::vector<
 void run_each_player_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_trigger_event_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_counter_variant_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_sacrifice_cost_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);
@@ -159,6 +166,7 @@ void run_cube_stage2b_tests(const std::vector<card>& deck, const std::vector<car
 void run_cube_stage2c_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage2d_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage2e_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage2f_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -170,3 +178,4 @@ extern const std::vector<std::string> cube_stage2b_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage2c_cards_with_tests;   // cube_stage2c_tests.cpp
 extern const std::vector<std::string> cube_stage2d_cards_with_tests;   // cube_stage2d_tests.cpp
 extern const std::vector<std::string> cube_stage2e_cards_with_tests;   // cube_stage2e_tests.cpp
+extern const std::vector<std::string> cube_stage2f_cards_with_tests;   // cube_stage2f_tests.cpp

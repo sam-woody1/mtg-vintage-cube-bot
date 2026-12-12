@@ -4,9 +4,8 @@
 #include "stack.h"
 
 struct activation_payment {
-    int sacrifice_id = 0;   // object ID for a chosen creature
     std::optional<mana_pool> mana = std::nullopt;
-    cost_choice choice{};   // hybrid and Phyrexian symbols in the ability's cost
+    cost_choice choice{};   // hybrid and Phyrexian symbols, and what is sacrificed
 };
 
 // `source_id` is a battlefield object, or for an ability activated from hand (such as

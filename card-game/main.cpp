@@ -195,6 +195,20 @@ static bool do_trigger_choice(Battle& b, int player) {
     return true;
 }
 
+// Asks for the battlefield index of each permanent to sacrifice. False if input ended; an index
+// that names nothing is passed on as ID 0, which the engine refuses.
+static bool read_sacrifices(const Battle& b, int player, std::size_t count, cost_choice& choice) {
+    const auto& field = b.players[player].battlefield;
+    for (std::size_t i = 0; i < count; ++i) {
+        std::cout << "Battlefield index of the permanent to sacrifice > ";
+        int index;
+        if (!read_int(index)) return false;
+        const bool exists = index >= 0 && static_cast<std::size_t>(index) < field.size();
+        choice.sacrifice_ids.push_back(exists ? field[index].id : 0);
+    }
+    return true;
+}
+
 static bool do_activation(Battle& b, int player) {
     int index, ability_index;
     if (!read_int(index) || !read_int(ability_index)) return false;
@@ -219,16 +233,7 @@ static bool do_activation(Battle& b, int player) {
     std::vector<target> targets;
     if (!read_targets(source.source, effect_event::activated, targets, ability_index)) return false;
     activation_payment payment;
-    if (ability->sacrifice == sacrifice_cost::creature || ability->sacrifice == sacrifice_cost::another_creature) {
-        std::cout << "Battlefield index of the creature to sacrifice > ";
-        int sacrifice;
-        if (!read_int(sacrifice)) return false;
-        if (sacrifice < 0 || static_cast<std::size_t>(sacrifice) >= field.size()) {
-            std::cout << "No permanent at that index.\n";
-            return true;
-        }
-        payment.sacrifice_id = field[sacrifice].id;
-    }
+    if (!read_sacrifices(b, player, ability->sacrifices.size(), payment.choice)) return false;
     if (!activate_ability(b, player, source.id, ability_index, targets, payment))
         std::cout << "Can't activate that ability.\n";
     return true;
@@ -467,6 +472,7 @@ static bool do_priority(Battle& b, int player){
             std::cout << "X: ";
             if (!read_int(choice.x)) return false;
         }
+        if (!read_sacrifices(b, player, p.hand[i].source->additional_sacrifices.size(), choice)) return false;
         if(!play_card(b, player, i, targets, choice)) std::cout << "Can't play that.\n";
     } else {
         std::cout << "Unknown command.\n";

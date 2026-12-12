@@ -2,7 +2,23 @@
 #include "test_support.h"
 
 namespace {
-card costed_ability(sacrifice_cost sacrifice, card_type type, bool tap) {
+activation_payment paying(int sacrifice_id, const mana_pool& mana) {
+    activation_payment payment;
+    payment.mana = mana;
+    payment.choice.sacrifice_ids = {sacrifice_id};
+    return payment;
+}
+
+target_filter parse_test_filter(const char* type) {
+    target_filter filter;
+    target_alternative alternative;
+    if (std::string(type) == "creature") alternative.types = {card_type::creature};
+    filter.alternatives.push_back(alternative);
+    return filter;
+}
+
+enum class sacrifice_kind { source, another_creature };
+card costed_ability(sacrifice_kind sacrifice, card_type type, bool tap) {
     card source;
     source.card_name = "Activation fixture";
     source.types = {type};
@@ -13,7 +29,8 @@ card costed_ability(sacrifice_cost sacrifice, card_type type, bool tap) {
     activated_ability ability;
     ability.index = 2;
     ability.tap_source = tap;
-    ability.sacrifice = sacrifice;
+    if (sacrifice == sacrifice_kind::source) ability.sacrifice_source = true;
+    else ability.sacrifices.push_back({parse_test_filter("creature"), true});
     source.activated_abilities = {ability};
     source.effects = {{effect_event::activated, effect_action::gain_life, 3, target_kind::player, 2}};
     return source;
@@ -22,7 +39,7 @@ card costed_ability(sacrifice_cost sacrifice, card_type type, bool tap) {
 void test_cost_choice(const std::vector<card>& deck, const std::vector<card>& all) {
     Battle b = started_battle(deck);
     advance_to(b, turn_step::main1);
-    card fixture = costed_ability(sacrifice_cost::another_creature, card_type::creature, true);
+    card fixture = costed_ability(sacrifice_kind::another_creature, card_type::creature, true);
     fixture.activated_abilities.front().mana.generic_cost = 1;
     fixture.activated_abilities.front().mana.g_cost = 1;
     put_on_battlefield(b, 0, fixture);
@@ -37,19 +54,19 @@ void test_cost_choice(const std::vector<card>& deck, const std::vector<card>& al
     const mana_pool green_red{0, 0, 0, 1, 1, 0};
     const mana_pool blue_red{0, 1, 0, 1, 0, 0};
     const mana_pool too_much{0, 1, 0, 1, 1, 0};
-    CHECK(!activate_ability(b, 1, source, 2, {{0, -1}}, {victim, green_red}));
-    CHECK(!activate_ability(b, 0, source, 1, {{0, -1}}, {victim, green_red}));
-    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, {source, green_red}));
-    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, {enemy, green_red}));
-    CHECK(!activate_ability(b, 0, source, 2, {}, {victim, green_red}));
-    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, {victim, blue_red}));
-    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, {victim, too_much}));
+    CHECK(!activate_ability(b, 1, source, 2, {{0, -1}}, paying(victim, green_red)));
+    CHECK(!activate_ability(b, 0, source, 1, {{0, -1}}, paying(victim, green_red)));
+    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, paying(source, green_red)));
+    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, paying(enemy, green_red)));
+    CHECK(!activate_ability(b, 0, source, 2, {}, paying(victim, green_red)));
+    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, paying(victim, blue_red)));
+    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, paying(victim, too_much)));
     player.battlefield[0].summoning_sick = true;
-    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, {victim, green_red}));
+    CHECK(!activate_ability(b, 0, source, 2, {{0, -1}}, paying(victim, green_red)));
     player.battlefield[0].summoning_sick = false;
     CHECK(player.mana.total() == 3 && !player.battlefield[0].tapped && player.graveyard.empty());
     CHECK(b.priority.stack.empty() && b.priority.pending.empty());
-    CHECK(activate_ability(b, 0, source, 2, {{0, -1}}, {victim, green_red}));
+    CHECK(activate_ability(b, 0, source, 2, {{0, -1}}, paying(victim, green_red)));
     CHECK(player.mana.blue == 1 && player.mana.total() == 1);
     CHECK(player.battlefield.size() == 1 && player.battlefield.front().tapped);
     CHECK(player.graveyard.size() == 1 && player.graveyard.front().identity.id == victim_card);
@@ -66,7 +83,7 @@ void test_cost_choice(const std::vector<card>& deck, const std::vector<card>& al
 void test_self_sacrifice(const std::vector<card>& deck) {
     Battle b = started_battle(deck);
     advance_to(b, turn_step::main1);
-    auto fixture = costed_ability(sacrifice_cost::source, card_type::artifact, true);
+    auto fixture = costed_ability(sacrifice_kind::source, card_type::artifact, true);
     put_on_battlefield(b, 0, fixture);
     auto& player = b.players[0];
     const int source = player.battlefield.front().id;

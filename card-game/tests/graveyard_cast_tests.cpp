@@ -2,12 +2,6 @@
 #include "zone_test_support.h"
 
 namespace {
-int put_in_graveyard(Battle& b, int player, const card& definition) {
-    const int index = put_in_hand(b, player, definition);
-    const auto object = engine_detail::move_card(b, b.players[player].hand[index].id, {zone::graveyard});
-    if (!object) throw std::runtime_error("test setup: could not move card to graveyard");
-    return *object;
-}
 
 void test_normal_and_graveyard_costs(const std::vector<card>& deck, const card& echo) {
     Battle b = started_battle(deck);
@@ -64,7 +58,7 @@ void test_exile_after_lost_target(const std::vector<card>& deck, const card& ech
     advance_to(b, turn_step::main1);
     const int victim = put_on_battlefield(b, 1, find_card(deck, "Grizzly Bear"));
     const int victim_id = b.players[1].battlefield[victim].id;
-    const int original = put_in_graveyard(b, 0, echo);
+    const int original = add_to_graveyard(b, 0, echo);
     const int physical = b.players[0].graveyard.back().identity.id;
     const auto initial = cards_by_owner(b);
     CHECK(!cast_from_graveyard(b, 0, original, {{1, victim}}));
@@ -84,10 +78,10 @@ void test_permissions_and_timing(const std::vector<card>& deck, const card& echo
     bear.cast_from_graveyard = graveyard_casting{};
     auto land = find_card(deck, "Forest");
     land.cast_from_graveyard = graveyard_casting{};
-    const int own_bear = put_in_graveyard(b, 0, bear);
-    const int own_land = put_in_graveyard(b, 0, land);
-    const int ordinary = put_in_graveyard(b, 0, find_card(deck, "Lightning Bolt"));
-    const int opponent_echo = put_in_graveyard(b, 1, echo);
+    const int own_bear = add_to_graveyard(b, 0, bear);
+    const int own_land = add_to_graveyard(b, 0, land);
+    const int ordinary = add_to_graveyard(b, 0, find_card(deck, "Lightning Bolt"));
+    const int opponent_echo = add_to_graveyard(b, 1, echo);
     const auto initial = cards_by_owner(b);
 
     CHECK(!cast_from_graveyard(b, 0, own_bear));
@@ -123,7 +117,7 @@ void test_exile_when_leaving_stack(const std::vector<card>& deck, const card& ec
     for (bool counter : {false, true}) {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
-        const int grave_id = put_in_graveyard(b, 0, echo);
+        const int grave_id = add_to_graveyard(b, 0, echo);
         const int physical = b.players[0].graveyard.back().identity.id;
         const int response = put_in_hand(b, 1, interruption);
         const auto initial = cards_by_owner(b);
@@ -155,8 +149,8 @@ void test_cannot_target_its_own_graveyard_object(const std::vector<card>& deck) 
     retrieval.cast_from_graveyard->cost.generic_cost = 1;
     retrieval.effects = {{effect_event::cast, effect_action::return_graveyard_to_hand, 0,
                           target_kind::own_graveyard_card}};
-    const int source = put_in_graveyard(b, 0, retrieval);
-    const int other = put_in_graveyard(b, 0, find_card(deck, "Grizzly Bear"));
+    const int source = add_to_graveyard(b, 0, retrieval);
+    const int other = add_to_graveyard(b, 0, find_card(deck, "Grizzly Bear"));
     const int physical = b.players[0].graveyard.back().identity.id;
     auto& state = b.players[0];
     state.mana.colorless = 1;

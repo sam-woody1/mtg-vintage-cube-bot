@@ -3,29 +3,11 @@
 #include "battle.h"
 #include "effects.h"
 #include "mana_abilities.h"
+#include "sacrifice_costs.h"
 #include "zones.h"
 
 #include <algorithm>
 #include <utility>
-
-namespace {
-std::optional<int> choose_sacrifice(Battle& b, const permanent& source, sacrifice_cost cost, int choice) {
-    switch (cost) {
-        case sacrifice_cost::none: return choice == 0 ? std::optional<int>{0} : std::nullopt;
-        case sacrifice_cost::source:
-            return choice == 0 || choice == source.id ? std::optional<int>{source.id} : std::nullopt;
-        case sacrifice_cost::another_creature:
-            if (choice == source.id) return std::nullopt;
-            [[fallthrough]];
-        case sacrifice_cost::creature:
-            const permanent* object = find_permanent(b, choice);
-            if (object && object->controller == source.controller && current_has_type(b, *object, card_type::creature))
-                return choice;
-            return std::nullopt;
-    }
-    return std::nullopt;
-}
-}
 
 bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                       const std::vector<target>& targets, const activation_payment& payment) {
@@ -49,6 +31,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     });
     if (ability == definitions.end() || ability->from_hand != (source == nullptr)) return false;
     if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
+    if (ability->sorcery_speed && !engine_detail::sorcery_timing(b, player)) return false;
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     const auto& instructions = definition.effects;
     if (std::none_of(instructions.begin(), instructions.end(), [ability_index](const effect& item) {
@@ -57,10 +40,9 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index),
                                     targets, player);
     if (!captured) return false;
-    std::optional<int> sacrifice = 0;
-    if (source) sacrifice = choose_sacrifice(b, *source, ability->sacrifice, payment.sacrifice_id);
-    else if (payment.sacrifice_id != 0) sacrifice.reset();
-    if (!sacrifice) return false;
+    const auto sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices,
+                                                           payment.choice.sacrifice_ids);
+    if (!sacrifices) return false;
 
     auto& state = b.players[player];
     const auto cost = choose_payment(state.mana, state.life - ability->life, ability->mana, payment.choice,
@@ -76,9 +58,13 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     state.mana = remaining;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) source->tapped = true;
-    if (*sacrifice != 0) engine_detail::move_card(b, *sacrifice, {zone::graveyard});
-    if (ability->from_hand)   // discarding the card is the cost
-        engine_detail::move_cards_simultaneously(b, {{source_id, {zone::graveyard}, true}});
+    // The costs that move objects are paid together.
+    std::vector<zone_move> moves;
+    for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});
+    if (ability->sacrifice_source) moves.push_back({source_id, {zone::graveyard}});
+    if (ability->return_source_to_hand) moves.push_back({source_id, {zone::hand}});
+    if (ability->from_hand) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     engine_detail::grant_priority(b, player);
     return true;
 }

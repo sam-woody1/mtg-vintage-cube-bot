@@ -21,7 +21,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 |---|---|---|---|
 | 0 | Pipeline + cards that work today (done) | 21 | 21 |
 | 1 | Mana and costs (done) | 118 | 97 |
-| 2 | Targeting, search, hand and library (in progress: 169) | ~168 | ~75 |
+| 2 | Targeting, search, hand and library (in progress: 175) | ~168 | ~75 |
 | 3 | Keywords, counters, tokens, combat | ~202 | ~34 |
 | 4 | Triggers, delayed effects, variable amounts | ~264 | ~62 |
 | 5 | Static effects, alternative costs, modes, choices | ~453 | ~189 |
@@ -193,8 +193,23 @@ Part 5: counterspell variants and bounce (done, 9 cards)
   - Mana Drain: a delayed trigger with a variable amount. Lose Focus: replicate (copies).
   - Mystic Confluence: modes. Brazen Borrower: adventure. Otawara: channel with cost reduction.
 
+Part 6: sacrifice as a cost (done, 6 cards)
+- **One sacrifice model.** A `sacrifice_requirement` is "a permanent you control matching a filter", optionally "another" (not the source). The player names what they sacrifice in `cost_choice::sacrifice_ids`, one per requirement in order, for spells, activated abilities and mana abilities alike. This replaces `activation_payment::sacrifice_id` and the fixed `creature`/`another_creature` kinds.
+  - Spells: the new `card_additional_costs` table ("As an additional cost to cast this spell, sacrifice a ..."). The sacrifice is paid with the other costs once the spell is on the stack, after targets are chosen, so sacrificing your own target makes it illegal.
+  - Activated abilities: `sacrifice` is `none`, `source`, `permanent` or `another`, with `sacrifice_filter`. New `return_to_hand` (returning the source is part of the cost) and `sorcery_speed` columns.
+  - Mana abilities: `sacrifice_filter` adds "Sacrifice a <filter>" to the cost.
+  - The loader refuses controller or tapped terms in sacrifice filters, a filter without a sacrifice, a source that is both sacrificed and returned, and additional costs on permanents.
+- **Subtype filter terms.** A capitalised target filter term is a printed subtype ('Forest'), so filters can name land types and creature types.
+- The CLI asks for each sacrifice by battlefield index. The oracle cost test now also checks sacrifice counts, "Return this" costs and spell additional costs against the printed text.
+- Engine tests are in `tests/sacrifice_cost_tests.cpp` and use original fixture cards 88–92. They include 9 database rows the loader must reject.
+- Playable: Tinker, Natural Order, Goblin Bombardment, Zuran Orb, Recurring Nightmare and Orcish Lumberjack. Tests are in `tests/cube_stage2f_tests.cpp`.
+- A mutation run changed 26 rows (`tools/mutations/stage2f-sacrifice.txt`), and each one fails the suite. Engine mutations (ignoring "another", the filter, subtypes, sorcery speed, repeated or extra picks, or skipping any of the sacrifices or the return) also fail it. Two needed new tests.
+- Deferred:
+  - Bone Shards and Bitter Triumph: "creature or planeswalker" targets (Stage 6). Discard as a cost goes with them.
+  - Mox Diamond: a replacement that discards a land. Thopter Foundry, Legion Extruder and Castle Doom: tokens. Sylvan Safekeeper: shroud. Broadside Bombardiers: boast and the sacrificed permanent's mana value. Bolas's Citadel: casting from the library.
+
 Remaining parts:
-- **Discard and sacrifice as a cost** (Bone Shards, Tinker, Natural Order, Mox Diamond), carried over from part 4.
+- **Discard as a cost** (Mox Diamond's replacement, Psychic Frog), carried over from part 4.
 - **Tap/untap effects**, **edicts and sacrifice as an effect**, and **put onto the battlefield from hand** (Show and Tell, Sneak Attack base).
 
 ## Engine refactor after Stage 2 part 4 (done)

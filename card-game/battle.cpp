@@ -4,6 +4,7 @@
 #include "combat.h"
 #include "continuous_effects.h"
 #include "mana_abilities.h"
+#include "sacrifice_costs.h"
 #include "triggers.h"
 #include "zones.h"
 #include <algorithm>
@@ -16,9 +17,13 @@ static bool is_main_phase_of(const Battle& b, int player_index){
            (b.step == turn_step::main1 || b.step == turn_step::main2);
 }
 
+bool engine_detail::sorcery_timing(const Battle& b, int player) {
+    return is_main_phase_of(b, player) && b.priority.stack.empty();
+}
+
 static bool can_cast_now(const Battle& b, int player_index, const card& c){
     if(c.has_type(card_type::instant)) return true;
-    return is_main_phase_of(b, player_index) && b.priority.stack.empty();
+    return engine_detail::sorcery_timing(b, player_index);
 }
 
 static bool play_land(Battle& b, int player_index, int hand_index){
@@ -115,6 +120,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         })) return false;
     const auto payment = plan_spell_payment(p, definition, cost, choice, allocation);
     if (!payment) return false;
+    // Sacrifices are paid with the other costs, after the spell is on the stack (rule 601.2h).
+    const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, definition.additional_sacrifices,
+                                                           choice.sacrifice_ids);
+    if (!sacrifices) return false;
     if (!engine_detail::move_spell_to_stack(b, from, player_index, std::move(*captured), exile_on_leave_stack))
         return false;
     auto& entry = b.priority.stack.back();
@@ -123,6 +132,11 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
     if (payment->life > 0) lose_life(p, payment->life);
+    if (!sacrifices->empty()) {
+        std::vector<zone_move> moves;
+        for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});
+        engine_detail::move_cards_simultaneously(b, moves);
+    }
     // The spell becomes cast once its costs are paid (rule 601.2i).
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
     cast.object = card_filter_subject(entry.source, player_index, entry.x);

@@ -1,6 +1,7 @@
 #include "mana_abilities.h"
 #include "continuous_effects.h"
 #include "damage.h"
+#include "sacrifice_costs.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -141,6 +142,9 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (ability == abilities.end() || static_cast<std::size_t>(option) >= ability->options.size()) return false;
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     if (ability->tap_source && (!source || !can_tap_as_cost(b, *source))) return false;
+    const auto sacrifices = engine_detail::check_sacrifices(b, player, object_id, ability->sacrifices,
+                                                           choice.sacrifice_ids);
+    if (!sacrifices) return false;
     auto& state = b.players[player];
     if (ability->life > state.life) return false;   // rule 119.4: a player can pay only life they have
     const auto cost = choose_payment(state.mana, state.life - ability->life, ability->cost, choice, allocation);
@@ -158,6 +162,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (ability->discard_hand)
         for (const auto& card_in_hand : state.hand) to_graveyard.push_back({card_in_hand.id, {zone::graveyard}, true});
     if (ability->sacrifice_source) to_graveyard.push_back({object_id, {zone::graveyard}});
+    for (int id : *sacrifices) to_graveyard.push_back({id, {zone::graveyard}});
     if (to_graveyard.size() == 1) {
         moved = engine_detail::request_card_move(b, to_graveyard.front().object_id, {zone::graveyard});
     } else if (!to_graveyard.empty()) {

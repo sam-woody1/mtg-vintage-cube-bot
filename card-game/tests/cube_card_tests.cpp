@@ -24,16 +24,20 @@ struct ability_cost {
     mana_cost mana{};
     int life = 0;
     bool sacrifice_source = false;
+    int sacrifices = 0;            // "Sacrifice a/an/another ..."
+    bool return_to_hand = false;   // "Return this ... to its owner's hand"
     bool operator==(const ability_cost& other) const {
         return from_hand == other.from_hand && tap == other.tap && mana == other.mana && life == other.life &&
-            sacrifice_source == other.sacrifice_source;
+            sacrifice_source == other.sacrifice_source && sacrifices == other.sacrifices &&
+            return_to_hand == other.return_to_hand;
     }
 };
 
 std::string describe(const ability_cost& cost) {
     std::ostringstream text;
     text << (cost.from_hand ? "from hand " : "") << (cost.tap ? "{T} " : "") << "mana value "
-         << cost.mana.mana_value() << " life " << cost.life << (cost.sacrifice_source ? " sacrifice" : "");
+         << cost.mana.mana_value() << " life " << cost.life << (cost.sacrifice_source ? " sacrifice" : "")
+         << " sacrifices " << cost.sacrifices << (cost.return_to_hand ? " return to hand" : "");
     return text.str();
 }
 
@@ -72,7 +76,18 @@ std::vector<ability_cost> printed_costs(const card& c) {
         if (std::regex_search(cost, match, pay_life)) printed.life = std::stoi(match[1].str());
         printed.sacrifice_source = cost.find("Sacrifice this") != std::string::npos ||
             cost.find("Sacrifice " + c.card_name) != std::string::npos;
+        static const std::regex sacrifice_other(R"(Sacrifice (a|an|another) )");
+        printed.sacrifices = static_cast<int>(std::distance(
+            std::sregex_iterator(cost.begin(), cost.end(), sacrifice_other), std::sregex_iterator()));
+        printed.return_to_hand = cost.find("Return this") != std::string::npos;
         costs.push_back(printed);
+    }
+    // "As an additional cost to cast this spell, sacrifice a ...": one entry for the spell itself.
+    static const std::regex additional(R"(As an additional cost to cast this spell, sacrifice (a|an) )");
+    if (std::regex_search(c.rules_text, additional)) {
+        ability_cost spell;
+        spell.sacrifices = 1;
+        costs.push_back(spell);
     }
     return costs;
 }
@@ -82,9 +97,16 @@ std::vector<ability_cost> loaded_costs(const card& c) {
     if (!(c.produces == mana_cost{})) costs.push_back({false, true});
     for (const auto& ability : c.activated_abilities)
         costs.push_back({ability.from_hand, ability.tap_source, ability.mana, ability.life,
-                         ability.sacrifice == sacrifice_cost::source});
+                         ability.sacrifice_source, static_cast<int>(ability.sacrifices.size()),
+                         ability.return_source_to_hand});
     for (const auto& ability : c.mana_abilities)
-        costs.push_back({false, ability.tap_source, ability.cost, ability.life, ability.sacrifice_source});
+        costs.push_back({false, ability.tap_source, ability.cost, ability.life, ability.sacrifice_source,
+                         static_cast<int>(ability.sacrifices.size())});
+    if (!c.additional_sacrifices.empty()) {
+        ability_cost spell;
+        spell.sacrifices = static_cast<int>(c.additional_sacrifices.size());
+        costs.push_back(spell);
+    }
     return costs;
 }
 

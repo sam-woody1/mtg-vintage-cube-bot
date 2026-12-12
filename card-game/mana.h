@@ -34,6 +34,7 @@ struct cost_choice {
     int x = 0;
     std::vector<int> hybrid{};             // per hybrid symbol, in order: 0 = first color, 1 = second
     std::vector<bool> phyrexian_life{};    // per Phyrexian symbol, WUBRG order: true = pay 2 life
+    std::vector<int> sacrifice_ids{};      // per "sacrifice a ..." cost, in order: the permanent's ID
 };
 
 // A cost after its choices: plain mana plus life.
