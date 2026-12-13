@@ -43,6 +43,11 @@ static void show_hand(const Player& p){
         const card& definition = p.hand[i].source;
         std::cout << i << ": " << definition.card_name;
         if(!definition.rules_text.empty()) std::cout << " (" << definition.rules_text << ")";
+        if (definition.face_card) {
+            std::cout << (definition.face == face_kind::adventure ? " // Adventure " : " // Prepare ")
+                      << definition.face_card->card_name << " " << mana_text(definition.face_card->cost);
+            if (!definition.face_card->rules_text.empty()) std::cout << " (" << definition.face_card->rules_text << ")";
+        }
         show_mana_abilities(hand_mana_abilities(definition), "mana-hand");
         std::cout << "\n";
     }
@@ -94,6 +99,9 @@ static void show_battlefield(const Battle& b, const Player& p){
         if(perm.attached_to != 0)
             if(const permanent* equipped = find_permanent(b, perm.attached_to))
                 std::cout << " (attached to " << equipped->source->card_name << ")";
+        if(perm.prepared && perm.source->face_card)
+            std::cout << " (prepared: " << perm.source->face_card->card_name << " "
+                      << mana_text(perm.source->face_card->cost) << ")";
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
@@ -510,6 +518,38 @@ static bool do_graveyard_cast(Battle& b, int player) {
     return true;
 }
 
+// "adventure <hand index>": cast an adventurer card as its adventure.
+static bool do_adventure(Battle& b, int player) {
+    int i;
+    if (!read_int(i)) return false;
+    const Player& p = b.players[player];
+    if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || p.hand[i].source->face != face_kind::adventure) {
+        std::cout << "No adventurer card at " << i << ".\n";
+        return true;
+    }
+    std::vector<target> targets;
+    cost_choice choice;
+    choice.adventure = true;
+    if (!read_targets(*p.hand[i].source->face_card, effect_event::cast, targets)) return false;
+    if (!play_card(b, player, i, targets, choice)) std::cout << "Can't cast that adventure.\n";
+    return true;
+}
+
+// "cast-prepared <battlefield index>": cast a copy of a prepared permanent's spell.
+static bool do_prepared_cast(Battle& b, int player) {
+    int i;
+    if (!read_int(i)) return false;
+    const Player& p = b.players[player];
+    if (i < 0 || static_cast<std::size_t>(i) >= p.battlefield.size() || !p.battlefield[i].prepared) {
+        std::cout << "No prepared permanent at " << i << ".\n";
+        return true;
+    }
+    std::vector<target> targets;
+    if (!read_targets(*p.battlefield[i].source->face_card, effect_event::cast, targets)) return false;
+    if (!cast_prepared(b, player, p.battlefield[i].id, targets)) std::cout << "Can't cast that spell now.\n";
+    return true;
+}
+
 static bool do_permitted_cast(Battle& b, int player) {
     int id;
     if (!read_int(id)) return false;
@@ -592,7 +632,7 @@ static bool do_priority(Battle& b, int player){
               << "Commands: play <hand index>, tap <battlefield index>, "
                  "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
                  "activate <battlefield index> <ability index>, cast-graveyard <card ID>, "
-                 "cast-permitted <card ID>, pass\n> ";
+                 "cast-permitted <card ID>, adventure <hand index>, cast-prepared <battlefield index>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
@@ -604,6 +644,10 @@ static bool do_priority(Battle& b, int player){
         return do_graveyard_cast(b, player);
     } else if (cmd == "cast-permitted") {
         return do_permitted_cast(b, player);
+    } else if (cmd == "adventure") {
+        return do_adventure(b, player);
+    } else if (cmd == "cast-prepared") {
+        return do_prepared_cast(b, player);
     } else if (const auto result = do_mana_command(b, player, cmd)) {
         return *result;
     } else if(cmd == "play"){

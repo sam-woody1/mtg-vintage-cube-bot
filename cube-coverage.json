@@ -8,17 +8,17 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "e812620aa0f113e9aff8884b743d494cd4e6e74bef5c61b06b34878a77f43a17",
-      "entries": 65
+      "sha256": "0d33637b5559c54fe95bacd221a58dcd102b31237815d3cd086d07a57a82505a",
+      "entries": 66
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "812a9948955f29d692ff18a487d5ee806ec3f93f7d23708f8d2a1714dd0dc6a5",
-      "entries": 278
+      "sha256": "7b1708c7eb6e1f9a1183e4b7e69f95aaca197d2b7f89bdb0510dfd5e0b0281c1",
+      "entries": 285
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
-      "sha256": "e1ba078e14defb95faec7d09f17063dc2e906e9558ffe57d4e39b1502c6eec66",
+      "sha256": "e0b2fb2197750fe4b0296ec24388cce79f811aba4da132346be80a07ba6c014b",
       "entries": 552
     },
     "oracle": {
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 278,
-      "registered_without_gameplay": 274
+      "implemented_with_behaviour_test": 282,
+      "registered_without_gameplay": 270
     },
     "tags": {
       "activated_ability": 216,
@@ -3154,7 +3154,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 73,
@@ -7504,7 +7504,7 @@
       "missing_primitives": [
         "multiple_faces"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 197,
@@ -7550,7 +7550,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 198,
@@ -10684,7 +10684,7 @@
         "keyword_gap",
         "multiple_faces"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 276,

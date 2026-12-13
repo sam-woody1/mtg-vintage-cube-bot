@@ -217,6 +217,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"untap_chosen", effect_action::untap_chosen},
     {"return_top_graveyard_creature", effect_action::return_top_graveyard_creature},
     {"attach", effect_action::attach},
+    {"prepare", effect_action::prepare},
     {"sacrifice_it", effect_action::sacrifice_it},
     {"exile_it", effect_action::exile_it},
     {"return_it", effect_action::return_it},
@@ -399,7 +400,7 @@ mana_cost parse_mana_cost(std::string_view text) {
 }
 
 static const std::string card_select =
-    "SELECT id, name, mana_cost, rules_text, power, toughness, produces, loyalty "
+    "SELECT id, name, mana_cost, rules_text, power, toughness, produces, loyalty, is_face "
     "FROM cards";
 
 static card read_card_row(const named_row& row) {
@@ -413,6 +414,7 @@ static card read_card_row(const named_row& row) {
         result.loyalty = row.integer("loyalty");
         if (result.loyalty <= 0) throw std::runtime_error(result.card_name + ": loyalty must be positive");
     }
+    result.is_face = row.integer("is_face") != 0;
 
     try {
         result.cost     = parse_mana_cost(row.text("mana_cost"));
@@ -1002,10 +1004,19 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "no_delirium") e.condition = effect_condition::no_delirium;
             else if (condition == "alternative_paid") e.condition = effect_condition::alternative_paid;
             else if (condition == "no_source_counters") e.condition = effect_condition::no_source_counters;
+            else if (condition == "controls_at_least") e.condition = effect_condition::controls_at_least;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
-        if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches))
-            throw std::runtime_error("condition_filter belongs to (and is needed by) a target_matches condition");
+        const bool counts = e.condition == effect_condition::controls_at_least;
+        if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches || counts))
+            throw std::runtime_error("condition_filter belongs to (and is needed by) target_matches and controls_at_least");
+        e.condition_count = row.integer("condition_count");
+        if ((e.condition_count > 0) != counts)
+            throw std::runtime_error("controls_at_least needs a positive condition_count, and only it has one");
+        if (counts) {
+            e.condition_filter = parse_target_filter(row.text("condition_filter"));
+            if (e.condition_filter.another) throw std::runtime_error("condition_filter can't use 'another'");
+        }
         if (e.condition == effect_condition::target_matches) {
             if (!is_chosen_target_kind(e.target))
                 throw std::runtime_error("target_matches needs a chosen target");
@@ -1444,8 +1455,10 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (t == target_kind::permanent && e.action != effect_action::apply_continuous &&
         e.action != effect_action::destroy && e.action != effect_action::exile &&
         e.action != effect_action::put_counters && e.action != effect_action::remove_counters &&
-        e.action != effect_action::into_library && e.action != effect_action::damage)
-        fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library and damage");
+        e.action != effect_action::into_library && e.action != effect_action::damage &&
+        e.action != effect_action::return_to_hand)
+        fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage and "
+             "return_to_hand");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token)
         fail("token_card_id, token_tapped and token_attacking are for create_token");
     if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
@@ -1496,8 +1509,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         if (!c.is_permanent() || e.event == effect_event::cast)
             fail("target 'self' is for a permanent's own abilities");
         if (e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
-            e.action != effect_action::put_counters && e.action != effect_action::double_counters)
-            fail("target 'self' works with adjust_stats, apply_continuous and counters");
+            e.action != effect_action::put_counters && e.action != effect_action::double_counters &&
+            e.action != effect_action::prepare)
+            fail("target 'self' works with adjust_stats, apply_continuous, counters and prepare");
         if (c.has_type(card_type::land) || (!c.has_type(card_type::creature) && e.action == effect_action::adjust_stats))
             fail("adjust_stats on 'self' needs a creature");
     }
@@ -1665,6 +1679,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::return_top_graveyard_creature:
             if (t != target_kind::you || e.amount != 0)
                 fail("return_top_graveyard_creature needs target 'you' and amount 0");
+            break;
+        case effect_action::prepare:
+            if (t != target_kind::self || e.amount != 0) fail("prepare needs target 'self' and amount 0");
+            if (c.face != face_kind::prepare) fail("only a card with a prepare spell becomes prepared");
             break;
         case effect_action::attach:
             // "Attach to target creature you control": an Equipment's own ability.
@@ -1853,6 +1871,13 @@ static triggered_ability read_trigger_row(const named_row& row) {
     condition.min_nth_this_turn = row.integer("min_nth_this_turn");
     if (row.supplied("granted")) ability.granted = row.flag("granted");
     if (row.supplied("filter")) ability.filter = parse_target_filter(row.text("filter"));
+    ability.if_controls_count = row.integer("if_controls_count");
+    if (row.supplied("if_controls_filter") != (ability.if_controls_count > 0))
+        throw std::runtime_error("if_controls_filter and a positive if_controls_count go together");
+    if (ability.if_controls_count > 0) {
+        ability.if_controls_filter = parse_target_filter(row.text("if_controls_filter"));
+        if (ability.if_controls_filter.another) throw std::runtime_error("if_controls_filter can't use 'another'");
+    }
     return ability;
 }
 
@@ -1913,7 +1938,8 @@ static static_ability read_static_row(const named_row& row) {
         {"adjust_stats", static_effect::adjust_stats}, {"grant_keyword", static_effect::grant_keyword},
         {"extra_land_plays", static_effect::extra_land_plays}, {"cost_increase", static_effect::cost_increase},
         {"attacks_each_combat", static_effect::attacks_each_combat}, {"doesnt_untap", static_effect::doesnt_untap},
-        {"instant_speed_loyalty", static_effect::instant_speed_loyalty}, {"crew_bonus", static_effect::crew_bonus}};
+        {"instant_speed_loyalty", static_effect::instant_speed_loyalty}, {"crew_bonus", static_effect::crew_bonus},
+        {"blocks_only_flying", static_effect::blocks_only_flying}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -1924,7 +1950,8 @@ static static_ability read_static_row(const named_row& row) {
     const bool affects_permanents = characteristic || ability.effect == static_effect::attacks_each_combat ||
                                     ability.effect == static_effect::doesnt_untap ||
                                     ability.effect == static_effect::instant_speed_loyalty ||
-                                    ability.effect == static_effect::crew_bonus;
+                                    ability.effect == static_effect::crew_bonus ||
+                                    ability.effect == static_effect::blocks_only_flying;
     if (row.supplied("affects")) {
         const auto affects = row.text("affects");
         if (affects == "self") ability.affects_self = true;
@@ -1940,9 +1967,9 @@ static static_ability read_static_row(const named_row& row) {
     if (!affects_permanents && (named || !ability.filter.empty()))
         fail("this effect affects no permanents");
     if ((ability.effect == static_effect::doesnt_untap || ability.effect == static_effect::instant_speed_loyalty ||
-         ability.effect == static_effect::crew_bonus) &&
+         ability.effect == static_effect::crew_bonus || ability.effect == static_effect::blocks_only_flying) &&
         !ability.affects_self)
-        fail("doesnt_untap, instant_speed_loyalty and crew_bonus affect 'self'");
+        fail("doesnt_untap, instant_speed_loyalty, crew_bonus and blocks_only_flying affect 'self'");
     for (const auto& alternative : ability.filter.alternatives)
         if (alternative.tapped || alternative.attacking)
             fail("tapped and attacking aren't static filter terms");   // checked only at fixed points
@@ -2041,6 +2068,13 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         if (condition.nth_this_turn != 0 && condition.min_nth_this_turn != 0)
             fail("nth_this_turn or min_nth_this_turn, not both");
         if (condition.min_nth_this_turn == 1) fail("min_nth_this_turn 1 is every one: leave it out");
+        // An intervening "if" is checked again as the ability resolves (rule 603.4).
+        if (ability.if_controls_count > 0)
+            for (const effect& e : c.effects)
+                if (e.event == effect_event::triggered && e.ability_index == ability.ability_index &&
+                    (e.condition != effect_condition::controls_at_least ||
+                     e.condition_count != ability.if_controls_count))
+                    fail("an intervening if's effect rows check it again with the same controls_at_least");
         if ((condition.from || condition.to) && !zone_change) fail("trigger zones are for zone changes");
         if ((event == trigger_event::enters && condition.to) ||
             (event == trigger_event::leaves_battlefield && condition.from) ||
@@ -2295,7 +2329,7 @@ card load_card(const std::string& database_path,
                const std::string& card_name) {
     const auto cards = load_all_cards(database_path);
     for (const card& c : cards) {
-        if (c.card_name == card_name) return c;
+        if (c.card_name == card_name && !c.is_face) return c;   // a face isn't a card
     }
     for (const auto& entry : load_cube_catalog(database_path)) {
         if (entry.list_name != card_name && entry.canonical_name != card_name) continue;
@@ -2360,12 +2394,6 @@ std::vector<card> load_all_cards(const std::string& database_path) {
     const named_row card_row(card_query.get());
     while (next_row(db.get(), card_query.get())) {
         card c = read_card_row(card_row);
-        const auto [existing, inserted] = id_by_name.emplace(c.card_name, c.id);
-        if (!inserted) {
-            throw std::runtime_error("Two cards are named " + c.card_name + " (ids "
-                                     + std::to_string(existing->second) + " and "
-                                     + std::to_string(c.id) + ")");
-        }
         index_by_id[c.id] = cards.size();
         cards.push_back(c);
     }
@@ -2606,6 +2634,52 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         }
     }
 
+    // Second faces (card_faces). A face is a cards row of its own but not a card by itself.
+    if (require_table(db.get(), "card_faces")) {
+        auto rows = prepare(db.get(), "SELECT card_id, face_card_id, kind, enters_prepared FROM card_faces ORDER BY card_id;");
+        while (next_row(db.get(), rows.get())) {
+            card& front = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 0), "card_faces");
+            card& face = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 1), "card_faces");
+            const std::string kind = column_string(rows.get(), 2);
+            front.face = kind == "adventure" ? face_kind::adventure : face_kind::prepare;
+            front.face_card_id = face.id;
+            front.enters_prepared = sqlite3_column_int(rows.get(), 3) != 0;
+            const auto fail = [&](const std::string& why) { throw std::runtime_error(front.card_name + ": " + why); };
+            if (!face.is_face) fail(face.card_name + " is a face: its cards row needs is_face 1");
+            if (front.id == face.id) fail("a card isn't its own face");
+            if (front.token || face.token) fail("tokens have no faces");
+            if (!front.has_type(card_type::creature)) fail("adventurer and preparation cards are creatures");
+            if (!face.has_type(card_type::instant) && !face.has_type(card_type::sorcery))
+                fail("an adventure or prepare face is an instant or sorcery");
+            if (face.has_type(card_type::creature) || face.has_type(card_type::land))
+                fail("an adventure or prepare face is only an instant or sorcery");
+            if ((front.face == face_kind::adventure) != face.has_subtype("Adventure"))
+                fail("an adventure face, and only it, has the subtype Adventure");
+            if (front.enters_prepared && front.face != face_kind::prepare) fail("enters_prepared is for prepare faces");
+            if (face.cast_from_graveyard || !face.cost_options.empty() || !face.activated_abilities.empty() ||
+                !face.triggers.empty() || !face.statics.empty())
+                fail("a face has only its spell instructions");
+        }
+    }
+    for (const card& c : cards)
+        if (c.is_face && std::none_of(cards.begin(), cards.end(), [&](const card& front) {
+                return front.face_card_id == c.id;
+            }))
+            throw std::runtime_error(c.card_name + ": is_face 1, but no card_faces row names it");
+    // Names are unique among cards; a face may repeat one ("Lightning Bolt").
+    for (const card& c : cards) {
+        if (c.is_face) continue;
+        const auto [existing, inserted] = id_by_name.emplace(c.card_name, c.id);
+        if (!inserted)
+            throw std::runtime_error("Two cards are named " + c.card_name + " (ids " +
+                                     std::to_string(existing->second) + " and " + std::to_string(c.id) + ")");
+    }
+    for (const card& c : cards)
+        if (c.is_face && std::any_of(cards.begin(), cards.end(), [&](const card& other) {
+                return &other != &c && other.is_face && other.card_name == c.card_name;
+            }))
+            throw std::runtime_error("Two faces are named " + c.card_name);
+
     for (card& c : cards) {
         if (c.modes)
             for (const effect& e : c.effects) c.modes->count = std::max(c.modes->count, e.mode);
@@ -2616,6 +2690,14 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         validate_card(c);
     }
     resolve_token_definitions(cards, index_by_id);
+    // Each front carries its face's definition (tokens it creates included).
+    if (require_table(db.get(), "card_faces")) {
+        auto rows = prepare(db.get(), "SELECT card_id, face_card_id FROM card_faces;");
+        while (next_row(db.get(), rows.get())) {
+            card& front = cards[index_by_id.at(sqlite3_column_int(rows.get(), 0))];
+            front.face_card = std::make_shared<const card>(cards[index_by_id.at(sqlite3_column_int(rows.get(), 1))]);
+        }
+    }
     return cards;
 }
 
@@ -2657,6 +2739,8 @@ std::vector<card> load_deck(const std::string& database_path, const std::string&
                                      + ", but no card has that id");
         }
         if (found->second.token) throw std::runtime_error(deck_name + ": lists the token " + found->second.card_name);
+        if (found->second.is_face)
+            throw std::runtime_error(deck_name + ": lists " + found->second.card_name + ", another card's face");
         for (int i = 0; i < count; ++i) {
             deck.push_back(found->second);
         }

@@ -17,7 +17,10 @@ void run_cube_catalog_tests() {
             // Cube cards use ID 1000 + their CubeList.txt line.
             CHECK(*row.gameplay_card_id == 1000 + row.source_line);
             linked.insert(row.canonical_name);
-            CHECK(load_card("cards.db", row.list_name).card_name == row.canonical_name);
+            // A card with a second face is named for both ("Brazen Borrower // Petty Theft").
+            const card loaded = load_card("cards.db", row.list_name);
+            CHECK((loaded.face_card ? loaded.card_name + " // " + loaded.face_card->card_name : loaded.card_name) ==
+                  row.canonical_name);
         }
     }
     CHECK(identities.size() == registry.size());
@@ -49,6 +52,7 @@ void run_cube_catalog_tests() {
     all_tested.insert(all_tested.end(), cube_stage5c_cards_with_tests.begin(), cube_stage5c_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage6a_cards_with_tests.begin(), cube_stage6a_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage6b_cards_with_tests.begin(), cube_stage6b_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage6c_cards_with_tests.begin(), cube_stage6c_cards_with_tests.end());
     const std::set<std::string> tested(all_tested.begin(), all_tested.end());
     CHECK(tested.size() == all_tested.size());
     CHECK(linked == tested);

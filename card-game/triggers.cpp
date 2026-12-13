@@ -49,6 +49,8 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->x < ability.condition.min_source_x) return;
     }
+    if (ability.if_controls_count > 0 &&
+        controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
     if (ability.condition.evoked) {
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;

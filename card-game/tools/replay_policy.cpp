@@ -57,6 +57,18 @@ std::optional<game_action> priority_action(Battle& b, int player) {
         for (std::size_t i = 0; i < state.hand.size(); ++i)
             if (auto picks = choose_targets(b, player, targets_needed(state.hand[i].source)))
                 if (auto result = attempt(play_action{state.hand[i].id, std::move(*picks)})) return result;
+        for (const auto& object : state.hand) {   // an adventure (rule 715.3)
+            if (object.source->face != face_kind::adventure || !object.source->face_card) continue;
+            cost_choice adventure;
+            adventure.adventure = true;
+            if (auto picks = choose_targets(b, player, targets_needed(*object.source->face_card)))
+                if (auto result = attempt(play_action{object.id, std::move(*picks), adventure})) return result;
+        }
+        for (const auto& object : state.battlefield) {   // a prepared permanent's spell
+            if (!object.prepared || !object.source->face_card) continue;
+            if (auto picks = choose_targets(b, player, targets_needed(*object.source->face_card)))
+                if (auto result = attempt(prepared_cast_action{object.id, std::move(*picks)})) return result;
+        }
         for (const auto& object : state.graveyard) {
             if (!object.source->cast_from_graveyard) continue;
             if (auto picks = choose_targets(b, player, targets_needed(object.source), object.id))

@@ -48,6 +48,8 @@ struct cost_choice {
     std::vector<int> modes{};
     // Activated abilities with crew: the creatures tapped to pay it.
     std::vector<int> tap_ids{};
+    // play_card: cast an adventurer card from hand as its adventure (rule 715.3).
+    bool adventure = false;
 };
 
 // A cost after its choices: plain mana plus life.

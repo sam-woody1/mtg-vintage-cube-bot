@@ -80,6 +80,7 @@ static bool can_block(const Battle& b, const permanent& blocker, const permanent
     if (has_protection_from(b, attacker, permanent_qualities(b, blocker))) return false;
     if (current_has_keyword(b, attacker, keyword::flying) && !current_has_keyword(b, blocker, keyword::flying) &&
         !current_has_keyword(b, blocker, keyword::reach)) return false;
+    if (blocks_only_flying(b, blocker) && !current_has_keyword(b, attacker, keyword::flying)) return false;
     return true;
 }
 bool declare_blockers(Battle& b, const std::vector<block>& blocks){

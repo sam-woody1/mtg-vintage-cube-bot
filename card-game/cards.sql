@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS decks;
 DROP TABLE IF EXISTS card_keywords;
 DROP TABLE IF EXISTS card_entering_counters;
 DROP TABLE IF EXISTS token_cards;
+DROP TABLE IF EXISTS card_faces;
 DROP TABLE IF EXISTS card_triggers;
 DROP TABLE IF EXISTS card_effects;
 DROP TABLE IF EXISTS card_activated_abilities;
@@ -34,14 +35,18 @@ DROP TABLE IF EXISTS cards;
 --   produces  : mana made when tapped, e.g. '{G}'; NULL if it makes none.
 CREATE TABLE cards (
     id         INTEGER PRIMARY KEY,
-    name       TEXT NOT NULL UNIQUE,
+    name       TEXT NOT NULL,
     mana_cost  TEXT NOT NULL DEFAULT '',
     rules_text TEXT NOT NULL DEFAULT '',
     power      INTEGER,
     toughness  INTEGER,
     produces   TEXT,
-    loyalty    INTEGER   -- planeswalkers only: printed loyalty
+    loyalty    INTEGER,  -- planeswalkers only: printed loyalty
+    -- 1: another card's second face (card_faces), whose name may repeat a card's ("Lightning Bolt").
+    is_face    INTEGER NOT NULL DEFAULT 0 CHECK (is_face IN (0, 1))
 );
+-- Card names are unique; faces are not cards.
+CREATE UNIQUE INDEX cards_unique_name ON cards (name) WHERE is_face = 0;
 
 -- One row per type a card has.
 --   type: Creature, Instant, Sorcery, Land, Artifact, Enchantment
@@ -259,7 +264,7 @@ CREATE TABLE card_static_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     effect TEXT NOT NULL CHECK (effect IN ('adjust_stats', 'grant_keyword', 'extra_land_plays', 'cost_increase',
-        'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus')),
+        'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -291,6 +296,11 @@ CREATE TABLE card_triggers (
     -- 1: not the permanent's own ability; a grant_trigger instruction (amount = this ability_index)
     -- gives it to the controller until end of turn ("Whenever ... this turn, draw a card").
     granted INTEGER NOT NULL DEFAULT 0 CHECK (granted IN (0, 1)),
+    -- An intervening "if" (rule 603.4): "if you control eight or more lands". It triggers only if
+    -- its controller controls if_controls_count permanents matching if_controls_filter; each of
+    -- its effect rows checks it again with condition 'controls_at_least'.
+    if_controls_filter TEXT,
+    if_controls_count INTEGER NOT NULL DEFAULT 0 CHECK (if_controls_count >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -450,8 +460,9 @@ CREATE TABLE card_effects (
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked',
                                         'target_matches', 'delirium', 'no_delirium', 'alternative_paid',
-                                        'no_source_counters')),
-    condition_filter TEXT,   -- target_matches: "if it's blue"
+                                        'no_source_counters', 'controls_at_least')),
+    condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted
+    condition_count INTEGER NOT NULL DEFAULT 0,   -- controls_at_least: how many
     mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
     target_filter TEXT,
     search_filter TEXT,
@@ -487,6 +498,19 @@ CREATE TABLE card_effects (
 -- Token definitions (rule 111): a cards row with no mana cost, its types, keywords and abilities
 -- as for any card, and a row here with its colors ('' for colorless, else letters from WUBRG).
 -- A deck can't list one. create_token (amount, target a player, token_card_id) makes them.
+-- A card's second face (Stage 6 part 3): a full cards row of its own, never a card by itself.
+--   kind: 'adventure' (rule 715: cast from hand as the adventure, then exiled; the creature may
+--         be cast from exile) or 'prepare' (while the permanent is prepared, its controller may
+--         cast a copy of this spell).
+--   enters_prepared: "This creature enters prepared." (prepare only)
+-- A face's name may repeat a real card's ("Lightning Bolt"); the cube catalog never links faces.
+CREATE TABLE card_faces (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    face_card_id INTEGER NOT NULL UNIQUE REFERENCES cards(id),
+    kind TEXT NOT NULL CHECK (kind IN ('adventure', 'prepare')),
+    enters_prepared INTEGER NOT NULL DEFAULT 0 CHECK (enters_prepared IN (0, 1))
+);
+
 CREATE TABLE token_cards (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
     colors TEXT NOT NULL DEFAULT ''
@@ -1480,6 +1504,36 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (171, 2, 'triggered', 'gain_life', 1, 'you', 2, NULL, NULL, NULL, NULL, NULL),
     (173, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL),
     (173, 2, 'activated', 'gain_life', 3, 'you', 1, NULL, NULL, NULL, 'no_source_counters', 'charge');
+-- Fixture cards 174-181, Stage 6 part 3: adventures and prepare. Faces are cards rows with
+-- is_face 1, linked by card_faces. Also blocks_only_flying and an intervening "if you control".
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, is_face) VALUES
+    (174, 'Thornwick Courier', '{1}{G}', 'Flying', 2, 2, 0),
+    (175, 'Quick Errand', '{G}', 'Quick Errand deals 2 damage to target creature.', NULL, NULL, 1),
+    (176, 'Vigil Scholar', '{1}{R}', 'This creature enters prepared. {3}: This creature becomes prepared.', 2, 2, 0),
+    (177, 'Spark Lesson', '{R}', 'Spark Lesson deals 2 damage to any target.', NULL, NULL, 1),
+    (178, 'Cloudwatch Heron', '{1}{U}', 'Reach. This creature can block only creatures with flying.', 1, 3, 0),
+    (179, 'Terrace Sentinel', '{1}{W}',
+         'Whenever this creature attacks, if you control three or more lands, put a +1/+1 counter on it.', 2, 2, 0),
+    (180, 'Field Tutor', '{2}{G}', 'This creature enters prepared.', 2, 3, 0),
+    (181, 'Seed Lesson', '{1}{G}', 'You gain 3 life.', NULL, NULL, 1);
+INSERT INTO card_types VALUES (174, 'Creature'), (175, 'Instant'), (176, 'Creature'), (177, 'Instant'),
+    (178, 'Creature'), (179, 'Creature'), (180, 'Creature'), (181, 'Sorcery');
+INSERT INTO card_subtypes VALUES (174, 'Elf'), (175, 'Adventure'), (176, 'Wizard'), (178, 'Bird'),
+    (179, 'Soldier'), (180, 'Druid');
+INSERT INTO card_faces (card_id, face_card_id, kind, enters_prepared) VALUES
+    (174, 175, 'adventure', 0), (176, 177, 'prepare', 1), (180, 181, 'prepare', 1);
+INSERT INTO card_keywords VALUES (174, 'flying'), (178, 'reach');
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (178, 1, 'blocks_only_flying', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (176, 1, '{3}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_controls_filter, if_controls_count)
+    VALUES (179, 1, 'attacks', 'self', 'land', 3);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind,
+                          condition, condition_filter, condition_count) VALUES
+    (175, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL, 0),
+    (176, 1, 'activated', 'prepare', 0, 'self', 1, NULL, NULL, NULL, 0),
+    (177, 1, 'cast', 'damage', 2, 'any', 1, NULL, NULL, NULL, 0),
+    (179, 1, 'triggered', 'put_counters', 1, 'self', 1, '+1/+1', 'controls_at_least', 'land', 3),
+    (181, 1, 'cast', 'gain_life', 3, 'you', 1, NULL, NULL, NULL, 0);
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
 UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;

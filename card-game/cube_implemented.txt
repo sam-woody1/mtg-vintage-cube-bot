@@ -293,3 +293,7 @@ Skullclamp
 Lightning Greaves
 Reckoner Bankbuster
 Smuggler's Copter
+Brazen Borrower
+Embereth Shieldbreaker
+Emeritus of Conflict
+Emeritus of Abundance

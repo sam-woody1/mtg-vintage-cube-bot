@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "effects.h"
 #include "zones.h"
+#include "casting_permissions.h"
 #include "hand_choice.h"
 #include "permanent_choice.h"
 #include "continuous_effects.h"
@@ -24,6 +25,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition
         case effect_condition::no_delirium: return !has_delirium(b, entry.controller);
         case effect_condition::alternative_paid: return entry.alternative;
         case effect_condition::no_source_counters: return true;   // resolution checks the source
+        case effect_condition::controls_at_least: return true;    // resolution counts with the filter
     }
     return false;
 }
@@ -225,6 +227,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 source && chosen.player_index >= 0 && chosen.permanent_index >= 0)
                 source->attached_to = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
             return false;
+        case effect_action::prepare:
+            // The same permanent; one already prepared can't become prepared again.
+            if (auto* source = find_permanent(b, entry.source_object_id);
+                source && source->source->face == face_kind::prepare)
+                source->prepared = true;
+            return false;
         case effect_action::sacrifice_source:   // only one its controller still controls (rule 701.21a)
             if (const permanent* source = find_permanent(b, entry.source_object_id);
                 source && source->controller == entry.controller) {
@@ -401,7 +409,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     return must_wait();
 }
 
-void finish_resolution(Battle& b, const stack_entry& entry) {
+// `resolved`: false if it didn't resolve (every target illegal): an adventure then goes to the
+// graveyard (rule 715.4).
+void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
     const bool to_library = b.priority.resolving && b.priority.resolving->spell_to_library;
     const bool to_exile = b.priority.resolving && b.priority.resolving->spell_to_exile;
     b.priority.resolving.reset();
@@ -414,7 +424,15 @@ void finish_resolution(Battle& b, const stack_entry& entry) {
         destination.x = entry.x;
         destination.evoked = entry.evoked;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
-        engine_detail::move_card(b, entry.id, destination);
+        // A copy ceases to exist instead (rule 707.10a: start_moves removes it).
+        if (entry.adventure && !to_library && !to_exile && resolved) {
+            // Exiled instead; its caster may cast the creature while it stays there (rule 715.4).
+            const int caster = entry.controller;
+            const auto id = engine_detail::move_card(b, entry.id, zone_destination{zone::exile});
+            if (id) grant_temporary_cast_permission(b, caster, *id, std::nullopt, false, true);
+        } else {
+            engine_detail::move_card(b, entry.id, destination);
+        }
         if (to_library) engine_detail::shuffle_library(b, owner);
     } else {
         b.priority.stack.pop_back();
@@ -426,14 +444,14 @@ void finish_resolution(Battle& b, const stack_entry& entry) {
 void engine_detail::resolve_top(Battle& b) {
     const auto& entry = b.priority.stack.back();
     if (entry.kind == stack_entry_kind::spell && entry.source->is_permanent()) {
-        finish_resolution(b, entry);
+        finish_resolution(b, entry, true);
         return;
     }
 
     const auto specs = targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id,
                                       entry.modes);
     if (specs.size() != entry.targets.size()) {
-        finish_resolution(b, entry);
+        finish_resolution(b, entry, true);
         return;
     }
     resolution_progress progress;
@@ -452,7 +470,7 @@ void engine_detail::resolve_top(Battle& b) {
     // it may have chosen none, and then it resolves.
     if (any_chosen && std::none_of(progress.legal_targets.begin(), progress.legal_targets.end(),
                                    [](bool legal) { return legal; })) {
-        finish_resolution(b, entry);
+        finish_resolution(b, entry, false);
         return;
     }
     b.priority.resolving = std::move(progress);
@@ -599,11 +617,14 @@ void engine_detail::resume_resolution(Battle& b) {
         if (instruction.condition == effect_condition::target_matches &&
             !target_still_matches(b, instruction, chosen, entry.controller))
             continue;
+        if (instruction.condition == effect_condition::controls_at_least &&
+            controlled_matching(b, entry.controller, instruction.condition_filter) < instruction.condition_count)
+            continue;
         // "Until this leaves the battlefield" does nothing once the source has left (rule 610.3c).
         if (instruction.link == exile_link::until_source_leaves && !find_permanent(b, entry.source_object_id)) continue;
         if (resolve_instruction(b, entry, progress, adjusted, chosen)) return;
     }
-    finish_resolution(b, entry);
+    finish_resolution(b, entry, true);
 }
 
 void engine_detail::finish_resolution_choice(Battle& b) {

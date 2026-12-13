@@ -1,0 +1,33 @@
+borrower blocks anything | DELETE FROM card_static_abilities WHERE card_id=1072
+borrower no flash | DELETE FROM card_keywords WHERE card_id=1072 AND keyword='flash'
+borrower no flying | DELETE FROM card_keywords WHERE card_id=1072 AND keyword='flying'
+borrower 2/1 | UPDATE cards SET power=2 WHERE id=1072
+theft hits lands | UPDATE card_effects SET target_filter='opponent_controls' WHERE card_id=4072
+theft hits own | UPDATE card_effects SET target_filter='nonland' WHERE card_id=4072
+theft costs U | UPDATE cards SET mana_cost='{U}' WHERE id=4072
+theft is sorcery | UPDATE card_types SET type='Sorcery' WHERE card_id=4072
+theft destroys | UPDATE card_effects SET action='destroy' WHERE card_id=4072
+shieldbreaker 3/1 | UPDATE cards SET power=3 WHERE id=1196
+display any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=4196
+display creature | UPDATE card_effects SET target_filter='artifact|creature' WHERE card_id=4196
+display is instant | UPDATE card_types SET type='Instant' WHERE card_id=4196
+display exiles | UPDATE card_effects SET action='exile' WHERE card_id=4196
+display costs 1 | UPDATE cards SET mana_cost='{1}' WHERE id=4196
+conflict second spell | UPDATE card_triggers SET nth_this_turn=2 WHERE card_id=1197
+conflict every spell from third | UPDATE card_triggers SET nth_this_turn=0, min_nth_this_turn=3 WHERE card_id=1197
+conflict any player | UPDATE card_triggers SET player='any' WHERE card_id=1197
+conflict enters prepared | UPDATE card_faces SET enters_prepared=1 WHERE card_id=1197
+conflict no first strike | DELETE FROM card_keywords WHERE card_id=1197
+bolt deals 2 | UPDATE card_effects SET amount=2 WHERE card_id=4197
+bolt costs 1 | UPDATE cards SET mana_cost='{1}' WHERE id=4197
+bolt is sorcery | UPDATE card_types SET type='Sorcery' WHERE card_id=4197
+abundance not prepared | UPDATE card_faces SET enters_prepared=0 WHERE card_id=1275
+abundance seven lands | UPDATE card_triggers SET if_controls_count=7 WHERE card_id=1275
+abundance seven lands both | UPDATE card_triggers SET if_controls_count=7 WHERE card_id=1275; UPDATE card_effects SET condition_count=7 WHERE card_id=1275
+abundance any permanents | UPDATE card_triggers SET if_controls_filter='permanent' WHERE card_id=1275; UPDATE card_effects SET condition_filter='permanent' WHERE card_id=1275
+abundance creatures | UPDATE card_triggers SET if_controls_filter='creature' WHERE card_id=1275; UPDATE card_effects SET condition_filter='creature' WHERE card_id=1275
+abundance no vigilance | DELETE FROM card_keywords WHERE card_id=1275
+regrowth any graveyard | UPDATE card_effects SET target='graveyard_card' WHERE card_id=4275
+regrowth costs G | UPDATE cards SET mana_cost='{G}' WHERE id=4275
+regrowth is instant | UPDATE card_types SET type='Instant' WHERE card_id=4275
+regrowth exiles | UPDATE card_effects SET action='exile_graveyard_card' WHERE card_id=4275

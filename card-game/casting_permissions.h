@@ -14,11 +14,12 @@ struct temporary_cast_permission {
     int turn;
     std::optional<mana_cost> alternate_cost;
     bool exile_on_leave_stack;
+    bool lasting = false;   // for as long as the card stays in that zone (an adventure, rule 715.4), not this turn
 };
 
 bool grant_temporary_cast_permission(Battle& b, int player, int object_id,
                                      const std::optional<mana_cost>& alternate_cost = std::nullopt,
-                                     bool exile_on_leave_stack = false);
+                                     bool exile_on_leave_stack = false, bool lasting = false);
 
 // Reports the player's active grants, independently of current timing or mana.
 std::vector<temporary_cast_permission> temporary_cast_options(const Battle& b, int player, int object_id);

@@ -221,6 +221,21 @@ INSERT INTO card_types VALUES (1065, 'Creature');
 INSERT INTO card_subtypes VALUES (1065, 'Human'), (1065, 'Wizard');
 INSERT INTO card_keywords VALUES (1065, 'flash');
 
+-- Brazen Borrower // Petty Theft (CubeList.txt line 72) https://scryfall.com/card/soc/190/brazen-borrower-petty-theft
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1072, 'Brazen Borrower', '{1}{U}{U}', 'Flash
+Flying
+This creature can block only creatures with flying.', 3, 1, NULL);
+INSERT INTO card_types VALUES (1072, 'Creature');
+INSERT INTO card_subtypes VALUES (1072, 'Faerie'), (1072, 'Rogue');
+INSERT INTO card_keywords VALUES (1072, 'flying'), (1072, 'flash');
+-- Brazen Borrower // Petty Theft, face Petty Theft (CubeList.txt line 72) https://scryfall.com/card/soc/190/brazen-borrower-petty-theft
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4072, 'Petty Theft', '{1}{U}', 'Return target nonland permanent an opponent controls to its owner''s hand.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4072, 'Instant');
+INSERT INTO card_subtypes VALUES (4072, 'Adventure');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1072, 4072, 'adventure');
+
 -- Glen Elendra Guardian (CubeList.txt line 74) https://scryfall.com/card/ecl/51/glen-elendra-guardian
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1074, 'Glen Elendra Guardian', '{2}{U}', 'Flash
@@ -616,6 +631,31 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1193, 'Creature');
 INSERT INTO card_subtypes VALUES (1193, 'Orc');
 
+-- Embereth Shieldbreaker // Battle Display (CubeList.txt line 196) https://scryfall.com/card/clb/792/embereth-shieldbreaker-battle-display
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1196, 'Embereth Shieldbreaker', '{1}{R}', '', 2, 1, NULL);
+INSERT INTO card_types VALUES (1196, 'Creature');
+INSERT INTO card_subtypes VALUES (1196, 'Human'), (1196, 'Knight');
+-- Embereth Shieldbreaker // Battle Display, face Battle Display (CubeList.txt line 196) https://scryfall.com/card/clb/792/embereth-shieldbreaker-battle-display
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4196, 'Battle Display', '{R}', 'Destroy target artifact. (Then exile this card. You may cast the creature later from exile.)', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4196, 'Sorcery');
+INSERT INTO card_subtypes VALUES (4196, 'Adventure');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1196, 4196, 'adventure');
+
+-- Emeritus of Conflict // Lightning Bolt (CubeList.txt line 197) https://scryfall.com/card/sos/113/emeritus-of-conflict-lightning-bolt
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1197, 'Emeritus of Conflict', '{1}{R}', 'First strike
+Whenever you cast your third spell each turn, this creature becomes prepared. (While it''s prepared, you may cast a copy of its spell. Doing so unprepares it.)', 2, 2, NULL);
+INSERT INTO card_types VALUES (1197, 'Creature');
+INSERT INTO card_subtypes VALUES (1197, 'Human'), (1197, 'Wizard');
+INSERT INTO card_keywords VALUES (1197, 'first_strike');
+-- Emeritus of Conflict // Lightning Bolt, face Lightning Bolt (CubeList.txt line 197) https://scryfall.com/card/sos/113/emeritus-of-conflict-lightning-bolt
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4197, 'Lightning Bolt', '{R}', 'Lightning Bolt deals 3 damage to any target.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4197, 'Instant');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1197, 4197, 'prepare');
+
 -- Generous Plunderer (CubeList.txt line 199) https://scryfall.com/card/big/11/generous-plunderer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1199, 'Generous Plunderer', '{1}{R}', 'Menace
@@ -845,6 +885,20 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1274, 'Elvish Spirit Guide', '{2}{G}', 'Exile this card from your hand: Add {G}.', 2, 2, NULL);
 INSERT INTO card_types VALUES (1274, 'Creature');
 INSERT INTO card_subtypes VALUES (1274, 'Elf'), (1274, 'Spirit');
+
+-- Emeritus of Abundance // Regrowth (CubeList.txt line 275) https://scryfall.com/card/sos/145/emeritus-of-abundance-regrowth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1275, 'Emeritus of Abundance', '{2}{G}', 'Vigilance
+This creature enters prepared.
+Whenever this creature attacks, if you control eight or more lands, this creature becomes prepared.', 3, 4, NULL);
+INSERT INTO card_types VALUES (1275, 'Creature');
+INSERT INTO card_subtypes VALUES (1275, 'Elf'), (1275, 'Druid');
+INSERT INTO card_keywords VALUES (1275, 'vigilance');
+-- Emeritus of Abundance // Regrowth, face Regrowth (CubeList.txt line 275) https://scryfall.com/card/sos/145/emeritus-of-abundance-regrowth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4275, 'Regrowth', '{1}{G}', 'Return target card from your graveyard to your hand.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4275, 'Sorcery');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1275, 4275, 'prepare');
 
 -- Endurance (CubeList.txt line 276) https://scryfall.com/card/ecc/51/endurance
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

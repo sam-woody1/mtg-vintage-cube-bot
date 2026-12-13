@@ -15,7 +15,7 @@ bool is_permission_source(zone area) {
 
 bool grant_temporary_cast_permission(Battle& b, int player, int object_id,
                                      const std::optional<mana_cost>& alternate_cost,
-                                     bool exile_on_leave_stack) {
+                                     bool exile_on_leave_stack, bool lasting) {
     if (b.step == turn_step::game_over || !valid_player(player)) return false;
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location || !is_permission_source(location->area)) return false;
@@ -26,7 +26,7 @@ bool grant_temporary_cast_permission(Battle& b, int player, int object_id,
         !definition.has_type(card_type::sorcery)) return false;
 
     b.cast_permissions.push_back({b.next_cast_permission_id++, player, object_id, location->area,
-                                  b.turn_number, alternate_cost, exile_on_leave_stack});
+                                  b.turn_number, alternate_cost, exile_on_leave_stack, lasting});
     return true;
 }
 
@@ -38,7 +38,7 @@ std::vector<temporary_cast_permission> temporary_cast_options(const Battle& b, i
     std::vector<temporary_cast_permission> options;
     for (const auto& permission : b.cast_permissions)
         if (permission.player == player && permission.object_id == object_id &&
-            permission.source_zone == location->area && permission.turn == b.turn_number)
+            permission.source_zone == location->area && (permission.lasting || permission.turn == b.turn_number))
             options.push_back(permission);
     return options;
 }
@@ -51,5 +51,7 @@ void engine_detail::revoke_cast_permissions(Battle& b, int object_id) {
 }
 
 void engine_detail::expire_cast_permissions(Battle& b) {
-    b.cast_permissions.clear();
+    auto& permissions = b.cast_permissions;
+    permissions.erase(std::remove_if(permissions.begin(), permissions.end(),
+                                     [](const auto& entry) { return !entry.lasting; }), permissions.end());
 }

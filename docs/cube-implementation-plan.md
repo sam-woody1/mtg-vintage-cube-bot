@@ -25,7 +25,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
-| 6 | Planeswalkers, attachments, faces, copy (278 after part 2) | 552 | ~99 |
+| 6 | Planeswalkers, attachments, faces, copy (282 after part 3) | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -570,6 +570,36 @@ The design is in [equipment-design.md](equipment-design.md).
   `affects_attached` for rule statics, but the loader allows `attached` only on adjust_stats and
   grant_keyword, which use the layer system instead. The branch stays so a later rule static
   can't match every permanent by accident.
+
+### Part 3: adventures and prepare (done, 282 playable)
+
+The design is in [card-faces-design.md](card-faces-design.md).
+
+- `card_faces (card_id, face_card_id, kind, enters_prepared)` links a creature to its second face,
+  an instant or sorcery that is a `cards` row with `is_face = 1`. A face may repeat a card's name
+  ("Lightning Bolt"): `cards.name` is unique only among non-faces, decks and the cube catalog
+  skip faces, and the generator writes faces at 4000 + CubeList line.
+- Adventures (rule 715): `cost_choice::adventure` casts the card from hand as its adventure. On
+  the stack it has only the adventure's characteristics; it leaves as the whole card. Resolving,
+  it is exiled with a lasting cast permission for the creature; countered or not resolving, it
+  goes to the graveyard.
+- Prepare: `permanent::prepared`, effect action `prepare` (target `self`), and
+  `prepared_cast_action` / `cast_prepared`, which casts a copy of the prepare spell for its mana
+  cost and timing and unprepares the permanent. Copies (`stack_entry::copy`) cease to exist when
+  they leave the stack (707.10a).
+- Static `blocks_only_flying`. An intervening "if you control N or more ..." (603.4):
+  `card_triggers.if_controls_filter` / `if_controls_count`, checked again by the effect condition
+  `controls_at_least` with `condition_filter` / `condition_count`.
+- The terminal demo shows faces and prepared permanents and has `adventure` and `cast-prepared`
+  commands; the replay policy tries both.
+- Engine tests are in `tests/card_face_tests.cpp`, with fixture cards 174-181 and 24 rejected
+  rows plus a deck that lists a face.
+- Playable: Brazen Borrower, Embereth Shieldbreaker, Emeritus of Conflict and Emeritus of
+  Abundance. Tests are in `tests/cube_stage6c_tests.cpp`.
+- Waiting: Emeritus of Ideation (exile eight cards from the graveyard as a cost of a "you may"),
+  Vastlands Scavenger (a creature from among milled cards), split cards (Life // Death),
+  transform and the other face layouts.
+- Mutations: `tools/mutations/stage6c-faces.txt` and `tools/mutations/engine/stage6c.txt`.
 
 ## Per-mechanic workflow
 

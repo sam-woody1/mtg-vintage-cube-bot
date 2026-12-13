@@ -54,6 +54,13 @@ struct stack_entry {
     bool evoked = false;         // a spell cast for its evoke cost
     bool alternative = false;    // a spell cast for an alternative cost (card_cost_options kind 'alternative')
     std::vector<int> modes{};    // a modal spell's chosen modes, in printed order (rule 700.2)
+    // An adventure (rule 715.3): `source` is the adventure; the card is `whole_card`, which is what
+    // leaves the stack. Resolving, it is exiled and its caster may cast the creature from there.
+    bool adventure = false;
+    card_ref whole_card{};
+    // A copy of a spell (a prepared permanent's prepare spell): no physical card. It ceases to
+    // exist when it leaves the stack (rule 707.10a).
+    bool copy = false;
 };
 
 struct resolution_progress {

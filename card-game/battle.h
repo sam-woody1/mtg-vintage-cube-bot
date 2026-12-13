@@ -118,6 +118,10 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id,
                          const std::vector<target>& targets = {},
                          const std::optional<mana_pool>& allocation = std::nullopt,
                          const cost_choice& choice = {});
+// While a permanent `player` controls is prepared, cast a copy of its prepare spell (with that
+// spell's mana cost and timing). Doing so makes the permanent unprepared.
+bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<target>& targets = {},
+                   const std::optional<mana_pool>& allocation = std::nullopt, const cost_choice& choice = {});
 void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, unsigned seed,
                   int starting_player = 0);
 bool keep_hand(Battle& b, int player_index);

@@ -60,6 +60,13 @@ struct permitted_cast_action {
     std::optional<mana_pool> allocation;
     cost_choice choice{};
 };
+// Cast a copy of the prepare spell of a prepared permanent the player controls (object_id).
+struct prepared_cast_action {
+    int object_id;
+    std::vector<target> targets{};
+    std::optional<mana_pool> allocation{};
+    cost_choice choice{};
+};
 struct activate_action {
     int object_id;
     int ability_index;
@@ -87,7 +94,7 @@ using action_payload = std::variant<keep_action, mulligan_action, bottom_action,
     graveyard_cast_action, permitted_cast_action, activate_action, attack_action, block_action,
     damage_action, discard_action, game_event_action, mana_action, look_action, hand_choice_action, optional_action,
     color_action,
-    payment_action, permanent_choice_action>;
+    payment_action, permanent_choice_action, prepared_cast_action>;
 
 struct game_action {
     int player;

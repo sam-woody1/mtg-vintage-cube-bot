@@ -1,0 +1,167 @@
+=== adventure goes to graveyard
+@ resolution.cpp
+<<<
+        if (entry.adventure && !to_library && !to_exile && resolved) {
+>>>
+        if (false) {
+
+=== adventure exiled even if it didn't resolve
+@ resolution.cpp
+<<<
+        if (entry.adventure && !to_library && !to_exile && resolved) {
+>>>
+        if (entry.adventure && !to_library && !to_exile) {
+
+=== adventure exile gives no permission
+@ resolution.cpp
+<<<
+            if (id) grant_temporary_cast_permission(b, caster, *id, std::nullopt, false, true);
+>>>
+            (void)caster;
+
+=== adventure permission lasts one turn
+@ resolution.cpp
+<<<
+            if (id) grant_temporary_cast_permission(b, caster, *id, std::nullopt, false, true);
+>>>
+            if (id) grant_temporary_cast_permission(b, caster, *id, std::nullopt, false, false);
+
+=== lasting permissions expire anyway
+@ casting_permissions.cpp
+<<<
+                                     [](const auto& entry) { return !entry.lasting; }), permissions.end());
+>>>
+                                     [](const auto&) { return true; }), permissions.end());
+
+=== lasting ignored when listing
+@ casting_permissions.cpp
+<<<
+            permission.source_zone == location->area && (permission.lasting || permission.turn == b.turn_number))
+>>>
+            permission.source_zone == location->area && permission.turn == b.turn_number)
+
+=== adventure leaves stack as itself
+@ zones.cpp
+<<<
+        return {spell.adventure ? std::move(spell.whole_card) : std::move(spell.source), spell.id, *spell.physical_card};
+>>>
+        return {std::move(spell.source), spell.id, *spell.physical_card};
+
+=== adventure on stack as whole card
+@ battle.cpp
+<<<
+        entry.source = object.source;   // on the stack it has only its adventure's characteristics
+>>>
+        entry.source = *form.whole_card;
+
+=== adventure flag ignored elsewhere
+@ battle.cpp
+<<<
+    if (choice.adventure && !form.whole_card) return false;   // only play_card casts adventures
+>>>
+
+=== adventure on non-adventurer
+@ battle.cpp
+<<<
+        if (whole->face != face_kind::adventure || !whole->face_card) return false;
+>>>
+        if (!whole->face_card) return false;
+
+=== copy not unprepared
+@ battle.cpp
+<<<
+        find_permanent(b, form.prepared_id)->prepared = false;
+>>>
+        (void)find_permanent(b, form.prepared_id);
+
+=== copy by an unprepared permanent
+@ battle.cpp
+<<<
+    if (!source || source->controller != player || !source->prepared ||
+>>>
+    if (!source || source->controller != player ||
+
+=== copy by the opponent
+@ battle.cpp
+<<<
+    if (!source || source->controller != player || !source->prepared ||
+>>>
+    if (!source || !source->prepared ||
+
+=== copy leaving stack not removed
+@ zones.cpp
+<<<
+        if (copy != stack.end()) {
+            stack.erase(copy);
+            continue;
+        }
+>>>
+        if (copy != stack.end()) continue;
+
+=== enters prepared ignored
+@ zones.cpp
+<<<
+            incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
+>>>
+            incoming.prepared = false;
+
+=== everything enters prepared
+@ zones.cpp
+<<<
+            incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
+>>>
+            incoming.prepared = incoming.source->face == face_kind::prepare;
+
+=== prepare action ignored
+@ resolution.cpp
+<<<
+                source->prepared = true;
+            return false;
+>>>
+                (void)source;
+            return false;
+
+=== blocks only flying ignored
+@ combat.cpp
+<<<
+    if (blocks_only_flying(b, blocker) && !current_has_keyword(b, attacker, keyword::flying)) return false;
+>>>
+
+=== blocks only fliers inverted
+@ combat.cpp
+<<<
+    if (blocks_only_flying(b, blocker) && !current_has_keyword(b, attacker, keyword::flying)) return false;
+>>>
+    if (blocks_only_flying(b, blocker) && current_has_keyword(b, attacker, keyword::flying)) return false;
+
+=== intervening if not checked on trigger
+@ triggers.cpp
+<<<
+    if (ability.if_controls_count > 0 &&
+        controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
+>>>
+
+=== intervening if not checked on resolution
+@ resolution.cpp
+<<<
+        if (instruction.condition == effect_condition::controls_at_least &&
+            controlled_matching(b, entry.controller, instruction.condition_filter) < instruction.condition_count)
+            continue;
+>>>
+
+=== controls_at_least off by one
+@ resolution.cpp
+<<<
+            controlled_matching(b, entry.controller, instruction.condition_filter) < instruction.condition_count)
+>>>
+            controlled_matching(b, entry.controller, instruction.condition_filter) < instruction.condition_count - 1)
+
+=== controlled counts every player
+@ targets.cpp
+<<<
+    for (const auto& object : b.players[player].battlefield)
+        if (matches_filter(filter, permanent_filter_subject(b, object), player)) ++count;
+>>>
+    for (const auto& side : b.players)
+        for (const auto& object : side.battlefield)
+            if (matches_filter(filter, permanent_filter_subject(b, object), player)) ++count;

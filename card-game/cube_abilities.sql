@@ -1638,3 +1638,34 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1352, 3, 'triggered', 'draw', 1, 'you', 2, 1, NULL, NULL, NULL),
     (1352, 4, 'triggered', 'discard', 1, 'you', 2, NULL, 'if_you_did', NULL, NULL),
     (1352, 5, 'activated', 'apply_continuous', 0, 'self', 3, NULL, NULL, 'add_type', 'Creature');
+
+-- Stage 6 part 3: adventures and prepare. A face's rows use its own ID (4000 + CubeList line).
+
+-- Brazen Borrower: Flash / Flying / This creature can block only creatures with flying.
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (1072, 1, 'blocks_only_flying', 'self');
+-- Petty Theft: Return target nonland permanent an opponent controls to its owner's hand.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (4072, 1, 'cast', 'return_to_hand', 0, 'permanent', 'nonland opponent_controls');
+
+-- Embereth Shieldbreaker (vanilla 2/1). Battle Display: Destroy target artifact.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (4196, 1, 'cast', 'destroy', 0, 'permanent', 'artifact');
+
+-- Emeritus of Conflict: First strike / Whenever you cast your third spell each turn, this
+-- creature becomes prepared. Lightning Bolt: Lightning Bolt deals 3 damage to any target.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, nth_this_turn)
+    VALUES (1197, 1, 'cast', 'any', 'you', 3);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1197, 1, 'triggered', 'prepare', 0, 'self', 1),
+    (4197, 1, 'cast', 'damage', 3, 'any', 1);
+
+-- Emeritus of Abundance: Vigilance / This creature enters prepared. / Whenever this creature
+-- attacks, if you control eight or more lands, this creature becomes prepared.
+-- Regrowth: Return target card from your graveyard to your hand.
+UPDATE card_faces SET enters_prepared = 1 WHERE card_id = 1275;
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_controls_filter, if_controls_count)
+    VALUES (1275, 1, 'attacks', 'self', 'land', 8);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition,
+                          condition_filter, condition_count) VALUES
+    (1275, 1, 'triggered', 'prepare', 0, 'self', 1, 'controls_at_least', 'land', 8),
+    (4275, 1, 'cast', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 1, NULL, NULL, 0);

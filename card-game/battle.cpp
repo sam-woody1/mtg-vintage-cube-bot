@@ -195,14 +195,22 @@ static bool discards_fit(const Battle& b, int player, int spell_id, const card& 
     return true;
 }
 
+// How a spell is cast besides from its card: as an adventure (the card is `whole_card`), or as a
+// copy of a prepared permanent's prepare spell (`prepared_id`: that permanent).
+struct cast_form {
+    const card_ref* whole_card = nullptr;
+    int prepared_id = 0;
+};
+
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
 // card from hand for its own mana cost; rule 118.9a allows one alternative cost per spell).
 static bool cast_spell(Battle& b, int player_index, zone_location from, const card_instance& object,
                        const mana_cost& cost, bool exile_on_leave_stack, const std::vector<target>& targets,
                        const std::optional<mana_pool>& allocation = std::nullopt,
-                       const cost_choice& choice = {}, bool alternatives = false){
+                       const cost_choice& choice = {}, bool alternatives = false, cast_form form = {}){
     Player& p = b.players[player_index];
     const card& definition = object.source;
+    if (choice.adventure && !form.whole_card) return false;   // only play_card casts adventures
 
     const cost_option* option = nullptr;
     if (choice.option != 0) {
@@ -244,9 +252,22 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, definition.additional_sacrifices,
                                                            choice.sacrifice_ids);
     if (!sacrifices) return false;
-    if (!engine_detail::move_spell_to_stack(b, from, player_index, std::move(*captured), exile_on_leave_stack))
+    if (form.prepared_id > 0) {
+        if (b.step == turn_step::game_over || b.zone_moves) return false;
+        // A copy: nothing moves (rule 707.10). Casting it makes the permanent unprepared.
+        b.priority.stack.push_back({stack_entry_kind::spell, player_index, object.source, effect_event::cast,
+                                    std::move(*captured), 1, b.next_object_id++});
+        b.priority.stack.back().copy = true;
+        find_permanent(b, form.prepared_id)->prepared = false;
+    } else if (!engine_detail::move_spell_to_stack(b, from, player_index, std::move(*captured), exile_on_leave_stack)) {
         return false;
+    }
     auto& entry = b.priority.stack.back();
+    if (form.whole_card) {
+        entry.adventure = true;
+        entry.whole_card = *form.whole_card;
+        entry.source = object.source;   // on the stack it has only its adventure's characteristics
+    }
     entry.x = base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     entry.uncounterable = payment->uncounterable;
     entry.kicked = kicker != nullptr;
@@ -285,6 +306,15 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     Player& p = b.players[player_index];
     if(hand_index < 0 || static_cast<std::size_t>(hand_index) >= p.hand.size()) return false; 
 
+    if (choice.adventure) {
+        // The adventure's characteristics, cost and timing (rule 715.3).
+        // Copies: the hand card is gone once the spell is on the stack.
+        const card_ref whole = p.hand[hand_index].source;
+        if (whole->face != face_kind::adventure || !whole->face_card) return false;
+        const card_instance adventure{card_ref{whole->face_card}, p.hand[hand_index].id, p.hand[hand_index].identity};
+        return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
+                          adventure, adventure.source->cost, false, targets, allocation, choice, true, {&whole, 0});
+    }
     if(p.hand[hand_index].source->has_type(card_type::land))
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
@@ -322,6 +352,18 @@ bool cast_with_permission(Battle& b, int player, int object_id, const std::vecto
             return true;
     }
     return false;
+}
+
+bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<target>& targets,
+                   const std::optional<mana_pool>& allocation, const cost_choice& choice) {
+    if (player < 0 || player > 1 || priority_player(b) != player) return false;
+    const permanent* source = find_permanent(b, permanent_id);
+    if (!source || source->controller != player || !source->prepared ||
+        source->source->face != face_kind::prepare || !source->source->face_card) return false;
+    // The copy is no card: id -1 matches no object its costs or targets could name.
+    const card_instance spell{card_ref{source->source->face_card}, -1, {}};
+    return cast_spell(b, player, {zone::battlefield, player, 0}, spell, spell.source->cost, false, targets,
+                      allocation, choice, false, {nullptr, permanent_id});
 }
 
 static void untap_step(Battle& b){

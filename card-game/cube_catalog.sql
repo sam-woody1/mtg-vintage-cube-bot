@@ -569,5 +569,7 @@ CREATE VIEW cube_catalog AS
 SELECT cube_cards.*, coalesce(list_card.id, canonical_card.id) AS gameplay_card_id
 FROM cube_cards
 LEFT JOIN cards AS list_card ON list_card.name = cube_cards.list_name
-LEFT JOIN cards AS canonical_card ON canonical_card.name = cube_cards.canonical_name;
+    AND list_card.id NOT IN (SELECT face_card_id FROM card_faces)
+LEFT JOIN cards AS canonical_card ON canonical_card.name = cube_cards.canonical_name
+    AND canonical_card.id NOT IN (SELECT face_card_id FROM card_faces);
 COMMIT;

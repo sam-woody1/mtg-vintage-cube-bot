@@ -180,6 +180,11 @@ struct dispatch {
         return decision == decision_kind::priority && targets && cast_with_permission(b, player, action.object_id,
             *targets, action.allocation, action.permission_id, action.choice);
     }
+    bool operator()(const prepared_cast_action& action) const {
+        const auto targets = located(b, action.targets);
+        return decision == decision_kind::priority && targets &&
+            cast_prepared(b, player, action.object_id, *targets, action.allocation, action.choice);
+    }
     bool operator()(const activate_action& action) const {
         const auto targets = located(b, action.targets);
         return decision == decision_kind::priority && targets &&

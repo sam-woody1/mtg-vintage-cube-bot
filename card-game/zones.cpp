@@ -33,7 +33,7 @@ card_instance remove_card(Battle& b, zone_location location) {
     if (location.area == zone::exile) return extract(b.exile, index);
     if (location.area == zone::stack) {
         auto spell = extract(b.priority.stack, index);
-        return {std::move(spell.source), spell.id, *spell.physical_card};
+        return {spell.adventure ? std::move(spell.whole_card) : std::move(spell.source), spell.id, *spell.physical_card};
     }
     auto& player = b.players[location.player];
     switch (location.area) {
@@ -87,6 +87,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
+            incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
             if (incoming.x > 0)
                 for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
             incoming.entered_turn = b.turn_number;
@@ -130,6 +131,15 @@ move_result start_moves(Battle& b, const std::vector<zone_move>& requests) {
     engine_detail::zone_move_batch batch;
     batch.moves.reserve(requests.size());
     for (const auto& request : requests) {
+        // A copy of a spell that would leave the stack ceases to exist (rule 707.10a).
+        auto& stack = b.priority.stack;
+        const auto copy = std::find_if(stack.begin(), stack.end(), [&](const stack_entry& entry) {
+            return entry.id == request.object_id && entry.copy;
+        });
+        if (copy != stack.end()) {
+            stack.erase(copy);
+            continue;
+        }
         const auto plan = prepare_move(b, request);
         const bool duplicate = std::any_of(batch.moves.begin(), batch.moves.end(), [&](const auto& existing) {
             return existing.move.object_id == request.object_id;

@@ -109,6 +109,7 @@ enum class effect_action {
     untap_chosen,            // the player untaps up to `amount` matching permanents they control
     return_top_graveyard_creature,   // the top creature card of your graveyard onto the battlefield
     attach,                  // attach the source Equipment to the target creature (rule 701.3)
+    prepare,                 // the source permanent becomes prepared (if it has a prepare spell and isn't)
     // Delayed instructions, about the object the delayed trigger was set up for ("it"):
     sacrifice_it,            // its controller sacrifices it, if the trigger's controller still controls it
     exile_it,                // exile it, if it's still on the battlefield
@@ -305,6 +306,7 @@ enum class effect_condition {
     no_delirium,
     alternative_paid,   // the spell was cast for its alternative cost ("If the {1}{B} cost was paid")
     no_source_counters, // the source has no counters of counter_kind ("if there are no charge counters on it")
+    controls_at_least,  // its controller controls condition_count or more permanents matching condition_filter
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -369,7 +371,8 @@ struct effect {
     trigger_step delay_step = trigger_step::end;   // schedule: when the 'delayed' rows trigger
     bool delay_your_main = false;                  // schedule: at your next main phase instead
     effect_condition condition = effect_condition::none;
-    target_filter condition_filter{};      // target_matches: what the target must be
+    target_filter condition_filter{};      // target_matches: what the target must be; controls_at_least: what to count
+    int condition_count = 0;               // controls_at_least: how many
     int mode = 0;                          // a modal spell's mode this instruction belongs to (0: not modal)
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
@@ -491,6 +494,9 @@ struct triggered_ability {
     target_filter filter{};   // the event's object must match; "you" is this ability's controller
     effect_event effects = effect_event::triggered;
     int ability_index = 1;
+    // An intervening "if you control N or more <filter>" (rule 603.4); 0: none.
+    int if_controls_count = 0;
+    target_filter if_controls_filter{};
     // Not the permanent's own: a grant_trigger instruction gives it to the controller for the rest
     // of the turn, whether or not the permanent stays ("this turn", rule 603.7).
     bool granted = false;
@@ -507,7 +513,8 @@ enum class static_effect {
     attacks_each_combat,   // affected creatures attack each combat if able
     doesnt_untap,          // this permanent doesn't untap during its controller's untap step
     instant_speed_loyalty, // its loyalty abilities may be activated any time its controller could cast an instant
-    crew_bonus             // it crews Vehicles as though its power were `amount` greater
+    crew_bonus,            // it crews Vehicles as though its power were `amount` greater
+    blocks_only_flying     // this creature can block only creatures with flying
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did.
 enum class static_condition { none, delirium, entered_this_turn };
@@ -553,9 +560,19 @@ struct graveyard_casting {
     bool exile_on_leave_stack = false;
 };
 
+// A card's second face (card_faces): an adventure (rule 715) or a prepare spell.
+enum class face_kind { none, adventure, prepare };
+
 struct card{
     int id = 0;
     bool token = false;              // a token's definition (token_cards); never in a deck
+    bool is_face = false;            // another card's second face (card_faces); never a card of its own
+    // The second face: its kind and definition. A prepared permanent may cast a copy of a
+    // prepare face; `enters_prepared`: "This creature enters prepared."
+    face_kind face = face_kind::none;
+    int face_card_id = 0;
+    std::shared_ptr<const card> face_card{};
+    bool enters_prepared = false;
     color_mask color_indicator = 0;  // colors it has besides its mana cost's (rule 204)
 
     mana_cost cost;

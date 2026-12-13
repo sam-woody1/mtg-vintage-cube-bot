@@ -32,7 +32,7 @@ const supportedKeywords = new Map(
 const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
 // Keywords and ability words whose rules are written by hand in cube_abilities.sql.
 // They need no card_keywords row.
-const handWrittenKeywords = new Set(["ward", "equip", "crew", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
+const handWrittenKeywords = new Set(["ward", "prepared", "equip", "crew", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
   "scry", "surveil", "threshold", "typecycling"]);
 
 const [command, flag, ...extra] = process.argv.slice(2);
@@ -101,9 +101,32 @@ async function fetchSnapshot() {
 const literal = text => "'" + text.replaceAll("'", "''") + "'";
 const optionalNumber = value => value === undefined ? "NULL" : String(value);
 
+// Layouts whose second face is an instant or sorcery that is never on the battlefield: written
+// as a cards row of its own (ID faceOffset + line) and linked by card_faces.
+const faceLayouts = new Set(["adventure", "prepare"]);
+const faceOffset = 4000;
+
 function printedRows(entry) {
+  if (!faceLayouts.has(entry.layout)) {
+    if (entry.layout !== "normal") throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
+    return printedFace(entry, idOffset + entry.source_line, entry.keywords ?? [], entry);
+  }
+  const [front, face] = entry.card_faces ?? [];
+  if (!front || !face || entry.card_faces.length !== 2)
+    throw new Error(`${entry.name} is not supported: ${entry.layout} needs two faces`);
+  const frontId = idOffset + entry.source_line;
+  const faceId = faceOffset + entry.source_line;
+  // The card's keywords are its creature's: neither kind of face spell has one.
+  return [
+    printedFace(front, frontId, entry.keywords ?? [], entry),
+    printedFace(face, faceId, [], { ...entry, name: `${entry.name}, face ${face.name}` }, true),
+    `INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (${frontId}, ${faceId}, ${literal(entry.layout)});`,
+  ].join("\n");
+}
+
+// One cards row: a whole card, or one face of it. `about`: the card, for the comment line.
+function printedFace(entry, id, keywordNames, about, isFace = false) {
   const problems = [];
-  if (entry.layout !== "normal") problems.push(`layout ${entry.layout}`);
   const manaCost = entry.mana_cost ?? "";
   if (!supportedMana.test(manaCost) || /\{([WUBRG])\/\1\}/u.test(manaCost))
     problems.push(`mana cost ${manaCost}`);
@@ -130,19 +153,18 @@ function printedRows(entry) {
   const loyalty = stat(entry.loyalty);
   if (types.includes("Planeswalker") !== (loyalty !== undefined)) problems.push("loyalty does not match its types");
   const keywords = [];
-  for (const name of entry.keywords ?? []) {
+  for (const name of keywordNames) {
     const supported = supportedKeywords.get(name.toLowerCase());
     if (supported) keywords.push(supported);
     else if (!handWrittenKeywords.has(name.toLowerCase())) problems.push(`keyword ${name}`);
   }
   if (problems.length) throw new Error(`${entry.name} is not supported: ${problems.join(", ")}`);
 
-  const id = idOffset + entry.source_line;
   // Only a planeswalker has the loyalty column, so other cards' rows stay as they were.
-  const loyaltyColumn = loyalty === undefined ? "" : ", loyalty";
-  const loyaltyValue = loyalty === undefined ? "" : `, ${loyalty}`;
+  const loyaltyColumn = (loyalty === undefined ? "" : ", loyalty") + (isFace ? ", is_face" : "");
+  const loyaltyValue = (loyalty === undefined ? "" : `, ${loyalty}`) + (isFace ? ", 1" : "");
   const lines = [
-    `-- ${entry.name} (CubeList.txt line ${entry.source_line}) ${entry.scryfall_uri}`,
+    `-- ${about.name} (CubeList.txt line ${about.source_line}) ${about.scryfall_uri}`,
     `INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces${loyaltyColumn})`,
     `    VALUES (${id}, ${literal(entry.name)}, ${literal(manaCost)}, ${literal(entry.oracle_text ?? "")}, ` +
       `${optionalNumber(power)}, ${optionalNumber(toughness)}, NULL${loyaltyValue});`,
