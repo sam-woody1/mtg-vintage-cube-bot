@@ -46,6 +46,8 @@ struct cost_choice {
     // A modal spell: the modes chosen, by number (repeats allowed only where the card says so).
     // Escalate's discards go in discard_ids.
     std::vector<int> modes{};
+    // Activated abilities with crew: the creatures tapped to pay it.
+    std::vector<int> tap_ids{};
 };
 
 // A cost after its choices: plain mana plus life.

@@ -103,6 +103,9 @@ CREATE TABLE card_activated_abilities (
     -- loyalty_x = 1 and loyalty 0), and nothing else.
     loyalty INTEGER,
     loyalty_x INTEGER NOT NULL DEFAULT 0 CHECK (loyalty_x IN (0, 1)),
+    -- Crew N (rule 702.122): tap any number of untapped creatures you control with total power N
+    -- or more. Its rows make the Vehicle a creature until end of turn.
+    crew INTEGER NOT NULL DEFAULT 0 CHECK (crew >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -256,8 +259,8 @@ CREATE TABLE card_static_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     effect TEXT NOT NULL CHECK (effect IN ('adjust_stats', 'grant_keyword', 'extra_land_plays', 'cost_increase',
-        'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty')),
-    affects TEXT CHECK (affects IN ('self')),
+        'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus')),
+    affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
     continuous_argument TEXT,
@@ -275,8 +278,8 @@ CREATE TABLE card_triggers (
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
-        'deals_combat_damage', 'attacks_alone', 'sacrificed')),
-    subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any')),
+        'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks')),
+    subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
     from_zone TEXT CHECK (from_zone IN ('library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack')),
@@ -446,7 +449,8 @@ CREATE TABLE card_effects (
     mana TEXT,
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked',
-                                        'target_matches', 'delirium', 'no_delirium', 'alternative_paid')),
+                                        'target_matches', 'delirium', 'no_delirium', 'alternative_paid',
+                                        'no_source_counters')),
     condition_filter TEXT,   -- target_matches: "if it's blue"
     mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
     target_filter TEXT,
@@ -1439,6 +1443,43 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (168, 2, 'cast', 'damage', 4, 'previous_target', 1, NULL, NULL, NULL, 'delirium', NULL, NULL, NULL),
     (169, 1, 'cast', 'draw', 1, 'opponent', 1, NULL, NULL, NULL, 'alternative_paid', NULL, NULL, NULL),
     (169, 2, 'cast', 'exile', 0, 'permanent', 1, 'creature|planeswalker', NULL, NULL, NULL, NULL, NULL, NULL);
+-- Fixture cards 170-173, Stage 6 part 2: Equipment and Vehicles. Attach and equip, statics and
+-- triggers about the equipped creature, crew with a crew bonus, blocks triggers, and the
+-- no_source_counters condition.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (170, 'Ironbark Gauntlet', '{1}',
+         'Equipped creature gets +2/+1 and has first strike. Whenever equipped creature dies, you gain 2 life. Equip {2}',
+         NULL, NULL),
+    (171, 'Rattlecart', '{2}',
+         'Whenever this Vehicle blocks, you gain 1 life. Crew 3', 3, 3),
+    (172, 'Deckhand', '{W}', 'This creature crews Vehicles as though its power were 2 greater.', 1, 1),
+    (173, 'Charge Battery', '{1}',
+         'This artifact enters with two charge counters on it. {T}, Remove a charge counter from this artifact: Draw a card. Then if there are no charge counters on it, you gain 3 life.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (170, 'Artifact'), (171, 'Artifact'), (172, 'Creature'), (173, 'Artifact');
+INSERT INTO card_subtypes VALUES (170, 'Equipment'), (171, 'Vehicle'), (172, 'Human');
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (173, 'charge', 2);
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness, amount) VALUES
+    (170, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, 2, 1, 0),
+    (170, 2, 'grant_keyword', 'attached', 'grant_keyword', 'first_strike', NULL, NULL, 0),
+    (172, 1, 'crew_bonus', 'self', NULL, NULL, NULL, NULL, 2);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed, crew, tap_source,
+                                      remove_counter_kind, remove_counter_count) VALUES
+    (170, 1, '{2}', 1, 0, 0, NULL, 0),
+    (171, 1, '', 0, 3, 0, NULL, 0),
+    (173, 1, '', 0, 0, 1, 'charge', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone) VALUES
+    (170, 2, 'leaves_battlefield', 'attached', 'graveyard'),
+    (171, 2, 'blocks', 'self', NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, condition, counter_kind) VALUES
+    (170, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL, NULL, NULL, NULL),
+    (170, 2, 'triggered', 'gain_life', 2, 'you', 2, NULL, NULL, NULL, NULL, NULL),
+    (171, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'add_type', 'Creature', NULL, NULL),
+    (171, 2, 'triggered', 'gain_life', 1, 'you', 2, NULL, NULL, NULL, NULL, NULL),
+    (173, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL),
+    (173, 2, 'activated', 'gain_life', 3, 'you', 1, NULL, NULL, NULL, 'no_source_counters', 'charge');
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
 UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;

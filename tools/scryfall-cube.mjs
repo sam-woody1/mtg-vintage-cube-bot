@@ -32,7 +32,7 @@ const supportedKeywords = new Map(
 const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
 // Keywords and ability words whose rules are written by hand in cube_abilities.sql.
 // They need no card_keywords row.
-const handWrittenKeywords = new Set(["ward", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
+const handWrittenKeywords = new Set(["ward", "equip", "crew", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
   "scry", "surveil", "threshold", "typecycling"]);
 
 const [command, flag, ...extra] = process.argv.slice(2);
@@ -123,7 +123,9 @@ function printedRows(entry) {
   };
   const power = stat(entry.power);
   const toughness = stat(entry.toughness);
-  if (types.includes("Creature") !== (power !== undefined && toughness !== undefined))
+  // A Vehicle has power and toughness without being a creature (rule 301.7).
+  const hasStats = types.includes("Creature") || subtypes.includes("Vehicle");
+  if (hasStats !== (power !== undefined && toughness !== undefined))
     problems.push("creature stats do not match its types");
   const loyalty = stat(entry.loyalty);
   if (types.includes("Planeswalker") !== (loyalty !== undefined)) problems.push("loyalty does not match its types");

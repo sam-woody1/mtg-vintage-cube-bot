@@ -114,6 +114,14 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
         defender.battlefield[b1.blocker_index].blocking_id = b1.attacker_id;
         find_permanent(b, b1.attacker_id)->blocked = true;
     }
+    std::vector<int> blockers;
+    for (const block& b1 : blocks) blockers.push_back(defender.battlefield[b1.blocker_index].id);
+    for (const int id : blockers)
+        if (const permanent* blocker = find_permanent(b, id)) {
+            engine_detail::game_event event{trigger_event::blocks, id, 1 - b.active_player};
+            event.object = permanent_filter_subject(b, *blocker);
+            engine_detail::raise_event(b, event);
+        }
 
     b.combat_declared = true;
     engine_detail::grant_priority(b, b.active_player);

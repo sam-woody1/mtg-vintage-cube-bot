@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "45a325a8606288809fce5631273e3cc827009a6025d2f8c3bd5c60a4e89d84dc",
-      "entries": 64
+      "sha256": "e812620aa0f113e9aff8884b743d494cd4e6e74bef5c61b06b34878a77f43a17",
+      "entries": 65
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "3b4522fe925d5a522784d47179f963a4dbde24ef5917f61818c15ec2946919e6",
-      "entries": 272
+      "sha256": "812a9948955f29d692ff18a487d5ee806ec3f93f7d23708f8d2a1714dd0dc6a5",
+      "entries": 278
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 272,
-      "registered_without_gameplay": 280
+      "implemented_with_behaviour_test": 278,
+      "registered_without_gameplay": 274
     },
     "tags": {
       "activated_ability": 216,
@@ -871,7 +871,7 @@
         "zone_movement"
       ],
       "missing_primitives": [],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 17,
@@ -13153,7 +13153,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 340,
@@ -13330,7 +13330,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 345,
@@ -13454,7 +13454,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 349,
@@ -13589,7 +13589,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 352,
@@ -13626,7 +13626,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 353,

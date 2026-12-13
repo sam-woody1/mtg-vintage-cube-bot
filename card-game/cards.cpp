@@ -216,6 +216,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"sacrifice", effect_action::sacrifice},
     {"untap_chosen", effect_action::untap_chosen},
     {"return_top_graveyard_creature", effect_action::return_top_graveyard_creature},
+    {"attach", effect_action::attach},
     {"sacrifice_it", effect_action::sacrifice_it},
     {"exile_it", effect_action::exile_it},
     {"return_it", effect_action::return_it},
@@ -1000,6 +1001,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "delirium") e.condition = effect_condition::delirium;
             else if (condition == "no_delirium") e.condition = effect_condition::no_delirium;
             else if (condition == "alternative_paid") e.condition = effect_condition::alternative_paid;
+            else if (condition == "no_source_counters") e.condition = effect_condition::no_source_counters;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches))
@@ -1172,6 +1174,15 @@ static activated_ability read_activation_row(const named_row& row, const std::st
                                 ability.exile_graveyard_cost > 0 ||
                                 ability.condition.kind != activation_condition_kind::none))
             throw std::runtime_error("a loyalty ability has no cost but its loyalty and no condition");
+        ability.crew = row.integer("crew");
+        // Crew is the whole cost (rule 702.122a).
+        if (ability.crew > 0 && (!ability.mana.is_free() || ability.tap_source || ability.sacrifice_source ||
+                                 !ability.sacrifices.empty() || ability.return_source_to_hand ||
+                                 ability.sorcery_speed || ability.life > 0 || ability.from_hand || ability.loyalty ||
+                                 ability.remove_counter_count > 0 || ability.discard_cost > 0 ||
+                                 ability.exile_graveyard_cost > 0 ||
+                                 ability.condition.kind != activation_condition_kind::none))
+            throw std::runtime_error("crew is an ability's whole cost");
         return ability;
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
@@ -1294,6 +1305,10 @@ static void validate_card_shape(const card& c, bool is_spell, bool is_land) {
     if (c.types.empty()) throw std::runtime_error(c.card_name + ": has no types in card_types");
     if (c.has_type(card_type::creature) && (!c.power || !c.toughness))
         throw std::runtime_error(c.card_name + ": creature is missing power or toughness");
+    // A Vehicle has power and toughness without being a creature (rule 301.7).
+    if (!c.has_type(card_type::creature) && (c.power || c.toughness) &&
+        (!c.has_subtype("Vehicle") || !c.power || !c.toughness))
+        throw std::runtime_error(c.card_name + ": only creatures and Vehicles have power and toughness");
     if (c.cast_from_graveyard && (is_land || (!is_spell && !c.is_permanent())))
         throw std::runtime_error(c.card_name + ": graveyard casting requires a nonland spell");
     const bool battlefield_source = !is_spell && (is_land || c.is_permanent());
@@ -1448,8 +1463,15 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (e.target_group < 0) fail("target_group is positive");
     if (!e.counter_kind.empty() && e.action != effect_action::put_counters &&
         e.action != effect_action::double_counters && e.action != effect_action::remove_counters &&
-        e.action != effect_action::remove_counter_or_sacrifice)
-        fail("counter_kind is for put_counters, double_counters, remove_counters and remove_counter_or_sacrifice");
+        e.action != effect_action::remove_counter_or_sacrifice && e.condition != effect_condition::no_source_counters)
+        fail("counter_kind is for put_counters, double_counters, remove_counters, remove_counter_or_sacrifice "
+             "and the no_source_counters condition");
+    if (e.condition == effect_condition::no_source_counters &&
+        (e.counter_kind.empty() || !c.is_permanent() || e.event != effect_event::activated ||
+         e.action == effect_action::put_counters || e.action == effect_action::double_counters ||
+         e.action == effect_action::remove_counters || e.action == effect_action::remove_counter_or_sacrifice))
+        fail("no_source_counters needs counter_kind, on a permanent's activated ability whose action "
+             "doesn't use counters");
     if (t == target_kind::event_object) {
         // "That creature": the permanent a triggered ability's event was about.
         const auto trigger = std::find_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
@@ -1644,6 +1666,12 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 0)
                 fail("return_top_graveyard_creature needs target 'you' and amount 0");
             break;
+        case effect_action::attach:
+            // "Attach to target creature you control": an Equipment's own ability.
+            if (t != target_kind::creature || e.amount != 0 || e.event != effect_event::activated)
+                fail("attach is an activated ability's instruction with target 'creature' and amount 0");
+            if (!c.has_subtype("Equipment")) fail("only an Equipment attaches");
+            break;
         case effect_action::sacrifice_it:
         case effect_action::exile_it:
         case effect_action::return_it:
@@ -1792,7 +1820,8 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"plays_land", trigger_event::plays_land}, {"becomes_target", trigger_event::becomes_target},
         {"creates_tokens", trigger_event::creates_tokens},
         {"deals_combat_damage", trigger_event::deals_combat_damage},
-        {"attacks_alone", trigger_event::attacks_alone}, {"sacrificed", trigger_event::sacrificed}};
+        {"attacks_alone", trigger_event::attacks_alone}, {"sacrificed", trigger_event::sacrificed},
+        {"blocks", trigger_event::blocks}};
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -1801,6 +1830,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (subject == "self") condition.subject = trigger_subject::self;
     else if (subject == "another") condition.subject = trigger_subject::another;
     else if (subject == "any") condition.subject = trigger_subject::any;
+    else if (subject == "attached") condition.subject = trigger_subject::attached;
     else throw std::runtime_error("unknown trigger subject: " + subject);
     const std::string player = row.text("player");
     if (player == "any") condition.player = trigger_player::any;
@@ -1883,7 +1913,7 @@ static static_ability read_static_row(const named_row& row) {
         {"adjust_stats", static_effect::adjust_stats}, {"grant_keyword", static_effect::grant_keyword},
         {"extra_land_plays", static_effect::extra_land_plays}, {"cost_increase", static_effect::cost_increase},
         {"attacks_each_combat", static_effect::attacks_each_combat}, {"doesnt_untap", static_effect::doesnt_untap},
-        {"instant_speed_loyalty", static_effect::instant_speed_loyalty}};
+        {"instant_speed_loyalty", static_effect::instant_speed_loyalty}, {"crew_bonus", static_effect::crew_bonus}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -1893,19 +1923,26 @@ static static_ability read_static_row(const named_row& row) {
                                 ability.effect == static_effect::grant_keyword;
     const bool affects_permanents = characteristic || ability.effect == static_effect::attacks_each_combat ||
                                     ability.effect == static_effect::doesnt_untap ||
-                                    ability.effect == static_effect::instant_speed_loyalty;
+                                    ability.effect == static_effect::instant_speed_loyalty ||
+                                    ability.effect == static_effect::crew_bonus;
     if (row.supplied("affects")) {
-        if (row.text("affects") != "self") fail("affects is 'self' or left out for a filter");
-        ability.affects_self = true;
+        const auto affects = row.text("affects");
+        if (affects == "self") ability.affects_self = true;
+        else if (affects == "attached") ability.affects_attached = true;
+        else fail("affects is 'self', 'attached' or left out for a filter");
+        if (ability.affects_attached && !characteristic)
+            fail("'attached' is for adjust_stats and grant_keyword");
     }
     if (row.supplied("filter")) ability.filter = parse_target_filter(row.text("filter"), true);
-    if (affects_permanents && ability.affects_self == !ability.filter.empty())
-        fail("it affects 'self' or the permanents matching its filter, one of the two");
-    if (!affects_permanents && (ability.affects_self || !ability.filter.empty()))
+    const bool named = ability.affects_self || ability.affects_attached;
+    if (affects_permanents && named == !ability.filter.empty())
+        fail("it affects 'self', 'attached' or the permanents matching its filter, one of the three");
+    if (!affects_permanents && (named || !ability.filter.empty()))
         fail("this effect affects no permanents");
-    if ((ability.effect == static_effect::doesnt_untap || ability.effect == static_effect::instant_speed_loyalty) &&
+    if ((ability.effect == static_effect::doesnt_untap || ability.effect == static_effect::instant_speed_loyalty ||
+         ability.effect == static_effect::crew_bonus) &&
         !ability.affects_self)
-        fail("doesnt_untap and instant_speed_loyalty affect 'self'");
+        fail("doesnt_untap, instant_speed_loyalty and crew_bonus affect 'self'");
     for (const auto& alternative : ability.filter.alternatives)
         if (alternative.tapped || alternative.attacking)
             fail("tapped and attacking aren't static filter terms");   // checked only at fixed points
@@ -1927,9 +1964,10 @@ static static_ability read_static_row(const named_row& row) {
     if (ability.effect == static_effect::extra_land_plays && ability.amount == 0) fail("extra_land_plays needs an amount");
     if (ability.effect == static_effect::extra_land_plays && ability.amount < -1) fail("amount is -1 or more");
     if (ability.effect == static_effect::cost_increase && ability.amount <= 0) fail("cost_increase needs a positive amount");
+    if (ability.effect == static_effect::crew_bonus && ability.amount <= 0) fail("crew_bonus needs a positive amount");
     if (ability.effect != static_effect::extra_land_plays && ability.effect != static_effect::cost_increase &&
-        ability.amount != 0)
-        fail("amount is for extra_land_plays and cost_increase");
+        ability.effect != static_effect::crew_bonus && ability.amount != 0)
+        fail("amount is for extra_land_plays, cost_increase and crew_bonus");
     if (row.supplied("spell_filter")) {
         if (ability.effect != static_effect::cost_increase) fail("spell_filter is for cost_increase");
         ability.spell_filter = parse_target_filter(row.text("spell_filter"));
@@ -1974,7 +2012,12 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                            event == trigger_event::attacks ||
                                            event == trigger_event::attacks_alone ||
                                            event == trigger_event::deals_combat_damage ||
-                                           event == trigger_event::sacrificed;
+                                           event == trigger_event::sacrificed ||
+                                           event == trigger_event::blocks;
+        if (condition.subject == trigger_subject::attached &&
+            (!c.has_subtype("Equipment") || ability.granted ||
+             (!on_battlefield_object && event != trigger_event::becomes_target)))
+            fail("subject 'attached' is an Equipment's trigger about the creature it equips");
         if (std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
                 return e.event == effect_event::triggered && e.ability_index == ability.ability_index;
             })) fail("a card_triggers row has no 'triggered' effect rows");
@@ -2194,6 +2237,12 @@ static void validate_card(const card& c) {
             std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(),
                          [](const activated_ability& each) { return each.loyalty.has_value(); }))
             throw std::runtime_error(c.card_name + ": instant_speed_loyalty needs loyalty abilities");
+    for (const auto& ability : c.statics)
+        if (ability.affects_attached && !c.has_subtype("Equipment"))
+            throw std::runtime_error(c.card_name + ": only an Equipment affects 'attached'");
+    for (const auto& ability : c.activated_abilities)
+        if (ability.crew > 0 && !c.has_subtype("Vehicle"))
+            throw std::runtime_error(c.card_name + ": only a Vehicle has crew");
     bool has_cast_effect = false;
     for (const effect& e : c.effects) {
         has_cast_effect |= e.event == effect_event::cast;

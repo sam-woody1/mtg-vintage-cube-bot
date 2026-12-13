@@ -52,6 +52,13 @@ INSERT INTO card_types VALUES (1015, 'Creature');
 INSERT INTO card_subtypes VALUES (1015, 'Spirit'), (1015, 'Cleric');
 INSERT INTO card_keywords VALUES (1015, 'flying');
 
+-- Stoneforge Mystic (CubeList.txt line 16) https://scryfall.com/card/2xm/31/stoneforge-mystic
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1016, 'Stoneforge Mystic', '{1}{W}', 'When this creature enters, you may search your library for an Equipment card, reveal it, put it into your hand, then shuffle.
+{1}{W}, {T}: You may put an Equipment card from your hand onto the battlefield.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1016, 'Creature');
+INSERT INTO card_subtypes VALUES (1016, 'Kor'), (1016, 'Artificer');
+
 -- Thalia, Guardian of Thraben (CubeList.txt line 17) https://scryfall.com/card/vow/38/thalia-guardian-of-thraben
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1017, 'Thalia, Guardian of Thraben', '{1}{W}', 'First strike
@@ -996,6 +1003,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1337, 'Expedition Map', '{1}', '{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1337, 'Artifact');
 
+-- Lavaspur Boots (CubeList.txt line 339) https://scryfall.com/card/otj/243/lavaspur-boots
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1339, 'Lavaspur Boots', '{1}', 'Equipped creature gets +1/+0 and has haste and ward {1}. (Whenever it becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)
+Equip {1}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1339, 'Artifact');
+INSERT INTO card_subtypes VALUES (1339, 'Equipment');
+
 -- Retrofitter Foundry (CubeList.txt line 342) https://scryfall.com/card/c18/57/retrofitter-foundry
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1342, 'Retrofitter Foundry', '{1}', '{3}: Untap this artifact.
@@ -1009,6 +1023,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1343, 'Sensei''s Divining Top', '{1}', '{1}: Look at the top three cards of your library, then put them back in any order.
 {T}: Draw a card, then put this artifact on top of its owner''s library.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1343, 'Artifact');
+
+-- Skullclamp (CubeList.txt line 344) https://scryfall.com/card/trc/498/skullclamp
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1344, 'Skullclamp', '{1}', 'Equipped creature gets +1/-1.
+Whenever equipped creature dies, draw two cards.
+Equip {1}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1344, 'Artifact');
+INSERT INTO card_subtypes VALUES (1344, 'Equipment');
 
 -- Sol Ring (CubeList.txt line 345) https://scryfall.com/card/trc/499/sol-ring
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1029,11 +1051,35 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {4}: Untap this artifact.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1347, 'Artifact');
 
+-- Lightning Greaves (CubeList.txt line 348) https://scryfall.com/card/trc/496/lightning-greaves
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1348, 'Lightning Greaves', '{2}', 'Equipped creature has haste and shroud. (It can''t be the target of spells or abilities.)
+Equip {0}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1348, 'Artifact');
+INSERT INTO card_subtypes VALUES (1348, 'Equipment');
+
 -- Mind Stone (CubeList.txt line 349) https://scryfall.com/card/trc/497/mind-stone
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1349, 'Mind Stone', '{2}', '{T}: Add {C}.
 {1}, {T}, Sacrifice this artifact: Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1349, 'Artifact');
+
+-- Reckoner Bankbuster (CubeList.txt line 351) https://scryfall.com/card/neo/255/reckoner-bankbuster
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1351, 'Reckoner Bankbuster', '{2}', 'This Vehicle enters with three charge counters on it.
+{2}, {T}, Remove a charge counter from this Vehicle: Draw a card. Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with "This token crews Vehicles as though its power were 2 greater."
+Crew 3', 4, 4, NULL);
+INSERT INTO card_types VALUES (1351, 'Artifact');
+INSERT INTO card_subtypes VALUES (1351, 'Vehicle');
+
+-- Smuggler's Copter (CubeList.txt line 352) https://scryfall.com/card/nec/160/smugglers-copter
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1352, 'Smuggler''s Copter', '{2}', 'Flying
+Whenever this Vehicle attacks or blocks, you may draw a card. If you do, discard a card.
+Crew 1 (Tap any number of creatures you control with total power 1 or more: This Vehicle becomes an artifact creature until end of turn.)', 3, 3, NULL);
+INSERT INTO card_types VALUES (1352, 'Artifact');
+INSERT INTO card_subtypes VALUES (1352, 'Vehicle');
+INSERT INTO card_keywords VALUES (1352, 'flying');
 
 -- Talisman of Conviction (CubeList.txt line 354) https://scryfall.com/card/trc/503/talisman-of-conviction
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

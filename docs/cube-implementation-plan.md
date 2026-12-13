@@ -25,7 +25,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
-| 6 | Planeswalkers, attachments, faces, copy (272 after part 1) | 552 | ~99 |
+| 6 | Planeswalkers, attachments, faces, copy (278 after part 2) | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -540,6 +540,36 @@ The design is in [planeswalker-design.md](planeswalker-design.md).
   One engine mutant survives: "previous target kept when illegal". "It" only follows a spell's or
   ability's single target so far, and an ability whose only target is illegal doesn't resolve,
   so no card reaches that case yet.
+
+### Part 2: Equipment and Vehicles (done, 278 playable)
+
+The design is in [equipment-design.md](equipment-design.md).
+
+- `permanent::attached_to`, and the effect action `attach`. Equip is an ordinary activated
+  ability: its mana cost, `sorcery_speed`, and one `attach` row with target `creature` and filter
+  `you_control`. Only an Equipment attaches.
+- Static abilities with `affects = 'attached'` and triggers with `subject = 'attached'` are about
+  the equipped creature ("equipped creature gets ...", "whenever equipped creature dies").
+- State-based actions unattach an Equipment whose creature is gone or no longer a creature, and
+  an Equipment that is itself a creature (704.5n, 301.5c).
+- Vehicles: noncreature artifacts with power and toughness. `card_activated_abilities.crew` is
+  the crew cost, paid with `cost_choice::tap_ids`; static `crew_bonus` (the Pilot token).
+- Trigger event `blocks`. Effect condition `no_source_counters` with `counter_kind`.
+- The terminal demo shows attachments and asks which creatures crew.
+- The oracle cost check reads "Equip {N}" and "Crew N".
+- Engine tests are in `tests/equipment_tests.cpp`, with fixture cards 170-173 and 18 rejected rows.
+- Playable: Stoneforge Mystic, Lavaspur Boots, Skullclamp, Lightning Greaves, Reckoner Bankbuster
+  (with the Pilot token 3021) and Smuggler's Copter. Tests are in `tests/cube_stage6b_tests.cpp`.
+  Lavaspur Boots' ward is the equipped creature's `becomes_target` trigger written on the
+  Equipment; Smuggler's Copter's "attacks or blocks" is two triggers.
+- Waiting for later parts: living weapon and "For Mirrodin!", attaching from other zones and to
+  new tokens, Umezawa's Jitte, Lion Sash, Iron Man Armor, Esika's Chariot, The Fantasticar and
+  Auras (see the design doc).
+- Mutations: `tools/mutations/stage6b-equipment.txt` and `tools/mutations/engine/stage6b.txt`.
+  One engine mutant survives: "attached rule static ignored". `static_affects` handles
+  `affects_attached` for rule statics, but the loader allows `attached` only on adjust_stats and
+  grant_keyword, which use the layer system instead. The branch stays so a later rule static
+  can't match every permanent by accident.
 
 ## Per-mechanic workflow
 

@@ -183,6 +183,7 @@ void run_static_ability_tests(const std::vector<card>& deck, const std::vector<c
 void run_alternative_cost_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_modal_spell_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_planeswalker_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_equipment_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);
@@ -210,6 +211,7 @@ void run_cube_stage5a_tests(const std::vector<card>& deck, const std::vector<car
 void run_cube_stage5b_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage5c_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage6a_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage6b_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -239,6 +241,7 @@ extern const std::vector<std::string> cube_stage5a_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage5b_cards_with_tests;   // cube_stage5b_tests.cpp
 extern const std::vector<std::string> cube_stage5c_cards_with_tests;   // cube_stage5c_tests.cpp
 extern const std::vector<std::string> cube_stage6a_cards_with_tests;   // cube_stage6a_tests.cpp
+extern const std::vector<std::string> cube_stage6b_cards_with_tests;   // cube_stage6b_tests.cpp
 
 // A started game in player 0's first main phase with empty mana pools, and the helpers most
 // behaviour tests need. Test files derive from it to add their own.

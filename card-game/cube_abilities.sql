@@ -1554,3 +1554,87 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
 -- Sear: Sear deals 4 damage to target creature or planeswalker.
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter) VALUES
     (1232, 1, 'cast', 'damage', 4, 'permanent', 'creature|planeswalker');
+
+-- Stage 6 part 2: Equipment and Vehicles.
+
+-- Pilot: a 1/1 colorless creature token with "This token crews Vehicles as though its power
+-- were 2 greater" (Reckoner Bankbuster).
+INSERT INTO cards (id, name, rules_text, power, toughness)
+    VALUES (3021, 'Pilot', 'This token crews Vehicles as though its power were 2 greater.', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3021, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3021, 'Pilot');
+INSERT INTO token_cards (card_id, colors) VALUES (3021, '');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, amount)
+    VALUES (3021, 1, 'crew_bonus', 'self', 2);
+
+-- Stoneforge Mystic: When this creature enters, you may search your library for an Equipment
+-- card, reveal it, put it into your hand, then shuffle. / {1}{W}, {T}: You may put an Equipment
+-- card from your hand onto the battlefield.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1016, 2, '{1}{W}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, search_filter,
+                          choice_filter, optional) VALUES
+    (1016, 1, 'enters', 'search_library', 0, 'you', 1, 'Equipment', NULL, 1),
+    (1016, 2, 'activated', 'put_from_hand', 1, 'you', 2, NULL, 'Equipment', NULL);
+
+-- Lavaspur Boots: Equipped creature gets +1/+0 and has haste and ward {1}. / Equip {1}
+-- (Ward is the equipped creature's becomes_target trigger, written on the Equipment.)
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness) VALUES
+    (1339, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, 1, 0),
+    (1339, 2, 'grant_keyword', 'attached', 'grant_keyword', 'haste', NULL, NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1339, 1, '{1}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player)
+    VALUES (1339, 2, 'becomes_target', 'attached', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          unless_pays) VALUES
+    (1339, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL),
+    (1339, 2, 'triggered', 'counter', 0, 'targeting_object', 2, NULL, '{1}');
+
+-- Skullclamp: Equipped creature gets +1/-1. / Whenever equipped creature dies, draw two cards. /
+-- Equip {1}
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation,
+                                   continuous_power, continuous_toughness)
+    VALUES (1344, 1, 'adjust_stats', 'attached', 'adjust_stats', 1, -1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1344, 1, '{1}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone)
+    VALUES (1344, 2, 'leaves_battlefield', 'attached', 'graveyard');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1344, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control'),
+    (1344, 2, 'triggered', 'draw', 2, 'you', 2, NULL);
+
+-- Lightning Greaves: Equipped creature has haste and shroud. / Equip {0}
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
+    VALUES (1348, 1, 'grant_keyword', 'attached', 'grant_keyword', 'haste'),
+           (1348, 2, 'grant_keyword', 'attached', 'grant_keyword', 'shroud');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1348, 1, '{0}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (1348, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control');
+
+-- Reckoner Bankbuster: This Vehicle enters with three charge counters on it. / {2}, {T}, Remove a
+-- charge counter from this Vehicle: Draw a card. Then if there are no charge counters on this
+-- Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with "This token
+-- crews Vehicles as though its power were 2 greater." / Crew 3
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (1351, 'charge', 3);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, remove_counter_kind,
+                                      remove_counter_count, crew) VALUES
+    (1351, 1, '{2}', 1, 'charge', 1, 0),
+    (1351, 2, '', 0, NULL, 0, 3);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, condition,
+                          counter_kind, continuous_operation, continuous_argument) VALUES
+    (1351, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL),
+    (1351, 2, 'activated', 'create_token', 1, 'you', 1, 3013, 'no_source_counters', 'charge', NULL, NULL),
+    (1351, 3, 'activated', 'create_token', 1, 'you', 1, 3021, 'no_source_counters', 'charge', NULL, NULL),
+    (1351, 4, 'activated', 'apply_continuous', 0, 'self', 2, NULL, NULL, NULL, 'add_type', 'Creature');
+
+-- Smuggler's Copter: Flying / Whenever this Vehicle attacks or blocks, you may draw a card. If
+-- you do, discard a card. / Crew 1 (One trigger for each event, with the same instructions.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1352, 1, 'attacks', 'self'), (1352, 2, 'blocks', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, crew) VALUES (1352, 3, '', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, condition,
+                          continuous_operation, continuous_argument) VALUES
+    (1352, 1, 'triggered', 'draw', 1, 'you', 1, 1, NULL, NULL, NULL),
+    (1352, 2, 'triggered', 'discard', 1, 'you', 1, NULL, 'if_you_did', NULL, NULL),
+    (1352, 3, 'triggered', 'draw', 1, 'you', 2, 1, NULL, NULL, NULL),
+    (1352, 4, 'triggered', 'discard', 1, 'you', 2, NULL, 'if_you_did', NULL, NULL),
+    (1352, 5, 'activated', 'apply_continuous', 0, 'self', 3, NULL, NULL, 'add_type', 'Creature');

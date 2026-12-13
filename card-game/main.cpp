@@ -91,6 +91,9 @@ static void show_battlefield(const Battle& b, const Player& p){
             std::cout << " " << current_power(b, perm) << "/" << current_toughness(b, perm);
         if(current_has_type(b, perm, card_type::planeswalker))
             std::cout << " [loyalty " << perm.counter_count("loyalty") << "]";
+        if(perm.attached_to != 0)
+            if(const permanent* equipped = find_permanent(b, perm.attached_to))
+                std::cout << " (attached to " << equipped->source->card_name << ")";
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
@@ -316,6 +319,17 @@ static bool do_activation(Battle& b, int player) {
     if (ability->loyalty_x) {
         std::cout << "X (loyalty to remove) > ";
         if (!read_int(payment.choice.x)) return false;
+    }
+    if (ability->crew > 0) {
+        std::cout << "Crew " << ability->crew << ": how many creatures tap? ";
+        int count;
+        if (!read_int(count)) return false;
+        for (int i = 0; i < count; ++i) {
+            std::cout << "Battlefield index of a creature to tap > ";
+            int crew;
+            if (!read_int(crew)) return false;
+            if (crew >= 0 && static_cast<std::size_t>(crew) < field.size()) payment.choice.tap_ids.push_back(field[crew].id);
+        }
     }
     if (!read_sacrifices(b, player, ability->sacrifices.size(), payment.choice)) return false;
     const auto& state = b.players[player];

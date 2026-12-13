@@ -60,6 +60,8 @@ bool any_characteristic_statics(const Battle& b) {
 
 bool static_affects(const Battle& b, const active_static& active, const permanent& object) {
     if (active.ability->affects_self) return object.id == active.source->id;
+    if (active.ability->affects_attached)
+        return active.source->attached_to != 0 && object.id == active.source->attached_to;
     if (active.ability->filter.another && object.id == active.source->id) return false;
     return matches_filter(active.ability->filter, permanent_filter_subject(b, object), active.source->controller);
 }
@@ -106,6 +108,14 @@ bool must_attack(const Battle& b, const permanent& object) {
         if (active.ability->effect == static_effect::attacks_each_combat && static_affects(b, active, object))
             return true;
     return false;
+}
+
+int crew_power(const Battle& b, const permanent& object) {
+    int power = current_power(b, object);
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::crew_bonus && static_affects(b, active, object))
+            power += active.ability->amount;
+    return power;
 }
 
 bool loyalty_at_instant_speed(const Battle& b, const permanent& object) {

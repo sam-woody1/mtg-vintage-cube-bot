@@ -1,0 +1,115 @@
+=== attach ignored
+@ resolution.cpp
+<<<
+                source->attached_to = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+>>>
+                (void)source;
+
+=== attached static ignored
+@ continuous_effects.cpp
+<<<
+            effect.target_id = active.source->attached_to;
+>>>
+            effect.target_id = active.source->id;
+
+=== attached rule static ignored
+@ static_abilities.cpp
+<<<
+        return active.source->attached_to != 0 && object.id == active.source->attached_to;
+>>>
+        return false;
+
+=== attached trigger on anything
+@ triggers.cpp
+<<<
+            if (event.object_id == 0 || event.object_id != attached_to) return false;
+>>>
+            if (event.object_id == 0) return false;
+
+=== never unattached
+@ state_actions.cpp
+<<<
+                    object.attached_to = 0;
+                    changed = true;
+>>>
+
+=== unattach ignores noncreature
+@ state_actions.cpp
+<<<
+                if (!attached || !current_has_type(b, *attached, card_type::creature) ||
+>>>
+                if (!attached ||
+
+=== equipment creature stays attached
+@ state_actions.cpp
+<<<
+                if (!attached || !current_has_type(b, *attached, card_type::creature) ||
+                    current_has_type(b, object, card_type::creature)) {
+>>>
+                if (!attached || !current_has_type(b, *attached, card_type::creature)) {
+
+=== crew ignores power
+@ abilities.cpp
+<<<
+        if (power < ability->crew) return false;
+>>>
+
+=== crew counts a creature twice
+@ abilities.cpp
+<<<
+            if (!crew || crew->controller != player || crew->tapped || !current_has_type(b, *crew, card_type::creature) ||
+                std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)
+>>>
+            if (!crew || crew->controller != player || crew->tapped || !current_has_type(b, *crew, card_type::creature))
+
+=== crew with tapped creatures
+@ abilities.cpp
+<<<
+            if (!crew || crew->controller != player || crew->tapped || !current_has_type(b, *crew, card_type::creature) ||
+>>>
+            if (!crew || crew->controller != player || !current_has_type(b, *crew, card_type::creature) ||
+
+=== crew with their creatures
+@ abilities.cpp
+<<<
+            if (!crew || crew->controller != player || crew->tapped || !current_has_type(b, *crew, card_type::creature) ||
+>>>
+            if (!crew || crew->tapped || !current_has_type(b, *crew, card_type::creature) ||
+
+=== crew with noncreatures
+@ abilities.cpp
+<<<
+            if (!crew || crew->controller != player || crew->tapped || !current_has_type(b, *crew, card_type::creature) ||
+>>>
+            if (!crew || crew->controller != player || crew->tapped ||
+
+=== crew creatures not tapped
+@ abilities.cpp
+<<<
+    for (const int id : payment.choice.tap_ids) find_permanent(b, id)->tapped = true;
+>>>
+
+=== tap ids allowed without crew
+@ abilities.cpp
+<<<
+    if (ability->crew == 0 && !payment.choice.tap_ids.empty()) return false;
+>>>
+
+=== crew bonus ignored
+@ static_abilities.cpp
+<<<
+            power += active.ability->amount;
+>>>
+
+=== no blocks events
+@ combat.cpp
+<<<
+            engine_detail::game_event event{trigger_event::blocks, id, 1 - b.active_player};
+>>>
+            engine_detail::game_event event{trigger_event::draws, id, 1 - b.active_player};
+
+=== no_source_counters always true
+@ resolution.cpp
+<<<
+            if (!source || source->counter_count(instruction.counter_kind) > 0) continue;
+>>>

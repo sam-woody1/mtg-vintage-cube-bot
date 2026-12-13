@@ -29,10 +29,12 @@ struct ability_cost {
     bool return_to_hand = false;   // "Return this ... to its owner's hand"
     std::optional<int> loyalty{};  // "+1:", "0:", "−2:"
     bool loyalty_x = false;        // "−X:"
+    int crew = 0;                  // "Crew N"
     bool operator==(const ability_cost& other) const {
         return from_hand == other.from_hand && tap == other.tap && mana == other.mana && life == other.life &&
             sacrifice_source == other.sacrifice_source && sacrifices == other.sacrifices &&
-            return_to_hand == other.return_to_hand && loyalty == other.loyalty && loyalty_x == other.loyalty_x;
+            return_to_hand == other.return_to_hand && loyalty == other.loyalty && loyalty_x == other.loyalty_x &&
+            crew == other.crew;
     }
 };
 
@@ -42,6 +44,7 @@ std::string describe(const ability_cost& cost) {
          << cost.mana.mana_value() << " life " << cost.life << (cost.sacrifice_source ? " sacrifice" : "")
          << " sacrifices " << cost.sacrifices << (cost.return_to_hand ? " return to hand" : "");
     if (cost.loyalty) text << " loyalty " << *cost.loyalty << (cost.loyalty_x ? " (X)" : "");
+    if (cost.crew) text << " crew " << cost.crew;
     return text.str();
 }
 
@@ -73,6 +76,21 @@ std::vector<ability_cost> printed_costs(const card& c) {
             const bool minus = match[1].str() == "\xE2\x88\x92";
             printed.loyalty_x = match[2].str() == "X";
             printed.loyalty = printed.loyalty_x ? 0 : (minus ? -1 : 1) * std::stoi(match[2].str());
+            costs.push_back(printed);
+            continue;
+        }
+        // Keyword costs: "Equip {N}" is that mana; "Crew N" taps creatures.
+        static const std::regex equip(R"(^Equip ((\{[^}]+\})+)$)");
+        static const std::regex crew(R"(^Crew (\d+)$)");
+        if (std::regex_match(line, match, equip)) {
+            ability_cost printed;
+            printed.mana = mana_in(match[1].str());
+            costs.push_back(printed);
+            continue;
+        }
+        if (std::regex_match(line, match, crew)) {
+            ability_cost printed;
+            printed.crew = std::stoi(match[1].str());
             costs.push_back(printed);
             continue;
         }
@@ -112,7 +130,7 @@ std::vector<ability_cost> loaded_costs(const card& c) {
     for (const auto& ability : c.activated_abilities)
         costs.push_back({ability.from_hand, ability.tap_source, ability.mana, ability.life,
                          ability.sacrifice_source, static_cast<int>(ability.sacrifices.size()),
-                         ability.return_source_to_hand, ability.loyalty, ability.loyalty_x});
+                         ability.return_source_to_hand, ability.loyalty, ability.loyalty_x, ability.crew});
     for (const auto& ability : c.mana_abilities)
         costs.push_back({false, ability.tap_source, ability.cost, ability.life, ability.sacrifice_source,
                          static_cast<int>(ability.sacrifices.size())});

@@ -83,6 +83,21 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         loyalty_removed = ability->loyalty_x ? payment.choice.x : std::max(0, -*ability->loyalty);
         if (source->counter_count("loyalty") < loyalty_removed) return false;
     }
+    // Crew N (rule 702.122): distinct untapped creatures you control, total power N or more.
+    // Summoning sickness doesn't matter: they aren't paying a {T} cost of their own.
+    if (ability->crew == 0 && !payment.choice.tap_ids.empty()) return false;
+    if (ability->crew > 0) {
+        int power = 0;
+        const auto& ids = payment.choice.tap_ids;
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            const permanent* crew = find_permanent(b, ids[i]);
+            if (!crew || crew->controller != player || crew->tapped || !current_has_type(b, *crew, card_type::creature) ||
+                std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)
+                return false;
+            power += crew_power(b, *crew);
+        }
+        if (power < ability->crew) return false;
+    }
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     const auto& instructions = definition.effects;
     if (std::none_of(instructions.begin(), instructions.end(), [ability_index](const effect& item) {
@@ -116,6 +131,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     state.mana = remaining;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) source->tapped = true;
+    for (const int id : payment.choice.tap_ids) find_permanent(b, id)->tapped = true;
     if (ability->remove_counter_count > 0) remove_cost_counters(*source, ability->remove_counter_kind,
                                                                 ability->remove_counter_count);
     if (ability->loyalty) {

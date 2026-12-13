@@ -1,0 +1,43 @@
+mystic no search | UPDATE card_effects SET search_filter='Land' WHERE card_id=1016 AND position=1
+mystic must search | UPDATE card_effects SET optional=NULL WHERE card_id=1016 AND position=1
+mystic puts any artifact | UPDATE card_effects SET choice_filter='artifact|creature' WHERE card_id=1016 AND position=2
+mystic no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1016 AND ability_index=2
+mystic costs 1 | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1016 AND ability_index=2
+boots +2 | UPDATE card_static_abilities SET continuous_power=2 WHERE card_id=1339 AND position=1
+boots +1/+1 | UPDATE card_static_abilities SET continuous_toughness=1 WHERE card_id=1339 AND position=1
+boots vigilance | UPDATE card_static_abilities SET continuous_argument='vigilance' WHERE card_id=1339 AND position=2
+boots equip free | UPDATE card_activated_abilities SET mana_cost='{0}' WHERE card_id=1339
+boots ward 2 | UPDATE card_effects SET unless_pays='{2}' WHERE card_id=1339 AND position=2
+boots ward any player | UPDATE card_triggers SET player='any' WHERE card_id=1339
+boots ward on itself | UPDATE card_triggers SET subject='self' WHERE card_id=1339
+boots equip instant | UPDATE card_activated_abilities SET sorcery_speed=0 WHERE card_id=1339
+clamp +1/+0 | UPDATE card_static_abilities SET continuous_toughness=0 WHERE card_id=1344
+clamp draws 1 | UPDATE card_effects SET amount=1 WHERE card_id=1344 AND position=2
+clamp any creature dies | UPDATE card_triggers SET subject='any' WHERE card_id=1344
+clamp equip 2 | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1344
+clamp equips opponents | UPDATE card_effects SET target_filter=NULL WHERE card_id=1344 AND position=1
+greaves no shroud | UPDATE card_static_abilities SET continuous_argument='hexproof' WHERE card_id=1348 AND position=2
+greaves no haste | UPDATE card_static_abilities SET continuous_argument='vigilance' WHERE card_id=1348 AND position=1
+greaves equip 1 | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1348
+bank 2 counters | UPDATE card_entering_counters SET amount=2 WHERE card_id=1351
+bank no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1351 AND ability_index=1
+bank costs 1 | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1351 AND ability_index=1
+bank treasure always | UPDATE card_effects SET condition=NULL, counter_kind=NULL WHERE card_id=1351 AND position=2
+bank pilot always | UPDATE card_effects SET condition=NULL, counter_kind=NULL WHERE card_id=1351 AND position=3
+bank goblin | UPDATE card_effects SET token_card_id=3019 WHERE card_id=1351 AND position=3
+bank crew 2 | UPDATE card_activated_abilities SET crew=2 WHERE card_id=1351 AND ability_index=2
+bank crew 4 | UPDATE card_activated_abilities SET crew=4 WHERE card_id=1351 AND ability_index=2
+pilot bonus 1 | UPDATE card_static_abilities SET amount=1 WHERE card_id=3021
+pilot 2/1 | UPDATE cards SET power=2 WHERE id=3021
+copter crew 2 | UPDATE card_activated_abilities SET crew=2 WHERE card_id=1352
+copter no flying | DELETE FROM card_keywords WHERE card_id=1352
+copter no attack trigger | UPDATE card_triggers SET event='leaves_battlefield' WHERE card_id=1352 AND ability_index=1
+copter no block trigger | UPDATE card_triggers SET event='leaves_battlefield' WHERE card_id=1352 AND ability_index=2
+copter must draw | UPDATE card_effects SET optional=NULL WHERE card_id=1352 AND position=1
+copter always discards | UPDATE card_effects SET condition=NULL WHERE card_id=1352 AND position=4
+copter 4/3 | UPDATE cards SET power=4 WHERE id=1352
+gauntlet +2/+2 | UPDATE card_static_abilities SET continuous_toughness=2 WHERE card_id=170 AND position=1
+gauntlet gains 3 | UPDATE card_effects SET amount=3 WHERE card_id=170 AND position=2
+cart crew 4 | UPDATE card_activated_abilities SET crew=4 WHERE card_id=171
+deckhand bonus 1 | UPDATE card_static_abilities SET amount=1 WHERE card_id=172
+battery always gains | UPDATE card_effects SET condition=NULL, counter_kind=NULL WHERE card_id=173 AND position=2

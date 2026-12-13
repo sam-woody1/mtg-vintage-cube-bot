@@ -108,6 +108,7 @@ enum class effect_action {
     sacrifice,               // the player sacrifices `amount` matching permanents of their choice
     untap_chosen,            // the player untaps up to `amount` matching permanents they control
     return_top_graveyard_creature,   // the top creature card of your graveyard onto the battlefield
+    attach,                  // attach the source Equipment to the target creature (rule 701.3)
     // Delayed instructions, about the object the delayed trigger was set up for ("it"):
     sacrifice_it,            // its controller sacrifices it, if the trigger's controller still controls it
     exile_it,                // exile it, if it's still on the battlefield
@@ -303,6 +304,7 @@ enum class effect_condition {
     delirium,       // its controller has delirium as it resolves (four or more card types in their graveyard)
     no_delirium,
     alternative_paid,   // the spell was cast for its alternative cost ("If the {1}{B} cost was paid")
+    no_source_counters, // the source has no counters of counter_kind ("if there are no charge counters on it")
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -447,6 +449,9 @@ struct activated_ability {
     // loyalty_x, "-X" (X from cost_choice::x). Once per turn per permanent, at sorcery speed.
     std::optional<int> loyalty{};
     bool loyalty_x = false;
+    // Crew N (rule 702.122): tap untapped creatures you control with total power N or more
+    // (cost_choice::tap_ids).
+    int crew = 0;
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -501,7 +506,8 @@ enum class static_effect {
     cost_increase,         // spells matching spell_filter cost `amount` more generic mana
     attacks_each_combat,   // affected creatures attack each combat if able
     doesnt_untap,          // this permanent doesn't untap during its controller's untap step
-    instant_speed_loyalty  // its loyalty abilities may be activated any time its controller could cast an instant
+    instant_speed_loyalty, // its loyalty abilities may be activated any time its controller could cast an instant
+    crew_bonus             // it crews Vehicles as though its power were `amount` greater
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did.
 enum class static_condition { none, delirium, entered_this_turn };
@@ -509,6 +515,7 @@ enum class static_condition { none, delirium, entered_this_turn };
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
     bool affects_self = false;          // "this creature"; otherwise `filter`, from the source's view
+    bool affects_attached = false;      // "equipped creature": the permanent the source is attached to
     target_filter filter{};             // 'you_control' is the source's controller, 'another' leaves it out
     continuous_change change{};         // adjust_stats, grant_keyword
     int amount = 0;                     // extra_land_plays, cost_increase

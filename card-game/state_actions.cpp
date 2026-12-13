@@ -61,6 +61,19 @@ bool check_state_based_actions(Battle& b) {
             changed = true;
         }
     for (;;) {
+        // An Equipment attached to something gone or no longer a creature, or that is itself a
+        // creature, becomes unattached (704.5n, 301.5c). Leave events were raised while it was
+        // still attached, so "whenever equipped creature dies" has already seen it.
+        for (auto& player : b.players)
+            for (auto& object : player.battlefield) {
+                if (object.attached_to == 0) continue;
+                const permanent* attached = find_permanent(b, object.attached_to);
+                if (!attached || !current_has_type(b, *attached, card_type::creature) ||
+                    current_has_type(b, object, card_type::creature)) {
+                    object.attached_to = 0;
+                    changed = true;
+                }
+            }
         // Evaluate both battlefields before applying this batch.
         std::vector<int> deaths;
         for (int controller = 0; controller < 2; ++controller) {

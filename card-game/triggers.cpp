@@ -9,7 +9,8 @@
 namespace {
 using engine_detail::game_event;
 
-bool matches(const triggered_ability& ability, const game_event& event, int controller, int source_id) {
+bool matches(const triggered_ability& ability, const game_event& event, int controller, int source_id,
+             int attached_to) {
     const auto& condition = ability.condition;
     if (condition.event != event.kind) return false;
     switch (condition.subject) {
@@ -20,6 +21,9 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
             if (event.object_id == 0 || event.object_id == source_id) return false;
             break;
         case trigger_subject::any: break;
+        case trigger_subject::attached:
+            if (event.object_id == 0 || event.object_id != attached_to) return false;
+            break;
     }
     if (condition.player == trigger_player::you && event.player != controller) return false;
     if (condition.player == trigger_player::opponent && (event.player < 0 || event.player == controller))
@@ -38,7 +42,9 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
 void trigger_one(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event,
                  const triggered_ability& ability, int ability_index, bool self_only) {
     if (self_only && ability.condition.subject != trigger_subject::self) return;
-    if (!matches(ability, event, controller, source_id)) return;
+    const permanent* attached = ability.condition.subject == trigger_subject::attached ? find_permanent(b, source_id)
+                                                                                       : nullptr;
+    if (!matches(ability, event, controller, source_id, attached ? attached->attached_to : 0)) return;
     if (ability.condition.min_source_x > 0) {
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->x < ability.condition.min_source_x) return;

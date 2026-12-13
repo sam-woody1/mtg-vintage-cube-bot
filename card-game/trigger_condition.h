@@ -18,12 +18,14 @@ enum class trigger_event {
     creates_tokens,       // a player creates one or more tokens at once (`player` creates them)
     deals_combat_damage,  // a creature deals combat damage to a player (`player` is the one dealt damage)
     attacks_alone,        // a creature is the only one declared as an attacker (`player` attacks)
-    sacrificed            // a player sacrifices a permanent (`player` sacrifices it)
+    sacrificed,           // a player sacrifices a permanent (`player` sacrifices it)
+    blocks                // a creature is declared as a blocker (`player` blocks)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),
-// any other object ("whenever another creature dies") or any object at all.
-enum class trigger_subject { self, another, any };
+// any other object ("whenever another creature dies"), any object at all, or the permanent the
+// source is attached to ("whenever equipped creature dies").
+enum class trigger_subject { self, another, any, attached };
 
 // Relative to the ability's controller: who acted (cast, draws, discards, plays_land) or whose turn
 // it is (step_begins).

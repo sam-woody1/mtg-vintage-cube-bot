@@ -23,6 +23,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition
         case effect_condition::delirium: return has_delirium(b, entry.controller);
         case effect_condition::no_delirium: return !has_delirium(b, entry.controller);
         case effect_condition::alternative_paid: return entry.alternative;
+        case effect_condition::no_source_counters: return true;   // resolution checks the source
     }
     return false;
 }
@@ -215,6 +216,14 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     switch (instruction.action) {
         case effect_action::untap_source:
             if (auto* source = find_permanent(b, entry.source_object_id)) untap_permanent(*source);
+            return false;
+        case effect_action::attach:
+            // The same Equipment onto its target (rule 701.3). The target is still a creature, or the
+            // ability wouldn't resolve; an Equipment that is a creature is unattached by state-based
+            // actions straight after (301.5c).
+            if (auto* source = find_permanent(b, entry.source_object_id);
+                source && chosen.player_index >= 0 && chosen.permanent_index >= 0)
+                source->attached_to = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
             return false;
         case effect_action::sacrifice_source:   // only one its controller still controls (rule 701.21a)
             if (const permanent* source = find_permanent(b, entry.source_object_id);
@@ -582,6 +591,11 @@ void engine_detail::resume_resolution(Battle& b) {
             }
         }
         if (declined || !condition_holds(b, entry, instruction.condition)) continue;
+        if (instruction.condition == effect_condition::no_source_counters) {
+            // As it is now; a source that has left uses its last known counters (none kept: it had some).
+            const permanent* source = find_permanent(b, entry.source_object_id);
+            if (!source || source->counter_count(instruction.counter_kind) > 0) continue;
+        }
         if (instruction.condition == effect_condition::target_matches &&
             !target_still_matches(b, instruction, chosen, entry.controller))
             continue;

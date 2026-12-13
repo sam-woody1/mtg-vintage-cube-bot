@@ -287,3 +287,9 @@ Sheoldred's Edict
 Baleful Mastery
 Unholy Heat
 Sear
+Stoneforge Mystic
+Lavaspur Boots
+Skullclamp
+Lightning Greaves
+Reckoner Bankbuster
+Smuggler's Copter

@@ -33,5 +33,8 @@ mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, co
 bool must_attack(const Battle& b, const permanent& object);
 // "You may activate its loyalty abilities any time you could cast an instant" (The Wandering Emperor).
 bool loyalty_at_instant_speed(const Battle& b, const permanent& object);
+// The power it crews Vehicles with: its power plus any crew_bonus ("as though its power were 2
+// greater", rule 702.122).
+int crew_power(const Battle& b, const permanent& object);
 // Whether it untaps during its controller's untap step (rule 502.3).
 bool untaps_during_untap(const Battle& b, const permanent& object);

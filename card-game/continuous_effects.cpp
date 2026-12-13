@@ -271,6 +271,9 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         layered effect{&ability.change, nullptr};
         if (ability.affects_self) {
             effect.target_id = active.source->id;
+        } else if (ability.affects_attached) {
+            if (active.source->attached_to == 0) continue;
+            effect.target_id = active.source->attached_to;
         } else {
             effect.selector = &ability.filter;
             effect.selector_controller = active.source->controller;
