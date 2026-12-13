@@ -21,7 +21,7 @@ const paths = {
 const collectionUrl = "https://api.scryfall.com/cards/collection";
 const idOffset = 1000;  // cube card ID = idOffset + source line in CubeList.txt
 
-const supportedTypes = ["Creature", "Instant", "Sorcery", "Land", "Artifact", "Enchantment"];
+const supportedTypes = ["Creature", "Instant", "Sorcery", "Land", "Artifact", "Enchantment", "Planeswalker"];
 const supportedSupertypes = ["Basic", "Legendary", "Snow", "World", "Ongoing"];
 const supportedKeywords = new Map(
   ["flying", "haste", "trample", "vigilance", "deathtouch", "reach", "defender", "menace", "lifelink",
@@ -125,6 +125,8 @@ function printedRows(entry) {
   const toughness = stat(entry.toughness);
   if (types.includes("Creature") !== (power !== undefined && toughness !== undefined))
     problems.push("creature stats do not match its types");
+  const loyalty = stat(entry.loyalty);
+  if (types.includes("Planeswalker") !== (loyalty !== undefined)) problems.push("loyalty does not match its types");
   const keywords = [];
   for (const name of entry.keywords ?? []) {
     const supported = supportedKeywords.get(name.toLowerCase());
@@ -134,11 +136,14 @@ function printedRows(entry) {
   if (problems.length) throw new Error(`${entry.name} is not supported: ${problems.join(", ")}`);
 
   const id = idOffset + entry.source_line;
+  // Only a planeswalker has the loyalty column, so other cards' rows stay as they were.
+  const loyaltyColumn = loyalty === undefined ? "" : ", loyalty";
+  const loyaltyValue = loyalty === undefined ? "" : `, ${loyalty}`;
   const lines = [
     `-- ${entry.name} (CubeList.txt line ${entry.source_line}) ${entry.scryfall_uri}`,
-    "INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)",
+    `INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces${loyaltyColumn})`,
     `    VALUES (${id}, ${literal(entry.name)}, ${literal(manaCost)}, ${literal(entry.oracle_text ?? "")}, ` +
-      `${optionalNumber(power)}, ${optionalNumber(toughness)}, NULL);`,
+      `${optionalNumber(power)}, ${optionalNumber(toughness)}, NULL${loyaltyValue});`,
   ];
   const insert = (table, values) => {
     if (values.length) lines.push(`INSERT INTO ${table} VALUES ` +

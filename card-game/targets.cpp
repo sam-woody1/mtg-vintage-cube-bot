@@ -183,7 +183,9 @@ bool finds_exiled_card(const Battle& b, const target_spec& spec, int controller,
 bool permanent_qualifies(const Battle& b, const target_spec& spec, const permanent& object, int controller) {
     const bool kind_allows = (spec.kind == target_kind::permanent && object.id > 0) ||
                              ((spec.kind == target_kind::any || spec.kind == target_kind::creature) &&
-                              is_creature(b, object));
+                              is_creature(b, object)) ||
+                             // "Any target" is a creature, a player or a planeswalker (rule 115.4).
+                             (spec.kind == target_kind::any && current_has_type(b, object, card_type::planeswalker));
     if (spec.excluded_id != 0 && object.id == spec.excluded_id) return false;
     // Shroud: no one may target it. Hexproof: its controller's opponents may not (rule 702.11).
     if (current_has_keyword(b, object, keyword::shroud)) return false;

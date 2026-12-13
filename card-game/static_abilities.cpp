@@ -21,10 +21,11 @@ bool lost_abilities(const Battle& b, const permanent& source) {
     });
 }
 
-bool condition_holds(const Battle& b, const static_ability& ability, int controller) {
+bool condition_holds(const Battle& b, const static_ability& ability, const permanent& source) {
     switch (ability.condition) {
         case static_condition::none: return true;
-        case static_condition::delirium: return has_delirium(b, controller);
+        case static_condition::delirium: return has_delirium(b, source.controller);
+        case static_condition::entered_this_turn: return source.entered_turn == b.turn_number;
     }
     return false;
 }
@@ -45,7 +46,7 @@ std::vector<active_static> active_statics(const Battle& b) {
         for (const auto& source : player.battlefield) {
             if (source.source->statics.empty() || lost_abilities(b, source)) continue;
             for (const auto& ability : source.source->statics)
-                if (condition_holds(b, ability, source.controller)) result.push_back({&source, &ability});
+                if (condition_holds(b, ability, source)) result.push_back({&source, &ability});
         }
     return result;
 }
@@ -65,7 +66,8 @@ bool static_affects(const Battle& b, const active_static& active, const permanen
 
 bool has_delirium(const Battle& b, int player) {
     static constexpr card_type kinds[] = {card_type::creature, card_type::instant, card_type::sorcery,
-                                          card_type::land, card_type::artifact, card_type::enchantment};
+                                          card_type::land, card_type::artifact, card_type::enchantment,
+                                          card_type::planeswalker};
     int found = 0;
     for (const auto kind : kinds)
         if (std::any_of(b.players[player].graveyard.begin(), b.players[player].graveyard.end(),
@@ -102,6 +104,13 @@ mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, co
 bool must_attack(const Battle& b, const permanent& object) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::attacks_each_combat && static_affects(b, active, object))
+            return true;
+    return false;
+}
+
+bool loyalty_at_instant_speed(const Battle& b, const permanent& object) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::instant_speed_loyalty && static_affects(b, active, object))
             return true;
     return false;
 }

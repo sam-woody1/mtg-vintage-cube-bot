@@ -39,7 +39,8 @@ CREATE TABLE cards (
     rules_text TEXT NOT NULL DEFAULT '',
     power      INTEGER,
     toughness  INTEGER,
-    produces   TEXT
+    produces   TEXT,
+    loyalty    INTEGER   -- planeswalkers only: printed loyalty
 );
 
 -- One row per type a card has.
@@ -98,6 +99,10 @@ CREATE TABLE card_activated_abilities (
     remove_counter_count INTEGER NOT NULL DEFAULT 0,
     discard_cost INTEGER NOT NULL DEFAULT 0,
     exile_graveyard_cost INTEGER NOT NULL DEFAULT 0,
+    -- A loyalty ability (rule 606): its cost is +N, 0 or -N loyalty counters (or -X with
+    -- loyalty_x = 1 and loyalty 0), and nothing else.
+    loyalty INTEGER,
+    loyalty_x INTEGER NOT NULL DEFAULT 0 CHECK (loyalty_x IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -251,7 +256,7 @@ CREATE TABLE card_static_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     effect TEXT NOT NULL CHECK (effect IN ('adjust_stats', 'grant_keyword', 'extra_land_plays', 'cost_increase',
-        'attacks_each_combat', 'doesnt_untap')),
+        'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty')),
     affects TEXT CHECK (affects IN ('self')),
     filter TEXT,
     continuous_operation TEXT,
@@ -261,7 +266,7 @@ CREATE TABLE card_static_abilities (
     amount INTEGER NOT NULL DEFAULT 0,
     spell_filter TEXT,
     player TEXT CHECK (player IN ('you', 'opponent', 'each')),
-    condition TEXT CHECK (condition IN ('delirium')),
+    condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn')),
     PRIMARY KEY (card_id, position)
 );
 
@@ -441,7 +446,7 @@ CREATE TABLE card_effects (
     mana TEXT,
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked',
-                                        'target_matches')),
+                                        'target_matches', 'delirium', 'no_delirium', 'alternative_paid')),
     condition_filter TEXT,   -- target_matches: "if it's blue"
     mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
     target_filter TEXT,
@@ -1396,6 +1401,44 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (164, 4, 'cast', 'draw', 1, 'you', NULL, 3, NULL, NULL),
     (165, 1, 'cast', 'counter', 0, 'spell', NULL, 1, 'target_matches', 'blue'),
     (165, 2, 'cast', 'destroy', 0, 'permanent', NULL, 2, 'target_matches', 'blue');
+-- Fixture cards 166-169, Stage 6 part 1: planeswalkers. Loyalty abilities (+N, 0, -N, -X), a
+-- shared "it" target, instant-speed loyalty, damage that reaches a planeswalker, and the delirium
+-- and alternative_paid conditions.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty) VALUES
+    (166, 'Ashen Tactician', '{2}{R}',
+         '+1: You gain 2 life. 0: Put a +1/+1 counter on up to one target creature. It gains first strike until end of turn. -2: Ashen Tactician deals 3 damage to target creature. -X: Ashen Tactician deals X damage to any target.',
+         NULL, NULL, NULL, 3),
+    (167, 'Dawnwatch Sage', '{1}{U}',
+         'Flash. As long as Dawnwatch Sage entered this turn, you may activate its loyalty abilities any time you could cast an instant. +1: Draw a card.',
+         NULL, NULL, NULL, 2),
+    (168, 'Frostbite Shard', '{R}',
+         'Frostbite Shard deals 2 damage to target creature or planeswalker. Delirium — It deals 4 damage instead if there are four or more card types among cards in your graveyard.',
+         NULL, NULL, NULL, NULL),
+    (169, 'Shadow Bargain', '{3}{B}{B}',
+         'You may pay {1}{B} rather than pay this spell''s mana cost. If the {1}{B} cost was paid, an opponent draws a card. Exile target creature or planeswalker.',
+         NULL, NULL, NULL, NULL);
+INSERT INTO card_types VALUES (166, 'Planeswalker'), (167, 'Planeswalker'), (168, 'Instant'), (169, 'Instant');
+INSERT INTO card_supertypes VALUES (166, 'Legendary'), (167, 'Legendary');
+INSERT INTO card_keywords VALUES (167, 'flash');
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty, loyalty_x) VALUES
+    (166, 1, 1, 0), (166, 2, 0, 0), (166, 3, -2, 0), (166, 4, 0, 1), (167, 1, 1, 0);
+INSERT INTO card_static_abilities (card_id, position, effect, affects, condition)
+    VALUES (167, 1, 'instant_speed_loyalty', 'self', 'entered_this_turn');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (169, 1, 'alternative', '{1}{B}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, amount_x, condition, counter_kind, continuous_operation,
+                          continuous_argument) VALUES
+    (166, 1, 'activated', 'gain_life', 2, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (166, 2, 'activated', 'put_counters', 1, 'creature', 2, NULL, 1, NULL, NULL, '+1/+1', NULL, NULL),
+    (166, 3, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, NULL, NULL, NULL,
+         'grant_keyword', 'first_strike'),
+    (166, 4, 'activated', 'damage', 3, 'creature', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (166, 5, 'activated', 'damage', 0, 'any', 4, NULL, NULL, 1, NULL, NULL, NULL, NULL),
+    (167, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (168, 1, 'cast', 'damage', 2, 'permanent', 1, 'creature|planeswalker', NULL, NULL, 'no_delirium', NULL, NULL, NULL),
+    (168, 2, 'cast', 'damage', 4, 'previous_target', 1, NULL, NULL, NULL, 'delirium', NULL, NULL, NULL),
+    (169, 1, 'cast', 'draw', 1, 'opponent', 1, NULL, NULL, NULL, 'alternative_paid', NULL, NULL, NULL),
+    (169, 2, 'cast', 'exile', 0, 'permanent', 1, 'creature|planeswalker', NULL, NULL, NULL, NULL, NULL, NULL);
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
 UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;

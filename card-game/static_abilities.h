@@ -31,5 +31,7 @@ int land_plays_allowed(const Battle& b, int player);
 mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost);
 // "attacks each combat if able" (rule 508.1d).
 bool must_attack(const Battle& b, const permanent& object);
+// "You may activate its loyalty abilities any time you could cast an instant" (The Wandering Emperor).
+bool loyalty_at_instant_speed(const Battle& b, const permanent& object);
 // Whether it untaps during its controller's untap step (rule 502.3).
 bool untaps_during_untap(const Battle& b, const permanent& object);

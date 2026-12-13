@@ -89,6 +89,8 @@ static void show_battlefield(const Battle& b, const Player& p){
         std::cout << "  " << i << ": " << perm.source->card_name;
         if(current_has_type(b, perm, card_type::creature))
             std::cout << " " << current_power(b, perm) << "/" << current_toughness(b, perm);
+        if(current_has_type(b, perm, card_type::planeswalker))
+            std::cout << " [loyalty " << perm.counter_count("loyalty") << "]";
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
@@ -311,6 +313,10 @@ static bool do_activation(Battle& b, int player) {
     std::vector<target> targets;
     if (!read_targets(source.source, effect_event::activated, targets, ability_index)) return false;
     activation_payment payment;
+    if (ability->loyalty_x) {
+        std::cout << "X (loyalty to remove) > ";
+        if (!read_int(payment.choice.x)) return false;
+    }
     if (!read_sacrifices(b, player, ability->sacrifices.size(), payment.choice)) return false;
     const auto& state = b.players[player];
     if (!read_card_picks(state.hand, ability->discard_cost, "Hand index of the card to discard > ",
@@ -625,16 +631,29 @@ static bool do_attacks(Battle& b){
     int count;
     if(!read_int(count)) return false;
 
-    std::vector<int> attackers;
+    // A planeswalker the defender controls may be attacked instead of the player.
+    const auto& defending = b.players[1 - b.active_player].battlefield;
+    std::vector<int> walkers;
+    for(std::size_t i = 0; i < defending.size(); ++i)
+        if(current_has_type(b, defending[i], card_type::planeswalker)) walkers.push_back(defending[i].id);
+
+    std::vector<int> attackers, attacked;
     for(int i = 0; i < count; ++i){
         std::cout << "Attacker's battlefield index: ";
         int index;
         if(!read_int(index)) return false;
         attackers.push_back(index);
+        int walker = -1;
+        if(!walkers.empty()){
+            std::cout << "Attack the player (-1) or the defender's planeswalker at battlefield index: ";
+            if(!read_int(walker)) return false;
+        }
+        attacked.push_back(walker >= 0 && static_cast<std::size_t>(walker) < defending.size()
+                               ? defending[walker].id : 0);
     }
 
     // only move on if it worked; otherwise the loop asks again
-    if(!declare_attackers(b, attackers)) std::cout << "Can't attack with those.\n";
+    if(!declare_attackers(b, attackers, attacked)) std::cout << "Can't attack with those.\n";
     return true;
 }
 

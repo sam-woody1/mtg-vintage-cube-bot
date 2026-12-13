@@ -126,6 +126,17 @@ INSERT INTO card_types VALUES (1035, 'Creature');
 INSERT INTO card_subtypes VALUES (1035, 'Elemental'), (1035, 'Incarnation');
 INSERT INTO card_keywords VALUES (1035, 'lifelink'), (1035, 'flash');
 
+-- The Wandering Emperor (CubeList.txt line 38) https://scryfall.com/card/neo/42/the-wandering-emperor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1038, 'The Wandering Emperor', '{2}{W}{W}', 'Flash
+As long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant.
++1: Put a +1/+1 counter on up to one target creature. It gains first strike until end of turn.
+−1: Create a 2/2 white Samurai creature token with vigilance.
+−2: Exile target tapped creature. You gain 2 life.', NULL, NULL, NULL, 3);
+INSERT INTO card_types VALUES (1038, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1038, 'Legendary');
+INSERT INTO card_keywords VALUES (1038, 'flash');
+
 -- Enlightened Tutor (CubeList.txt line 40) https://scryfall.com/card/dmr/6/enlightened-tutor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1040, 'Enlightened Tutor', '{W}', 'Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.', NULL, NULL, NULL);
@@ -433,6 +444,14 @@ INSERT INTO card_supertypes VALUES (1146, 'Legendary');
 INSERT INTO card_subtypes VALUES (1146, 'Phyrexian'), (1146, 'Praetor');
 INSERT INTO card_keywords VALUES (1146, 'deathtouch');
 
+-- Archon of Cruelty (CubeList.txt line 150) https://scryfall.com/card/frc/47/archon-of-cruelty
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1150, 'Archon of Cruelty', '{6}{B}{B}', 'Flying
+Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.', 6, 6, NULL);
+INSERT INTO card_types VALUES (1150, 'Creature');
+INSERT INTO card_subtypes VALUES (1150, 'Archon');
+INSERT INTO card_keywords VALUES (1150, 'flying');
+
 -- Griselbrand (CubeList.txt line 151) https://scryfall.com/card/inr/115/griselbrand
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1151, 'Griselbrand', '{4}{B}{B}{B}{B}', 'Flying, lifelink
@@ -473,11 +492,26 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1162, 'Shallow Grave', '{1}{B}', 'Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1162, 'Instant');
 
+-- Sheoldred's Edict (CubeList.txt line 163) https://scryfall.com/card/one/108/sheoldreds-edict
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1163, 'Sheoldred''s Edict', '{1}{B}', 'Choose one —
+• Each opponent sacrifices a nontoken creature of their choice.
+• Each opponent sacrifices a creature token of their choice.
+• Each opponent sacrifices a planeswalker of their choice.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1163, 'Instant');
+
 -- Dismember (CubeList.txt line 165) https://scryfall.com/card/mm2/79/dismember
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1165, 'Dismember', '{1}{B/P}{B/P}', '({B/P} can be paid with either {B} or 2 life.)
 Target creature gets -5/-5 until end of turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1165, 'Instant');
+
+-- Baleful Mastery (CubeList.txt line 166) https://scryfall.com/card/otc/126/baleful-mastery
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1166, 'Baleful Mastery', '{3}{B}', 'You may pay {1}{B} rather than pay this spell''s mana cost.
+If the {1}{B} cost was paid, an opponent draws a card.
+Exile target creature or planeswalker.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1166, 'Instant');
 
 -- Snuff Out (CubeList.txt line 167) https://scryfall.com/card/gvl/53/snuff-out
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -639,12 +673,23 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 • Destroy target permanent if it''s blue.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1229, 'Instant');
 
+-- Unholy Heat (CubeList.txt line 230) https://scryfall.com/card/otc/182/unholy-heat
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1230, 'Unholy Heat', '{R}', 'Unholy Heat deals 2 damage to target creature or planeswalker.
+Delirium — Unholy Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1230, 'Instant');
+
 -- Abrade (CubeList.txt line 231) https://scryfall.com/card/trc/449/abrade
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1231, 'Abrade', '{1}{R}', 'Choose one —
 • Abrade deals 3 damage to target creature.
 • Destroy target artifact.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1231, 'Instant');
+
+-- Sear (CubeList.txt line 232) https://scryfall.com/card/ecl/154/sear
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1232, 'Sear', '{1}{R}', 'Sear deals 4 damage to target creature or planeswalker.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1232, 'Instant');
 
 -- Faithless Looting (CubeList.txt line 237) https://scryfall.com/card/soc/244/faithless-looting
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

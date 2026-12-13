@@ -1,0 +1,167 @@
+=== loyalty abilities any number of times a turn
+@ abilities.cpp
+<<<
+        if (!source || source->loyalty_turn == b.turn_number) return false;
+>>>
+        if (!source) return false;
+
+=== loyalty abilities at instant speed
+@ abilities.cpp
+<<<
+        if (!engine_detail::sorcery_timing(b, player) && !loyalty_at_instant_speed(b, *source)) return false;
+>>>
+
+=== loyalty static ignored
+@ abilities.cpp
+<<<
+        if (!engine_detail::sorcery_timing(b, player) && !loyalty_at_instant_speed(b, *source)) return false;
+>>>
+        if (!engine_detail::sorcery_timing(b, player)) return false;
+
+=== loyalty cost may exceed loyalty
+@ abilities.cpp
+<<<
+        if (source->counter_count("loyalty") < loyalty_removed) return false;
+>>>
+
+=== negative X allowed
+@ abilities.cpp
+<<<
+        if (ability->loyalty_x && payment.choice.x < 0) return false;
+>>>
+
+=== loyalty turn never recorded
+@ abilities.cpp
+<<<
+        source->loyalty_turn = b.turn_number;
+>>>
+
+=== plus loyalty not added
+@ abilities.cpp
+<<<
+        if (*ability->loyalty > 0) source->counters["loyalty"] += *ability->loyalty;
+>>>
+        if (*ability->loyalty > 0) {}
+
+=== minus loyalty not removed
+@ abilities.cpp
+<<<
+        else if (loyalty_removed > 0) remove_cost_counters(*source, "loyalty", loyalty_removed);
+>>>
+
+=== X not recorded
+@ abilities.cpp
+<<<
+    if (ability->loyalty_x) entry.x = payment.choice.x;
+>>>
+
+=== entered_this_turn always true
+@ static_abilities.cpp
+<<<
+        case static_condition::entered_this_turn: return source.entered_turn == b.turn_number;
+>>>
+        case static_condition::entered_this_turn: return true;
+
+=== damage doesn't remove loyalty
+@ damage.cpp
+<<<
+                if (removed > 0 && (object->counters["loyalty"] -= removed) == 0) object->counters.erase("loyalty");
+>>>
+
+=== planeswalker damage also marked
+@ damage.cpp
+<<<
+                if (!current_has_type(b, *object, card_type::creature)) continue;
+>>>
+
+=== zero loyalty survives
+@ state_actions.cpp
+<<<
+                if (toughness <= 0 || no_loyalty ||
+>>>
+                if (toughness <= 0 ||
+
+=== any target excludes planeswalkers
+@ targets.cpp
+<<<
+                             (spec.kind == target_kind::any && current_has_type(b, object, card_type::planeswalker));
+>>>
+                             false;
+
+=== attacked planeswalker not recorded
+@ combat.cpp
+<<<
+        perm.attacking_planeswalker = planeswalker_ids.empty() ? 0 : planeswalker_ids[i];
+>>>
+        perm.attacking_planeswalker = 0;
+
+=== attack own planeswalker
+@ combat.cpp
+<<<
+        if (!attacked || attacked->controller != 1 - b.active_player ||
+>>>
+        if (!attacked ||
+
+=== attack a creature as a planeswalker
+@ combat.cpp
+<<<
+            !current_has_type(b, *attacked, card_type::planeswalker))
+            return false;
+    }
+>>>
+            false)
+            return false;
+    }
+
+=== planeswalker list length unchecked
+@ combat.cpp
+<<<
+    if (!planeswalker_ids.empty() && planeswalker_ids.size() != attacker_indexes.size()) return false;
+>>>
+
+=== attack target never cleared
+@ combat.cpp
+<<<
+            perm.attacking_planeswalker = 0;
+            perm.blocked = false;
+>>>
+            perm.blocked = false;
+
+=== gone planeswalker: damage to the player
+@ combat_damage.cpp
+<<<
+                !current_has_type(b, *target, card_type::planeswalker))
+                continue;
+            attacked.permanent_id = walker;
+>>>
+                !current_has_type(b, *target, card_type::planeswalker))
+                {}
+            else attacked.permanent_id = walker;
+
+=== previous target always nothing
+@ resolution.cpp
+<<<
+            if (!progress.previous_target) continue;   // "it" was illegal or never chosen: nothing happens
+>>>
+            continue;
+
+=== previous target kept when illegal
+@ resolution.cpp
+<<<
+                progress.target_controller = -1;
+                progress.previous_target.reset();
+>>>
+                progress.target_controller = -1;
+
+=== delirium condition inverted
+@ resolution.cpp
+<<<
+        case effect_condition::delirium: return has_delirium(b, entry.controller);
+>>>
+        case effect_condition::delirium: return !has_delirium(b, entry.controller);
+
+=== alternative never recorded
+@ battle.cpp
+<<<
+    entry.alternative = option && option->kind == cost_option_kind::alternative;
+>>>

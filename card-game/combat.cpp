@@ -21,9 +21,18 @@ bool can_attack(const Battle& b, const permanent& perm){
     if (current_has_keyword(b, perm, keyword::defender)) return false;
     return true;
 }
-bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes){
+bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, const std::vector<int>& planeswalker_ids){
     if (engine_detail::pending_game_event(b) || b.step != turn_step::declare_attackers || b.combat_declared) return false;
     Player& p = b.players[b.active_player];
+    // What each attacks: the defending player or a planeswalker that player controls (rule 508.1b).
+    if (!planeswalker_ids.empty() && planeswalker_ids.size() != attacker_indexes.size()) return false;
+    for (const int id : planeswalker_ids) {
+        if (id == 0) continue;
+        const permanent* attacked = find_permanent(b, id);
+        if (!attacked || attacked->controller != 1 - b.active_player ||
+            !current_has_type(b, *attacked, card_type::planeswalker))
+            return false;
+    }
 
     for(std::size_t i = 0; i < attacker_indexes.size(); i++){
         const int index = attacker_indexes[i];
@@ -39,9 +48,10 @@ bool declare_attackers (Battle& b, const std::vector<int>& attacker_indexes){
         if (std::find(attacker_indexes.begin(), attacker_indexes.end(), required) == attacker_indexes.end())
             return false;
 
-    for (const int index : attacker_indexes){
-        permanent& perm = p.battlefield[index];
-        perm.attacking = true; 
+    for (std::size_t i = 0; i < attacker_indexes.size(); ++i) {
+        permanent& perm = p.battlefield[attacker_indexes[i]];
+        perm.attacking = true;
+        perm.attacking_planeswalker = planeswalker_ids.empty() ? 0 : planeswalker_ids[i];
         if(!current_has_keyword(b, perm, keyword::vigilance)) perm.tapped = true;
     }
 
@@ -114,6 +124,7 @@ void end_combat_step(Battle& b){
     for (Player& p : b.players)
         for (permanent& perm : p.battlefield){
             perm.attacking = false; 
+            perm.attacking_planeswalker = 0;
             perm.blocked = false;
             perm.blocking_id = -1;
         }

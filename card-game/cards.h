@@ -150,7 +150,8 @@ enum class target_kind {
     self,              // the permanent whose ability this is ("this creature gets +1/+1")
     target_controller, // "its controller": who controlled the previous instruction's target
     target_opponent,   // "target opponent": a chosen player who is an opponent
-    event_object       // "that creature": the permanent the trigger's event was about
+    event_object,      // "that creature": the permanent the trigger's event was about
+    previous_target    // "it": what the previous instruction with a chosen target targeted
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -182,7 +183,8 @@ enum class card_type {
     sorcery,
     land,
     artifact,
-    enchantment
+    enchantment,
+    planeswalker
 };
 
 enum class card_supertype { basic, legendary, snow, world, ongoing };
@@ -240,8 +242,8 @@ struct target_filter {
 enum class search_destination { hand, battlefield, library_top, graveyard };
 
 constexpr bool is_battlefield_type(card_type type) {
-    return type == card_type::land || type == card_type::creature ||
-           type == card_type::artifact || type == card_type::enchantment;
+    return type == card_type::land || type == card_type::creature || type == card_type::artifact ||
+           type == card_type::enchantment || type == card_type::planeswalker;
 }
 
 struct library_search_spec {
@@ -298,6 +300,9 @@ enum class effect_condition {
     kicked,         // the spell was cast with its kicker paid (rule 702.33d)
     not_kicked,
     target_matches, // its target still matches condition_filter as it resolves ("if it's blue")
+    delirium,       // its controller has delirium as it resolves (four or more card types in their graveyard)
+    no_delirium,
+    alternative_paid,   // the spell was cast for its alternative cost ("If the {1}{B} cost was paid")
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -438,6 +443,10 @@ struct activated_ability {
     int remove_counter_count = 0;
     int discard_cost = 0;           // "Discard N cards" is part of the cost (cost_choice::discard_ids)
     int exile_graveyard_cost = 0;   // "Exile N cards from your graveyard" (cost_choice::exile_ids)
+    // A loyalty ability (rule 606): "+N", "0" or "-N" loyalty counters as its only cost; with
+    // loyalty_x, "-X" (X from cost_choice::x). Once per turn per permanent, at sorcery speed.
+    std::optional<int> loyalty{};
+    bool loyalty_x = false;
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -491,9 +500,11 @@ enum class static_effect {
     extra_land_plays,      // its controller may play `amount` more lands each turn (-1: any number)
     cost_increase,         // spells matching spell_filter cost `amount` more generic mana
     attacks_each_combat,   // affected creatures attack each combat if able
-    doesnt_untap           // this permanent doesn't untap during its controller's untap step
+    doesnt_untap,          // this permanent doesn't untap during its controller's untap step
+    instant_speed_loyalty  // its loyalty abilities may be activated any time its controller could cast an instant
 };
-enum class static_condition { none, delirium };   // delirium: 4+ card types in its controller's graveyard
+// delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did.
+enum class static_condition { none, delirium, entered_this_turn };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
@@ -550,6 +561,7 @@ struct card{
 
     std::optional<int> power;
     std::optional<int> toughness;
+    int loyalty = 0;   // a planeswalker's printed loyalty (rule 306.5b); it enters with that many counters
 
     bool has_type(card_type t) const {
         return std::find(types.begin(), types.end(), t) != types.end();
@@ -567,7 +579,7 @@ struct card{
     // they are played, not cast.
     bool is_permanent() const {
         return has_type(card_type::creature) || has_type(card_type::artifact) ||
-               has_type(card_type::enchantment);
+               has_type(card_type::enchantment) || has_type(card_type::planeswalker);
     }
 
     std::vector<effect> effects;    // what the card does, in order (from card_effects)

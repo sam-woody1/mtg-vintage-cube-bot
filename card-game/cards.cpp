@@ -117,6 +117,7 @@ static card_type parse_card_type(std::string_view text) {
     if (text == "Land")        return card_type::land;
     if (text == "Artifact")    return card_type::artifact;
     if (text == "Enchantment") return card_type::enchantment;
+    if (text == "Planeswalker") return card_type::planeswalker;
 
     throw std::runtime_error("Unknown card type: " + std::string(text));
 }
@@ -294,6 +295,7 @@ static target_kind parse_target(std::string_view text) {
     if (text == "target_opponent") return target_kind::target_opponent;
     if (text == "self") return target_kind::self;
     if (text == "event_object") return target_kind::event_object;
+    if (text == "previous_target") return target_kind::previous_target;
 
     throw std::runtime_error("Unknown effect target: " + std::string(text));
 }
@@ -396,7 +398,7 @@ mana_cost parse_mana_cost(std::string_view text) {
 }
 
 static const std::string card_select =
-    "SELECT id, name, mana_cost, rules_text, power, toughness, produces "
+    "SELECT id, name, mana_cost, rules_text, power, toughness, produces, loyalty "
     "FROM cards";
 
 static card read_card_row(const named_row& row) {
@@ -406,6 +408,10 @@ static card read_card_row(const named_row& row) {
     result.rules_text = row.text("rules_text");
     result.power      = column_optional_int(row.statement(), row.index("power"));
     result.toughness  = column_optional_int(row.statement(), row.index("toughness"));
+    if (row.supplied("loyalty")) {
+        result.loyalty = row.integer("loyalty");
+        if (result.loyalty <= 0) throw std::runtime_error(result.card_name + ": loyalty must be positive");
+    }
 
     try {
         result.cost     = parse_mana_cost(row.text("mana_cost"));
@@ -729,7 +735,8 @@ static bool is_chosen_target_kind(target_kind kind);
 static target_filter parse_target_filter(const std::string& text, bool allow_another) {
     static const std::pair<const char*, card_type> types[] = {
         {"creature", card_type::creature}, {"instant", card_type::instant}, {"sorcery", card_type::sorcery},
-        {"land", card_type::land}, {"artifact", card_type::artifact}, {"enchantment", card_type::enchantment}};
+        {"land", card_type::land}, {"artifact", card_type::artifact}, {"enchantment", card_type::enchantment},
+        {"planeswalker", card_type::planeswalker}};
     static const std::pair<const char*, card_supertype> supertypes[] = {
         {"basic", card_supertype::basic}, {"legendary", card_supertype::legendary}, {"snow", card_supertype::snow}};
     static const std::pair<const char*, card_color> colors[] = {
@@ -990,6 +997,9 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "kicked") e.condition = effect_condition::kicked;
             else if (condition == "not_kicked") e.condition = effect_condition::not_kicked;
             else if (condition == "target_matches") e.condition = effect_condition::target_matches;
+            else if (condition == "delirium") e.condition = effect_condition::delirium;
+            else if (condition == "no_delirium") e.condition = effect_condition::no_delirium;
+            else if (condition == "alternative_paid") e.condition = effect_condition::alternative_paid;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches))
@@ -1005,7 +1015,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             e.mode = row.integer("mode");
             if (e.mode < 1 || e.event != effect_event::cast)
                 throw std::runtime_error("mode belongs to a spell's own effects");
-            if (e.condition == effect_condition::if_you_did || e.target == target_kind::target_controller)
+            if (e.condition == effect_condition::if_you_did || e.target == target_kind::target_controller ||
+                e.target == target_kind::previous_target)
                 throw std::runtime_error("a modal instruction can't depend on an earlier instruction");
         }
         if (row.supplied("optional")) e.optional = row.flag("optional");
@@ -1150,6 +1161,17 @@ static activated_ability read_activation_row(const named_row& row, const std::st
             throw std::runtime_error("an ability activated from hand cannot tap, sacrifice, discard, exile or have a condition");
         if (ability.return_source_to_hand && ability.sacrifice_source)
             throw std::runtime_error("a source can't be both sacrificed and returned to hand");
+        if (row.supplied("loyalty")) ability.loyalty = row.integer("loyalty");
+        ability.loyalty_x = row.flag("loyalty_x");
+        if (ability.loyalty_x && ability.loyalty != 0) throw std::runtime_error("-X loyalty needs loyalty 0");
+        // Its only cost is the loyalty counters (rule 606.4); timing is the loyalty rule's own.
+        if (ability.loyalty && (!ability.mana.is_free() || ability.tap_source || ability.sacrifice_source ||
+                                !ability.sacrifices.empty() || ability.return_source_to_hand ||
+                                ability.sorcery_speed || ability.life > 0 || ability.from_hand ||
+                                ability.remove_counter_count > 0 || ability.discard_cost > 0 ||
+                                ability.exile_graveyard_cost > 0 ||
+                                ability.condition.kind != activation_condition_kind::none))
+            throw std::runtime_error("a loyalty ability has no cost but its loyalty and no condition");
         return ability;
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
@@ -1263,7 +1285,7 @@ static bool one_player(target_kind kind) {
 static bool reaches_players(target_kind kind) { return one_player(kind) || kind == target_kind::each_player; }
 static bool reaches_creatures(target_kind kind) {
     return kind == target_kind::creature || kind == target_kind::each_creature || kind == target_kind::self ||
-           kind == target_kind::event_object;
+           kind == target_kind::event_object || kind == target_kind::previous_target;
 }
 static bool positive_or_x(const effect& e) { return e.amount_is_x ? e.amount == 0 : e.amount > 0; }
 
@@ -1324,8 +1346,14 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
             return other.action == effect_action::schedule && other.amount_is_target_mana_value &&
                    other.ability_index == e.ability_index && other.event != effect_event::delayed;
         });
-    if (e.amount_is_x && !scheduled_x && (e.event != effect_event::cast || (c.cost.x_count == 0 && !c.x_life_cost)))
-        throw std::runtime_error(c.card_name + ": amount_x needs a spell with {X} in its cost, an X life cost, "
+    // A "-X" loyalty ability fixes X for its own instructions.
+    const bool loyalty_x = e.event == effect_event::activated &&
+        std::any_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&e](const activated_ability& ability) {
+            return ability.index == e.ability_index && ability.loyalty_x;
+        });
+    if (e.amount_is_x && !scheduled_x && !loyalty_x &&
+        (e.event != effect_event::cast || (c.cost.x_count == 0 && !c.x_life_cost)))
+        throw std::runtime_error(c.card_name + ": amount_x needs a spell with {X} in its cost, an X life cost, a -X loyalty cost, "
                                  "or a schedule that fixes it");
     if (e.amount_multiplier != 1 &&
         !(e.amount_is_x || e.amount_is_target_mana_value || e.amount_is_target_power || e.amount_is_moved_mana_value ||
@@ -1401,8 +1429,8 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (t == target_kind::permanent && e.action != effect_action::apply_continuous &&
         e.action != effect_action::destroy && e.action != effect_action::exile &&
         e.action != effect_action::put_counters && e.action != effect_action::remove_counters &&
-        e.action != effect_action::into_library)
-        fail("continuous changes require a battlefield recipient and amount 0");
+        e.action != effect_action::into_library && e.action != effect_action::damage)
+        fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library and damage");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token)
         fail("token_card_id, token_tapped and token_attacking are for create_token");
     if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
@@ -1437,6 +1465,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::put_counters)
             fail("target 'event_object' works with adjust_stats, apply_continuous and put_counters");
     }
+    if (t == target_kind::previous_target &&
+        e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
+        e.action != effect_action::put_counters && e.action != effect_action::damage)
+        fail("target 'previous_target' works with adjust_stats, apply_continuous, put_counters and damage");
     if (t == target_kind::self) {
         // A permanent's own ability; a spell or a card elsewhere has no "this permanent".
         if (!c.is_permanent() || e.event == effect_event::cast)
@@ -1631,7 +1663,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::double_counters: {
             const bool recipient = t == target_kind::creature || t == target_kind::permanent ||
                                    t == target_kind::self || t == target_kind::each_creature ||
-                                   t == target_kind::event_object;
+                                   t == target_kind::event_object || t == target_kind::previous_target;
             const bool from_object = e.amount_is_source_power || e.amount_is_count;
             const bool amount_ok = e.action == effect_action::put_counters && !from_object ? e.amount > 0 : e.amount == 0;
             if (!recipient || !amount_ok || e.amount_is_x || e.counter_kind.empty())
@@ -1850,7 +1882,8 @@ static static_ability read_static_row(const named_row& row) {
     static const std::pair<const char*, static_effect> effects[] = {
         {"adjust_stats", static_effect::adjust_stats}, {"grant_keyword", static_effect::grant_keyword},
         {"extra_land_plays", static_effect::extra_land_plays}, {"cost_increase", static_effect::cost_increase},
-        {"attacks_each_combat", static_effect::attacks_each_combat}, {"doesnt_untap", static_effect::doesnt_untap}};
+        {"attacks_each_combat", static_effect::attacks_each_combat}, {"doesnt_untap", static_effect::doesnt_untap},
+        {"instant_speed_loyalty", static_effect::instant_speed_loyalty}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -1859,7 +1892,8 @@ static static_ability read_static_row(const named_row& row) {
     const bool characteristic = ability.effect == static_effect::adjust_stats ||
                                 ability.effect == static_effect::grant_keyword;
     const bool affects_permanents = characteristic || ability.effect == static_effect::attacks_each_combat ||
-                                    ability.effect == static_effect::doesnt_untap;
+                                    ability.effect == static_effect::doesnt_untap ||
+                                    ability.effect == static_effect::instant_speed_loyalty;
     if (row.supplied("affects")) {
         if (row.text("affects") != "self") fail("affects is 'self' or left out for a filter");
         ability.affects_self = true;
@@ -1869,8 +1903,9 @@ static static_ability read_static_row(const named_row& row) {
         fail("it affects 'self' or the permanents matching its filter, one of the two");
     if (!affects_permanents && (ability.affects_self || !ability.filter.empty()))
         fail("this effect affects no permanents");
-    if (ability.effect == static_effect::doesnt_untap && !ability.affects_self)
-        fail("doesnt_untap affects 'self'");
+    if ((ability.effect == static_effect::doesnt_untap || ability.effect == static_effect::instant_speed_loyalty) &&
+        !ability.affects_self)
+        fail("doesnt_untap and instant_speed_loyalty affect 'self'");
     for (const auto& alternative : ability.filter.alternatives)
         if (alternative.tapped || alternative.attacking)
             fail("tapped and attacking aren't static filter terms");   // checked only at fixed points
@@ -1913,8 +1948,10 @@ static static_ability read_static_row(const named_row& row) {
         fail("cost_increase needs a player");
     }
     if (row.supplied("condition")) {
-        if (row.text("condition") != "delirium") fail("unknown static condition: " + row.text("condition"));
-        ability.condition = static_condition::delirium;
+        const auto condition = row.text("condition");
+        if (condition == "delirium") ability.condition = static_condition::delirium;
+        else if (condition == "entered_this_turn") ability.condition = static_condition::entered_this_turn;
+        else fail("unknown static condition: " + condition);
     }
     return ability;
 }
@@ -2141,12 +2178,22 @@ static void validate_card(const card& c) {
                 throw std::runtime_error(c.card_name + ": amount_kicked is for an instruction that always happens");
     }
     validate_modes(c);
+    if (c.has_type(card_type::planeswalker) != (c.loyalty > 0))
+        throw std::runtime_error(c.card_name + ": a planeswalker, and only a planeswalker, has loyalty");
+    for (const auto& ability : c.activated_abilities)
+        if (ability.loyalty && !c.has_type(card_type::planeswalker))
+            throw std::runtime_error(c.card_name + ": loyalty abilities belong to planeswalkers");
     if (!c.statics.empty() && !c.is_permanent() && !is_land)
         throw std::runtime_error(c.card_name + ": static abilities belong to permanents");
     for (const auto& ability : c.statics)
         if (ability.affects_self && ability.effect == static_effect::attacks_each_combat &&
             !c.has_type(card_type::creature))
             throw std::runtime_error(c.card_name + ": only a creature attacks");
+    for (const auto& ability : c.statics)
+        if (ability.effect == static_effect::instant_speed_loyalty &&
+            std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(),
+                         [](const activated_ability& each) { return each.loyalty.has_value(); }))
+            throw std::runtime_error(c.card_name + ": instant_speed_loyalty needs loyalty abilities");
     bool has_cast_effect = false;
     for (const effect& e : c.effects) {
         has_cast_effect |= e.event == effect_event::cast;
@@ -2161,6 +2208,27 @@ static void validate_card(const card& c) {
                        is_chosen_target_kind(earlier.target);
             }))
             throw std::runtime_error(c.card_name + ": target_controller needs an earlier chosen target");
+        // "It": the nearest earlier chosen target in the same ability, a permanent or any target.
+        if (e.target == target_kind::previous_target) {
+            const effect* earlier = nullptr;
+            for (const effect& each : c.effects)
+                if (&each < &e && each.event == e.event && each.ability_index == e.ability_index &&
+                    is_chosen_target_kind(each.target))
+                    earlier = &each;
+            // Damage may follow any target; the other actions need a permanent ("it" can't be a player).
+            const bool permanent_target = earlier && (earlier->target == target_kind::creature ||
+                                                      earlier->target == target_kind::permanent);
+            if (!permanent_target && !(earlier && earlier->target == target_kind::any && e.action == effect_action::damage))
+                throw std::runtime_error(c.card_name + ": previous_target needs an earlier creature or permanent "
+                                                       "target (or any target, for damage) in the same ability");
+        }
+        if ((e.condition == effect_condition::delirium || e.condition == effect_condition::no_delirium ||
+             e.condition == effect_condition::alternative_paid) && e.event != effect_event::cast)
+            throw std::runtime_error(c.card_name + ": delirium and alternative_paid conditions are for a spell's own effects");
+        if (e.condition == effect_condition::alternative_paid &&
+            std::none_of(c.cost_options.begin(), c.cost_options.end(),
+                         [](const cost_option& option) { return option.kind == cost_option_kind::alternative; }))
+            throw std::runtime_error(c.card_name + ": alternative_paid needs an alternative cost");
     }
     if (is_spell && !has_cast_effect)
         throw std::runtime_error(c.card_name + ": instant/sorcery has no 'cast' effect in card_effects");
@@ -2489,9 +2557,12 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         }
     }
 
-    for (card& c : cards)
+    for (card& c : cards) {
         if (c.modes)
             for (const effect& e : c.effects) c.modes->count = std::max(c.modes->count, e.mode);
+        // A planeswalker enters with its printed loyalty (rule 306.5b).
+        if (c.has_type(card_type::planeswalker) && c.loyalty > 0) c.entering_counters.emplace_back("loyalty", c.loyalty);
+    }
     for (const card& c : cards) {
         validate_card(c);
     }

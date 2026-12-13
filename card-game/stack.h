@@ -52,6 +52,7 @@ struct stack_entry {
     bool uncounterable = false;  // "that spell can't be countered"
     bool kicked = false;         // a spell cast with its kicker paid
     bool evoked = false;         // a spell cast for its evoke cost
+    bool alternative = false;    // a spell cast for an alternative cost (card_cost_options kind 'alternative')
     std::vector<int> modes{};    // a modal spell's chosen modes, in printed order (rule 700.2)
 };
 
@@ -71,6 +72,8 @@ struct resolution_progress {
     std::optional<bool> payment_answer;    // whether "unless its controller pays" was paid
     std::optional<color_mask> chosen_color;   // "the color of your choice" (0: colorless)
     int target_controller = -1;   // "its controller": the last chosen target's, as it was chosen
+    std::optional<stack_target> previous_target;   // "it": the last chosen target, if it was legal
+    target_kind previous_kind = target_kind::none;  // ... and the kind its instruction chose
     bool did_optional = false;    // the last "you may" instruction was done ("When you do")
     // A draw or discard instruction is carried out one player at a time in APNAP order (rule
     // 101.4): the players still to go, kept across pauses.

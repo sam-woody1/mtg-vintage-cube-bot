@@ -22,6 +22,8 @@ struct permanent : card_instance {
     std::vector<stat_modifier> stat_modifiers{};
     int x = 0;   // the value of X its spell was cast with (rule 107.3m); 0 otherwise
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
+    int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
+    int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.
     std::map<std::string, int> counters{};

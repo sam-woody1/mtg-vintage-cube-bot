@@ -65,6 +65,13 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                 engine_detail::raise_event(b, event);
             }
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
+            // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); one that
+            // is also a creature is dealt damage as a creature too.
+            if (current_has_type(b, *object, card_type::planeswalker)) {
+                const int removed = std::min(object->counter_count("loyalty"), hit.amount);
+                if (removed > 0 && (object->counters["loyalty"] -= removed) == 0) object->counters.erase("loyalty");
+                if (!current_has_type(b, *object, card_type::creature)) continue;
+            }
             object->damage_marked = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
                                                             std::int64_t{object->damage_marked} + hit.amount));
             object->hit_by_deathtouch = object->hit_by_deathtouch || hit.deathtouch;

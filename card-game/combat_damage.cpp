@@ -92,7 +92,17 @@ void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& 
             if (slot >= 0) hits.push_back({{defender_side, item.blocker_id}, item.damage,
                                           attacker->id, attacker->source->card_name, deathtouch, true});
         }
-        hits.push_back({{defender_side}, assignment.to_defender, attacker->id,
+        // To the planeswalker it attacks, if that is still a planeswalker the defender controls;
+        // otherwise nothing (rule 506.4c). Or to the defending player.
+        damage_recipient attacked{defender_side};
+        if (const int walker = attacker->attacking_planeswalker; walker != 0) {
+            const permanent* target = find_permanent(b, walker);
+            if (!target || target->controller != defender_side ||
+                !current_has_type(b, *target, card_type::planeswalker))
+                continue;
+            attacked.permanent_id = walker;
+        }
+        hits.push_back({attacked, assignment.to_defender, attacker->id,
                         attacker->source->card_name, deathtouch, true});
     }
     for (const permanent& blocker : defending.battlefield) {

@@ -74,7 +74,9 @@ struct mana_action {
     std::optional<mana_pool> allocation{};
     cost_choice choice{};
 };
-struct attack_action { std::vector<int> attacker_ids; };
+// Each attacker attacks the defending player, or (planeswalker_ids, in the same order; 0 for the
+// player, or empty for all players) a planeswalker that player controls.
+struct attack_action { std::vector<int> attacker_ids; std::vector<int> planeswalker_ids{}; };
 struct block_choice { int blocker_id; int attacker_id; };
 struct block_action { std::vector<block_choice> blocks; };
 struct damage_action { std::vector<combat_damage_assignment> assignments; };

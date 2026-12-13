@@ -251,6 +251,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.uncounterable = payment->uncounterable;
     entry.kicked = kicker != nullptr;
     entry.evoked = option && option->kind == cost_option_kind::evoke;
+    entry.alternative = option && option->kind == cost_option_kind::alternative;
     entry.modes = *modes;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;

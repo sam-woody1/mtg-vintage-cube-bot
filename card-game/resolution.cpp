@@ -1,3 +1,4 @@
+#include "static_abilities.h"
 #include "battle.h"
 #include "effects.h"
 #include "zones.h"
@@ -19,6 +20,9 @@ bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition
         case effect_condition::kicked: return entry.kicked;
         case effect_condition::not_kicked: return !entry.kicked;
         case effect_condition::target_matches: return true;   // resolution checks the target
+        case effect_condition::delirium: return has_delirium(b, entry.controller);
+        case effect_condition::no_delirium: return !has_delirium(b, entry.controller);
+        case effect_condition::alternative_paid: return entry.alternative;
     }
     return false;
 }
@@ -552,9 +556,16 @@ void engine_detail::resume_resolution(Battle& b) {
             if (progress.legal_targets[next]) {
                 chosen = locate_target(b, entry.targets[next]);
                 progress.target_controller = target_controller(b, chosen);
+                progress.previous_target = entry.targets[next];
+                progress.previous_kind = instruction.target;
             } else {
                 progress.target_controller = -1;
+                progress.previous_target.reset();
             }
+        } else if (instruction.target == target_kind::previous_target) {
+            if (!progress.previous_target) continue;   // "it" was illegal or never chosen: nothing happens
+            chosen = locate_target(b, *progress.previous_target);
+            adjusted.target = progress.previous_kind;   // carried out as an instruction on that target
         } else if (instruction.target == target_kind::target_controller) {
             if (progress.target_controller >= 0) chosen = target{progress.target_controller, -1};
         } else if (instruction.target == target_kind::each_creature && instruction.filter.another) {

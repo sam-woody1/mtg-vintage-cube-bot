@@ -72,7 +72,11 @@ bool check_state_based_actions(Battle& b) {
                 const int toughness = creature ? current_toughness(b, object) : 1;
                 const bool destroyed = object.destroyed ||
                     (creature && (object.damage_marked >= toughness || object.hit_by_deathtouch));
-                if (toughness <= 0 || (destroyed && !current_has_keyword(b, object, keyword::indestructible)))
+                // A planeswalker with no loyalty counters goes too (704.5i).
+                const bool no_loyalty = current_has_type(b, object, card_type::planeswalker) &&
+                                        object.counter_count("loyalty") <= 0;
+                if (toughness <= 0 || no_loyalty ||
+                    (destroyed && !current_has_keyword(b, object, keyword::indestructible)))
                     deaths.push_back(object.id);
             }
         }

@@ -1484,3 +1484,73 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, look
     (1177, 2, 'cast', 'adjust_stats', -2, 'creature', NULL, 2),
     (1177, 3, 'cast', 'lose_life', 2, 'target_opponent', NULL, 3),
     (1177, 4, 'cast', 'gain_life', 2, 'you', NULL, 3);
+
+-- Stage 6 part 1: planeswalkers, and removal that reaches them.
+
+-- Samurai: a 2/2 white creature token with vigilance (The Wandering Emperor).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3020, 'Samurai', 'Vigilance', 2, 2);
+INSERT INTO card_types (card_id, type) VALUES (3020, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3020, 'Samurai');
+INSERT INTO token_cards (card_id, colors) VALUES (3020, 'W');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3020, 'vigilance');
+
+-- The Wandering Emperor: Flash / As long as The Wandering Emperor entered this turn, you may
+-- activate her loyalty abilities any time you could cast an instant. / +1: Put a +1/+1 counter on
+-- up to one target creature. It gains first strike until end of turn. / −1: Create a 2/2 white
+-- Samurai creature token with vigilance. / −2: Exile target tapped creature. You gain 2 life.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, condition)
+    VALUES (1038, 1, 'instant_speed_loyalty', 'self', 'entered_this_turn');
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES
+    (1038, 1, 1), (1038, 2, -1), (1038, 3, -2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, counter_kind, continuous_operation, continuous_argument,
+                          token_card_id) VALUES
+    (1038, 1, 'activated', 'put_counters', 1, 'creature', 1, NULL, 1, '+1/+1', NULL, NULL, NULL),
+    (1038, 2, 'activated', 'apply_continuous', 0, 'previous_target', 1, NULL, NULL, NULL,
+         'grant_keyword', 'first_strike', NULL),
+    (1038, 3, 'activated', 'create_token', 1, 'you', 2, NULL, NULL, NULL, NULL, NULL, 3020),
+    (1038, 4, 'activated', 'exile', 0, 'creature', 3, 'tapped', NULL, NULL, NULL, NULL, NULL),
+    (1038, 5, 'activated', 'gain_life', 2, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Archon of Cruelty: Flying / Whenever this creature enters or attacks, target opponent
+-- sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You
+-- draw a card and gain 3 life. (One trigger for each event, with the same instructions.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1150, 1, 'enters', 'self'), (1150, 2, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter) VALUES
+    (1150, 1, 'triggered', 'sacrifice', 1, 'target_opponent', 1, 'creature|planeswalker'),
+    (1150, 2, 'triggered', 'discard', 1, 'target_controller', 1, NULL),
+    (1150, 3, 'triggered', 'lose_life', 3, 'target_controller', 1, NULL),
+    (1150, 4, 'triggered', 'draw', 1, 'you', 1, NULL),
+    (1150, 5, 'triggered', 'gain_life', 3, 'you', 1, NULL),
+    (1150, 6, 'triggered', 'sacrifice', 1, 'target_opponent', 2, 'creature|planeswalker'),
+    (1150, 7, 'triggered', 'discard', 1, 'target_controller', 2, NULL),
+    (1150, 8, 'triggered', 'lose_life', 3, 'target_controller', 2, NULL),
+    (1150, 9, 'triggered', 'draw', 1, 'you', 2, NULL),
+    (1150, 10, 'triggered', 'gain_life', 3, 'you', 2, NULL);
+
+-- Sheoldred's Edict: Choose one — • Each opponent sacrifices a nontoken creature of their choice.
+-- • Each opponent sacrifices a creature token of their choice. • Each opponent sacrifices a
+-- planeswalker of their choice.
+INSERT INTO card_modes (card_id, choose_min, choose_max) VALUES (1163, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter, mode) VALUES
+    (1163, 1, 'cast', 'sacrifice', 1, 'each_opponent', 'creature nontoken', 1),
+    (1163, 2, 'cast', 'sacrifice', 1, 'each_opponent', 'creature token', 2),
+    (1163, 3, 'cast', 'sacrifice', 1, 'each_opponent', 'planeswalker', 3);
+
+-- Baleful Mastery: You may pay {1}{B} rather than pay this spell's mana cost. / If the {1}{B}
+-- cost was paid, an opponent draws a card. / Exile target creature or planeswalker.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1166, 1, 'alternative', '{1}{B}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, condition) VALUES
+    (1166, 1, 'cast', 'draw', 1, 'opponent', NULL, 'alternative_paid'),
+    (1166, 2, 'cast', 'exile', 0, 'permanent', 'creature|planeswalker', NULL);
+
+-- Unholy Heat: Unholy Heat deals 2 damage to target creature or planeswalker. / Delirium — Unholy
+-- Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, condition) VALUES
+    (1230, 1, 'cast', 'damage', 2, 'permanent', 'creature|planeswalker', 'no_delirium'),
+    (1230, 2, 'cast', 'damage', 6, 'previous_target', NULL, 'delirium');
+
+-- Sear: Sear deals 4 damage to target creature or planeswalker.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter) VALUES
+    (1232, 1, 'cast', 'damage', 4, 'permanent', 'creature|planeswalker');

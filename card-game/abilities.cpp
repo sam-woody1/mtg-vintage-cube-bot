@@ -4,6 +4,7 @@
 #include "effects.h"
 #include "mana_abilities.h"
 #include "sacrifice_costs.h"
+#include "static_abilities.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -72,6 +73,16 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                                                          ability->remove_counter_count))
         return false;
     if (ability->sorcery_speed && !engine_detail::sorcery_timing(b, player)) return false;
+    // Loyalty abilities (rule 606.3): once per turn per permanent, at sorcery speed unless a static
+    // allows more; the cost can't remove more loyalty counters than it has (606.4).
+    int loyalty_removed = 0;
+    if (ability->loyalty) {
+        if (!source || source->loyalty_turn == b.turn_number) return false;
+        if (!engine_detail::sorcery_timing(b, player) && !loyalty_at_instant_speed(b, *source)) return false;
+        if (ability->loyalty_x && payment.choice.x < 0) return false;
+        loyalty_removed = ability->loyalty_x ? payment.choice.x : std::max(0, -*ability->loyalty);
+        if (source->counter_count("loyalty") < loyalty_removed) return false;
+    }
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     const auto& instructions = definition.effects;
     if (std::none_of(instructions.begin(), instructions.end(), [ability_index](const effect& item) {
@@ -88,7 +99,10 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         return false;
 
     auto& state = b.players[player];
-    const auto cost = choose_payment(state.mana, state.life - ability->life, ability->mana, payment.choice,
+    // -X is paid in loyalty, not mana: the mana side sees no X.
+    cost_choice mana_choice = payment.choice;
+    if (ability->loyalty_x) mana_choice.x = 0;
+    const auto cost = choose_payment(state.mana, state.life - ability->life, ability->mana, mana_choice,
                                      payment.mana);
     if (!cost || ability->life > state.life) return false;   // rule 119.4
     mana_pool remaining = state.mana;
@@ -97,12 +111,18 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     stack_entry entry{stack_entry_kind::activated_ability, player, definition,
                       effect_event::activated, std::move(*captured), ability_index};
     entry.source_object_id = source ? source_id : 0;
+    if (ability->loyalty_x) entry.x = payment.choice.x;
     engine_detail::push_stack(b, std::move(entry));
     state.mana = remaining;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) source->tapped = true;
     if (ability->remove_counter_count > 0) remove_cost_counters(*source, ability->remove_counter_kind,
                                                                 ability->remove_counter_count);
+    if (ability->loyalty) {
+        source->loyalty_turn = b.turn_number;
+        if (*ability->loyalty > 0) source->counters["loyalty"] += *ability->loyalty;
+        else if (loyalty_removed > 0) remove_cost_counters(*source, "loyalty", loyalty_removed);
+    }
     // The costs that move objects are paid together.
     std::vector<zone_move> moves;
     for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});

@@ -187,7 +187,8 @@ struct dispatch {
     }
     bool operator()(const attack_action& action) const {
         const auto indexes = positions(action.attacker_ids, b.players[player].battlefield);
-        return decision == decision_kind::attackers && indexes && declare_attackers(b, *indexes);
+        return decision == decision_kind::attackers && indexes &&
+               declare_attackers(b, *indexes, action.planeswalker_ids);
     }
     bool operator()(const block_action& action) const {
         std::vector<block> blocks;

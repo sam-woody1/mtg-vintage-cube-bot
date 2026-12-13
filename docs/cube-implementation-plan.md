@@ -25,7 +25,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
-| 6 | Planeswalkers, attachments, faces, copy | 552 | ~99 |
+| 6 | Planeswalkers, attachments, faces, copy (272 after part 1) | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -484,7 +484,7 @@ Part 5: fading, "this turn" triggers and the Stage 3 stragglers (done, 2 cards)
   - Modal triggered and activated abilities: Cosmogrand Zenith, Territorial Kavu, The Mightstone
     and Weakstone, Cankerbloom, Umezawa's Jitte (also needs Equipment), Hawkeye, Ertai
     Resurrected, The Ruinous Wrecking Crew.
-  - Planeswalkers (Stage 6): Sheoldred's Edict.
+  - Planeswalkers (Stage 6): Sheoldred's Edict (done in Stage 6 part 1).
   - Suplex needs "if it would die this turn, exile it instead".
 - Mutations: `tools/mutations/stage5c-modal.txt` and `tools/mutations/engine/stage5c.txt`.
 
@@ -505,6 +505,41 @@ Part 5: fading, "this turn" triggers and the Stage 3 stragglers (done, 2 cards)
 - **Characteristic-defining abilities and animation:** creature lands, and Tarmogoyf-style P/T.
 - **Copying:** clones, token copies and copied spells. Also **extra turns and combats**.
 - **Draft-only text:** Cogwork Librarian plays as a 4-mana 3/3, and Gleemox carries a digital-only flag.
+
+### Part 1: planeswalkers (done, 272 playable)
+
+The design is in [planeswalker-design.md](planeswalker-design.md).
+
+- Card type `Planeswalker` and the `cards.loyalty` column. A planeswalker enters with that many
+  loyalty counters (rule 306.5b), and only planeswalkers have loyalty.
+- Loyalty abilities: `card_activated_abilities.loyalty` (+N, 0 or -N) and `loyalty_x` (-X). Each
+  permanent may activate one loyalty ability a turn, at sorcery speed, and can't pay more loyalty
+  than it has (606.3, 606.4). A loyalty ability has no other cost. `-X` sets X for `amount_x`.
+- Static `instant_speed_loyalty`, with the static condition `entered_this_turn` (The Wandering
+  Emperor).
+- Damage to a planeswalker removes loyalty counters (120.3c). A planeswalker with no loyalty dies
+  as a state-based action (704.5i). "Any target" includes planeswalkers, and `target_kind::permanent`
+  may now deal damage ("target creature or planeswalker" is `permanent` with the filter
+  `creature|planeswalker`).
+- Attacking planeswalkers: `attack_action.planeswalker_ids` (and `declare_attackers`) give, for
+  each attacker, the planeswalker it attacks, or 0 for the player. If that planeswalker is gone
+  or has changed controller by combat damage, the attacker deals no damage (506.4c).
+- New target kind `previous_target` ("it": the previous chosen target in the same ability). New
+  effect conditions `delirium`, `no_delirium` and `alternative_paid`.
+- The terminal demo shows loyalty, asks for X on -X abilities, and asks which planeswalker each
+  attacker attacks.
+- The oracle cost check in `tests/cube_card_tests.cpp` reads loyalty costs.
+- Engine tests are in `tests/planeswalker_tests.cpp`, with fixture cards 166-169 and 18 rejected
+  rows.
+- Playable: The Wandering Emperor (with the Samurai token 3020), Archon of Cruelty, Sheoldred's
+  Edict, Baleful Mastery, Unholy Heat and Sear. Tests are in `tests/cube_stage6a_tests.cpp`.
+  Archon of Cruelty's "enters or attacks" is two triggers with the same instructions.
+- Waiting for later parts: emblems; the other planeswalkers (see the design doc); Bitter Triumph
+  and Bone Shards (a choice of additional costs); Mine Collapse; Get Lost.
+- Mutations: `tools/mutations/stage6a-planeswalkers.txt` and `tools/mutations/engine/stage6a.txt`.
+  One engine mutant survives: "previous target kept when illegal". "It" only follows a spell's or
+  ability's single target so far, and an ability whose only target is illegal doesn't resolve,
+  so no card reaches that case yet.
 
 ## Per-mechanic workflow
 

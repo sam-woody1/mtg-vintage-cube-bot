@@ -168,7 +168,7 @@ void test_loader_rejects_bad_filters() {
         {"UPDATE card_effects SET target_filter = 'land|' WHERE card_id = 45", "empty alternative"},
         {"UPDATE card_effects SET target_filter = 'creature noncreature' WHERE card_id = 45", "contradiction"},
         {"UPDATE card_effects SET target_filter = 'land land' WHERE card_id = 45", "repeated term"},
-        {"UPDATE card_effects SET target_filter = 'planeswalker' WHERE card_id = 45", "unknown type"},
+        {"UPDATE card_effects SET target_filter = 'battle' WHERE card_id = 45", "unknown type"},
         {"UPDATE card_effects SET target_filter = 'mv<3' WHERE card_id = 45", "bad comparison"},
         {"UPDATE card_effects SET target_filter = 'power>=x' WHERE card_id = 45", "bad number"},
         {"UPDATE card_effects SET target_filter = 'tapped' WHERE card_id = 46", "tapped on a spell"},
