@@ -1,0 +1,38 @@
+curtains transform cheaper | UPDATE card_activated_abilities SET mana_cost='{1}{B}' WHERE card_id=1133
+curtains transform instant speed | UPDATE card_activated_abilities SET sorcery_speed=0 WHERE card_id=1133
+curtains no transform | DELETE FROM card_effects WHERE card_id=1133
+eye no trigger | DELETE FROM card_triggers WHERE card_id=4133
+eye any card | UPDATE card_effects SET look_filter=NULL WHERE card_id=4133 AND position=1
+eye must choose | UPDATE card_effects SET optional=0 WHERE card_id=4133 AND position=1
+eye draw always | UPDATE card_effects SET condition=NULL WHERE card_id=4133 AND position=2
+eye you draw | UPDATE card_effects SET target='you' WHERE card_id=4133 AND position=2
+eye no menace | DELETE FROM card_keywords WHERE card_id=4133
+curtains no defender | DELETE FROM card_keywords WHERE card_id=1133
+oddity transform cheaper | UPDATE card_activated_abilities SET mana_cost='{4}{G}{G}' WHERE card_id=1291
+oddity transform sorcery | UPDATE card_activated_abilities SET sorcery_speed=1 WHERE card_id=1291
+behemoth boosts itself | UPDATE card_static_abilities SET filter='creature you_control' WHERE card_id=4291 AND position=1
+behemoth boosts opponents | UPDATE card_static_abilities SET filter='another creature' WHERE card_id=4291 AND position=1
+behemoth +2/+1 | UPDATE card_static_abilities SET continuous_power=2 WHERE card_id=4291 AND position=1
+behemoth no trample grant | DELETE FROM card_static_abilities WHERE card_id=4291 AND position=2
+behemoth no haste grant | DELETE FROM card_static_abilities WHERE card_id=4291 AND position=3
+behemoth trample opponents | UPDATE card_static_abilities SET filter='another creature' WHERE card_id=4291 AND position=2
+tchalla first card | UPDATE card_triggers SET nth_this_turn=1 WHERE card_id=1377
+tchalla only opponents | UPDATE card_triggers SET player='you' WHERE card_id=1377
+tchalla no flash | DELETE FROM card_keywords WHERE card_id=1377
+tchalla transform cheaper | UPDATE card_activated_abilities SET mana_cost='{3}{W}{U}' WHERE card_id=1377
+tchalla transform instant | UPDATE card_activated_abilities SET sorcery_speed=0 WHERE card_id=1377
+panther no prevention | DELETE FROM card_static_abilities WHERE card_id=4377
+panther no draw | DELETE FROM card_triggers WHERE card_id=4377
+panther no double strike | DELETE FROM card_keywords WHERE card_id=4377 AND keyword='double_strike'
+panther cheaper | UPDATE cards SET mana_cost='{3}{W}{U}' WHERE id=4377
+monica transform cheaper | UPDATE card_activated_abilities SET mana_cost='{1}{R}{W}{W}' WHERE card_id=1428
+monica no prowess | DELETE FROM card_keywords WHERE card_id=1428 AND keyword='prowess'
+photon no hexproof | DELETE FROM card_keywords WHERE card_id=4428 AND keyword='hexproof'
+photon no prowess | DELETE FROM card_keywords WHERE card_id=4428 AND keyword='prowess'
+photon any spell | UPDATE card_triggers SET filter=NULL WHERE card_id=4428
+photon counters itself | UPDATE card_effects SET target_filter='you_control' WHERE card_id=4428
+photon counters everyone | UPDATE card_effects SET target_filter='another' WHERE card_id=4428
+photon two counters | UPDATE card_effects SET amount=2 WHERE card_id=4428
+photon cheaper | UPDATE cards SET mana_cost='{1}{R}{W}{W}' WHERE id=4428
+squire trigger missing | DELETE FROM card_triggers WHERE card_id=183
+envoy no prevention | DELETE FROM card_static_abilities WHERE card_id=185

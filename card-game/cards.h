@@ -110,6 +110,7 @@ enum class effect_action {
     return_top_graveyard_creature,   // the top creature card of your graveyard onto the battlefield
     attach,                  // attach the source Equipment to the target creature (rule 701.3)
     prepare,                 // the source permanent becomes prepared (if it has a prepare spell and isn't)
+    transform,               // the source double-faced permanent turns to its other face (rule 701.28)
     // Delayed instructions, about the object the delayed trigger was set up for ("it"):
     sacrifice_it,            // its controller sacrifices it, if the trigger's controller still controls it
     exile_it,                // exile it, if it's still on the battlefield
@@ -514,7 +515,8 @@ enum class static_effect {
     doesnt_untap,          // this permanent doesn't untap during its controller's untap step
     instant_speed_loyalty, // its loyalty abilities may be activated any time its controller could cast an instant
     crew_bonus,            // it crews Vehicles as though its power were `amount` greater
-    blocks_only_flying     // this creature can block only creatures with flying
+    blocks_only_flying,    // this creature can block only creatures with flying
+    prevent_damage_to_self // prevent all damage that would be dealt to this permanent
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did.
 enum class static_condition { none, delirium, entered_this_turn };
@@ -561,7 +563,7 @@ struct graveyard_casting {
 };
 
 // A card's second face (card_faces): an adventure (rule 715) or a prepare spell.
-enum class face_kind { none, adventure, prepare };
+enum class face_kind { none, adventure, prepare, transform, modal };
 
 struct card{
     int id = 0;
@@ -573,6 +575,14 @@ struct card{
     int face_card_id = 0;
     std::shared_ptr<const card> face_card{};
     bool enters_prepared = false;
+    face_kind face_of = face_kind::none;   // a face: which kind of face it is
+    // A transforming card's back face has its front face's mana value (rule 712.8e); -1 otherwise.
+    int front_mana_value = -1;
+    int mana_value() const { return front_mana_value >= 0 ? front_mana_value : cost.mana_value(); }
+    // A double-faced card whose other face can be up on the battlefield.
+    bool transforms() const {
+        return (face == face_kind::transform || face == face_kind::modal) && face_card && face_card->is_permanent();
+    }
     color_mask color_indicator = 0;  // colors it has besides its mana cost's (rule 204)
 
     mana_cost cost;

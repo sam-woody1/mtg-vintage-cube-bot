@@ -234,7 +234,8 @@ CREATE TABLE card_draw_replacements (
 --             discards, plays_land, becomes_target (a permanent becomes the target of a
 --             spell or ability; ward), creates_tokens (once per batch) or deals_combat_damage
 --             (a creature deals combat damage to a player) or attacks_alone (the only creature
---             declared as an attacker).
+--             declared as an attacker) or transforms (subject 'self' on a double-faced card:
+--             "when this creature transforms into <its back face>").
 --   subject : 'self' (this object), 'another' (any other object) or 'any'. Player events
 --             (step_begins, draws, discards, plays_land) use 'any'.
 --   filter  : target filter terms the event's object must match; "you_control" means the
@@ -264,7 +265,8 @@ CREATE TABLE card_static_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     effect TEXT NOT NULL CHECK (effect IN ('adjust_stats', 'grant_keyword', 'extra_land_plays', 'cost_increase',
-        'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying')),
+        'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying',
+        'prevent_damage_to_self')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -283,7 +285,7 @@ CREATE TABLE card_triggers (
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
-        'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks')),
+        'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -335,7 +337,11 @@ CREATE TABLE card_triggers (
 --   discard: the player discards `amount` (or X) cards of their choice; all of them if fewer.
 --   discard_chosen: the player (target 'player' or 'opponent') reveals their hand and the
 --   controller chooses `amount` cards from it, which that player discards. look_filter limits
---   which cards may be chosen ('nonland'); fewer are chosen only if fewer qualify.
+--   which cards may be chosen ('nonland'); fewer are chosen only if fewer qualify. With
+--   optional 1 it is "you may choose": up to `amount`, and an if_you_did instruction after it
+--   happens only if a card was chosen.
+--   transform: this double-faced permanent turns to its other face (target 'self', amount 0;
+--   rule 701.28). Nothing happens if it has transformed since the ability was put on the stack.
 --   look_hand: the controller looks at the player's hand (amount 0).
 --   exile_chosen: as discard_chosen, but the chosen cards are exiled.
 --   look_library_top: the controller looks at the top card of the player's library (amount 0).
@@ -501,14 +507,17 @@ CREATE TABLE card_effects (
 -- A card's second face (Stage 6 part 3): a full cards row of its own, never a card by itself.
 --   kind: 'adventure' (rule 715: cast from hand as the adventure, then exiled; the creature may
 --         be cast from exile) or 'prepare' (while the permanent is prepared, its controller may
---         cast a copy of this spell).
+--         cast a copy of this spell); 'transform' (a transforming double-faced card's back face,
+--         rule 712: no mana cost, up only after transforming) or 'modal' (a modal double-faced
+--         card's back face: castable from hand for its own cost, and it can transform too).
 --   enters_prepared: "This creature enters prepared." (prepare only)
 -- A face's name may repeat a real card's ("Lightning Bolt"); the cube catalog never links faces.
 CREATE TABLE card_faces (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
     face_card_id INTEGER NOT NULL UNIQUE REFERENCES cards(id),
-    kind TEXT NOT NULL CHECK (kind IN ('adventure', 'prepare')),
-    enters_prepared INTEGER NOT NULL DEFAULT 0 CHECK (enters_prepared IN (0, 1))
+    kind TEXT NOT NULL CHECK (kind IN ('adventure', 'prepare', 'transform', 'modal')),
+    enters_prepared INTEGER NOT NULL DEFAULT 0 CHECK (enters_prepared IN (0, 1)),
+    face_colors TEXT   -- transform: the back face's color indicator (it has no mana cost)
 );
 
 CREATE TABLE token_cards (
@@ -1534,6 +1543,29 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (177, 1, 'cast', 'damage', 2, 'any', 1, NULL, NULL, NULL, 0),
     (179, 1, 'triggered', 'put_counters', 1, 'self', 1, '+1/+1', 'controls_at_least', 'land', 3),
     (181, 1, 'cast', 'gain_life', 3, 'you', 1, NULL, NULL, NULL, 0);
+-- Fixture cards 182-185, Stage 6 part 4: transform. A transforming card (182 // 183, the back
+-- face green by color indicator) and a modal double-faced card (184 // 185).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, is_face) VALUES
+    (182, 'Moonlit Squire', '{1}{W}', '{2}: Transform this creature. Activate only as a sorcery.', 2, 2, 0),
+    (183, 'Silver Howler', '',
+         'Trample. When this creature transforms into Silver Howler, you gain 3 life. {1}: Transform this creature.',
+         4, 4, 1),
+    (184, 'Twinned Envoy', '{1}{U}', '{3}: Transform this creature. Activate only as a sorcery.', 1, 3, 0),
+    (185, 'Envoy Ascendant', '{3}{U}{U}', 'Flying. Prevent all damage that would be dealt to this creature.', 4, 4, 1);
+INSERT INTO card_types VALUES (182, 'Creature'), (183, 'Creature'), (184, 'Creature'), (185, 'Creature');
+INSERT INTO card_subtypes VALUES (182, 'Human'), (183, 'Werewolf'), (184, 'Human'), (185, 'Spirit');
+INSERT INTO card_keywords VALUES (183, 'trample'), (185, 'flying');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES
+    (182, 183, 'transform', 'G'), (184, 185, 'modal', NULL);
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (185, 1, 'prevent_damage_to_self', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES
+    (182, 1, '{2}', 1), (183, 2, '{1}', 0), (184, 1, '{3}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (183, 1, 'transforms', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (182, 1, 'activated', 'transform', 0, 'self', 1),
+    (183, 1, 'triggered', 'gain_life', 3, 'you', 1),
+    (183, 2, 'activated', 'transform', 0, 'self', 2),
+    (184, 1, 'activated', 'transform', 0, 'self', 1);
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
 UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;

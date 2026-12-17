@@ -1,0 +1,142 @@
+=== transform never sets transformed
+@ zones.cpp
+<<<
+        object->source = card_ref{object->source->face_card};
+        object->transformed = true;
+>>>
+        object->source = card_ref{object->source->face_card};
+
+=== transform back keeps face
+@ zones.cpp
+<<<
+        object->source = object->whole_card;
+        object->whole_card = card_ref{};
+>>>
+        object->whole_card = card_ref{};
+
+=== no transforms event
+@ zones.cpp
+<<<
+    event.object = permanent_filter_subject(b, *object);
+    raise_event(b, event);
+    return true;
+}
+>>>
+    return true;
+}
+
+=== leaving keeps back face
+@ zones.cpp
+<<<
+        if (leaving.transformed) leaving.source = leaving.whole_card;
+>>>
+        (void)leaving;
+
+=== enters transformed ignored
+@ zones.cpp
+<<<
+            if (to.transformed && incoming.source->transforms()) {
+>>>
+            if (false) {
+
+=== back face stack removal returns face
+@ zones.cpp
+<<<
+        const bool face = spell.adventure || spell.back_face;
+>>>
+        const bool face = spell.adventure;
+
+=== back face resolves untransformed
+@ resolution.cpp
+<<<
+        destination.transformed = entry.back_face;
+>>>
+        destination.transformed = false;
+
+=== no 701.28f check
+@ resolution.cpp
+<<<
+                source && source->source->id == entry.source->id)
+>>>
+                source)
+
+=== back face of any card
+@ battle.cpp
+<<<
+        if (choice.adventure || whole->face != face_kind::modal || !whole->face_card) return false;
+>>>
+        if (choice.adventure || !whole->face_card) return false;
+
+=== back face with adventure
+@ battle.cpp
+<<<
+        if (choice.adventure || whole->face != face_kind::modal || !whole->face_card) return false;
+>>>
+        if (whole->face != face_kind::modal || !whole->face_card) return false;
+
+=== back face uses front cost
+@ battle.cpp
+<<<
+                          face, face.source->cost, false, targets, allocation, choice, true, form);
+    }
+    if (choice.adventure) {
+>>>
+                          face, whole->cost, false, targets, allocation, choice, true, form);
+    }
+    if (choice.adventure) {
+
+=== no prevention
+@ damage.cpp
+<<<
+        if (object && prevents_damage_to_self(b, *object)) hit.amount = 0;
+>>>
+        (void)0;
+
+=== mana value of printed face
+@ targets.cpp
+<<<
+    subject.mana_value = object.source->mana_value();
+>>>
+    subject.mana_value = object.source->cost.mana_value();
+
+=== optional discard_chosen asks yes/no
+@ resolution.cpp
+<<<
+        const bool choose_up_to = instruction.action == effect_action::discard_chosen;
+>>>
+        const bool choose_up_to = false;
+
+=== optional discard_chosen not up to
+@ resolution.cpp
+<<<
+                const bool up_to = instruction.action == effect_action::discard_chosen && instruction.optional;
+>>>
+                const bool up_to = false;
+
+=== chosen card does not set if_you_did
+@ resolution.cpp
+<<<
+        if (instruction.action == effect_action::discard_chosen && instruction.optional) progress.did_optional = true;
+>>>
+        (void)0;
+
+=== up_to minimum not zero
+@ hand_choice.cpp
+<<<
+    return request.put_onto_battlefield || request.up_to ? 0 : request.count;
+>>>
+    return request.put_onto_battlefield ? 0 : request.count;
+
+=== back face mana value is its own
+@ cards.h
+<<<
+    int mana_value() const { return front_mana_value >= 0 ? front_mana_value : cost.mana_value(); }
+>>>
+    int mana_value() const { return cost.mana_value(); }
+
+=== only transform kind transforms
+@ cards.h
+<<<
+        return (face == face_kind::transform || face == face_kind::modal) && face_card && face_card->is_permanent();
+>>>
+        return face == face_kind::transform && face_card && face_card->is_permanent();

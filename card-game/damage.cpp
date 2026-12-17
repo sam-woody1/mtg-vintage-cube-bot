@@ -3,6 +3,7 @@
 #include "continuous_effects.h"
 #include "effects.h"
 #include "protection.h"
+#include "static_abilities.h"
 #include "triggers.h"
 
 #include <algorithm>
@@ -172,6 +173,7 @@ void engine_detail::deal_damage(Battle& b, std::vector<damage_hit> hits) {
         const permanent* object = find_permanent(b, hit.recipient.permanent_id);
         const auto source = describe_source(b, hit.source_id);
         if (object && source && has_protection_from(b, *object, *source)) hit.amount = 0;
+        if (object && prevents_damage_to_self(b, *object)) hit.amount = 0;
     }
     if (b.damage_prevention.empty()) {
         apply_damage_results(b, hits);

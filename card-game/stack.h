@@ -57,6 +57,9 @@ struct stack_entry {
     // An adventure (rule 715.3): `source` is the adventure; the card is `whole_card`, which is what
     // leaves the stack. Resolving, it is exiled and its caster may cast the creature from there.
     bool adventure = false;
+    // A modal double-faced card cast as its back face: `source` is that face, `whole_card` the card.
+    // It resolves onto the battlefield with that face up.
+    bool back_face = false;
     card_ref whole_card{};
     // A copy of a spell (a prepared permanent's prepare spell): no physical card. It ceases to
     // exist when it leaves the stack (rule 707.10a).

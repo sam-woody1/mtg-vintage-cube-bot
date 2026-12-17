@@ -25,7 +25,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
-| 6 | Planeswalkers, attachments, faces, copy (282 after part 3) | 552 | ~99 |
+| 6 | Planeswalkers, attachments, faces, copy (286 after part 4) | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -600,6 +600,33 @@ The design is in [card-faces-design.md](card-faces-design.md).
   Vastlands Scavenger (a creature from among milled cards), split cards (Life // Death),
   transform and the other face layouts.
 - Mutations: `tools/mutations/stage6c-faces.txt` and `tools/mutations/engine/stage6c.txt`.
+
+### Part 4: transform (done, 286 playable)
+
+The design is in [transform-design.md](transform-design.md).
+
+- `card_faces.kind` adds `transform` (a transforming double-faced card: back face without a
+  mana cost, its colors in `face_colors`) and `modal` (a modal double-faced card: both faces have
+  costs). Both faces are permanents. The generator reads the `transform` and `modal_dfc`
+  layouts and gives each face the keywords its own text names.
+- `permanent::transformed` / `whole_card`: transforming (701.28) swaps the face that is up on the
+  same object, so counters, damage and attachments stay. Effect action `transform` (target
+  `self`) does nothing if the permanent transformed since the ability went on the stack
+  (701.28f). The trigger event `transforms` ("when this transforms into ...") is subject `self`
+  on a double-faced card. Leaving the battlefield, it is the whole card, front face up (712.8a).
+- A transforming back face's mana value is its front's (712.8e); an MDFC face uses its own.
+- `cost_choice::back_face` casts an MDFC as its back face, for that face's cost and timing; the
+  permanent enters with that face up and can transform to its front.
+- Static `prevent_damage_to_self`. `discard_chosen` with `optional` is an up-to choice ("you may
+  choose a nonland card"); a following `if_you_did` instruction needs a card chosen.
+- The terminal demo shows transformed permanents and has a `back-face` command; the replay
+  policy tries back faces.
+- Engine tests are in `tests/transform_tests.cpp`, with fixture cards 182-185 and 14 rejected rows.
+- Playable: Concealing Curtains, Ulvenwald Oddity, King T'Challa and Monica Rambeau. Tests are in
+  `tests/cube_stage6d_tests.cpp`.
+- Waiting: the other double-faced cards (planeswalker backs, daybound, sagas, lands) need
+  their own mechanics first.
+- Mutations: `tools/mutations/stage6d-transform.txt` and `tools/mutations/engine/stage6d.txt`.
 
 ## Per-mechanic workflow
 

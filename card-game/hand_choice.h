@@ -20,6 +20,7 @@ struct hand_choice_request {
     int count;
     target_filter filter;   // which cards may be picked; empty means any
     bool put_onto_battlefield = false;   // up to `count` go onto the battlefield instead of a discard
+    bool up_to = false;                  // "you may choose": up to `count` (none is allowed)
 };
 
 struct hand_choice_card {
@@ -58,7 +59,9 @@ void reveal_hand(Battle& b, int viewer, int owner);
 // Starts one player's part of the resolving discard. The cards (forced ones at once, chosen ones
 // after the choice) are held in resolution_progress::held_objects, so that every player's cards
 // are discarded together. True only if it paused for the choice.
-bool start_hand_discard(Battle& b, int chooser, int owner, int count, const target_filter& filter);
+// `up_to`: "you may choose" a card, so the chooser is asked even when there's no other pick.
+bool start_hand_discard(Battle& b, int chooser, int owner, int count, const target_filter& filter,
+                        bool up_to = false);
 // Starts one player's "you may put up to `count` cards from your hand onto the battlefield". The
 // picks are held like discards. True only if it paused for the choice.
 bool start_hand_put(Battle& b, int owner, int count, const target_filter& filter);

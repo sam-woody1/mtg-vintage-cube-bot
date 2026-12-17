@@ -38,5 +38,7 @@ bool loyalty_at_instant_speed(const Battle& b, const permanent& object);
 int crew_power(const Battle& b, const permanent& object);
 // "This creature can block only creatures with flying."
 bool blocks_only_flying(const Battle& b, const permanent& object);
+// "Prevent all damage that would be dealt to this creature."
+bool prevents_damage_to_self(const Battle& b, const permanent& object);
 // Whether it untaps during its controller's untap step (rule 502.3).
 bool untaps_during_untap(const Battle& b, const permanent& object);

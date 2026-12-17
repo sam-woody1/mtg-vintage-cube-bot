@@ -132,6 +132,13 @@ bool blocks_only_flying(const Battle& b, const permanent& object) {
     return false;
 }
 
+bool prevents_damage_to_self(const Battle& b, const permanent& object) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::prevent_damage_to_self && static_affects(b, active, object))
+            return true;
+    return false;
+}
+
 bool untaps_during_untap(const Battle& b, const permanent& object) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::doesnt_untap && static_affects(b, active, object)) return false;

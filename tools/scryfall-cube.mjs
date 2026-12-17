@@ -32,7 +32,7 @@ const supportedKeywords = new Map(
 const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
 // Keywords and ability words whose rules are written by hand in cube_abilities.sql.
 // They need no card_keywords row.
-const handWrittenKeywords = new Set(["ward", "prepared", "equip", "crew", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
+const handWrittenKeywords = new Set(["ward", "prepared", "transform", "equip", "crew", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
   "scry", "surveil", "threshold", "typecycling"]);
 
 const [command, flag, ...extra] = process.argv.slice(2);
@@ -103,7 +103,8 @@ const optionalNumber = value => value === undefined ? "NULL" : String(value);
 
 // Layouts whose second face is an instant or sorcery that is never on the battlefield: written
 // as a cards row of its own (ID faceOffset + line) and linked by card_faces.
-const faceLayouts = new Set(["adventure", "prepare"]);
+const faceLayouts = new Set(["adventure", "prepare", "transform", "modal_dfc"]);
+const faceKind = { adventure: "adventure", prepare: "prepare", transform: "transform", modal_dfc: "modal" };
 const faceOffset = 4000;
 
 function printedRows(entry) {
@@ -116,11 +117,22 @@ function printedRows(entry) {
     throw new Error(`${entry.name} is not supported: ${entry.layout} needs two faces`);
   const frontId = idOffset + entry.source_line;
   const faceId = faceOffset + entry.source_line;
-  // The card's keywords are its creature's: neither kind of face spell has one.
+  const kind = faceKind[entry.layout];
+  const keywords = entry.keywords ?? [];
+  // An adventure's or prepare card's keywords are its creature's: neither kind of face spell has
+  // one. A double-faced card's keywords go to the faces whose text names them.
+  const doubleFaced = kind === "transform" || kind === "modal";
+  const names = text => keywords.filter(name =>
+    new RegExp(`(^|[^a-z])${name.toLowerCase()}([^a-z]|$)`, "u").test((text ?? "").toLowerCase()));
+  const frontKeywords = doubleFaced ? names(front.oracle_text) : keywords;
+  const faceKeywords = doubleFaced ? names(face.oracle_text) : [];
+  // A transforming card's back face has no mana cost: its colors are a color indicator.
+  const colors = kind === "transform" ? `, ${literal((face.colors ?? []).join(""))}` : "";
   return [
-    printedFace(front, frontId, entry.keywords ?? [], entry),
-    printedFace(face, faceId, [], { ...entry, name: `${entry.name}, face ${face.name}` }, true),
-    `INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (${frontId}, ${faceId}, ${literal(entry.layout)});`,
+    printedFace(front, frontId, frontKeywords, entry),
+    printedFace(face, faceId, faceKeywords, { ...entry, name: `${entry.name}, face ${face.name}` }, true),
+    `INSERT INTO card_faces (card_id, face_card_id, kind${colors ? ", face_colors" : ""}) ` +
+      `VALUES (${frontId}, ${faceId}, ${literal(kind)}${colors});`,
   ].join("\n");
 }
 

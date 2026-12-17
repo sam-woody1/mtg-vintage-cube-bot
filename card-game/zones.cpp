@@ -33,7 +33,8 @@ card_instance remove_card(Battle& b, zone_location location) {
     if (location.area == zone::exile) return extract(b.exile, index);
     if (location.area == zone::stack) {
         auto spell = extract(b.priority.stack, index);
-        return {spell.adventure ? std::move(spell.whole_card) : std::move(spell.source), spell.id, *spell.physical_card};
+        const bool face = spell.adventure || spell.back_face;
+        return {face ? std::move(spell.whole_card) : std::move(spell.source), spell.id, *spell.physical_card};
     }
     auto& player = b.players[location.player];
     switch (location.area) {
@@ -62,9 +63,12 @@ const card_instance& instance_at(const Battle& b, zone_location location) {
 
 int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_target> targets = {},
          bool exile_on_leave_stack = false) {
-    if (from.area == zone::battlefield)
-        b.last_known_power[b.players[from.player].battlefield[from.index].id] =
-            current_power(b, b.players[from.player].battlefield[from.index]);
+    if (from.area == zone::battlefield) {
+        auto& leaving = b.players[from.player].battlefield[from.index];
+        b.last_known_power[leaving.id] = current_power(b, leaving);
+        // Off the battlefield it is its whole card again, front face (rule 712.8a).
+        if (leaving.transformed) leaving.source = leaving.whole_card;
+    }
     card_instance object = remove_card(b, from);
     engine_detail::revoke_cast_permissions(b, object.id);
     const int new_id = b.next_object_id++;
@@ -84,6 +88,11 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         case zone::battlefield: {
             permanent incoming{std::move(object), controller};
             incoming.tapped = to.enters_tapped;
+            if (to.transformed && incoming.source->transforms()) {
+                incoming.whole_card = incoming.source;
+                incoming.source = card_ref{incoming.source->face_card};
+                incoming.transformed = true;
+            }
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
@@ -245,6 +254,26 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     // "Until this leaves the battlefield": the linked cards return at once (rule 610.3a).
     for (int source : left_battlefield) return_linked_exiles(b, source, true);
     return ids;
+}
+
+bool engine_detail::transform_permanent(Battle& b, int object_id) {
+    permanent* object = find_permanent(b, object_id);
+    if (!object || b.step == turn_step::game_over) return false;
+    if (object->transformed) {
+        object->source = object->whole_card;
+        object->whole_card = card_ref{};
+        object->transformed = false;
+    } else if (object->source->transforms()) {
+        object->whole_card = object->source;
+        object->source = card_ref{object->source->face_card};
+        object->transformed = true;
+    } else {
+        return false;   // not a double-faced permanent (rule 701.28c)
+    }
+    game_event event{trigger_event::transforms, object->id, object->controller};
+    event.object = permanent_filter_subject(b, *object);
+    raise_event(b, event);
+    return true;
 }
 
 std::optional<int> engine_detail::move_card(Battle& b, int object_id, zone_destination destination) {

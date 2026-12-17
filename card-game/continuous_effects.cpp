@@ -58,7 +58,7 @@ filter_subject projected_subject(const projection& object) {
     subject.types = object.view.types;
     subject.printed = &object.object->source.get();
     subject.colors = object.view.colors;
-    subject.mana_value = object.object->source->cost.mana_value();
+    subject.mana_value = object.object->source->mana_value();
     if (object.view.has_type(card_type::creature)) {
         subject.power = static_cast<int>(object.power);
         subject.toughness = static_cast<int>(object.toughness);

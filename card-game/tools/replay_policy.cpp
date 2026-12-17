@@ -57,10 +57,12 @@ std::optional<game_action> priority_action(Battle& b, int player) {
         for (std::size_t i = 0; i < state.hand.size(); ++i)
             if (auto picks = choose_targets(b, player, targets_needed(state.hand[i].source)))
                 if (auto result = attempt(play_action{state.hand[i].id, std::move(*picks)})) return result;
-        for (const auto& object : state.hand) {   // an adventure (rule 715.3)
-            if (object.source->face != face_kind::adventure || !object.source->face_card) continue;
+        for (const auto& object : state.hand) {   // an adventure (rule 715.3) or an MDFC's back face
+            const auto face = object.source->face;
+            if ((face != face_kind::adventure && face != face_kind::modal) || !object.source->face_card) continue;
             cost_choice adventure;
-            adventure.adventure = true;
+            adventure.adventure = face == face_kind::adventure;
+            adventure.back_face = face == face_kind::modal;
             if (auto picks = choose_targets(b, player, targets_needed(*object.source->face_card)))
                 if (auto result = attempt(play_action{object.id, std::move(*picks), adventure})) return result;
         }

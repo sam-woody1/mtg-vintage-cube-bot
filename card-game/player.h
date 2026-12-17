@@ -24,7 +24,11 @@ struct permanent : card_instance {
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
     int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)
-    bool prepared = false;  // its controller may cast a copy of its prepare spell (card::face_card)
+    bool prepared = false;
+    // Transformed: its back face is up (`source` is that face) and `whole_card` is the card, which
+    // is what leaves the battlefield (rule 712.8).
+    bool transformed = false;
+    card_ref whole_card{};  // its controller may cast a copy of its prepare spell (card::face_card)
     int attached_to = 0;   // an Equipment: the object ID of the creature it is attached to (0: none)
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.

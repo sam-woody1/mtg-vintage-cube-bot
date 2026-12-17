@@ -424,6 +424,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {1}{U}, Sacrifice this artifact: Put a stun counter on up to one target tapped creature. (If a permanent with a stun counter would become untapped, remove one from it instead.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1130, 'Artifact');
 
+-- Concealing Curtains // Revealing Eye (CubeList.txt line 133) https://scryfall.com/card/vow/101/concealing-curtains-revealing-eye
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1133, 'Concealing Curtains', '{B}', 'Defender
+{2}{B}: Transform this creature. Activate only as a sorcery.', 0, 4, NULL);
+INSERT INTO card_types VALUES (1133, 'Creature');
+INSERT INTO card_subtypes VALUES (1133, 'Wall');
+INSERT INTO card_keywords VALUES (1133, 'defender');
+-- Concealing Curtains // Revealing Eye, face Revealing Eye (CubeList.txt line 133) https://scryfall.com/card/vow/101/concealing-curtains-revealing-eye
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4133, 'Revealing Eye', '', 'Menace
+When this creature transforms into Revealing Eye, target opponent reveals their hand. You may choose a nonland card from it. If you do, that player discards that card, then draws a card.', 3, 4, NULL, 1);
+INSERT INTO card_types VALUES (4133, 'Creature');
+INSERT INTO card_subtypes VALUES (4133, 'Eye'), (4133, 'Horror');
+INSERT INTO card_keywords VALUES (4133, 'menace');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1133, 4133, 'transform', 'B');
+
 -- Dark Confidant (CubeList.txt line 137) https://scryfall.com/card/fin/94/dark-confidant
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1137, 'Dark Confidant', '{1}{B}', 'At the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.', 2, 1, NULL);
@@ -937,6 +953,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1288, 'Creature');
 INSERT INTO card_subtypes VALUES (1288, 'Plant'), (1288, 'Wurm');
 
+-- Ulvenwald Oddity // Ulvenwald Behemoth (CubeList.txt line 291) https://scryfall.com/card/vow/225/ulvenwald-oddity-ulvenwald-behemoth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1291, 'Ulvenwald Oddity', '{2}{G}{G}', 'Trample, haste
+{5}{G}{G}: Transform this creature.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1291, 'Creature');
+INSERT INTO card_subtypes VALUES (1291, 'Beast');
+INSERT INTO card_keywords VALUES (1291, 'haste'), (1291, 'trample');
+-- Ulvenwald Oddity // Ulvenwald Behemoth, face Ulvenwald Behemoth (CubeList.txt line 291) https://scryfall.com/card/vow/225/ulvenwald-oddity-ulvenwald-behemoth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4291, 'Ulvenwald Behemoth', '', 'Trample, haste
+Other creatures you control get +1/+1 and have trample and haste.', 8, 8, NULL, 1);
+INSERT INTO card_types VALUES (4291, 'Creature');
+INSERT INTO card_subtypes VALUES (4291, 'Beast'), (4291, 'Horror');
+INSERT INTO card_keywords VALUES (4291, 'haste'), (4291, 'trample');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1291, 4291, 'transform', 'G');
+
 -- Titania, Protector of Argoth (CubeList.txt line 292) https://scryfall.com/card/eoc/111/titania-protector-of-argoth
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1292, 'Titania, Protector of Argoth', '{3}{G}{G}', 'When Titania enters, return target land card from your graveyard to the battlefield.
@@ -1188,6 +1220,27 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1375, 'No More Lies', '{W}{U}', 'Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner''s graveyard.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1375, 'Instant');
 
+-- King T'Challa // Black Panther, Hope Enduring (CubeList.txt line 377) https://scryfall.com/card/msh/219/king-tchalla-black-panther-hope-enduring
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1377, 'King T''Challa', '{1}{W}{U}', 'Flash
+Whenever a player draws their second card each turn, you draw a card.
+{4}{W}{U}: Transform King T''Challa. Activate only as a sorcery.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1377, 'Creature');
+INSERT INTO card_supertypes VALUES (1377, 'Legendary');
+INSERT INTO card_subtypes VALUES (1377, 'Human'), (1377, 'Noble'), (1377, 'Hero');
+INSERT INTO card_keywords VALUES (1377, 'flash');
+-- King T'Challa // Black Panther, Hope Enduring, face Black Panther, Hope Enduring (CubeList.txt line 377) https://scryfall.com/card/msh/219/king-tchalla-black-panther-hope-enduring
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4377, 'Black Panther, Hope Enduring', '{4}{W}{U}', 'Flash
+Double strike
+Prevent all damage that would be dealt to Black Panther.
+Whenever Black Panther deals combat damage to a player, draw a card.', 3, 3, NULL, 1);
+INSERT INTO card_types VALUES (4377, 'Creature');
+INSERT INTO card_supertypes VALUES (4377, 'Legendary');
+INSERT INTO card_subtypes VALUES (4377, 'Human'), (4377, 'Warrior'), (4377, 'Hero');
+INSERT INTO card_keywords VALUES (4377, 'double_strike'), (4377, 'flash');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1377, 4377, 'modal');
+
 -- Baleful Strix (CubeList.txt line 382) https://scryfall.com/card/otc/215/baleful-strix
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1382, 'Baleful Strix', '{U}{B}', 'Flying, deathtouch
@@ -1260,6 +1313,24 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1424, 'Vicious Rivalry', '{2}{B}{G}', 'As an additional cost to cast this spell, pay X life.
 Destroy all artifacts and creatures with mana value X or less.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1424, 'Sorcery');
+
+-- Monica Rambeau // Photon, Living Light (CubeList.txt line 428) https://scryfall.com/card/msh/23/monica-rambeau-photon-living-light
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1428, 'Monica Rambeau', '{2}{W}', 'Flying, prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)
+{2}{R}{W}{W}: Transform Monica Rambeau. Activate only as a sorcery.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1428, 'Creature');
+INSERT INTO card_supertypes VALUES (1428, 'Legendary');
+INSERT INTO card_subtypes VALUES (1428, 'Human'), (1428, 'Hero');
+INSERT INTO card_keywords VALUES (1428, 'flying'), (1428, 'prowess');
+-- Monica Rambeau // Photon, Living Light, face Photon, Living Light (CubeList.txt line 428) https://scryfall.com/card/msh/23/monica-rambeau-photon-living-light
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4428, 'Photon, Living Light', '{2}{R}{W}{W}', 'Flying, hexproof, prowess
+Whenever you cast a noncreature spell, put a +1/+1 counter on each other creature you control.', 4, 4, NULL, 1);
+INSERT INTO card_types VALUES (4428, 'Creature');
+INSERT INTO card_supertypes VALUES (4428, 'Legendary');
+INSERT INTO card_subtypes VALUES (4428, 'Elemental'), (4428, 'Hero');
+INSERT INTO card_keywords VALUES (4428, 'flying'), (4428, 'prowess'), (4428, 'hexproof');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1428, 4428, 'modal');
 
 -- Thopter Foundry (CubeList.txt line 439) https://scryfall.com/card/2xm/222/thopter-foundry
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

@@ -50,6 +50,8 @@ struct cost_choice {
     std::vector<int> tap_ids{};
     // play_card: cast an adventurer card from hand as its adventure (rule 715.3).
     bool adventure = false;
+    // play_card: cast a modal double-faced card from hand as its back face.
+    bool back_face = false;
 };
 
 // A cost after its choices: plain mana plus life.

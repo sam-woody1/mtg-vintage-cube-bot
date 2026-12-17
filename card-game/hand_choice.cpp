@@ -23,7 +23,7 @@ std::vector<int> eligible_ids(const Battle& b, int owner, const target_filter& f
 }
 
 int minimum(const hand_choice_request& request) {
-    return request.put_onto_battlefield ? 0 : request.count;
+    return request.put_onto_battlefield || request.up_to ? 0 : request.count;
 }
 
 void hold(Battle& b, const std::vector<int>& ids) {
@@ -101,11 +101,18 @@ void engine_detail::reveal_hand(Battle& b, int viewer, int owner) {
     for (const auto& object : b.players[owner].hand) seen.push_back(object.id);
 }
 
-bool engine_detail::start_hand_discard(Battle& b, int chooser, int owner, int count, const target_filter& filter) {
+bool engine_detail::start_hand_discard(Battle& b, int chooser, int owner, int count, const target_filter& filter,
+                                      bool up_to) {
     reveal_hand(b, chooser, owner);
     const auto ids = eligible_ids(b, owner, filter);
     const auto picks = std::min(ids.size(), static_cast<std::size_t>(std::max(count, 0)));
     if (picks == 0) return false;
+    if (up_to) {
+        hand_choice_request request{b.priority.next_search_id++, chooser, owner, static_cast<int>(picks), filter};
+        request.up_to = true;
+        b.priority.resolving->choice = request;
+        return true;
+    }
     if (picks == ids.size()) {   // no choice to make
         hold(b, ids);
         return false;

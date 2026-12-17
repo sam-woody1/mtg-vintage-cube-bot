@@ -26,6 +26,7 @@ struct zone_destination {
     bool face_down = false;  // exile: face down
     bool evoked = false;     // battlefield: its spell was cast for its evoke cost
     bool sacrificed = false; // from the battlefield: it is being sacrificed (raises a sacrificed event)
+    bool transformed = false; // battlefield: a double-faced card enters with its back face up
 };
 
 struct zone_move {
@@ -51,6 +52,9 @@ inline zone_destination sacrifice_destination() {
 std::optional<int> move_card(Battle& b, int object_id, zone_destination destination);
 // An accepted request may pause for a replacement choice before moving.
 bool request_card_move(Battle& b, int object_id, zone_destination destination);
+// Turns a double-faced permanent to its other face (rule 701.28) and raises its transforms event.
+// False (and nothing happens) if it can't transform.
+bool transform_permanent(Battle& b, int object_id);
 void move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves);
 void move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids);
 const card& definition_at(const Battle& b, zone_location location);

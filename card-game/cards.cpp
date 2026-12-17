@@ -218,6 +218,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"return_top_graveyard_creature", effect_action::return_top_graveyard_creature},
     {"attach", effect_action::attach},
     {"prepare", effect_action::prepare},
+    {"transform", effect_action::transform},
     {"sacrifice_it", effect_action::sacrifice_it},
     {"exile_it", effect_action::exile_it},
     {"return_it", effect_action::return_it},
@@ -1510,8 +1511,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             fail("target 'self' is for a permanent's own abilities");
         if (e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
             e.action != effect_action::put_counters && e.action != effect_action::double_counters &&
-            e.action != effect_action::prepare)
-            fail("target 'self' works with adjust_stats, apply_continuous, counters and prepare");
+            e.action != effect_action::prepare && e.action != effect_action::transform)
+            fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare and transform");
         if (c.has_type(card_type::land) || (!c.has_type(card_type::creature) && e.action == effect_action::adjust_stats))
             fail("adjust_stats on 'self' needs a creature");
     }
@@ -1680,6 +1681,12 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 0)
                 fail("return_top_graveyard_creature needs target 'you' and amount 0");
             break;
+        case effect_action::transform:
+            if (t != target_kind::self || e.amount != 0) fail("transform needs target 'self' and amount 0");
+            if (c.face != face_kind::transform && c.face != face_kind::modal && c.face_of != face_kind::transform &&
+                c.face_of != face_kind::modal)
+                fail("only a double-faced permanent transforms");
+            break;
         case effect_action::prepare:
             if (t != target_kind::self || e.amount != 0) fail("prepare needs target 'self' and amount 0");
             if (c.face != face_kind::prepare) fail("only a card with a prepare spell becomes prepared");
@@ -1839,7 +1846,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"creates_tokens", trigger_event::creates_tokens},
         {"deals_combat_damage", trigger_event::deals_combat_damage},
         {"attacks_alone", trigger_event::attacks_alone}, {"sacrificed", trigger_event::sacrificed},
-        {"blocks", trigger_event::blocks}};
+        {"blocks", trigger_event::blocks}, {"transforms", trigger_event::transforms}};
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -1939,7 +1946,8 @@ static static_ability read_static_row(const named_row& row) {
         {"extra_land_plays", static_effect::extra_land_plays}, {"cost_increase", static_effect::cost_increase},
         {"attacks_each_combat", static_effect::attacks_each_combat}, {"doesnt_untap", static_effect::doesnt_untap},
         {"instant_speed_loyalty", static_effect::instant_speed_loyalty}, {"crew_bonus", static_effect::crew_bonus},
-        {"blocks_only_flying", static_effect::blocks_only_flying}};
+        {"blocks_only_flying", static_effect::blocks_only_flying},
+        {"prevent_damage_to_self", static_effect::prevent_damage_to_self}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -1951,7 +1959,8 @@ static static_ability read_static_row(const named_row& row) {
                                     ability.effect == static_effect::doesnt_untap ||
                                     ability.effect == static_effect::instant_speed_loyalty ||
                                     ability.effect == static_effect::crew_bonus ||
-                                    ability.effect == static_effect::blocks_only_flying;
+                                    ability.effect == static_effect::blocks_only_flying ||
+                                    ability.effect == static_effect::prevent_damage_to_self;
     if (row.supplied("affects")) {
         const auto affects = row.text("affects");
         if (affects == "self") ability.affects_self = true;
@@ -1967,9 +1976,11 @@ static static_ability read_static_row(const named_row& row) {
     if (!affects_permanents && (named || !ability.filter.empty()))
         fail("this effect affects no permanents");
     if ((ability.effect == static_effect::doesnt_untap || ability.effect == static_effect::instant_speed_loyalty ||
-         ability.effect == static_effect::crew_bonus || ability.effect == static_effect::blocks_only_flying) &&
+         ability.effect == static_effect::crew_bonus || ability.effect == static_effect::blocks_only_flying ||
+         ability.effect == static_effect::prevent_damage_to_self) &&
         !ability.affects_self)
-        fail("doesnt_untap, instant_speed_loyalty, crew_bonus and blocks_only_flying affect 'self'");
+        fail("doesnt_untap, instant_speed_loyalty, crew_bonus, blocks_only_flying and prevent_damage_to_self "
+             "affect 'self'");
     for (const auto& alternative : ability.filter.alternatives)
         if (alternative.tapped || alternative.attacking)
             fail("tapped and attacking aren't static filter terms");   // checked only at fixed points
@@ -2040,7 +2051,13 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                            event == trigger_event::attacks_alone ||
                                            event == trigger_event::deals_combat_damage ||
                                            event == trigger_event::sacrificed ||
-                                           event == trigger_event::blocks;
+                                           event == trigger_event::blocks ||
+                                           event == trigger_event::transforms;
+        // "When this creature transforms into X": the face now up sees it.
+        if (event == trigger_event::transforms && (condition.subject != trigger_subject::self || ability.granted ||
+                                                   (c.face_of != face_kind::transform && c.face_of != face_kind::modal &&
+                                                    c.face != face_kind::transform && c.face != face_kind::modal)))
+            fail("transforms is a double-faced permanent's trigger about itself");
         if (condition.subject == trigger_subject::attached &&
             (!c.has_subtype("Equipment") || ability.granted ||
              (!on_battlefield_object && event != trigger_event::becomes_target)))
@@ -2636,18 +2653,40 @@ std::vector<card> load_all_cards(const std::string& database_path) {
 
     // Second faces (card_faces). A face is a cards row of its own but not a card by itself.
     if (require_table(db.get(), "card_faces")) {
-        auto rows = prepare(db.get(), "SELECT card_id, face_card_id, kind, enters_prepared FROM card_faces ORDER BY card_id;");
+        auto rows = prepare(db.get(),
+            "SELECT card_id, face_card_id, kind, enters_prepared, face_colors FROM card_faces ORDER BY card_id;");
         while (next_row(db.get(), rows.get())) {
             card& front = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 0), "card_faces");
             card& face = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 1), "card_faces");
             const std::string kind = column_string(rows.get(), 2);
-            front.face = kind == "adventure" ? face_kind::adventure : face_kind::prepare;
+            front.face = kind == "adventure" ? face_kind::adventure : kind == "prepare" ? face_kind::prepare
+                       : kind == "transform" ? face_kind::transform : face_kind::modal;
+            face.face_of = front.face;
             front.face_card_id = face.id;
             front.enters_prepared = sqlite3_column_int(rows.get(), 3) != 0;
             const auto fail = [&](const std::string& why) { throw std::runtime_error(front.card_name + ": " + why); };
             if (!face.is_face) fail(face.card_name + " is a face: its cards row needs is_face 1");
             if (front.id == face.id) fail("a card isn't its own face");
             if (front.token || face.token) fail("tokens have no faces");
+            const bool double_faced = front.face == face_kind::transform || front.face == face_kind::modal;
+            const bool colored = sqlite3_column_type(rows.get(), 4) != SQLITE_NULL;
+            if (colored != (front.face == face_kind::transform))
+                fail("face_colors is for (and needed by) a transforming card's back face");
+            if (colored) face.color_indicator = parse_colors(column_string(rows.get(), 4));
+            if (double_faced) {
+                // Transform (rule 712): both faces are permanents; a TDFC's back has no mana cost and
+                // its front's mana value. An MDFC's back is cast for its own cost.
+                if (!front.is_permanent()) fail("a double-faced card's front is a permanent");
+                if (!face.is_permanent() || face.has_type(card_type::instant) || face.has_type(card_type::sorcery))
+                    fail("a double-faced card's back face is a permanent");
+                const bool has_cost = face.cost.mana_value() > 0 || face.cost.x_count > 0;
+                if (has_cost != (front.face == face_kind::modal))
+                    fail("an MDFC's back face has a mana cost; a transforming card's back face has none");
+                if (front.face == face_kind::transform) face.front_mana_value = front.cost.mana_value();
+                if (face.has_subtype("Adventure")) fail("only an adventure face has the subtype Adventure");
+                if (front.enters_prepared) fail("enters_prepared is for prepare faces");
+                continue;
+            }
             if (!front.has_type(card_type::creature)) fail("adventurer and preparation cards are creatures");
             if (!face.has_type(card_type::instant) && !face.has_type(card_type::sorcery))
                 fail("an adventure or prepare face is an instant or sorcery");

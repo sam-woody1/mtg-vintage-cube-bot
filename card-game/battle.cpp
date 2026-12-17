@@ -200,6 +200,7 @@ static bool discards_fit(const Battle& b, int player, int spell_id, const card& 
 struct cast_form {
     const card_ref* whole_card = nullptr;
     int prepared_id = 0;
+    bool back_face = false;   // whole_card is a modal double-faced card cast as its back face
 };
 
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
@@ -210,7 +211,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
                        const cost_choice& choice = {}, bool alternatives = false, cast_form form = {}){
     Player& p = b.players[player_index];
     const card& definition = object.source;
-    if (choice.adventure && !form.whole_card) return false;   // only play_card casts adventures
+    // Only play_card casts adventures and back faces.
+    if ((choice.adventure || choice.back_face) && !form.whole_card) return false;
 
     const cost_option* option = nullptr;
     if (choice.option != 0) {
@@ -264,9 +266,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     }
     auto& entry = b.priority.stack.back();
     if (form.whole_card) {
-        entry.adventure = true;
+        entry.adventure = !form.back_face;
+        entry.back_face = form.back_face;
         entry.whole_card = *form.whole_card;
-        entry.source = object.source;   // on the stack it has only its adventure's characteristics
+        entry.source = object.source;   // on the stack it has only that face's characteristics
     }
     entry.x = base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     entry.uncounterable = payment->uncounterable;
@@ -306,6 +309,15 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     Player& p = b.players[player_index];
     if(hand_index < 0 || static_cast<std::size_t>(hand_index) >= p.hand.size()) return false; 
 
+    if (choice.back_face) {
+        // A modal double-faced card as its back face: that face's cost and timing (rule 712.11).
+        const card_ref whole = p.hand[hand_index].source;
+        if (choice.adventure || whole->face != face_kind::modal || !whole->face_card) return false;
+        const card_instance face{card_ref{whole->face_card}, p.hand[hand_index].id, p.hand[hand_index].identity};
+        cast_form form{&whole, 0, true};
+        return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
+                          face, face.source->cost, false, targets, allocation, choice, true, form);
+    }
     if (choice.adventure) {
         // The adventure's characteristics, cost and timing (rule 715.3).
         // Copies: the hand card is gone once the spell is on the stack.

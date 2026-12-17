@@ -138,7 +138,7 @@ int count_controlled(const Battle& b, int player, const target_filter& filter, i
 int target_mana_value(const Battle& b, const stack_target& stored) {
     for (int id : {stored.permanent_id, stored.stack_id, stored.graveyard_id, stored.exile_id})
         if (const auto location = engine_detail::locate_card(b, id))
-            return engine_detail::definition_at(b, *location).cost.mana_value();
+            return engine_detail::definition_at(b, *location).mana_value();
     return -1;
 }
 
@@ -172,7 +172,9 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 break;
             default: {
                 const int chooser = instruction.action == effect_action::discard ? player : entry.controller;
-                if (engine_detail::start_hand_discard(b, chooser, player, count, filter)) return true;
+                // discard_chosen's "you may choose" is an up-to choice, not a yes or no first.
+                const bool up_to = instruction.action == effect_action::discard_chosen && instruction.optional;
+                if (engine_detail::start_hand_discard(b, chooser, player, count, filter, up_to)) return true;
             }
         }
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
@@ -180,6 +182,8 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
     if (!progress.held_objects.empty()) {
         // Every player's picks happen at the same time.
         const auto held = std::exchange(progress.held_objects, {});
+        // "You may choose ... If you do": only if a card was chosen.
+        if (instruction.action == effect_action::discard_chosen && instruction.optional) progress.did_optional = true;
         if (has_follow_ups(instruction)) {
             std::vector<int> cards;
             for (int id : held) cards.push_back(identity_of(b, id));
@@ -233,6 +237,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 source && source->source->face == face_kind::prepare)
                 source->prepared = true;
             return false;
+        case effect_action::transform:
+            // Not if it has transformed since this ability was put on the stack (rule 701.28f).
+            if (const permanent* source = find_permanent(b, entry.source_object_id);
+                source && source->source->id == entry.source->id)
+                transform_permanent(b, source->id);
+            return must_wait();
         case effect_action::sacrifice_source:   // only one its controller still controls (rule 701.21a)
             if (const permanent* source = find_permanent(b, entry.source_object_id);
                 source && source->controller == entry.controller) {
@@ -423,6 +433,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         if (to_exile) destination = zone_destination{zone::exile};
         destination.x = entry.x;
         destination.evoked = entry.evoked;
+        destination.transformed = entry.back_face;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
         // A copy ceases to exist instead (rule 707.10a: start_moves removes it).
         if (entry.adventure && !to_library && !to_exile && resolved) {
@@ -511,7 +522,8 @@ void engine_detail::resume_resolution(Battle& b) {
         // "You may": ask as the instruction resolves. An instruction whose target became illegal
         // does nothing, so there is nothing to ask.
         bool declined = false;
-        if (instruction.optional && target_legal) {
+        const bool choose_up_to = instruction.action == effect_action::discard_chosen;
+        if (instruction.optional && target_legal && !choose_up_to) {
             if (!progress.optional_answer) {
                 progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
                                                           entry.source->card_name, describe_action(instruction)};
@@ -520,7 +532,8 @@ void engine_detail::resume_resolution(Battle& b) {
             declined = !*progress.optional_answer;
             progress.optional_answer.reset();
         }
-        if (instruction.optional) progress.did_optional = target_legal && !declined;
+        // An up-to choice sets it once a card is chosen.
+        if (instruction.optional) progress.did_optional = target_legal && !declined && !choose_up_to;
         if (instruction.condition == effect_condition::if_you_did && !progress.did_optional) {
             if (chosen_target) ++progress.next_target;
             ++progress.next_effect;

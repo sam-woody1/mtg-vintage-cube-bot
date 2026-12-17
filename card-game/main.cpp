@@ -44,7 +44,10 @@ static void show_hand(const Player& p){
         std::cout << i << ": " << definition.card_name;
         if(!definition.rules_text.empty()) std::cout << " (" << definition.rules_text << ")";
         if (definition.face_card) {
-            std::cout << (definition.face == face_kind::adventure ? " // Adventure " : " // Prepare ")
+            std::cout << (definition.face == face_kind::adventure ? " // Adventure "
+                          : definition.face == face_kind::prepare ? " // Prepare "
+                          : definition.face == face_kind::modal ? " // Back face (cast with back-face) "
+                                                                 : " // Transforms into ")
                       << definition.face_card->card_name << " " << mana_text(definition.face_card->cost);
             if (!definition.face_card->rules_text.empty()) std::cout << " (" << definition.face_card->rules_text << ")";
         }
@@ -102,6 +105,7 @@ static void show_battlefield(const Battle& b, const Player& p){
         if(perm.prepared && perm.source->face_card)
             std::cout << " (prepared: " << perm.source->face_card->card_name << " "
                       << mana_text(perm.source->face_card->cost) << ")";
+        if(perm.transformed) std::cout << " (transformed)";
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
@@ -535,6 +539,23 @@ static bool do_adventure(Battle& b, int player) {
     return true;
 }
 
+// "back-face <hand index>": cast a modal double-faced card as its back face.
+static bool do_back_face(Battle& b, int player) {
+    int i;
+    if (!read_int(i)) return false;
+    const Player& p = b.players[player];
+    if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || p.hand[i].source->face != face_kind::modal) {
+        std::cout << "No modal double-faced card at " << i << ".\n";
+        return true;
+    }
+    std::vector<target> targets;
+    cost_choice choice;
+    choice.back_face = true;
+    if (!read_targets(*p.hand[i].source->face_card, effect_event::cast, targets)) return false;
+    if (!play_card(b, player, i, targets, choice)) std::cout << "Can't cast that face.\n";
+    return true;
+}
+
 // "cast-prepared <battlefield index>": cast a copy of a prepared permanent's spell.
 static bool do_prepared_cast(Battle& b, int player) {
     int i;
@@ -632,7 +653,7 @@ static bool do_priority(Battle& b, int player){
               << "Commands: play <hand index>, tap <battlefield index>, "
                  "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
                  "activate <battlefield index> <ability index>, cast-graveyard <card ID>, "
-                 "cast-permitted <card ID>, adventure <hand index>, cast-prepared <battlefield index>, pass\n> ";
+                 "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
@@ -646,6 +667,8 @@ static bool do_priority(Battle& b, int player){
         return do_permitted_cast(b, player);
     } else if (cmd == "adventure") {
         return do_adventure(b, player);
+    } else if (cmd == "back-face") {
+        return do_back_face(b, player);
     } else if (cmd == "cast-prepared") {
         return do_prepared_cast(b, player);
     } else if (const auto result = do_mana_command(b, player, cmd)) {

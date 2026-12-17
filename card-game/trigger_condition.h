@@ -19,7 +19,8 @@ enum class trigger_event {
     deals_combat_damage,  // a creature deals combat damage to a player (`player` is the one dealt damage)
     attacks_alone,        // a creature is the only one declared as an attacker (`player` attacks)
     sacrificed,           // a player sacrifices a permanent (`player` sacrifices it)
-    blocks                // a creature is declared as a blocker (`player` blocks)
+    blocks,               // a creature is declared as a blocker (`player` blocks)
+    transforms            // a permanent transforms (only its new face's abilities see it)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

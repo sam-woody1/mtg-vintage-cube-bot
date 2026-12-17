@@ -1669,3 +1669,52 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           condition_filter, condition_count) VALUES
     (1275, 1, 'triggered', 'prepare', 0, 'self', 1, 'controls_at_least', 'land', 8),
     (4275, 1, 'cast', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 1, NULL, NULL, 0);
+
+-- Stage 6 part 4: transform. Back faces use their own IDs (4000 + CubeList line).
+
+-- Concealing Curtains: Defender / {2}{B}: Transform this creature. Activate only as a sorcery.
+-- Revealing Eye: Menace / When this creature transforms into Revealing Eye, target opponent
+-- reveals their hand. You may choose a nonland card from it. If you do, that player discards that
+-- card, then draws a card.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1133, 1, '{2}{B}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (4133, 1, 'transforms', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_filter, optional,
+                          condition) VALUES
+    (1133, 1, 'activated', 'transform', 0, 'self', 1, NULL, NULL, NULL),
+    (4133, 1, 'triggered', 'discard_chosen', 1, 'target_opponent', 1, 'nonland', 1, NULL),
+    (4133, 2, 'triggered', 'draw', 1, 'opponent', 1, NULL, NULL, 'if_you_did');
+
+-- Ulvenwald Oddity: Trample, haste / {5}{G}{G}: Transform this creature.
+-- Ulvenwald Behemoth: Trample, haste / Other creatures you control get +1/+1 and have trample and haste.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1291, 1, '{5}{G}{G}');
+INSERT INTO card_static_abilities (card_id, position, effect, filter, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness) VALUES
+    (4291, 1, 'adjust_stats', 'another creature you_control', 'adjust_stats', NULL, 1, 1),
+    (4291, 2, 'grant_keyword', 'another creature you_control', 'grant_keyword', 'trample', NULL, NULL),
+    (4291, 3, 'grant_keyword', 'another creature you_control', 'grant_keyword', 'haste', NULL, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1291, 1, 'activated', 'transform', 0, 'self', 1);
+
+-- King T'Challa: Flash / Whenever a player draws their second card each turn, you draw a card. /
+-- {4}{W}{U}: Transform King T'Challa. Activate only as a sorcery.
+-- Black Panther, Hope Enduring: Flash / Double strike / Prevent all damage that would be dealt to
+-- Black Panther. / Whenever Black Panther deals combat damage to a player, draw a card.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1377, 2, '{4}{W}{U}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, nth_this_turn) VALUES
+    (1377, 1, 'draws', 'any', 'any', 2),
+    (4377, 1, 'deals_combat_damage', 'self', 'any', 0);
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (4377, 1, 'prevent_damage_to_self', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1377, 1, 'triggered', 'draw', 1, 'you', 1),
+    (1377, 2, 'activated', 'transform', 0, 'self', 2),
+    (4377, 1, 'triggered', 'draw', 1, 'you', 1);
+
+-- Monica Rambeau: Flying, prowess / {2}{R}{W}{W}: Transform Monica Rambeau. Activate only as a sorcery.
+-- Photon, Living Light: Flying, hexproof, prowess / Whenever you cast a noncreature spell, put a
+-- +1/+1 counter on each other creature you control.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1428, 1, '{2}{R}{W}{W}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter)
+    VALUES (4428, 1, 'cast', 'any', 'you', 'noncreature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, counter_kind) VALUES
+    (1428, 1, 'activated', 'transform', 0, 'self', 1, NULL, NULL),
+    (4428, 1, 'triggered', 'put_counters', 1, 'each_creature', 1, 'another you_control', '+1/+1');

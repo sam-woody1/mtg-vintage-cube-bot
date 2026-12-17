@@ -191,6 +191,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::untap_source:   // handled during resolution, which knows the source
         case effect_action::attach:
         case effect_action::prepare:
+        case effect_action::transform:
         case effect_action::sacrifice_source:
         case effect_action::source_to_opponent:
         case effect_action::top_to_hand:
