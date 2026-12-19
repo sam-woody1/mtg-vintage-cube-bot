@@ -55,6 +55,9 @@ void run_cube_catalog_tests() {
     all_tested.insert(all_tested.end(), cube_stage6c_cards_with_tests.begin(), cube_stage6c_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage6d_cards_with_tests.begin(), cube_stage6d_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage6e_cards_with_tests.begin(), cube_stage6e_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage7a_cards_with_tests.begin(), cube_stage7a_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage7b_cards_with_tests.begin(), cube_stage7b_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_stage7c_cards_with_tests.begin(), cube_stage7c_cards_with_tests.end());
     const std::set<std::string> tested(all_tested.begin(), all_tested.end());
     CHECK(tested.size() == all_tested.size());
     CHECK(linked == tested);

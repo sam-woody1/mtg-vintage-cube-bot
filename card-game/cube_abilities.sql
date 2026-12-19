@@ -1809,3 +1809,159 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (4434, 5, 'activated', 'draw', 0, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'half_library'),
     (4434, 6, 'activated', 'no_maximum_hand_size', 0, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
          NULL);
+
+-- Stage 7 part 1 (batch a)
+
+-- Containment Priest: Flash / If a nontoken creature would enter and it wasn't cast, exile it
+-- instead. (Flash is generated.)
+INSERT INTO card_zone_replacements (card_id, position, kind) VALUES (1010, 1, 'exile_uncast_creature');
+
+-- Path to Exile: Exile target creature. Its controller may search their library for a basic land
+-- card, put that card onto the battlefield tapped, then shuffle.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_supertype,
+                          search_destination, search_enters_tapped, optional) VALUES
+    (1041, 1, 'cast', 'exile', 0, 'creature', NULL, NULL, NULL, NULL, NULL),
+    (1041, 2, 'cast', 'search_library', 0, 'target_controller', 'Land', 'Basic', 'battlefield', 1, 1);
+
+-- Cogwork Librarian: a 4-mana 3/3 artifact creature. Its draft ability does nothing in a game,
+-- so it has no rows (docs/cube-implementation-plan.md, "Draft-only text").
+
+-- Deathrite Shaman: {T}: Exile target land card from a graveyard. Add one mana of any color.
+-- (Activate only as an instant.) / {B}, {T}: Exile target instant or sorcery card from a
+-- graveyard. Each opponent loses 2 life. / {G}, {T}: Exile target creature card from a graveyard.
+-- You gain 2 life. The first ability has a target, so it isn't a mana ability (rule 605.1a): it
+-- uses the stack.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES
+    (1420, 1, '', 1), (1420, 2, '{B}', 1), (1420, 3, '{G}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, mana)
+    VALUES
+    (1420, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 1, 'land', NULL),
+    (1420, 2, 'activated', 'add_mana', 0, 'you', 1, NULL, '{W}|{U}|{B}|{R}|{G}'),
+    (1420, 3, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 2, 'instant|sorcery', NULL),
+    (1420, 4, 'activated', 'lose_life', 2, 'each_opponent', 2, NULL, NULL),
+    (1420, 5, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 3, 'creature', NULL),
+    (1420, 6, 'activated', 'gain_life', 2, 'you', 3, NULL, NULL);
+-- Stage 7 part 1 (batch b)
+
+-- Teferi, Hero of Dominaria: +1: Draw a card. At the beginning of the next end step, untap up to
+-- two lands. / −3: Put target nonland permanent into its owner's library third from the top. /
+-- −8: You get an emblem with "Whenever you draw a card, exile target permanent an opponent controls."
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (1381, 1, '', 1), (1381, 2, '', -3), (1381, 3, '', -8);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, granted)
+    VALUES (1381, 4, 'draws', 'any', 'you', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          choice_filter) VALUES
+    (1381, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL),
+    (1381, 2, 'activated', 'schedule', 0, 'none', 1, NULL, NULL),
+    (1381, 1, 'delayed', 'untap_chosen', 2, 'you', 1, NULL, 'land'),
+    (1381, 3, 'activated', 'into_library', 3, 'permanent', 2, 'nonland', NULL),
+    (1381, 4, 'activated', 'create_emblem', 4, 'you', 3, NULL, NULL),
+    (1381, 5, 'triggered', 'exile', 0, 'permanent', 4, 'opponent_controls', NULL);
+
+-- Torsten, Founder of Benalia: When Torsten enters, reveal the top seven cards of your library. Put
+-- any number of creature and/or land cards from among them into your hand and the rest on the
+-- bottom of your library in a random order. / When Torsten dies, create seven 1/1 white Soldier
+-- creature tokens.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone) VALUES
+    (1406, 1, 'enters', 'self', NULL),
+    (1406, 2, 'leaves_battlefield', 'self', 'graveyard');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_filter,
+                          look_optional, look_rest, token_card_id) VALUES
+    (1406, 1, 'triggered', 'look_take', 7, 'you', 1, 7, 'creature|land', 1, 'bottom_random', NULL),
+    (1406, 2, 'triggered', 'create_token', 7, 'you', 2, NULL, NULL, NULL, NULL, 3014);
+
+-- Doombot: a 3/3 colorless Robot Villain artifact creature token (Castle Doom).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3026, 'Doombot', '', 3, 3);
+INSERT INTO card_types (card_id, type) VALUES (3026, 'Artifact'), (3026, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3026, 'Robot'), (3026, 'Villain');
+INSERT INTO token_cards (card_id, colors) VALUES (3026, '');
+
+-- Castle Doom: {T}: Add {C}. / {T}: Add one mana of any color. Spend this mana only to cast an
+-- artifact spell. / {3}, {T}, Sacrifice an artifact: Create a 3/3 colorless Robot Villain artifact
+-- creature token named Doombot. Activate only as a sorcery.
+UPDATE cards SET produces = '{C}' WHERE id = 1525;
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, spend_restriction)
+    VALUES (1525, 1, '{W}|{U}|{B}|{R}|{G}', 'artifact_spells');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice, sacrifice_filter,
+                                      sorcery_speed)
+    VALUES (1525, 1, '{3}', 1, 'permanent', 'artifact', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
+    VALUES (1525, 1, 'activated', 'create_token', 1, 'you', 1, 3026);
+-- Stage 7 part 1 (batch c)
+
+-- Spectacular Spider-Man (CubeList.txt: Ademi of the Silkchutes): Flash / {1}: Spectacular
+-- Spider-Man gains flying until end of turn. / {1}, Sacrifice Spectacular Spider-Man: Creatures
+-- you control gain hexproof and indestructible until end of turn.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice) VALUES
+    (1008, 1, '{1}', 'none'), (1008, 2, '{1}', 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument) VALUES
+    (1008, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'grant_keyword', 'flying'),
+    (1008, 1, 'activated', 'apply_continuous', 0, 'each_creature', 2, 'you_control', 'grant_keyword', 'hexproof'),
+    (1008, 2, 'activated', 'apply_continuous', 0, 'each_creature', 2, 'you_control', 'grant_keyword',
+         'indestructible');
+
+-- Krang, Utrom Warlord: Flying, trample, indestructible, haste / Other artifact creatures you
+-- control have flying, trample, indestructible, and haste.
+INSERT INTO card_static_abilities (card_id, position, effect, filter, continuous_operation, continuous_argument)
+    VALUES
+    (1313, 1, 'grant_keyword', 'another artifact creature you_control', 'grant_keyword', 'flying'),
+    (1313, 2, 'grant_keyword', 'another artifact creature you_control', 'grant_keyword', 'trample'),
+    (1313, 3, 'grant_keyword', 'another artifact creature you_control', 'grant_keyword', 'indestructible'),
+    (1313, 4, 'grant_keyword', 'another artifact creature you_control', 'grant_keyword', 'haste');
+
+-- Pest: a 1/1 black and green Pest creature token with "When this token dies, you gain 1 life."
+-- (Sedgemoor Witch).
+INSERT INTO cards (id, name, rules_text, power, toughness)
+    VALUES (3029, 'Pest', 'When this token dies, you gain 1 life.', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3029, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3029, 'Pest');
+INSERT INTO token_cards (card_id, colors) VALUES (3029, 'BG');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone)
+    VALUES (3029, 1, 'leaves_battlefield', 'self', 'graveyard');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (3029, 1, 'triggered', 'gain_life', 1, 'you', 1);
+
+-- Sedgemoor Witch: Menace / Ward—Pay 3 life. / Magecraft — Whenever you cast or copy an instant or
+-- sorcery spell, create a 1/1 black and green Pest creature token with "When this token dies,
+-- you gain 1 life."
+-- Witherbloom Apprentice: Magecraft — Whenever you cast or copy an instant or sorcery spell, each
+-- opponent loses 1 life and you gain 1 life.
+-- (The engine copies spells only by casting the copy, which raises the cast event.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1144, 1, 'becomes_target', 'self', 'opponent', NULL),
+    (1144, 2, 'cast', 'any', 'you', 'instant|sorcery'),
+    (1422, 1, 'cast', 'any', 'you', 'instant|sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays_life,
+                          token_card_id) VALUES
+    (1144, 1, 'triggered', 'counter', 0, 'targeting_object', 1, 3, NULL),
+    (1144, 1, 'triggered', 'create_token', 1, 'you', 2, NULL, 3029),
+    (1422, 1, 'triggered', 'lose_life', 1, 'each_opponent', 1, NULL, NULL),
+    (1422, 2, 'triggered', 'gain_life', 1, 'you', 1, NULL, NULL);
+
+-- Eagles of the North: Flying / When this creature enters, creatures you control get +1/+0 and
+-- gain first strike until end of turn. / Plainscycling {1}
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1037, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES (1037, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, continuous_power, continuous_toughness,
+                          search_subtype) VALUES
+    (1037, 1, 'triggered', 'apply_continuous', 0, 'each_creature', 1, 'you_control', 'adjust_stats', NULL, 1, 0,
+         NULL),
+    (1037, 2, 'triggered', 'apply_continuous', 0, 'each_creature', 1, 'you_control', 'grant_keyword',
+         'first_strike', NULL, NULL, NULL),
+    (1037, 1, 'activated', 'search_library', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, 'Plains');
+
+-- Oliphaunt: Trample / Whenever this creature attacks, another target creature you control gets
+-- +2/+0 and gains trample until end of turn. / Mountaincycling {1}
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1223, 1, 'attacks', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES (1223, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, continuous_power, continuous_toughness,
+                          search_subtype) VALUES
+    (1223, 1, 'triggered', 'apply_continuous', 0, 'creature', 1, 'another you_control', 'adjust_stats', NULL, 2, 0,
+         NULL),
+    (1223, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'grant_keyword', 'trample', NULL,
+         NULL, NULL),
+    (1223, 1, 'activated', 'search_library', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, 'Mountain');

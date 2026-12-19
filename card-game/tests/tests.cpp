@@ -705,6 +705,9 @@ int main() {
         run_cube_stage6c_tests(deck, all);
         run_cube_stage6d_tests(deck, all);
         run_cube_stage6e_tests(deck, all);
+        run_cube_stage7a_tests(deck, all);
+        run_cube_stage7b_tests(deck, all);
+        run_cube_stage7c_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

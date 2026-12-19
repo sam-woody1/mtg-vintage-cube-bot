@@ -1,5 +1,6 @@
 // Engine tests for tokens (Stage 3 part 3): token definitions, color indicators, creating
-// tokens, tokens ceasing to exist off the battlefield, and the token / nontoken filter terms.
+// tokens, tokens ceasing to exist off the battlefield, the token / nontoken filter terms, and
+// the entering replacements tokens meet.
 // Fixture cards 109 (Squire, a token) and 110 (Call the Squires).
 #include "continuous_effects.h"
 #include "effects.h"
@@ -113,6 +114,90 @@ void test_filters(const std::vector<card>& deck, const std::vector<card>& all) {
     CHECK(matches_filter(white, subject(token), 0) && !matches_filter(white, subject(bear), 0));
 }
 
+// Replacement effects that modify how a permanent enters apply to tokens too (rules 614.1c,
+// 614.12): a token is created onto the battlefield, so "permanents enter tapped" and its own
+// "enters tapped" clauses apply. Fixtures 31 (Drowsing Bell), 32 (Rift Gatekeeper), Forest.
+bool token_tapped(Battle& b, int controller, const card& definition) {
+    const auto made = engine_detail::create_tokens(b, controller, card_ref(definition), 1);
+    const permanent* token = made.size() == 1 ? find_permanent(b, made.front()) : nullptr;
+    CHECK(token != nullptr);
+    return token && token->tapped;
+}
+
+Battle empty_main_phase(const std::vector<card>& deck) {
+    Battle b = started_battle(deck);
+    advance_to(b, turn_step::main1);
+    b.players[0].battlefield.clear();
+    b.players[1].battlefield.clear();
+    return b;
+}
+
+void test_entering_replacements(const std::vector<card>& deck, const std::vector<card>& all) {
+    const card squire = find_card(all, "Squire");
+    const card bell = find_card(all, "Drowsing Bell");
+    // "Permanents enter tapped", from either player's battlefield.
+    for (int holder = 0; holder < 2; ++holder) {
+        Battle b = empty_main_phase(deck);
+        CHECK(!token_tapped(b, 0, squire));
+        put_on_battlefield(b, holder, bell);
+        CHECK(token_tapped(b, 0, squire) && token_tapped(b, 1, squire));
+        // Without its abilities, the Bell taps nothing.
+        CHECK(add_continuous_effect(b, {0, {}, {continuous_operation::remove_abilities}}));
+        CHECK(!token_tapped(b, 0, squire));
+    }
+    {   // Tokens created at once don't see each other's statics; later ones do (rule 614.12).
+        Battle b = empty_main_phase(deck);
+        card chiming = squire;
+        chiming.zone_replacements = {{zone_replacement_kind::permanents_enter_tapped}};
+        const auto made = engine_detail::create_tokens(b, 0, card_ref(chiming), 2);
+        CHECK(made.size() == 2 && !b.players[0].battlefield[0].tapped && !b.players[0].battlefield[1].tapped);
+        CHECK(token_tapped(b, 1, squire));
+        // An effect that already says "enters tapped" still does.
+        b.players[1].battlefield.clear();
+        b.players[0].battlefield.clear();
+        CHECK(engine_detail::create_tokens(b, 0, card_ref(squire), 1, true).size() == 1 &&
+              b.players[0].battlefield.back().tapped);
+    }
+    {   // The token's own "this enters tapped", unless it would enter without its abilities.
+        Battle b = empty_main_phase(deck);
+        card sleepy = squire;
+        sleepy.zone_replacements = {{zone_replacement_kind::enter_tapped}};
+        CHECK(token_tapped(b, 0, sleepy) && !token_tapped(b, 0, squire));
+        CHECK(add_continuous_effect(b, {0, {}, {continuous_operation::remove_abilities}}));
+        CHECK(!token_tapped(b, 0, sleepy));
+    }
+    {   // Its own conditional clauses, judged for the token's controller.
+        Battle b = empty_main_phase(deck);
+        const card forest = find_card(all, "Forest");
+        card basic_check = squire;
+        basic_check.zone_replacements = {{zone_replacement_kind::enter_tapped_unless_control_basic}};
+        card fast = squire;
+        fast.zone_replacements = {{zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands}};
+        card early = squire;
+        early.zone_replacements = {{zone_replacement_kind::enter_tapped_unless_first_three_turns}};
+        CHECK(token_tapped(b, 0, basic_check));
+        put_on_battlefield(b, 1, forest);
+        CHECK(token_tapped(b, 0, basic_check) && !token_tapped(b, 1, basic_check));
+        put_on_battlefield(b, 0, forest);
+        put_on_battlefield(b, 0, forest);
+        CHECK(!token_tapped(b, 0, basic_check) && !token_tapped(b, 0, fast));
+        put_on_battlefield(b, 0, forest);
+        CHECK(token_tapped(b, 0, fast) && !token_tapped(b, 1, fast));
+        b.players[0].turns_started = 3;
+        b.players[1].turns_started = 1;
+        CHECK(b.active_player == 0 && !token_tapped(b, 0, early) && token_tapped(b, 1, early));
+        b.players[0].turns_started = 4;
+        CHECK(token_tapped(b, 0, early));
+    }
+    {   // "A nontoken creature put onto the battlefield without being cast": tokens still enter.
+        Battle b = empty_main_phase(deck);
+        put_on_battlefield(b, 1, find_card(all, "Rift Gatekeeper"));
+        const auto made = engine_detail::create_tokens(b, 0, card_ref(squire), 1);
+        CHECK(made.size() == 1 && find_permanent(b, made.front()) && !find_permanent(b, made.front())->tapped &&
+              b.exile.empty());
+    }
+}
+
 void test_deck_rejects_tokens() {
     const std::string copy = scratch_database("token-deck-test");
     CHECK(!copy.empty());
@@ -142,6 +227,8 @@ void test_rejected_rows() {
         {"UPDATE token_cards SET colors = 'X' WHERE card_id = 109", "a bad color letter"},
         {"INSERT INTO card_effects (card_id, position, event, action, amount, target, token_card_id) "
          "VALUES (109, 1, 'enters', 'create_token', 1, 'you', 109)", "a token creating itself"},
+        {"INSERT INTO card_zone_replacements (card_id, position, kind, life) "
+         "VALUES (109, 1, 'pay_life_or_enter_tapped', 2)", "a token paying life as it enters"},
     };
     expect_rejected_rows(cases, "token rows");
 }
@@ -153,6 +240,7 @@ void run_token_tests(const std::vector<card>& deck, const std::vector<card>& all
     test_casting(deck, all);
     test_ceasing_to_exist(deck, all);
     test_filters(deck, all);
+    test_entering_replacements(deck, all);
     test_deck_rejects_tokens();
     test_rejected_rows();
 }

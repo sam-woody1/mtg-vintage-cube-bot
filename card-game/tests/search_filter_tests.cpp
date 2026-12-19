@@ -134,6 +134,59 @@ void test_optional_search(const std::vector<card>& deck, const std::vector<card>
     }
 }
 
+// "Its controller may search": the exiled creature's controller decides, searches their own
+// library and gets the land, whoever cast the spell.
+void test_target_controller_search(const std::vector<card>& deck, const std::vector<card>& all) {
+    for (const int owner : {1, 0}) {
+        for (const bool accept : {true, false}) {
+            fixture f(deck, all);
+            const int bear = f.b.players[owner].battlefield[put_on_battlefield(f.b, owner, f.get("Grizzly Bear"))].id;
+            const int forest = f.library(owner, "Forest");
+            const int mine = f.library(0, "Forest");
+            const auto other_library = f.library_ids(1 - owner);
+            const auto field = f.b.players[owner].battlefield.size();
+            const int index = f.hand(0, "Waystone Banishment");
+            f.b.players[0].mana.white = 1;
+            target creature;
+            creature.permanent_id = bear;
+            CHECK(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {creature}, {}}}));
+            resolve_pending(f.b);
+            CHECK(!find_permanent(f.b, bear) && f.in(f.b.exile, "Grizzly Bear"));
+            const auto ask = optional_choice_for(f.b, owner);
+            CHECK(ask && ask->action == "search_library");
+            CHECK(!optional_choice_for(f.b, 1 - owner));
+            if (!ask) continue;
+            CHECK(!choose_optional(f.b, 1 - owner, ask->request_id, true));
+            const auto before = f.library_ids(owner);
+            CHECK(apply_game_action(f.b, {owner, optional_action{ask->request_id, accept}}));
+            if (!accept) {
+                CHECK(f.library_ids(owner) == before && !library_search_for(f.b, owner));
+                CHECK(f.b.players[owner].battlefield.size() == field - 1);
+            } else {
+                CHECK(!library_search_for(f.b, 1 - owner));
+                const auto view = library_search_for(f.b, owner);
+                CHECK(view && f.offered(*view, forest) && !f.offered(*view, bear));
+                if (!view) continue;
+                // Only basic lands from the searcher's own library.
+                for (const auto& option : view->options) {
+                    const auto location = engine_detail::locate_card(f.b, option.object_id);
+                    CHECK(location && location->player == owner);
+                    if (owner == 1) CHECK(option.object_id != mine);
+                }
+                CHECK(!choose_library_card(f.b, 1 - owner, view->request_id, forest));
+                CHECK(apply_game_action(f.b, {owner, search_action{view->request_id, forest}}));
+                // The land is a new object on the battlefield (rule 400.7): the newest permanent.
+                const permanent* land = &f.b.players[owner].battlefield.back();
+                CHECK(land->source->card_name == "Forest" && !engine_detail::locate_card(f.b, forest));
+                CHECK(land && land->controller == owner && land->tapped);
+                CHECK(f.b.players[owner].battlefield.size() == field);
+            }
+            CHECK(f.library_ids(1 - owner) == other_library);   // the caster's library isn't shuffled
+            CHECK(f.b.priority.stack.empty() && f.in(f.b.players[0].graveyard, "Waystone Banishment"));
+        }
+    }
+}
+
 // Each bad search row must stop the database from loading.
 void test_loader_rejects_bad_searches() {
     const bad_row cases[] = {
@@ -144,6 +197,8 @@ void test_loader_rejects_bad_searches() {
         {"UPDATE card_effects SET search_destination = 'battlefield' WHERE card_id = 51", "any card onto the battlefield"},
         {"UPDATE card_effects SET search_enters_tapped = 1 WHERE card_id = 52", "tapped into a graveyard"},
         {"UPDATE card_effects SET search_filter = 'land' WHERE card_id = 43 AND position = 1", "search filter on draw"},
+        {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 191 AND position = 2", "opponent searches"},
+        {"UPDATE card_effects SET target = 'target_controller' WHERE card_id = 51", "no earlier target"},
     };
     expect_rejected_rows(cases, "bad search");
 }
@@ -155,5 +210,6 @@ void run_search_filter_tests(const std::vector<card>& deck, const std::vector<ca
     test_graveyard_destination(deck, all);
     test_library_top(deck, all);
     test_optional_search(deck, all);
+    test_target_controller_search(deck, all);
     test_loader_rejects_bad_searches();
 }

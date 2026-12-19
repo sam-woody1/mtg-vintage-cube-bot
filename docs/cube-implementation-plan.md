@@ -25,7 +25,8 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
-| 6 | Planeswalkers, attachments, faces, copy (289 after part 5) | 552 | ~99 |
+| 6 | Planeswalkers, attachments, faces, copy (done, 289) | 552 | ~99 |
+| 7 | Remaining cards, ranked by payoff (302 after part 1) | 552 | 263 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -655,6 +656,25 @@ The design is in [transform-design.md](transform-design.md).
 - Limits: Tamiyo's +2 trigger is "a creature an opponent controls attacks", which is the same
   with two players.
 - Mutations: `tools/mutations/stage6e-planeswalker-faces.txt` and `tools/mutations/engine/stage6e.txt`.
+
+## Stage 7: the remaining cards
+
+Stage 7 works through the cards left after Stage 6, in order of cards unlocked per unit of
+engine work (see the ranking that opened the stage). Independent pieces run in parallel
+worktrees and are merged, tested and mutation-checked together.
+
+### Part 1: cards needing little or no engine work (done, 302 playable)
+
+- Cards: Containment Priest, Deathrite Shaman, Path to Exile, Cogwork Librarian (as a vanilla
+  4-mana 3/3), Teferi, Hero of Dominaria, Torsten, Founder of Benalia, Castle Doom, Spectacular
+  Spider-Man, Krang, Utrom Warlord, Sedgemoor Witch, Witherbloom Apprentice, Eagles of the North
+  and Oliphaunt. Tests are in `tests/cube_stage7a_tests.cpp`, `cube_stage7b_tests.cpp` and
+  `cube_stage7c_tests.cpp`.
+- Engine: `search_library` may be performed by the target's controller (Path to Exile).
+- Fix: tokens now get the same entering replacements as cards (rule 614.12), such as
+  "permanents enter tapped". Tests are in `tests/token_tests.cpp`.
+- Mutations: `tools/mutations/stage7a-removal-graveyard.txt`, `stage7b-teferi-torsten-castle.txt`,
+  `stage7c-magecraft-cyclers.txt`, `engine/stage7a.txt` and `engine/token-entering.txt`.
 
 ## Per-mechanic workflow
 

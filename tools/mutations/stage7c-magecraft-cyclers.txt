@@ -1,0 +1,88 @@
+spider-man no flash | DELETE FROM card_keywords WHERE card_id=1008 AND keyword='flash'
+spider-man power 2 | UPDATE cards SET power=2 WHERE id=1008
+spider-man flying free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1008 AND ability_index=1
+spider-man flying gives haste | UPDATE card_effects SET continuous_argument='haste' WHERE card_id=1008 AND event='activated' AND ability_index=1
+spider-man flying no effect | DELETE FROM card_effects WHERE card_id=1008 AND event='activated' AND ability_index=1
+spider-man flying until next turn | UPDATE card_effects SET until_your_next_turn=1 WHERE card_id=1008 AND event='activated' AND ability_index=1
+spider-man flying sacrifices | UPDATE card_activated_abilities SET sacrifice='source' WHERE card_id=1008 AND ability_index=1
+spider-man sac free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1008 AND ability_index=2
+spider-man sac keeps him | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1008 AND ability_index=2
+spider-man no hexproof | DELETE FROM card_effects WHERE card_id=1008 AND ability_index=2 AND position=1
+spider-man no indestructible | DELETE FROM card_effects WHERE card_id=1008 AND ability_index=2 AND position=2
+spider-man hexproof to all | UPDATE card_effects SET target_filter=NULL WHERE card_id=1008 AND ability_index=2 AND position=1
+spider-man indestructible to all | UPDATE card_effects SET target_filter=NULL WHERE card_id=1008 AND ability_index=2 AND position=2
+spider-man shroud | UPDATE card_effects SET continuous_argument='shroud' WHERE card_id=1008 AND ability_index=2 AND position=1
+spider-man sac until next turn | UPDATE card_effects SET until_your_next_turn=1 WHERE card_id=1008 AND ability_index=2
+krang no haste | DELETE FROM card_keywords WHERE card_id=1313 AND keyword='haste'
+krang no flying | DELETE FROM card_keywords WHERE card_id=1313 AND keyword='flying'
+krang no trample | DELETE FROM card_keywords WHERE card_id=1313 AND keyword='trample'
+krang no indestructible | DELETE FROM card_keywords WHERE card_id=1313 AND keyword='indestructible'
+krang grants no flying | DELETE FROM card_static_abilities WHERE card_id=1313 AND position=1
+krang grants no trample | DELETE FROM card_static_abilities WHERE card_id=1313 AND position=2
+krang grants no indestructible | DELETE FROM card_static_abilities WHERE card_id=1313 AND position=3
+krang grants no haste | DELETE FROM card_static_abilities WHERE card_id=1313 AND position=4
+krang flying to any creature | UPDATE card_static_abilities SET filter='another creature you_control' WHERE card_id=1313 AND position=1
+krang trample to any creature | UPDATE card_static_abilities SET filter='another creature you_control' WHERE card_id=1313 AND position=2
+krang indestructible to any creature | UPDATE card_static_abilities SET filter='another creature you_control' WHERE card_id=1313 AND position=3
+krang haste to any creature | UPDATE card_static_abilities SET filter='another creature you_control' WHERE card_id=1313 AND position=4
+krang flying to every artifact creature | UPDATE card_static_abilities SET filter='another artifact creature' WHERE card_id=1313 AND position=1
+krang trample to every artifact creature | UPDATE card_static_abilities SET filter='another artifact creature' WHERE card_id=1313 AND position=2
+krang indestructible to every artifact creature | UPDATE card_static_abilities SET filter='another artifact creature' WHERE card_id=1313 AND position=3
+krang haste to every artifact creature | UPDATE card_static_abilities SET filter='another artifact creature' WHERE card_id=1313 AND position=4
+krang flying grants vigilance | UPDATE card_static_abilities SET continuous_argument='vigilance' WHERE card_id=1313 AND position=1
+witch no menace | DELETE FROM card_keywords WHERE card_id=1144
+witch no ward | DELETE FROM card_triggers WHERE card_id=1144 AND ability_index=1
+witch ward any player | UPDATE card_triggers SET player='any' WHERE card_id=1144 AND ability_index=1
+witch ward 2 life | UPDATE card_effects SET unless_pays_life=2 WHERE card_id=1144 AND ability_index=1
+witch ward hard counter | UPDATE card_effects SET unless_pays_life=NULL WHERE card_id=1144 AND ability_index=1
+witch any spell | UPDATE card_triggers SET filter=NULL WHERE card_id=1144 AND ability_index=2
+witch noncreature | UPDATE card_triggers SET filter='noncreature' WHERE card_id=1144 AND ability_index=2
+witch instants only | UPDATE card_triggers SET filter='instant' WHERE card_id=1144 AND ability_index=2
+witch sorceries only | UPDATE card_triggers SET filter='sorcery' WHERE card_id=1144 AND ability_index=2
+witch any player casts | UPDATE card_triggers SET player='any' WHERE card_id=1144 AND ability_index=2
+witch two pests | UPDATE card_effects SET amount=2 WHERE card_id=1144 AND ability_index=2
+witch no pest | DELETE FROM card_effects WHERE card_id=1144 AND ability_index=2
+pest 2/1 | UPDATE cards SET power=2 WHERE id=3029
+pest 1/2 | UPDATE cards SET toughness=2 WHERE id=3029
+pest black only | UPDATE token_cards SET colors='B' WHERE card_id=3029
+pest no life | DELETE FROM card_triggers WHERE card_id=3029
+pest life when leaving | UPDATE card_triggers SET to_zone=NULL WHERE card_id=3029
+pest 2 life | UPDATE card_effects SET amount=2 WHERE card_id=3029
+pest life to opponent | UPDATE card_effects SET target='opponent' WHERE card_id=3029
+apprentice any spell | UPDATE card_triggers SET filter=NULL WHERE card_id=1422
+apprentice instants only | UPDATE card_triggers SET filter='instant' WHERE card_id=1422
+apprentice sorceries only | UPDATE card_triggers SET filter='sorcery' WHERE card_id=1422
+apprentice any player casts | UPDATE card_triggers SET player='any' WHERE card_id=1422
+apprentice no drain | DELETE FROM card_effects WHERE card_id=1422 AND position=1
+apprentice no gain | DELETE FROM card_effects WHERE card_id=1422 AND position=2
+apprentice drain 2 | UPDATE card_effects SET amount=2 WHERE card_id=1422 AND position=1
+apprentice gain 2 | UPDATE card_effects SET amount=2 WHERE card_id=1422 AND position=2
+apprentice you lose | UPDATE card_effects SET target='you' WHERE card_id=1422 AND position=1
+eagles no trigger | DELETE FROM card_triggers WHERE card_id=1037
+eagles no pump | DELETE FROM card_effects WHERE card_id=1037 AND event='triggered' AND position=1
+eagles no first strike | DELETE FROM card_effects WHERE card_id=1037 AND event='triggered' AND position=2
+eagles +2 | UPDATE card_effects SET continuous_power=2 WHERE card_id=1037 AND event='triggered' AND position=1
+eagles +1/+1 | UPDATE card_effects SET continuous_toughness=1 WHERE card_id=1037 AND event='triggered' AND position=1
+eagles pump all | UPDATE card_effects SET target_filter=NULL WHERE card_id=1037 AND event='triggered' AND position=1
+eagles first strike all | UPDATE card_effects SET target_filter=NULL WHERE card_id=1037 AND event='triggered' AND position=2
+eagles pump others only | UPDATE card_effects SET target_filter='another you_control' WHERE card_id=1037 AND event='triggered' AND position=1
+eagles double strike | UPDATE card_effects SET continuous_argument='double_strike' WHERE card_id=1037 AND event='triggered' AND position=2
+eagles until next turn | UPDATE card_effects SET until_your_next_turn=1 WHERE card_id=1037 AND event='triggered'
+eagles cycling free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1037
+eagles cycling any card | UPDATE card_effects SET search_subtype=NULL WHERE card_id=1037 AND event='activated'
+eagles islandcycling | UPDATE card_effects SET search_subtype='Island' WHERE card_id=1037 AND event='activated'
+eagles cycles from battlefield | UPDATE card_activated_abilities SET from_hand=0 WHERE card_id=1037
+eagles no flying | DELETE FROM card_keywords WHERE card_id=1037
+oliphaunt no trample | DELETE FROM card_keywords WHERE card_id=1223
+oliphaunt no trigger | DELETE FROM card_triggers WHERE card_id=1223
+oliphaunt itself | UPDATE card_effects SET target_filter='you_control' WHERE card_id=1223 AND event='triggered' AND position=1
+oliphaunt any creature | UPDATE card_effects SET target_filter='another' WHERE card_id=1223 AND event='triggered' AND position=1
+oliphaunt +1 | UPDATE card_effects SET continuous_power=1 WHERE card_id=1223 AND event='triggered' AND position=1
+oliphaunt +2/+2 | UPDATE card_effects SET continuous_toughness=2 WHERE card_id=1223 AND event='triggered' AND position=1
+oliphaunt no pump | DELETE FROM card_effects WHERE card_id=1223 AND event='triggered' AND position=1
+oliphaunt no trample grant | DELETE FROM card_effects WHERE card_id=1223 AND event='triggered' AND position=2
+oliphaunt grants haste | UPDATE card_effects SET continuous_argument='haste' WHERE card_id=1223 AND event='triggered' AND position=2
+oliphaunt until next turn | UPDATE card_effects SET until_your_next_turn=1 WHERE card_id=1223 AND event='triggered'
+oliphaunt cycling free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1223
+oliphaunt cycling any card | UPDATE card_effects SET search_subtype=NULL WHERE card_id=1223 AND event='activated'
+oliphaunt plainscycling | UPDATE card_effects SET search_subtype='Plains' WHERE card_id=1223 AND event='activated'

@@ -1,0 +1,27 @@
+=== target controller search asks the caster
+@ resolution.cpp
+<<<
+        const int decider = for_target_controller ? progress.target_controller : entry.controller;
+>>>
+        const int decider = entry.controller;
+
+=== target controller search by the caster
+@ resolution.cpp
+<<<
+                               : instruction.target == target_kind::target_controller ? chosen.player_index
+>>>
+                               : instruction.target == target_kind::target_controller ? entry.controller
+
+=== target controller search refused
+@ resolution.cpp
+<<<
+                               : instruction.target == target_kind::target_controller ? chosen.player_index
+>>>
+                               : instruction.target == target_kind::target_controller ? -1
+
+=== loader accepts any searcher
+@ cards.cpp
+<<<
+            if (!e.search() || (t != target_kind::you && t != target_kind::target_controller) || e.amount != 0)
+>>>
+            if (!e.search() || e.amount != 0)

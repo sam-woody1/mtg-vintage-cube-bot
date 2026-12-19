@@ -1,0 +1,42 @@
+priest no replacement | DELETE FROM card_zone_replacements WHERE card_id=1010
+priest enters tapped instead | UPDATE card_zone_replacements SET kind='permanents_enter_tapped' WHERE card_id=1010
+priest exiles to graveyards | UPDATE card_zone_replacements SET kind='exile_opponents_graveyard_cards' WHERE card_id=1010
+priest no flash | DELETE FROM card_keywords WHERE card_id=1010
+priest 3 power | UPDATE cards SET power=3 WHERE id=1010
+path no exile | DELETE FROM card_effects WHERE card_id=1041 AND position=1
+path destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1041 AND position=1
+path any permanent | UPDATE card_effects SET target='permanent' WHERE card_id=1041 AND position=1
+path no search | DELETE FROM card_effects WHERE card_id=1041 AND position=2
+path caster searches | UPDATE card_effects SET target='you' WHERE card_id=1041 AND position=2
+path untapped land | UPDATE card_effects SET search_enters_tapped=0 WHERE card_id=1041 AND position=2
+path to hand | UPDATE card_effects SET search_destination='hand', search_enters_tapped=NULL WHERE card_id=1041 AND position=2
+path any land | UPDATE card_effects SET search_supertype=NULL WHERE card_id=1041 AND position=2
+path must search | UPDATE card_effects SET optional=NULL WHERE card_id=1041 AND position=2
+path costs two | UPDATE cards SET mana_cost='{1}{W}' WHERE id=1041
+deathrite mana without exile | DELETE FROM card_effects WHERE card_id=1420 AND position=1
+deathrite no mana | DELETE FROM card_effects WHERE card_id=1420 AND position=2
+deathrite black only | UPDATE card_effects SET mana='{B}' WHERE card_id=1420 AND position=2
+deathrite land any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=1420 AND position=1
+deathrite land creature | UPDATE card_effects SET target_filter='creature' WHERE card_id=1420 AND position=1
+deathrite land no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1420 AND ability_index=1
+deathrite land costs B | UPDATE card_activated_abilities SET mana_cost='{B}' WHERE card_id=1420 AND ability_index=1
+deathrite spell no exile | DELETE FROM card_effects WHERE card_id=1420 AND position=3
+deathrite spell instant only | UPDATE card_effects SET target_filter='instant' WHERE card_id=1420 AND position=3
+deathrite spell any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=1420 AND position=3
+deathrite drain 1 | UPDATE card_effects SET amount=1 WHERE card_id=1420 AND position=4
+deathrite drain self | UPDATE card_effects SET target='you' WHERE card_id=1420 AND position=4
+deathrite drain gains | UPDATE card_effects SET action='gain_life' WHERE card_id=1420 AND position=4
+deathrite spell costs G | UPDATE card_activated_abilities SET mana_cost='{G}' WHERE card_id=1420 AND ability_index=2
+deathrite spell no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1420 AND ability_index=2
+deathrite creature no exile | DELETE FROM card_effects WHERE card_id=1420 AND position=5
+deathrite creature any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=1420 AND position=5
+deathrite gain 3 | UPDATE card_effects SET amount=3 WHERE card_id=1420 AND position=6
+deathrite gain opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1420 AND position=6
+deathrite creature costs B | UPDATE card_activated_abilities SET mana_cost='{B}' WHERE card_id=1420 AND ability_index=3
+deathrite creature no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1420 AND ability_index=3
+deathrite black cost | UPDATE cards SET mana_cost='{B}' WHERE id=1420
+librarian 2 power | UPDATE cards SET power=2 WHERE id=1310
+librarian not artifact | DELETE FROM card_types WHERE card_id=1310 AND type='Artifact'
+librarian costs 3 | UPDATE cards SET mana_cost='{3}' WHERE id=1310
+fixture banishment caster searches | UPDATE card_effects SET target='you' WHERE card_id=191 AND position=2
+fixture banishment untapped | UPDATE card_effects SET search_enters_tapped=0 WHERE card_id=191 AND position=2

@@ -45,6 +45,45 @@ bool already_applied(const planned_zone_move& plan, const replacement_source& so
     });
 }
 
+// The replacements that modify how `object` enters the battlefield (rules 614.1c, 614.12): its
+// own "enters tapped" clauses, judged as it would exist there, and statics of the permanents
+// already there. `cast`: it comes from the stack. A token is never "a nontoken creature".
+template<class Add>
+void entering_replacements(const Battle& b, const permanent& object, bool cast, int object_id, const Add& add) {
+    std::optional<permanent_characteristics> incoming;
+    const auto entering = [&]() -> const permanent_characteristics& {
+        if (!incoming) incoming = entering_characteristics(b, object);
+        return *incoming;
+    };
+    const auto& card = *object.source;
+    if (!card.zone_replacements.empty() && entering().printed_abilities) {
+        for (std::size_t i = 0; i < card.zone_replacements.size(); ++i) {
+            const auto rule = card.zone_replacements[i];
+            if (rule.kind == zone_replacement_kind::enter_tapped ||
+                rule.kind == zone_replacement_kind::pay_life_or_enter_tapped) {
+                add({object_id, i + 1, rule});
+            } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns ||
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic) &&
+                       condition_requires_tapped(b, rule.kind, object.controller)) {
+                add({object_id, i + 1, rule});
+            }
+        }
+    }
+    for (const auto& player : b.players) {
+        for (const auto& source : player.battlefield) {
+            for (std::size_t i = 0; i < source.source->zone_replacements.size(); ++i) {
+                const auto rule = source.source->zone_replacements[i];
+                const bool matches =
+                    rule.kind == zone_replacement_kind::permanents_enter_tapped ||
+                    (rule.kind == zone_replacement_kind::exile_uncast_creature && !cast && !card.token &&
+                     entering().has_type(card_type::creature));
+                if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
+            }
+        }
+    }
+}
+
 std::vector<replacement_source> applicable(const Battle& b, const planned_zone_move& plan,
                                            zone_location from) {
     std::vector<replacement_source> result;
@@ -58,47 +97,22 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
     }
     if (to != zone::battlefield && to != zone::graveyard) return result;
 
-    std::optional<permanent_characteristics> incoming;
-    const auto entering = [&]() -> const permanent_characteristics& {
-        if (!incoming) {
-            const auto controller = entry_controller(plan);
-            // Use a prospective object ID. Effects on an earlier incarnation
-            // do not follow the card onto the battlefield.
-            permanent object{{engine_detail::definition_at(b, from), 0,
-                              engine_detail::identity_at(b, from)}, controller};
-            incoming = entering_characteristics(b, object);
-        }
-        return *incoming;
-    };
-    const auto& card = engine_detail::definition_at(b, from);
-    if (to == zone::battlefield && !card.zone_replacements.empty() && entering().printed_abilities) {
-        for (std::size_t i = 0; i < card.zone_replacements.size(); ++i) {
-            const auto rule = card.zone_replacements[i];
-            if (rule.kind == zone_replacement_kind::enter_tapped ||
-                rule.kind == zone_replacement_kind::pay_life_or_enter_tapped) {
-                add({plan.move.object_id, i + 1, rule});
-            } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
-                        rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns ||
-                        rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic) &&
-                       condition_requires_tapped(b, rule.kind, entry_controller(plan))) {
-                add({plan.move.object_id, i + 1, rule});
-            }
-        }
+    if (to == zone::battlefield) {
+        const auto& card = engine_detail::definition_at(b, from);
+        const auto controller = entry_controller(plan);
+        // Use a prospective object ID. Effects on an earlier incarnation
+        // do not follow the card onto the battlefield.
+        const permanent object{{card, 0, engine_detail::identity_at(b, from)}, controller};
+        entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add);
+        return result;
     }
-
     for (const auto& player : b.players) {
         for (const auto& source : player.battlefield) {
             for (std::size_t i = 0; i < source.source->zone_replacements.size(); ++i) {
                 const auto rule = source.source->zone_replacements[i];
-                const bool matches =
-                    (rule.kind == zone_replacement_kind::permanents_enter_tapped &&
-                     to == zone::battlefield) ||
-                    (rule.kind == zone_replacement_kind::exile_uncast_creature &&
-                     to == zone::battlefield && from.area != zone::stack &&
-                     entering().has_type(card_type::creature)) ||
-                    (rule.kind == zone_replacement_kind::exile_opponents_graveyard_cards &&
-                     to == zone::graveyard && plan.owner != source.controller);
-                if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
+                if (rule.kind == zone_replacement_kind::exile_opponents_graveyard_cards &&
+                    plan.owner != source.controller && has_printed_abilities(b, source))
+                    add({source.id, i + 1, rule});
             }
         }
     }
@@ -167,6 +181,15 @@ zone_replacement_option describe(const Battle& b, const replacement_source& sour
     return {source.rule.kind, source.object_id,
             from ? engine_detail::definition_at(b, *from).card_name : std::string{}};
 }
+}
+
+bool engine_detail::token_enters_tapped(const Battle& b, const card_ref& definition, int controller) {
+    // Each replacement a token can meet only taps it, so their order needs no choice. A token
+    // can't pay life as it's created: the loader refuses pay_life_or_enter_tapped on one.
+    bool tapped = false;
+    const permanent object{{definition, 0, {0, controller}}, controller};
+    entering_replacements(b, object, false, 0, [&](const replacement_source&) { tapped = true; });
+    return tapped;
 }
 
 bool engine_detail::plan_zone_moves(Battle& b) {

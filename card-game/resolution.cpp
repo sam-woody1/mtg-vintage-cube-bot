@@ -395,13 +395,17 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             progress.players_left = recipients(b, entry, instruction, chosen);
             return continue_per_player(b, entry, progress);
         case effect_action::search_library:
-            if (instruction.target != target_kind::you || !instruction.search() ||
-                !instruction.search()->valid_destination())
-                return false;
         {
+            // The controller searches, or for "its controller may search" (Path to Exile) the
+            // controller of the earlier target, who chose `chosen` as resolution reached it.
+            const int searcher = instruction.target == target_kind::you ? entry.controller
+                               : instruction.target == target_kind::target_controller ? chosen.player_index
+                                                                                      : -1;
+            if (searcher < 0 || !instruction.search() || !instruction.search()->valid_destination())
+                return false;
             library_search_spec spec = *instruction.search();
             spec.filter = spec.filter.with_x(entry.x);   // "with mana value X or less"
-            progress.choice = library_search_request{b.priority.next_search_id++, entry.controller, spec};
+            progress.choice = library_search_request{b.priority.next_search_id++, searcher, spec};
             return true;
         }
         case effect_action::add_mana:
@@ -567,9 +571,13 @@ void engine_detail::resume_resolution(Battle& b) {
         // does nothing, so there is nothing to ask.
         bool declined = false;
         const bool choose_up_to = instruction.action == effect_action::discard_chosen;
-        if (instruction.optional && target_legal && !choose_up_to) {
+        // "Its controller may": the earlier target's controller decides. With no such player
+        // (the target was illegal) nothing is asked and nothing happens.
+        const bool for_target_controller = instruction.target == target_kind::target_controller;
+        const int decider = for_target_controller ? progress.target_controller : entry.controller;
+        if (instruction.optional && target_legal && decider >= 0 && !choose_up_to) {
             if (!progress.optional_answer) {
-                progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                progress.choice = optional_choice_request{b.priority.next_search_id++, decider,
                                                           entry.source->card_name, describe_action(instruction)};
                 return;
             }
@@ -577,7 +585,7 @@ void engine_detail::resume_resolution(Battle& b) {
             progress.optional_answer.reset();
         }
         // An up-to choice sets it once a card is chosen.
-        if (instruction.optional) progress.did_optional = target_legal && !declined && !choose_up_to;
+        if (instruction.optional) progress.did_optional = target_legal && decider >= 0 && !declined && !choose_up_to;
         if (instruction.condition == effect_condition::if_you_did && !progress.did_optional) {
             if (chosen_target) ++progress.next_target;
             ++progress.next_effect;

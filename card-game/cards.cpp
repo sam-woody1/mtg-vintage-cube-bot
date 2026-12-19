@@ -1353,6 +1353,10 @@ static void validate_card_shape(const card& c, bool is_spell, bool is_land) {
         throw std::runtime_error(c.card_name + ": doesnt_untap requires a permanent");
     if (!c.zone_replacements.empty() && !battlefield_source)
         throw std::runtime_error(c.card_name + ": zone replacements require a permanent source");
+    // A token is created straight onto the battlefield, with no moment to pay life as it enters.
+    if (c.token && std::any_of(c.zone_replacements.begin(), c.zone_replacements.end(), [](const auto& rule) {
+            return rule.kind == zone_replacement_kind::pay_life_or_enter_tapped;
+        })) throw std::runtime_error(c.card_name + ": a token can't pay life as it enters");
     if (!battlefield_source &&
         std::any_of(c.draw_replacements.begin(), c.draw_replacements.end(), [](const auto& rule) {
             return rule.kind != draw_rule_kind::mill_and_return;
@@ -1625,8 +1629,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (e.mana().empty()) fail("add_mana needs the mana it adds");
             break;
         case effect_action::search_library:
-            if (!e.search() || t != target_kind::you || e.amount != 0)
-                fail("search_library requires target 'you' and amount 0");
+            if (!e.search() || (t != target_kind::you && t != target_kind::target_controller) || e.amount != 0)
+                fail("search_library requires target 'you' or 'target_controller' and amount 0");
             if (!e.search()->valid_destination())
                 fail("tapped entry and battlefield search require a permanent battlefield destination");
             break;

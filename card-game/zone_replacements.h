@@ -52,6 +52,9 @@ struct zone_move_batch {
     std::vector<replacement_source> choices;
 };
 
+// Whether a token with this definition, created under `controller`, enters tapped: the entering
+// replacements apply to tokens too (rule 614.12). Checked before any of a batch enters.
+bool token_enters_tapped(const Battle& b, const card_ref& definition, int controller);
 bool plan_zone_moves(Battle& b);
 std::vector<int> commit_zone_moves(Battle& b);
 }

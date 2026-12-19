@@ -1,0 +1,57 @@
+# Stage 7 part 1 (batch b): Teferi, Hero of Dominaria; Torsten, Founder of Benalia; Castle Doom.
+teferi loyalty 5 | UPDATE cards SET loyalty=5 WHERE id=1381
+teferi plus two | UPDATE card_activated_abilities SET loyalty=2 WHERE card_id=1381 AND ability_index=1
+teferi plus no draw | DELETE FROM card_effects WHERE card_id=1381 AND event='activated' AND position=1
+teferi plus draws two | UPDATE card_effects SET amount=2 WHERE card_id=1381 AND event='activated' AND position=1
+teferi plus no schedule | DELETE FROM card_effects WHERE card_id=1381 AND event='activated' AND position=2; DELETE FROM card_effects WHERE card_id=1381 AND event='delayed'
+teferi untaps at upkeep | UPDATE card_effects SET delay_step='upkeep' WHERE card_id=1381 AND event='activated' AND position=2
+teferi untaps three | UPDATE card_effects SET amount=3 WHERE card_id=1381 AND event='delayed'
+teferi untaps one | UPDATE card_effects SET amount=1 WHERE card_id=1381 AND event='delayed'
+teferi untaps any permanent | UPDATE card_effects SET choice_filter=NULL WHERE card_id=1381 AND event='delayed'
+teferi untaps artifacts | UPDATE card_effects SET choice_filter='artifact|land' WHERE card_id=1381 AND event='delayed'
+teferi minus two | UPDATE card_activated_abilities SET loyalty=-2 WHERE card_id=1381 AND ability_index=2
+teferi minus any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1381 AND position=3
+teferi minus second from top | UPDATE card_effects SET amount=2 WHERE card_id=1381 AND position=3
+teferi minus fourth from top | UPDATE card_effects SET amount=4 WHERE card_id=1381 AND position=3
+teferi minus exiles | UPDATE card_effects SET action='exile', amount=0 WHERE card_id=1381 AND position=3
+teferi ultimate seven | UPDATE card_activated_abilities SET loyalty=-7 WHERE card_id=1381 AND ability_index=3
+teferi no emblem | DELETE FROM card_effects WHERE card_id=1381 AND position=4
+teferi emblem any player draws | UPDATE card_triggers SET player='any' WHERE card_id=1381
+teferi emblem opponent draws | UPDATE card_triggers SET player='opponent' WHERE card_id=1381
+teferi emblem any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1381 AND position=5
+teferi emblem nonland | UPDATE card_effects SET target_filter='nonland opponent_controls' WHERE card_id=1381 AND position=5
+teferi emblem destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1381 AND position=5
+teferi emblem first draw only | UPDATE card_triggers SET nth_this_turn=1 WHERE card_id=1381
+torsten 6/7 | UPDATE cards SET power=6 WHERE id=1406
+torsten 7/6 | UPDATE cards SET toughness=6 WHERE id=1406
+torsten no enters | DELETE FROM card_triggers WHERE card_id=1406 AND ability_index=1
+torsten looks at six | UPDATE card_effects SET amount=6 WHERE card_id=1406 AND position=1
+torsten looks at eight | UPDATE card_effects SET amount=8 WHERE card_id=1406 AND position=1
+torsten takes three | UPDATE card_effects SET look_take=3 WHERE card_id=1406 AND position=1
+torsten creatures only | UPDATE card_effects SET look_filter='creature' WHERE card_id=1406 AND position=1
+torsten lands only | UPDATE card_effects SET look_filter='land' WHERE card_id=1406 AND position=1
+torsten any card | UPDATE card_effects SET look_filter=NULL WHERE card_id=1406 AND position=1
+torsten must take | UPDATE card_effects SET look_optional=NULL WHERE card_id=1406 AND position=1
+torsten no dies | DELETE FROM card_triggers WHERE card_id=1406 AND ability_index=2
+torsten leaves anywhere | UPDATE card_triggers SET to_zone=NULL WHERE card_id=1406 AND ability_index=2
+torsten another dies | UPDATE card_triggers SET subject='another' WHERE card_id=1406 AND ability_index=2
+torsten six tokens | UPDATE card_effects SET amount=6 WHERE card_id=1406 AND position=2
+torsten colorless soldiers | UPDATE card_effects SET token_card_id=3003 WHERE card_id=1406 AND position=2
+castle no colorless | UPDATE cards SET produces=NULL WHERE id=1525
+castle colorless two | UPDATE cards SET produces='{C}{C}' WHERE id=1525
+castle unrestricted color | UPDATE card_mana_abilities SET spend_restriction='none' WHERE card_id=1525
+castle no green | UPDATE card_mana_abilities SET produces='{W}|{U}|{B}|{R}' WHERE card_id=1525
+castle no white | UPDATE card_mana_abilities SET produces='{U}|{B}|{R}|{G}' WHERE card_id=1525
+castle colored untapped | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1525
+castle costs two | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1525
+castle no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1525
+castle no sacrifice | UPDATE card_activated_abilities SET sacrifice='none', sacrifice_filter=NULL WHERE card_id=1525
+castle sacrifice any permanent | UPDATE card_activated_abilities SET sacrifice_filter=NULL WHERE card_id=1525
+castle instant speed | UPDATE card_activated_abilities SET sorcery_speed=0 WHERE card_id=1525
+castle two doombots | UPDATE card_effects SET amount=2 WHERE card_id=1525
+doombot 2/3 | UPDATE cards SET power=2 WHERE id=3026
+doombot 3/2 | UPDATE cards SET toughness=2 WHERE id=3026
+doombot not artifact | DELETE FROM card_types WHERE card_id=3026 AND type='Artifact'
+doombot not robot | DELETE FROM card_subtypes WHERE card_id=3026 AND subtype='Robot'
+doombot not villain | DELETE FROM card_subtypes WHERE card_id=3026 AND subtype='Villain'
+doombot white | UPDATE token_cards SET colors='W' WHERE card_id=3026

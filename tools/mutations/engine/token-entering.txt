@@ -1,0 +1,109 @@
+# Tokens meet the entering replacements (rule 614.12): "permanents enter tapped", their own
+# "enters tapped" clauses, and not the nontoken-only exile; the loader refuses a token that would
+# pay life as it enters.
+
+=== tokens ignore entering replacements
+@ zones.cpp
+<<<
+    const bool enters_tapped = tapped || token_enters_tapped(b, definition, controller);
+>>>
+    const bool enters_tapped = tapped;
+
+=== tapped argument ignored once replacements are checked
+@ zones.cpp
+<<<
+    const bool enters_tapped = tapped || token_enters_tapped(b, definition, controller);
+>>>
+    const bool enters_tapped = token_enters_tapped(b, definition, controller);
+
+=== tokens judged one at a time (siblings see each other)
+@ zones.cpp
+<<<
+        token.tapped = enters_tapped;
+>>>
+        token.tapped = tapped || token_enters_tapped(b, definition, controller);
+
+=== token never tapped by a replacement
+@ zone_replacements.cpp
+<<<
+    entering_replacements(b, object, false, 0, [&](const replacement_source&) { tapped = true; });
+>>>
+    entering_replacements(b, object, false, 0, [&](const replacement_source&) { tapped = false; });
+
+=== token judged under the other player
+@ zone_replacements.cpp
+<<<
+    const permanent object{{definition, 0, {0, controller}}, controller};
+>>>
+    const permanent object{{definition, 0, {0, controller}}, 1 - controller};
+
+=== nontoken-only exile applies to tokens
+@ zone_replacements.cpp
+<<<
+                    (rule.kind == zone_replacement_kind::exile_uncast_creature && !cast && !card.token &&
+>>>
+                    (rule.kind == zone_replacement_kind::exile_uncast_creature && !cast &&
+
+=== own replacements ignore lost abilities
+@ zone_replacements.cpp
+<<<
+    if (!card.zone_replacements.empty() && entering().printed_abilities) {
+>>>
+    if (!card.zone_replacements.empty()) {
+
+=== own enter_tapped skipped
+@ zone_replacements.cpp
+<<<
+            if (rule.kind == zone_replacement_kind::enter_tapped ||
+                rule.kind == zone_replacement_kind::pay_life_or_enter_tapped) {
+>>>
+            if (rule.kind == zone_replacement_kind::pay_life_or_enter_tapped) {
+
+=== own conditions ignored
+@ zone_replacements.cpp
+<<<
+                       condition_requires_tapped(b, rule.kind, object.controller)) {
+>>>
+                       true) {
+
+=== own conditions judged for player 0
+@ zone_replacements.cpp
+<<<
+                       condition_requires_tapped(b, rule.kind, object.controller)) {
+>>>
+                       condition_requires_tapped(b, rule.kind, 0)) {
+
+=== statics with no abilities still apply
+@ zone_replacements.cpp
+<<<
+                if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
+>>>
+                if (matches) add({source.id, i + 1, rule});
+
+=== permanents enter tapped never matches
+@ zone_replacements.cpp
+<<<
+                    rule.kind == zone_replacement_kind::permanents_enter_tapped ||
+>>>
+                    false ||
+
+=== cast creatures exiled too
+@ zone_replacements.cpp
+<<<
+        entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add);
+>>>
+        entering_replacements(b, object, false, plan.move.object_id, add);
+
+=== graveyard exile applies to its controller's cards
+@ zone_replacements.cpp
+<<<
+                    plan.owner != source.controller && has_printed_abilities(b, source))
+>>>
+                    has_printed_abilities(b, source))
+
+=== loader accepts a token paying life
+@ cards.cpp
+<<<
+    if (c.token && std::any_of(c.zone_replacements.begin(), c.zone_replacements.end(), [](const auto& rule) {
+>>>
+    if (false && std::any_of(c.zone_replacements.begin(), c.zone_replacements.end(), [](const auto& rule) {

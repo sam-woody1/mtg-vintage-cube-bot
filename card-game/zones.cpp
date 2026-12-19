@@ -366,10 +366,12 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
                             b.step == turn_step::combat_damage);
     std::vector<int> ids;
     if (b.step == turn_step::game_over || !valid_player(controller) || !definition->token) return ids;
+    // Entering replacements see the battlefield as it was before any of these tokens arrived.
+    const bool enters_tapped = tapped || token_enters_tapped(b, definition, controller);
     for (int i = 0; i < count; ++i) {
         permanent token{{definition, b.next_object_id++, {b.next_card_id++, controller}}, controller};
         token.entered_turn = b.turn_number;
-        token.tapped = tapped;
+        token.tapped = enters_tapped;
         token.attacking = attacking && in_combat;
         for (const auto& [kind, amount] : definition->entering_counters) token.counters[kind] += amount;
         ids.push_back(token.id);

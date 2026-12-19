@@ -201,6 +201,9 @@ CREATE TABLE card_modes (
     escalate_discard INTEGER NOT NULL DEFAULT 0 CHECK (escalate_discard >= 0)
 );
 
+-- Entering replacements (the "enters tapped" kinds and permanents_enter_tapped) apply to tokens
+-- as they are created too; exile_uncast_creature only exiles nontoken creatures. A token can't
+-- have pay_life_or_enter_tapped (there is no choice as it's created).
 CREATE TABLE card_zone_replacements (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
@@ -319,7 +322,10 @@ CREATE TABLE card_triggers (
 --   target: chosen by the player -> any (player or creature), creature, player, spell
 --           worked out by the game -> you, opponent, each_creature, each_opponent
 --   search_library: the controller searches their library, chooses zero or one matching card,
---   and shuffles. With no search_type or search_filter any card matches.
+--   and shuffles. With no search_type or search_filter any card matches. With target
+--   'target_controller' the controller of the previous instruction's target searches instead
+--   ("Its controller may search their library"), decides an optional search, and controls a
+--   permanent it puts onto the battlefield.
 --   search_type: a required card type.
 --   search_supertype and search_subtype: additional filters when supplied. search_subtype
 --   may list alternatives separated by '|' ('Mountain|Plains').
@@ -1649,6 +1655,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (189, 4, 'activated', 'reflexive_trigger', 6, 'none', 2, NULL, NULL, 'controls_at_least', 'red another', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (189, 5, 'reflexive', 'damage', 0, 'any', 6, NULL, NULL, 'controls_at_least', 'red another', 1, NULL, 'count', 'creature', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (189, 6, 'activated', 'sacrifice_unchosen', 0, 'each_opponent', 3, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'artifact|creature|enchantment|planeswalker');
+
+-- Original fixture for a search by the target's controller (Path to Exile).
+INSERT INTO cards (id, name, mana_cost, rules_text)
+    VALUES (191, 'Waystone Banishment', '{W}', 'Exile target creature. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.');
+INSERT INTO card_types VALUES (191, 'Instant');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_supertype,
+                          search_destination, search_enters_tapped, optional) VALUES
+    (191, 1, 'cast', 'exile', 0, 'creature', NULL, NULL, NULL, NULL, NULL),
+    (191, 2, 'cast', 'search_library', 0, 'target_controller', 'Land', 'Basic', 'battlefield', 1, 1);
 
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
