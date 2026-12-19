@@ -381,6 +381,7 @@ bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<ta
 static void untap_step(Battle& b){
     b.turn_number++; 
     b.players[b.active_player].turns_started++;
+    expire_until_turn_of(b, b.active_player);   // "until your next turn" ends as it begins
     for(permanent& c : b.players[b.active_player].battlefield){
         if (untaps_during_untap(b, c) && c.tapped) engine_detail::untap_permanent(c);
         c.summoning_sick = false; 
@@ -401,7 +402,10 @@ void engine_detail::complete_cleanup(Battle& b){
     expire_continuous_effects(b);
     b.damage_prevention.clear();
     b.timed_draw_rules.clear();
-    b.turn_triggers.clear();
+    // A granted trigger lasts this turn, unless it lasts until its controller's next turn.
+    b.turn_triggers.erase(std::remove_if(b.turn_triggers.begin(), b.turn_triggers.end(),
+                                         [](const turn_trigger& each) { return each.until_turn_of < 0; }),
+                          b.turn_triggers.end());
     for (Player& pl : b.players)
         for(permanent& c : pl.battlefield){
             c.damage_marked = 0;
@@ -446,7 +450,8 @@ static void enter_step(Battle& b){
             engine_detail::begin_combat_damage(b);
             return;
         case turn_step::cleanup:
-            if (b.players[b.active_player].hand.size() <= max_hand_size) engine_detail::complete_cleanup(b);
+            if (b.players[b.active_player].hand.size() <= hand_size_limit(b, b.active_player))
+                engine_detail::complete_cleanup(b);
             return;
         default: break;
     }
@@ -465,7 +470,7 @@ static bool is_choosing_hand(const Battle& b, int player_index){
 void advance_step(Battle& b){
     if (b.priority.resolving || engine_detail::pending_game_event(b)) return;
     const bool cleanup_complete = b.step == turn_step::cleanup &&
-        b.players[b.active_player].hand.size() <= max_hand_size;
+        b.players[b.active_player].hand.size() <= hand_size_limit(b, b.active_player);
     if (b.step == turn_step::untap || (cleanup_complete && priority_player(b) < 0 &&
                                       trigger_choice_player(b) < 0))
         engine_detail::next_step(b);
@@ -572,8 +577,8 @@ bool mulligan(Battle& b, int player_index){
 bool discard_to_hand_size(Battle& b, std::vector<int> hand_indexes){
     if(b.step != turn_step::cleanup || b.cleanup_priority || engine_detail::pending_game_event(b)) return false;
     Player& p = b.players[b.active_player];
-    if(p.hand.size() <= static_cast<std::size_t>(max_hand_size)) return false;   // nothing to discard
-    const std::size_t extra = p.hand.size() - max_hand_size;
+    if(p.hand.size() <= hand_size_limit(b, b.active_player)) return false;   // nothing to discard
+    const std::size_t extra = p.hand.size() - hand_size_limit(b, b.active_player);
     if(hand_indexes.size() != extra) return false;   // must discard exactly the extra cards
 
     for (int index : hand_indexes) {

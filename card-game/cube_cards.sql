@@ -213,6 +213,22 @@ INSERT INTO card_types VALUES (1062, 'Creature');
 INSERT INTO card_subtypes VALUES (1062, 'Faerie'), (1062, 'Rogue');
 INSERT INTO card_keywords VALUES (1062, 'flying'), (1062, 'flash');
 
+-- Jace, Vryn's Prodigy // Jace, Telepath Unbound (CubeList.txt line 63) https://scryfall.com/card/ori/60/jace-vryns-prodigy-jace-telepath-unbound
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1063, 'Jace, Vryn''s Prodigy', '{1}{U}', '{T}: Draw a card, then discard a card. If there are five or more cards in your graveyard, exile Jace, then return him to the battlefield transformed under his owner''s control.', 0, 2, NULL);
+INSERT INTO card_types VALUES (1063, 'Creature');
+INSERT INTO card_supertypes VALUES (1063, 'Legendary');
+INSERT INTO card_subtypes VALUES (1063, 'Human'), (1063, 'Wizard');
+-- Jace, Vryn's Prodigy // Jace, Telepath Unbound, face Jace, Telepath Unbound (CubeList.txt line 63) https://scryfall.com/card/ori/60/jace-vryns-prodigy-jace-telepath-unbound
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty, is_face)
+    VALUES (4063, 'Jace, Telepath Unbound', '', '+1: Up to one target creature gets -2/-0 until your next turn.
+−3: You may cast target instant or sorcery card from your graveyard this turn. If that spell would be put into your graveyard, exile it instead.
+−9: You get an emblem with "Whenever you cast a spell, target opponent mills five cards."', NULL, NULL, NULL, 5, 1);
+INSERT INTO card_types VALUES (4063, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (4063, 'Legendary');
+INSERT INTO card_subtypes VALUES (4063, 'Jace');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1063, 4063, 'transform', 'U');
+
 -- Snapcaster Mage (CubeList.txt line 65) https://scryfall.com/card/inr/478/snapcaster-mage
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1065, 'Snapcaster Mage', '{1}{U}', 'Flash
@@ -1314,6 +1330,23 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Destroy all artifacts and creatures with mana value X or less.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1424, 'Sorcery');
 
+-- Ajani, Nacatl Pariah // Ajani, Nacatl Avenger (CubeList.txt line 426) https://scryfall.com/card/mh3/237/ajani-nacatl-pariah-ajani-nacatl-avenger
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1426, 'Ajani, Nacatl Pariah', '{1}{W}', 'When Ajani enters, create a 2/1 white Cat Warrior creature token.
+Whenever one or more other Cats you control die, you may exile Ajani, then return him to the battlefield transformed under his owner''s control.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1426, 'Creature');
+INSERT INTO card_supertypes VALUES (1426, 'Legendary');
+INSERT INTO card_subtypes VALUES (1426, 'Cat'), (1426, 'Warrior');
+-- Ajani, Nacatl Pariah // Ajani, Nacatl Avenger, face Ajani, Nacatl Avenger (CubeList.txt line 426) https://scryfall.com/card/mh3/237/ajani-nacatl-pariah-ajani-nacatl-avenger
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty, is_face)
+    VALUES (4426, 'Ajani, Nacatl Avenger', '', '+2: Put a +1/+1 counter on each Cat you control.
+0: Create a 2/1 white Cat Warrior creature token. When you do, if you control a red permanent other than Ajani, he deals damage equal to the number of creatures you control to any target.
+−4: Each opponent chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest.', NULL, NULL, NULL, 3, 1);
+INSERT INTO card_types VALUES (4426, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (4426, 'Legendary');
+INSERT INTO card_subtypes VALUES (4426, 'Ajani');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1426, 4426, 'transform', 'RW');
+
 -- Monica Rambeau // Photon, Living Light (CubeList.txt line 428) https://scryfall.com/card/msh/23/monica-rambeau-photon-living-light
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1428, 'Monica Rambeau', '{2}{W}', 'Flying, prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)
@@ -1331,6 +1364,25 @@ INSERT INTO card_supertypes VALUES (4428, 'Legendary');
 INSERT INTO card_subtypes VALUES (4428, 'Elemental'), (4428, 'Hero');
 INSERT INTO card_keywords VALUES (4428, 'flying'), (4428, 'prowess'), (4428, 'hexproof');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1428, 4428, 'modal');
+
+-- Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar (CubeList.txt line 434) https://scryfall.com/card/mh3/242/tamiyo-inquisitive-student-tamiyo-seasoned-scholar
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1434, 'Tamiyo, Inquisitive Student', '{U}', 'Flying
+Whenever Tamiyo attacks, investigate. (Create a Clue token. It''s an artifact with "{2}, Sacrifice this token: Draw a card.")
+When you draw your third card in a turn, exile Tamiyo, then return her to the battlefield transformed under her owner''s control.', 0, 3, NULL);
+INSERT INTO card_types VALUES (1434, 'Creature');
+INSERT INTO card_supertypes VALUES (1434, 'Legendary');
+INSERT INTO card_subtypes VALUES (1434, 'Moonfolk'), (1434, 'Wizard');
+INSERT INTO card_keywords VALUES (1434, 'flying');
+-- Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar, face Tamiyo, Seasoned Scholar (CubeList.txt line 434) https://scryfall.com/card/mh3/242/tamiyo-inquisitive-student-tamiyo-seasoned-scholar
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty, is_face)
+    VALUES (4434, 'Tamiyo, Seasoned Scholar', '', '+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn.
+−3: Return target instant or sorcery card from your graveyard to your hand. If it''s a green card, add one mana of any color.
+−7: Draw cards equal to half the number of cards in your library, rounded up. You get an emblem with "You have no maximum hand size."', NULL, NULL, NULL, 2, 1);
+INSERT INTO card_types VALUES (4434, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (4434, 'Legendary');
+INSERT INTO card_subtypes VALUES (4434, 'Tamiyo');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1434, 4434, 'transform', 'GU');
 
 -- Thopter Foundry (CubeList.txt line 439) https://scryfall.com/card/2xm/222/thopter-foundry
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

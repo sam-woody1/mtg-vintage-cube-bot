@@ -49,6 +49,7 @@ struct stack_entry {
     int source_object_id = 0;    // the source object of an activated or triggered ability
     int event_object_id = 0;     // a triggered ability: the object its event happened to
     int event_stack_id = 0;      // a becomes_target trigger: the spell or ability that targeted it
+    int event_batch = 0;         // a once_per_batch trigger: the batch of objects that left together
     bool uncounterable = false;  // "that spell can't be countered"
     bool kicked = false;         // a spell cast with its kicker paid
     bool evoked = false;         // a spell cast for its evoke cost
@@ -99,6 +100,9 @@ struct resolution_progress {
     bool spell_to_exile = false;     // exile_self
     std::vector<int> target_powers;   // each target's power as resolution began; -1 if not a permanent
     int moved_mana_value = 0;         // the total mana value of the cards the last top_to_hand moved
+    // The first targeted graveyard card as resolution began, for "if it's a green card" after it
+    // has moved (last known information, rule 608.2h).
+    std::optional<card_ref> target_card;
     // Physical cards (card_identity::id) the current instruction moved, whose then_gains and
     // then_delayed are still to be applied once the move has finished, and that instruction.
     std::vector<int> follow_up_cards;

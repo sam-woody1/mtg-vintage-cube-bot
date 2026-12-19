@@ -303,6 +303,9 @@ CREATE TABLE card_triggers (
     -- its effect rows checks it again with condition 'controls_at_least'.
     if_controls_filter TEXT,
     if_controls_count INTEGER NOT NULL DEFAULT 0 CHECK (if_controls_count >= 0),
+    -- 1: "Whenever one or more ... die": leaves_battlefield triggers once for everything that
+    -- leaves the battlefield at the same time (rule 603.2c).
+    once_per_batch INTEGER NOT NULL DEFAULT 0 CHECK (once_per_batch IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -340,6 +343,17 @@ CREATE TABLE card_triggers (
 --   which cards may be chosen ('nonland'); fewer are chosen only if fewer qualify. With
 --   optional 1 it is "you may choose": up to `amount`, and an if_you_did instruction after it
 --   happens only if a card was chosen.
+--   exile_return_transformed (target 'self', amount 0, a transforming card's front): exile this
+--   permanent, then return it to the battlefield transformed under its owner's control (a new
+--   object; a planeswalker back face gets its printed loyalty). Nothing happens if it has left
+--   or changed face since the ability was put on the stack.
+--   create_emblem (target 'you', a planeswalker's loyalty ability): its controller gets an emblem
+--   with the granted card_triggers row whose ability_index is `amount`; it lasts the game.
+--   no_maximum_hand_size (target 'you', amount 0, a planeswalker's loyalty ability): an emblem
+--   with "You have no maximum hand size."
+--   sacrifice_unchosen (a player recipient, amount 0): the player chooses one nonland permanent
+--   for each card type in choice_filter ('artifact|creature|enchantment|planeswalker'), each for
+--   a different one and as many as they can, then sacrifices their other nonland permanents.
 --   transform: this double-faced permanent turns to its other face (target 'self', amount 0;
 --   rule 701.28). Nothing happens if it has transformed since the ability was put on the stack.
 --   look_hand: the controller looks at the player's hand (amount 0).
@@ -351,6 +365,10 @@ CREATE TABLE card_triggers (
 --   and exiles nothing if it has already left; 'exiled_with_source' marks "the exiled card" for a
 --   later return_linked instruction (target 'none', amount 0). A permanent returns to the
 --   battlefield under its owner's control; a card from a hand goes back to that hand.
+--   reflexive_trigger (target 'none', amount N): "When you do, ...": as it resolves, the rows
+--   with event 'reflexive' and ability_index N trigger (rule 603.12) and choose their targets as
+--   they go on the stack. Its condition, if any, is the reflexive ability's intervening "if"
+--   (the 'reflexive' rows check it again).
 --   schedule (target 'none', amount 0): the rows with event 'delayed' and the same ability_index
 --   trigger at the beginning of the next `delay_step` ('end', the default, 'upkeep', or
 --   'your_next_main': the controller's next main phase); they choose no targets ("Draw a card at
@@ -386,6 +404,8 @@ CREATE TABLE card_triggers (
 --   owner's control) after an exile.
 --   amount_from 'target_mana_value' (lose_life, amount 0): the amount is the mana value of the
 --   first target ("You lose life equal to that card's mana value").
+--   amount_from 'half_library' (draw, target 'you', amount 0): half the number of cards in your
+--   library as it resolves, rounded up.
 --   amount_from 'target_power' (gain_life, amount 0): the first target's power as the spell or
 --   ability began to resolve, the first target being a creature ("gains life equal to its power").
 --   target 'event_object' ("that creature"): the permanent a triggered ability's event was about
@@ -466,9 +486,13 @@ CREATE TABLE card_effects (
     amount_x INTEGER CHECK (amount_x IN (0, 1)),
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked',
                                         'target_matches', 'delirium', 'no_delirium', 'alternative_paid',
-                                        'no_source_counters', 'controls_at_least')),
-    condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted
-    condition_count INTEGER NOT NULL DEFAULT 0,   -- controls_at_least: how many
+                                        'no_source_counters', 'controls_at_least', 'graveyard_at_least',
+                                        'target_card_matches')),
+    condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
+                             -- target_card_matches: what the ability's targeted card (in a graveyard,
+                             -- as resolution began) must be, for an instruction after it
+                             -- ('another': other than the source)
+    condition_count INTEGER NOT NULL DEFAULT 0,   -- controls_at_least, graveyard_at_least: how many
     mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
     target_filter TEXT,
     search_filter TEXT,
@@ -483,9 +507,12 @@ CREATE TABLE card_effects (
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
-                                            'moved_mana_value', 'source_power', 'count')),
+                                            'moved_mana_value', 'source_power', 'count', 'half_library')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
+    -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
+    -- (until its controller's next turn begins) instead of until end of turn.
+    until_your_next_turn INTEGER CHECK (until_your_next_turn IN (0, 1)),
     then_delayed INTEGER CHECK (then_delayed IN (0, 1)),
     counter_kind TEXT,
     token_card_id INTEGER REFERENCES cards(id),
@@ -1566,6 +1593,63 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (183, 1, 'triggered', 'gain_life', 3, 'you', 1),
     (183, 2, 'activated', 'transform', 0, 'self', 2),
     (184, 1, 'activated', 'transform', 0, 'self', 1);
+-- Fixture cards 186-190, Stage 6 part 5: transforming cards with planeswalker back faces.
+-- Ember Apprentice (186 // 187) exiles itself and returns transformed when a condition holds;
+-- its back face has an "until your next turn" change, a green-card check after a return, two
+-- emblems and a half-library draw. Hound Keeper (188 // 189) returns transformed when one or
+-- more other Hounds die (once for them all); its back face grants a trigger until your next
+-- turn, has a reflexive trigger, and makes an opponent keep one permanent of each type.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, loyalty, is_face) VALUES
+    (186, 'Ember Apprentice', '{1}{R}',
+         '{T}: Draw a card, then discard a card. If there are three or more cards in your graveyard, exile this creature, then return it to the battlefield transformed under its owner''s control.',
+         1, 2, NULL, 0),
+    (187, 'Ember Adept', '',
+         '+1: Up to one target creature gets -2/-0 until your next turn. -2: Return target instant or sorcery card from your graveyard to your hand. If it''s a green card, add one mana of any color. -3: You get an emblem with "Whenever you cast a spell, target opponent loses 1 life." -5: Draw cards equal to half the number of cards in your library, rounded up. You get an emblem with "You have no maximum hand size."',
+         NULL, NULL, 5, 1),
+    (188, 'Hound Keeper', '{1}{W}',
+         'Whenever one or more other Hounds you control die, you may exile this creature, then return it to the battlefield transformed under its owner''s control.',
+         1, 2, NULL, 0),
+    (189, 'Hound Marshal', '',
+         '+1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn. 0: Create a 1/1 white Hound creature token. When you do, if you control a red permanent other than Hound Marshal, it deals damage equal to the number of creatures you control to any target. -3: Each opponent chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest.',
+         NULL, NULL, 4, 1),
+    (190, 'Hound', '', '', 1, 1, NULL, 0);
+INSERT INTO card_types VALUES (186, 'Creature'), (187, 'Planeswalker'), (188, 'Creature'), (189, 'Planeswalker'),
+    (190, 'Creature');
+INSERT INTO card_supertypes VALUES (187, 'Legendary'), (189, 'Legendary');
+INSERT INTO card_subtypes VALUES (186, 'Human'), (187, 'Ember'), (188, 'Human'), (189, 'Hound'), (190, 'Hound');
+INSERT INTO token_cards (card_id, colors) VALUES (190, 'W');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (186, 187, 'transform', 'R'),
+    (188, 189, 'transform', 'W');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, loyalty) VALUES
+    (186, 1, '', 1, NULL), (187, 1, '', 0, 1), (187, 2, '', 0, -2), (187, 3, '', 0, -3), (187, 4, '', 0, -5),
+    (189, 1, '', 0, 1), (189, 2, '', 0, 0), (189, 3, '', 0, -3);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player, to_zone, granted, once_per_batch)
+    VALUES
+    (187, 5, 'cast', 'any', NULL, 'you', NULL, 1, 0),
+    (188, 1, 'leaves_battlefield', 'another', 'creature Hound you_control', 'any', 'graveyard', 0, 1),
+    (189, 5, 'attacks', 'any', 'creature opponent_controls', 'any', NULL, 1, 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, condition, condition_filter, condition_count, mana, amount_from,
+                          count_filter, continuous_operation, continuous_power, continuous_toughness,
+                          until_your_next_turn, optional, token_card_id, choice_filter) VALUES
+    (186, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (186, 2, 'activated', 'discard', 1, 'you', 1, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (186, 3, 'activated', 'exile_return_transformed', 0, 'self', 1, NULL, NULL, 'graveyard_at_least', NULL, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (187, 1, 'activated', 'apply_continuous', 0, 'creature', 1, NULL, 1, NULL, NULL, 0, NULL, NULL, NULL, 'adjust_stats', -2, 0, 1, NULL, NULL, NULL),
+    (187, 2, 'activated', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 2, 'instant|sorcery', NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (187, 3, 'activated', 'add_mana', 0, 'you', 2, NULL, NULL, 'target_card_matches', 'green', 0, '{W}|{U}|{B}|{R}|{G}', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (187, 4, 'activated', 'create_emblem', 5, 'you', 3, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (187, 5, 'triggered', 'lose_life', 1, 'target_opponent', 5, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (187, 6, 'activated', 'draw', 0, 'you', 4, NULL, NULL, NULL, NULL, 0, NULL, 'half_library', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (187, 7, 'activated', 'no_maximum_hand_size', 0, 'you', 4, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (188, 1, 'triggered', 'exile_return_transformed', 0, 'self', 1, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL, NULL),
+    (189, 1, 'activated', 'grant_trigger', 5, 'none', 1, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL, NULL, NULL),
+    (189, 2, 'triggered', 'apply_continuous', 0, 'event_object', 5, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'adjust_stats', -1, 0, NULL, NULL, NULL, NULL),
+    (189, 3, 'activated', 'create_token', 1, 'you', 2, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 190, NULL),
+    (189, 4, 'activated', 'reflexive_trigger', 6, 'none', 2, NULL, NULL, 'controls_at_least', 'red another', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (189, 5, 'reflexive', 'damage', 0, 'any', 6, NULL, NULL, 'controls_at_least', 'red another', 1, NULL, 'count', 'creature', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (189, 6, 'activated', 'sacrifice_unchosen', 0, 'each_opponent', 3, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'artifact|creature|enchantment|planeswalker');
+
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
 UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;

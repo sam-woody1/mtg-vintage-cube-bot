@@ -43,6 +43,7 @@ struct turn_trigger {
     int controller;
     int ability_index;
     int source_object_id;
+    int until_turn_of = -1;   // "until your next turn": kept past cleanup, until this player's next turn
 };
 
 // A card exiled by a permanent's ability and linked to it (rule 610.3, 607).
@@ -68,6 +69,7 @@ struct Battle {
     turn_step step = turn_step::untap;
     int winner = -1;          // index of the winning player, -1 if none yet, draw_result (-2) for a draw
     int next_object_id = 1;
+    int next_event_batch = 1;   // game_event::batch: objects leaving the battlefield together
     int next_card_id = 1;
     std::vector<card_instance> exile;
     std::vector<temporary_cast_permission> cast_permissions;
@@ -80,6 +82,9 @@ struct Battle {
     // Extra turns still to come; the last one added is taken first (rule 500.7).
     std::vector<int> extra_turns;
     std::vector<turn_trigger> turn_triggers;   // granted "this turn" triggers; they end at cleanup
+    // Emblems' triggered abilities (rule 114): in the command zone for the rest of the game.
+    // source_object_id is -1: an emblem is no permanent.
+    std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order
     std::optional<engine_detail::zone_move_batch> zone_moves;
     int next_zone_choice_id = 1;
@@ -104,6 +109,11 @@ struct Battle {
     bool cleanup_priority = false;
     std::mt19937 rng;
 };
+// The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
+inline std::size_t hand_size_limit(const Battle& b, int player) {
+    return b.players[player].no_max_hand_size ? static_cast<std::size_t>(-1) : static_cast<std::size_t>(max_hand_size);
+}
+
 
 constexpr int draw_result = -2;
 

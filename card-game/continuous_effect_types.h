@@ -54,4 +54,5 @@ struct continuous_effect {
     continuous_filter filter{};
     continuous_change change{};
     bool expires_at_cleanup = true;
+    int until_turn_of = -1;   // "until your next turn": ends as this player's next turn begins
 };

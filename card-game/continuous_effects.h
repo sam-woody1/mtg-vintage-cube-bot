@@ -21,6 +21,8 @@ struct permanent_characteristics {
 
 bool add_continuous_effect(Battle& b, const continuous_effect& effect);
 void expire_continuous_effects(Battle& b);
+// Ends what lasts "until your next turn" as `player`'s turn begins.
+void expire_until_turn_of(Battle& b, int player);
 // No timed effect and no characteristic static ability: printed characteristics are current.
 bool no_continuous_effects(const Battle& b);
 permanent_characteristics current_characteristics(const Battle& b, const permanent& object);

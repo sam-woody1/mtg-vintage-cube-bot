@@ -37,7 +37,8 @@ filter_subject card_filter_subject(const card& source, int controller, int x = 0
 // A permanent's current characteristics (after continuous effects), controller and tapped state.
 filter_subject permanent_filter_subject(const Battle& b, const permanent& object);
 // How many permanents `player` controls that match `filter` ("eight or more lands").
-int controlled_matching(const Battle& b, int player, const target_filter& filter);
+// `source_id`: the object a filter's 'another' leaves out.
+int controlled_matching(const Battle& b, int player, const target_filter& filter, int source_id = 0);
 // `chooser` is the player choosing the target ("you" in "a creature you control").
 bool matches_filter(const target_filter& filter, const filter_subject& subject, int chooser);
 

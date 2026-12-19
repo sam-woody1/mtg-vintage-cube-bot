@@ -1,0 +1,181 @@
+=== exile return ignores stale source
+@ resolution.cpp
+<<<
+            if (!source || source->source->id != entry.source->id) return false;
+            const card_ref whole
+>>>
+            if (!source) return false;
+            const card_ref whole
+
+=== exile return untransformed
+@ resolution.cpp
+<<<
+                back.transformed = true;
+>>>
+                back.transformed = false;
+
+=== exile return never returns
+@ resolution.cpp
+<<<
+            if (whole->transforms() && locate_card(b, *exiled)) {
+>>>
+            if (false) {
+
+=== graveyard_at_least ignored
+@ resolution.cpp
+<<<
+            static_cast<int>(b.players[entry.controller].graveyard.size()) < instruction.condition_count)
+>>>
+            false)
+
+=== graveyard_at_least off by one
+@ resolution.cpp
+<<<
+            static_cast<int>(b.players[entry.controller].graveyard.size()) < instruction.condition_count)
+>>>
+            static_cast<int>(b.players[entry.controller].graveyard.size()) <= instruction.condition_count)
+
+=== another not excluded
+@ targets.cpp
+<<<
+        if ((!filter.another || object.id != source_id) &&
+>>>
+        if (
+=== until your next turn ends at cleanup
+@ effects.cpp
+<<<
+        add_continuous_effect(b, {id, {}, change, until_turn_of < 0, until_turn_of});
+>>>
+        add_continuous_effect(b, {id, {}, change, true, until_turn_of});
+
+=== until your next turn never ends
+@ continuous_effects.cpp
+<<<
+                                 [&](const continuous_effect& effect) { return effect.until_turn_of == player; }),
+>>>
+                                 [&](const continuous_effect& effect) { return false && effect.until_turn_of == player; }),
+
+=== granted trigger until next turn cleared at cleanup
+@ battle.cpp
+<<<
+                                         [](const turn_trigger& each) { return each.until_turn_of < 0; }),
+>>>
+                                         [](const turn_trigger&) { return true; }),
+
+=== granted trigger never expires
+@ continuous_effects.cpp
+<<<
+                                  [&](const turn_trigger& each) { return each.until_turn_of == player; }),
+>>>
+                                  [&](const turn_trigger& each) { return false && each.until_turn_of == player; }),
+
+=== grant ignores duration
+@ resolution.cpp
+<<<
+                                       instruction.until_your_next_turn ? entry.controller : -1});
+>>>
+                                       -1});
+
+=== emblems never trigger
+@ triggers.cpp
+<<<
+    granted.insert(granted.end(), b.emblems.begin(), b.emblems.end());
+>>>
+
+=== hand size ignores emblem
+@ battle.h
+<<<
+    return b.players[player].no_max_hand_size ? static_cast<std::size_t>(-1) : static_cast<std::size_t>(max_hand_size);
+>>>
+    return static_cast<std::size_t>(max_hand_size);
+
+=== half library rounds down
+@ resolution.cpp
+<<<
+    const int half_library = static_cast<int>((b.players[entry.controller].library.size() + 1) / 2);
+>>>
+    const int half_library = static_cast<int>(b.players[entry.controller].library.size() / 2);
+
+=== target card snapshot missing
+@ resolution.cpp
+<<<
+                progress.target_card = card_ref{engine_detail::definition_at(b, *location)};   // a snapshot
+>>>
+                (void)location;
+
+=== target card condition always true
+@ resolution.cpp
+<<<
+        if (instruction.condition == effect_condition::target_card_matches &&
+            (!progress.target_card ||
+>>>
+        if (false &&
+            (!progress.target_card ||
+
+=== batch never shared
+@ zones.cpp
+<<<
+        event.batch = leaving_batch;
+>>>
+        event.batch = b.next_event_batch++;
+
+=== once per batch ignored
+@ triggers.cpp
+<<<
+    if (ability.once_per_batch &&
+>>>
+    if (false &&
+
+=== reflexive trigger never fires
+@ resolution.cpp
+<<<
+            b.priority.pending.push_back(std::move(reflexive));
+>>>
+            (void)reflexive;
+
+=== keep minimum zero
+@ permanent_choice.cpp
+<<<
+        case permanent_choice_purpose::keep:
+            return static_cast<int>(
+>>>
+        case permanent_choice_purpose::keep:
+            return 0 * static_cast<int>(
+
+=== keep accepts any set
+@ permanent_choice.cpp
+<<<
+        if (best_keep(b, player, request->filter, picked).size() != object_ids.size()) return false;
+>>>
+
+=== keep sacrifices kept
+@ permanent_choice.cpp
+<<<
+            if (std::find(object_ids.begin(), object_ids.end(), each->id) == object_ids.end()) rest.push_back(each->id);
+>>>
+            rest.push_back(each->id);
+
+=== keep includes lands
+@ permanent_choice.cpp
+<<<
+            if (!current_has_type(b, object, card_type::land)) found.push_back(&object);
+>>>
+            found.push_back(&object);
+
+=== keep always asks
+@ permanent_choice.cpp
+<<<
+        if (best_keep(b, chooser, filter, found).size() == found.size()) return false;
+>>>
+
+=== sacrifice_unchosen does nothing
+@ resolution.cpp
+<<<
+            case effect_action::sacrifice:
+            case effect_action::sacrifice_unchosen:
+                for (int id : held)
+>>>
+            case effect_action::sacrifice_unchosen: break;
+            case effect_action::sacrifice:
+                for (int id : held)
+

@@ -84,12 +84,13 @@ enum class effect_event {
     put_into_graveyard_from_battlefield,   // this permanent, of any type (dies covers creatures)
     other_creature_dies, other_creature_you_control_enters, land_you_control_enters,
     triggered,  // a triggered ability defined in card_triggers (matched by ability_index)
+    reflexive,  // "When you do, ...": triggered by a reflexive_trigger instruction (rule 603.12)
     delayed     // "at the beginning of the next end step": set up by a then_delayed instruction
 };
 // How many effect events there are. `delayed` must stay the last one.
 constexpr std::size_t effect_event_count = static_cast<std::size_t>(effect_event::delayed) + 1;
 enum class effect_action {
-    damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, change_control, search_library,
+    damage, draw, gain_life, destroy, adjust_stats, counter, exile, exile_return, exile_return_transformed, create_emblem, no_maximum_hand_size, reflexive_trigger, sacrifice_unchosen, change_control, search_library,
     return_graveyard_to_battlefield, return_graveyard_to_owner_battlefield, return_graveyard_to_hand,
     exile_graveyard_card, graveyard_to_library_top, graveyard_to_library_bottom, exile_graveyard, mill,
     graveyard_to_bottom,     // each recipient puts their whole graveyard on the bottom of their library, in a random order
@@ -308,6 +309,10 @@ enum class effect_condition {
     alternative_paid,   // the spell was cast for its alternative cost ("If the {1}{B} cost was paid")
     no_source_counters, // the source has no counters of counter_kind ("if there are no charge counters on it")
     controls_at_least,  // its controller controls condition_count or more permanents matching condition_filter
+                        // ('another': other than the source)
+    graveyard_at_least, // its controller has condition_count or more cards in their graveyard
+    target_card_matches,// the ability's targeted card, as resolution began, matches condition_filter
+                        // ("Return target ... card to your hand. If it's a green card, ...")
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -351,6 +356,7 @@ struct effect {
     // same ability moved ("You lose life equal to its mana value").
     bool amount_is_moved_mana_value = false;
     bool amount_is_source_power = false;   // the source's power (last known, if it has left)
+    bool amount_is_half_library = false;   // half the cards in its controller's library, rounded up
     bool amount_is_count = false;          // permanents the controller controls matching count_filter
     target_filter count_filter{};
     int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
@@ -367,13 +373,15 @@ struct effect {
     int target_group = 0;
     std::optional<keyword> then_gains{};        // "That creature gains haste"
     bool then_gains_until_end_of_turn = false;  // ... "until end of turn"
+    bool until_your_next_turn = false;  // apply_continuous, adjust_stats, grant_trigger: lasts until its
+                                        // controller's next turn instead of until end of turn
     bool then_delayed = false;   // this ability's 'delayed' rows trigger for it at the next end step
     exile_link link = exile_link::none;            // exile, exile_chosen: linked to the source
     trigger_step delay_step = trigger_step::end;   // schedule: when the 'delayed' rows trigger
     bool delay_your_main = false;                  // schedule: at your next main phase instead
     effect_condition condition = effect_condition::none;
     target_filter condition_filter{};      // target_matches: what the target must be; controls_at_least: what to count
-    int condition_count = 0;               // controls_at_least: how many
+    int condition_count = 0;               // controls_at_least, graveyard_at_least: how many
     int mode = 0;                          // a modal spell's mode this instruction belongs to (0: not modal)
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
@@ -501,6 +509,9 @@ struct triggered_ability {
     // Not the permanent's own: a grant_trigger instruction gives it to the controller for the rest
     // of the turn, whether or not the permanent stays ("this turn", rule 603.7).
     bool granted = false;
+    // "Whenever one or more ...": triggers once for all the objects that leave the battlefield
+    // together (rule 603.2c), not once for each.
+    bool once_per_batch = false;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change

@@ -55,8 +55,16 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;
     }
+    // "One or more": once for the batch, so not if this ability already triggered for it.
+    if (ability.once_per_batch &&
+        std::any_of(b.priority.pending.begin(), b.priority.pending.end(), [&](const stack_entry& waiting) {
+            return waiting.source_object_id == source_id && waiting.ability_index == ability_index &&
+                   waiting.event_batch == event.batch;
+        }))
+        return;
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
+    entry.event_batch = event.batch;
     entry.event_object_id = event.object_id;
     entry.event_stack_id = event.stack_object_id;
     b.priority.pending.push_back(std::move(entry));
@@ -131,7 +139,8 @@ void engine_detail::raise_event(Battle& b, const game_event& event) {
         }
     }
     // Granted "this turn" abilities belong to the player, not to an object (a copy: one may be added).
-    const auto granted = b.turn_triggers;
+    auto granted = b.turn_triggers;
+    granted.insert(granted.end(), b.emblems.begin(), b.emblems.end());
     for (const auto& each : granted)
         for (const auto& ability : each.source->triggers)
             if (ability.granted && ability.ability_index == each.ability_index)

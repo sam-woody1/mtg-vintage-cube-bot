@@ -174,6 +174,7 @@ static effect_event parse_event(std::string_view text) {
     if (text == "other_creature_you_control_enters") return effect_event::other_creature_you_control_enters;
     if (text == "land_you_control_enters") return effect_event::land_you_control_enters;
     if (text == "triggered") return effect_event::triggered;
+    if (text == "reflexive") return effect_event::reflexive;
     if (text == "delayed") return effect_event::delayed;
 
     throw std::runtime_error("Unknown effect event: " + std::string(text));
@@ -219,6 +220,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"attach", effect_action::attach},
     {"prepare", effect_action::prepare},
     {"transform", effect_action::transform},
+    {"exile_return_transformed", effect_action::exile_return_transformed},
     {"sacrifice_it", effect_action::sacrifice_it},
     {"exile_it", effect_action::exile_it},
     {"return_it", effect_action::return_it},
@@ -240,6 +242,10 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_hand", effect_action::exile_hand},
     {"extra_turn", effect_action::extra_turn},
     {"grant_trigger", effect_action::grant_trigger},
+    {"create_emblem", effect_action::create_emblem},
+    {"reflexive_trigger", effect_action::reflexive_trigger},
+    {"sacrifice_unchosen", effect_action::sacrifice_unchosen},
+    {"no_maximum_hand_size", effect_action::no_maximum_hand_size},
     {"remove_counter_or_sacrifice", effect_action::remove_counter_or_sacrifice},
     {"sacrifice_source", effect_action::sacrifice_source},
     {"return_to_hand", effect_action::return_to_hand},
@@ -923,10 +929,11 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             throw std::runtime_error("the mana column is required by add_mana and only valid there");
         if (has_mana) set_details(mana_options{parse_produced_options(row.text("mana"))});
         const bool chooses = e.action == effect_action::put_from_hand || e.action == effect_action::sacrifice ||
-                             e.action == effect_action::untap_chosen;
+                             e.action == effect_action::untap_chosen || e.action == effect_action::sacrifice_unchosen;
         if (row.supplied("choice_filter")) {
             if (!chooses)
-                throw std::runtime_error("choice_filter is only valid on put_from_hand, sacrifice and untap_chosen");
+                throw std::runtime_error(
+                    "choice_filter is only valid on put_from_hand, sacrifice, sacrifice_unchosen and untap_chosen");
             card_choice_spec choice{parse_target_filter(row.text("choice_filter"))};
             for (const auto& alternative : choice.filter.alternatives)
                 if (alternative.controller != filter_controller::any || alternative.tapped)
@@ -941,6 +948,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "moved_mana_value") e.amount_is_moved_mana_value = true;
             else if (from == "source_power") e.amount_is_source_power = true;
             else if (from == "count") e.amount_is_count = true;
+            else if (from == "half_library") e.amount_is_half_library = true;
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -955,12 +963,20 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             e.then_gains_until_end_of_turn = row.flag("then_until_end_of_turn");
         }
         if (row.supplied("then_delayed")) e.then_delayed = row.flag("then_delayed");
+        if (row.supplied("until_your_next_turn")) {
+            e.until_your_next_turn = row.flag("until_your_next_turn");
+            if (e.action != effect_action::apply_continuous && e.action != effect_action::adjust_stats &&
+                e.action != effect_action::grant_trigger)
+                throw std::runtime_error("until_your_next_turn is for apply_continuous, adjust_stats and grant_trigger");
+        }
         if (row.supplied("count_filter")) {
             if (!e.amount_is_count) throw std::runtime_error("count_filter belongs to amount_from 'count'");
             // 'another': not the ability's own source ("each other attacking Goblin").
             e.count_filter = parse_target_filter(row.text("count_filter"), true);
         }
         if (e.amount_is_count && e.count_filter.empty()) throw std::runtime_error("amount_from 'count' needs count_filter");
+        if (e.amount_is_half_library && e.action != effect_action::draw)
+            throw std::runtime_error("amount_from 'half_library' is for draw");
         if (row.supplied("amount_kicked")) {
             e.amount_kicked = row.integer("amount_kicked");
             // A fixed amount the kicker replaces: not X, not an amount read from an object.
@@ -1006,18 +1022,21 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "alternative_paid") e.condition = effect_condition::alternative_paid;
             else if (condition == "no_source_counters") e.condition = effect_condition::no_source_counters;
             else if (condition == "controls_at_least") e.condition = effect_condition::controls_at_least;
+            else if (condition == "graveyard_at_least") e.condition = effect_condition::graveyard_at_least;
+            else if (condition == "target_card_matches") e.condition = effect_condition::target_card_matches;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
-        if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches || counts))
-            throw std::runtime_error("condition_filter belongs to (and is needed by) target_matches and controls_at_least");
+        const bool card_matches = e.condition == effect_condition::target_card_matches;
+        if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches || counts || card_matches))
+            throw std::runtime_error(
+                "condition_filter belongs to (and is needed by) target_matches, target_card_matches and controls_at_least");
+        if (card_matches) e.condition_filter = parse_target_filter(row.text("condition_filter"));
         e.condition_count = row.integer("condition_count");
-        if ((e.condition_count > 0) != counts)
-            throw std::runtime_error("controls_at_least needs a positive condition_count, and only it has one");
-        if (counts) {
-            e.condition_filter = parse_target_filter(row.text("condition_filter"));
-            if (e.condition_filter.another) throw std::runtime_error("condition_filter can't use 'another'");
-        }
+        if ((e.condition_count > 0) != (counts || e.condition == effect_condition::graveyard_at_least))
+            throw std::runtime_error(
+                "controls_at_least and graveyard_at_least need a positive condition_count, and only they have one");
+        if (counts) e.condition_filter = parse_target_filter(row.text("condition_filter"), true);   // "other than this"
         if (e.condition == effect_condition::target_matches) {
             if (!is_chosen_target_kind(e.target))
                 throw std::runtime_error("target_matches needs a chosen target");
@@ -1435,7 +1454,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::source_to_library_top || delayed_action;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
-    const bool amount_no_target = e.action == effect_action::grant_trigger ||
+    const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
                                   e.action == effect_action::remove_counter_or_sacrifice;
     if (!no_target && !amount_no_target && t == target_kind::none)
         fail("effect has no target (use 'you', 'any', ...)");
@@ -1511,8 +1530,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             fail("target 'self' is for a permanent's own abilities");
         if (e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
             e.action != effect_action::put_counters && e.action != effect_action::double_counters &&
-            e.action != effect_action::prepare && e.action != effect_action::transform)
-            fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare and transform");
+            e.action != effect_action::prepare && e.action != effect_action::transform &&
+            e.action != effect_action::exile_return_transformed)
+            fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform and "
+                 "exile_return_transformed");
         if (c.has_type(card_type::land) || (!c.has_type(card_type::creature) && e.action == effect_action::adjust_stats))
             fail("adjust_stats on 'self' needs a creature");
     }
@@ -1533,8 +1554,9 @@ static void validate_effect_action(const card& c, const effect& e) {
 
     switch (e.action) {
         case effect_action::damage:
-            if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_recipient_artifacts)
-                fail("effect needs an amount greater than 0");
+            // "Damage equal to the number of creatures you control": amount_from 'count'.
+            if (e.amount_is_count ? e.amount != 0 : e.amount <= 0 && !e.amount_is_x && !e.amount_is_recipient_artifacts)
+                fail("effect needs an amount greater than 0 (amount 0 with amount_from 'count')");
             break;
         case effect_action::damage_unpreventable:
         case effect_action::prevent_damage:
@@ -1545,7 +1567,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::draw:
         case effect_action::gain_life:
         case effect_action::lose_life:
-            if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_target_mana_value && !e.amount_is_target_power &&
+            if (e.amount_is_half_library && (e.action != effect_action::draw || t != target_kind::you || e.amount != 0))
+                fail("amount_from 'half_library' is a draw for you with amount 0");
+            if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_half_library && !e.amount_is_target_mana_value && !e.amount_is_target_power &&
                 !e.amount_is_moved_mana_value)
                 fail("effect needs an amount greater than 0");
             if (!reaches_players(t)) fail("draw and life effects require a player recipient");
@@ -1655,6 +1679,29 @@ static void validate_effect_action(const card& c, const effect& e) {
                 }))
                 fail("grant_trigger's amount names a granted card_triggers row");
             break;
+        case effect_action::reflexive_trigger:
+            if (t != target_kind::none || e.amount <= 0 ||
+                (e.event != effect_event::activated && e.event != effect_event::triggered))
+                fail("reflexive_trigger is in an activated or triggered ability, with target 'none' and the "
+                     "reflexive ability's index");
+            if (std::none_of(c.effects.begin(), c.effects.end(), [&e](const effect& other) {
+                    return other.event == effect_event::reflexive && other.ability_index == e.amount;
+                }))
+                fail("reflexive_trigger's amount names 'reflexive' rows");
+            break;
+        case effect_action::create_emblem:
+            // "You get an emblem with <a triggered ability>": the ability is a granted card_triggers row.
+            if (t != target_kind::you || e.event != effect_event::activated || !c.has_type(card_type::planeswalker))
+                fail("create_emblem is a planeswalker's loyalty ability with target 'you'");
+            if (std::none_of(c.triggers.begin(), c.triggers.end(), [&e](const triggered_ability& ability) {
+                    return ability.granted && ability.ability_index == e.amount;
+                }))
+                fail("create_emblem's amount names a granted card_triggers row");
+            break;
+        case effect_action::no_maximum_hand_size:   // an emblem with "You have no maximum hand size"
+            if (t != target_kind::you || e.amount != 0 || e.event != effect_event::activated || !c.has_type(card_type::planeswalker))
+                fail("no_maximum_hand_size is a planeswalker's emblem with target 'you' and amount 0");
+            break;
         case effect_action::remove_counter_or_sacrifice:
             if (t != target_kind::none || e.amount != 1 || e.counter_kind.empty() || !c.is_permanent() ||
                 (e.event != effect_event::triggered && e.event != effect_event::upkeep))
@@ -1673,6 +1720,16 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (!reaches_players(t) || e.amount <= 0 || e.amount_is_x)
                 fail("put_from_hand and sacrifice need a player recipient and a positive amount");
             break;
+        case effect_action::sacrifice_unchosen: {
+            // "Chooses an artifact, a creature, ... then sacrifices the rest": one card type per category.
+            if (!reaches_players(t) || e.amount != 0) fail("sacrifice_unchosen needs a player recipient and amount 0");
+            const auto& alternatives = e.card_choice().alternatives;
+            if (alternatives.size() < 2 || std::any_of(alternatives.begin(), alternatives.end(), [](const auto& each) {
+                    return each.types.size() != 1 || each.types.front() == card_type::land;
+                }))
+                fail("sacrifice_unchosen's choice_filter lists two or more nonland card types ('artifact|creature')");
+            break;
+        }
         case effect_action::untap_chosen:
             if (t != target_kind::you || e.amount <= 0 || e.amount_is_x)
                 fail("untap_chosen needs target 'you' and a positive amount");
@@ -1680,6 +1737,11 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::return_top_graveyard_creature:
             if (t != target_kind::you || e.amount != 0)
                 fail("return_top_graveyard_creature needs target 'you' and amount 0");
+            break;
+        case effect_action::exile_return_transformed:
+            if (t != target_kind::self || e.amount != 0)
+                fail("exile_return_transformed needs target 'self' and amount 0");
+            if (c.face != face_kind::transform) fail("only a transforming card's front returns transformed");
             break;
         case effect_action::transform:
             if (t != target_kind::self || e.amount != 0) fail("transform needs target 'self' and amount 0");
@@ -1801,6 +1863,7 @@ static std::optional<triggered_ability> make_preset(effect_event event) {
         case effect_event::cast:
         case effect_event::activated:
         case effect_event::triggered:
+        case effect_event::reflexive:
         case effect_event::delayed:
             return std::nullopt;
     }
@@ -1877,6 +1940,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
     condition.nth_this_turn = row.integer("nth_this_turn");
     condition.min_nth_this_turn = row.integer("min_nth_this_turn");
     if (row.supplied("granted")) ability.granted = row.flag("granted");
+    ability.once_per_batch = row.flag("once_per_batch");
+    if (ability.once_per_batch && condition.event != trigger_event::leaves_battlefield)
+        throw std::runtime_error("once_per_batch is for leaves_battlefield");
     if (row.supplied("filter")) ability.filter = parse_target_filter(row.text("filter"));
     ability.if_controls_count = row.integer("if_controls_count");
     if (row.supplied("if_controls_filter") != (ability.if_controls_count > 0))
@@ -2066,9 +2132,10 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                 return e.event == effect_event::triggered && e.ability_index == ability.ability_index;
             })) fail("a card_triggers row has no 'triggered' effect rows");
         if (ability.granted && std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
-                return e.action == effect_action::grant_trigger && e.amount == ability.ability_index;
+                return (e.action == effect_action::grant_trigger || e.action == effect_action::create_emblem) &&
+                       e.amount == ability.ability_index;
             }))
-            fail("a granted trigger needs a grant_trigger instruction");
+            fail("a granted trigger needs a grant_trigger or create_emblem instruction");
         if (ability.granted && condition.subject == trigger_subject::self)
             fail("a granted trigger has no object of its own: subject 'another' or 'any'");
         if (condition.step.has_value() != (event == trigger_event::step_begins))
@@ -2090,7 +2157,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             for (const effect& e : c.effects)
                 if (e.event == effect_event::triggered && e.ability_index == ability.ability_index &&
                     (e.condition != effect_condition::controls_at_least ||
-                     e.condition_count != ability.if_controls_count))
+                     e.condition_count != ability.if_controls_count || e.condition_filter.another))
                     fail("an intervening if's effect rows check it again with the same controls_at_least");
         if ((condition.from || condition.to) && !zone_change) fail("trigger zones are for zone changes");
         if ((event == trigger_event::enters && condition.to) ||
@@ -2116,6 +2183,11 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             fail("this trigger needs a battlefield source");
     }
     for (const auto& e : c.effects) {
+        if (e.event == effect_event::reflexive &&
+            std::count_if(c.effects.begin(), c.effects.end(), [&](const effect& other) {
+                return other.action == effect_action::reflexive_trigger && other.amount == e.ability_index;
+            }) != 1)
+            fail("'reflexive' rows need exactly one reflexive_trigger instruction naming them");
         if (e.event != effect_event::triggered) continue;
         if (std::count_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
                 return ability.effects == effect_event::triggered && ability.ability_index == e.ability_index;
@@ -2196,6 +2268,13 @@ static void validate_follow_ups(const card& c) {
 // earlier top_to_hand instruction of the same ability.
 static void validate_target_mana_value(const card& c, const effect& e) {
     const auto fail = [&c](const std::string& why) { throw std::runtime_error(c.card_name + ": " + why); };
+    // "If it's a green card": an earlier instruction of the same ability targets a graveyard card.
+    if (e.condition == effect_condition::target_card_matches &&
+        std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+            return &earlier < &e && is_graveyard_card_target(earlier.target) && earlier.event == e.event &&
+                   earlier.ability_index == e.ability_index;
+        }))
+        fail("target_card_matches needs an earlier instruction of the same ability targeting a graveyard card");
     if (e.amount_is_moved_mana_value) {
         if (e.action != effect_action::lose_life && e.action != effect_action::gain_life)
             fail("amount_from 'moved_mana_value' needs lose_life or gain_life");

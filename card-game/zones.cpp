@@ -197,6 +197,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         b.players[player].life -= batch.life_reserved[player];
     // Leaves-the-battlefield triggers use one pre-event view, including
     // watchers that are also leaving and creatures whose destination changed (rule 603.10).
+    const int leaving_batch = b.next_event_batch++;
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
         if (!from || from->area != zone::battlefield || plan.move.destination.area == zone::battlefield) continue;
@@ -204,6 +205,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         game_event event{trigger_event::leaves_battlefield, leaving.id, leaving.controller,
                          trigger_zone::battlefield, trigger_zone_of(plan.move.destination.area)};
         event.object = permanent_filter_subject(b, leaving);
+        event.batch = leaving_batch;
         raise_event(b, event);
         if (plan.move.destination.area == zone::graveyard) {
             event.kind = trigger_event::put_into_graveyard;

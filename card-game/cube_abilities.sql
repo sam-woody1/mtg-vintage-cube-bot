@@ -1718,3 +1718,94 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filte
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, counter_kind) VALUES
     (1428, 1, 'activated', 'transform', 0, 'self', 1, NULL, NULL),
     (4428, 1, 'triggered', 'put_counters', 1, 'each_creature', 1, 'another you_control', '+1/+1');
+
+-- Stage 6 part 5: transforming cards with planeswalker back faces.
+
+-- Jace, Vryn's Prodigy: {T}: Draw a card, then discard a card. If there are five or more cards in
+-- your graveyard, exile Jace, then return him to the battlefield transformed under his owner's
+-- control. // Jace, Telepath Unbound: +1: Up to one target creature gets -2/-0 until your next
+-- turn. / −3: You may cast target instant or sorcery card from your graveyard this turn. If that
+-- spell would be put into your graveyard, exile it instead. / −9: You get an emblem with
+-- "Whenever you cast a spell, target opponent mills five cards."
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, loyalty) VALUES
+    (1063, 1, '', 1, NULL), (4063, 1, '', 0, 1), (4063, 2, '', 0, -3), (4063, 3, '', 0, -9);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, granted)
+    VALUES (4063, 4, 'cast', 'any', 'you', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, condition, condition_count, continuous_operation, continuous_power,
+                          continuous_toughness, until_your_next_turn, cast_permission_exile) VALUES
+    (1063, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL),
+    (1063, 2, 'activated', 'discard', 1, 'you', 1, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL),
+    (1063, 3, 'activated', 'exile_return_transformed', 0, 'self', 1, NULL, NULL, 'graveyard_at_least', 5, NULL,
+         NULL, NULL, NULL, NULL),
+    (4063, 1, 'activated', 'apply_continuous', 0, 'creature', 1, NULL, 1, NULL, 0, 'adjust_stats', -2, 0, 1, NULL),
+    (4063, 2, 'activated', 'grant_temporary_cast', 0, 'own_graveyard_card', 2, 'instant|sorcery', NULL, NULL, 0,
+         NULL, NULL, NULL, NULL, 1),
+    (4063, 3, 'activated', 'create_emblem', 4, 'you', 3, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL),
+    (4063, 4, 'triggered', 'mill', 5, 'target_opponent', 4, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL);
+
+-- Cat Warrior: a 2/1 white Cat Warrior creature token (Ajani, Nacatl Pariah).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3022, 'Cat Warrior', '', 2, 1);
+INSERT INTO card_types (card_id, type) VALUES (3022, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3022, 'Cat'), (3022, 'Warrior');
+INSERT INTO token_cards (card_id, colors) VALUES (3022, 'W');
+
+-- Ajani, Nacatl Pariah: When Ajani enters, create a 2/1 white Cat Warrior creature token. /
+-- Whenever one or more other Cats you control die, you may exile Ajani, then return him to the
+-- battlefield transformed under his owner's control. // Ajani, Nacatl Avenger: +2: Put a +1/+1
+-- counter on each Cat you control. / 0: Create a 2/1 white Cat Warrior creature token. When you
+-- do, if you control a red permanent other than Ajani, he deals damage equal to the number of
+-- creatures you control to any target. / −4: Each opponent chooses an artifact, a creature, an
+-- enchantment, and a planeswalker from among the nonland permanents they control, then
+-- sacrifices the rest.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, to_zone, once_per_batch) VALUES
+    (1426, 1, 'enters', 'self', NULL, NULL, 0),
+    (1426, 2, 'leaves_battlefield', 'another', 'creature Cat you_control', 'graveyard', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (4426, 1, '', 2), (4426, 2, '', 0), (4426, 3, '', -4);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          counter_kind, token_card_id, optional, condition, condition_filter, condition_count,
+                          amount_from, count_filter, choice_filter) VALUES
+    (1426, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, 3022, NULL, NULL, NULL, 0, NULL, NULL, NULL),
+    (1426, 2, 'triggered', 'exile_return_transformed', 0, 'self', 2, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL,
+         NULL, NULL),
+    (4426, 1, 'activated', 'put_counters', 1, 'each_creature', 1, 'Cat you_control', '+1/+1', NULL, NULL, NULL,
+         NULL, 0, NULL, NULL, NULL),
+    (4426, 2, 'activated', 'create_token', 1, 'you', 2, NULL, NULL, 3022, NULL, NULL, NULL, 0, NULL, NULL, NULL),
+    (4426, 3, 'activated', 'reflexive_trigger', 4, 'none', 2, NULL, NULL, NULL, NULL, 'controls_at_least',
+         'red another', 1, NULL, NULL, NULL),
+    (4426, 4, 'reflexive', 'damage', 0, 'any', 4, NULL, NULL, NULL, NULL, 'controls_at_least', 'red another', 1,
+         'count', 'creature', NULL),
+    (4426, 5, 'activated', 'sacrifice_unchosen', 0, 'each_opponent', 3, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL,
+         NULL, 'artifact|creature|enchantment|planeswalker');
+
+-- Tamiyo, Inquisitive Student: Flying / Whenever Tamiyo attacks, investigate. / When you draw your
+-- third card in a turn, exile Tamiyo, then return her to the battlefield transformed under her
+-- owner's control. // Tamiyo, Seasoned Scholar: +2: Until your next turn, whenever a creature
+-- attacks you or a planeswalker you control, it gets -1/-0 until end of turn. (With two players,
+-- that is an opponent's attacking creature.) / −3: Return target instant or sorcery card from
+-- your graveyard to your hand. If it's a green card, add one mana of any color. / −7: Draw cards
+-- equal to half the number of cards in your library, rounded up. You get an emblem with "You
+-- have no maximum hand size."
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player, nth_this_turn, granted) VALUES
+    (1434, 1, 'attacks', 'self', NULL, 'any', 0, 0),
+    (1434, 2, 'draws', 'any', NULL, 'you', 3, 0),
+    (4434, 4, 'attacks', 'any', 'creature opponent_controls', 'any', 0, 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (4434, 1, '', 2), (4434, 2, '', -3), (4434, 3, '', -7);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          token_card_id, until_your_next_turn, continuous_operation, continuous_power,
+                          continuous_toughness, condition, condition_filter, mana, amount_from) VALUES
+    (1434, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, 3001, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1434, 2, 'triggered', 'exile_return_transformed', 0, 'self', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+         NULL, NULL),
+    (4434, 1, 'activated', 'grant_trigger', 4, 'none', 1, NULL, NULL, 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (4434, 2, 'triggered', 'apply_continuous', 0, 'event_object', 4, NULL, NULL, NULL, 'adjust_stats', -1, 0, NULL,
+         NULL, NULL, NULL),
+    (4434, 3, 'activated', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 2, 'instant|sorcery', NULL, NULL,
+         NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (4434, 4, 'activated', 'add_mana', 0, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL, 'target_card_matches',
+         'green', '{W}|{U}|{B}|{R}|{G}', NULL),
+    (4434, 5, 'activated', 'draw', 0, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'half_library'),
+    (4434, 6, 'activated', 'no_maximum_hand_size', 0, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+         NULL);

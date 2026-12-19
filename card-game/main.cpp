@@ -450,9 +450,13 @@ static bool do_hand_choice(Battle& b, int player) {
 static bool do_permanent_choice(Battle& b, int player) {
     const auto choice = permanent_choice_for(b, player);
     if (!choice) return false;
-    if (choice->purpose == permanent_choice_purpose::sacrifice)
+    if (choice->purpose == permanent_choice_purpose::sacrifice) {
         std::cout << "Player " << player << ", choose exactly " << choice->count << " permanent(s) to sacrifice.\n";
-    else
+    } else if (choice->purpose == permanent_choice_purpose::keep) {
+        std::cout << "Player " << player << ", keep one each of:";
+        for (const auto& category : choice->categories) std::cout << ' ' << category;
+        std::cout << " (" << choice->min << " in all, each for a different one). The rest are sacrificed.\n";
+    } else
         std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to untap (-1 to stop).\n";
     for (std::size_t i = 0; i < choice->options.size(); ++i) std::cout << i << ": " << choice->options[i].name << '\n';
     const auto indexes = read_picks(choice->count, choice->min, choice->options.size());
@@ -741,11 +745,11 @@ static bool do_attacks(Battle& b){
 // Cleanup: if the active player has too many cards, they choose what to discard.
 static bool do_discard(Battle& b){
     const Player& p = b.players[b.active_player];
-    if(p.hand.size() <= static_cast<std::size_t>(max_hand_size)){
+    if(p.hand.size() <= hand_size_limit(b, b.active_player)){
         advance_step(b);             // nothing to discard
         return true;
     }
-    const std::size_t extra = p.hand.size() - static_cast<std::size_t>(max_hand_size);
+    const std::size_t extra = p.hand.size() - hand_size_limit(b, b.active_player);
     std::cout << "\nPlayer " << b.active_player << ", you have " << p.hand.size()
               << " cards. Discard " << extra << ":\n";
     show_hand(p);

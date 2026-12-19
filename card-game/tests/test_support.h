@@ -186,6 +186,7 @@ void run_planeswalker_tests(const std::vector<card>& deck, const std::vector<car
 void run_equipment_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_card_face_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_transform_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_planeswalker_face_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);
@@ -216,6 +217,7 @@ void run_cube_stage6a_tests(const std::vector<card>& deck, const std::vector<car
 void run_cube_stage6b_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage6c_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage6d_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage6e_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -248,6 +250,7 @@ extern const std::vector<std::string> cube_stage6a_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage6b_cards_with_tests;   // cube_stage6b_tests.cpp
 extern const std::vector<std::string> cube_stage6c_cards_with_tests;   // cube_stage6c_tests.cpp
 extern const std::vector<std::string> cube_stage6d_cards_with_tests;   // cube_stage6d_tests.cpp
+extern const std::vector<std::string> cube_stage6e_cards_with_tests;   // cube_stage6e_tests.cpp
 
 // A started game in player 0's first main phase with empty mana pools, and the helpers most
 // behaviour tests need. Test files derive from it to add their own.

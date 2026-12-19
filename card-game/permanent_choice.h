@@ -11,7 +11,12 @@ struct Battle;
 // What a chosen permanent is for.
 enum class permanent_choice_purpose {
     sacrifice,   // "sacrifices a creature": exactly `count`
-    untap        // "untap up to three lands": at most `count`
+    untap,       // "untap up to three lands": at most `count`
+    // "Chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland
+    // permanents they control, then sacrifices the rest": one kept permanent for each of the
+    // filter's alternatives, each kept for a different one, as many as possible; every other
+    // nonland permanent is sacrificed.
+    keep
 };
 
 // A paused choice of permanents the chooser controls, while a spell or ability resolves.
@@ -33,15 +38,18 @@ struct permanent_choice_view {
     int request_id;
     permanent_choice_purpose purpose;
     int count;   // at most this many may be picked
-    int min;     // and at least this many (equal to count for a sacrifice, 0 for an untap)
+    int min;     // and at least this many (equal to count for a sacrifice, 0 for an untap; for a
+                 // keep, the most that can be kept, which is exactly how many must be)
     std::vector<permanent_choice_option> options;   // the eligible permanents, in battlefield order
+    std::vector<std::string> categories{};          // keep: what one permanent each is kept as
+    std::vector<int> suggested{};                   // keep: one valid set to keep
 };
 
 int permanent_choice_player(const Battle& b);
 std::optional<permanent_choice_view> permanent_choice_for(const Battle& b, int viewer);
 // `object_ids` are distinct eligible permanents, between `min` and `count` of them.
 bool choose_permanents(Battle& b, int player, int request_id, const std::vector<int>& object_ids);
-// The first `count` options.
+// The first `count` options; for a keep, the suggested set.
 std::vector<int> default_permanent_choice(const permanent_choice_view& view);
 
 namespace engine_detail {

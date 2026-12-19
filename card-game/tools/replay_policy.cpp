@@ -206,7 +206,7 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::discard: {
             discard_action discard;
             const auto& hand = b.players[player].hand;
-            for (std::size_t i = max_hand_size; i < hand.size(); ++i) discard.object_ids.push_back(hand[i].id);
+            for (std::size_t i = hand_size_limit(b, player); i < hand.size(); ++i) discard.object_ids.push_back(hand[i].id);
             action.payload = std::move(discard);
             break;
         }

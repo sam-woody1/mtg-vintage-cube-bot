@@ -31,7 +31,7 @@ game_decision current_decision(const Battle& b) {
     if (b.step == turn_step::declare_attackers) return {decision_kind::attackers, b.active_player};
     if (b.step == turn_step::declare_blockers) return {decision_kind::blockers, 1 - b.active_player};
     if (b.step == turn_step::combat_damage) return {decision_kind::combat_damage, b.active_player};
-    if (b.step == turn_step::cleanup && b.players[b.active_player].hand.size() > max_hand_size)
+    if (b.step == turn_step::cleanup && b.players[b.active_player].hand.size() > hand_size_limit(b, b.active_player))
         return {decision_kind::discard, b.active_player};
     return {decision_kind::advance, -1};
 }

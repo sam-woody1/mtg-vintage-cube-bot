@@ -1,0 +1,41 @@
+jace loot no discard | DELETE FROM card_effects WHERE card_id=1063 AND position=2
+jace transforms at four | UPDATE card_effects SET condition_count=4 WHERE card_id=1063 AND position=3
+jace transforms always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1063 AND position=3
+jace no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1063
+jace plus until end of turn | UPDATE card_effects SET until_your_next_turn=NULL WHERE card_id=4063 AND position=1
+jace plus -1 | UPDATE card_effects SET continuous_power=-1 WHERE card_id=4063 AND position=1
+jace plus +2 loyalty | UPDATE card_activated_abilities SET loyalty=2 WHERE card_id=4063 AND ability_index=1
+jace minus two | UPDATE card_activated_abilities SET loyalty=-2 WHERE card_id=4063 AND ability_index=2
+jace cast any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=4063 AND position=2
+jace no exile | UPDATE card_effects SET cast_permission_exile=NULL WHERE card_id=4063 AND position=2
+jace emblem mills four | UPDATE card_effects SET amount=4 WHERE card_id=4063 AND position=4
+jace emblem any player | UPDATE card_triggers SET player='any' WHERE card_id=4063
+jace loyalty 4 | UPDATE cards SET loyalty=4 WHERE id=4063
+ajani no token | DELETE FROM card_triggers WHERE card_id=1426 AND ability_index=1
+ajani any creature dies | UPDATE card_triggers SET filter='creature you_control' WHERE card_id=1426 AND ability_index=2
+ajani opponents cats | UPDATE card_triggers SET filter='creature Cat' WHERE card_id=1426 AND ability_index=2
+ajani each cat | UPDATE card_triggers SET once_per_batch=0 WHERE card_id=1426 AND ability_index=2
+ajani must return | UPDATE card_effects SET optional=NULL WHERE card_id=1426 AND position=2
+ajani plus any creature | UPDATE card_effects SET target_filter='you_control' WHERE card_id=4426 AND position=1
+ajani plus three | UPDATE card_activated_abilities SET loyalty=3 WHERE card_id=4426 AND ability_index=1
+ajani zero no condition | UPDATE card_effects SET condition=NULL, condition_filter=NULL, condition_count=0 WHERE card_id=4426 AND position=3
+ajani zero counts itself | UPDATE card_effects SET condition_filter='red' WHERE card_id=4426 AND position=3; UPDATE card_effects SET condition_filter='red' WHERE card_id=4426 AND position=4
+ajani damage per land | UPDATE card_effects SET count_filter='land' WHERE card_id=4426 AND position=4
+ajani keep no planeswalker | UPDATE card_effects SET choice_filter='artifact|creature|enchantment' WHERE card_id=4426 AND position=5
+ajani minus three | UPDATE card_activated_abilities SET loyalty=-3 WHERE card_id=4426 AND ability_index=3
+ajani token 1/1 | UPDATE cards SET power=1 WHERE id=3022
+ajani token not cat | DELETE FROM card_subtypes WHERE card_id=3022 AND subtype='Cat'
+ajani avenger white only | UPDATE card_faces SET face_colors='W' WHERE card_id=1426
+tamiyo no flying | DELETE FROM card_keywords WHERE card_id=1434
+tamiyo no clue | DELETE FROM card_triggers WHERE card_id=1434 AND ability_index=1
+tamiyo second card | UPDATE card_triggers SET nth_this_turn=2 WHERE card_id=1434 AND ability_index=2
+tamiyo any player draws | UPDATE card_triggers SET player='any' WHERE card_id=1434 AND ability_index=2
+tamiyo plus this turn | UPDATE card_effects SET until_your_next_turn=NULL WHERE card_id=4434 AND position=1
+tamiyo plus own attackers | UPDATE card_triggers SET filter='creature' WHERE card_id=4434
+tamiyo plus -2 | UPDATE card_effects SET continuous_power=-2 WHERE card_id=4434 AND position=2
+tamiyo minus any card | UPDATE card_effects SET target_filter=NULL WHERE card_id=4434 AND position=3
+tamiyo mana always | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=4434 AND position=4
+tamiyo mana if blue | UPDATE card_effects SET condition_filter='blue' WHERE card_id=4434 AND position=4
+tamiyo draw seven | UPDATE card_effects SET amount_from=NULL, amount=7 WHERE card_id=4434 AND position=5
+tamiyo keeps hand size | DELETE FROM card_effects WHERE card_id=4434 AND position=6
+tamiyo loyalty 3 | UPDATE cards SET loyalty=3 WHERE id=4434

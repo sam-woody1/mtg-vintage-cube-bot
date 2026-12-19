@@ -17,10 +17,11 @@ static std::vector<int> permanent_ids(const Battle& b, const std::vector<target>
     return ids;
 }
 
+// Until end of turn, or (`until_turn_of` a player) until that player's next turn.
 static void apply_timed_change(Battle& b, const std::vector<target>& targets,
-                               const continuous_change& change) {
+                               const continuous_change& change, int until_turn_of = -1) {
     for (int id : permanent_ids(b, targets))
-        add_continuous_effect(b, {id, {}, change});
+        add_continuous_effect(b, {id, {}, change, until_turn_of < 0, until_turn_of});
 }
 
 // Everything an effect with this target kind affects.
@@ -192,6 +193,11 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::attach:
         case effect_action::prepare:
         case effect_action::transform:
+        case effect_action::exile_return_transformed:
+        case effect_action::create_emblem:
+        case effect_action::reflexive_trigger:
+        case effect_action::sacrifice_unchosen:
+        case effect_action::no_maximum_hand_size:
         case effect_action::sacrifice_source:
         case effect_action::source_to_opponent:
         case effect_action::top_to_hand:
@@ -234,7 +240,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::adjust_stats: {
             continuous_change change{continuous_operation::adjust_stats};
             change.stats = {e.amount, e.amount};
-            apply_timed_change(b, targets, change);
+            apply_timed_change(b, targets, change, e.until_your_next_turn ? controller : -1);
             break;
         }
         case effect_action::counter:
@@ -315,9 +321,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (e.amount_is_count) {   // "+1/+0 for each ...": the change once per counted object
                     continuous_change scaled = *change;
                     scaled.stats = {change->stats.power * e.amount, change->stats.toughness * e.amount};
-                    if (e.amount != 0) apply_timed_change(b, targets, scaled);
+                    if (e.amount != 0) apply_timed_change(b, targets, scaled, e.until_your_next_turn ? controller : -1);
                 } else {
-                    apply_timed_change(b, targets, *change);
+                    apply_timed_change(b, targets, *change, e.until_your_next_turn ? controller : -1);
                 }
             }
             break;

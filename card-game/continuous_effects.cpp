@@ -245,6 +245,17 @@ bool add_continuous_effect(Battle& b, const continuous_effect& effect) {
     return true;
 }
 
+void expire_until_turn_of(Battle& b, int player) {
+    auto& effects = b.continuous_effects;
+    effects.erase(std::remove_if(effects.begin(), effects.end(),
+                                 [&](const continuous_effect& effect) { return effect.until_turn_of == player; }),
+                  effects.end());
+    auto& triggers = b.turn_triggers;
+    triggers.erase(std::remove_if(triggers.begin(), triggers.end(),
+                                  [&](const turn_trigger& each) { return each.until_turn_of == player; }),
+                   triggers.end());
+}
+
 void expire_continuous_effects(Battle& b) {
     auto& effects = b.continuous_effects;
     const auto expired = [&](const continuous_effect& effect) {

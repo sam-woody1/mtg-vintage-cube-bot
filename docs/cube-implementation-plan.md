@@ -25,7 +25,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 3 | Keywords, counters, tokens, combat (done) | 223 | 42 |
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
-| 6 | Planeswalkers, attachments, faces, copy (286 after part 4) | 552 | ~99 |
+| 6 | Planeswalkers, attachments, faces, copy (289 after part 5) | 552 | ~99 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -627,6 +627,34 @@ The design is in [transform-design.md](transform-design.md).
 - Waiting: the other double-faced cards (planeswalker backs, daybound, sagas, lands) need
   their own mechanics first.
 - Mutations: `tools/mutations/stage6d-transform.txt` and `tools/mutations/engine/stage6d.txt`.
+
+### Part 5: planeswalker back faces (done, 289 playable)
+
+- Effect action `exile_return_transformed` (target `self`): exiles the permanent and returns it
+  transformed under its owner's control, a new object with its back face's printed loyalty.
+  Nothing happens if it left or changed face first; a card that can't transform stays exiled.
+- Conditions `graveyard_at_least` (with `condition_count`) and `target_card_matches` (the
+  ability's targeted graveyard card, as resolution began: "If it's a green card"). A
+  `controls_at_least` filter may use `another` ("a red permanent other than Ajani").
+- `until_your_next_turn` on `apply_continuous`, `adjust_stats` and `grant_trigger`: kept past
+  cleanup and ended as the controller's next turn begins.
+- Emblems: `create_emblem` (a granted trigger row that lasts the game, `Battle::emblems`) and
+  `no_maximum_hand_size` (`hand_size_limit`).
+- `amount_from 'half_library'` for draws. `card_triggers.once_per_batch`: "one or more ... die"
+  triggers once for objects leaving the battlefield together (603.2c).
+- Reflexive triggers: `reflexive_trigger` (amount = an ability index) puts the `reflexive` rows
+  on the stack as it resolves; they choose their targets then (603.12). Damage may use
+  `amount_from 'count'`.
+- `sacrifice_unchosen`: each player keeps one nonland permanent for each `choice_filter` type
+  (each permanent for a different one, as many as possible) and sacrifices the rest, through
+  `permanent_choice_purpose::keep`. The view suggests a largest valid set.
+- Engine tests are in `tests/planeswalker_face_tests.cpp`, with fixture cards 186-190 and 21
+  rejected rows.
+- Playable: Jace, Vryn's Prodigy, Ajani, Nacatl Pariah and Tamiyo, Inquisitive Student. Tests
+  are in `tests/cube_stage6e_tests.cpp`.
+- Limits: Tamiyo's +2 trigger is "a creature an opponent controls attacks", which is the same
+  with two players.
+- Mutations: `tools/mutations/stage6e-planeswalker-faces.txt` and `tools/mutations/engine/stage6e.txt`.
 
 ## Per-mechanic workflow
 

@@ -26,6 +26,8 @@ bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition
         case effect_condition::alternative_paid: return entry.alternative;
         case effect_condition::no_source_counters: return true;   // resolution checks the source
         case effect_condition::controls_at_least: return true;    // resolution counts with the filter
+        case effect_condition::graveyard_at_least: return true;   // resolution counts with condition_count
+        case effect_condition::target_card_matches: return true;  // resolution checks the snapshot
     }
     return false;
 }
@@ -152,12 +154,16 @@ int target_power(const Battle& b, const stack_target& stored) {
 bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     const effect& instruction = entry.source->effects[progress.order[progress.next_effect - 1]];
     const int count = instruction.amount_is_x ? entry.x : instruction.amount;
+    // "Half the number of cards in your library, rounded up", counted as the draws begin.
+    const int half_library = static_cast<int>((b.players[entry.controller].library.size() + 1) / 2);
     while (!progress.players_left.empty()) {
         const int player = progress.players_left.front();
         progress.players_left.erase(progress.players_left.begin());
         const auto& filter = instruction.card_choice();
         switch (instruction.action) {
-            case effect_action::draw: engine_detail::draw_cards(b, player, count); break;
+            case effect_action::draw:
+                engine_detail::draw_cards(b, player, instruction.amount_is_half_library ? half_library : count);
+                break;
             case effect_action::put_from_hand:
                 if (engine_detail::start_hand_put(b, player, count, filter)) return true;
                 break;
@@ -168,6 +174,10 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 break;
             case effect_action::untap_chosen:
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::untap, count, filter))
+                    return true;
+                break;
+            case effect_action::sacrifice_unchosen:
+                if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::keep, 0, filter))
                     return true;
                 break;
             default: {
@@ -195,6 +205,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 for (int id : held) moves.push_back({id, {zone::battlefield}});
                 break;
             case effect_action::sacrifice:
+            case effect_action::sacrifice_unchosen:
                 for (int id : held) moves.push_back({id, engine_detail::sacrifice_destination()});
                 break;
             case effect_action::exile_chosen:
@@ -243,6 +254,21 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 source && source->source->id == entry.source->id)
                 transform_permanent(b, source->id);
             return must_wait();
+        case effect_action::exile_return_transformed: {
+            // "Exile it, then return it to the battlefield transformed under its owner's control." Only
+            // the same object (rule 400.7); a card that can't transform stays in exile (rule 712.14a).
+            const permanent* source = find_permanent(b, entry.source_object_id);
+            if (!source || source->source->id != entry.source->id) return false;
+            const card_ref whole = source->transformed ? source->whole_card : source->source;
+            const auto exiled = move_card(b, source->id, {zone::exile});
+            if (!exiled || must_wait()) return must_wait();
+            if (whole->transforms() && locate_card(b, *exiled)) {
+                zone_destination back{zone::battlefield};
+                back.transformed = true;
+                move_card(b, *exiled, back);
+            }
+            return must_wait();
+        }
         case effect_action::sacrifice_source:   // only one its controller still controls (rule 701.21a)
             if (const permanent* source = find_permanent(b, entry.source_object_id);
                 source && source->controller == entry.controller) {
@@ -301,8 +327,22 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::exile_self:
             progress.spell_to_exile = true;
             return false;
+        case effect_action::reflexive_trigger: {   // "When you do, ..." (rule 603.12)
+            stack_entry reflexive{stack_entry_kind::trigger, entry.controller, entry.source, effect_event::reflexive,
+                                  {}, instruction.amount};
+            reflexive.source_object_id = entry.source_object_id;
+            b.priority.pending.push_back(std::move(reflexive));
+            return false;
+        }
+        case effect_action::create_emblem:
+            b.emblems.push_back({entry.source, entry.controller, instruction.amount, -1});
+            return false;
+        case effect_action::no_maximum_hand_size:
+            b.players[entry.controller].no_max_hand_size = true;
+            return false;
         case effect_action::grant_trigger:
-            b.turn_triggers.push_back({entry.source, entry.controller, instruction.amount, entry.source_object_id});
+            b.turn_triggers.push_back({entry.source, entry.controller, instruction.amount, entry.source_object_id,
+                                       instruction.until_your_next_turn ? entry.controller : -1});
             return false;
         case effect_action::remove_counter_or_sacrifice: {   // rule 702.32a
             permanent* source = find_permanent(b, entry.source_object_id);
@@ -350,6 +390,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::exile_chosen:
         case effect_action::put_from_hand:
         case effect_action::sacrifice:
+        case effect_action::sacrifice_unchosen:
         case effect_action::untap_chosen:
             progress.players_left = recipients(b, entry, instruction, chosen);
             return continue_per_player(b, entry, progress);
@@ -476,6 +517,9 @@ void engine_detail::resolve_top(Battle& b) {
         progress.legal_targets.push_back(chosen && is_valid_target(b, specs[i], located, entry.controller));
         progress.target_mana_values.push_back(target_mana_value(b, entry.targets[i]));
         progress.target_powers.push_back(target_power(b, entry.targets[i]));
+        if (const int id = entry.targets[i].graveyard_id; !progress.target_card && id > 0)
+            if (const auto location = engine_detail::locate_card(b, id))
+                progress.target_card = card_ref{engine_detail::definition_at(b, *location)};   // a snapshot
     }
     // It doesn't resolve if every target it chose is now illegal (rule 608.2b). With "up to" targets
     // it may have chosen none, and then it resolves.
@@ -631,7 +675,16 @@ void engine_detail::resume_resolution(Battle& b) {
             !target_still_matches(b, instruction, chosen, entry.controller))
             continue;
         if (instruction.condition == effect_condition::controls_at_least &&
-            controlled_matching(b, entry.controller, instruction.condition_filter) < instruction.condition_count)
+            controlled_matching(b, entry.controller, instruction.condition_filter, entry.source_object_id) <
+                instruction.condition_count)
+            continue;
+        if (instruction.condition == effect_condition::target_card_matches &&
+            (!progress.target_card ||
+             !matches_filter(instruction.condition_filter, card_filter_subject(*progress.target_card, entry.controller),
+                             entry.controller)))
+            continue;
+        if (instruction.condition == effect_condition::graveyard_at_least &&
+            static_cast<int>(b.players[entry.controller].graveyard.size()) < instruction.condition_count)
             continue;
         // "Until this leaves the battlefield" does nothing once the source has left (rule 610.3c).
         if (instruction.link == exile_link::until_source_leaves && !find_permanent(b, entry.source_object_id)) continue;

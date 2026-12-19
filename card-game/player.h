@@ -51,6 +51,7 @@ struct Player {
     int spells_cast_this_turn = 0;    // for "your second spell each turn"
     int cards_drawn_this_turn = 0;    // for "their second card each turn"
     int turns_started = 0;   // turns this player has begun, counting the current one
+    bool no_max_hand_size = false;    // an emblem's "You have no maximum hand size"
     int mulligans = 0;
     bool mulligan_bottomed = false;
     bool kept_hand = false;     // true once this player keeps their opening hand

@@ -124,10 +124,12 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     return subject;
 }
 
-int controlled_matching(const Battle& b, int player, const target_filter& filter) {
+int controlled_matching(const Battle& b, int player, const target_filter& filter, int source_id) {
     int count = 0;
     for (const auto& object : b.players[player].battlefield)
-        if (matches_filter(filter, permanent_filter_subject(b, object), player)) ++count;
+        if ((!filter.another || object.id != source_id) &&
+            matches_filter(filter, permanent_filter_subject(b, object), player))
+            ++count;
     return count;
 }
 
