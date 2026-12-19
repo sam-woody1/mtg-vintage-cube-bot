@@ -20,7 +20,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(card_game_sqlite PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 add_library(card_engine STATIC
     abilities.cpp battle.cpp cards.cpp casting_permissions.cpp combat.cpp combat_damage.cpp
-    continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp graveyard_effects.cpp
+    continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp legal_actions.cpp action_text.cpp graveyard_effects.cpp
     hand_choice.cpp library_look.cpp optional_choice.cpp protection.cpp color_choice.cpp mana_payment.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
     zone_replacements.cpp sacrifice_costs.cpp permanent_choice.cpp static_abilities.cpp triggers.cpp zones.cpp)
 target_compile_features(card_engine PUBLIC cxx_std_17)
@@ -54,6 +54,12 @@ target_link_libraries(card-engine-replay PRIVATE card_engine)
 card_game_warnings(card-engine-replay)
 add_dependencies(card-engine-replay card_database)
 
+# Random-play fuzzer over legal_game_actions (see tools/fuzz_games.cpp).
+add_executable(fuzz_games tools/fuzz_games.cpp)
+target_link_libraries(fuzz_games PRIVATE card_engine Threads::Threads)
+card_game_warnings(fuzz_games)
+add_dependencies(fuzz_games card_database)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(card_engine_tests
@@ -62,7 +68,7 @@ if(BUILD_TESTING)
         tests/graveyard_effect_tests.cpp tests/graveyard_cast_tests.cpp
         tests/casting_permission_tests.cpp tests/continuous_effect_tests.cpp tests/effects_catalog_tests.cpp
         tests/zone_replacement_tests.cpp tests/zone_event_tests.cpp
-        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp tests/hand_choice_tests.cpp tests/optional_choice_tests.cpp tests/each_player_tests.cpp tests/trigger_event_tests.cpp tests/counter_variant_tests.cpp tests/sacrifice_cost_tests.cpp tests/resolution_choice_tests.cpp tests/delayed_trigger_tests.cpp tests/keyword_tests.cpp tests/counter_tests.cpp tests/token_tests.cpp tests/stage3_extra_tests.cpp tests/stage3_combat_tests.cpp tests/stage3_part6_tests.cpp tests/stage4_part1_tests.cpp tests/stage4_part2_tests.cpp tests/stage4_part3_tests.cpp tests/stage4_part4_tests.cpp tests/stage4_part5_tests.cpp tests/rng_tests.cpp tests/static_ability_tests.cpp tests/alternative_cost_tests.cpp tests/modal_spell_tests.cpp tests/planeswalker_tests.cpp tests/equipment_tests.cpp tests/card_face_tests.cpp tests/transform_tests.cpp tests/planeswalker_face_tests.cpp
+        tests/damage_prevention_tests.cpp tests/draw_replacement_tests.cpp tests/target_filter_tests.cpp tests/search_filter_tests.cpp tests/library_look_tests.cpp tests/hand_choice_tests.cpp tests/optional_choice_tests.cpp tests/each_player_tests.cpp tests/trigger_event_tests.cpp tests/counter_variant_tests.cpp tests/sacrifice_cost_tests.cpp tests/resolution_choice_tests.cpp tests/delayed_trigger_tests.cpp tests/keyword_tests.cpp tests/counter_tests.cpp tests/token_tests.cpp tests/stage3_extra_tests.cpp tests/stage3_combat_tests.cpp tests/stage3_part6_tests.cpp tests/stage4_part1_tests.cpp tests/stage4_part2_tests.cpp tests/stage4_part3_tests.cpp tests/stage4_part4_tests.cpp tests/stage4_part5_tests.cpp tests/rng_tests.cpp tests/static_ability_tests.cpp tests/alternative_cost_tests.cpp tests/modal_spell_tests.cpp tests/planeswalker_tests.cpp tests/equipment_tests.cpp tests/card_face_tests.cpp tests/transform_tests.cpp tests/planeswalker_face_tests.cpp tests/legal_actions_tests.cpp
         tests/cube_catalog_tests.cpp
         tests/cube_card_tests.cpp tests/cube_stage1_tests.cpp tests/cube_stage1b_tests.cpp
         tests/cube_stage2_tests.cpp tests/cube_stage2b_tests.cpp
@@ -73,4 +79,13 @@ if(BUILD_TESTING)
     add_test(NAME engine COMMAND card_engine_tests)
     add_test(NAME replay_default COMMAND card-engine-replay)
     add_test(NAME replay_alternate COMMAND card-engine-replay 42)
+    # A short random-play run: 20 games of up to 30 turns with each policy (a few seconds).
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fuzz-smoke")
+    foreach(policy uniform kinds)
+        add_test(NAME fuzz_smoke_${policy}
+                 COMMAND fuzz_games --games 20 --turns 30 --policy ${policy}
+                         --db "${CMAKE_CURRENT_BINARY_DIR}/cards.db" --out "${CMAKE_CURRENT_BINARY_DIR}/fuzz-smoke")
+        set_tests_properties(fuzz_smoke_${policy} PROPERTIES TIMEOUT 120
+            ENVIRONMENT "CUBE_IMPLEMENTED=${CMAKE_CURRENT_SOURCE_DIR}/cube_implemented.txt")
+    endforeach()
 endif()

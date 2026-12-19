@@ -317,6 +317,26 @@ Forest and Mountain supplied separately. From the build directory, run
 `card-engine-replay 83` to play both decks through the action API and check
 that replay reaches the same result. The pilot is a deterministic test driver.
 
+## Legal actions and fuzzing
+
+`legal_game_actions(b)` lists a capped, deterministic subset of the legal actions for
+`current_decision(b)`, each one checked with `is_legal_game_action`; it always includes passing
+or declining where that is legal. Where the space is too large (targets, X, subsets, crew,
+attacks, blocks and library arrangements) it is cut off in a fixed order at the caps in
+`legal_action_caps`, which lists every limit.
+`format_game_action` and `parse_game_action` write an action as one line of text.
+
+`fuzz_games` plays seeded games between random policies with random 40-card decks of the
+playable cube cards and basic lands. From the build directory:
+
+    fuzz_games --games 500 --first 0 --out fuzz           # seeds 1..500, uniform policy
+    fuzz_games --games 500 --policy kinds --out fuzz      # a kind of action first, then one of it
+    fuzz_games --replay fuzz/fail-123.txt                 # replay a failure
+
+It reports exceptions, crashes, hangs, decisions with no legal action, refused actions, stalled
+turns, broken invariants and logs that don't replay, and writes each failed game's seed, decks
+and actions to `fail-<seed>.txt`. Run it with the compiler's runtime DLLs first on `PATH`.
+
 ## Playing
 
 Run card-game.exe from the build folder.

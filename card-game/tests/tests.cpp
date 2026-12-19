@@ -5,6 +5,7 @@
 // Each CHECK prints PASS or FAIL. The program returns 1 if anything failed.
 // To add a test: write a new static void test_something(), then call it from main().
 
+#include <cstdlib>
 #include "battle.h"
 #include "combat.h"
 #include "effects.h"
@@ -18,6 +19,13 @@
 
 int passed = 0;
 int failed = 0;
+
+void stop_if_fail_fast() {
+    static const bool fail_fast = std::getenv("CARD_TESTS_FAIL_FAST") != nullptr;
+    if (!fail_fast) return;
+    std::cout << "\n" << passed << " passed, " << failed << " failed\n" << std::flush;
+    std::exit(1);
+}
 
 static const std::string database = "cards.db";
 static const std::string deck_name = "Red Green Starter";
@@ -612,7 +620,12 @@ int main() {
         return 1;
     }
 
+    // CARD_TESTS_ONLY=cube runs only the cube card tests and the catalog check (card-row mutants
+    // change only cube cards; the engine tests use fixture cards).
+    const char* only = std::getenv("CARD_TESTS_ONLY");
+    const bool cube_only = only && std::string(only) == "cube";
     try {
+      if (!cube_only) {
         test_load_deck(deck);
         test_start_battle(deck);
         test_mulligan_and_bottom(deck);
@@ -675,6 +688,8 @@ int main() {
         run_card_face_tests(deck, all);
         run_transform_tests(deck, all);
         run_planeswalker_face_tests(deck, all);
+        run_legal_actions_tests(deck, all);
+      }
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
         run_cube_stage1b_tests(deck, all);
@@ -712,6 +727,7 @@ int main() {
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";
         ++failed;
+        stop_if_fail_fast();
     }
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";

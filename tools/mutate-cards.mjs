@@ -49,9 +49,12 @@ const workers = Array.from({ length: jobs }, (_, i) => {
   return folder;
 });
 
+let baselineDone = false;   // the baseline runs every test, in full
 function runTests(folder) {
   return new Promise((done) => {
-    const child = spawn(join(folder, exeName), [], { cwd: folder });
+    // Only the cube card tests can see a cube row change; stop at the first failure.
+    const env = baselineDone ? { ...process.env, CARD_TESTS_ONLY: "cube", CARD_TESTS_FAIL_FAST: "1" } : process.env;
+    const child = spawn(join(folder, exeName), [], { cwd: folder, env });
     let stdout = "", stderr = "";
     child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
     child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
@@ -68,6 +71,7 @@ function runTests(folder) {
 
 copyFileSync(pristine, join(workers[0], "cards.db"));
 const baseline = await runTests(workers[0]);
+baselineDone = true;
 if (baseline.kind !== "passed") {
   console.error(`Baseline does not pass: ${baseline.detail}`);
   process.exit(1);

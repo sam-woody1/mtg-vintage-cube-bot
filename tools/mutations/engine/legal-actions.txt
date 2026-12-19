@@ -1,0 +1,484 @@
+# legal_game_actions, the action text format, and the fuzzer's dead-token fix; then the review
+# fixes (must-attack creatures, costs paid, crew, large scry and surveil, the caps).
+
+=== dead tokens linger until the next check
+@ state_actions.cpp
+<<<
+        if (b.zone_moves) return changed;
+        // The checks repeat until none apply (rule 704.3): tokens that just died cease to exist.
+        erase_all_tokens();
+>>>
+        if (b.zone_moves) return changed;
+
+=== listing skips the legality probe
+@ legal_actions.cpp
+<<<
+        if (!is_legal_game_action(b, action)) return false;
+>>>
+
+=== pass left out
+@ legal_actions.cpp
+<<<
+        probe(pass_action{});
+>>>
+
+=== lands left out
+@ legal_actions.cpp
+<<<
+                probe(play_action{object.id});
+>>>
+
+=== adventures left out
+@ legal_actions.cpp
+<<<
+            if (definition.face_card && (definition.face == face_kind::adventure || definition.face == face_kind::modal) &&
+>>>
+            if (definition.face_card && definition.face == face_kind::modal &&
+
+=== back faces left out
+@ legal_actions.cpp
+<<<
+            if (definition.face_card && (definition.face == face_kind::adventure || definition.face == face_kind::modal) &&
+>>>
+            if (definition.face_card && definition.face == face_kind::adventure &&
+
+=== hand abilities left out
+@ legal_actions.cpp
+<<<
+                if (ability.from_hand) activations(definition, ability, object.id, nullptr);
+>>>
+                if (false) activations(definition, ability, object.id, nullptr);
+
+=== graveyard casts left out
+@ legal_actions.cpp
+<<<
+            if (!object.source->cast_from_graveyard) continue;
+>>>
+            continue;
+
+=== permissions left out
+@ legal_actions.cpp
+<<<
+            if (permission.player != player) continue;
+>>>
+            continue;
+
+=== prepared spells left out
+@ legal_actions.cpp
+<<<
+            if (object.prepared && object.source->face_card)
+>>>
+            if (false)
+
+=== activated abilities left out
+@ legal_actions.cpp
+<<<
+                if (!ability.from_hand) activations(object.source, ability, object.id, &object);
+>>>
+                if (false) activations(object.source, ability, object.id, &object);
+
+=== mana abilities left out
+@ legal_actions.cpp
+<<<
+        for (const auto& object : state.battlefield) mana_activations(object.id, mana_abilities_of(b, object));
+>>>
+
+=== hand mana abilities left out
+@ legal_actions.cpp
+<<<
+        for (const auto& object : state.hand) mana_activations(object.id, hand_mana_abilities(object.source));
+>>>
+
+=== alternative costs left out
+@ legal_actions.cpp
+<<<
+            else if (alternatives) options.push_back(&option);
+>>>
+
+=== kicker left out
+@ legal_actions.cpp
+<<<
+                if (kicked && !kicker) continue;
+>>>
+                if (kicked) continue;
+
+=== X fixed at zero
+@ legal_actions.cpp
+<<<
+                if (base.x_count > 0) xs = x_values(mana_available(state) / base.x_count);
+>>>
+                if (false) xs = x_values(mana_available(state) / base.x_count);
+
+=== X one too few
+@ legal_actions.cpp
+<<<
+std::vector<int> x_values(int upper) { return range(0, std::clamp(upper, 0, max_x)); }
+>>>
+std::vector<int> x_values(int upper) { return range(0, std::clamp(upper - 1, 0, max_x)); }
+
+=== only the first mode
+@ legal_actions.cpp
+<<<
+            for (auto pick : combinations(rule.count, k, cost_variants - result.size())) {
+>>>
+            for (auto pick : combinations(rule.count, k, 1)) {
+
+=== crew left out
+@ legal_actions.cpp
+<<<
+        if (ability.crew > 0) crews = crew_choices(ability.crew, source_id);
+>>>
+
+=== up-to targets never left unchosen
+@ legal_actions.cpp
+<<<
+        if (spec.optional) options.push_back(target{});
+>>>
+
+=== mulligan left out
+@ legal_actions.cpp
+<<<
+        probe(mulligan_action{});
+>>>
+
+=== bottoms left out
+@ legal_actions.cpp
+<<<
+        for (auto& picked : id_subsets(hand, state.mulligans, state.mulligans, card_sets)) probe(bottom_action{picked});
+>>>
+
+=== trigger targets left out
+@ legal_actions.cpp
+<<<
+            for (const auto& targets : sets) probe(trigger_action{i, targets});
+>>>
+            probe(trigger_action{i, {}});
+
+=== attacks at planeswalkers left out
+@ legal_actions.cpp
+<<<
+            for (int walker : planeswalkers) attack(attack_action{ids, std::vector<int>(ids.size(), walker)});
+>>>
+
+=== every attacker subset even when large
+@ legal_actions.cpp
+<<<
+        if (able.size() <= attack_all_subsets_up_to) {
+>>>
+        if (able.size() <= attack_all_subsets_up_to + 1) {
+
+=== canonical attacks without all but one
+@ legal_actions.cpp
+<<<
+                declarations.push_back(with_required(rest));
+>>>
+
+=== canonical blocks without pairs
+@ legal_actions.cpp
+<<<
+                for (const auto& pair : combinations(static_cast<int>(creatures.size()), 2, block_pairs))
+>>>
+                for (const auto& pair : combinations(static_cast<int>(creatures.size()), 2, 0))
+
+=== canonical blocks without spreading
+@ legal_actions.cpp
+<<<
+            candidates.push_back(std::move(spread));
+>>>
+
+=== blocks only by tapped creatures
+@ legal_actions.cpp
+<<<
+            if (current_has_type(b, object, card_type::creature) && !object.tapped) creatures.push_back(object.id);
+>>>
+            if (current_has_type(b, object, card_type::creature) && object.tapped) creatures.push_back(object.id);
+
+=== no trample damage to the player
+@ legal_actions.cpp
+<<<
+            if (choice.can_damage_defender) add(lethal_then(-1));
+>>>
+
+=== damage never piled on one blocker
+@ legal_actions.cpp
+<<<
+                    all.blockers.push_back({choice.blockers[i].id, i == k ? choice.damage : 0});
+>>>
+                    all.blockers.push_back({choice.blockers[i].id, 0});
+
+=== cleanup discards one too many
+@ legal_actions.cpp
+<<<
+        const int extra = static_cast<int>(hand.size() - limit);
+>>>
+        const int extra = static_cast<int>(hand.size() - limit) + 1;
+
+=== life payment never offered
+@ legal_actions.cpp
+<<<
+        const int count = choice->kind == zone_choice_kind::pay_life ? 2 : static_cast<int>(choice->options.size());
+>>>
+        const int count = choice->kind == zone_choice_kind::pay_life ? 1 : static_cast<int>(choice->options.size());
+
+=== distributions left out
+@ legal_actions.cpp
+<<<
+                if (left == 0) splits.push_back(split);
+>>>
+
+=== event choices only the first
+@ legal_actions.cpp
+<<<
+            for (std::size_t i = 0; i < choice->options.size(); ++i)
+                probe(game_event_action{choice->id, static_cast<int>(i)});
+>>>
+            probe(game_event_action{choice->id, 0});
+
+=== searches never find nothing
+@ legal_actions.cpp
+<<<
+        probe(search_action{search->request_id, std::nullopt});
+>>>
+
+=== scry keeps the order seen
+@ legal_actions.cpp
+<<<
+                        choice.top = top.size() <= scry_orders_up_to ? order : top;
+>>>
+                        choice.top = top;
+
+=== arrange only as seen
+@ legal_actions.cpp
+<<<
+                    do orders.push_back(order); while (std::next_permutation(order.begin(), order.end()));
+>>>
+                    orders.push_back(ids);
+
+=== take never optional
+@ legal_actions.cpp
+<<<
+                const int lo = look->spec.take_optional ? 0 : look->must_take;
+>>>
+                const int lo = look->must_take;
+
+=== hand choices only the fewest
+@ legal_actions.cpp
+<<<
+        for (auto& picked : id_subsets(eligible, view->min, view->count, card_sets))
+>>>
+        for (auto& picked : id_subsets(eligible, view->min, view->min, card_sets))
+
+=== optional never declined
+@ legal_actions.cpp
+<<<
+        probe(optional_action{view->request_id, false});
+>>>
+
+=== colors only white
+@ legal_actions.cpp
+<<<
+        for (card_color color : {card_color::white, card_color::blue, card_color::black, card_color::red,
+                                 card_color::green})
+>>>
+        for (card_color color : {card_color::white})
+
+=== payment never declined
+@ legal_actions.cpp
+<<<
+        probe(payment_action{view->request_id, false});
+>>>
+
+=== no mana abilities while paying
+@ legal_actions.cpp
+<<<
+        probe(payment_action{view->request_id, false});
+        all_mana_abilities();
+>>>
+        probe(payment_action{view->request_id, false});
+
+=== permanent choices only the first
+@ legal_actions.cpp
+<<<
+        for (auto& picked : picks) probe(permanent_choice_action{view->request_id, std::move(picked)});
+>>>
+        if (!picks.empty()) probe(permanent_choice_action{view->request_id, std::move(picks.front())});
+
+=== advance not listed
+@ legal_actions.cpp
+<<<
+        case decision_kind::advance: list.probe(advance_action{}); break;
+>>>
+        case decision_kind::advance: break;
+
+=== listing for any player
+@ legal_actions.cpp
+<<<
+    if (current_decision(b).player != player) return {};
+>>>
+
+=== text drops the tapped creatures
+@ action_text.cpp
+<<<
+               c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face);
+>>>
+               c.pitch_ids, c.return_ids, c.modes, c.adventure, c.back_face);
+
+=== text accepts trailing words
+@ action_text.cpp
+<<<
+    if (r.in >> rest) return std::nullopt;   // trailing text
+>>>
+
+=== text accepts a bad boolean
+@ action_text.cpp
+<<<
+    if (!a.number(raw) || (raw != 0 && raw != 1)) return false;
+>>>
+    if (!a.number(raw)) return false;
+
+=== the creatures that must attack not listed first
+@ legal_actions.cpp
+<<<
+        std::vector<std::vector<int>> declarations{with_required({}), able};
+>>>
+        std::vector<std::vector<int>> declarations{able};
+
+=== all attackers not listed first
+@ legal_actions.cpp
+<<<
+        std::vector<std::vector<int>> declarations{with_required({}), able};
+>>>
+        std::vector<std::vector<int>> declarations{with_required({})};
+
+=== canonical attacks without the creatures that must attack
+@ legal_actions.cpp
+<<<
+            for (int id : able) declarations.push_back(with_required({id}));
+>>>
+            for (int id : able) declarations.push_back({id});
+
+=== attack declarations not cut off
+@ legal_actions.cpp
+<<<
+            if (listed < attack_sets && probe(std::move(action))) ++listed;
+>>>
+            if (probe(std::move(action))) ++listed;
+
+=== attack declarations repeated
+@ legal_actions.cpp
+<<<
+            if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+>>>
+
+=== graveyard casts priced at the printed cost
+@ legal_actions.cpp
+<<<
+            }, &object.source->cast_from_graveyard->cost);
+>>>
+            });
+
+=== permission casts priced at the printed cost
+@ legal_actions.cpp
+<<<
+            }, permission.alternate_cost ? &*permission.alternate_cost : nullptr);
+>>>
+            });
+
+=== the cost paid ignored
+@ legal_actions.cpp
+<<<
+                mana_cost base = option ? option->mana : paid ? *paid : definition.cost;
+>>>
+                mana_cost base = option ? option->mana : definition.cost;
+
+=== no default Phyrexian payment
+@ legal_actions.cpp
+<<<
+    std::vector<std::vector<bool>> result{{}};
+>>>
+    std::vector<std::vector<bool>> result;
+
+=== crew with tapped creatures
+@ legal_actions.cpp
+<<<
+            if (object.id != source_id && !object.tapped && current_has_type(b, object, card_type::creature) &&
+>>>
+            if (object.id != source_id && current_has_type(b, object, card_type::creature) &&
+
+=== crew without the strongest creatures first
+@ legal_actions.cpp
+<<<
+        std::vector<std::vector<int>> result{greedy};
+>>>
+        std::vector<std::vector<int>> result;
+
+=== crew strongest first unordered
+@ legal_actions.cpp
+<<<
+        std::stable_sort(strongest.begin(), strongest.end(), [&](std::size_t x, std::size_t y) { return power[x] > power[y]; });
+>>>
+
+=== crew sets that don't need every member
+@ legal_actions.cpp
+<<<
+                if (sum < needed || sum - weakest >= needed) continue;
+>>>
+                if (sum < needed) continue;
+
+=== crew sets without enough power
+@ legal_actions.cpp
+<<<
+                if (sum < needed || sum - weakest >= needed) continue;
+>>>
+                if (sum - weakest >= needed) continue;
+
+=== crew strongest-first set repeated
+@ legal_actions.cpp
+<<<
+                if (sorted == greedy) continue;
+>>>
+
+=== crew sets not cut off
+@ legal_actions.cpp
+<<<
+                if (result.size() >= cost_card_sets) break;
+            }
+        return result;
+>>>
+            }
+        return result;
+
+=== crew sets barely looked at
+@ game_actions.h
+<<<
+constexpr std::size_t crew_subsets_scanned = 512;
+>>>
+constexpr std::size_t crew_subsets_scanned = 1;
+
+=== scry never all on top first
+@ legal_actions.cpp
+<<<
+                add(none);
+                if (n > 0) add(all);
+>>>
+                if (n > 0) add(all);
+
+=== scry never all away first
+@ legal_actions.cpp
+<<<
+                if (n > 0) add(all);
+>>>
+
+=== scry lists all away twice
+@ legal_actions.cpp
+<<<
+                    if (moved != all) add(moved);
+>>>
+                    add(moved);
+
+=== scry splits only the first card
+@ legal_actions.cpp
+<<<
+                const int split = std::min(n, scry_split_cards);
+>>>
+                const int split = std::min(n, 1);

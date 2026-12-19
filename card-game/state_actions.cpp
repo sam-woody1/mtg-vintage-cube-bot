@@ -45,12 +45,15 @@ bool check_state_based_actions(Battle& b) {
         objects.erase(std::remove_if(objects.begin(), objects.end(), gone), objects.end());
         if (objects.size() != before) changed = true;
     };
-    for (auto& player : b.players) {
-        erase_tokens(player.hand);
-        erase_tokens(player.graveyard);
-        erase_tokens(player.library);
-    }
-    erase_tokens(b.exile);
+    const auto erase_all_tokens = [&] {
+        for (auto& player : b.players) {
+            erase_tokens(player.hand);
+            erase_tokens(player.graveyard);
+            erase_tokens(player.library);
+        }
+        erase_tokens(b.exile);
+    };
+    erase_all_tokens();
     // A permanent with both +1/+1 and -1/-1 counters loses that many of each (rule 704.5q).
     for (auto& player : b.players)
         for (auto& object : player.battlefield) {
@@ -99,5 +102,7 @@ bool check_state_based_actions(Battle& b) {
         changed = true;
         engine_detail::move_battlefield_to_graveyard(b, deaths);
         if (b.zone_moves) return changed;
+        // The checks repeat until none apply (rule 704.3): tokens that just died cease to exist.
+        erase_all_tokens();
     }
 }

@@ -116,3 +116,50 @@ bool is_legal_game_action(const Battle& b, const game_action& action);
 // action, if any, and leaves the battle at the last accepted state.
 std::optional<std::size_t> replay_game(Battle& b, const game_setup& setup,
                                        const std::vector<game_action>& actions);
+
+// Limits on legal_game_actions for choices whose full space is too large to list. Each family of
+// combinations is walked in a fixed (lexicographic) order and cut off at its cap, so the same
+// game always gives the same list. Every hard-coded limit of the enumerator is here.
+namespace legal_action_caps {
+constexpr int max_x = 10;                  // X (and "pay X life", loyalty -X) runs 0..min(this, what is affordable)
+constexpr std::size_t target_sets = 48;    // target combinations per way of casting or activating
+constexpr std::size_t target_rows = 384;   // rows of the per-target product looked at for those (repeats dropped)
+// For one way of casting or activating: after this many target sets in a row are refused with none
+// accepted, the rest are skipped (they fail for a reason the targets don't change, such as mana).
+constexpr int refusals_before_giving_up = 2;
+constexpr std::size_t cost_variants = 96;  // cost choices (modes, alternative costs, sacrifices, ...) per card or ability
+constexpr std::size_t card_sets = 64;      // subsets of cards or permanents (discards, bottoms, sacrifices, picks)
+constexpr std::size_t cost_card_sets = 8;  // subsets for one cost component (pitch, discard, exile, return, crew)
+constexpr std::size_t sacrifice_rows = 32; // rows of the "sacrifice a ..." product looked at (repeats dropped)
+constexpr std::size_t crew_subsets_scanned = 512;  // crew sets looked at for minimal ones (after the strongest-first set)
+constexpr int phyrexian_all_up_to = 3;     // every life/mana pick up to this many Phyrexian symbols; then all mana,
+                                           // all life (and always the engine's default)
+// Attacks: every subset of up to attack_all_subsets_up_to creatures, beyond that none, all, each
+// alone and all but one (each with the creatures that must attack). A declaration sends every
+// attacker at the defending player or every attacker at one planeswalker, never a mix.
+constexpr std::size_t attack_all_subsets_up_to = 6;
+constexpr std::size_t attack_sets = 96;    // attack declarations listed (legal ones counted)
+constexpr std::size_t block_sets = 96;     // block declarations (every combination when they fit, then canonical ones)
+constexpr std::size_t block_pairs = 16;    // canonical blocks: pairs of blockers per attacker (for menace)
+constexpr std::size_t damage_sets = 48;    // combat damage assignments
+constexpr std::size_t look_sets = 64;      // library_look arrangements
+constexpr std::size_t scry_orders_up_to = 3;  // scry/surveil: every order of the cards kept on top, up to this many
+constexpr int scry_split_cards = 6;        // scry/surveil: top/away splits of this many first cards (after all top, all away)
+constexpr int arrange_orders_up_to = 4;    // arrange: every order up to this many cards, then canonical ones
+constexpr std::size_t distributions = 48;  // damage prevention distributions
+}
+
+// A capped, deterministic subset of the legal actions for the current decision (current_decision),
+// each accepted by is_legal_game_action, within the limits of legal_action_caps. It always includes
+// passing or declining where that is legal (pass, keep, no attack or block, no search pick, ...),
+// so it is empty only when the game is over. Mana is paid automatically from the pool (no
+// allocation) and hybrid symbols use the engine's default; Phyrexian symbols are listed both ways
+// and with the engine's default. tap_action is left out: mana_action with ability 0 does the same.
+std::vector<game_action> legal_game_actions(const Battle& b);
+// The same, or nothing when `player` isn't the one deciding.
+std::vector<game_action> legal_game_actions(const Battle& b, int player);
+
+// One action as a line of text, and back (for replays and logs). parse_game_action returns
+// nothing for text that isn't a whole action.
+std::string format_game_action(const game_action& action);
+std::optional<game_action> parse_game_action(const std::string& text);

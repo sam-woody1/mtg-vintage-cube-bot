@@ -657,6 +657,49 @@ The design is in [transform-design.md](transform-design.md).
   with two players.
 - Mutations: `tools/mutations/stage6e-planeswalker-faces.txt` and `tools/mutations/engine/stage6e.txt`.
 
+## Legal actions and random-play fuzzing (done)
+
+The foundation for training a model to play: an action space and a way to shake out engine bugs.
+
+- `legal_game_actions(b)` (`game_actions.h`, `legal_actions.cpp`) lists a capped, deterministic
+  subset of the legal actions for `current_decision(b)`, always including passing or declining
+  where that is legal. It covers passing, lands, spells from hand, graveyard, exile permissions,
+  adventures, back faces and prepared permanents (with alternative costs, kicker, modes,
+  escalate, X, Phyrexian life, sacrifices, pitches and returns), activated and loyalty abilities
+  (with crew, discard and exile costs), mana abilities, attacks, blocks, combat damage, the
+  cleanup discard, the opening hand, and every paused choice. Each candidate is kept only if
+  `is_legal_game_action` accepts it, so no rule is written twice. Mana comes from the pool
+  automatically and hybrid symbols use the engine's default; `tap_action` is left out (it is
+  `mana_action` ability 0).
+- Large spaces are cut off in a fixed order at the caps in `legal_action_caps`: X up to 10 (and
+  what is affordable), 48 target sets (from 384 product rows) and 96 cost choices per way of
+  casting, 64 card subsets, 8 subsets per cost component (32 sacrifice rows), every Phyrexian
+  pick up to 3 symbols (and the engine default), crew as the strongest creatures first then
+  minimal sets (8 sets, 512 looked at), every attack subset up to 6 attackers (then none, all,
+  each alone, all but each one; must-attack creatures always added; every attacker at the player
+  or every one at a single planeswalker, never a mix; 96 legal declarations), every block
+  combination up to 96 (then none, each single block, all on one attacker, 16 pairs on each
+  attacker, spread out), 48 damage assignments (lethal in order with the rest on the player or
+  one blocker, or all on one blocker), 64 library_look arrangements (scry/surveil: all top and
+  all away first, splits of the first 6 cards, every order up to 3 on top; arrange: every order
+  up to 4 cards) and 48 prevention splits. After two refused target sets in a row with none
+  accepted, the rest for that cost are skipped.
+- `format_game_action` / `parse_game_action` (`action_text.cpp`) write an action as one line.
+- `fuzz_games` (`tools/fuzz_games.cpp`) plays seeded games between random policies (`uniform`
+  over the listed actions, or `kinds`: a kind first, then an action of it) with random two-color
+  decks of 23 implemented cube cards and 17 basics. It fails a game on an exception, a crash or
+  hang (a journal file survives the process), a decision with no listed action, a listed action
+  the engine refuses, 3000 actions in one turn, a broken invariant (each card in one place,
+  unique object IDs, state-based actions done whenever a player has priority, listing changing
+  nothing), or a log that doesn't replay to the same game. Each failure is a replay file that
+  `fuzz_games --replay` feeds to `replay_game`.
+- Runs: 2000 uniform games (seeds 1-2000, 40-turn cap) and 3000 `kinds` games (seeds
+  2001-5000, 60-turn cap), all clean after one fix.
+- Bug found and fixed: a token that died to a state-based action stayed in the graveyard until
+  the next check, so a player could get priority with it there (rule 704.3: the checks repeat).
+- Engine tests are in `tests/legal_actions_tests.cpp`; mutations in
+  `tools/mutations/engine/legal-actions.txt`.
+
 ## Stage 7: the remaining cards
 
 Stage 7 works through the cards left after Stage 6, in order of cards unlocked per unit of
@@ -680,7 +723,7 @@ worktrees and are merged, tested and mutation-checked together.
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
 2. Implement it in the engine, with focused unit tests that use original fixture cards.
-3. Expose any new decision through `game_actions` (legality probe and typed submission), and update the CLI and the replay policy.
+3. Expose any new decision through `game_actions` (legality probe, typed submission and `legal_game_actions`), and update the CLI and the replay policy.
 4. Author the cube cards that the mechanic completes, each with a behaviour test.
 5. Regenerate the coverage and catalog, then run the full build and CTest.
 6. Commit one mechanic per commit.

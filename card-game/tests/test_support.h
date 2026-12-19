@@ -11,11 +11,14 @@
 
 extern int passed;
 extern int failed;
+// With CARD_TESTS_FAIL_FAST set (the mutation runners set it), the first failure prints the
+// summary line and exits: a mutant is caught as soon as one check fails.
+void stop_if_fail_fast();
 
 #define CHECK(condition)                                                    \
     do {                                                                    \
         if (condition) { ++passed; }                                        \
-        else { ++failed; std::cout << "  FAIL  line " << __LINE__ << ": " #condition "\n"; } \
+        else { ++failed; std::cout << "  FAIL  line " << __LINE__ << ": " #condition "\n"; stop_if_fail_fast(); } \
     } while (0)
 
 inline card find_card(const std::vector<card>& cards, const std::string& name) {
@@ -187,6 +190,7 @@ void run_equipment_tests(const std::vector<card>& deck, const std::vector<card>&
 void run_card_face_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_transform_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_planeswalker_face_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_catalog_tests();
 void run_cube_card_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage1_tests(const std::vector<card>& deck, const std::vector<card>& all);

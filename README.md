@@ -8,6 +8,8 @@ The C++ engine and its tests are in [card-game](card-game/README.md).
 
 Zone moves track physical card identity, object identity, and ownership. Entry and graveyard replacements can pause before a move commits. Effects can grant temporary permission to cast one card from a graveyard or exile. The battlefield evaluator supports type, color, ability, and stat changes. Remaining requirements include broader casting permissions, additional continuous and replacement effects, card faces, and special permanent types. Gleemox is retained as an explicit cube entry with a digital-only flag. [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) · [Gleemox printing history](https://www.maintable.app/en/mtg/cards/90255/gleemox/)
 
+`legal_game_actions` lists a capped, deterministic subset of the legal actions for the current decision (always including pass or decline where legal), which is the action space for training a model to play. `fuzz_games` plays seeded games between random policies with random decks of the playable cube cards and writes any failure as a replay; see [Legal actions and fuzzing](card-game/README.md#legal-actions-and-fuzzing).
+
 The engine includes two [seeded replay decks](card-game/README.md#headless-actions-and-replay) built from a small singleton fixture pool and basic lands.
 
 To regenerate the audit and SQL registry, pass Scryfall's compressed Oracle JSONL snapshot and its source URL to the script from the project root.

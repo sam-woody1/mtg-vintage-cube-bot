@@ -81,9 +81,9 @@ const setting = (name) => cache.match(new RegExp(`^${name}:[A-Z]+=(.*)$`, "m"))?
 const exeName = process.platform === "win32" ? "card_engine_tests.exe" : "card_engine_tests";
 const threads = Math.max(1, Math.floor(availableParallelism() / jobs));
 
-function run(command, commandArgs, cwd) {
+function run(command, commandArgs, cwd, env = process.env) {
   return new Promise((done) => {
-    const child = spawn(command, commandArgs, { cwd });
+    const child = spawn(command, commandArgs, { cwd, env });
     let output = "";
     child.stdout.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
     child.stderr.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
@@ -106,8 +106,11 @@ async function rebuild(worker) {
   return run("cmake", ["--build", worker.build, "--", `-j${threads}`], worker.folder);
 }
 
+// After the baseline, a mutant stops at its first failing check (it is caught either way).
+let baselineDone = false;
 async function runTests(worker) {
-  const { output } = await run(join(worker.build, exeName), [], worker.build);
+  const env = baselineDone ? { ...process.env, CARD_TESTS_FAIL_FAST: "1" } : process.env;
+  const { output } = await run(join(worker.build, exeName), [], worker.build, env);
   const summary = output.match(/(\d+) passed, (\d+) failed/g)?.at(-1);
   if (!summary) return { kind: "crashed", detail: "no summary" };
   return { kind: / 0 failed/.test(summary) ? "passed" : "failed", detail: summary };
@@ -126,6 +129,7 @@ await Promise.all(workers.map(async (worker) => {
   }
 }));
 const baseline = await runTests(workers[0]);
+baselineDone = true;
 if (baseline.kind !== "passed") {
   console.error(`Baseline does not pass: ${baseline.detail}`);
   process.exit(1);
