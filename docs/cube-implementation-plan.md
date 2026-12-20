@@ -1320,6 +1320,55 @@ worktrees and are merged, tested and mutation-checked together.
   becomes-target triggers with a per-turn limit; targeting of creature spells).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane R): Equipment and attachments (done, 441 playable)
+
+- Cards: Nettlecyst; Kaldra Compleat; Sword of the Meek; Iron Man Armor; Lion Sash; Thieving
+  Skydiver; Tony Stark // The Invincible Iron Man; Esika's Chariot; The Fantasticar; Urza's Saga.
+  Tests are in `tests/cube_stage7u_tests.cpp`. Cube tokens 3540 (a black 0/0 Phyrexian Germ, for
+  living weapon), 3541 ("Artifact Construct", Urza's Saga's 0/0 that counts artifacts), 3542 (a
+  green 2/2 Cat) and 3543 ("Flying Construct", a 4/4 with flying and haste). Token names are
+  unique, and 3006 already is "Construct".
+- Engine, counted bonuses: continuous operation `adjust_stats_per_count` (layer 7c) adds the
+  stats once for each permanent matching a filter, or each counter of a kind on the source. As a
+  static (`adjust_stats` rows): `object_filter` ("for each artifact and/or enchantment you
+  control", "you" the source's controller) or the new `card_static_abilities.counter_kind` (Lion
+  Sash: its +1/+1 counters). As `apply_continuous`: `count_filter`, "you" being the affected
+  permanent's controller (Iron Man Armor). Every bonus in the layer is counted before any applies.
+- Engine, reconfigure (rule 702.151): keyword `reconfigure`. Attached, the permanent's printed
+  characteristics lose Creature and its creature types, so state-based actions leave it attached;
+  unattached (its creature left), it is a creature again. Its abilities are rows: `attach` with
+  filter `another you_control`, and the new action `unattach` with activation condition
+  `attached`. `attach` may now also be a triggered ability's (Iron Man Armor's enters trigger).
+- Engine, triggers: event `deals_combat_damage_to_creature` (subject `self` or `attached`; target
+  `event_object` is the creature dealt damage, for `exile` or `destroy`; Kaldra Compleat).
+  `card_triggers.from_graveyard`: an enters trigger about another permanent that works only while
+  its card is in its owner's graveyard, controlled by the owner, with the new action
+  `return_self_attach` (Sword of the Meek). `card_triggers.min_source_x` ("if it was kicked" for
+  kicker {X}; the trigger's X is the source's, so its target may say `mv<=x`).
+  `card_triggers.nth_noncreature`: a cast trigger's `nth_this_turn` counts noncreature spells
+  only (`Player::noncreature_spells_cast_this_turn`; The Fantasticar).
+- Engine, other: kicker {X} (one {X}, a permanent spell without X of its own; kicked, X is at
+  least 1, in the cast and the legal actions). `attach_to_source` attaches an Equipment that an
+  earlier row took control of (`previous_target`) or put onto the battlefield (`none`) to the
+  source creature. `gain_ability` with the `gained` column of `card_activated_abilities` and
+  `card_mana_abilities`: an ability that works once the permanent's own instruction has given it
+  (`permanent::gained_abilities`; Urza's Saga's chapters). Filter term `cost={1}`: an exact
+  printed mana cost. Urza's Saga is a land Saga (the generator allows layout `saga`); Tony Stark is
+  a modal double-faced card that transforms. `last_known_x` keeps a permanent's X as it leaves.
+- Decisions: no new decision kinds. The CLI lists only gained abilities a permanent has; the legal
+  actions skip X 0 for kicker {X}; the replay policy needs nothing new.
+- Fixture cards 540-544 (Tallying Plate, Grafting Hook, Waking Totem, Tuskbreaker, Trinket Call)
+  and engine tests, with rejected rows, in `tests/equipment_extra_tests.cpp`. The oracle-cost
+  check reads "Reconfigure {N}" as two abilities and a Saga's quoted gained abilities.
+- Known limits: a `cost=` filter can't tell no mana cost from {0}. The Fantasticar's "becomes an
+  artifact creature" adds the Creature type (it is already an artifact). Kaldra's granted trigger
+  is the Equipment's own ability about the creature it equips, so it stops if the Equipment is
+  unattached even mid-combat (the printed one is the creature's). Gained abilities aren't copied
+  by token copies.
+- Not yet: Springheart Nantuko (bestow: an Aura spell cast for an alternative cost that becomes a
+  creature when unattached, and a landfall payment that depends on what it is attached to).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
