@@ -31,8 +31,16 @@ const permanent_choice_request* pending_choice(const Battle& b) {
 // The permanents the chooser controls that fit. Untapping an untapped permanent does nothing, so
 // only tapped ones are offered for an untap.
 std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_choice_purpose purpose,
-                                       const target_filter& filter, int excluded_id = 0) {
+                                       const target_filter& filter, int excluded_id = 0, int vote_controller = -1) {
     std::vector<const permanent*> found;
+    if (purpose == permanent_choice_purpose::vote) {   // lane O: a permanent the spell's controller doesn't control
+        for (const auto& player : b.players)
+            for (const auto& object : player.battlefield)
+                if (object.controller != vote_controller &&
+                    matches_filter(filter, permanent_filter_subject(b, object), chooser))
+                    found.push_back(&object);
+        return found;
+    }
     for (const auto& object : b.players[chooser].battlefield) {
         if (purpose == permanent_choice_purpose::untap && !object.tapped) continue;
         if (excluded_id != 0 && object.id == excluded_id) continue;
@@ -74,7 +82,8 @@ std::vector<int> best_keep(const Battle& b, int chooser, const target_filter& fi
 
 int minimum(const Battle& b, const permanent_choice_request& request) {
     switch (request.purpose) {
-        case permanent_choice_purpose::sacrifice: return request.count;
+        case permanent_choice_purpose::sacrifice:
+        case permanent_choice_purpose::vote: return request.count;
         case permanent_choice_purpose::untap: return 0;
         case permanent_choice_purpose::keep:
             return static_cast<int>(
@@ -92,8 +101,8 @@ void hold(Battle& b, const std::vector<int>& ids) {
 }
 
 bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_choice_purpose purpose, int count,
-                                           const target_filter& filter, int excluded_id) {
-    const auto found = eligible(b, chooser, purpose, filter, excluded_id);
+                                           const target_filter& filter, int excluded_id, int vote_controller) {
+    const auto found = eligible(b, chooser, purpose, filter, excluded_id, vote_controller);
     if (purpose == permanent_choice_purpose::keep) {
         // Nothing is sacrificed if every nonland permanent can be kept.
         if (best_keep(b, chooser, filter, found).size() == found.size()) return false;
@@ -110,7 +119,7 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
         return false;
     }
     b.priority.resolving->choice =
-        permanent_choice_request{b.priority.next_search_id++, chooser, purpose, picks, filter, excluded_id};
+        permanent_choice_request{b.priority.next_search_id++, chooser, purpose, picks, filter, excluded_id, vote_controller};
     return true;
 }
 
@@ -123,7 +132,8 @@ std::optional<permanent_choice_view> permanent_choice_for(const Battle& b, int v
     const auto* request = pending_choice(b);
     if (!request || request->chooser != viewer) return std::nullopt;
     permanent_choice_view view{request->id, request->purpose, request->count, minimum(b, *request), {}};
-    const auto found = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id);
+    const auto found = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id,
+                                request->vote_controller);
     for (const auto* object : found) view.options.push_back({object->id, object->source->card_name});
     if (request->purpose == permanent_choice_purpose::keep) {
         for (const auto& alternative : request->filter.alternatives)
@@ -140,7 +150,8 @@ bool choose_permanents(Battle& b, int player, int request_id, const std::vector<
         object_ids.size() < static_cast<std::size_t>(minimum(b, *request)) ||
         std::set<int>(object_ids.begin(), object_ids.end()).size() != object_ids.size())
         return false;
-    const auto allowed = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id);
+    const auto allowed = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id,
+                                  request->vote_controller);
     for (int id : object_ids)
         if (std::none_of(allowed.begin(), allowed.end(), [id](const permanent* each) { return each->id == id; }))
             return false;

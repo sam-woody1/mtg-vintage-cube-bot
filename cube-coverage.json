@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "f39295cd2be8077d09f90ca5090744abe35751aaef66f7201a6b1be479959514",
-      "entries": 81
+      "sha256": "0811e07753e1cfe667bba73821e21c127986f4f8efd7a22e1bba17faa562ec96",
+      "entries": 82
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "b334f53df793fe8681f2899bdf76b5dcbe46fe7f20de0e260e7119d18e848c55",
-      "entries": 388
+      "sha256": "b599489900b8850efb041f12f5fc3ab18a65abf0f456405506aff8607e75dd87",
+      "entries": 393
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 378,
-      "registered_without_gameplay": 174
+      "implemented_with_behaviour_test": 383,
+      "registered_without_gameplay": 169
     },
     "tags": {
       "activated_ability": 216,
@@ -2253,7 +2253,7 @@
         "keyword_gap",
         "voting_or_random"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 52,
@@ -5708,7 +5708,7 @@
         "keyword_gap",
         "variable_stats"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 144,
@@ -8543,7 +8543,7 @@
       "missing_primitives": [
         "variable_stats"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 221,
@@ -20060,7 +20060,7 @@
         "alternative_or_additional_cost",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 525,
@@ -20533,7 +20533,7 @@
         "alternative_or_additional_cost",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 539,

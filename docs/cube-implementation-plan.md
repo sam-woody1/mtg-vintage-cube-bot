@@ -1007,6 +1007,41 @@ worktrees and are merged, tested and mutation-checked together.
 - Known limits: a discard or mill replaced by `shuffle_into_library_instead` raises no discard
   event. Poison counters are only given by infect damage.
 
+### Part 5 (lane O): channel lands, Lhurgoyfs and voting (done)
+
+- Cards: Boseiju, Who Endures and Otawara, Soaring City (channel); Barrowgoyf and Pyrogoyf
+  (Lhurgoyf power and toughness); Council's Judgment (will of the council). Tests are in
+  `tests/cube_stage7r_tests.cpp`. 383 playable on the lane branch (378 before).
+- Engine: `card_activated_abilities.cost_reduction_filter` ("costs {1} less to activate for each
+  <filter> you control"): generic mana only, never below {0}, counted for the activating player
+  (`activation_mana_cost`). Channel is an existing `from_hand` ability (discard as the cost).
+  Static `stats_equal_graveyard_types` (affects 'self', a creature, no condition): power is the
+  number of card types among cards in all graveyards, toughness that plus `amount`.
+  `event_object_damage`: "that creature deals damage equal to its power to any target", for a
+  trigger about a permanent; the creature deals it (its deathtouch and lifelink count), or the
+  ability deals its last known power if it has left. `look_rest 'mill'` on `look_take`: every card
+  looked at is milled together, then the chosen ones go to hand from the graveyard if they are
+  still there; its amount may be `amount_from 'event_amount'` in a `deals_combat_damage` trigger.
+  `vote_exile` (with `choice_filter`): starting with the controller, each player votes for a
+  matching permanent the controller doesn't control; the most-voted and tied are exiled together.
+- Decisions: no new kind. A vote is a `permanent_choice` with purpose `vote` (one pick, required,
+  options on both battlefields); the CLI prints it, legal actions list each vote, and the replay
+  policy picks the first option. The CLI also explains a milling look.
+- Generator: `channel` and `will of the council` are hand-written keywords; Barrowgoyf and
+  Pyrogoyf are hand-written stats, and a printed "1+*" is written as its number.
+- Fixture cards 480-486 and engine tests (with rejected rows) in
+  `tests/hand_land_ability_tests.cpp`.
+- Not yet: Shelldock Isle, because hideaway's "you may play that card without paying its mana
+  cost" needs casting a card during an ability's resolution, which the engine doesn't do (the
+  same gap as Chandra and Etali). Gemstone Caverns, because its "if this card is in your opening
+  hand and you're not the starting player, you may begin the game with it on the battlefield"
+  needs a new opening-hand action between the mulligan and the first turn, and its mana ability
+  depends on a luck counter; neither fits the keep flow without a new decision.
+- Known limits: a Lhurgoyf's stats are only defined on the battlefield (elsewhere the printed
+  0/1). The cost reduction counts permanents only (no "creature cards in hand"-style counts).
+  Votes are not targets, so hexproof and protection don't stop them; each player gets exactly
+  one vote (no extra-vote effects exist in the cube).
+
 ### Part 4 (lanes J and L): in progress
 
 Lanes I and K are merged (above). Checked after the merge: the build, CTest, a 600-game fuzz run

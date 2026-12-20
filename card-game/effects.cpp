@@ -243,6 +243,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::return_it_to_hand:
         case effect_action::exile_library_top:   // resolution moves the cards together
         case effect_action::exile_graveyard_random:
+        case effect_action::event_object_damage:   // lane O: resolution knows the event's object
+        case effect_action::vote_exile:            // lane O: resolution asks each player to vote
             break;
         case effect_action::cant_block:
         case effect_action::cant_be_blocked:

@@ -2774,3 +2774,53 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (1184, 1, 'cast', 'play_from_graveyard', 0, 'you'),
     (1184, 2, 'cast', 'exile_instead_of_graveyard', 0, 'you');
+
+-- Stage 7 part 5 (lane O): channel lands, Lhurgoyfs and voting.
+-- Boseiju, Who Endures: {T}: Add {G}. / Channel — {1}{G}, Discard this card: Destroy target
+-- artifact, enchantment, or nonbasic land an opponent controls. That player may search their
+-- library for a land card with a basic land type, put it onto the battlefield, then shuffle. This
+-- ability costs {1} less to activate for each legendary creature you control.
+UPDATE cards SET produces = '{G}' WHERE id = 1524;
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand, cost_reduction_filter)
+    VALUES (1524, 1, '{1}{G}', 1, 'legendary creature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          search_type, search_subtype, search_destination, optional) VALUES
+    (1524, 1, 'activated', 'destroy', 0, 'permanent', 1,
+     'artifact opponent_controls|enchantment opponent_controls|nonbasic land opponent_controls', NULL, NULL, NULL, NULL),
+    (1524, 2, 'activated', 'search_library', 0, 'target_controller', 1, NULL, 'Land',
+     'Plains|Island|Swamp|Mountain|Forest', 'battlefield', 1);
+
+-- Otawara, Soaring City: {T}: Add {U}. / Channel — {3}{U}, Discard this card: Return target
+-- artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1}
+-- less to activate for each legendary creature you control.
+UPDATE cards SET produces = '{U}' WHERE id = 1538;
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand, cost_reduction_filter)
+    VALUES (1538, 1, '{3}{U}', 1, 'legendary creature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1538, 1, 'activated', 'return_to_hand', 0, 'permanent', 1, 'artifact|creature|enchantment|planeswalker');
+
+-- Barrowgoyf: Deathtouch, lifelink / Barrowgoyf's power is equal to the number of card types among
+-- cards in all graveyards and its toughness is equal to that number plus 1. / Whenever this
+-- creature deals combat damage to a player, you may mill that many cards. If you do, you may put a
+-- creature card from among them into your hand.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, amount)
+    VALUES (1143, 1, 'stats_equal_graveyard_types', 'self', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1143, 1, 'deals_combat_damage', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, look_take,
+                          look_filter, look_optional, look_rest, optional)
+    VALUES (1143, 1, 'triggered', 'look_take', 0, 'you', 1, 'event_amount', 1, 'creature', 1, 'mill', 1);
+
+-- Pyrogoyf: Pyrogoyf's power is equal to the number of card types among cards in all graveyards
+-- and its toughness is equal to that number plus 1. / Whenever this creature or another Lhurgoyf
+-- creature you control enters, that creature deals damage equal to its power to any target.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, amount)
+    VALUES (1220, 1, 'stats_equal_graveyard_types', 'self', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter)
+    VALUES (1220, 1, 'enters', 'any', 'Lhurgoyf creature you_control');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1220, 1, 'triggered', 'event_object_damage', 0, 'any', 1);
+
+-- Council's Judgment: Will of the council — Starting with you, each player votes for a nonland
+-- permanent you don't control. Exile each permanent with the most votes or tied for most votes.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter)
+    VALUES (1051, 1, 'cast', 'vote_exile', 0, 'none', 'nonland');

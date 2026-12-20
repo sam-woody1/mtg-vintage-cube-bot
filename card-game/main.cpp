@@ -555,6 +555,8 @@ static bool do_permanent_choice(Battle& b, int player) {
         std::cout << "Player " << player << ", keep one each of:";
         for (const auto& category : choice->categories) std::cout << ' ' << category;
         std::cout << " (" << choice->min << " in all, each for a different one). The rest are sacrificed.\n";
+    } else if (choice->purpose == permanent_choice_purpose::vote) {   // lane O: will of the council
+        std::cout << "Player " << player << ", vote for one permanent. Each with the most votes is exiled.\n";
     } else
         std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to untap (-1 to stop).\n";
     for (std::size_t i = 0; i < choice->options.size(); ++i) std::cout << i << ": " << choice->options[i].name << '\n';
@@ -574,9 +576,13 @@ static bool do_library_look(Battle& b, int player) {
         case look_mode::scry: allowed = "0 = top, 1 = bottom"; break;
         case look_mode::surveil: allowed = "0 = top, 2 = graveyard"; break;
         case look_mode::arrange: allowed = "0 = top"; break;
-        case look_mode::take: allowed = "1 = bottom, 3 = hand"; break;
+        case look_mode::take:
+            allowed = look->spec.rest_to_graveyard ? "2 = graveyard, 3 = hand" : "1 = bottom, 3 = hand";
+            break;
     }
     std::cout << "Player " << player << ", you look at the top of your library (top card first).\n";
+    if (look->spec.mill_first)   // lane O: all of them are milled, then the hand picks come back
+        std::cout << "All of them are milled; the cards you put into your hand return from the graveyard.\n";
     if (look->spec.mode == look_mode::take)
         std::cout << (look->spec.take_optional ? "Put up to " : "Put exactly ") << look->must_take
                   << " marked card(s) into your hand.\n";

@@ -114,6 +114,10 @@ CREATE TABLE card_activated_abilities (
     -- or more. Its rows make the Vehicle a creature until end of turn.
     crew INTEGER NOT NULL DEFAULT 0 CHECK (crew >= 0),
     from_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (from_graveyard IN (0, 1)),
+    -- "This ability costs {1} less to activate for each <filter> you control" (Channel: 'legendary
+    -- creature'). Target filter terms with no controller or tapped term; generic mana only, never
+    -- below {0}. The mana cost must have generic mana.
+    cost_reduction_filter TEXT,
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -340,6 +344,10 @@ CREATE TABLE card_draw_replacements (
 --   stats_equal_domain (affects 'self', a creature): a characteristic-defining ability: its power
 --     and toughness are each the number of basic land types among lands its controller controls.
 --     It works only on the battlefield; printed power and toughness are 0.
+--   stats_equal_graveyard_types (affects 'self', a creature, no condition; lane O): a
+--     characteristic-defining ability (Lhurgoyfs): its power is the number of card types among
+--     cards in all graveyards and its toughness that number plus amount (1: "that number plus 1").
+--     It works only on the battlefield; elsewhere the printed stats ("*" is 0, "1+*" is 1) apply.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
@@ -354,7 +362,7 @@ CREATE TABLE card_static_abilities (
         'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying',
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
-        'power_equals_count', 'domain_cost_reduction', 'stats_equal_domain')),
+        'power_equals_count', 'domain_cost_reduction', 'stats_equal_domain', 'stats_equal_graveyard_types')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -689,6 +697,19 @@ CREATE TABLE card_triggers (
 --   spells from your graveyard, paying their costs as usual.
 --   exile_instead_of_graveyard (target 'you', amount 0): this turn, a card that would be put into
 --   your graveyard from anywhere is exiled instead.
+--   Lane O:
+--   event_object_damage (one chosen target: any, creature, player or permanent; amount 0; a trigger
+--   about a permanent: enters, attacks, attacks_alone or deals_combat_damage): "that creature deals
+--   damage equal to its power to any target". The event's object deals it (its deathtouch and
+--   lifelink count); one that has left the battlefield deals its last known power, as the ability.
+--   vote_exile (target 'none', amount 0, choice_filter 'nonland'): will of the council. Starting with
+--   the controller, each player votes for a permanent matching choice_filter that the controller
+--   doesn't control (a permanent_choice of purpose 'vote'; it doesn't target). Each permanent with the
+--   most votes or tied for most is exiled, together.
+--   look_rest 'mill' (look_take): "mill N cards, then you may put a <look_filter> card from among them
+--   into your hand". Every card looked at is milled, together; the ones chosen for hand then go there
+--   from the graveyard if they are still there. Its amount may be amount_from 'event_amount' in a
+--   deals_combat_damage trigger ("mill that many cards").
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -732,7 +753,7 @@ CREATE TABLE card_effects (
     look_filter TEXT,
     look_optional INTEGER CHECK (look_optional IN (0, 1)),
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
-    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard')),
+    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill')),
     unless_pays TEXT,
     unless_pays_life INTEGER CHECK (unless_pays_life > 0),
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
@@ -2492,5 +2513,40 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (410, 1, 'cast', 'damage', 2, 'any', 1, NULL, NULL, NULL),
     (411, 1, 'enters', 'damage', 1, 'any', 1, NULL, NULL, NULL),
     (412, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL);
+
+-- Original fixtures for abilities from hand, Lhurgoyfs and voting (Stage 7 part 5, lane O).
+-- Mossgate Shrine has a channel ability that costs {1} less for each legendary creature you
+-- control; Elder Warden is a legendary creature and Plain Warden isn't. Grave Lurker's power and
+-- toughness count card types in all graveyards; Ember Lurker's Lhurgoyfs deal damage equal to
+-- their power as they enter; Deep Lurker mills that many cards when it deals combat damage and may
+-- take a creature card from among them; Council Verdict exiles the permanents with the most votes.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces) VALUES
+    (480, 'Mossgate Shrine', '', '{T}: Add {G}. Channel — {2}{G}, Discard this card: You gain 4 life. This ability costs {1} less to activate for each legendary creature you control.', NULL, NULL, '{G}'),
+    (481, 'Elder Warden', '{1}{W}', '', 2, 2, NULL),
+    (482, 'Plain Warden', '{1}{W}', '', 2, 2, NULL),
+    (483, 'Grave Lurker', '{1}{G}', 'Grave Lurker''s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.', 0, 1, NULL),
+    (484, 'Ember Lurker', '{3}{R}', 'Ember Lurker''s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1. Whenever this creature or another Lhurgoyf creature you control enters, that creature deals damage equal to its power to any target.', 0, 1, NULL),
+    (485, 'Deep Lurker', '{2}{B}', 'Deathtouch, lifelink. Whenever this creature deals combat damage to a player, you may mill that many cards. If you do, you may put a creature card from among them into your hand.', 2, 3, NULL),
+    (486, 'Council Verdict', '{1}{W}{W}', 'Starting with you, each player votes for a nonland permanent you don''t control. Exile each permanent with the most votes or tied for most votes.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (480, 'Land'), (481, 'Creature'), (482, 'Creature'), (483, 'Creature'),
+    (484, 'Creature'), (485, 'Creature'), (486, 'Sorcery');
+INSERT INTO card_supertypes VALUES (480, 'Legendary'), (481, 'Legendary');
+INSERT INTO card_subtypes VALUES (481, 'Human'), (482, 'Human'), (483, 'Lhurgoyf'), (484, 'Lhurgoyf'),
+    (485, 'Lhurgoyf');
+INSERT INTO card_keywords VALUES (485, 'deathtouch'), (485, 'lifelink');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand, cost_reduction_filter) VALUES
+    (480, 1, '{2}{G}', 1, 'legendary creature');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, amount) VALUES
+    (483, 1, 'stats_equal_graveyard_types', 'self', 1),
+    (484, 1, 'stats_equal_graveyard_types', 'self', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter) VALUES
+    (484, 1, 'enters', 'any', 'Lhurgoyf creature you_control'),
+    (485, 1, 'deals_combat_damage', 'self', NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, look_take,
+                          look_filter, look_optional, look_rest, optional, choice_filter) VALUES
+    (480, 1, 'activated', 'gain_life', 4, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (484, 1, 'triggered', 'event_object_damage', 0, 'any', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (485, 1, 'triggered', 'look_take', 0, 'you', 1, 'event_amount', 1, 'creature', 1, 'mill', 1, NULL),
+    (486, 1, 'cast', 'vote_exile', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, 'nonland');
 
 COMMIT;

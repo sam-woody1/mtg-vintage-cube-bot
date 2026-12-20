@@ -109,10 +109,21 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     // Cards leaving the library wait on top and then move together.
     library.insert(library.end(), std::make_move_iterator(looked.begin()), std::make_move_iterator(looked.end()));
     std::vector<zone_move> moves;
-    for (int id : choice.hand) moves.push_back({id, {zone::hand}});
+    // "Mill them, then put one from among them into your hand": all of them are milled first.
+    for (int id : choice.hand) moves.push_back({id, {spec.mill_first ? zone::graveyard : zone::hand}});
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});
+    std::vector<int> chosen;   // mill_first: the physical cards picked for hand
+    if (spec.mill_first)
+        for (int id : choice.hand) chosen.push_back(library_card(b, player, id)->identity.id);
 
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+    if (!chosen.empty() && !engine_detail::pending_game_event(b)) {
+        std::vector<zone_move> to_hand;
+        for (const auto& each : b.players[player].graveyard)
+            if (std::find(chosen.begin(), chosen.end(), each.identity.id) != chosen.end())
+                to_hand.push_back({each.id, {zone::hand}});
+        if (!to_hand.empty()) engine_detail::move_cards_simultaneously(b, to_hand);
+    }
     if (choice.shuffle)
         engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
     engine_detail::finish_resolution_choice(b);

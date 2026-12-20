@@ -52,6 +52,10 @@ for (const name of ["domain", "avoidance"]) handWrittenKeywords.add(name);
 supportedKeywords.set("persist", "persist");
 supportedKeywords.set("infect", "infect");
 for (const name of ["escape", "annihilator", "protection"]) handWrittenKeywords.add(name);
+// Stage 7 part 5 (lane O): channel and will of the council are written by hand, and so are the
+// Lhurgoyfs' power and toughness (static stats_equal_graveyard_types; "*" is 0, "1+*" is 1).
+for (const name of ["channel", "will of the council"]) handWrittenKeywords.add(name);
+for (const name of ["Barrowgoyf", "Pyrogoyf"]) handWrittenStats.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||
@@ -172,6 +176,9 @@ function printedFace(entry, id, keywordNames, about, isFace = false) {
   const stat = value => {
     if (value === undefined) return undefined;
     if (value === "*" && handWrittenStats.has(entry.name)) return 0;
+    // "1+*" (Lhurgoyfs): the printed number; the rest is written by hand (lane O).
+    const plusStar = /^(\d+)\+\*$/u.exec(value);
+    if (plusStar && handWrittenStats.has(entry.name)) return Number(plusStar[1]);
     if (!/^\d+$/u.test(value)) problems.push(`characteristic-defining stat ${value}`);
     return Number(value);
   };

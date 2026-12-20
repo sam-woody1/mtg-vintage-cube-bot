@@ -406,3 +406,9 @@ Blightsteel Colossus
 Emrakul, the Aeons Torn
 Seasoned Pyromancer
 Yawgmoth's Will
+# Stage 7 part 5 (lane O): channel lands, Lhurgoyfs and voting.
+Boseiju, Who Endures
+Otawara, Soaring City
+Barrowgoyf
+Pyrogoyf
+Council's Judgment

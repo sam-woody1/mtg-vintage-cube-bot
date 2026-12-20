@@ -112,6 +112,7 @@ std::vector<ability_cost> printed_costs(const card& c) {
         printed.sacrifices = static_cast<int>(std::distance(
             std::sregex_iterator(cost.begin(), cost.end(), sacrifice_other), std::sregex_iterator()));
         printed.return_to_hand = cost.find("Return this") != std::string::npos;
+        printed.from_hand = cost.find("Discard this card") != std::string::npos;   // channel (lane O)
         costs.push_back(printed);
     }
     // "As an additional cost to cast this spell, sacrifice a ...": one entry for the spell itself.

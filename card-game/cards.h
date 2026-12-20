@@ -158,7 +158,12 @@ enum class effect_action {
     shuffle_it_into_library,    // its owner shuffles it into their library (shuffled even if it has left)
     owner_shuffles_graveyard,   // the source card's owner shuffles their graveyard into their library
     play_from_graveyard,        // until end of turn, the controller may play lands and cast spells from their graveyard
-    exile_instead_of_graveyard  // this turn, a card that would be put into the controller's graveyard is exiled instead
+    exile_instead_of_graveyard, // this turn, a card that would be put into the controller's graveyard is exiled instead
+    // Lane O:
+    event_object_damage,     // "that creature deals damage equal to its power to <target>": the trigger's
+                             // event object is the source (last known power if it has left)
+    vote_exile               // will of the council: starting with you, each player votes for a permanent
+                             // matching the choice filter that you don't control; exile each with the most votes
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -330,6 +335,10 @@ struct library_look_spec {
     bool bottom_random = false;   // take: the rest go on the bottom in a random order
     bool may_shuffle = false;     // arrange: "You may shuffle" afterwards (Ponder)
     bool rest_to_graveyard = false;   // take: the rest go into the graveyard instead of the bottom
+    // take (look_rest 'mill', with rest_to_graveyard): "mill them, then you may put a <filter> card
+    // from among them into your hand". Every card is milled first, together; the ones chosen for
+    // hand then go there from the graveyard, if they are still there.
+    bool mill_first = false;
 };
 
 struct temporary_cast_spec {
@@ -560,6 +569,9 @@ struct activated_ability {
     // Crew N (rule 702.122): tap untapped creatures you control with total power N or more
     // (cost_choice::tap_ids).
     int crew = 0;
+    // "This ability costs {1} less to activate for each <filter> you control" (Channel): generic
+    // mana only, never below {0}. Empty: no reduction.
+    target_filter cost_reduction_filter{};
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -647,8 +659,11 @@ enum class static_effect {
                            // matching object_filter (a characteristic-defining ability, rule 604.3)
     domain_cost_reduction, // this spell costs {1} less to cast for each basic land type among lands its
                            // caster controls (works as it is cast, not on the battlefield)
-    stats_equal_domain     // this creature's power and toughness are each the number of basic land types
+    stats_equal_domain,    // this creature's power and toughness are each the number of basic land types
                            // among lands its controller controls (characteristic-defining, rule 604.3)
+    // Lane O (Lhurgoyfs): power is the number of card types among cards in all graveyards, and
+    // toughness that number plus `amount` (characteristic-defining, rule 604.3).
+    stats_equal_graveyard_types
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -820,7 +835,8 @@ struct card{
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
                    each.effect == static_effect::add_subtype ||
                    each.effect == static_effect::power_equals_count ||
-                   each.effect == static_effect::stats_equal_domain;
+                   each.effect == static_effect::stats_equal_domain ||
+                   each.effect == static_effect::stats_equal_graveyard_types;
         });
     }
 

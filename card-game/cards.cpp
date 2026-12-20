@@ -273,6 +273,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"owner_shuffles_graveyard", effect_action::owner_shuffles_graveyard},
     {"play_from_graveyard", effect_action::play_from_graveyard},
     {"exile_instead_of_graveyard", effect_action::exile_instead_of_graveyard},
+    {"event_object_damage", effect_action::event_object_damage},   // lane O (Pyrogoyf)
+    {"vote_exile", effect_action::vote_exile},                     // lane O (Council's Judgment)
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -1000,6 +1002,7 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
             const auto rest = row.text("look_rest");
             if (rest == "bottom_random") look.bottom_random = true;
             else if (rest == "graveyard") look.rest_to_graveyard = true;
+            else if (rest == "mill") look.rest_to_graveyard = look.mill_first = true;   // lane O (Barrowgoyf)
             else if (rest != "bottom") throw std::runtime_error("Unknown look_rest: " + rest);
         }
     }
@@ -1042,11 +1045,13 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             throw std::runtime_error("the mana column is required by add_mana and only valid there");
         if (has_mana) set_details(mana_options{parse_produced_options(row.text("mana"))});
         const bool chooses = e.action == effect_action::put_from_hand || e.action == effect_action::sacrifice ||
-                             e.action == effect_action::untap_chosen || e.action == effect_action::sacrifice_unchosen;
+                             e.action == effect_action::untap_chosen || e.action == effect_action::sacrifice_unchosen ||
+                             e.action == effect_action::vote_exile;
         if (row.supplied("choice_filter")) {
             if (!chooses)
                 throw std::runtime_error(
-                    "choice_filter is only valid on put_from_hand, sacrifice, sacrifice_unchosen and untap_chosen");
+                    "choice_filter is only valid on put_from_hand, sacrifice, sacrifice_unchosen, untap_chosen and "
+                    "vote_exile");
             // 'another' ("sacrifice another creature"): not the ability's source.
             card_choice_spec choice{parse_target_filter(row.text("choice_filter"), e.action == effect_action::sacrifice)};
             for (const auto& alternative : choice.filter.alternatives)
@@ -1402,6 +1407,15 @@ static activated_ability read_activation_row(const named_row& row, const std::st
                                  ability.exile_graveyard_cost > 0 ||
                                  ability.condition.kind != activation_condition_kind::none))
             throw std::runtime_error("crew is an ability's whole cost");
+        // Lane O (Channel): "This ability costs {1} less to activate for each legendary creature
+        // you control". The payer always controls what is counted.
+        if (row.supplied("cost_reduction_filter")) {
+            ability.cost_reduction_filter = read_sacrifice_filter(row.text("cost_reduction_filter"));
+            if (ability.cost_reduction_filter.empty())
+                throw std::runtime_error("cost_reduction_filter can't be empty");
+            if (ability.mana.generic_cost == 0)
+                throw std::runtime_error("cost_reduction_filter reduces generic mana, and the cost has none");
+        }
         return ability;
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
@@ -1688,7 +1702,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::source_to_library_top || delayed_action ||
                            e.action == effect_action::create_linked_token ||
                            e.action == effect_action::shuffle_it_into_library ||
-                           e.action == effect_action::owner_shuffles_graveyard;
+                           e.action == effect_action::owner_shuffles_graveyard ||
+                           e.action == effect_action::vote_exile;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
@@ -1780,9 +1795,12 @@ static void validate_effect_action(const card& c, const effect& e) {
         const auto trigger = std::find_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
             return ability.ability_index == e.ability_index;
         });
+        // Lane O: "you may mill that many cards" is a library look (look_rest 'mill').
+        const bool mills = e.action == effect_action::library_look && e.look() && e.look()->mill_first;
         if (e.event != effect_event::triggered || trigger == c.triggers.end() ||
-            trigger->condition.event != trigger_event::deals_combat_damage || e.action != effect_action::damage)
-            fail("amount_from 'event_amount' is damage in a deals_combat_damage trigger");
+            trigger->condition.event != trigger_event::deals_combat_damage ||
+            (e.action != effect_action::damage && !mills))
+            fail("amount_from 'event_amount' is damage, or a look_rest 'mill' look, in a deals_combat_damage trigger");
     }
     if (t == target_kind::previous_target &&
         e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
@@ -1926,8 +1944,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::library_look:
             // "the top X cards, where X is the number of lands you control": amount_from 'count'.
-            if (t != target_kind::you || (e.amount_is_count ? e.amount != 0 : !positive_or_x(e)))
-                fail("a library look needs target 'you' and a positive amount, amount_x or amount_from 'count'");
+            if (t != target_kind::you ||
+                (e.amount_is_count || e.amount_is_event_amount ? e.amount != 0 : !positive_or_x(e)))
+                fail("a library look needs target 'you' and a positive amount, amount_x or amount_from 'count' "
+                     "or 'event_amount'");
             if (!e.look()) fail("a library look needs its look settings");
             break;
         case effect_action::grant_temporary_cast:
@@ -2214,6 +2234,30 @@ static void validate_effect_action(const card& c, const effect& e) {
             // (A permanent's instructions are never 'cast' ones; validate_effect_event checks that.)
             if (!c.has_type(card_type::creature)) fail("fight belongs to a creature's own ability");
             break;
+        case effect_action::event_object_damage: {
+            // Lane O: "that creature deals damage equal to its power to any target": a trigger whose
+            // event is about a creature entering, attacking or dealing combat damage.
+            const auto trigger = std::find_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                return ability.effects == effect_event::triggered && ability.ability_index == e.ability_index;
+            });
+            const bool about_a_permanent = trigger != c.triggers.end() &&
+                (trigger->condition.event == trigger_event::enters || trigger->condition.event == trigger_event::attacks ||
+                 trigger->condition.event == trigger_event::attacks_alone ||
+                 trigger->condition.event == trigger_event::deals_combat_damage);
+            if (e.event != effect_event::triggered || !about_a_permanent)
+                fail("event_object_damage is in a trigger about a permanent (enters, attacks, combat damage)");
+            if ((t != target_kind::any && t != target_kind::creature && t != target_kind::player &&
+                 t != target_kind::permanent) ||
+                e.amount != 0 || e.amount_is_x || e.divided)
+                fail("event_object_damage needs one chosen target (any, creature, player or permanent) and amount 0");
+            break;
+        }
+        case effect_action::vote_exile:
+            // Lane O: will of the council. What may be voted for is the choice filter (nonland).
+            if (e.card_choice().empty() || e.optional ||
+                e.condition != effect_condition::none)
+                fail("vote_exile needs a choice_filter ('nonland'), and no option or condition");
+            break;
         case effect_action::counter:
         case effect_action::prevent_combat_damage:
         case effect_action::return_graveyard_to_battlefield:
@@ -2466,7 +2510,8 @@ static static_ability read_static_row(const named_row& row) {
         {"combat_damage_unpreventable", static_effect::combat_damage_unpreventable},
         {"power_equals_count", static_effect::power_equals_count},
         {"domain_cost_reduction", static_effect::domain_cost_reduction},
-        {"stats_equal_domain", static_effect::stats_equal_domain}};
+        {"stats_equal_domain", static_effect::stats_equal_domain},
+        {"stats_equal_graveyard_types", static_effect::stats_equal_graveyard_types}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -2486,7 +2531,8 @@ static static_ability read_static_row(const named_row& row) {
                                     ability.effect == static_effect::combat_damage_unpreventable ||
                                     ability.effect == static_effect::power_equals_count ||
                                     ability.effect == static_effect::domain_cost_reduction ||
-                                    ability.effect == static_effect::stats_equal_domain;
+                                    ability.effect == static_effect::stats_equal_domain ||
+                                    ability.effect == static_effect::stats_equal_graveyard_types;
     if (row.supplied("affects")) {
         const auto affects = row.text("affects");
         if (affects == "self") ability.affects_self = true;
@@ -2510,10 +2556,11 @@ static static_ability read_static_row(const named_row& row) {
     if ((ability.effect == static_effect::min_blockers || ability.effect == static_effect::cant_be_blocked_by ||
          ability.effect == static_effect::power_equals_count ||
          ability.effect == static_effect::domain_cost_reduction ||
-         ability.effect == static_effect::stats_equal_domain) &&
+         ability.effect == static_effect::stats_equal_domain ||
+         ability.effect == static_effect::stats_equal_graveyard_types) &&
         !ability.affects_self)
-        fail("min_blockers, cant_be_blocked_by, power_equals_count, domain_cost_reduction and stats_equal_domain "
-             "affect 'self'");
+        fail("min_blockers, cant_be_blocked_by, power_equals_count, domain_cost_reduction, stats_equal_domain and "
+             "stats_equal_graveyard_types affect 'self'");
     const bool uses_object_filter = ability.effect == static_effect::cant_be_blocked_by ||
                                     ability.effect == static_effect::power_equals_count;
     if (row.supplied("object_filter") != uses_object_filter)
@@ -2546,10 +2593,15 @@ static static_ability read_static_row(const named_row& row) {
     if (ability.effect == static_effect::draw_limit && ability.amount <= 0) fail("draw_limit needs a positive amount");
     // "Except by two or more": fewer is no restriction.
     if (ability.effect == static_effect::min_blockers && ability.amount < 2) fail("min_blockers needs 2 or more");
+    // Lane O: a Lhurgoyf's toughness is "that number plus 1": amount is what toughness adds.
+    if (ability.effect == static_effect::stats_equal_graveyard_types && ability.amount < 0)
+        fail("stats_equal_graveyard_types adds 0 or more to toughness");
     if (ability.effect != static_effect::extra_land_plays && ability.effect != static_effect::cost_increase &&
         ability.effect != static_effect::crew_bonus && ability.effect != static_effect::draw_limit &&
-        ability.effect != static_effect::min_blockers && ability.amount != 0)
-        fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit and min_blockers");
+        ability.effect != static_effect::min_blockers &&
+        ability.effect != static_effect::stats_equal_graveyard_types && ability.amount != 0)
+        fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers and "
+             "stats_equal_graveyard_types");
     if (row.supplied("spell_filter")) {
         if (ability.effect != static_effect::cost_increase) fail("spell_filter is for cost_increase");
         ability.spell_filter = parse_target_filter(row.text("spell_filter"));
@@ -2984,6 +3036,10 @@ static void validate_card(const card& c) {
     for (const auto& ability : c.statics) {
         if (ability.effect == static_effect::stats_equal_domain && !c.has_type(card_type::creature))
             throw std::runtime_error(c.card_name + ": stats_equal_domain defines a creature's power and toughness");
+        if (ability.effect == static_effect::stats_equal_graveyard_types &&
+            (!c.has_type(card_type::creature) || ability.condition != static_condition::none))
+            throw std::runtime_error(c.card_name + ": stats_equal_graveyard_types defines a creature's power and "
+                                                   "toughness, with no condition");
         if (ability.effect == static_effect::domain_cost_reduction &&
             (is_land || c.cost.generic_cost == 0 || ability.condition != static_condition::none))
             throw std::runtime_error(c.card_name + ": domain_cost_reduction reduces a spell's generic mana, "
