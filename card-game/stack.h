@@ -78,6 +78,12 @@ struct stack_entry {
     int source_owner = -1;       // a triggered ability: the owner of its source as it triggered
     // A divided instruction's amount for each of its targets, in order (cost_choice::division).
     std::vector<int> division{};
+    // A flash_sacrifice spell cast any time a sorcery couldn't have been (Necromancy): the permanent
+    // it becomes is sacrificed at the beginning of the next cleanup step.
+    bool without_sorcery_timing = false;
+    // A triggered ability of a permanent: the creature that permanent's return_and_attach put onto
+    // the battlefield, as the ability triggered (sacrifice_returned; rule 603.10 looks back).
+    int returned_creature = 0;
     int replicate = 0;     // a spell: how many times its replicate cost was paid
     int storm_count = 0;   // a spell: how many spells were cast before it this turn (storm)
     // A "when you cast this spell" trigger: the spell as it was cast, for copying it after it has

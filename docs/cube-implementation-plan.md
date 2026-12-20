@@ -1129,6 +1129,35 @@ worktrees and are merged, tested and mutation-checked together.
   Votes are not targets, so hexproof and protection don't stop them; each player gets exactly
   one vote (no extra-vote effects exist in the cube).
 
+### Part 5 (lane M): Auras and "For Mirrodin!" (done, 411 playable)
+
+- Cards: Animate Dead, Necromancy and Glimmer Lens. Tests are in
+  `tests/cube_stage7p_tests.cpp`. Design: [aura-design.md](aura-design.md).
+- Engine: an Aura's one `enchant` row (event `cast`, target `creature` with an optional filter, or
+  `graveyard_creature`) is its spell's target (rule 303.4a); a spell whose target is illegal as
+  it resolves goes to the graveyard (608.3b), otherwise it enters attached (`attached_to`, or
+  `permanent::enchanted_card` for a graveyard card). State-based actions put an Aura that enchants
+  nothing it legally can into the graveyard (704.5m: not a creature, the filter, protection, the
+  card left the graveyard). `return_and_attach` (Animate Dead's and Necromancy's enters trigger;
+  Necromancy becomes an Aura) and `sacrifice_returned` (the leaves trigger, through
+  `permanent::returned_creature`). Keyword `flash_sacrifice`: cast as though it had flash, and
+  when cast without sorcery timing the loader-added delayed `sacrifice_it` fires at the next
+  cleanup step (`trigger_step::cleanup`, fired by `complete_cleanup`). `create_token_attach`
+  ("For Mirrodin!") and `card_triggers.min_attackers` ("equipped creature and at least one other
+  creature attack"). Statics with `affects 'attached'` are allowed on Auras.
+- No new decision kind: the Aura's target is a `cast` row, so casting, legal actions, the CLI and
+  the replay policy list it already. The CLI shows the graveyard card an Aura enchants, and the
+  fuzzer checks that no Aura stays illegally attached.
+- Fixture cards 440-445 and engine tests in `tests/aura_tests.cpp`, with rejected rows.
+- Not yet: Lion Sash (reconfigure: an Equipment creature that stops being a creature while
+  attached, an unattach action, and +1/+1 counters per exiled card), Springheart Nantuko (bestow:
+  an alternative cost that makes the spell an Aura, and its landfall copy-token trigger), and
+  Thieving Skydiver (kicker {X} with X in a target filter, then gain control and attach if it is
+  an Equipment).
+- Known limits: an Aura put onto the battlefield other than by resolving can't choose what to
+  enchant, so it goes to the graveyard (no cube card does that yet). `is_aura` reads printed
+  subtypes.
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

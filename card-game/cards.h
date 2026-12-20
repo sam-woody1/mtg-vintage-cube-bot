@@ -174,8 +174,16 @@ enum class effect_action {
     // Lane O:
     event_object_damage,     // "that creature deals damage equal to its power to <target>": the trigger's
                              // event object is the source (last known power if it has left)
-    vote_exile               // will of the council: starting with you, each player votes for a permanent
+    vote_exile,              // will of the council: starting with you, each player votes for a permanent
                              // matching the choice filter that you don't control; exile each with the most votes
+    // Auras (rule 303.4; docs/aura-design.md):
+    enchant,                 // an Aura spell's 'cast' row: what it targets and enchants ("Enchant creature")
+    return_and_attach,       // put the creature card (the target, or with no target the card this Aura
+                             // enchants) onto the battlefield under your control and attach the source to it;
+                             // a source that isn't an Aura becomes one (Animate Dead, Necromancy)
+    sacrifice_returned,      // "that creature's controller sacrifices it": the creature the source's
+                             // return_and_attach put onto the battlefield (its leaves-the-battlefield trigger)
+    create_token_attach      // create a token and attach the source Equipment to it (living weapon, For Mirrodin!)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -238,7 +246,11 @@ enum class keyword {
     storm,           // the loader adds its cast trigger: copy it for each spell cast before it this turn
     persist,         // the loader adds its trigger: it returns with a -1/-1 counter if it had none (rule 702.79)
     infect,          // deals damage to players as poison counters and to creatures as -1/-1 counters (rule 702.90)
-    cant_be_countered   // "This spell can't be countered."
+    cant_be_countered,  // "This spell can't be countered."
+    // "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have
+    // been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next
+    // cleanup step." The loader adds the delayed sacrifice (Necromancy).
+    flash_sacrifice
 };
 
 enum class card_type {

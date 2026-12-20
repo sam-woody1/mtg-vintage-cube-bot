@@ -31,12 +31,19 @@ struct permanent : card_instance {
     // is what leaves the battlefield (rule 712.8).
     bool transformed = false;
     card_ref whole_card{};  // its controller may cast a copy of its prepare spell (card::face_card)
-    int attached_to = 0;   // an Equipment: the object ID of the creature it is attached to (0: none)
     int class_level = 1;   // a Class: its level (rule 716); a permanent that changes zones starts at 1 again
     std::vector<int> exhausted_abilities{};        // exhaust: activated abilities (by index) already used
     std::vector<int> exhausted_mana_abilities{};   // ... and mana abilities
     // "Activate only once each turn": a mana ability's index and the turn it was last activated in.
     std::map<int, int> mana_ability_turns{};
+    int attached_to = 0;   // an Equipment or Aura: the object ID of the permanent it is attached to (0: none)
+    // An Aura enchanting a card in a graveyard ("enchant creature card in a graveyard"): that card's
+    // object ID (0: none). Rule 303.4.
+    int enchanted_card = 0;
+    bool became_aura = false;   // it became an Aura on the battlefield (Necromancy)
+    // The creature its return_and_attach put onto the battlefield ("that creature"), for
+    // sacrifice_returned when it leaves (0: none).
+    int returned_creature = 0;
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.
     std::map<std::string, int> counters{};

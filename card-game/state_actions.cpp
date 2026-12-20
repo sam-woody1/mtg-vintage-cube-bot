@@ -1,6 +1,7 @@
 #include "battle.h"
 #include "continuous_effects.h"
 #include "zones.h"
+#include "auras.h"
 
 void engine_detail::finish_game(Battle& b, int winner) {
     b.winner = winner;
@@ -96,7 +97,9 @@ bool check_state_based_actions(Battle& b) {
                 const bool no_loyalty = current_has_type(b, object, card_type::planeswalker) &&
                                         object.counter_count("loyalty") <= 0;
                 if (toughness <= 0 || no_loyalty ||
-                    (destroyed && !current_has_keyword(b, object, keyword::indestructible)))
+                    (destroyed && !current_has_keyword(b, object, keyword::indestructible)) ||
+                    // An Aura attached to nothing, or to something it can't enchant (704.5m).
+                    (is_aura(b, object) && !aura_legally_attached(b, object)))
                     deaths.push_back(object.id);
             }
         }

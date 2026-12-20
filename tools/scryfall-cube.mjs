@@ -64,6 +64,8 @@ for (const name of ["escape", "annihilator", "protection"]) handWrittenKeywords.
 // Lhurgoyfs' power and toughness (static stats_equal_graveyard_types; "*" is 0, "1+*" is 1).
 for (const name of ["channel", "will of the council"]) handWrittenKeywords.add(name);
 for (const name of ["Barrowgoyf", "Pyrogoyf"]) handWrittenStats.add(name);
+// Stage 7 part 5 (lane M): an Aura's enchant row and "For Mirrodin!" are written by hand.
+for (const name of ["enchant", "for mirrodin!"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

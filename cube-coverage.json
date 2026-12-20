@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "cbf622e8c1552a29602843e1470d670b434c8004a23f4c975aca3f3f209760dd",
-      "entries": 84
+      "sha256": "961259d167aa65d47eb0c03fa177255d7ef815d6ddc0ed54a9264c8ac6b21776",
+      "entries": 85
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "03d4702e3a7c445acef62b7eb6401f255e1990b0d743353d50aad7ef0604ad4d",
-      "entries": 418
+      "sha256": "231b50ea9a563a88067be3d7d0f75b8d313ac92e14f4c2310377a6a639a7f30e",
+      "entries": 421
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 408,
-      "registered_without_gameplay": 144
+      "implemented_with_behaviour_test": 411,
+      "registered_without_gameplay": 141
     },
     "tags": {
       "activated_ability": 216,
@@ -2377,7 +2377,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 55,
@@ -7191,7 +7191,7 @@
         "attachments",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 189,
@@ -7229,7 +7229,7 @@
       "missing_primitives": [
         "attachments"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 190,

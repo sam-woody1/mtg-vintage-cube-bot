@@ -11,6 +11,7 @@
 #include "spell_copies.h"
 #include "triggers.h"
 #include "monarch.h"
+#include "auras.h"
 
 #include <algorithm>
 #include <map>
@@ -392,6 +393,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::source_to_opponent:
             if (find_permanent(b, entry.source_object_id))
                 change_control(b, entry.source_object_id, 1 - entry.controller);
+            return must_wait();
+        case effect_action::return_and_attach:   // Animate Dead, Necromancy (auras.cpp)
+            engine_detail::return_and_attach(b, entry, chosen.graveyard_id);
+            return must_wait();
+        case effect_action::sacrifice_returned:
+            engine_detail::sacrifice_returned(b, entry);
+            return must_wait();
+        case effect_action::create_token_attach:
+            engine_detail::create_token_attach(b, entry, instruction);
             return must_wait();
         case effect_action::sacrifice_it:
             // Only what you control can be sacrificed (rule 701.21a).
@@ -900,7 +910,9 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
     const bool to_exile = b.priority.resolving && b.priority.resolving->spell_to_exile;
     b.priority.resolving.reset();
     if (entry.kind == stack_entry_kind::spell) {
-        zone_destination destination = entry.source->is_permanent()
+        // A permanent spell that doesn't resolve (an Aura whose target is illegal) goes to its
+        // owner's graveyard (rule 608.3b).
+        zone_destination destination = entry.source->is_permanent() && resolved
             ? zone_destination{zone::battlefield, entry.controller}
             : zone_destination{zone::graveyard};
         // Buyback (rule 702.27a): a spell that resolves goes to its owner's hand instead.
@@ -933,7 +945,23 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             const card_ref source = entry.source;
             const int controller = entry.controller;
             const bool dashed = entry.dashed;
+            const bool cleanup_sacrifice = entry.without_sorcery_timing && resolved;
+            const std::optional<stack_target> enchanted = resolved && enchant_row(entry.source) && !entry.targets.empty()
+                ? std::optional<stack_target>{entry.targets.front()}
+                : std::nullopt;
             const auto id = engine_detail::move_card(b, entry.id, destination);
+            // An Aura spell enters attached to its target (rule 303.4a).
+            if (id && enchanted) engine_detail::attach_resolved_aura(b, *id, *enchanted);
+            // flash_sacrifice cast at instant speed: "sacrifices it at the beginning of the next
+            // cleanup step", with the delayed row the loader added.
+            const auto& sacrifice_rows = source->effects;
+            const auto cleanup = std::find_if(sacrifice_rows.begin(), sacrifice_rows.end(), [](const effect& row) {
+                return row.event == effect_event::delayed && row.action == effect_action::sacrifice_it &&
+                       row.delay_step == trigger_step::cleanup;
+            });
+            if (id && cleanup_sacrifice && cleanup != sacrifice_rows.end() && find_permanent(b, *id))
+                b.delayed_triggers.push_back({source, controller, cleanup->ability_index, *id, *id,
+                                              trigger_step::cleanup});
             // Dash: "return the permanent this spell becomes to its owner's hand at the beginning of
             // the next end step" (rule 702.109a), with the delayed row the loader added.
             const auto& rows = source->effects;
@@ -954,7 +982,15 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
 void engine_detail::resolve_top(Battle& b) {
     const auto& entry = b.priority.stack.back();
     if (entry.kind == stack_entry_kind::spell && entry.source->is_permanent()) {
-        finish_resolution(b, entry, true);
+        // An Aura spell with an illegal target doesn't resolve (rule 608.3b).
+        bool legal = true;
+        if (enchant_row(entry.source)) {
+            const auto specs = targets_needed(entry.source, effect_event::cast, 1);
+            legal = specs.size() == entry.targets.size();
+            for (std::size_t i = 0; legal && i < specs.size(); ++i)
+                legal = is_valid_target(b, specs[i], locate_target(b, entry.targets[i]), entry.controller);
+        }
+        finish_resolution(b, entry, legal);
         return;
     }
 

@@ -258,6 +258,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::gain_level:
         case effect_action::event_object_damage:   // lane O: resolution knows the event's object
         case effect_action::vote_exile:            // lane O: resolution asks each player to vote
+        case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
+        case effect_action::return_and_attach:   // auras.cpp
+        case effect_action::sacrifice_returned:
+        case effect_action::create_token_attach:
             break;
         case effect_action::top_to_bottom:   // the same object: a library card doesn't change zones
             for (const auto& each : targets) {

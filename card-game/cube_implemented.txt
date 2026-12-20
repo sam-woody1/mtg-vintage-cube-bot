@@ -439,3 +439,7 @@ Otawara, Soaring City
 Barrowgoyf
 Pyrogoyf
 Council's Judgment
+# Stage 7 part 5 (lane M)
+Animate Dead
+Necromancy
+Glimmer Lens

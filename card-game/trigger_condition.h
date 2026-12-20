@@ -41,7 +41,8 @@ enum class trigger_subject { self, another, any, attached };
 enum class trigger_player { any, you, opponent };
 
 enum class trigger_zone { library, hand, battlefield, graveyard, exile, stack };
-enum class trigger_step { upkeep, draw, main1, begin_combat, main2, end };
+// cleanup: only for the delayed sacrifice of a flash_sacrifice permanent (rule 514.3a).
+enum class trigger_step { upkeep, draw, main1, begin_combat, main2, end, cleanup };
 
 struct trigger_condition {
     trigger_event event = trigger_event::enters;
@@ -59,4 +60,7 @@ struct trigger_condition {
     bool replicated = false; // only if the source spell's replicate cost was paid (rule 702.56a)
     // Only if the source permanent had no -1/-1 counters on it as the event happened (persist).
     bool no_minus_counters = false;
+    // attacks: only if at least this many creatures attack in that declaration ("whenever equipped
+    // creature and at least one other creature attack": 2). 0: any number.
+    int min_attackers = 0;
 };

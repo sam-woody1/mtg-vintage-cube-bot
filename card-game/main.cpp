@@ -102,6 +102,10 @@ static void show_battlefield(const Battle& b, const Player& p){
         if(perm.attached_to != 0)
             if(const permanent* equipped = find_permanent(b, perm.attached_to))
                 std::cout << " (attached to " << equipped->source->card_name << ")";
+        // Animate Dead before its trigger resolves: "enchant creature card in a graveyard".
+        if(perm.enchanted_card != 0)
+            if(const auto where = engine_detail::locate_card(b, perm.enchanted_card))
+                std::cout << " (enchanting " << engine_detail::definition_at(b, *where).card_name << " in a graveyard)";
         if(perm.prepared && perm.source->face_card)
             std::cout << " (prepared: " << perm.source->face_card->card_name << " "
                       << mana_text(perm.source->face_card->cost) << ")";
