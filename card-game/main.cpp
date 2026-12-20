@@ -971,7 +971,8 @@ static bool do_priority(Battle& b, int player){
                  "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
                  "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), "
                  "activate-graveyard <card ID> <ability index>, "
-                 "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, pass\n> ";
+                 "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, "
+                 "plot <hand index>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
@@ -989,6 +990,12 @@ static bool do_priority(Battle& b, int player){
         return do_adventure(b, player);
     } else if (cmd == "back-face") {
         return do_back_face(b, player);
+    } else if (cmd == "plot") {   // lane U: plot <hand index>
+        int i;
+        if (!read_int(i)) return false;
+        if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || !plot_card(b, player, p.hand[i].id))
+            std::cout << "Can't plot that card now.\n";
+        return true;
     } else if (cmd == "cast-prepared") {
         return do_prepared_cast(b, player);
     } else if (const auto result = do_mana_command(b, player, cmd)) {

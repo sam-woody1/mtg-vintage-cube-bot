@@ -436,6 +436,44 @@ void test_warp(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     CHECK(f.count(0, "Blink Courier") == 1);   // cast normally: it stays
 }
+
+void test_plot(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane U: plot\n";
+    fixture f(deck, all);
+    f.b.players[0].hand.clear();
+    const int scheme = put_in_hand(f.b, 0, f.get("Patient Scheme"));
+    const int id = f.b.players[0].hand[scheme].id;
+    f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
+    bool offered = false;
+    for (const auto& action : legal_game_actions(f.b, 0))
+        if (const auto* plot = std::get_if<plot_action>(&action.payload)) offered = offered || plot->object_id == id;
+    CHECK(offered);
+    // Not without its cost: {R}, not {1}.
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+    CHECK(!apply_game_action(f.b, {0, plot_action{id}}));
+    f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
+    CHECK(apply_game_action(f.b, {0, plot_action{id}}));
+    CHECK(f.b.players[0].hand.empty() && f.b.exile.size() == 1 && f.b.priority.stack.empty());
+    CHECK(priority_player(f.b) == 0);   // a special action: no stack, they keep priority
+    const int exiled = f.b.exile.front().id;
+    CHECK(temporary_cast_options(f.b, 0, exiled).empty());   // not this turn
+    CHECK(format_game_action({0, plot_action{exiled}}).find("plot") != std::string::npos);
+    advance_to(f.b, turn_step::cleanup);
+    f.b.turn_number += 2;   // a later turn of theirs
+    f.b.step = turn_step::main1;
+    engine_detail::grant_priority(f.b, 0);
+    CHECK(temporary_cast_options(f.b, 0, exiled).size() == 1);
+    f.b.players[0].mana = mana_pool{};
+    CHECK(apply_game_action(f.b, {0, permitted_cast_action{exiled, 0, {player(1)}, std::nullopt, {}}}));   // free
+    resolve_pending(f.b);
+    CHECK(f.b.players[1].life == 17);
+    // Only as a sorcery: not during combat.
+    fixture g(deck, all);
+    const int second = g.b.players[0].hand[put_in_hand(g.b, 0, g.get("Patient Scheme"))].id;
+    g.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
+    advance_to(g.b, turn_step::begin_combat);
+    CHECK(!apply_game_action(g.b, {0, plot_action{second}}));
+}
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 600", "multikicker of nothing"},
@@ -464,6 +502,9 @@ void test_rejected_rows() {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 610", "warp for nothing"},
         {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (610, 2, 'warp', '{1}')", "two warps"},
         {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (565, 1, 'warp', '{1}')", "warp on a land"},
+        {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 611", "plot for nothing"},
+        {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (5, 1, 'plot', '{1}')", "plot on an instant"},
+        {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (605, 1, 'plot', '{1}')", "plot with flash"},
         {"UPDATE card_static_abilities SET condition_max = 1 WHERE card_id = 608 AND position = 1", "LEVEL 2-1"},
         {"UPDATE card_static_abilities SET condition_count = 0 WHERE card_id = 608 AND position = 3", "LEVEL 0+"},
         {"UPDATE card_static_abilities SET condition = 'delirium', condition_count = NULL, condition_max = NULL WHERE card_id = 608 AND position = 1", "set_stats without a level"},
@@ -485,5 +526,6 @@ void run_keyword_mechanic_tests(const std::vector<card>& deck, const std::vector
     test_level_up(deck, all);
     test_improvise(deck, all);
     test_warp(deck, all);
+    test_plot(deck, all);
     test_rejected_rows();
 }

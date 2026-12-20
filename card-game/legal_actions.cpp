@@ -326,6 +326,7 @@ struct lister {
             if (option.kind == cost_option_kind::kicker) kicker = kicker ? kicker : &option;
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
+            else if (option.kind == cost_option_kind::plot) continue;   // lane U: a special action, not a cast
             else if (option.kind == cost_option_kind::warp &&   // lane U: warp only from the hand
                      std::none_of(state.hand.begin(), state.hand.end(),
                                   [spell_id](const card_instance& each) { return each.id == spell_id; }))
@@ -658,6 +659,9 @@ struct lister {
             }
             for (const auto& ability : definition.activated_abilities)
                 if (ability.from_hand) activations(definition, ability, object.id, nullptr);
+            if (std::any_of(definition.cost_options.begin(), definition.cost_options.end(),   // lane U
+                            [](const cost_option& option) { return option.kind == cost_option_kind::plot; }))
+                probe(plot_action{object.id});
         }
         for (const auto& object : state.graveyard) {
             // A land played from the graveyard (Crucible of Worlds) goes through cast_from_graveyard.

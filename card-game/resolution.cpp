@@ -1077,7 +1077,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             progress.players_left = {entry.controller, 1 - entry.controller};
             return continue_per_player(b, entry, progress);
         case effect_action::library_look: {
-            const int looked = instruction.amount_is_x ? entry.x
+            int looked = instruction.amount_is_x ? entry.x
                              : instruction.amount_is_event_amount ? entry.event_amount   // "mill that many"
                              : instruction.amount_is_count
                                  ? count_controlled(b, entry.controller, instruction.count_filter,
@@ -1085,6 +1085,8 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                              : instruction.amount_is_devotion   // lane Q (Thassa's Oracle)
                                  ? devotion(b, entry.controller, instruction.count_filter.alternatives.front().colors)
                                  : instruction.amount;
+            // Lane U (Pillage the Bog): "twice the number of lands you control".
+            looked *= instruction.amount_multiplier;
             progress.looked_amount = looked;
             return instruction.look() && start_library_look(b, entry.controller, *instruction.look(), looked);
         }

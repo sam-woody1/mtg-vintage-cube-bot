@@ -175,6 +175,9 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id,
 // cast_from_graveyard then takes any card there, for its own cost (cost_choice::graveyard_play
 // picks that over the card's own flashback or escape).
 bool may_play_from_graveyard(const Battle& b, int player);
+// Lane U: plot (rule 702.170a), a special action: pay a hand card's plot cost and exile it; on a
+// later turn its owner may cast it from exile without paying its mana cost. False if not allowed.
+bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_pool>& allocation = std::nullopt);
 // While a permanent `player` controls is prepared, cast a copy of its prepare spell (with that
 // spell's mana cost and timing). Doing so makes the permanent unprepared.
 bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<target>& targets = {},

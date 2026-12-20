@@ -4091,3 +4091,11 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filte
     VALUES (1416, 1, 'cast', 'any', 'you', 'artifact');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
     VALUES (1416, 1, 'triggered', 'create_token', 1, 'you', 1, 3600);
+
+-- Pillage the Bog: Look at the top X cards of your library, where X is twice the number of lands you
+-- control. Put one of them into your hand and the rest on the bottom of your library in a random
+-- order. / Plot {1}{B}{G}
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1421, 1, 'plot', '{1}{B}{G}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, count_filter,
+                          amount_multiplier, look_take, look_rest)
+    VALUES (1421, 1, 'cast', 'look_take', 0, 'you', 1, 'count', 'land you_control', 2, 1, 'bottom_random');

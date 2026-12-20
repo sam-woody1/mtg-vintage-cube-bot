@@ -2597,6 +2597,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1420, 'Creature');
 INSERT INTO card_subtypes VALUES (1420, 'Elf'), (1420, 'Shaman');
 
+-- Pillage the Bog (CubeList.txt line 421) https://scryfall.com/card/otj/224/pillage-the-bog
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1421, 'Pillage the Bog', '{B}{G}', 'Look at the top X cards of your library, where X is twice the number of lands you control. Put one of them into your hand and the rest on the bottom of your library in a random order.
+Plot {1}{B}{G} (You may pay {1}{B}{G} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1421, 'Sorcery');
+
 -- Witherbloom Apprentice (CubeList.txt line 422) https://scryfall.com/card/stx/247/witherbloom-apprentice
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1422, 'Witherbloom Apprentice', '{B}{G}', 'Magecraft — Whenever you cast or copy an instant or sorcery spell, each opponent loses 1 life and you gain 1 life.', 2, 2, NULL);

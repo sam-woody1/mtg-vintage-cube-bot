@@ -48,6 +48,8 @@ struct trigger_action {
 };
 // The targets of a copy of a spell: one per target, an unchosen one keeping the original's.
 struct copy_action { int request_id; std::vector<target> targets{}; };
+// Lane U: plot a hand card (a special action, plot_card).
+struct plot_action { int object_id; std::optional<mana_pool> allocation{}; };
 struct pass_action {};
 struct play_action {
     int object_id;   // a card in the player's hand
@@ -103,7 +105,7 @@ using action_payload = std::variant<keep_action, mulligan_action, bottom_action,
     graveyard_cast_action, permitted_cast_action, activate_action, attack_action, block_action,
     damage_action, discard_action, game_event_action, mana_action, look_action, hand_choice_action, optional_action,
     color_action,
-    payment_action, permanent_choice_action, prepared_cast_action, copy_action>;
+    payment_action, permanent_choice_action, prepared_cast_action, copy_action, plot_action>;
 
 struct game_action {
     int player;

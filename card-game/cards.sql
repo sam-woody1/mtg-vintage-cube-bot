@@ -250,6 +250,10 @@ CREATE TABLE card_graveyard_casting (
 --     while casting it from its owner's hand. The loader adds the delayed trigger that exiles the
 --     permanent at the beginning of the next end step; its owner may then cast it from exile (for
 --     its mana cost) on a later turn, for as long as it stays there.
+--   plot (lane U): a mana_cost, and nothing else, on a sorcery or a permanent card without flash
+--     (rule 702.170). Not a way to cast it: plot_action (a special action, any time its owner could
+--     cast a sorcery) pays it and exiles the card from the hand; on a later turn its owner may cast
+--     it from exile without paying its mana cost (cast_with_permission), as long as it stays there.
 --   replicate: an extra mana_cost an instant or sorcery may pay any number of times (rule 702.56,
 --     cost_choice::replicate). The loader adds "When you cast this spell, if its replicate cost was
 --     paid, copy it for each time it was paid".
@@ -270,7 +274,7 @@ CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate',
-                                       'multikicker', 'squad', 'warp')),
+                                       'multikicker', 'squad', 'warp', 'plot')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -3546,4 +3550,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
     (610, 'Blink Courier', '{2}{U}', 'Warp {U}', 2, 2);
 INSERT INTO card_types VALUES (610, 'Creature');
 INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (610, 1, 'warp', '{U}');
+
+-- Lane U: Patient Scheme: "Patient Scheme deals 3 damage to target player. Plot {R}"
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (611, 'Patient Scheme', '{2}{R}', 'Patient Scheme deals 3 damage to target player. Plot {R}');
+INSERT INTO card_types VALUES (611, 'Sorcery');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (611, 1, 'plot', '{R}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (611, 1, 'cast', 'damage', 3, 'player', 1);
 COMMIT;

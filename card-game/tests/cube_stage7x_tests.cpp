@@ -20,7 +20,7 @@
 const std::vector<std::string> cube_stage7x_cards_with_tests = {
     "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew",
     "Bloodbraid Challenger", "Zirda, the Dawnwaker", "Lutri, the Spellchaser", "Lurrus of the Dream-Den",
-    "Hexdrinker", "Kappa Cannoneer", "Pinnacle Emissary"};
+    "Hexdrinker", "Kappa Cannoneer", "Pinnacle Emissary", "Pillage the Bog"};
 
 namespace {
 target at(int id) {
@@ -370,6 +370,46 @@ void test_pinnacle_emissary(const std::vector<card>& deck, const std::vector<car
     report(f.first(0, name) != 0, name, "it is back");
 }
 
+void test_pillage_the_bog(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Pillage the Bog";
+    fixture f(deck, all);
+    for (int i = 0; i < 3; ++i) f.field(0, "Mountain");
+    f.b.players[0].hand.clear();
+    f.b.players[0].library.clear();
+    for (int i = 0; i < 7; ++i) put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));   // the 8th from the bottom: among the top six
+    const int index = put_in_hand(f.b, 0, f.get(name));
+    const int id = f.b.players[0].hand[index].id;
+    f.b.players[0].mana = pool_of(0, 0, 1, 0, 1, 0);
+    report(!apply_game_action(f.b, {0, plot_action{id}}), name, "plot costs {1}{B}{G}");
+    f.b.players[0].mana = pool_of(0, 0, 1, 0, 1, 1);
+    report(apply_game_action(f.b, {0, plot_action{id}}) && f.b.exile.size() == 1, name, "plotted: exiled");
+    const int exiled = f.b.exile.front().id;
+    report(temporary_cast_options(f.b, 0, exiled).empty(), name, "not cast the turn it was plotted");
+    advance_to(f.b, turn_step::cleanup);
+    f.b.turn_number += 2;
+    f.b.step = turn_step::main1;
+    engine_detail::grant_priority(f.b, 0);
+    f.b.players[0].mana = mana_pool{};
+    report(apply_game_action(f.b, {0, permitted_cast_action{exiled, 0, {}, std::nullopt, {}}}), name,
+           "a later turn: cast without paying its mana cost");
+    resolve_pending(f.b);
+    const auto view = library_look_for(f.b, 0);
+    report(view && view->cards.size() == 6, name, "X is twice the lands you control: 6");
+    int bolt = 0;
+    library_look_choice choice;
+    if (view)
+        for (const auto& each : view->cards) {
+            if (each.name == "Lightning Bolt") bolt = each.object_id;
+            (each.name == "Lightning Bolt" ? choice.hand : choice.bottom).push_back(each.object_id);
+        }
+    report(view && bolt && choose_library_look(f.b, 0, view->request_id, choice), name, "one to hand, the rest on the bottom");
+    resolve_pending(f.b);
+    report(f.b.players[0].hand.size() == 1 && f.b.players[0].hand.front().source->card_name == "Lightning Bolt" &&
+               f.b.players[0].library.size() == 7,
+           name, "Lightning Bolt is in hand");
+}
+
 void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_batroc(deck, all);
     test_sicarian(deck, all);
@@ -382,4 +422,5 @@ void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<car
     test_hexdrinker(deck, all);
     test_kappa_cannoneer(deck, all);
     test_pinnacle_emissary(deck, all);
+    test_pillage_the_bog(deck, all);
 }

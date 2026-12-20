@@ -3294,6 +3294,7 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "buyback") option.kind = cost_option_kind::buyback;
     else if (kind == "dash") option.kind = cost_option_kind::dash;
     else if (kind == "warp") option.kind = cost_option_kind::warp;   // lane U
+    else if (kind == "plot") option.kind = cost_option_kind::plot;   // lane U
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else if (kind == "multikicker") option.kind = cost_option_kind::multikicker;   // lane U
     else if (kind == "squad") option.kind = cost_option_kind::squad;               // lane U
@@ -3340,8 +3341,9 @@ static cost_option read_cost_option_row(const named_row& row) {
             fail("a kicker, buyback, replicate, multikicker or squad cost is a mana cost and nothing else");
     } else if (option.kind == cost_option_kind::delve) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
-    } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp) {   // lane U: warp
-        if (option.mana.is_free() || !only_mana) fail("a dash or warp cost is a mana cost and nothing else");
+    } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp ||
+               option.kind == cost_option_kind::plot) {   // lane U: warp, plot
+        if (option.mana.is_free() || !only_mana) fail("a dash, warp or plot cost is a mana cost and nothing else");
     } else if (!pays_something) {
         fail("an alternative cost pays something");
     }
@@ -4117,6 +4119,11 @@ static void validate_card(const card& c) {
             return option.kind == cost_option_kind::warp;
         }) > (c.is_permanent() && !c.has_type(card_type::land) ? 1 : 0))
         throw std::runtime_error(c.card_name + ": warp belongs to a permanent spell, once");
+    // Lane U: plot, once; its card is then cast as a sorcery, so it never has flash or is an instant.
+    if (std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+            return option.kind == cost_option_kind::plot;
+        }) > (c.has_type(card_type::land) || c.has_type(card_type::instant) || c.has_keyword(keyword::flash) ? 0 : 1))
+        throw std::runtime_error(c.card_name + ": plot belongs to a sorcery or a permanent card without flash, once");
     {
         const bool has_kicker = std::any_of(c.cost_options.begin(), c.cost_options.end(),
                         [](const cost_option& option) { return option.kind == cost_option_kind::kicker; });

@@ -918,7 +918,11 @@ const triggered_ability* preset_trigger(effect_event event);
 // Lane U: warp (rule 702.185): an alternative cost, from the hand only; the permanent is exiled at
 // the beginning of the next end step, and its owner may cast it from exile on a later turn. The
 // loader adds that delayed instruction (warp_exile).
-enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad, warp };
+// Lane U: plot (rule 702.170): not a way to cast it: a special action (plot_card) any time its owner
+// could cast a sorcery, paying this mana cost and exiling the card from their hand; on a later turn
+// they may cast it from exile without paying its mana cost, as a sorcery.
+enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad, warp,
+                              plot };
 // Lane U: the cost option paid any number of times (replicate, multikicker or squad), if any.
 inline bool is_counted_cost(cost_option_kind kind) {
     return kind == cost_option_kind::replicate || kind == cost_option_kind::multikicker ||

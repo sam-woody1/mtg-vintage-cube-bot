@@ -594,6 +594,37 @@ bool may_play_from_graveyard(const Battle& b, int player) {
     return player >= 0 && player <= 1 && b.players[player].graveyard_play_turn == b.turn_number;
 }
 
+// Lane U: plot (rule 702.170a), a special action: any time the player could cast a sorcery, they
+// pay the plot cost and exile the card from their hand. On a later turn they may cast it from
+// exile without paying its mana cost (as a sorcery: plot cards are never instants or flash).
+bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_pool>& allocation) {
+    if (player < 0 || player > 1 || priority_player(b) != player || !engine_detail::sorcery_timing(b, player))
+        return false;
+    auto& state = b.players[player];
+    const auto in_hand = std::find_if(state.hand.begin(), state.hand.end(),
+                                      [object_id](const card_instance& each) { return each.id == object_id; });
+    if (in_hand == state.hand.end()) return false;
+    const card& definition = in_hand->source;
+    const auto plot = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
+                                   [](const cost_option& option) { return option.kind == cost_option_kind::plot; });
+    if (plot == definition.cost_options.end()) return false;
+    const auto payment = engine_detail::plan_cost_payment(state, state.life, plot->mana, cost_choice{}, allocation);
+    if (!payment) return false;
+    state.mana = payment->mana;
+    state.restricted_mana = payment->restricted;
+    if (payment->life > 0) lose_life(state, payment->life);
+    const auto exiled = engine_detail::move_card(b, object_id, zone_destination{zone::exile});
+    if (!exiled) {   // the cost is paid; a replacement may have put it elsewhere
+        engine_detail::grant_priority(b, player);
+        return true;
+    }
+    play_permission_terms later;
+    later.later_turn = true;
+    grant_temporary_cast_permission(b, player, *exiled, mana_cost{}, false, true, later);
+    engine_detail::grant_priority(b, player);   // a special action: they keep priority (rule 116.3c)
+    return true;
+}
+
 bool cast_during_resolution(Battle& b, int player, int object_id, const std::vector<target>& targets,
                             const std::optional<mana_pool>& allocation, int permission_id,
                             const cost_choice& choice) {
