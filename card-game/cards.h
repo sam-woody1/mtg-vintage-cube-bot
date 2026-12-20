@@ -148,7 +148,10 @@ enum class effect_action {
     exile_library_top,       // each recipient exiles the top `amount` cards of their library (face up, together)
     exile_graveyard_random,  // the recipient exiles `amount` cards at random from their graveyard (together)
     return_it_to_hand,       // dash's delayed instruction: return it to its owner's hand (only the loader writes it)
-    copy_spell               // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    copy_spell,              // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    become_monarch,          // its controller becomes the monarch (rule 724)
+    create_linked_token      // "the exiled card's owner creates an X/X token, where X is the mana value of
+                             // the exiled card": for the cards still exiled with the source
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -160,7 +163,9 @@ enum class impulse_duration { end_of_turn, end_of_your_next_turn, while_exiled }
 enum class exile_link {
     none,
     until_source_leaves,   // "until this leaves the battlefield": it returns when the source leaves
-    exiled_with_source     // "the exiled card": a later return_linked instruction returns it
+    exiled_with_source,    // "the exiled card": a later return_linked instruction returns it
+    until_opponent_monarch // "until an opponent becomes the monarch": it returns when an opponent of
+                           // the ability's controller becomes the monarch, whatever happens to the source
 };
 
 struct card;
@@ -348,6 +353,9 @@ enum class effect_condition {
                                     // of mana spent to cast the spell (Prismatic Ending)
     source_matches,     // the source permanent, as it is now, matches condition_filter ("If this
                         // creature is a Spirit"); nothing happens once it has left the battlefield
+    monarch,            // its controller is the monarch as it resolves ("If you're the monarch")
+    it_returned_to_you  // a 'delayed' row after return_it: the card returned to the battlefield under
+                        // the ability's controller's control ("If it entered under your control")
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -413,6 +421,7 @@ struct effect {
     int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
     int amount_kicked = 0;                 // "if this spell was kicked, ... N instead" (0: no change)
     bool amount_is_event_amount = false;   // the trigger's event amount ("deals that much damage")
+    bool amount_is_recipient_hand = false; // damage: the number of cards in the damaged player's hand
     // What happens to each object this instruction puts onto the battlefield or exiles:
     std::string counter_kind{};                 // put_counters, double_counters: "+1/+1", "wish", ...
     int token_card_id = 0;                      // create_token: the token's definition (a token card)
@@ -589,6 +598,11 @@ struct triggered_ability {
     bool once_per_batch = false;
     // An intervening "if there are N or more cards in your graveyard" (rule 603.4); 0: none.
     int if_graveyard_count = 0;
+    // The monarch (rule 724) as the event happens. you_attacked (player_attacks): one or more of
+    // the creatures attack the ability's controller, who is the monarch ("whenever an opponent
+    // attacks you while you're the monarch"). attacked (attacks): the creature attacks a player
+    // who is the monarch ("whenever that creature attacks the monarch").
+    enum class monarch_rule { none, you_attacked, attacked } monarch = monarch_rule::none;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change
@@ -612,8 +626,12 @@ enum class static_effect {
     min_blockers,          // this creature can't be blocked except by `amount` or more creatures
     cant_be_blocked_by,    // this creature can't be blocked by creatures matching object_filter
     combat_damage_unpreventable,   // combat damage the affected creatures would deal can't be prevented
-    power_equals_count     // this creature's power is the number of permanents its controller controls
+    power_equals_count,    // this creature's power is the number of permanents its controller controls
                            // matching object_filter (a characteristic-defining ability, rule 604.3)
+    domain_cost_reduction, // this spell costs {1} less to cast for each basic land type among lands its
+                           // caster controls (works as it is cast, not on the battlefield)
+    stats_equal_domain     // this creature's power and toughness are each the number of basic land types
+                           // among lands its controller controls (characteristic-defining, rule 604.3)
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -780,7 +798,8 @@ struct card{
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
                    each.effect == static_effect::add_subtype ||
-                   each.effect == static_effect::power_equals_count;
+                   each.effect == static_effect::power_equals_count ||
+                   each.effect == static_effect::stats_equal_domain;
         });
     }
 

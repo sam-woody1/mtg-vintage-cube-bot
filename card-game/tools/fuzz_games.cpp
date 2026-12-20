@@ -210,7 +210,8 @@ std::string digest(const Battle& b) {
     out << b.turn_number << ' ' << b.active_player << ' ' << b.winner << ' ' << static_cast<int>(b.step) << ' '
         << b.next_object_id << ' ' << b.next_card_id << ' ' << b.priority.holder << ' ' << b.priority.one_pass << ' '
         << b.priority.recipient << ' ' << b.priority.pending.size() << ' ' << b.priority.resolving.has_value() << ' '
-        << b.combat_declared << ' ' << b.continuous_effects.size() << ' ' << b.cast_permissions.size();
+        << b.combat_declared << ' ' << b.continuous_effects.size() << ' ' << b.cast_permissions.size() << ' '
+        << b.monarch;
     const auto objects = [&](const std::vector<card_instance>& zone) {
         out << '|';
         for (const auto& each : zone) out << ' ' << each.id << ':' << each.identity.id;

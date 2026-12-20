@@ -313,7 +313,9 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     std::vector<active_static> defining;   // characteristic-defining power (rule 604.3, layer 7a)
     for (const auto& active : active_statics(b)) {
         const auto& ability = *active.ability;
-        if (ability.effect == static_effect::power_equals_count) defining.push_back(active);
+        if (ability.effect == static_effect::power_equals_count ||
+            ability.effect == static_effect::stats_equal_domain)
+            defining.push_back(active);
         if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&
             ability.effect != static_effect::add_subtype)
             continue;
@@ -366,17 +368,33 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     apply_layer(effects, layer::color, board);
     apply_layer(effects, layer::ability, board);
     // Layer 7a: "power is equal to the number of ...", counted with types and abilities applied.
-    std::vector<std::pair<std::size_t, std::int64_t>> defined;
+    // Domain: "power and toughness are each equal to the number of basic land types among lands
+    // you control", with the land types the type layer has given them.
+    struct definition { std::size_t at; std::int64_t count; bool toughness; };
+    std::vector<definition> defined;
     for (const auto& active : defining)
         for (std::size_t i = 0; i < board.size(); ++i) {
             if (board[i].object->id != active.source->id) continue;
             std::int64_t count = 0;
-            for (const auto& other : board)
-                if (matches_filter(active.ability->object_filter, projected_subject(other), active.source->controller))
-                    ++count;
-            defined.emplace_back(i, count);
+            if (active.ability->effect == static_effect::stats_equal_domain) {
+                for (const char* type : {"Plains", "Island", "Swamp", "Mountain", "Forest"})
+                    if (std::any_of(board.begin(), board.end(), [&](const projection& other) {
+                            return other.object->controller == active.source->controller &&
+                                   other.view.has_type(card_type::land) && other.view.has_subtype(type);
+                        }))
+                        ++count;
+            } else {
+                for (const auto& other : board)
+                    if (matches_filter(active.ability->object_filter, projected_subject(other),
+                                       active.source->controller))
+                        ++count;
+            }
+            defined.push_back({i, count, active.ability->effect == static_effect::stats_equal_domain});
         }
-    for (const auto& [at, count] : defined) board[at].power = count;
+    for (const auto& each : defined) {
+        board[each.at].power = each.count;
+        if (each.toughness) board[each.at].toughness = each.count;
+    }
     apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
     apply_layer(effects, layer::base_stats, board);
     apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);

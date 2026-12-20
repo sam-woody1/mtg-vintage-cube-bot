@@ -8,6 +8,7 @@
 #include "sacrifice_costs.h"
 #include "triggers.h"
 #include "zones.h"
+#include "monarch.h"
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
@@ -573,6 +574,7 @@ static void raise_step_begins(Battle& b) {
     engine_detail::game_event event{trigger_event::step_begins, 0, b.active_player};
     event.step = step;
     engine_detail::raise_event(b, event);
+    if (step == trigger_step::end) engine_detail::monarch_end_step(b);   // rule 724.2
     engine_detail::fire_delayed_triggers(b, *step);
 }
 

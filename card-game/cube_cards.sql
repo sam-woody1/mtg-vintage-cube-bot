@@ -62,6 +62,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1013, 'Creature');
 INSERT INTO card_subtypes VALUES (1013, 'Human'), (1013, 'Cleric');
 
+-- Phelia, Exuberant Shepherd (CubeList.txt line 14) https://scryfall.com/card/mh3/40/phelia-exuberant-shepherd
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1014, 'Phelia, Exuberant Shepherd', '{1}{W}', 'Flash
+Whenever Phelia attacks, exile up to one other target nonland permanent. At the beginning of the next end step, return that card to the battlefield under its owner''s control. If it entered under your control, put a +1/+1 counter on Phelia.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1014, 'Creature');
+INSERT INTO card_supertypes VALUES (1014, 'Legendary');
+INSERT INTO card_subtypes VALUES (1014, 'Dog');
+INSERT INTO card_keywords VALUES (1014, 'flash');
+
 -- Selfless Spirit (CubeList.txt line 15) https://scryfall.com/card/soc/167/selfless-spirit
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1015, 'Selfless Spirit', '{1}{W}', 'Flying
@@ -145,6 +154,13 @@ INSERT INTO card_types VALUES (1029, 'Creature');
 INSERT INTO card_subtypes VALUES (1029, 'Vampire'), (1029, 'Cleric');
 INSERT INTO card_keywords VALUES (1029, 'battle_cry');
 
+-- Skyclave Apparition (CubeList.txt line 30) https://scryfall.com/card/soc/173/skyclave-apparition
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1030, 'Skyclave Apparition', '{1}{W}{W}', 'When this creature enters, exile up to one target nonland, nontoken permanent you don''t control with mana value 4 or less.
+When this creature leaves the battlefield, the exiled card''s owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1030, 'Creature');
+INSERT INTO card_subtypes VALUES (1030, 'Kor'), (1030, 'Spirit');
+
 -- Auriok Salvagers (CubeList.txt line 31) https://scryfall.com/card/2xm/6/auriok-salvagers
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1031, 'Auriok Salvagers', '{3}{W}', '{1}{W}: Return target artifact card with mana value 1 or less from your graveyard to your hand.', 2, 4, NULL);
@@ -158,6 +174,13 @@ Whenever this creature attacks, create two 1/1 white Soldier creature tokens tha
 INSERT INTO card_types VALUES (1032, 'Creature');
 INSERT INTO card_subtypes VALUES (1032, 'Human'), (1032, 'Knight');
 INSERT INTO card_keywords VALUES (1032, 'battle_cry');
+
+-- Palace Jailer (CubeList.txt line 33) https://scryfall.com/card/msc/140/palace-jailer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1033, 'Palace Jailer', '{2}{W}{W}', 'When this creature enters, you become the monarch.
+When this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1033, 'Creature');
+INSERT INTO card_subtypes VALUES (1033, 'Human'), (1033, 'Soldier');
 
 -- Solitude (CubeList.txt line 35) https://scryfall.com/card/mh2/32/solitude
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -254,6 +277,14 @@ Remove a fade counter from this enchantment: Exile target creature.
 When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own exiled with it.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1058, 'Enchantment');
 
+-- Leyline Binding (CubeList.txt line 59) https://scryfall.com/card/dmu/24/leyline-binding
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1059, 'Leyline Binding', '{5}{W}', 'Flash
+Domain — This spell costs {1} less to cast for each basic land type among lands you control.
+When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1059, 'Enchantment');
+INSERT INTO card_keywords VALUES (1059, 'flash');
+
 -- Figure of Destiny (CubeList.txt line 60) https://scryfall.com/card/2x2/213/figure-of-destiny
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1060, 'Figure of Destiny', '{R/W}', '{R/W}: This creature becomes a Kithkin Spirit with base power and toughness 2/2.
@@ -349,6 +380,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1079, 'Trinket Mage', '{2}{U}', 'When this creature enters, you may search your library for an artifact card with mana value 1 or less, reveal that card, put it into your hand, then shuffle.', 2, 2, NULL);
 INSERT INTO card_types VALUES (1079, 'Creature');
 INSERT INTO card_subtypes VALUES (1079, 'Human'), (1079, 'Wizard');
+
+-- Displacer Kitten (CubeList.txt line 81) https://scryfall.com/card/clb/63/displacer-kitten
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1081, 'Displacer Kitten', '{3}{U}', 'Avoidance — Whenever you cast a noncreature spell, exile up to one target nonland permanent you control, then return that card to the battlefield under its owner''s control.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1081, 'Creature');
+INSERT INTO card_subtypes VALUES (1081, 'Cat'), (1081, 'Beast');
 
 -- Narset, Parter of Veils (CubeList.txt line 90) https://scryfall.com/card/cmm/853/narset-parter-of-veils
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
@@ -955,6 +992,13 @@ INSERT INTO card_types VALUES (1216, 'Creature');
 INSERT INTO card_supertypes VALUES (1216, 'Legendary');
 INSERT INTO card_subtypes VALUES (1216, 'Orc'), (1216, 'Wizard');
 INSERT INTO card_keywords VALUES (1216, 'haste');
+
+-- Emberwilde Captain (CubeList.txt line 217) https://scryfall.com/card/cmr/175/emberwilde-captain
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1217, 'Emberwilde Captain', '{3}{R}', 'When this creature enters, you become the monarch.
+Whenever an opponent attacks you while you''re the monarch, this creature deals damage to that player equal to the number of cards in their hand.', 4, 2, NULL);
+INSERT INTO card_types VALUES (1217, 'Creature');
+INSERT INTO card_subtypes VALUES (1217, 'Djinn'), (1217, 'Pirate');
 
 -- Flametongue Kavu (CubeList.txt line 218) https://scryfall.com/card/yeoe/41/flametongue-kavu
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1730,6 +1774,14 @@ INSERT INTO card_types VALUES (1404, 'Artifact'), (1404, 'Creature');
 INSERT INTO card_subtypes VALUES (1404, 'Construct');
 INSERT INTO card_keywords VALUES (1404, 'first_strike'), (1404, 'trample');
 
+-- Okoye, Mighty and Adored (CubeList.txt line 405) https://scryfall.com/card/msc/89/okoye-mighty-and-adored
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1405, 'Okoye, Mighty and Adored', '{2}{G}{W}', 'When Okoye enters, you become the monarch.
+At the beginning of combat on your turn, put a +1/+1 counter on target creature. Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1405, 'Creature');
+INSERT INTO card_supertypes VALUES (1405, 'Legendary');
+INSERT INTO card_subtypes VALUES (1405, 'Human'), (1405, 'Warrior'), (1405, 'Hero');
+
 -- Torsten, Founder of Benalia (CubeList.txt line 406) https://scryfall.com/card/dmc/47/torsten-founder-of-benalia
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1406, 'Torsten, Founder of Benalia', '{5}{G}{W}', 'When Torsten enters, reveal the top seven cards of your library. Put any number of creature and/or land cards from among them into your hand and the rest on the bottom of your library in a random order.
@@ -1804,6 +1856,12 @@ INSERT INTO card_supertypes VALUES (4426, 'Legendary');
 INSERT INTO card_subtypes VALUES (4426, 'Ajani');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1426, 4426, 'transform', 'RW');
 
+-- Forth Eorlingas! (CubeList.txt line 427) https://scryfall.com/card/ltc/56/forth-eorlingas!
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1427, 'Forth Eorlingas!', '{X}{R}{W}', 'Create X 2/2 red Human Knight creature tokens with trample and haste.
+Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1427, 'Sorcery');
+
 -- Monica Rambeau // Photon, Living Light (CubeList.txt line 428) https://scryfall.com/card/msh/23/monica-rambeau-photon-living-light
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1428, 'Monica Rambeau', '{2}{W}', 'Flying, prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)
@@ -1859,6 +1917,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1442, 'Relic of Sauron', '{4}', '{T}: Add two mana in any combination of {U}, {B}, and/or {R}.
 {3}, {T}: Draw two cards, then discard a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1442, 'Artifact');
+
+-- Aragorn, King of Gondor (CubeList.txt line 444) https://scryfall.com/card/ltc/5/aragorn-king-of-gondor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1444, 'Aragorn, King of Gondor', '{1}{U}{R}{W}', 'Vigilance, lifelink
+When Aragorn enters, you become the monarch.
+Whenever Aragorn attacks, up to one target creature can''t block this turn. If you''re the monarch, creatures can''t block this turn.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1444, 'Creature');
+INSERT INTO card_supertypes VALUES (1444, 'Legendary');
+INSERT INTO card_subtypes VALUES (1444, 'Human'), (1444, 'Noble');
+INSERT INTO card_keywords VALUES (1444, 'lifelink'), (1444, 'vigilance');
 
 -- Leovold, Emissary of Trest (CubeList.txt line 445) https://scryfall.com/card/uma/202/leovold-emissary-of-trest
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
