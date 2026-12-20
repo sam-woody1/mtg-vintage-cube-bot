@@ -1013,8 +1013,9 @@ worktrees and are merged, tested and mutation-checked together.
   triggers, flurry, a Class); Thor, God of Thunder; Professor Dellian Fel, Chandra, Torch of
   Defiance, Wrenn and Six, Dack Fayden, Jace, the Mind Sculptor, Elspeth, Storm Slayer, Liliana of
   the Veil (planeswalkers and their emblems). Tests are in `tests/cube_stage7o_tests.cpp`.
-- Engine: modal triggered abilities (`mode` on `triggered` rows with a `card_modes` row; no mode
-  chooses targets; the modes are picked as the trigger is put on the stack, `trigger_action::modes`).
+- Engine: modal triggered abilities (`mode` on `triggered` rows; the modes are picked as the
+  trigger is put on the stack, `trigger_action::modes`). Since the merge with lane N, the ability's
+  modes are a `card_ability_modes` row (see Part 5, lane N), and its modes may choose targets.
   Attach with target `created_token` ("you may attach this Equipment to it"). `amount_from
   'event_amount'` is a cast spell's mana value or the life gained; trigger event `gains_life`
   (`engine_detail::player_gains_life` raises it for every life gain). `cast_exiled` ("you may cast
@@ -1031,8 +1032,8 @@ worktrees and are merged, tested and mutation-checked together.
   `becomes_level`, and `card_triggers.class_level`; the generator accepts layout `class`. Flurry is
   written by hand.
 - The CLI prompts for the first pile and for retrace's land card; legal actions list retrace and
-  the cast during resolution; the replay policy declines "you may cast that card" and picks the
-  first modes of a modal trigger.
+  the cast during resolution; the replay policy declines "you may cast that card" (modal triggers:
+  see lane N).
 - Fixture cards 420-428 and engine tests (with rejected rows) in
   `tests/emblem_spellcount_tests.cpp`. Cube tokens 3080 (Human Soldier) and 3081 (Otter).
 - Merged with lanes I and K: a graveyard card is cast by its own flashback or escape, or by
@@ -1157,6 +1158,62 @@ worktrees and are merged, tested and mutation-checked together.
 - Known limits: an Aura put onto the battlefield other than by resolving can't choose what to
   enchant, so it goes to the graveyard (no cube card does that yet). `is_aura` reads printed
   subtypes.
+
+### Part 5 (lane N): Sagas and modal triggered abilities (done, 414 playable)
+
+- Cards: Territorial Kavu (modal attack trigger with a targeted mode), Fable of the Mirror-Breaker
+  // Reflection of Kiki-Jiki and The Legend of Roku // Avatar Roku (Sagas that return transformed).
+  Tests are in `tests/cube_stage7q_tests.cpp`; tokens 3161-3162 (Goblin Shaman with its Treasure
+  attack trigger, Dragon with firebending). The lane also wrote Cosmogrand Zenith, which lane L had
+  already added: the merge kept lane L's rows and test (token 3080), moved to `card_ability_modes`.
+- Engine, modal abilities: table `card_ability_modes (card_id, event, ability_index,
+  choose_min, choose_max)` makes a triggered ability (event `triggered` or an older trigger event
+  such as `enters`) or an activated ability modal; its effect rows carry `mode` as a modal spell's
+  do (no repeats, no escalate). `mode_rule_of`, `sorted_modes` and `mode_choices` (targets.cpp)
+  are shared by spells and abilities. A modal trigger waits in `pending` for its modes:
+  `choose_trigger(..., modes)` and `trigger_action::modes` (action text too), and targets follow
+  the chosen modes. A trigger is removed only if no choice of modes has legal targets (rule
+  603.3c). A modal activated ability takes `cost_choice::modes`. Legal actions list each mode
+  choice (capped like cost variants), the CLI asks for modes before targets, and the replay
+  policy takes the first mode choice with targets.
+- Engine, Sagas (rule 714): `card_triggers` event `chapter` with column `chapter` (the chapter
+  number; subject `self` on a Saga, nothing else). The loader gives a Saga its final chapter and
+  an entering lore counter. `sagas.cpp`: lore counters added as it enters (permanents and
+  tokens), as its controller's precombat main phase begins, or by `put_counters` / doubling
+  raise a `lore_counters` event with the counts before and after, so each chapter passed
+  triggers. The state-based action sacrifices a Saga with at least its final chapter's count of
+  lore counters, none of whose chapter abilities is pending or on the stack (the one resolving
+  stays on the stack). `grant_priority` now checks state-based actions again after removing
+  triggers that can't be put on the stack, so a Saga whose last chapter had no target goes at
+  once.
+- Engine, token copies: effect action `create_token_copy` (target creature or permanent): a token
+  whose copiable values are the permanent's current face (no second face, not prepared, mana
+  value from its own cost); `then_gains` is part of the copy (rule 707.9b), and `then_delayed`
+  follows the token (Reflection of Kiki-Jiki's end-step sacrifice).
+- Engine, firebending: `card_effects.mana_until_end_of_combat` on an `add_mana` with one fixed
+  output. `Player::combat_mana` records it; as a combat step ends, up to that much of each type
+  stays in the pool (spent mana is taken from the rest first), and it all empties as combat
+  ends.
+- Fixture cards 460-468 and engine tests in `tests/saga_modal_trigger_tests.cpp`, with rejected
+  rows for chapters, ability modes, token copies and combat mana.
+- Known limits: chapter III of both Sagas returns the card under its owner's control (the same
+  unless control of the Saga changed). Read-ahead and Sagas that are creatures aren't supported.
+  Firebending's mana is a red-only pool kept by amount; it isn't told apart from other red mana
+  as it is spent.
+- Not yet: Cankerbloom (its modal sacrifice ability needs proliferate). Ertai Resurrected (a "spell or ability"
+  target and "up to one"). Ruinous Wrecking Crew ("choose up to X"). Hawkeye (becomes-tapped
+  trigger with a reflexive payment). Super Hero Civil War (a total mana value limit across
+  targets). Urza's Saga (a land Saga whose chapters grant abilities). Summon: Good King Mog XII
+  (a creature Saga that copies a token).
+- Merged with lanes L, J, O and M: lane L had built modal triggered abilities too (a
+  `card_modes` row on a permanent, modes chosen as the trigger goes on the stack, no targeted
+  modes). The two were unified on this lane's `card_ability_modes`, which also covers targeted
+  modes and activated abilities: lane L's `engine_detail::is_modal_trigger`, the global
+  `chosen_modes` and its permanent branch of `validate_modes` were removed (`card_modes` is for
+  spells again), and Drill Marshal (420) and Cosmogrand Zenith got `card_ability_modes` rows. Lane
+  L's rejected row "a modal trigger that chooses a target" was dropped (now allowed); a granted
+  modal trigger is still refused. Candelabra's X targets and modal activated abilities share one
+  listing loop.
 
 ## Per-mechanic workflow
 

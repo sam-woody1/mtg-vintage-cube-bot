@@ -443,3 +443,7 @@ Council's Judgment
 Animate Dead
 Necromancy
 Glimmer Lens
+# Stage 7 part 5 (lane N)
+Territorial Kavu
+Fable of the Mirror-Breaker
+The Legend of Roku

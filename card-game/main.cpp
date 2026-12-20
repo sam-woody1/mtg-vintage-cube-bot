@@ -238,6 +238,24 @@ static bool do_copy_targets(Battle& b, int player) {
     return true;
 }
 
+// A modal triggered or activated ability ("choose one —"): which modes, by number. Its targets
+// then follow in printed mode order. False if input ended.
+static bool read_ability_modes(const card::mode_rule* rule, std::vector<int>& modes) {
+    if (!rule) return true;
+    std::cout << "Choose " << rule->choose_min;
+    if (rule->choose_max != rule->choose_min) std::cout << " to " << rule->choose_max;
+    std::cout << " of modes 1-" << rule->count << ". How many > ";
+    int count;
+    if (!read_int(count)) return false;
+    for (int i = 0; i < count && i < 100; ++i) {
+        std::cout << "Mode > ";
+        int mode;
+        if (!read_int(mode)) return false;
+        modes.push_back(mode);
+    }
+    return true;
+}
+
 static bool do_trigger_choice(Battle& b, int player) {
     show_board(b, player);
     const auto& pending = b.priority.pending;
@@ -256,22 +274,9 @@ static bool do_trigger_choice(Battle& b, int player) {
     std::vector<target> targets;
     std::vector<int> division;
     std::vector<int> modes;
-    if (engine_detail::is_modal_trigger(entry)) {   // "choose one —"
-        const auto& rule = *entry.source->modes;
-        std::cout << "Choose " << rule.choose_min;
-        if (rule.choose_max != rule.choose_min) std::cout << " to " << rule.choose_max;
-        std::cout << " of modes 1-" << rule.count << ". How many > ";
-        int count;
-        if (!read_int(count)) return false;
-        for (int i = 0; i < count; ++i) {
-            std::cout << "Mode > ";
-            int mode;
-            if (!read_int(mode)) return false;
-            modes.push_back(mode);
-        }
-    }
+    if (!read_ability_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes)) return false;
     if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division)) return false;
-    if (!choose_trigger(b, player, index, targets, division, modes)) std::cout << "Invalid choice.\n";
+    if (!choose_trigger(b, player, index, targets, division, modes)) std::cout << "Invalid modes or targets.\n";
     return true;
 }
 
@@ -446,14 +451,17 @@ static bool do_activation(Battle& b, int player) {
         std::cout << "X > ";
         if (!read_int(payment.choice.x)) return false;
     }
+    if (!read_ability_modes(mode_rule_of(source.source, effect_event::activated, ability_index), payment.choice.modes))
+        return false;
     const auto& rows = source.source->effects;
     if (std::any_of(rows.begin(), rows.end(), [&](const effect& row) {
             return row.targets_x && row.event == effect_event::activated && row.ability_index == ability_index;
         })) {   // "X target lands": one target for each
-        if (!read_target_specs(targets_needed(source.source, effect_event::activated, ability_index, 0, {},
+        if (!read_target_specs(targets_needed(source.source, effect_event::activated, ability_index, 0,
+                                              payment.choice.modes,
                                               static_cast<std::size_t>(std::max(payment.choice.x, 0))), targets))
             return false;
-    } else if (!read_targets(source.source, effect_event::activated, targets, ability_index)) {
+    } else if (!read_targets(source.source, effect_event::activated, targets, ability_index, payment.choice.modes)) {
         return false;
     }
     if (ability->loyalty_x) {

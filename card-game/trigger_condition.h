@@ -28,7 +28,8 @@ enum class trigger_event {
     put_into_exile,       // a card is put into exile from a library or a graveyard (`player` owns it)
     gains_life,           // a player gains life (`player` gains it; the event's amount is how much)
     becomes_level,        // a Class becomes a level (the object; the event's amount is the level)
-    deals_any_combat_damage   // a creature deals combat damage to anything, once however many it damaged
+    deals_any_combat_damage,   // a creature deals combat damage to anything, once however many it damaged
+    lore_counters         // lore counters are put on a permanent (a Saga's chapter abilities, rule 714.2c)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),
@@ -63,4 +64,7 @@ struct trigger_condition {
     // attacks: only if at least this many creatures attack in that declaration ("whenever equipped
     // creature and at least one other creature attack": 2). 0: any number.
     int min_attackers = 0;
+    // lore_counters: a Saga's chapter ability (rule 714.2c). It triggers when the number of lore
+    // counters on its source goes from less than `chapter` to at least `chapter`.
+    int chapter = 0;
 };

@@ -3,6 +3,7 @@
 #include "protection.h"
 
 #include <algorithm>
+#include <functional>
 
 bool engine_detail::no_target(const target& selection) {
     return selection.player_index < 0 && selection.permanent_index < 0 && selection.permanent_id == 0 &&
@@ -21,23 +22,6 @@ bool engine_detail::is_chosen_target(target_kind kind) {
            kind == target_kind::ability;
 }
 
-std::optional<std::vector<int>> chosen_modes(const card& definition, const std::vector<int>& picked) {
-    if (!definition.modes) {
-        if (!picked.empty()) return std::nullopt;
-        return std::vector<int>{};
-    }
-    const auto& rule = *definition.modes;
-    auto modes = picked;
-    const int chosen = static_cast<int>(modes.size());
-    if (chosen < rule.choose_min || chosen > rule.choose_max) return std::nullopt;
-    std::sort(modes.begin(), modes.end());
-    for (std::size_t i = 0; i < modes.size(); ++i) {
-        if (modes[i] < 1 || modes[i] > rule.count) return std::nullopt;
-        if (!rule.repeatable && i > 0 && modes[i] == modes[i - 1]) return std::nullopt;
-    }
-    return modes;
-}
-
 std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,
                                            const std::vector<int>& modes) {
     std::vector<std::size_t> order;
@@ -48,6 +32,48 @@ std::vector<std::size_t> instruction_order(const card& c, effect_event event, in
         for (std::size_t i = 0; i < c.effects.size(); ++i)
             if (belongs(c.effects[i]) && c.effects[i].mode == mode) order.push_back(i);
     return order;
+}
+
+const card::mode_rule* mode_rule_of(const card& c, effect_event event, int ability_index) {
+    if (event == effect_event::cast) return c.modes ? &*c.modes : nullptr;
+    for (const auto& modal : c.ability_modes)
+        if (modal.event == event && modal.ability_index == ability_index) return &modal.rule;
+    return nullptr;
+}
+
+std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::vector<int> modes) {
+    if (!rule) return modes.empty() ? std::optional<std::vector<int>>{std::vector<int>{}} : std::nullopt;
+    const int chosen = static_cast<int>(modes.size());
+    if (chosen < rule->choose_min || chosen > rule->choose_max) return std::nullopt;
+    std::sort(modes.begin(), modes.end());
+    for (std::size_t i = 0; i < modes.size(); ++i) {
+        if (modes[i] < 1 || modes[i] > rule->count) return std::nullopt;
+        if (!rule->repeatable && i > 0 && modes[i] == modes[i - 1]) return std::nullopt;
+    }
+    return modes;
+}
+
+std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::size_t limit) {
+    if (!rule) return {{}};
+    std::vector<std::vector<int>> result;
+    for (int k = std::max(rule->choose_min, 0); k <= rule->choose_max && result.size() < limit; ++k) {
+        // Nondecreasing sequences of k modes; strictly increasing without repeats.
+        std::vector<int> pick;
+        const std::function<void(int)> extend = [&](int from) {
+            if (result.size() >= limit) return;
+            if (static_cast<int>(pick.size()) == k) {
+                result.push_back(pick);
+                return;
+            }
+            for (int mode = from; mode <= rule->count; ++mode) {
+                pick.push_back(mode);
+                extend(rule->repeatable ? mode : mode + 1);
+                pick.pop_back();
+            }
+        };
+        extend(1);
+    }
+    return result;
 }
 
 std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index, int source_object_id,

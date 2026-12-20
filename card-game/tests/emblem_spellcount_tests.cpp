@@ -456,8 +456,6 @@ void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_effects SET mode = NULL WHERE card_id = 420 AND position = 2",
          "a modal ability's instruction without a mode"},
-        {"UPDATE card_effects SET target = 'creature', target_filter = 'you_control' WHERE card_id = 420 AND position = 2",
-         "a modal trigger that chooses a target"},
         {"UPDATE card_triggers SET granted = 1 WHERE card_id = 420", "a granted modal trigger"},
         {"UPDATE card_effects SET event = 'activated' WHERE card_id = 421 AND action = 'attach' AND event = 'triggered'",
          "created_token in an activated ability"},

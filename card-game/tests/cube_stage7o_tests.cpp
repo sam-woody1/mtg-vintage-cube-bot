@@ -116,6 +116,13 @@ void test_spell_count_creatures(const std::vector<card>& deck, const std::vector
             report(f.life(1) == 14, name, "both spells resolved");
             report(f.bolt(player(1)) && f.b.priority.pending.empty(), name, "the third spell doesn't trigger it");
         }
+        {   // An opponent's spells don't count.
+            fixture f(deck, all);
+            f.field(1, name);
+            report(f.bolt(player(1)), name, "an opponent's first spell");
+            resolve_pending(f.b);
+            report(f.bolt(player(1)) && f.b.priority.pending.empty(), name, "only its controller's spells");
+        }
     }
     {
         const char* name = "Cori-Steel Cutter";

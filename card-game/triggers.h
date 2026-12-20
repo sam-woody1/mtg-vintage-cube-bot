@@ -18,7 +18,9 @@ struct game_event {
     int batch = 0;                            // leaves_battlefield: the same for objects leaving together
     int targeted_player = -1;                 // you_become_target: the player who became a target
     int amount = 0;                           // deals_combat_damage: how much damage was dealt; cast: the
-                                              // spell's mana value; gains_life: how much; becomes_level: the level
+                                              // spell's mana value; gains_life: how much; becomes_level: the level;
+                                              // lore_counters: how many lore counters it has now
+    int amount_before = 0;                    // lore_counters: how many it had before
     bool copy = false;   // cast: a spell was copied, not cast; only "cast or copy" abilities see it
 };
 

@@ -66,6 +66,10 @@ for (const name of ["channel", "will of the council"]) handWrittenKeywords.add(n
 for (const name of ["Barrowgoyf", "Pyrogoyf"]) handWrittenStats.add(name);
 // Stage 7 part 5 (lane M): an Aura's enchant row and "For Mirrodin!" are written by hand.
 for (const name of ["enchant", "for mirrodin!"]) handWrittenKeywords.add(name);
+// Stage 7 part 5 (lane N): firebending is an attack trigger written by hand; Territorial Kavu's
+// "*" stats are its stats_equal_domain static ability.
+handWrittenKeywords.add("firebending");
+handWrittenStats.add("Territorial Kavu");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

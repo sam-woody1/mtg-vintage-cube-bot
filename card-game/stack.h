@@ -187,14 +187,13 @@ bool pass_priority(Battle& b, int player);
 
 int trigger_choice_player(const Battle& b);
 // `division`: a divided instruction's amount for each of its targets (cost_choice::division).
-// `modes`: a modal triggered ability's chosen modes ("choose one —", rule 603.3c).
+// `modes`: a modal ability's chosen modes (rule 603.3c), in any order; targets follow them in
+// printed order.
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
                     const std::vector<target>& targets = {}, const std::vector<int>& division = {},
                     const std::vector<int>& modes = {});
 
 namespace engine_detail {
-// A triggered ability with modes ("choose one —"): its controller chooses them (choose_trigger).
-bool is_modal_trigger(const stack_entry& entry);
 // Puts an ability on the stack; each permanent it targets becomes a target (ward).
 void push_stack(Battle& b, stack_entry entry);
 // Each permanent a spell or ability on the stack targets becomes the target of it, once each

@@ -5,6 +5,7 @@
 #include "graveyard_effects.h"
 #include "zones.h"
 #include "triggers.h"
+#include "sagas.h"
 #include <algorithm>
 #include <utility>
 #include <vector>
@@ -148,8 +149,12 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             // amount_x the mana is added X times ("add {C} equal to that spell's mana value").
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1 && e.mana().size() == 1)
-                    for (int i = 0; i < (e.amount_is_x ? e.amount : 1); ++i)
+                    for (int i = 0; i < (e.amount_is_x ? e.amount : 1); ++i) {
                         add_mana(b.players[each.player_index].mana, e.mana().front());
+                        // Firebending: "This mana lasts until end of combat."
+                        if (e.mana_until_end_of_combat)
+                            add_mana(b.players[each.player_index].combat_mana, e.mana().front());
+                    }
             break;
         case effect_action::shuffle_hand_graveyard: {   // everything moves first, then each library is shuffled
             std::vector<zone_move> moves;
@@ -234,6 +239,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::player_protection:
         case effect_action::become_monarch:
         case effect_action::create_linked_token:
+        case effect_action::create_token_copy:
         case effect_action::return_linked:
         case effect_action::schedule:
         case effect_action::source_to_library_top:
@@ -427,7 +433,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (permanent* object = find_permanent(b, id)) {
                     const int added = e.action == effect_action::put_counters ? e.amount
                                                                               : object->counter_count(e.counter_kind);
+                    const int before = object->counter_count(e.counter_kind);
                     if (added > 0) object->counters[e.counter_kind] += added;
+                    // Lore counters put on a Saga trigger its chapter abilities (rule 714.2c).
+                    if (added > 0 && e.counter_kind == "lore") engine_detail::raise_lore_counters(b, id, before);
                 }
             break;
         case effect_action::search_library:

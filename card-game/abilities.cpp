@@ -131,8 +131,12 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (std::none_of(instructions.begin(), instructions.end(), [ability_index](const effect& item) {
         return item.event == effect_event::activated && item.ability_index == ability_index;
     })) return false;
-    auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index, source_id, {},
-                                                      x_targets ? static_cast<std::size_t>(payment.choice.x) : 0),
+    // A modal ability's modes are chosen as it is activated (rule 602.2b), before its targets.
+    const auto modes = sorted_modes(mode_rule_of(definition, effect_event::activated, ability_index),
+                                    payment.choice.modes);
+    if (!modes) return false;
+    auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index, source_id,
+                                                      *modes, x_targets ? static_cast<std::size_t>(payment.choice.x) : 0),
                                     targets, player);
     if (!captured) return false;
     const auto sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices,
@@ -154,6 +158,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     stack_entry entry{stack_entry_kind::activated_ability, player, definition,
                       effect_event::activated, std::move(*captured), ability_index};
     entry.source_object_id = source ? source_id : 0;
+    entry.modes = *modes;
     if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
     engine_detail::push_stack(b, std::move(entry));
     state.mana = cost->mana;

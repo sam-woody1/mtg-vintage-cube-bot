@@ -67,6 +67,9 @@ struct Player {
 
     mana_pool mana;
     std::vector<restricted_mana> restricted_mana{};   // empties with the main pool
+    // Mana in the main pool that lasts until end of combat (firebending): as a combat step ends,
+    // up to this much of each type stays in the pool.
+    mana_pool combat_mana{};
     int lands_played_this_turn = 0;
     int spells_cast_this_turn = 0;    // for "your second spell each turn"
     int cards_drawn_this_turn = 0;    // for "their second card each turn"

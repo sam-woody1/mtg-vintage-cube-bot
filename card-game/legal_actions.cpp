@@ -136,9 +136,9 @@ std::vector<std::vector<int>> sacrifice_choices(const Battle& b, int player, int
 }
 
 // A modal spell's mode choices, in printed order: every allowed count, repeats where allowed.
-// A permanent's modes belong to its triggered ability (`of_trigger`), not to casting it.
-std::vector<std::vector<int>> mode_choices(const card& definition, bool of_trigger = false) {
-    if (!definition.modes || definition.is_permanent() != of_trigger) return {{}};
+// (A permanent's modal abilities are card_ability_modes: ::mode_choices.)
+std::vector<std::vector<int>> mode_choices(const card& definition) {
+    if (!definition.modes) return {{}};
     const auto& rule = *definition.modes;
     std::vector<std::vector<int>> result;
     for (int k = std::max(rule.choose_min, 0); k <= rule.choose_max && result.size() < cost_variants; ++k) {
@@ -535,29 +535,34 @@ struct lister {
             return e.targets_x && e.event == effect_event::activated && e.ability_index == ability.index;
         });
         std::size_t variants = 0;
-        for (const int x : xs) {
-            // "Untap X target lands": X targets, so the choices depend on X.
-            const auto sets = target_choices(b, player, targets_needed(definition, effect_event::activated, ability.index,
-                                                                    source_id, {},
-                                                                    x_targets ? static_cast<std::size_t>(x) : 0), 0);
-            for (const auto& life : phyrexian_choices(ability.mana.phyrexian_count()))
-                for (const auto& sacrificed : sacrifices)
-                    for (const auto& discarded : discards)
-                        for (const auto& exiled : exiles)
-                            for (const auto& tapped : crews) {
-                                if (++variants > cost_variants) return;
-                                activation_payment payment;
-                                payment.choice.x = x;
-                                payment.choice.phyrexian_life = life;
-                                payment.choice.sacrifice_ids = sacrificed;
-                                payment.choice.discard_ids = discarded;
-                                payment.choice.exile_ids = exiled;
-                                payment.choice.tap_ids = tapped;
-                                with_targets(sets, [&](const std::vector<target>& targets) {
-                                    return activate_action{source_id, ability.index, targets, payment};
-                                });
-                            }
-        }
+        // A modal ability: each allowed choice of modes, with that choice's targets (rule 602.2b).
+        for (const auto& modes : ::mode_choices(mode_rule_of(definition, effect_event::activated, ability.index),
+                                                cost_variants))
+            for (const int x : xs) {
+                // "Untap X target lands": X targets, so the choices depend on X.
+                const auto sets = target_choices(b, player, targets_needed(definition, effect_event::activated,
+                                                                        ability.index, source_id, modes,
+                                                                        x_targets ? static_cast<std::size_t>(x) : 0),
+                                                 0);
+                for (const auto& life : phyrexian_choices(ability.mana.phyrexian_count()))
+                    for (const auto& sacrificed : sacrifices)
+                        for (const auto& discarded : discards)
+                            for (const auto& exiled : exiles)
+                                for (const auto& tapped : crews) {
+                                    if (++variants > cost_variants) return;
+                                    activation_payment payment;
+                                    payment.choice.x = x;
+                                    payment.choice.phyrexian_life = life;
+                                    payment.choice.sacrifice_ids = sacrificed;
+                                    payment.choice.discard_ids = discarded;
+                                    payment.choice.exile_ids = exiled;
+                                    payment.choice.tap_ids = tapped;
+                                    payment.choice.modes = modes;
+                                    with_targets(sets, [&](const std::vector<target>& targets) {
+                                        return activate_action{source_id, ability.index, targets, payment};
+                                    });
+                                }
+            }
     }
 
     void mana_activations(int object_id, const std::vector<mana_ability>& abilities) const {
@@ -674,22 +679,20 @@ struct lister {
         for (std::size_t i = 0; i < pending.size(); ++i) {
             const auto& entry = pending[i];
             if (entry.controller != player) continue;
-            if (engine_detail::is_modal_trigger(entry)) {   // "choose one —": each mode choice, then its targets
-                for (const auto& modes : mode_choices(entry.source, true))
-                    for (const auto& targets : target_choices(b, player,
-                             targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id, modes), 0))
-                        probe(trigger_action{i, targets, {}, modes});
-                continue;
+            // A modal ability: each allowed choice of modes, with that choice's targets (rule 603.3c).
+            for (const auto& modes : ::mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index),
+                                                    cost_variants)) {
+                const auto sets = target_choices(b, player, targets_needed(entry.source, entry.event,
+                                                                        entry.ability_index, entry.source_object_id,
+                                                                        modes), 0);
+                bool accepted = false;
+                for (const auto& targets : sets) accepted = probe(trigger_action{i, targets, {}, modes}) || accepted;
+                if (accepted)
+                    divisions_of(entry.source, entry.event, entry.ability_index, entry.source_object_id, modes,
+                                 entry.x, 0, [&](const std::vector<target>& targets, const std::vector<int>& division) {
+                                     return trigger_action{i, targets, division, modes};
+                                 });
             }
-            const auto sets = target_choices(b, player, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                                    entry.source_object_id), 0);
-            bool accepted = false;
-            for (const auto& targets : sets) accepted = probe(trigger_action{i, targets}) || accepted;
-            if (accepted)
-                divisions_of(entry.source, entry.event, entry.ability_index, entry.source_object_id, {}, entry.x, 0,
-                             [&](const std::vector<target>& targets, const std::vector<int>& division) {
-                                 return trigger_action{i, targets, division};
-                             });
         }
     }
 

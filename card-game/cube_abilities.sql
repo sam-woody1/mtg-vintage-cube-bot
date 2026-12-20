@@ -2586,7 +2586,7 @@ INSERT INTO card_keywords (card_id, keyword) VALUES (3081, 'prowess');
 -- Cosmogrand Zenith: Whenever you cast your second spell each turn, choose one —
 -- • Create two 1/1 white Human Soldier creature tokens.
 -- • Put a +1/+1 counter on each creature you control.
-INSERT INTO card_modes (card_id, choose_min, choose_max) VALUES (1022, 1, 1);
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max) VALUES (1022, 'triggered', 1, 1, 1);
 INSERT INTO card_triggers (card_id, ability_index, event, subject, player, nth_this_turn)
     VALUES (1022, 1, 'cast', 'any', 'you', 2);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
@@ -3188,3 +3188,72 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1054, 1, 'triggered', 'create_token_attach', 1, 'you', 1, NULL, 3440),
     (1054, 1, 'triggered', 'draw', 1, 'you', 2, NULL, NULL),
     (1054, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL);
+
+-- Stage 7 part 5 (lane N): modal triggered abilities and Sagas.
+-- Territorial Kavu: Domain — Territorial Kavu's power and toughness are each equal to the number
+-- of basic land types among lands you control. / Whenever this creature attacks, choose one —
+-- • Discard a card. If you do, draw a card. • Exile up to one target card from a graveyard.
+-- "If you do, draw a card": as many cards as it discarded (none with an empty hand).
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (1396, 1, 'stats_equal_domain', 'self');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1396, 1, 'attacks', 'self');
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max) VALUES (1396, 'triggered', 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mode, amount_from,
+                          target_optional) VALUES
+    (1396, 1, 'triggered', 'discard', 1, 'you', 1, 1, NULL, NULL),
+    (1396, 2, 'triggered', 'draw', 0, 'you', 1, 1, 'discarded', NULL),
+    (1396, 3, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 1, 2, NULL, 1);
+
+-- (Cosmogrand Zenith is with lane L's cards above; its modes are a card_ability_modes row.)
+
+-- Fable of the Mirror-Breaker // Reflection of Kiki-Jiki: (As this Saga enters and after your
+-- draw step, add a lore counter.) I — Create a 2/2 red Goblin Shaman creature token with
+-- "Whenever this token attacks, create a Treasure token." II — You may discard up to two cards.
+-- If you do, draw that many cards. III — Exile this Saga, then return it to the battlefield
+-- transformed under your control. // {1}, {T}: Create a token that's a copy of another target
+-- nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the
+-- next end step. Chapter III returns it under its owner's control (the same unless control of
+-- the Saga changed).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
+    (3161, 'Goblin Shaman', 'Whenever this token attacks, create a Treasure token.', 2, 2);
+INSERT INTO card_types (card_id, type) VALUES (3161, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3161, 'Goblin'), (3161, 'Shaman');
+INSERT INTO token_cards (card_id, colors) VALUES (3161, 'R');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, chapter) VALUES
+    (3161, 1, 'attacks', 'self', 0),
+    (1249, 1, 'chapter', 'self', 1), (1249, 2, 'chapter', 'self', 2), (1249, 3, 'chapter', 'self', 3);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (4249, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, amount_from,
+                          token_card_id, target_filter, then_gains, then_delayed) VALUES
+    (3161, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, 3013, NULL, NULL, NULL),
+    (1249, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, 3161, NULL, NULL, NULL),
+    (1249, 1, 'triggered', 'discard_chosen', 2, 'you', 2, 1, NULL, NULL, NULL, NULL, NULL),
+    (1249, 2, 'triggered', 'draw', 0, 'you', 2, NULL, 'discarded', NULL, NULL, NULL, NULL),
+    (1249, 1, 'triggered', 'exile_return_transformed', 0, 'self', 3, NULL, NULL, NULL, NULL, NULL, NULL),
+    (4249, 1, 'activated', 'create_token_copy', 0, 'creature', 1, NULL, NULL, NULL, 'nonlegendary you_control another',
+         'haste', 1),
+    (4249, 1, 'delayed', 'sacrifice_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- The Legend of Roku // Avatar Roku: (As this Saga enters and after your draw step, add a lore
+-- counter.) I — Exile the top three cards of your library. Until the end of your next turn, you
+-- may play those cards. II — Add one mana of any color. III — Exile this Saga, then return it to
+-- the battlefield transformed under your control. // Firebending 4 (Whenever this creature
+-- attacks, add {R}{R}{R}{R}. This mana lasts until end of combat.) / {8}: Create a 4/4 red Dragon
+-- creature token with flying and firebending 4.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
+    (3162, 'Dragon', 'Flying / Firebending 4', 4, 4);
+INSERT INTO card_types (card_id, type) VALUES (3162, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3162, 'Dragon');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3162, 'flying');
+INSERT INTO token_cards (card_id, colors) VALUES (3162, 'R');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, chapter) VALUES
+    (3162, 1, 'attacks', 'self', 0), (4251, 1, 'attacks', 'self', 0),
+    (1251, 1, 'chapter', 'self', 1), (1251, 2, 'chapter', 'self', 2), (1251, 3, 'chapter', 'self', 3);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (4251, 1, '{8}', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mana,
+                          mana_until_end_of_combat, token_card_id, then_play, then_play_until) VALUES
+    (3162, 1, 'triggered', 'add_mana', 0, 'you', 1, '{R}{R}{R}{R}', 1, NULL, NULL, NULL),
+    (4251, 1, 'triggered', 'add_mana', 0, 'you', 1, '{R}{R}{R}{R}', 1, NULL, NULL, NULL),
+    (4251, 1, 'activated', 'create_token', 1, 'you', 1, NULL, NULL, 3162, NULL, NULL),
+    (1251, 1, 'triggered', 'exile_library_top', 3, 'you', 1, NULL, NULL, NULL, 'play', 'end_of_your_next_turn'),
+    (1251, 1, 'triggered', 'add_mana', 0, 'you', 2, '{W}|{U}|{B}|{R}|{G}', NULL, NULL, NULL, NULL),
+    (1251, 1, 'triggered', 'exile_return_transformed', 0, 'self', 3, NULL, NULL, NULL, NULL, NULL);

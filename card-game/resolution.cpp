@@ -152,7 +152,8 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
                                             false, instruction.then_play_until == impulse_duration::while_exiled,
                                             terms);
         }
-        if (instruction.then_gains) {
+        // A token copy's exception is part of its copiable values (rule 707.9b), not an effect.
+        if (instruction.then_gains && instruction.action != effect_action::create_token_copy) {
             continuous_effect gains;
             gains.target_id = object_id;
             gains.change.operation = continuous_operation::grant_keyword;
@@ -523,6 +524,30 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 sized.toughness = total[player];
                 create_tokens(b, player, card_ref{std::move(sized)}, 1);
             }
+            return must_wait();
+        }
+        case effect_action::create_token_copy: {
+            // "Create a token that's a copy of target creature, except it has haste": the copiable
+            // values are the permanent's card as it is now, its face up (rules 707.2, 707.8); the
+            // exception is part of them (707.9b). It isn't a double-faced card, nor prepared.
+            if (chosen.player_index < 0 || chosen.permanent_index < 0) return false;
+            const permanent& original = b.players[chosen.player_index].battlefield[chosen.permanent_index];
+            card copy = *original.source;
+            copy.token = true;
+            copy.is_face = false;
+            copy.face = face_kind::none;
+            copy.face_card_id = 0;
+            copy.face_card.reset();
+            copy.face_of = face_kind::none;
+            copy.enters_prepared = false;
+            copy.front_mana_value = -1;
+            if (instruction.then_gains && !copy.has_keyword(*instruction.then_gains))
+                copy.keywords.push_back(*instruction.then_gains);
+            const auto ids = create_tokens(b, entry.controller, card_ref{std::move(copy)}, 1);
+            std::vector<int> cards;
+            for (int id : ids) cards.push_back(identity_of(b, id));
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);
+            apply_follow_ups(b, entry, progress);
             return must_wait();
         }
         case effect_action::return_top_graveyard_creature: {

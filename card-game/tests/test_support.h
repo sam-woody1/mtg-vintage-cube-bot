@@ -254,6 +254,8 @@ void run_hand_land_ability_tests(const std::vector<card>& deck, const std::vecto
 void run_cube_stage7r_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_aura_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage7p_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_saga_modal_trigger_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage7q_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -304,6 +306,7 @@ extern const std::vector<std::string> cube_stage7l_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage7n_cards_with_tests;   // cube_stage7n_tests.cpp
 extern const std::vector<std::string> cube_stage7r_cards_with_tests;   // cube_stage7r_tests.cpp (lane O)
 extern const std::vector<std::string> cube_stage7p_cards_with_tests;   // cube_stage7p_tests.cpp
+extern const std::vector<std::string> cube_stage7q_cards_with_tests;   // cube_stage7q_tests.cpp
 
 // A started game in player 0's first main phase with empty mana pools, and the helpers most
 // behaviour tests need. Test files derive from it to add their own.
