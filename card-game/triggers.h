@@ -16,6 +16,7 @@ struct game_event {
     int nth_this_turn = 0;                    // cast and draws: how many this turn, this one included
     int stack_object_id = 0;                  // becomes_target: the spell or ability that targets it
     int batch = 0;                            // leaves_battlefield: the same for objects leaving together
+    int targeted_player = -1;                 // you_become_target: the player who became a target
 };
 
 // Every triggered ability that can see the event and whose condition matches it triggers: it

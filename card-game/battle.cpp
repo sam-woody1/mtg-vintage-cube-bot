@@ -23,17 +23,21 @@ bool engine_detail::sorcery_timing(const Battle& b, int player) {
 }
 
 static bool can_cast_now(const Battle& b, int player_index, const card& c){
+    // "Can cast spells only any time they could cast a sorcery" beats flash (rule 101.2).
+    if (casts_only_at_sorcery_speed(b, player_index)) return engine_detail::sorcery_timing(b, player_index);
     if (c.has_type(card_type::instant) || c.has_keyword(keyword::flash)) return true;
+    if (c.has_type(card_type::sorcery) && b.players[player_index].sorceries_as_flash) return true;
     return engine_detail::sorcery_timing(b, player_index);
 }
 
-static bool play_land(Battle& b, int player_index, int hand_index){
+// Plays the land with this object ID from wherever it is (the hand, or a graveyard with Crucible
+// of Worlds). The caller checks that the player may play it from there.
+static bool play_land_object(Battle& b, int player_index, int object_id, const card_ref& land){
     Player& p = b.players[player_index];
     if (!is_main_phase_of(b, player_index) || !b.priority.stack.empty()) return false;
     if (p.lands_played_this_turn >= land_plays_allowed(b, player_index)) return false;
 
-    const card_ref land = p.hand[hand_index].source;
-    if (!engine_detail::request_card_move(b, p.hand[hand_index].id, {zone::battlefield, player_index}))
+    if (!engine_detail::request_card_move(b, object_id, {zone::battlefield, player_index}))
         return false;
     p.lands_played_this_turn++;
     engine_detail::game_event played{trigger_event::plays_land, 0, player_index};
@@ -42,6 +46,21 @@ static bool play_land(Battle& b, int player_index, int hand_index){
     engine_detail::raise_event(b, played);
     engine_detail::grant_priority(b, player_index);
     return true;
+}
+
+static bool play_land(Battle& b, int player_index, int hand_index){
+    const card_instance& object = b.players[player_index].hand[hand_index];
+    const card_ref land = object.source;
+    return play_land_object(b, player_index, object.id, land);
+}
+
+// A land play takes no targets, mana or cost choices.
+static bool plain_land_play(const std::vector<target>& targets, const std::optional<mana_pool>& allocation,
+                            const cost_choice& choice) {
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
 }
 
 namespace {
@@ -65,6 +84,7 @@ struct spell_payment {
     std::vector<restricted_mana> restricted;
     int life = 0;
     bool uncounterable = false;
+    int colors = 0;   // how many colors of mana it spends (converge, sunburst)
 };
 
 // Restricted mana the spell may use is spent before unrestricted mana of the same color,
@@ -95,6 +115,7 @@ std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spe
     spell_payment result{p.mana, p.restricted_mana, chosen->life + x_life};
     for (int i = 0; i < 6; ++i) {
         int used = *pool_slots(combined, i) - *pool_slots(after, i);
+        if (i < 5 && used > 0) ++result.colors;   // WUBRG; colorless mana has no color
         for (auto& extra : result.restricted) {
             if (used == 0) break;
             if (!may_spend_on(extra.restriction, spell)) continue;
@@ -177,11 +198,68 @@ static std::optional<std::vector<int>> chosen_modes(const card& definition, cons
     return modes;
 }
 
-// Escalate's discards: the right number of distinct cards from the hand, other than the spell and
-// the cards exiled to pay for it.
-static bool discards_fit(const Battle& b, int player, int spell_id, const card& definition, int modes,
+// The additional costs a cast pays besides its mana (card_additional_costs): the sacrifices (the
+// card's own, then the chosen one, then an alternative cost's), and the cards discarded, cards
+// exiled from the graveyard and life paid. Nothing if the choice of additional cost is wrong.
+struct extra_costs {
+    std::vector<sacrifice_requirement> sacrifices;
+    int discard = 0;
+    int exile = 0;
+    int life = 0;
+};
+static std::optional<extra_costs> chosen_extra_costs(const card& definition, const cost_option* option,
+                                                     const cost_choice& choice) {
+    extra_costs result{definition.additional_sacrifices};
+    const auto add = [&result](const additional_cost& cost) {
+        switch (cost.kind) {
+            case additional_cost_kind::sacrifice: result.sacrifices.push_back({cost.filter, false}); break;
+            case additional_cost_kind::discard: result.discard += cost.amount; break;
+            case additional_cost_kind::exile_graveyard: result.exile += cost.amount; break;
+            case additional_cost_kind::life: result.life += cost.amount; break;
+        }
+    };
+    for (const auto& cost : definition.additional_costs) add(cost);
+    // A choice of additional costs: exactly one is paid (rule 601.2b).
+    if (definition.additional_choices.empty() != (choice.additional_choice == 0)) return std::nullopt;
+    if (choice.additional_choice != 0) {
+        const auto& choices = definition.additional_choices;
+        const auto found = std::find_if(choices.begin(), choices.end(), [&](const additional_cost& each) {
+            return each.position == choice.additional_choice;
+        });
+        if (found == choices.end()) return std::nullopt;
+        add(*found);
+    }
+    if (option)
+        for (int i = 0; i < option->sacrifice; ++i) result.sacrifices.push_back({option->sacrifice_filter, false});
+    return result;
+}
+
+// The graveyard cards exiled to pay for a spell: exactly `wanted` for its additional cost
+// (exile_ids), and any number for delve (delve_ids, only on a spell with delve). Each is a different
+// card in the caster's graveyard other than the spell itself.
+static bool graveyard_exiles_fit(const Battle& b, int player, int spell_id, const card& definition, int wanted,
+                                 const cost_choice& choice) {
+    if (static_cast<int>(choice.exile_ids.size()) != wanted) return false;
+    const bool delve = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
+                                   [](const cost_option& each) { return each.kind == cost_option_kind::delve; });
+    if (!delve && !choice.delve_ids.empty()) return false;
+    const auto& graveyard = b.players[player].graveyard;
+    std::vector<int> seen;
+    for (const auto* ids : {&choice.exile_ids, &choice.delve_ids})
+        for (int id : *ids) {
+            const bool there = std::any_of(graveyard.begin(), graveyard.end(),
+                                           [id](const card_instance& each) { return each.id == id; });
+            if (id == spell_id || !there || std::count(seen.begin(), seen.end(), id)) return false;
+            seen.push_back(id);
+        }
+    return true;
+}
+
+// Escalate's discards and additional discard costs (`extra`): the right number of distinct cards
+// from the hand, other than the spell and the cards exiled to pay for it.
+static bool discards_fit(const Battle& b, int player, int spell_id, const card& definition, int modes, int extra,
                          const cost_choice& choice) {
-    const int wanted = definition.modes ? definition.modes->escalate_discard * std::max(0, modes - 1) : 0;
+    const int wanted = (definition.modes ? definition.modes->escalate_discard * std::max(0, modes - 1) : 0) + extra;
     if (static_cast<int>(choice.discard_ids.size()) != wanted) return false;
     const auto& hand = b.players[player].hand;
     std::vector<int> seen;
@@ -217,7 +295,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     const cost_option* option = nullptr;
     if (choice.option != 0) {
         option = definition.cost_option_at(choice.option);
-        if (!alternatives || !option || option->kind == cost_option_kind::kicker ||
+        if (!alternatives || !option ||
+            (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke) ||
             !cost_option_allowed(b, player_index, *option))
             return false;
     }
@@ -228,12 +307,24 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         if (found == definition.cost_options.end()) return false;
         kicker = &*found;
     }
+    const cost_option* buyback = nullptr;
+    if (choice.buyback) {
+        const auto found = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
+                                        [](const cost_option& each) { return each.kind == cost_option_kind::buyback; });
+        if (found == definition.cost_options.end()) return false;
+        buyback = &*found;
+    }
+    const auto extra = chosen_extra_costs(definition, option, choice);
+    if (!extra) return false;
     if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
     const auto modes = chosen_modes(definition, choice);
-    if (!modes || !discards_fit(b, player_index, object.id, definition, static_cast<int>(modes->size()), choice))
+    if (!modes ||
+        !discards_fit(b, player_index, object.id, definition, static_cast<int>(modes->size()), extra->discard, choice))
         return false;
+    if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile, choice)) return false;
     mana_cost base = option ? option->mana : cost;
     if (kicker) base += kicker->mana;
+    if (buyback) base += buyback->mana;
 
     // check everything before changing anything
     if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
@@ -245,13 +336,17 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
             return target.graveyard_id == object.id || target.exile_id == object.id;
         })) return false;
     // Increases from static abilities (rule 601.2f), fixed as the spell is cast.
-    const mana_cost total = adjusted_spell_cost(b, player_index, definition, base);
+    mana_cost total = adjusted_spell_cost(b, player_index, definition, base);
+    // Delve (rule 702.66a): each card exiled pays for one generic mana of the total cost.
+    const int delved = static_cast<int>(choice.delve_ids.size());
+    if (delved > total.generic_cost) return false;
+    total.generic_cost -= delved;
     const auto payment = plan_spell_payment(p, definition, total, choice, allocation);
     if (!payment) return false;
-    const int option_life = option ? option->life : 0;
+    const int option_life = (option ? option->life : 0) + extra->life;
     if (option_life > p.life - payment->life) return false;   // rule 119.4
     // Sacrifices are paid with the other costs, after the spell is on the stack (rule 601.2h).
-    const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, definition.additional_sacrifices,
+    const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, extra->sacrifices,
                                                            choice.sacrifice_ids);
     if (!sacrifices) return false;
     if (form.prepared_id > 0) {
@@ -273,9 +368,11 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     }
     entry.x = base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     entry.uncounterable = payment->uncounterable;
+    entry.colors_spent = payment->colors;
     entry.kicked = kicker != nullptr;
     entry.evoked = option && option->kind == cost_option_kind::evoke;
     entry.alternative = option && option->kind == cost_option_kind::alternative;
+    entry.bought_back = buyback != nullptr;
     entry.modes = *modes;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
@@ -286,6 +383,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     for (int id : choice.pitch_ids) moves.push_back({id, {zone::exile}});
     for (int id : choice.return_ids) moves.push_back({id, {zone::hand}});
     for (int id : choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});   // discarded
+    for (int id : choice.exile_ids) moves.push_back({id, {zone::exile}});
+    for (int id : choice.delve_ids) moves.push_back({id, {zone::exile}});
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     // The spell becomes cast once its costs are paid (rule 601.2i).
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
@@ -330,7 +429,9 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     if(p.hand[hand_index].source->has_type(card_type::land))
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
-               choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() && play_land(b, player_index, hand_index);
+               choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() &&
+               choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback &&
+               play_land(b, player_index, hand_index);
     const auto& object = p.hand[hand_index];
     return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
                       object, object.source->cost, false, targets, allocation, choice, true);
@@ -342,6 +443,11 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location || location->area != zone::graveyard || location->player != player_index) return false;
     const auto& object = b.players[player_index].graveyard[location->index];
+    if (object.source->has_type(card_type::land)) {   // "You may play lands from your graveyard"
+        const card_ref land = object.source;
+        return object.identity.owner == player_index && may_play_lands_from_graveyard(b, player_index) &&
+               plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, object_id, land);
+    }
     const auto& permission = object.source->cast_from_graveyard;
     if (!permission || object.identity.owner != player_index) return false;
     return cast_spell(b, player_index, *location, object, permission->cost, permission->exile_on_leave_stack,
@@ -389,6 +495,7 @@ static void untap_step(Battle& b){
     b.players[b.active_player].lands_played_this_turn = 0;
     for (Player& each : b.players) each.spells_cast_this_turn = each.cards_drawn_this_turn = 0;
     b.had_attackers = false;
+    b.ability_resolutions.clear();
 
 }
 
@@ -402,6 +509,7 @@ void engine_detail::complete_cleanup(Battle& b){
     expire_continuous_effects(b);
     b.damage_prevention.clear();
     b.timed_draw_rules.clear();
+    b.exile_if_dies.clear();   // "this turn" ends
     // A granted trigger lasts this turn, unless it lasts until its controller's next turn.
     b.turn_triggers.erase(std::remove_if(b.turn_triggers.begin(), b.turn_triggers.end(),
                                          [](const turn_trigger& each) { return each.until_turn_of < 0; }),

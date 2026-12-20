@@ -1,6 +1,7 @@
 #include "draws.h"
 #include "battle.h"
 #include "continuous_effects.h"
+#include "static_abilities.h"
 
 #include <algorithm>
 #include <utility>
@@ -152,6 +153,12 @@ void engine_detail::resume_draws(Battle& b) {
         if (batch.remaining <= 0 && batch.derived_draws.empty()) {
             b.pending_draws.reset();
             return;
+        }
+        if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, batch.player)) {
+            // "Can't draw more than one card each turn": the draw doesn't happen, so nothing can
+            // replace it either (rule 101.2).
+            take_draw(batch);
+            continue;
         }
         auto options = candidates(b, batch);
         if (options.empty()) {

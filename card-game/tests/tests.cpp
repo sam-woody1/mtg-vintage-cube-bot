@@ -689,6 +689,10 @@ int main() {
         run_transform_tests(deck, all);
         run_planeswalker_face_tests(deck, all);
         run_legal_actions_tests(deck, all);
+        run_condition_tap_counter_tests(deck, all);
+        run_cost_and_library_tests(deck, all);
+        run_converge_explore_fight_tests(deck, all);
+        run_player_rule_static_tests(deck, all);
       }
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
@@ -723,6 +727,10 @@ int main() {
         run_cube_stage7a_tests(deck, all);
         run_cube_stage7b_tests(deck, all);
         run_cube_stage7c_tests(deck, all);
+        run_cube_stage7d_tests(deck, all);
+        run_cube_stage7e_tests(deck, all);
+        run_cube_stage7f_tests(deck, all);
+        run_cube_stage7g_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

@@ -144,6 +144,10 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (ability == abilities.end() || static_cast<std::size_t>(option) >= ability->options.size()) return false;
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     if (ability->tap_source && (!source || !can_tap_as_cost(b, *source))) return false;
+    // "Remove a charge counter from this artifact": only counters it has.
+    if (ability->remove_counter_count > 0 &&
+        (!source || source->counter_count(ability->remove_counter_kind) < ability->remove_counter_count))
+        return false;
     const auto sacrifices = engine_detail::check_sacrifices(b, player, object_id, ability->sacrifices,
                                                            choice.sacrifice_ids);
     if (!sacrifices) return false;
@@ -157,6 +161,14 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     // Pay every cost, then produce the mana and apply the rest of the ability.
     state.mana = remaining;
     if (ability->tap_source) source->tapped = true;
+    if (ability->remove_counter_count > 0) {
+        const auto found = source->counters.find(ability->remove_counter_kind);
+        if ((found->second -= ability->remove_counter_count) == 0) source->counters.erase(found);
+    }
+    // "If there are no mining counters on this land, sacrifice it": checked as the cost is paid,
+    // before anything moves, so the source is still here.
+    const bool sacrifice_empty = ability->sacrifice_if_no_counters && source &&
+                                 source->counter_count(ability->remove_counter_kind) == 0;
     const int life = ability->life + cost->life;
     if (life > 0) lose_life(state, life);
     bool moved = false;
@@ -187,6 +199,9 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     }
     if (ability->self_damage > 0)
         engine_detail::deal_damage(b, {{{player, 0}, ability->self_damage, object_id, source_name}});
+    // The rest of the ability: sacrificing the emptied source (Gemstone Mine).
+    if (sacrifice_empty && find_permanent(b, object_id) && find_permanent(b, object_id)->controller == player)
+        moved = engine_detail::request_card_move(b, object_id, engine_detail::sacrifice_destination()) || moved;
 
     // Paying for something mid-resolution: triggers wait until a player next gets priority.
     if (b.priority.resolving) return true;

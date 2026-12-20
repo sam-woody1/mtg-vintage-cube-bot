@@ -1,0 +1,58 @@
+crucible no static | DELETE FROM card_static_abilities WHERE card_id=1364
+crucible extra land play | UPDATE card_static_abilities SET effect='extra_land_plays', amount=1 WHERE card_id=1364
+icetill no extra land | DELETE FROM card_static_abilities WHERE card_id=1286 AND position=1
+icetill two extra lands | UPDATE card_static_abilities SET amount=2 WHERE card_id=1286 AND position=1
+icetill any number of lands | UPDATE card_static_abilities SET amount=-1 WHERE card_id=1286 AND position=1
+icetill no graveyard lands | DELETE FROM card_static_abilities WHERE card_id=1286 AND position=2
+icetill no landfall | DELETE FROM card_effects WHERE card_id=1286
+icetill mills two | UPDATE card_effects SET amount=2 WHERE card_id=1286
+icetill mills opponent | UPDATE card_effects SET target='each_opponent' WHERE card_id=1286
+icetill draws | UPDATE card_effects SET action='draw' WHERE card_id=1286
+icetill landfall any land | UPDATE card_triggers SET filter='land' WHERE card_id=1286
+icetill landfall any permanent you control | UPDATE card_triggers SET filter='you_control' WHERE card_id=1286
+icetill landfall only itself | UPDATE card_triggers SET subject='self', filter=NULL WHERE card_id=1286
+narset no static | DELETE FROM card_static_abilities WHERE card_id=1090
+narset limit two | UPDATE card_static_abilities SET amount=2 WHERE card_id=1090
+narset limits each player | UPDATE card_static_abilities SET player='each' WHERE card_id=1090
+narset limits you | UPDATE card_static_abilities SET player='you' WHERE card_id=1090
+narset minus one | UPDATE card_activated_abilities SET loyalty=-1 WHERE card_id=1090
+narset minus three | UPDATE card_activated_abilities SET loyalty=-3 WHERE card_id=1090
+narset looks at three | UPDATE card_effects SET amount=3 WHERE card_id=1090
+narset looks at five | UPDATE card_effects SET amount=5 WHERE card_id=1090
+narset takes two | UPDATE card_effects SET look_take=2 WHERE card_id=1090
+narset takes creatures | UPDATE card_effects SET look_filter='nonland' WHERE card_id=1090
+narset takes lands | UPDATE card_effects SET look_filter='noncreature' WHERE card_id=1090
+narset takes anything | UPDATE card_effects SET look_filter=NULL WHERE card_id=1090
+narset must take | UPDATE card_effects SET look_optional=0 WHERE card_id=1090
+narset rest on top | UPDATE card_effects SET look_rest=NULL WHERE card_id=1090
+teferi no static | DELETE FROM card_static_abilities WHERE card_id=1379
+teferi restricts each player | UPDATE card_static_abilities SET player='each' WHERE card_id=1379
+teferi restricts you | UPDATE card_static_abilities SET player='you' WHERE card_id=1379
+teferi plus two | UPDATE card_activated_abilities SET loyalty=2 WHERE card_id=1379 AND ability_index=1
+teferi plus zero | UPDATE card_activated_abilities SET loyalty=0 WHERE card_id=1379 AND ability_index=1
+teferi minus two | UPDATE card_activated_abilities SET loyalty=-2 WHERE card_id=1379 AND ability_index=2
+teferi minus four | UPDATE card_activated_abilities SET loyalty=-4 WHERE card_id=1379 AND ability_index=2
+teferi no flash | DELETE FROM card_effects WHERE card_id=1379 AND position=1
+teferi bounce creature only | UPDATE card_effects SET target_filter='creature' WHERE card_id=1379 AND position=2
+teferi bounce no artifacts | UPDATE card_effects SET target_filter='creature|enchantment' WHERE card_id=1379 AND position=2
+teferi bounce no enchantments | UPDATE card_effects SET target_filter='artifact|creature' WHERE card_id=1379 AND position=2
+teferi bounce any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1379 AND position=2
+teferi bounce required | UPDATE card_effects SET target_optional=NULL WHERE card_id=1379 AND position=2
+teferi destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1379 AND position=2
+teferi no draw | DELETE FROM card_effects WHERE card_id=1379 AND position=3
+teferi draws two | UPDATE card_effects SET amount=2 WHERE card_id=1379 AND position=3
+teferi draw on plus | UPDATE card_effects SET ability_index=1 WHERE card_id=1379 AND position=3
+leovold no static | DELETE FROM card_static_abilities WHERE card_id=1445
+leovold limits each player | UPDATE card_static_abilities SET player='each' WHERE card_id=1445
+leovold limit two | UPDATE card_static_abilities SET amount=2 WHERE card_id=1445
+leovold no player trigger | DELETE FROM card_effects WHERE card_id=1445 AND ability_index=1
+leovold no permanent trigger | DELETE FROM card_effects WHERE card_id=1445 AND ability_index=2
+leovold player trigger any player | UPDATE card_triggers SET player='any' WHERE card_id=1445 AND ability_index=1
+leovold permanent trigger any player | UPDATE card_triggers SET player='any' WHERE card_id=1445 AND ability_index=2
+leovold permanent trigger any permanent | UPDATE card_triggers SET filter=NULL WHERE card_id=1445 AND ability_index=2
+leovold permanent trigger only itself | UPDATE card_triggers SET subject='self', filter=NULL WHERE card_id=1445 AND ability_index=2
+leovold permanent trigger creatures only | UPDATE card_triggers SET filter='creature you_control' WHERE card_id=1445 AND ability_index=2
+leovold draw forced | UPDATE card_effects SET optional=NULL WHERE card_id=1445 AND ability_index=1
+leovold permanent draw forced | UPDATE card_effects SET optional=NULL WHERE card_id=1445 AND ability_index=2
+leovold draws two | UPDATE card_effects SET amount=2 WHERE card_id=1445 AND ability_index=1
+leovold permanent draws two | UPDATE card_effects SET amount=2 WHERE card_id=1445 AND ability_index=2

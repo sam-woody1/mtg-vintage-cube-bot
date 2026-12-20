@@ -9,7 +9,8 @@ enum class zone_replacement_kind {
     permanents_enter_tapped,
     exile_uncast_creature,
     exile_opponents_graveyard_cards,
-    exile_spell_on_exit
+    exile_spell_on_exit,
+    exile_if_dies       // a creature that would die this turn is exiled instead (Battle::exile_if_dies)
 };
 
 struct zone_replacement_rule {

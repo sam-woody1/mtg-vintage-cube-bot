@@ -87,6 +87,17 @@ void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) 
         event.stack_object_id = id;
         raise_event(b, event);
     }
+    // Players too, once each ("whenever you become the target of a spell or ability").
+    std::vector<int> players;
+    for (const auto& each : entry.targets)
+        if (each.player_index >= 0 && std::find(players.begin(), players.end(), each.player_index) == players.end())
+            players.push_back(each.player_index);
+    for (int player : players) {
+        game_event event{trigger_event::you_become_target, 0, controller};
+        event.targeted_player = player;
+        event.stack_object_id = id;
+        raise_event(b, event);
+    }
 }
 
 void engine_detail::push_stack(Battle& b, stack_entry entry) {

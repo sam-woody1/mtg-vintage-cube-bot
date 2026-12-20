@@ -124,14 +124,29 @@ CREATE TABLE card_activated_abilities (
 --   spend_restriction: the mana goes to a separate pool and can pay only for artifact spells,
 --   or only for legendary spells, which then can't be countered.
 --   condition / condition_argument: as for card_activated_abilities.
+--   remove_counter_kind / remove_counter_count: removing that many counters of that (named) kind
+--   from this permanent is part of the cost ("Remove a charge counter from this artifact").
+--   sacrifice_if_no_counters: after the mana is added, if this permanent has no counters of
+--   remove_counter_kind left, its controller sacrifices it (Gemstone Mine).
 -- Additional costs of instants and sorceries (rule 601.2b): "As an additional cost to cast this
 -- spell, sacrifice a <filter>". The player names what they sacrifice as they cast it
--- (cost_choice::sacrifice_ids, in position order). kind: 'sacrifice'.
+-- (cost_choice::sacrifice_ids, in position order). kind:
+--   sacrifice: a permanent matching filter (amount 1; filter is the only kind's column).
+--   x_life: pay X life, X chosen as it is cast (cost_choice::x; amount 1, never a choice).
+--   discard: discard `amount` cards (cost_choice::discard_ids).
+--   exile_graveyard: exile `amount` cards from your graveyard (cost_choice::exile_ids).
+--   life: pay `amount` life (only if you have that much, rule 119.4).
+-- choice = 1: "sacrifice a creature or discard a card": the caster pays exactly one of the rows
+-- with choice = 1, named by its position in cost_choice::additional_choice. A choice has two or
+-- more rows; the other rows are always paid. A chosen sacrifice comes after the others in
+-- sacrifice_ids, and before an alternative cost's.
 CREATE TABLE card_additional_costs (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('sacrifice', 'x_life')),
+    kind TEXT NOT NULL CHECK (kind IN ('sacrifice', 'x_life', 'discard', 'exile_graveyard', 'life')),
     filter TEXT,
+    amount INTEGER NOT NULL DEFAULT 1,
+    choice INTEGER NOT NULL DEFAULT 0 CHECK (choice IN (0, 1)),
     PRIMARY KEY (card_id, position)
 );
 
@@ -155,6 +170,9 @@ CREATE TABLE card_mana_abilities (
         CHECK (multiplier IN ('one', 'creatures_you_control', 'artifacts_you_control')),
     spend_restriction TEXT NOT NULL DEFAULT 'none'
         CHECK (spend_restriction IN ('none', 'artifact_spells', 'legendary_spells_uncounterable')),
+    remove_counter_kind TEXT,
+    remove_counter_count INTEGER NOT NULL DEFAULT 0,
+    sacrifice_if_no_counters INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_if_no_counters IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -171,14 +189,19 @@ CREATE TABLE card_graveyard_casting (
 --   evoke: an alternative cost; the permanent is sacrificed as it enters (rule 702.74). The
 --     sacrifice trigger is added by the loader.
 --   kicker: an optional extra mana_cost (rule 702.33); effects check it with condition 'kicked'.
+--   buyback: an optional extra mana_cost (rule 702.27, instants and sorceries only,
+--     cost_choice::buyback); a spell cast with it goes to its owner's hand as it resolves.
+--   delve: no columns of its own (rule 702.66): each card exiled from your graveyard while
+--     casting it (cost_choice::delve_ids) pays for one generic mana of the total cost.
 -- An alternative or evoke cost pays any of: mana_cost, life, exile_from_hand cards matching
--- exile_filter, return_to_hand permanents you control matching return_filter. condition limits
--- when it may be used: 'not_your_turn', 'your_turn', or 'control' a permanent matching
--- condition_filter.
+-- exile_filter, return_to_hand permanents you control matching return_filter, and sacrifice
+-- permanents matching sacrifice_filter ("you may sacrifice a Mountain rather than pay this
+-- spell's mana cost"; cost_choice::sacrifice_ids). condition limits when it may be used:
+-- 'not_your_turn', 'your_turn', or 'control' a permanent matching condition_filter.
 CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
-    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker')),
+    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -187,6 +210,8 @@ CREATE TABLE card_cost_options (
     return_filter TEXT,
     condition TEXT CHECK (condition IN ('not_your_turn', 'your_turn', 'control')),
     condition_filter TEXT,
+    sacrifice INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice >= 0),
+    sacrifice_filter TEXT,
     PRIMARY KEY (card_id, position)
 );
 
@@ -238,13 +263,16 @@ CREATE TABLE card_draw_replacements (
 --             spell or ability; ward), creates_tokens (once per batch) or deals_combat_damage
 --             (a creature deals combat damage to a player) or attacks_alone (the only creature
 --             declared as an attacker) or transforms (subject 'self' on a double-faced card:
---             "when this creature transforms into <its back face>").
+--             "when this creature transforms into <its back face>") or you_become_target (the
+--             ability's controller becomes the target of a spell or ability, once per spell or
+--             ability; no filter).
 --   subject : 'self' (this object), 'another' (any other object) or 'any'. Player events
---             (step_begins, draws, discards, plays_land) use 'any'.
+--             (step_begins, draws, discards, plays_land, you_become_target) use 'any'.
 --   filter  : target filter terms the event's object must match; "you_control" means the
 --             ability's controller ('creature you_control', 'noncreature').
 --   player  : for cast, step_begins, draws, discards and plays_land: who acted, or whose turn it
---             is ('you', 'opponent' or 'any'). For becomes_target: who controls the spell or ability.
+--             is ('you', 'opponent' or 'any'). For becomes_target and you_become_target: who controls
+--             the spell or ability.
 --             For deals_combat_damage: the player dealt damage. For attacks_alone: the attacker.
 --   from_zone / to_zone : for enters (from), leaves_battlefield (to) and put_into_graveyard (from).
 --   step    : for step_begins: upkeep, draw, main1, begin_combat, main2 or end.
@@ -261,15 +289,26 @@ CREATE TABLE card_draw_replacements (
 --   extra_land_plays: amount more land plays each turn for its controller (-1: any number).
 --   cost_increase: spells matching spell_filter (empty: all) cost amount more generic mana; player
 --     says whose: 'you' (its controller), 'opponent' or 'each'.
+--   play_lands_from_graveyard: its controller may play lands from their graveyard (a land play,
+--     with the graveyard_cast_action; rule 305.1).
+--   draw_limit: the players `player` names ('you', 'opponent' or 'each') can't draw more than
+--     amount cards each turn, counting the cards they drew before it applied. A draw they can't
+--     make doesn't happen, and nothing replaces it.
+--   sorcery_speed_casting: the players `player` names cast spells only any time they could cast a
+--     sorcery (their own main phase with an empty stack), even with flash.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
+-- condition 'control': only while its controller controls a permanent matching condition_filter
+-- (target filter terms, read from printed characteristics; no tapped, attacking or controller
+-- terms): "As long as you control an artifact creature". condition 'hand_at_most': only while its
+-- controller has condition_count or fewer cards in hand ("one or fewer": 1).
 CREATE TABLE card_static_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     effect TEXT NOT NULL CHECK (effect IN ('adjust_stats', 'grant_keyword', 'extra_land_plays', 'cost_increase',
         'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying',
-        'prevent_damage_to_self')),
+        'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -279,7 +318,9 @@ CREATE TABLE card_static_abilities (
     amount INTEGER NOT NULL DEFAULT 0,
     spell_filter TEXT,
     player TEXT CHECK (player IN ('you', 'opponent', 'each')),
-    condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn')),
+    condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most')),
+    condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
+    condition_count INTEGER,    -- condition 'hand_at_most' (and only it): the most cards in hand
     PRIMARY KEY (card_id, position)
 );
 
@@ -288,7 +329,7 @@ CREATE TABLE card_triggers (
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
-        'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms')),
+        'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -336,6 +377,8 @@ CREATE TABLE card_triggers (
 --   optional = 1: "you may". The controller chooses, as the instruction resolves, whether to do
 --   it (a declined search doesn't shuffle). Not asked when its target has become illegal.
 --   search_enters_tapped: 1 to enter tapped, 0 or NULL to enter untapped
+--   amount: 0 finds one card; N (2 or more) is "search for up to N cards": the searcher picks
+--   them one at a time and they move together (never to library_top).
 --   graveyard actions use explicit graveyard targets. Battlefield returns use
 --   amount 0 (untapped) or 1 (tapped). Mill uses a player recipient and a count.
 --   grant_temporary_cast uses a graveyard or exile card target. A NULL
@@ -357,6 +400,8 @@ CREATE TABLE card_triggers (
 --   with the granted card_triggers row whose ability_index is `amount`; it lasts the game.
 --   no_maximum_hand_size (target 'you', amount 0, a planeswalker's loyalty ability): an emblem
 --   with "You have no maximum hand size."
+--   sorceries_as_flash (target 'you', amount 0, until_your_next_turn 1): until its controller's
+--   next turn, they may cast sorcery spells as though they had flash.
 --   sacrifice_unchosen (a player recipient, amount 0): the player chooses one nonland permanent
 --   for each card type in choice_filter ('artifact|creature|enchantment|planeswalker'), each for
 --   a different one and as many as they can, then sacrifices their other nonland permanents.
@@ -430,8 +475,12 @@ CREATE TABLE card_triggers (
 --     look_arrange: all go back on top in any order. look_shuffle = 1: "You may shuffle."
 --     look_take: look_take of them go to hand (fewer only if fewer qualify), the rest on the
 --     bottom. look_filter limits which may go to hand (target_filter terms), look_optional = 1
---     makes it "you may" / "up to", and look_rest is 'bottom' (any order, the default) or
---     'bottom_random'.
+--     makes it "you may" / "up to", and look_rest is 'bottom' (any order, the default),
+--     'bottom_random', or 'graveyard' ("Put the rest into your graveyard").
+--   A library look's amount may be amount_from 'count' (amount 0, with count_filter): "the top X
+--   cards, where X is the number of lands you control".
+--   hand_to_library_top (target 'you', amount N): the player puts N cards from their hand on top
+--   of their library in any order (all of them if fewer; no choice with one card in hand).
 --   source_to_library_top: puts the activated ability's source on top of its owner's library.
 --   counter: counters the target spell. unless_pays ('{3}') lets the spell's controller pay
 --   that much as it resolves to keep the spell (they may activate mana abilities first).
@@ -469,6 +518,32 @@ CREATE TABLE card_triggers (
 --   'nonbasic land', 'artifact|enchantment|creature power>=4'.
 --   apply_continuous uses a battlefield recipient. Supply a type, keyword, or
 --   WUBRG color string as continuous_argument when the operation needs one.
+--   condition 'revolt': only if a permanent left the battlefield under the controller's control
+--   this turn. 'library_empty': only if the controller's library has no cards in it.
+--   'nth_resolution' / 'not_nth_resolution' (an activated or triggered ability): only if this is
+--   (or isn't) the condition_count-th time this ability of this object has resolved this turn,
+--   counting this time ("If this is the second time this ability has resolved this turn").
+--   win_game (target 'you', amount 0): the controller wins the game.
+--   tap / untap (a chosen creature or permanent, amount 0): tap or untap it. tap_or_untap (optional
+--   1): "you may tap or untap target creature"; the target's tapped state switches, the only
+--   choice that changes anything.
+--   Target 'previous_target' ("it") also works with destroy and double_counters, and may have a
+--   target_filter that "it" must still match as the instruction resolves ("destroy it if its mana
+--   value is 4 or less"). each_permanent may also be dealt damage.
+--   remove_counters with counter_kind 'any' (target 'self', amount 1, optional 1): "you may remove a
+--   counter from it". Its controller is asked about each kind of counter on it in turn; the first
+--   yes removes one of that kind, and a later if_you_did instruction happens only then. A 'discard'
+--   with optional 1 likewise counts as done only if a card was discarded.
+--   explore (target 'creature', amount 0; rule 701.44): the creature's controller reveals the top
+--   card of their library. A land goes to their hand; otherwise the creature gets a +1/+1 counter
+--   and they may put the card into their graveyard (asked as a one-card surveil).
+--   fight (target 'creature', amount 0, a creature's own ability; rule 701.14): this creature and
+--   the target each deal damage equal to their power to the other. Neither deals damage if
+--   either has left the battlefield or isn't a creature.
+--   amount_from 'colors_spent' (converge, amount 0): the number of colors of mana spent to cast
+--   the spell, for an instant's or sorcery's own damage, draw, gain_life or lose_life.
+--   condition 'target_mv_at_most_colors_spent' (converge): only if the chosen creature or
+--   permanent's mana value is at most the number of colors of mana spent to cast the spell.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -493,12 +568,14 @@ CREATE TABLE card_effects (
     condition TEXT CHECK (condition IN ('threshold', 'no_threshold', 'if_you_did', 'kicked', 'not_kicked',
                                         'target_matches', 'delirium', 'no_delirium', 'alternative_paid',
                                         'no_source_counters', 'controls_at_least', 'graveyard_at_least',
-                                        'target_card_matches')),
+                                        'target_card_matches', 'revolt', 'library_empty', 'nth_resolution',
+                                        'not_nth_resolution', 'target_mv_at_most_colors_spent')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
                              -- ('another': other than the source)
-    condition_count INTEGER NOT NULL DEFAULT 0,   -- controls_at_least, graveyard_at_least: how many
+    condition_count INTEGER NOT NULL DEFAULT 0,   -- controls_at_least, graveyard_at_least: how many;
+                                                  -- (not_)nth_resolution: which time
     mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
     target_filter TEXT,
     search_filter TEXT,
@@ -507,17 +584,19 @@ CREATE TABLE card_effects (
     look_filter TEXT,
     look_optional INTEGER CHECK (look_optional IN (0, 1)),
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
-    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random')),
+    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard')),
     unless_pays TEXT,
     unless_pays_life INTEGER CHECK (unless_pays_life > 0),
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
-                                            'moved_mana_value', 'source_power', 'count', 'half_library')),
+                                            'moved_mana_value', 'source_power', 'count', 'half_library',
+                                            'colors_spent')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
-    -- (until its controller's next turn begins) instead of until end of turn.
+    -- (until its controller's next turn begins) instead of until end of turn. sorceries_as_flash
+    -- needs it.
     until_your_next_turn INTEGER CHECK (until_your_next_turn IN (0, 1)),
     then_delayed INTEGER CHECK (then_delayed IN (0, 1)),
     counter_kind TEXT,
@@ -531,6 +610,9 @@ CREATE TABLE card_effects (
     count_filter TEXT,
     amount_multiplier INTEGER,
     amount_kicked INTEGER CHECK (amount_kicked > 0),
+    -- 1: "If that creature would die this turn, exile it instead", for the target creature of a
+    -- damage or fight instruction, set up as the instruction resolves.
+    exile_if_dies INTEGER CHECK (exile_if_dies IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -558,13 +640,17 @@ CREATE TABLE token_cards (
     colors TEXT NOT NULL DEFAULT ''
 );
 
--- "This permanent enters with N counters on it" (rule 614.1c). counter_kind is '+1/+1', '-1/-1'
--- or a lowercase name ('wish', 'stun').
+-- "This permanent enters with N counters on it" (rule 614.1c), lands included. counter_kind is
+-- '+1/+1', '-1/-1' or a lowercase name ('wish', 'stun', 'mining'). A flying, lifelink, hexproof or
+-- indestructible counter gives the permanent that keyword (rule 122.1b), wherever it came from.
 CREATE TABLE card_entering_counters (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     counter_kind TEXT NOT NULL,
     amount INTEGER CHECK (amount > 0),
     per_x INTEGER NOT NULL DEFAULT 0 CHECK (per_x IN (0, 1)),   -- "enters with X ... counters": no amount
+    -- Sunburst (rule 702.44a), no amount: a counter for each color of mana spent to cast it,
+    -- '+1/+1' on a creature and 'charge' on any other permanent spell.
+    per_color_spent INTEGER NOT NULL DEFAULT 0 CHECK (per_color_spent IN (0, 1)),
     PRIMARY KEY (card_id, counter_kind)
 );
 
@@ -1656,6 +1742,83 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (189, 5, 'reflexive', 'damage', 0, 'any', 6, NULL, NULL, 'controls_at_least', 'red another', 1, NULL, 'count', 'creature', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (189, 6, 'activated', 'sacrifice_unchosen', 0, 'each_opponent', 3, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'artifact|creature|enchantment|planeswalker');
 
+-- Fixture cards 200-212, Stage 7 part 2 (lane A): conditions, targeted tap and untap, keyword
+-- counters. Grudging Reprisal: revolt and a filtered previous_target. Tally Totem: the Nth
+-- resolution of an ability. Lonely Scholar and Guarded Smith (with Quiet Shrine): static
+-- conditions on hand size and on what you control. Final Ledger: library_empty and win_game.
+-- Shift Gears and Tidal Toggle: tap, untap and tap_or_untap. Rune Engraver: keyword counters.
+-- Molting Wurm: removing a counter of a chosen kind. Pondering Scout: an optional discard.
+-- Wide Flare: damage to each_permanent. Brass Sentry: an artifact creature.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (200, 'Grudging Reprisal', '{1}{B}',
+         'Destroy target creature if it has mana value 1 or less. Revolt — Destroy that creature if it has mana value 3 or less instead if a permanent left the battlefield under your control this turn.',
+         NULL, NULL),
+    (201, 'Tally Totem', '{1}',
+         '{1}: Put a +1/+1 counter on target creature. If this is the second time this ability has resolved this turn, double the number of +1/+1 counters on that creature instead. If it''s the third time, you also gain 3 life. Whenever you cast a spell, you gain 1 life if this is the second time this ability has resolved this turn.',
+         NULL, NULL),
+    (202, 'Lonely Scholar', '{U}',
+         'As long as you have one or fewer cards in hand, Lonely Scholar gets +2/+2 and has flying.', 1, 1),
+    (203, 'Guarded Smith', '{1}{W}',
+         'As long as you control an artifact creature or a Shrine, Guarded Smith has indestructible.', 2, 2),
+    (204, 'Quiet Shrine', '{1}', '', NULL, NULL),
+    (205, 'Final Ledger', '{U}', 'Draw two cards. Then if your library has no cards in it, you win the game.',
+         NULL, NULL),
+    (206, 'Shift Gears', '{1}{U}', 'Tap target creature an opponent controls. Untap target permanent you control.',
+         NULL, NULL),
+    (207, 'Tidal Toggle', '{U}', 'You may tap or untap target creature.', NULL, NULL),
+    (208, 'Rune Engraver', '{2}',
+         '{1}: Put a flying counter on target creature. {2}: Put a lifelink counter on target creature. {3}: Put a hexproof counter on target creature. {4}: Put an indestructible counter on target creature.',
+         NULL, NULL),
+    (209, 'Molting Wurm', '{3}{G}',
+         'Molting Wurm enters with a hexproof counter and a +1/+1 counter on it. {T}: You may remove a counter from Molting Wurm. When you do, draw a card.',
+         3, 3),
+    (210, 'Pondering Scout', '{1}{U}',
+         'When Pondering Scout enters, you may discard a card. If you do, draw two cards.', 1, 1),
+    (211, 'Wide Flare', '{1}{R}',
+         'Wide Flare deals 1 damage to each creature and each planeswalker your opponents control.', NULL, NULL),
+    (212, 'Brass Sentry', '{2}', '', 1, 1);
+INSERT INTO card_types VALUES (200, 'Instant'), (201, 'Artifact'), (202, 'Creature'), (203, 'Creature'),
+    (204, 'Enchantment'), (205, 'Sorcery'), (206, 'Instant'), (207, 'Instant'), (208, 'Artifact'), (209, 'Creature'),
+    (210, 'Creature'), (211, 'Sorcery'), (212, 'Artifact'), (212, 'Creature');
+INSERT INTO card_subtypes VALUES (202, 'Human'), (203, 'Dwarf'), (204, 'Shrine'), (209, 'Wurm'), (210, 'Elf');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness, condition, condition_filter,
+                                   condition_count) VALUES
+    (202, 1, 'adjust_stats', 'self', 'adjust_stats', NULL, 2, 2, 'hand_at_most', NULL, 1),
+    (202, 2, 'grant_keyword', 'self', 'grant_keyword', 'flying', NULL, NULL, 'hand_at_most', NULL, 1),
+    (203, 1, 'grant_keyword', 'self', 'grant_keyword', 'indestructible', NULL, NULL, 'control',
+         'artifact creature|Shrine', NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES
+    (201, 1, '{1}', 0), (208, 1, '{1}', 0), (208, 2, '{2}', 0), (208, 3, '{3}', 0), (208, 4, '{4}', 0),
+    (209, 1, '', 1);
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (209, 'hexproof', 1), (209, '+1/+1', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES
+    (210, 1, 'enters', 'self', 'any'), (201, 1, 'cast', 'any', 'you');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          condition, condition_filter, condition_count, counter_kind, optional) VALUES
+    (200, 1, 'cast', 'destroy', 0, 'creature', 1, NULL, 'target_matches', 'mv<=1', 0, NULL, NULL),
+    (200, 2, 'cast', 'destroy', 0, 'previous_target', 1, 'mv<=3', 'revolt', NULL, 0, NULL, NULL),
+    (201, 1, 'activated', 'put_counters', 1, 'creature', 1, NULL, 'not_nth_resolution', NULL, 2, '+1/+1', NULL),
+    (201, 2, 'activated', 'double_counters', 0, 'previous_target', 1, NULL, 'nth_resolution', NULL, 2, '+1/+1', NULL),
+    (201, 3, 'activated', 'gain_life', 3, 'you', 1, NULL, 'nth_resolution', NULL, 3, NULL, NULL),
+    (201, 1, 'triggered', 'gain_life', 1, 'you', 1, NULL, 'nth_resolution', NULL, 2, NULL, NULL),
+    (205, 1, 'cast', 'draw', 2, 'you', 1, NULL, NULL, NULL, 0, NULL, NULL),
+    (205, 2, 'cast', 'win_game', 0, 'you', 1, NULL, 'library_empty', NULL, 0, NULL, NULL),
+    (206, 1, 'cast', 'tap', 0, 'creature', 1, 'opponent_controls', NULL, NULL, 0, NULL, NULL),
+    (206, 2, 'cast', 'untap', 0, 'permanent', 1, 'you_control', NULL, NULL, 0, NULL, NULL),
+    (207, 1, 'cast', 'tap_or_untap', 0, 'creature', 1, NULL, NULL, NULL, 0, NULL, 1),
+    (208, 1, 'activated', 'put_counters', 1, 'creature', 1, NULL, NULL, NULL, 0, 'flying', NULL),
+    (208, 1, 'activated', 'put_counters', 1, 'creature', 2, NULL, NULL, NULL, 0, 'lifelink', NULL),
+    (208, 1, 'activated', 'put_counters', 1, 'creature', 3, NULL, NULL, NULL, 0, 'hexproof', NULL),
+    (208, 1, 'activated', 'put_counters', 1, 'creature', 4, NULL, NULL, NULL, 0, 'indestructible', NULL),
+    (209, 1, 'activated', 'remove_counters', 1, 'self', 1, NULL, NULL, NULL, 0, 'any', 1),
+    (209, 2, 'activated', 'reflexive_trigger', 2, 'none', 1, NULL, 'if_you_did', NULL, 0, NULL, NULL),
+    (209, 1, 'reflexive', 'draw', 1, 'you', 2, NULL, NULL, NULL, 0, NULL, NULL),
+    (210, 1, 'triggered', 'discard', 1, 'you', 1, NULL, NULL, NULL, 0, NULL, 1),
+    (210, 2, 'triggered', 'draw', 2, 'you', 1, NULL, 'if_you_did', NULL, 0, NULL, NULL),
+    (211, 1, 'cast', 'damage', 1, 'each_permanent', 1, 'creature opponent_controls|planeswalker opponent_controls',
+         NULL, NULL, 0, NULL, NULL);
+
 -- Original fixture for a search by the target's controller (Path to Exile).
 INSERT INTO cards (id, name, mana_cost, rules_text)
     VALUES (191, 'Waystone Banishment', '{W}', 'Exile target creature. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.');
@@ -1665,11 +1828,149 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, sear
     (191, 1, 'cast', 'exile', 0, 'creature', NULL, NULL, NULL, NULL, NULL),
     (191, 2, 'cast', 'search_library', 0, 'target_controller', 'Land', 'Basic', 'battlefield', 1, 1);
 
+-- Original fixtures for converge, sunburst, mana abilities that remove counters, explore, fight
+-- and "exile it instead" (Stage 7 part 2, lane C): cards 240-248.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (240, 'Chromatic Torrent', '{5}', 'Converge — Chromatic Torrent deals X damage to any target, then you draw X cards and lose X life, where X is the number of colors of mana spent to cast this spell.', NULL, NULL),
+    (241, 'Spectral Cleansing', '{X}{W}', 'Converge — Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell.', NULL, NULL),
+    (242, 'Prism Lattice', '{3}', 'Sunburst
+{T}, Remove a charge counter from this artifact: Add {C}{C}.', NULL, NULL),
+    (243, 'Chroma Golem', '{4}', 'Sunburst', 0, 0),
+    (244, 'Ore Vein', '', 'This land enters with two ore counters on it.
+{T}, Remove an ore counter from this land: Add {R}. If there are no ore counters on this land, sacrifice it.', NULL, NULL),
+    (245, 'Wayfinder Compass', '{1}', '{1}, {T}: Target creature you control explores. Activate only as a sorcery.', NULL, NULL),
+    (246, 'Arena Brute', '{2}{R}', 'When this creature enters, it fights up to one target creature an opponent controls.', 3, 3),
+    (247, 'Searing Hold', '{R}', 'Searing Hold deals 2 damage to target creature. If that creature would die this turn, exile it instead.', NULL, NULL),
+    (248, 'Pit Grappler', '{3}{R}', '{2}: Pit Grappler fights target creature. If that creature would die this turn, exile it instead.', 4, 4);
+INSERT INTO card_types (card_id, type) VALUES
+    (240, 'Sorcery'), (241, 'Sorcery'), (242, 'Artifact'), (243, 'Artifact'), (243, 'Creature'), (244, 'Land'),
+    (245, 'Artifact'), (246, 'Creature'), (247, 'Instant'), (248, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES
+    (243, 'Golem'), (246, 'Ogre'), (248, 'Human'), (248, 'Warrior');
+INSERT INTO card_entering_counters (card_id, counter_kind, amount, per_x, per_color_spent) VALUES
+    (242, 'charge', NULL, 0, 1),
+    (243, '+1/+1', NULL, 0, 1),
+    (244, 'ore', 2, 0, 0);
+INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, produces, remove_counter_kind,
+                                 remove_counter_count, sacrifice_if_no_counters) VALUES
+    (242, 1, 1, '{C}{C}', 'charge', 1, 0),
+    (244, 1, 1, '{R}', 'ore', 1, 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sorcery_speed) VALUES
+    (245, 1, '{1}', 1, 1),
+    (248, 1, '{2}', 0, 0);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (246, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, condition,
+                          target_filter, target_optional, exile_if_dies) VALUES
+    (240, 1, 'cast', 'damage', 0, 'any', 1, 'colors_spent', NULL, NULL, NULL, NULL),
+    (240, 2, 'cast', 'draw', 0, 'you', 1, 'colors_spent', NULL, NULL, NULL, NULL),
+    (240, 3, 'cast', 'lose_life', 0, 'you', 1, 'colors_spent', NULL, NULL, NULL, NULL),
+    (241, 1, 'cast', 'exile', 0, 'permanent', 1, NULL, 'target_mv_at_most_colors_spent', 'nonland', NULL, NULL),
+    (245, 1, 'activated', 'explore', 0, 'creature', 1, NULL, NULL, 'you_control', NULL, NULL),
+    (246, 1, 'triggered', 'fight', 0, 'creature', 1, NULL, NULL, 'opponent_controls', 1, NULL),
+    (247, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL, NULL, 1),
+    (248, 1, 'activated', 'fight', 0, 'creature', 1, NULL, NULL, NULL, NULL, 1);
+
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);
 UPDATE card_effects SET amount_kicked = 3 WHERE card_id = 157;
 -- An instruction only when kicked: Kindled Spark also makes you draw a card if kicked.
 INSERT INTO card_effects (card_id, position, event, action, amount, target, condition)
     VALUES (157, 2, 'cast', 'draw', 1, 'you', 'kicked');
+
+
+-- Fixture cards 220-233, Stage 7 part 2 (lane B): other additional costs (discard, exile from
+-- graveyard, life, and a choice between them), sacrifice as an alternative cost, delve, buyback,
+-- putting cards from hand on top of the library, the rest of a look into the graveyard, a look
+-- whose size is a count, and searches for up to N cards.
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (220, 'Bitter Levy', '{1}{B}',
+         'As an additional cost to cast this spell, discard a card or pay 3 life. Destroy target creature.'),
+    (221, 'Marrow Toll', '{B}',
+         'As an additional cost to cast this spell, sacrifice a creature or exile two cards from your graveyard. Draw a card.'),
+    (222, 'Reckless Offering', '{R}',
+         'As an additional cost to cast this spell, discard two cards. Reckless Offering deals 4 damage to any target.'),
+    (223, 'Dust Offering', '{U}',
+         'As an additional cost to cast this spell, exile two cards from your graveyard and pay 2 life. Draw two cards.'),
+    (224, 'Quarry Collapse', '{3}{R}',
+         'If it''s your turn, you may sacrifice a Mountain rather than pay this spell''s mana cost. Quarry Collapse deals 3 damage to target creature.'),
+    (225, 'Tomb Scour', '{5}{U}', 'Delve. Draw three cards.'),
+    (226, 'Echoing Jolt', '{R}',
+         'Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.) Echoing Jolt deals 1 damage to any target.'),
+    (227, 'Shuffle Thoughts', '{U}',
+         'Draw two cards, then put two cards from your hand on top of your library in any order.'),
+    (228, 'Grave Sift', '{1}{G}',
+         'Look at the top three cards of your library. You may put a creature card from among them into your hand. Put the rest into your graveyard.'),
+    (229, 'Land Survey', '{U}',
+         'Look at the top X cards of your library, where X is the number of lands you control. Put one of them into your hand and the rest on the bottom of your library in a random order.'),
+    (230, 'Twin Tutor', '{1}{G}',
+         'Search your library for up to two creature cards, reveal them, put them into your hand, then shuffle.'),
+    (231, 'Twin Planting', '{2}{G}',
+         'Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.'),
+    (232, 'Stash Away', '{U}', 'Put a card from your hand on top of your library. You gain 2 life.'),
+    (233, 'Ashen Recall', '{3}{B}', 'Delve. Draw a card. Flashback {2}{B}');
+INSERT INTO card_types VALUES (220, 'Instant'), (221, 'Sorcery'), (222, 'Instant'), (223, 'Instant'),
+    (224, 'Instant'), (225, 'Sorcery'), (226, 'Instant'), (227, 'Instant'), (228, 'Sorcery'), (229, 'Instant'),
+    (230, 'Sorcery'), (231, 'Sorcery'), (232, 'Instant'), (233, 'Sorcery');
+INSERT INTO card_additional_costs (card_id, position, kind, filter, amount, choice) VALUES
+    (220, 1, 'discard', NULL, 1, 1),
+    (220, 2, 'life', NULL, 3, 1),
+    (221, 1, 'sacrifice', 'creature', 1, 1),
+    (221, 2, 'exile_graveyard', NULL, 2, 1),
+    (222, 1, 'discard', NULL, 2, 0),
+    (223, 1, 'exile_graveyard', NULL, 2, 0),
+    (223, 2, 'life', NULL, 2, 0);
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, condition, sacrifice, sacrifice_filter) VALUES
+    (224, 1, 'alternative', '', 'your_turn', 1, 'Mountain'),
+    (225, 1, 'delve', '', NULL, 0, NULL),
+    (226, 1, 'buyback', '{3}', NULL, 0, NULL),
+    (233, 1, 'delve', '', NULL, 0, NULL);
+INSERT INTO card_graveyard_casting (card_id, mana_cost) VALUES (233, '{2}{B}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_take, look_filter, look_optional,
+                          look_rest, amount_from, count_filter, search_type, search_supertype, search_destination,
+                          search_enters_tapped) VALUES
+    (220, 1, 'cast', 'destroy', 0, 'creature', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (221, 1, 'cast', 'draw', 1, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (222, 1, 'cast', 'damage', 4, 'any', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (223, 1, 'cast', 'draw', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (224, 1, 'cast', 'damage', 3, 'creature', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (225, 1, 'cast', 'draw', 3, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (226, 1, 'cast', 'damage', 1, 'any', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (227, 1, 'cast', 'draw', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (227, 2, 'cast', 'hand_to_library_top', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (228, 1, 'cast', 'look_take', 3, 'you', 1, 'creature', 1, 'graveyard', NULL, NULL, NULL, NULL, NULL, NULL),
+    (229, 1, 'cast', 'look_take', 0, 'you', 1, NULL, NULL, 'bottom_random', 'count', 'land', NULL, NULL, NULL, NULL),
+    (230, 1, 'cast', 'search_library', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL, 'Creature', NULL, NULL, NULL),
+    (231, 1, 'cast', 'search_library', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL, 'Land', 'Basic', 'battlefield', 1),
+    (232, 1, 'cast', 'hand_to_library_top', 1, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (232, 2, 'cast', 'gain_life', 2, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (233, 1, 'cast', 'draw', 1, 'you', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+-- Fixture cards 260-266, Stage 7 part 2 (lane D): player-rule statics. Playing lands from your
+-- graveyard, a limit on draws for opponents (one) and for each player (two), opponents casting
+-- only at sorcery speed, sorceries with flash until your next turn, and "whenever you become the
+-- target" (with a spell that can target the same player twice).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (260, 'Rootbound Kiln', '{2}', 'You may play lands from your graveyard.', NULL, NULL),
+    (261, 'Hushing Sigil', '{1}{U}', 'Each opponent can''t draw more than one card each turn.', NULL, NULL),
+    (262, 'Quiet Carrel', '{2}', 'Each player can''t draw more than two cards each turn.', NULL, NULL),
+    (263, 'Hourglass Warden', '{1}{W}', 'Each opponent can cast spells only any time they could cast a sorcery.', 2, 2),
+    (264, 'Quickened Study', '{U}',
+         'Until your next turn, you may cast sorcery spells as though they had flash.', NULL, NULL),
+    (265, 'Watchful Hermit', '{G}',
+         'Whenever you become the target of a spell or ability an opponent controls, you gain 1 life.', 1, 3),
+    (266, 'Twin Summons', '{1}{R}', 'Target player loses 1 life. Target player loses 1 life.', NULL, NULL);
+INSERT INTO card_types VALUES (260, 'Artifact'), (261, 'Enchantment'), (262, 'Artifact'), (263, 'Creature'),
+    (264, 'Instant'), (265, 'Creature'), (266, 'Instant');
+INSERT INTO card_static_abilities (card_id, position, effect, amount, player) VALUES
+    (260, 1, 'play_lands_from_graveyard', 0, NULL),
+    (261, 1, 'draw_limit', 1, 'opponent'),
+    (262, 1, 'draw_limit', 2, 'each'),
+    (263, 1, 'sorcery_speed_casting', 0, 'opponent');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player)
+    VALUES (265, 1, 'you_become_target', 'any', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, until_your_next_turn) VALUES
+    (264, 1, 'cast', 'sorceries_as_flash', 0, 'you', 1, 1),
+    (265, 1, 'triggered', 'gain_life', 1, 'you', 1, NULL),
+    (266, 1, 'cast', 'lose_life', 1, 'player', 1, NULL),
+    (266, 2, 'cast', 'lose_life', 1, 'player', 1, NULL);
 
 COMMIT;

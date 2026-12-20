@@ -6,12 +6,15 @@
 #include "hand_choice.h"
 #include "permanent_choice.h"
 #include "continuous_effects.h"
+#include "damage.h"
 
 #include <algorithm>
 #include <utility>
 
 namespace {
-bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition condition) {
+bool condition_holds(const Battle& b, const stack_entry& entry, const resolution_progress& progress,
+                     const effect& instruction) {
+    const effect_condition condition = instruction.condition;
     const bool threshold = b.players[entry.controller].graveyard.size() >= 7;
     switch (condition) {
         case effect_condition::none: return true;
@@ -28,6 +31,11 @@ bool condition_holds(const Battle& b, const stack_entry& entry, effect_condition
         case effect_condition::controls_at_least: return true;    // resolution counts with the filter
         case effect_condition::graveyard_at_least: return true;   // resolution counts with condition_count
         case effect_condition::target_card_matches: return true;  // resolution checks the snapshot
+        case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
+        case effect_condition::library_empty: return b.players[entry.controller].library.empty();
+        case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count;
+        case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
+        case effect_condition::target_mv_at_most_colors_spent: return true;   // resolution checks the target
     }
     return false;
 }
@@ -153,7 +161,9 @@ int target_power(const Battle& b, const stack_target& stored) {
 // Carries on with the current per-player instruction. True if resolution has to wait.
 bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     const effect& instruction = entry.source->effects[progress.order[progress.next_effect - 1]];
-    const int count = instruction.amount_is_x ? entry.x : instruction.amount;
+    const int count = instruction.amount_is_x ? entry.x
+                    : instruction.amount_is_colors_spent ? entry.colors_spent   // converge
+                                                         : instruction.amount;
     // "Half the number of cards in your library, rounded up", counted as the draws begin.
     const int half_library = static_cast<int>((b.players[entry.controller].library.size() + 1) / 2);
     while (!progress.players_left.empty()) {
@@ -180,6 +190,9 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::keep, 0, filter))
                     return true;
                 break;
+            case effect_action::hand_to_library_top:
+                if (engine_detail::start_hand_to_library(b, player, count)) return true;
+                break;
             default: {
                 const int chooser = instruction.action == effect_action::discard ? player : entry.controller;
                 // discard_chosen's "you may choose" is an up-to choice, not a yes or no first.
@@ -189,6 +202,9 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         }
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
     }
+    // "You may discard a card. If you do": only if a card was discarded.
+    if (instruction.action == effect_action::discard && instruction.optional && progress.held_objects.empty())
+        progress.did_optional = false;
     if (!progress.held_objects.empty()) {
         // Every player's picks happen at the same time.
         const auto held = std::exchange(progress.held_objects, {});
@@ -214,6 +230,10 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             case effect_action::untap_chosen:
                 for (int id : held)
                     if (auto* object = find_permanent(b, id)) engine_detail::untap_permanent(*object);
+                break;
+            case effect_action::hand_to_library_top:
+                // Held top card first; each goes on top in turn, so the first ends on top.
+                for (auto it = held.rbegin(); it != held.rend(); ++it) moves.push_back({*it, {zone::library}});
                 break;
             default: engine_detail::discard_cards(b, held); break;
         }
@@ -340,9 +360,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::no_maximum_hand_size:
             b.players[entry.controller].no_max_hand_size = true;
             return false;
+        case effect_action::win_game:   // rule 104.2a
+            finish_game(b, entry.controller);
+            return true;
         case effect_action::grant_trigger:
             b.turn_triggers.push_back({entry.source, entry.controller, instruction.amount, entry.source_object_id,
                                        instruction.until_your_next_turn ? entry.controller : -1});
+            return false;
+        case effect_action::sorceries_as_flash:   // ends as the controller's next turn begins
+            b.players[entry.controller].sorceries_as_flash = true;
             return false;
         case effect_action::remove_counter_or_sacrifice: {   // rule 702.32a
             permanent* source = find_permanent(b, entry.source_object_id);
@@ -380,10 +406,54 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             if (!moves.empty()) move_cards_simultaneously(b, moves);
             return must_wait();
         }
+        case effect_action::explore: {
+            // Rule 701.44a: the creature's controller reveals the top card of their library. A land
+            // goes to their hand. Otherwise the creature gets a +1/+1 counter (also when nothing is
+            // revealed) and they may put the card into their graveyard: a one-card surveil choice.
+            if (chosen.player_index < 0 || chosen.permanent_index < 0) return false;
+            permanent& explorer = b.players[chosen.player_index].battlefield[chosen.permanent_index];
+            const int player = explorer.controller;
+            auto& owner = b.players[player];
+            const auto remember = [](std::vector<int>& seen, int id) {
+                if (std::find(seen.begin(), seen.end(), id) == seen.end()) seen.push_back(id);
+            };
+            if (!owner.library.empty() && owner.library.back().source->has_type(card_type::land)) {
+                if (const auto in_hand = move_card(b, owner.library.back().id, {zone::hand}))
+                    remember(owner.hand_seen_by_opponent, *in_hand);   // it was revealed
+                return must_wait();
+            }
+            explorer.counters["+1/+1"] += 1;
+            if (owner.library.empty()) return false;
+            for (auto& seen : owner.library_seen_by) remember(seen, owner.library.back().id);
+            library_look_spec keep_or_bin;
+            keep_or_bin.mode = look_mode::surveil;
+            return start_library_look(b, player, keep_or_bin, 1);
+        }
+        case effect_action::fight: {
+            // Rule 701.14a: each deals damage equal to its power to the other, at once. If either is
+            // no longer on the battlefield or no longer a creature, no damage is dealt (701.14b).
+            if (chosen.player_index < 0 || chosen.permanent_index < 0) return false;
+            const permanent& other = b.players[chosen.player_index].battlefield[chosen.permanent_index];
+            if (instruction.exile_if_dies) b.exile_if_dies.push_back(other.id);
+            const permanent* fighter = find_permanent(b, entry.source_object_id);
+            if (!fighter || !current_has_type(b, *fighter, card_type::creature) ||
+                !current_has_type(b, other, card_type::creature))
+                return false;
+            const auto hit = [&b](const permanent& from, const permanent& to) {
+                return damage_hit{{to.controller, to.id}, std::max(current_power(b, from), 0), from.id,
+                                  from.source->card_name, current_has_keyword(b, from, keyword::deathtouch)};
+            };
+            deal_damage(b, {hit(*fighter, other), hit(other, *fighter)});
+            return must_wait();
+        }
         case effect_action::library_look:
             return instruction.look() &&
                 start_library_look(b, entry.controller, *instruction.look(),
-                                   instruction.amount_is_x ? entry.x : instruction.amount);
+                                   instruction.amount_is_x ? entry.x
+                                   : instruction.amount_is_count
+                                       ? count_controlled(b, entry.controller, instruction.count_filter,
+                                                          entry.source_object_id)
+                                       : instruction.amount);
         case effect_action::draw:
         case effect_action::discard:
         case effect_action::discard_chosen:
@@ -392,6 +462,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::sacrifice:
         case effect_action::sacrifice_unchosen:
         case effect_action::untap_chosen:
+        case effect_action::hand_to_library_top:
             progress.players_left = recipients(b, entry, instruction, chosen);
             return continue_per_player(b, entry, progress);
         case effect_action::search_library:
@@ -417,6 +488,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         default:
             break;
     }
+    // "If that creature would die this turn, exile it instead" (Suplex): set up as it resolves.
+    if (instruction.exile_if_dies && chosen.player_index >= 0 && chosen.permanent_index >= 0)
+        b.exile_if_dies.push_back(b.players[chosen.player_index].battlefield[chosen.permanent_index].id);
     if (has_follow_ups(instruction)) {
         const int moved = chosen.graveyard_id > 0 ? chosen.graveyard_id
             : chosen.player_index >= 0 && chosen.permanent_index >= 0 &&
@@ -439,15 +513,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_x || instruction.amount_is_target_mana_value ||
                instruction.amount_is_target_power || instruction.amount_is_moved_mana_value ||
-               instruction.amount_is_source_power || instruction.amount_is_count || instruction.filter.uses_x()) {
+               instruction.amount_is_source_power || instruction.amount_is_count || instruction.filter.uses_x() ||
+               instruction.amount_is_colors_spent) {
         const auto first = [](const std::vector<int>& values) { return values.empty() ? 0 : std::max(values.front(), 0); };
         effect with_amount = instruction;
         if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);   // "mana value X or less"
         with_amount.amount = !instruction.amount_is_x && !instruction.amount_is_target_mana_value &&
                                      !instruction.amount_is_target_power && !instruction.amount_is_moved_mana_value &&
-                                     !instruction.amount_is_source_power && !instruction.amount_is_count
+                                     !instruction.amount_is_source_power && !instruction.amount_is_count &&
+                                     !instruction.amount_is_colors_spent
                                  ? instruction.amount
                            : instruction.amount_is_x                ? entry.x
+                           : instruction.amount_is_colors_spent     ? entry.colors_spent
                            : instruction.amount_is_target_power     ? first(progress.target_powers)
                            : instruction.amount_is_moved_mana_value ? progress.moved_mana_value
                            : instruction.amount_is_source_power     ? source_power(b, entry.source_object_id)
@@ -474,10 +551,13 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         zone_destination destination = entry.source->is_permanent()
             ? zone_destination{zone::battlefield, entry.controller}
             : zone_destination{zone::graveyard};
+        // Buyback (rule 702.27a): a spell that resolves goes to its owner's hand instead.
+        if (entry.bought_back && resolved) destination = zone_destination{zone::hand};
         if (to_library) destination = zone_destination{zone::library};
         if (to_exile) destination = zone_destination{zone::exile};
         destination.x = entry.x;
         destination.evoked = entry.evoked;
+        destination.colors_spent = entry.colors_spent;
         destination.transformed = entry.back_face;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
         // A copy ceases to exist instead (rule 707.10a: start_moves removes it).
@@ -532,6 +612,16 @@ void engine_detail::resolve_top(Battle& b) {
         finish_resolution(b, entry, false);
         return;
     }
+    // "If this is the second time this ability has resolved this turn": it is resolving now. (Spells
+    // are counted too; the loader keeps the condition to abilities.)
+    auto& counts = b.ability_resolutions;
+    auto found = std::find_if(counts.begin(), counts.end(), [&](const ability_resolution_count& each) {
+        return each.source_object_id == entry.source_object_id && each.event == entry.event &&
+               each.ability_index == entry.ability_index;
+    });
+    if (found == counts.end())
+        found = counts.insert(counts.end(), {entry.source_object_id, entry.event, entry.ability_index, 0});
+    progress.resolution_number = ++found->count;
     b.priority.resolving = std::move(progress);
     resume_resolution(b);
 }
@@ -571,11 +661,40 @@ void engine_detail::resume_resolution(Battle& b) {
         // does nothing, so there is nothing to ask.
         bool declined = false;
         const bool choose_up_to = instruction.action == effect_action::discard_chosen;
+        // "You may remove a counter from it": one question for each kind of counter it has, in
+        // turn; the first yes removes one of that kind, and no yes at all is declining.
+        const bool counter_of_choice =
+            instruction.action == effect_action::remove_counters && instruction.counter_kind == "any";
+        std::string chosen_kind;
+        if (counter_of_choice) {
+            declined = true;
+            if (const permanent* source = find_permanent(b, entry.source_object_id)) {
+                std::vector<std::string> kinds;
+                for (const auto& [kind, count] : source->counters)
+                    if (count > 0) kinds.push_back(kind);
+                while (progress.counter_offer < kinds.size()) {
+                    if (!progress.optional_answer) {
+                        progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                            entry.source->card_name, "remove a " + kinds[progress.counter_offer] + " counter"};
+                        return;
+                    }
+                    const bool remove = *progress.optional_answer;
+                    progress.optional_answer.reset();
+                    if (remove) {
+                        chosen_kind = kinds[progress.counter_offer];
+                        declined = false;
+                        break;
+                    }
+                    ++progress.counter_offer;
+                }
+            }
+            progress.counter_offer = 0;
+        }
         // "Its controller may": the earlier target's controller decides. With no such player
         // (the target was illegal) nothing is asked and nothing happens.
         const bool for_target_controller = instruction.target == target_kind::target_controller;
         const int decider = for_target_controller ? progress.target_controller : entry.controller;
-        if (instruction.optional && target_legal && decider >= 0 && !choose_up_to) {
+        if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice) {
             if (!progress.optional_answer) {
                 progress.choice = optional_choice_request{b.priority.next_search_id++, decider,
                                                           entry.source->card_name, describe_action(instruction)};
@@ -627,6 +746,7 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         // "Protection from the color of your choice": the controller chooses as it resolves.
         effect adjusted = instruction;
+        if (counter_of_choice) adjusted.counter_kind = chosen_kind;
         if (instruction.action == effect_action::apply_continuous && instruction.continuous()->shield.choose_color &&
             target_legal && !declined) {
             if (!progress.chosen_color) {
@@ -673,7 +793,7 @@ void engine_detail::resume_resolution(Battle& b) {
                     if (wanted > 0 && field[i].id == wanted) chosen = target{player, static_cast<int>(i)};
             }
         }
-        if (declined || !condition_holds(b, entry, instruction.condition)) continue;
+        if (declined || !condition_holds(b, entry, progress, instruction)) continue;
         if (instruction.condition == effect_condition::no_source_counters) {
             // As it is now; a source that has left uses its last known counters (none kept: it had some).
             const permanent* source = find_permanent(b, entry.source_object_id);
@@ -690,6 +810,12 @@ void engine_detail::resume_resolution(Battle& b) {
             (!progress.target_card ||
              !matches_filter(instruction.condition_filter, card_filter_subject(*progress.target_card, entry.controller),
                              entry.controller)))
+            continue;
+        // Converge: "if its mana value is less than or equal to the number of colors of mana spent".
+        if (instruction.condition == effect_condition::target_mv_at_most_colors_spent &&
+            (chosen.player_index < 0 || chosen.permanent_index < 0 ||
+             b.players[chosen.player_index].battlefield[chosen.permanent_index].source->mana_value() >
+                 entry.colors_spent))
             continue;
         if (instruction.condition == effect_condition::graveyard_at_least &&
             static_cast<int>(b.players[entry.controller].graveyard.size()) < instruction.condition_count)

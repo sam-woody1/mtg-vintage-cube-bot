@@ -207,6 +207,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::exile_hand:
         case effect_action::grant_trigger:
         case effect_action::remove_counter_or_sacrifice:
+        case effect_action::sorceries_as_flash:
         case effect_action::return_linked:
         case effect_action::schedule:
         case effect_action::source_to_library_top:
@@ -216,6 +217,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::put_from_hand:
         case effect_action::sacrifice:
         case effect_action::untap_chosen:
+        case effect_action::hand_to_library_top:
         case effect_action::return_top_graveyard_creature:
         case effect_action::sacrifice_it:
         case effect_action::exile_it:
@@ -355,6 +357,24 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::search_library:
             // Resolution schedules the private choice before applying later effects.
             break;
+        case effect_action::win_game:   // resolution ends the game
+            break;
+        case effect_action::tap:
+        case effect_action::untap:
+        case effect_action::tap_or_untap:
+            // "Tap or untap target creature" is a "you may": switching its state is the only choice
+            // that changes anything (tapping a tapped creature does nothing, nor untapping an untapped one).
+            for (int id : permanent_ids(b, targets))
+                if (permanent* object = find_permanent(b, id)) {
+                    const bool untapping = e.action == effect_action::untap ||
+                                           (e.action == effect_action::tap_or_untap && object->tapped);
+                    if (untapping) engine_detail::untap_permanent(*object);
+                    else object->tapped = true;
+                }
+            break;
+        case effect_action::explore:
+        case effect_action::fight:
+            break;   // resolution carries these out
     }
 }
 

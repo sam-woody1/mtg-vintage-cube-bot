@@ -83,7 +83,8 @@ template <class A> bool io(A& a, target& t) {
 template <class A> bool io(A& a, mana_pool& p) { return all(a, p.white, p.blue, p.black, p.red, p.green, p.colorless); }
 template <class A> bool io(A& a, cost_choice& c) {
     return all(a, c.x, c.hybrid, c.phyrexian_life, c.sacrifice_ids, c.discard_ids, c.exile_ids, c.option, c.kicked,
-               c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face);
+               c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face, c.additional_choice,
+               c.delve_ids, c.buyback);
 }
 template <class A> bool io(A& a, activation_payment& p) { return all(a, p.mana, p.choice); }
 template <class A> bool io(A& a, library_look_choice& c) { return all(a, c.top, c.bottom, c.graveyard, c.hand, c.shuffle); }

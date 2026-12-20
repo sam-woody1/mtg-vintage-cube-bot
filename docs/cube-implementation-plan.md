@@ -26,7 +26,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
 | 6 | Planeswalkers, attachments, faces, copy (done, 289) | 552 | ~99 |
-| 7 | Remaining cards, ranked by payoff (302 after part 1) | 552 | 263 |
+| 7 | Remaining cards, ranked by payoff (334 after part 2) | 552 | 263 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -718,6 +718,108 @@ worktrees and are merged, tested and mutation-checked together.
   "permanents enter tapped". Tests are in `tests/token_tests.cpp`.
 - Mutations: `tools/mutations/stage7a-removal-graveyard.txt`, `stage7b-teferi-torsten-castle.txt`,
   `stage7c-magecraft-cyclers.txt`, `engine/stage7a.txt` and `engine/token-entering.txt`.
+### Part 2, lane A: conditions, tap and untap, keyword counters (done)
+
+- Effect conditions `revolt` (a permanent left the battlefield under the controller's control this
+  turn, `Player::permanent_left_turn`, set by the zone move), `library_empty`, and
+  `nth_resolution` / `not_nth_resolution` (with `condition_count`; activated and triggered
+  abilities only). Resolutions are counted per object, event and ability index in
+  `Battle::ability_resolutions`, counted as the ability starts to resolve (after its targets are
+  checked, so a fizzled one doesn't count) and cleared as each turn begins.
+- Static conditions `control` (with `condition_filter`, read from printed characteristics, so the
+  statics never consult themselves) and `hand_at_most` (with `condition_count`); new
+  `card_static_abilities` columns `condition_filter` and `condition_count`.
+- Actions `win_game` (target `you`), `tap` and `untap` (a chosen creature or permanent; untapping a
+  stunned permanent removes a stun counter instead) and `tap_or_untap` (always `optional`: its
+  tapped state switches, the only choice that changes anything).
+- Keyword counters: flying, lifelink, hexproof and indestructible counters give the keyword (rule
+  122.1b). They are part of the projection's starting keywords, so "loses all abilities" removes
+  them whatever the timestamps.
+- `remove_counters` with `counter_kind 'any'` (target `self`, amount 1, optional): its controller
+  is asked about each kind of counter on it in turn (no new decision kind; it is the optional
+  choice), and `if_you_did` follows only a removal. An optional `discard` counts as done only if
+  a card was discarded.
+- `previous_target` also works with `destroy` and `double_counters` and may have a
+  `target_filter` it must still match ("destroy it if its mana value is 4 or less").
+  `each_permanent` may be dealt damage.
+- Engine tests are in `tests/condition_tap_counter_tests.cpp`, with fixture cards 200-212 and
+  rejected rows.
+- Playable: Fatal Push, Doctor Doom, Carnage Interpreter, Scythecat Cub, Omnath, Locus of
+  Creation, Jace, Wielder of Mysteries, Formidable Speaker, Sewer-veillance Cam, Leatherhead,
+  Swamp Stalker and Arwen, Mortal Queen. Tests are in `tests/cube_stage7d_tests.cpp`.
+- Limits: Doctor Doom's "artifact creature or a Plan" and Guarded Smith-style conditions read
+  printed types, so an animated artifact doesn't count. Omnath's "each planeswalker you don't
+  control" and Leatherhead's "that player" are the opponent with two players.
+- Not done: The Wondrous Wasp (an ability loss that lasts while its source remains), Manifold Key
+  ("can't be blocked this turn"), Candelabra of Tawnos ({X} in an activation cost) and
+  Metamorphosis Fanatic (miracle).
+- Mutations: `tools/mutations/stage7d-conditions-tap-counters.txt` and
+  `tools/mutations/engine/stage7d.txt`.
+### Part 2, lane B: cost kinds and library extensions (done)
+
+- `card_additional_costs` kinds `discard` and `exile_graveyard` (`amount` cards, paid with
+  `cost_choice::discard_ids` and `exile_ids`) and `life` (`amount` life, rule 119.4). Rows with
+  `choice = 1` are one choice ("sacrifice a creature or discard a card"): the caster pays exactly
+  one, named by `cost_choice::additional_choice` (its position). A chosen sacrifice follows the
+  card's other sacrifices in `sacrifice_ids`.
+- `card_cost_options`: an alternative cost may sacrifice permanents (`sacrifice`,
+  `sacrifice_filter`; Mine Collapse). New kinds `delve` (rule 702.66: `cost_choice::delve_ids`,
+  each pays one generic mana of the total cost, after increases) and `buyback` (rule 702.27: an
+  optional extra mana cost, `cost_choice::buyback`; a spell that resolves goes to its owner's hand).
+- Effects: `look_rest 'graveyard'` for `look_take`; a library look's size may be `amount_from
+  'count'` ("the number of lands you control"); `hand_to_library_top` (Brainstorm: N cards from
+  hand on top in any order, through a `hand_choice` with `to_library_top`, top card first); and
+  `search_library` with amount N for "up to N cards" (the searcher picks one at a time on the same
+  request, and the cards move together).
+- The terminal demo asks for the additional cost choice, its discards and exiles, delve cards,
+  buyback and an alternative cost's sacrifices.
+- Engine tests are in `tests/cost_and_library_tests.cpp`, with fixture cards 220-233 and 31
+  rejected rows.
+- Playable: Brainstorm, Dig Through Time, Bitter Triumph, Bone Shards, Mine Collapse, Corpse Dance,
+  Malevolent Rumble (with the Eldrazi Spawn token 3035), Consult the Star Charts and Brightglass
+  Gearhulk. Tests are in `tests/cube_stage7e_tests.cpp`.
+- Waiting: Vastlands Scavenger (Bind to Life puts a creature card from among the milled cards onto
+  the battlefield).
+- Mutations: `tools/mutations/stage7e-costs-library.txt` and `tools/mutations/engine/stage7e.txt`.
+### Part 2, lane C: converge, sunburst, explore, fight and exile-instead (done)
+
+- Casting a spell records how many colors of mana were spent (`stack_entry.colors_spent`).
+  `amount_from 'colors_spent'` (converge) and the condition `target_mv_at_most_colors_spent`
+  (Prismatic Ending) read it, and sunburst permanents enter with that many counters.
+- Mana abilities may remove a counter from their source as a cost, and a land may be sacrificed
+  when it has none left (Gemstone Mine, Pentad Prism).
+- Actions `explore` (rule 701.44, asked as a one-card surveil) and `fight` (rule 701.14), and
+  `exile_if_dies`: "if that creature would die this turn, exile it instead", ended at cleanup.
+- The Map token (3038): {1}, {T}, sacrifice it: target creature you control explores, sorcery speed.
+- Cards: Prismatic Ending, Together as One, Pentad Prism, Gemstone Mine, Get Lost, Sentinel of
+  the Nameless City, Suplex and Mawloc. Engine tests are in `tests/converge_explore_fight_tests.cpp`,
+  card tests in `tests/cube_stage7f_tests.cpp`. Mutations: `tools/mutations/stage7f-converge-explore-fight.txt`
+  and `tools/mutations/engine/lane-c.txt`.
+
+### Part 2, lane D: player-rule statics (done)
+
+- Static `play_lands_from_graveyard` (`may_play_lands_from_graveyard`): its controller plays a land
+  from their graveyard with `graveyard_cast_action` / `cast_from_graveyard`, as their land play
+  for the turn (no targets or cost choices). The CLI's `cast-graveyard` and the replay policy
+  accept lands.
+- Static `draw_limit` (`draws_allowed_per_turn`, with `player` and `amount`): the players it names
+  can't draw more than `amount` cards each turn, counting draws before it applied. A draw they
+  can't make doesn't happen, so nothing replaces it and an empty library doesn't lose.
+- Static `sorcery_speed_casting` (`casts_only_at_sorcery_speed`, with `player`): those players
+  cast spells only in their own main phase with an empty stack, even with flash, from any zone.
+- Effect action `sorceries_as_flash` (target 'you', `until_your_next_turn` 1):
+  `Player::sorceries_as_flash`, cleared by `expire_until_turn_of` as that player's turn begins.
+  An opponent's `sorcery_speed_casting` still wins.
+- Trigger event `you_become_target` (subject 'any', no filter, `player` = who controls the spell
+  or ability): raised once per spell or ability for each player it targets.
+- Engine tests are in `tests/player_rule_static_tests.cpp`, with fixture cards 260-266 and 19
+  rejected rows.
+- Playable: Crucible of Worlds, Icetill Explorer, Narset, Parter of Veils, Teferi, Time Raveler
+  and Leovold, Emissary of Trest ("you or a permanent you control" is two triggers). Tests are in
+  `tests/cube_stage7g_tests.cpp`.
+- Limits: revealing Narset's card isn't recorded; modal double-faced cards with a land face can't
+  be played from a graveyard yet (no MDFC land faces exist).
+- Mutations: `tools/mutations/stage7g-player-rules.txt` and `tools/mutations/engine/stage7g.txt`.
 
 ## Per-mechanic workflow
 

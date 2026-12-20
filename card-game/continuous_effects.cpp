@@ -18,9 +18,25 @@ struct projection {
     std::int64_t toughness;
 };
 
+// Keyword counters (rule 122.1b): a flying, lifelink, hexproof or indestructible counter gives the
+// permanent that keyword. They are treated as part of what it starts with in the layer system, so
+// a "loses all abilities" effect removes them whatever their timestamps.
+constexpr std::pair<const char*, keyword> keyword_counters[] = {
+    {"flying", keyword::flying}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::hexproof},
+    {"indestructible", keyword::indestructible}};
+
+bool has_keyword_counter(const permanent& object, keyword ability) {
+    for (const auto& [kind, granted] : keyword_counters)
+        if (granted == ability && object.counter_count(kind) > 0) return true;
+    return false;
+}
+
 projection printed(const permanent& object) {
-    return {&object, {object.source->types, printed_colors(object.source), object.source->keywords, {}},
-            object.source->power.value_or(0), object.source->toughness.value_or(0)};
+    projection result{&object, {object.source->types, printed_colors(object.source), object.source->keywords, {}},
+                      object.source->power.value_or(0), object.source->toughness.value_or(0)};
+    for (const auto& [kind, granted] : keyword_counters)
+        if (object.counter_count(kind) > 0 && !result.view.has_keyword(granted)) result.view.keywords.push_back(granted);
+    return result;
 }
 
 layer operation_layer(continuous_operation operation) {
@@ -246,6 +262,7 @@ bool add_continuous_effect(Battle& b, const continuous_effect& effect) {
 }
 
 void expire_until_turn_of(Battle& b, int player) {
+    b.players[player].sorceries_as_flash = false;
     auto& effects = b.continuous_effects;
     effects.erase(std::remove_if(effects.begin(), effects.end(),
                                  [&](const continuous_effect& effect) { return effect.until_turn_of == player; }),
@@ -352,7 +369,7 @@ bool current_has_type(const Battle& b, const permanent& object, card_type type) 
 }
 
 bool current_has_keyword(const Battle& b, const permanent& object, keyword ability) {
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) :
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) || has_keyword_counter(object, ability) :
         current_characteristics(b, object).has_keyword(ability);
 }
 

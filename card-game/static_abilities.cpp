@@ -26,6 +26,16 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
         case static_condition::none: return true;
         case static_condition::delirium: return has_delirium(b, source.controller);
         case static_condition::entered_this_turn: return source.entered_turn == b.turn_number;
+        // Printed characteristics: computing characteristics reads statics, so it can't read them.
+        case static_condition::control: {
+            const auto& field = b.players[source.controller].battlefield;
+            return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+                return matches_filter(ability.condition_filter, card_filter_subject(each.source, each.controller),
+                                      source.controller);
+            });
+        }
+        case static_condition::hand_at_most:
+            return static_cast<int>(b.players[source.controller].hand.size()) <= ability.condition_count;
     }
     return false;
 }
@@ -143,4 +153,28 @@ bool untaps_during_untap(const Battle& b, const permanent& object) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::doesnt_untap && static_affects(b, active, object)) return false;
     return true;
+}
+
+bool may_play_lands_from_graveyard(const Battle& b, int player) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::play_lands_from_graveyard && active.source->controller == player)
+            return true;
+    return false;
+}
+
+int draws_allowed_per_turn(const Battle& b, int player) {
+    int allowed = INT_MAX;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::draw_limit &&
+            caster_matches(active.ability->player, active.source->controller, player))
+            allowed = std::min(allowed, active.ability->amount);
+    return allowed;
+}
+
+bool casts_only_at_sorcery_speed(const Battle& b, int player) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::sorcery_speed_casting &&
+            caster_matches(active.ability->player, active.source->controller, player))
+            return true;
+    return false;
 }

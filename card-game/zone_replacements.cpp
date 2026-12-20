@@ -106,6 +106,13 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add);
         return result;
     }
+    // "If that creature would die this turn, exile it instead": that object, still a creature.
+    if (from.area == zone::battlefield) {
+        const auto& dying = b.players[from.player].battlefield[from.index];
+        if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
+            current_has_type(b, dying, card_type::creature))
+            add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
+    }
     for (const auto& player : b.players) {
         for (const auto& source : player.battlefield) {
             for (std::size_t i = 0; i < source.source->zone_replacements.size(); ++i) {
@@ -136,6 +143,7 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
         case zone_replacement_kind::exile_uncast_creature:
         case zone_replacement_kind::exile_opponents_graveyard_cards:
         case zone_replacement_kind::exile_spell_on_exit:
+        case zone_replacement_kind::exile_if_dies:
             plan.move.destination = {zone::exile};
             break;
     }

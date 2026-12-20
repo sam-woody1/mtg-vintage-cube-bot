@@ -1,0 +1,97 @@
+brainstorm draws two | UPDATE card_effects SET amount=2 WHERE card_id=1094 AND position=1
+brainstorm draws four | UPDATE card_effects SET amount=4 WHERE card_id=1094 AND position=1
+brainstorm no draw | DELETE FROM card_effects WHERE card_id=1094 AND position=1
+brainstorm puts back one | UPDATE card_effects SET amount=1 WHERE card_id=1094 AND position=2
+brainstorm puts back three | UPDATE card_effects SET amount=3 WHERE card_id=1094 AND position=2
+brainstorm keeps all | DELETE FROM card_effects WHERE card_id=1094 AND position=2
+brainstorm discards two | UPDATE card_effects SET action='discard' WHERE card_id=1094 AND position=2
+dig no delve | DELETE FROM card_cost_options WHERE card_id=1114
+dig looks at six | UPDATE card_effects SET amount=6 WHERE card_id=1114
+dig looks at eight | UPDATE card_effects SET amount=8 WHERE card_id=1114
+dig takes one | UPDATE card_effects SET look_take=1 WHERE card_id=1114
+dig takes three | UPDATE card_effects SET look_take=3 WHERE card_id=1114
+dig up to two | UPDATE card_effects SET look_optional=1 WHERE card_id=1114
+dig random bottom | UPDATE card_effects SET look_rest='bottom_random' WHERE card_id=1114
+dig rest to graveyard | UPDATE card_effects SET look_rest='graveyard' WHERE card_id=1114
+dig takes only creatures | UPDATE card_effects SET look_filter='creature' WHERE card_id=1114
+triumph no choice | UPDATE card_additional_costs SET choice=0 WHERE card_id=1159
+triumph discards two | UPDATE card_additional_costs SET amount=2 WHERE card_id=1159 AND position=1
+triumph exiles instead of discarding | UPDATE card_additional_costs SET kind='exile_graveyard' WHERE card_id=1159 AND position=1
+triumph pays 2 life | UPDATE card_additional_costs SET amount=2 WHERE card_id=1159 AND position=2
+triumph pays 4 life | UPDATE card_additional_costs SET amount=4 WHERE card_id=1159 AND position=2
+triumph discards instead of life | UPDATE card_additional_costs SET kind='discard', amount=1 WHERE card_id=1159 AND position=2
+triumph only creatures | UPDATE card_effects SET target_filter='creature' WHERE card_id=1159
+triumph any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1159
+triumph exiles | UPDATE card_effects SET action='exile' WHERE card_id=1159
+shards no choice | UPDATE card_additional_costs SET choice=0 WHERE card_id=1168
+shards sacrifices anything | UPDATE card_additional_costs SET filter=NULL WHERE card_id=1168 AND position=1
+shards sacrifices a land | UPDATE card_additional_costs SET filter='land' WHERE card_id=1168 AND position=1
+shards discards two | UPDATE card_additional_costs SET amount=2 WHERE card_id=1168 AND position=2
+shards life instead of discard | UPDATE card_additional_costs SET kind='life' WHERE card_id=1168 AND position=2
+shards only creatures | UPDATE card_effects SET target_filter='creature' WHERE card_id=1168
+shards any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1168
+shards exiles | UPDATE card_effects SET action='exile' WHERE card_id=1168
+collapse no alternative | DELETE FROM card_cost_options WHERE card_id=1233
+collapse any turn | UPDATE card_cost_options SET condition=NULL WHERE card_id=1233
+collapse not your turn | UPDATE card_cost_options SET condition='not_your_turn' WHERE card_id=1233
+collapse any land | UPDATE card_cost_options SET sacrifice_filter='land' WHERE card_id=1233
+collapse two Mountains | UPDATE card_cost_options SET sacrifice=2 WHERE card_id=1233
+collapse also mana | UPDATE card_cost_options SET mana_cost='{R}' WHERE card_id=1233
+collapse also life | UPDATE card_cost_options SET life=1 WHERE card_id=1233
+collapse 4 damage | UPDATE card_effects SET amount=4 WHERE card_id=1233
+collapse 6 damage | UPDATE card_effects SET amount=6 WHERE card_id=1233
+collapse only creatures | UPDATE card_effects SET target_filter='creature' WHERE card_id=1233
+collapse any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1233
+dance no buyback | DELETE FROM card_cost_options WHERE card_id=1164
+dance buyback 3 | UPDATE card_cost_options SET mana_cost='{3}' WHERE card_id=1164
+dance buyback 1 | UPDATE card_cost_options SET mana_cost='{1}' WHERE card_id=1164
+dance no haste | UPDATE card_effects SET then_gains=NULL, then_until_end_of_turn=NULL WHERE card_id=1164 AND event='cast'
+dance not exiled | DELETE FROM card_effects WHERE card_id=1164 AND event='delayed'
+dance sacrificed instead | UPDATE card_effects SET action='sacrifice_it' WHERE card_id=1164 AND event='delayed'
+dance no delayed exile | UPDATE card_effects SET then_delayed=NULL WHERE card_id=1164 AND event='cast'
+rumble looks at three | UPDATE card_effects SET amount=3 WHERE card_id=1302 AND position=1
+rumble looks at five | UPDATE card_effects SET amount=5 WHERE card_id=1302 AND position=1
+rumble takes two | UPDATE card_effects SET look_take=2 WHERE card_id=1302 AND position=1
+rumble must take | UPDATE card_effects SET look_optional=NULL WHERE card_id=1302 AND position=1
+rumble rest to bottom | UPDATE card_effects SET look_rest=NULL WHERE card_id=1302 AND position=1
+rumble takes only creatures | UPDATE card_effects SET look_filter='creature' WHERE card_id=1302 AND position=1
+rumble takes nonland permanents | UPDATE card_effects SET look_filter='artifact|creature|enchantment|planeswalker' WHERE card_id=1302 AND position=1
+rumble takes anything | UPDATE card_effects SET look_filter=NULL WHERE card_id=1302 AND position=1
+rumble no token | DELETE FROM card_effects WHERE card_id=1302 AND position=2
+rumble two tokens | UPDATE card_effects SET amount=2 WHERE card_id=1302 AND position=2
+rumble a Pest | UPDATE card_effects SET token_card_id=3029 WHERE card_id=1302 AND position=2
+spawn 1/1 | UPDATE cards SET power=1 WHERE id=3035
+spawn 0/2 | UPDATE cards SET toughness=2 WHERE id=3035
+spawn green | UPDATE token_cards SET colors='G' WHERE card_id=3035
+spawn no Spawn type | DELETE FROM card_subtypes WHERE card_id=3035 AND subtype='Spawn'
+spawn no Eldrazi type | DELETE FROM card_subtypes WHERE card_id=3035 AND subtype='Eldrazi'
+spawn an artifact | UPDATE card_types SET type='Artifact' WHERE card_id=3035
+spawn stays | UPDATE card_mana_abilities SET sacrifice_source=0, tap_source=1 WHERE card_id=3035
+spawn taps too | UPDATE card_mana_abilities SET tap_source=1 WHERE card_id=3035
+spawn makes green | UPDATE card_mana_abilities SET produces='{G}' WHERE card_id=3035
+charts no kicker | DELETE FROM card_cost_options WHERE card_id=1100
+charts kicker 2 | UPDATE card_cost_options SET mana_cost='{2}' WHERE card_id=1100
+charts kicker U | UPDATE card_cost_options SET mana_cost='{U}' WHERE card_id=1100
+charts unkicked takes two | UPDATE card_effects SET look_take=2 WHERE card_id=1100 AND position=1
+charts kicked takes one | UPDATE card_effects SET look_take=1 WHERE card_id=1100 AND position=2
+charts kicked takes three | UPDATE card_effects SET look_take=3 WHERE card_id=1100 AND position=2
+charts unkicked always | UPDATE card_effects SET condition=NULL WHERE card_id=1100 AND position=1
+charts kicked always | UPDATE card_effects SET condition=NULL WHERE card_id=1100 AND position=2
+charts unkicked any order | UPDATE card_effects SET look_rest='bottom' WHERE card_id=1100 AND position=1
+charts kicked any order | UPDATE card_effects SET look_rest='bottom' WHERE card_id=1100 AND position=2
+charts unkicked counts creatures too | UPDATE card_effects SET count_filter='land|creature' WHERE card_id=1100 AND position=1
+charts kicked counts creatures too | UPDATE card_effects SET count_filter='land|creature' WHERE card_id=1100 AND position=2
+charts unkicked looks at three | UPDATE card_effects SET amount_from=NULL, count_filter=NULL, amount=3 WHERE card_id=1100 AND position=1
+charts kicked looks at three | UPDATE card_effects SET amount_from=NULL, count_filter=NULL, amount=3 WHERE card_id=1100 AND position=2
+gearhulk no trigger | DELETE FROM card_triggers WHERE card_id=1404
+gearhulk on attack | UPDATE card_triggers SET event='attacks' WHERE card_id=1404
+gearhulk one card | UPDATE card_effects SET amount=0 WHERE card_id=1404
+gearhulk three cards | UPDATE card_effects SET amount=3 WHERE card_id=1404
+gearhulk must search | UPDATE card_effects SET optional=NULL WHERE card_id=1404
+gearhulk mana value 2 | UPDATE card_effects SET search_filter='artifact mv<=2|creature mv<=2|enchantment mv<=2' WHERE card_id=1404
+gearhulk no artifacts | UPDATE card_effects SET search_filter='creature mv<=1|enchantment mv<=1' WHERE card_id=1404
+gearhulk no creatures | UPDATE card_effects SET search_filter='artifact mv<=1|enchantment mv<=1' WHERE card_id=1404
+gearhulk no enchantments | UPDATE card_effects SET search_filter='artifact mv<=1|creature mv<=1' WHERE card_id=1404
+gearhulk any cheap card | UPDATE card_effects SET search_filter='mv<=1' WHERE card_id=1404
+gearhulk any enchantment | UPDATE card_effects SET search_filter='artifact mv<=1|creature mv<=1|enchantment' WHERE card_id=1404
+gearhulk onto the battlefield | UPDATE card_effects SET search_destination='battlefield' WHERE card_id=1404

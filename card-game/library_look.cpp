@@ -46,7 +46,9 @@ bool valid_choice(const Battle& b, const library_look_request& request, const li
         case look_mode::surveil: return choice.bottom.empty() && choice.hand.empty();
         case look_mode::arrange: return choice.bottom.empty() && choice.graveyard.empty() && choice.hand.empty();
         case look_mode::take: {
-            if (!choice.top.empty() || !choice.graveyard.empty()) return false;
+            // The rest go on the bottom, or into the graveyard with rest_to_graveyard.
+            if (!choice.top.empty() || !(spec.rest_to_graveyard ? choice.bottom : choice.graveyard).empty())
+                return false;
             const int limit = must_take(b, request);
             const int taken = static_cast<int>(choice.hand.size());
             if (spec.take_optional ? taken > limit : taken != limit) return false;
@@ -126,7 +128,7 @@ library_look_choice default_library_look(const library_look_view& view) {
             choice.hand.push_back(each.object_id);
             --remaining;
         } else {
-            choice.bottom.push_back(each.object_id);
+            (view.spec.rest_to_graveyard ? choice.graveyard : choice.bottom).push_back(each.object_id);
         }
     }
     return choice;

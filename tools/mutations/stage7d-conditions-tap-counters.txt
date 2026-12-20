@@ -1,0 +1,184 @@
+fatal push no first destroy | DELETE FROM card_effects WHERE card_id=1156 AND position=1
+fatal push mv<=3 | UPDATE card_effects SET condition_filter='mv<=3' WHERE card_id=1156 AND position=1
+fatal push mv<=1 | UPDATE card_effects SET condition_filter='mv<=1' WHERE card_id=1156 AND position=1
+fatal push no condition | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1156 AND position=1
+fatal push no revolt destroy | DELETE FROM card_effects WHERE card_id=1156 AND position=2
+fatal push revolt mv<=5 | UPDATE card_effects SET target_filter='mv<=5' WHERE card_id=1156 AND position=2
+fatal push revolt mv<=3 | UPDATE card_effects SET target_filter='mv<=3' WHERE card_id=1156 AND position=2
+fatal push revolt no filter | UPDATE card_effects SET target_filter=NULL WHERE card_id=1156 AND position=2
+fatal push revolt always | UPDATE card_effects SET condition=NULL WHERE card_id=1156 AND position=2
+fatal push revolt deals 2 | UPDATE card_effects SET action='damage', amount=2 WHERE card_id=1156 AND position=2
+doom no bots | DELETE FROM card_effects WHERE card_id=1147 AND event='triggered' AND ability_index=1
+doom one bot | UPDATE card_effects SET amount=1 WHERE card_id=1147 AND ability_index=1
+doom bots are servos | UPDATE card_effects SET token_card_id=3004 WHERE card_id=1147 AND ability_index=1
+doom bots for opponent | UPDATE card_effects SET target='each_opponent' WHERE card_id=1147 AND ability_index=1
+doom no enters trigger | DELETE FROM card_triggers WHERE card_id=1147 AND ability_index=1
+doom no static | DELETE FROM card_static_abilities WHERE card_id=1147
+doom always indestructible | UPDATE card_static_abilities SET condition=NULL, condition_filter=NULL WHERE card_id=1147
+doom any artifact | UPDATE card_static_abilities SET condition_filter='artifact|Plan' WHERE card_id=1147
+doom any creature | UPDATE card_static_abilities SET condition_filter='creature|Plan' WHERE card_id=1147
+doom grants hexproof | UPDATE card_static_abilities SET continuous_argument='hexproof' WHERE card_id=1147
+doom no draw | DELETE FROM card_effects WHERE card_id=1147 AND ability_index=2 AND position=1
+doom no life loss | DELETE FROM card_effects WHERE card_id=1147 AND ability_index=2 AND position=2
+doom loses 2 | UPDATE card_effects SET amount=2 WHERE card_id=1147 AND ability_index=2 AND position=2
+doom draws 2 | UPDATE card_effects SET amount=2 WHERE card_id=1147 AND ability_index=2 AND position=1
+doom upkeep | UPDATE card_triggers SET step='upkeep' WHERE card_id=1147 AND ability_index=2
+doom each end step | UPDATE card_triggers SET player='any' WHERE card_id=1147 AND ability_index=2
+interpreter keeps hand | DELETE FROM card_effects WHERE card_id=1390 AND position=1
+interpreter three clues | UPDATE card_effects SET amount=3 WHERE card_id=1390 AND position=2
+interpreter no clues | DELETE FROM card_effects WHERE card_id=1390 AND position=2
+interpreter food | UPDATE card_effects SET token_card_id=3011 WHERE card_id=1390 AND position=2
+interpreter no trigger | DELETE FROM card_triggers WHERE card_id=1390
+interpreter no boost | DELETE FROM card_static_abilities WHERE card_id=1390 AND position=1
+interpreter no menace | DELETE FROM card_static_abilities WHERE card_id=1390 AND position=2
+interpreter boost always | UPDATE card_static_abilities SET condition=NULL, condition_count=NULL WHERE card_id=1390 AND position=1
+interpreter menace always | UPDATE card_static_abilities SET condition=NULL, condition_count=NULL WHERE card_id=1390 AND position=2
+interpreter boost at 2 | UPDATE card_static_abilities SET condition_count=2 WHERE card_id=1390 AND position=1
+interpreter menace at 2 | UPDATE card_static_abilities SET condition_count=2 WHERE card_id=1390 AND position=2
+interpreter boost at 0 | UPDATE card_static_abilities SET condition_count=0 WHERE card_id=1390 AND position=1
+interpreter menace at 0 | UPDATE card_static_abilities SET condition_count=0 WHERE card_id=1390 AND position=2
+interpreter +1/+1 | UPDATE card_static_abilities SET continuous_power=1, continuous_toughness=1 WHERE card_id=1390 AND position=1
+interpreter flying | UPDATE card_static_abilities SET continuous_argument='flying' WHERE card_id=1390 AND position=2
+cub no trample | DELETE FROM card_keywords WHERE card_id=1271
+cub no trigger | DELETE FROM card_triggers WHERE card_id=1271
+cub any land | UPDATE card_triggers SET filter='land' WHERE card_id=1271
+cub any creature target | UPDATE card_effects SET target_filter=NULL WHERE card_id=1271 AND position=1
+cub counter always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1271 AND position=1
+cub no counter | DELETE FROM card_effects WHERE card_id=1271 AND position=1
+cub counter off on 3rd | UPDATE card_effects SET condition_count=3 WHERE card_id=1271 AND position=1
+cub double always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1271 AND position=2
+cub double on 3rd | UPDATE card_effects SET condition_count=3 WHERE card_id=1271 AND position=2
+cub no double | DELETE FROM card_effects WHERE card_id=1271 AND position=2
+cub two counters | UPDATE card_effects SET amount=2 WHERE card_id=1271 AND position=1
+omnath no draw | DELETE FROM card_effects WHERE card_id=1448 AND ability_index=1
+omnath no enters trigger | DELETE FROM card_triggers WHERE card_id=1448 AND ability_index=1
+omnath no landfall | DELETE FROM card_triggers WHERE card_id=1448 AND ability_index=2
+omnath gain 3 | UPDATE card_effects SET amount=3 WHERE card_id=1448 AND ability_index=2 AND position=1
+omnath gain always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1448 AND ability_index=2 AND position=1
+omnath gain second | UPDATE card_effects SET condition_count=2 WHERE card_id=1448 AND ability_index=2 AND position=1
+omnath no mana | DELETE FROM card_effects WHERE card_id=1448 AND ability_index=2 AND position=2
+omnath mana first | UPDATE card_effects SET condition_count=1 WHERE card_id=1448 AND ability_index=2 AND position=2
+omnath mana wrong | UPDATE card_effects SET mana='{R}{G}{W}{B}' WHERE card_id=1448 AND ability_index=2 AND position=2
+omnath mana always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1448 AND ability_index=2 AND position=2
+omnath no face damage | DELETE FROM card_effects WHERE card_id=1448 AND ability_index=2 AND position=3
+omnath face damage 3 | UPDATE card_effects SET amount=3 WHERE card_id=1448 AND ability_index=2 AND position=3
+omnath face damage second | UPDATE card_effects SET condition_count=2 WHERE card_id=1448 AND ability_index=2 AND position=3
+omnath face damage always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1448 AND ability_index=2 AND position=3
+omnath face damage all | UPDATE card_effects SET target='each_player' WHERE card_id=1448 AND ability_index=2 AND position=3
+omnath no walker damage | DELETE FROM card_effects WHERE card_id=1448 AND ability_index=2 AND position=4
+omnath walker damage 3 | UPDATE card_effects SET amount=3 WHERE card_id=1448 AND ability_index=2 AND position=4
+omnath walker damage all | UPDATE card_effects SET target_filter='planeswalker' WHERE card_id=1448 AND ability_index=2 AND position=4
+omnath walker damage creatures | UPDATE card_effects SET target_filter='planeswalker opponent_controls|creature opponent_controls' WHERE card_id=1448 AND ability_index=2 AND position=4
+omnath walker damage fourth | UPDATE card_effects SET condition_count=4 WHERE card_id=1448 AND ability_index=2 AND position=4
+omnath walker damage always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1448 AND ability_index=2 AND position=4
+omnath any land | UPDATE card_triggers SET filter='land' WHERE card_id=1448 AND ability_index=2
+jace no replacement | DELETE FROM card_draw_replacements WHERE card_id=1092
+jace +2 | UPDATE card_activated_abilities SET loyalty=2 WHERE card_id=1092 AND ability_index=1
+jace -7 | UPDATE card_activated_abilities SET loyalty=-7 WHERE card_id=1092 AND ability_index=2
+jace no mill | DELETE FROM card_effects WHERE card_id=1092 AND ability_index=1 AND position=1
+jace mill 3 | UPDATE card_effects SET amount=3 WHERE card_id=1092 AND ability_index=1 AND position=1
+jace mill you | UPDATE card_effects SET target='you' WHERE card_id=1092 AND ability_index=1 AND position=1
+jace +1 no draw | DELETE FROM card_effects WHERE card_id=1092 AND ability_index=1 AND position=2
+jace +1 draw 2 | UPDATE card_effects SET amount=2 WHERE card_id=1092 AND ability_index=1 AND position=2
+jace -8 draw 6 | UPDATE card_effects SET amount=6 WHERE card_id=1092 AND ability_index=2 AND position=1
+jace -8 no draw | DELETE FROM card_effects WHERE card_id=1092 AND ability_index=2 AND position=1
+jace -8 no win | DELETE FROM card_effects WHERE card_id=1092 AND ability_index=2 AND position=2
+jace -8 always wins | UPDATE card_effects SET condition=NULL WHERE card_id=1092 AND ability_index=2 AND position=2
+speaker no discard | DELETE FROM card_effects WHERE card_id=1278 AND event='triggered' AND position=1
+speaker forced discard | UPDATE card_effects SET optional=NULL WHERE card_id=1278 AND event='triggered' AND position=1
+speaker search always | UPDATE card_effects SET condition=NULL WHERE card_id=1278 AND event='triggered' AND position=2
+speaker search any card | UPDATE card_effects SET search_filter=NULL WHERE card_id=1278 AND event='triggered' AND position=2
+speaker no search | DELETE FROM card_effects WHERE card_id=1278 AND event='triggered' AND position=2
+speaker search to battlefield | UPDATE card_effects SET search_destination='battlefield' WHERE card_id=1278 AND event='triggered' AND position=2
+speaker no trigger | DELETE FROM card_triggers WHERE card_id=1278
+speaker untap free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1278
+speaker untap no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1278
+speaker untap itself | UPDATE card_effects SET target_filter=NULL WHERE card_id=1278 AND event='activated'
+speaker untap yours | UPDATE card_effects SET target_filter='another you_control' WHERE card_id=1278 AND event='activated'
+speaker taps | UPDATE card_effects SET action='tap' WHERE card_id=1278 AND event='activated'
+speaker no untap | DELETE FROM card_effects WHERE card_id=1278 AND event='activated'
+cam no flash | DELETE FROM card_keywords WHERE card_id=1129
+cam no enters | DELETE FROM card_triggers WHERE card_id=1129 AND ability_index=1
+cam no leaves | DELETE FROM card_triggers WHERE card_id=1129 AND ability_index=2
+cam enters taps | UPDATE card_effects SET action='tap', optional=NULL WHERE card_id=1129 AND event='triggered' AND ability_index=1
+cam leaves taps | UPDATE card_effects SET action='tap', optional=NULL WHERE card_id=1129 AND event='triggered' AND ability_index=2
+cam enters untaps | UPDATE card_effects SET action='untap', optional=NULL WHERE card_id=1129 AND event='triggered' AND ability_index=1
+cam leaves untaps | UPDATE card_effects SET action='untap', optional=NULL WHERE card_id=1129 AND event='triggered' AND ability_index=2
+cam enters no effect | DELETE FROM card_effects WHERE card_id=1129 AND event='triggered' AND ability_index=1
+cam leaves no effect | DELETE FROM card_effects WHERE card_id=1129 AND event='triggered' AND ability_index=2
+cam draw 1 | UPDATE card_effects SET amount=1 WHERE card_id=1129 AND event='activated'
+cam sac cheap | UPDATE card_activated_abilities SET mana_cost='{2}{U}' WHERE card_id=1129
+cam sac keeps it | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=1129
+cam sac no draw | DELETE FROM card_effects WHERE card_id=1129 AND event='activated'
+leatherhead no trample | DELETE FROM card_keywords WHERE card_id=1287
+leatherhead no counter | DELETE FROM card_entering_counters WHERE card_id=1287
+leatherhead shroud counter | UPDATE card_entering_counters SET counter_kind='shield' WHERE card_id=1287
+leatherhead no trigger | DELETE FROM card_triggers WHERE card_id=1287
+leatherhead no removal | DELETE FROM card_effects WHERE card_id=1287 AND event='triggered' AND position=1
+leatherhead removes hexproof | UPDATE card_effects SET counter_kind='hexproof' WHERE card_id=1287 AND event='triggered' AND position=1
+leatherhead reflexive always | UPDATE card_effects SET condition=NULL WHERE card_id=1287 AND event='triggered' AND position=2
+leatherhead no reflexive | DELETE FROM card_effects WHERE card_id=1287 AND event='triggered' AND position=2
+leatherhead no destroy | DELETE FROM card_effects WHERE card_id=1287 AND event='reflexive'
+leatherhead destroys any artifact | UPDATE card_effects SET target_filter='artifact|enchantment' WHERE card_id=1287 AND event='reflexive'
+leatherhead destroys creature | UPDATE card_effects SET target_filter='creature opponent_controls|enchantment opponent_controls' WHERE card_id=1287 AND event='reflexive'
+leatherhead exiles | UPDATE card_effects SET action='return_to_hand' WHERE card_id=1287 AND event='reflexive'
+arwen no counter | DELETE FROM card_entering_counters WHERE card_id=1403
+arwen hexproof counter | UPDATE card_entering_counters SET counter_kind='hexproof' WHERE card_id=1403
+arwen free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1403
+arwen no counter cost | UPDATE card_activated_abilities SET remove_counter_kind=NULL, remove_counter_count=0 WHERE card_id=1403
+arwen no indestructible grant | DELETE FROM card_effects WHERE card_id=1403 AND position=1
+arwen grants hexproof | UPDATE card_effects SET continuous_argument='hexproof' WHERE card_id=1403 AND position=1
+arwen targets herself | UPDATE card_effects SET target_filter=NULL WHERE card_id=1403 AND position=1
+arwen grant until next turn | UPDATE card_effects SET until_your_next_turn=1 WHERE card_id=1403 AND position=1
+arwen no target +1 | DELETE FROM card_effects WHERE card_id=1403 AND position=2
+arwen no target lifelink | DELETE FROM card_effects WHERE card_id=1403 AND position=3
+arwen no self +1 | DELETE FROM card_effects WHERE card_id=1403 AND position=4
+arwen no self lifelink | DELETE FROM card_effects WHERE card_id=1403 AND position=5
+arwen target +2 | UPDATE card_effects SET amount=2 WHERE card_id=1403 AND position=2
+arwen target flying | UPDATE card_effects SET counter_kind='flying' WHERE card_id=1403 AND position=3
+arwen self flying | UPDATE card_effects SET counter_kind='flying' WHERE card_id=1403 AND position=5
+reprisal mv<=2 | UPDATE card_effects SET condition_filter='mv<=2' WHERE card_id=200 AND position=1
+reprisal revolt mv<=4 | UPDATE card_effects SET target_filter='mv<=4' WHERE card_id=200 AND position=2
+reprisal revolt mv<=2 | UPDATE card_effects SET target_filter='mv<=2' WHERE card_id=200 AND position=2
+reprisal revolt always | UPDATE card_effects SET condition=NULL WHERE card_id=200 AND position=2
+totem no counter | DELETE FROM card_effects WHERE card_id=201 AND position=1 AND event='activated'
+totem counter always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=201 AND position=1 AND event='activated'
+totem double on 3rd | UPDATE card_effects SET condition_count=3 WHERE card_id=201 AND position=2
+totem no double | DELETE FROM card_effects WHERE card_id=201 AND position=2
+totem life on 2nd | UPDATE card_effects SET condition_count=2 WHERE card_id=201 AND position=3
+totem life always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=201 AND position=3
+totem trigger no life | DELETE FROM card_effects WHERE card_id=201 AND event='triggered'
+totem trigger life on 1st | UPDATE card_effects SET condition_count=1 WHERE card_id=201 AND event='triggered'
+totem trigger life always | UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=201 AND event='triggered'
+totem trigger opponent's spells | UPDATE card_triggers SET player='any' WHERE card_id=201
+totem life not 3rd | UPDATE card_effects SET condition='not_nth_resolution' WHERE card_id=201 AND position=3
+scholar boost always | UPDATE card_static_abilities SET condition=NULL, condition_count=NULL WHERE card_id=202 AND position=1
+scholar flying always | UPDATE card_static_abilities SET condition=NULL, condition_count=NULL WHERE card_id=202 AND position=2
+scholar boost at 2 | UPDATE card_static_abilities SET condition_count=2 WHERE card_id=202 AND position=1
+scholar flying at 0 | UPDATE card_static_abilities SET condition_count=0 WHERE card_id=202 AND position=2
+smith always | UPDATE card_static_abilities SET condition=NULL, condition_filter=NULL WHERE card_id=203
+smith any artifact | UPDATE card_static_abilities SET condition_filter='artifact|Shrine' WHERE card_id=203
+smith any creature | UPDATE card_static_abilities SET condition_filter='creature|Shrine' WHERE card_id=203
+smith no shrine | UPDATE card_static_abilities SET condition_filter='artifact creature' WHERE card_id=203
+ledger always wins | UPDATE card_effects SET condition=NULL WHERE card_id=205 AND position=2
+ledger draws 1 | UPDATE card_effects SET amount=1 WHERE card_id=205 AND position=1
+gears untaps first | UPDATE card_effects SET action='untap' WHERE card_id=206 AND position=1
+gears taps second | UPDATE card_effects SET action='tap' WHERE card_id=206 AND position=2
+gears tap own | UPDATE card_effects SET target_filter=NULL WHERE card_id=206 AND position=1
+toggle taps | UPDATE card_effects SET action='tap', optional=NULL WHERE card_id=207
+toggle untaps | UPDATE card_effects SET action='untap', optional=NULL WHERE card_id=207
+engraver flying is reach | UPDATE card_effects SET counter_kind='reach' WHERE card_id=208 AND ability_index=1
+engraver lifelink is +1 | UPDATE card_effects SET counter_kind='+1/+1' WHERE card_id=208 AND ability_index=2
+engraver hexproof is shield | UPDATE card_effects SET counter_kind='shield' WHERE card_id=208 AND ability_index=3
+engraver indestructible is stun | UPDATE card_effects SET counter_kind='stun' WHERE card_id=208 AND ability_index=4
+wurm no hexproof counter | DELETE FROM card_entering_counters WHERE card_id=209 AND counter_kind='hexproof'
+wurm no +1 counter | DELETE FROM card_entering_counters WHERE card_id=209 AND counter_kind='+1/+1'
+wurm removes +1 | UPDATE card_effects SET counter_kind='+1/+1' WHERE card_id=209 AND event='activated' AND position=1
+wurm draw always | UPDATE card_effects SET condition=NULL WHERE card_id=209 AND event='activated' AND position=2
+scout draw always | UPDATE card_effects SET condition=NULL WHERE card_id=210 AND position=2
+scout forced discard | UPDATE card_effects SET optional=NULL WHERE card_id=210 AND position=1
+flare hits own | UPDATE card_effects SET target_filter='creature|planeswalker' WHERE card_id=211
+flare no walkers | UPDATE card_effects SET target_filter='creature opponent_controls' WHERE card_id=211
+flare all permanents | UPDATE card_effects SET target_filter='opponent_controls' WHERE card_id=211
+sentry not artifact | DELETE FROM card_types WHERE card_id=212 AND type='Artifact'
+sentry not creature | DELETE FROM card_types WHERE card_id=212 AND type='Creature'

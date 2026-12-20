@@ -98,9 +98,9 @@
 === kicker left out
 @ legal_actions.cpp
 <<<
-                if (kicked && !kicker) continue;
+                if ((kicked && !kicker) || (bought && !buyback)) continue;
 >>>
-                if (kicked) continue;
+                if (kicked || (bought && !buyback)) continue;
 
 === X fixed at zero
 @ legal_actions.cpp
@@ -319,9 +319,9 @@ std::vector<int> x_values(int upper) { return range(0, std::clamp(upper - 1, 0, 
 === text drops the tapped creatures
 @ action_text.cpp
 <<<
-               c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face);
+               c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face, c.additional_choice,
 >>>
-               c.pitch_ids, c.return_ids, c.modes, c.adventure, c.back_face);
+               c.pitch_ids, c.return_ids, c.modes, c.adventure, c.back_face, c.additional_choice,
 
 === text accepts trailing words
 @ action_text.cpp
@@ -482,3 +482,46 @@ constexpr std::size_t crew_subsets_scanned = 1;
                 const int split = std::min(n, scry_split_cards);
 >>>
                 const int split = std::min(n, 1);
+
+=== delve never listed
+@ legal_actions.cpp
+<<<
+        if (!delve) return result;
+>>>
+        return result;
+
+=== buyback never listed
+@ legal_actions.cpp
+<<<
+                if ((kicked && !kicker) || (bought && !buyback)) continue;
+>>>
+                if ((kicked && !kicker) || bought) continue;
+
+=== additional cost choice ignored
+@ legal_actions.cpp
+<<<
+                                            choice.additional_choice = extra ? extra->position : 0;
+>>>
+                                            choice.additional_choice = 0;
+
+=== alternative cost sacrifice ignored
+@ legal_actions.cpp
+<<<
+                for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
+>>>
+                (void)0;
+
+=== graveyard land plays never listed
+@ legal_actions.cpp
+<<<
+                probe(graveyard_cast_action{object.id});
+            if (!object.source->cast_from_graveyard) continue;
+>>>
+                (void)0;
+            if (!object.source->cast_from_graveyard) continue;
+=== take look ignores rest to graveyard
+@ legal_actions.cpp
+<<<
+auto& rest = look->spec.rest_to_graveyard ? choice.graveyard : choice.bottom;
+>>>
+auto& rest = choice.bottom;

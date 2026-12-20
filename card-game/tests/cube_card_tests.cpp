@@ -134,9 +134,14 @@ std::vector<ability_cost> loaded_costs(const card& c) {
     for (const auto& ability : c.mana_abilities)
         costs.push_back({false, ability.tap_source, ability.cost, ability.life, ability.sacrifice_source,
                          static_cast<int>(ability.sacrifices.size())});
-    if (!c.additional_sacrifices.empty()) {
+    // A sacrifice that is one choice of an additional cost ("sacrifice a creature or discard a card")
+    // is printed the same way.
+    const int chosen_sacrifices = static_cast<int>(std::count_if(
+        c.additional_choices.begin(), c.additional_choices.end(),
+        [](const additional_cost& each) { return each.kind == additional_cost_kind::sacrifice; }));
+    if (!c.additional_sacrifices.empty() || chosen_sacrifices > 0) {
         ability_cost spell;
-        spell.sacrifices = static_cast<int>(c.additional_sacrifices.size());
+        spell.sacrifices = static_cast<int>(c.additional_sacrifices.size()) + chosen_sacrifices;
         costs.push_back(spell);
     }
     return costs;

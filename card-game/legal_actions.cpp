@@ -263,14 +263,41 @@ struct lister {
         const auto& state = b.players[player];
         std::vector<const cost_option*> options{nullptr};
         const cost_option* kicker = nullptr;
+        const cost_option* buyback = nullptr;
+        bool delve = false;
         for (const auto& option : definition.cost_options) {
             if (option.kind == cost_option_kind::kicker) kicker = kicker ? kicker : &option;
+            else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
+            else if (option.kind == cost_option_kind::delve) delve = true;
             else if (alternatives) options.push_back(&option);
         }
         const auto modes = mode_choices(definition);
-        const auto sacrifices = sacrifice_choices(b, player, 0, definition.additional_sacrifices);
+        // A choice of additional costs (card::additional_choices): exactly one is paid (0: none to choose).
+        std::vector<const additional_cost*> extras{nullptr};
+        if (!definition.additional_choices.empty()) {
+            extras.clear();
+            for (const auto& each : definition.additional_choices) extras.push_back(&each);
+        }
+        std::vector<int> graveyard;
+        for (const auto& object : state.graveyard)
+            if (object.id != spell_id) graveyard.push_back(object.id);
         std::vector<cost_choice> result;
+        for (const additional_cost* extra : extras)
         for (const cost_option* option : options) {
+            // The sacrifices, discards and graveyard exiles this way of casting pays (see chosen_extra_costs).
+            auto requirements = definition.additional_sacrifices;
+            int discard_cost = 0, exile_cost = 0;
+            const auto add = [&](const additional_cost& cost) {
+                if (cost.kind == additional_cost_kind::sacrifice) requirements.push_back({cost.filter, false});
+                else if (cost.kind == additional_cost_kind::discard) discard_cost += cost.amount;
+                else if (cost.kind == additional_cost_kind::exile_graveyard) exile_cost += cost.amount;
+            };
+            for (const auto& cost : definition.additional_costs) add(cost);
+            if (extra) add(*extra);
+            if (option)
+                for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
+            const auto sacrifices = sacrifice_choices(b, player, 0, requirements);
+            const auto exiles = id_subsets(graveyard, exile_cost, exile_cost, cost_card_sets);
             std::vector<std::vector<int>> pitches{{}}, returns{{}};
             if (option && option->exile_from_hand > 0)
                 pitches = id_subsets(hand_ids_except(spell_id, option->exile_filter), option->exile_from_hand,
@@ -281,17 +308,19 @@ struct lister {
                     if (permanent_matches(b, object, option->return_filter, player)) ids.push_back(object.id);
                 returns = id_subsets(ids, option->return_to_hand, option->return_to_hand, cost_card_sets);
             }
-            for (const bool kicked : {false, true}) {
-                if (kicked && !kicker) continue;
+            for (const bool kicked : {false, true})
+            for (const bool bought : {false, true}) {
+                if ((kicked && !kicker) || (bought && !buyback)) continue;
                 mana_cost base = option ? option->mana : paid ? *paid : definition.cost;
                 if (kicked) base += kicker->mana;
+                if (bought) base += buyback->mana;
                 std::vector<int> xs{0};
                 if (base.x_count > 0) xs = x_values(mana_available(state) / base.x_count);
                 else if (definition.x_life_cost) xs = x_values(state.life);
                 const auto phyrexian = phyrexian_choices(base.phyrexian_count());
                 for (const auto& chosen_modes : modes) {
-                    const int discards = definition.modes ?
-                        definition.modes->escalate_discard * std::max(0, static_cast<int>(chosen_modes.size()) - 1) : 0;
+                    const int discards = discard_cost + (definition.modes ?
+                        definition.modes->escalate_discard * std::max(0, static_cast<int>(chosen_modes.size()) - 1) : 0);
                     for (const int x : xs)
                         for (const auto& life : phyrexian)
                             for (const auto& sacrificed : sacrifices)
@@ -303,8 +332,14 @@ struct lister {
                                             if (std::find(pitched.begin(), pitched.end(), id) == pitched.end())
                                                 others.push_back(id);
                                         for (const auto& discarded :
-                                             id_subsets(others, discards, discards, cost_card_sets)) {
+                                             id_subsets(others, discards, discards, cost_card_sets))
+                                        for (const auto& exiled : exiles)
+                                        for (const auto& delved : delve_choices(delve, graveyard, exiled, base.generic_cost)) {
                                             cost_choice choice;
+                                            choice.additional_choice = extra ? extra->position : 0;
+                                            choice.exile_ids = exiled;
+                                            choice.delve_ids = delved;
+                                            choice.buyback = bought;
                                             choice.x = x;
                                             choice.phyrexian_life = life;
                                             choice.sacrifice_ids = sacrificed;
@@ -321,6 +356,22 @@ struct lister {
                 }
             }
         }
+        return result;
+    }
+
+    // Delve (rule 702.66): graveyard cards (not the ones `taken` for another cost) exiled to pay for
+    // up to `generic` of the generic mana. None; then as many as possible; then each smaller count
+    // down to one, each the first such cards (at most cost_card_sets choices in all).
+    static std::vector<std::vector<int>> delve_choices(bool delve, const std::vector<int>& graveyard,
+                                                       const std::vector<int>& taken, int generic) {
+        std::vector<std::vector<int>> result{{}};
+        if (!delve) return result;
+        std::vector<int> free;
+        for (int id : graveyard)
+            if (std::find(taken.begin(), taken.end(), id) == taken.end()) free.push_back(id);
+        const int most = std::min(generic, static_cast<int>(free.size()));
+        for (int count = most; count >= 1 && result.size() < cost_card_sets; --count)
+            result.emplace_back(free.begin(), free.begin() + count);
         return result;
     }
 
@@ -468,6 +519,9 @@ struct lister {
                 if (ability.from_hand) activations(definition, ability, object.id, nullptr);
         }
         for (const auto& object : state.graveyard) {
+            // A land played from the graveyard (Crucible of Worlds) goes through cast_from_graveyard.
+            if (object.source->has_type(card_type::land) && may_play_lands_from_graveyard(b, player))
+                probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
             if (!object.source->cast_from_graveyard) continue;
             spells(object.source, object.id, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{object.id, targets, std::nullopt, choice};
@@ -786,8 +840,9 @@ struct lister {
                 for (const auto& taken : id_subsets(eligible, lo, look->must_take, look_sets)) {
                     library_look_choice choice;
                     choice.hand = taken;
+                    auto& rest = look->spec.rest_to_graveyard ? choice.graveyard : choice.bottom;
                     for (int id : ids)
-                        if (std::find(taken.begin(), taken.end(), id) == taken.end()) choice.bottom.push_back(id);
+                        if (std::find(taken.begin(), taken.end(), id) == taken.end()) rest.push_back(id);
                     candidates.push_back(std::move(choice));
                 }
                 break;

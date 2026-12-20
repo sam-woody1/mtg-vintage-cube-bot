@@ -52,6 +52,9 @@ struct Player {
     int cards_drawn_this_turn = 0;    // for "their second card each turn"
     int turns_started = 0;   // turns this player has begun, counting the current one
     bool no_max_hand_size = false;    // an emblem's "You have no maximum hand size"
+    // Battle::turn_number when a permanent last left the battlefield under this player's control
+    // (revolt); -1 if none has.
+    int permanent_left_turn = -1;
     int mulligans = 0;
     bool mulligan_bottomed = false;
     bool kept_hand = false;     // true once this player keeps their opening hand
@@ -64,6 +67,9 @@ struct Player {
     // Object IDs of library cards each player has looked at (indexed by viewer); a shuffle forgets them.
     std::vector<int> library_seen_by[2]{};
     int times_shuffled = 0;   // how many times this player's library has been shuffled
+    // "Until your next turn, you may cast sorcery spells as though they had flash": ends as this
+    // player's next turn begins (expire_until_turn_of).
+    bool sorceries_as_flash = false;
 };
 
 void lose_life (Player& player, int amount);

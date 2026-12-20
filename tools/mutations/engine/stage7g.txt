@@ -1,0 +1,464 @@
+=== graveyard lands for any controller
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::play_lands_from_graveyard && active.source->controller == player)
+>>>
+        if (active.ability->effect == static_effect::play_lands_from_graveyard)
+
+=== graveyard lands always
+@ static_abilities.cpp
+<<<
+            return true;
+    return false;
+}
+
+int draws_allowed_per_turn
+>>>
+            return true;
+    return true;
+}
+
+int draws_allowed_per_turn
+
+=== draw limit for every player
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::draw_limit &&
+            caster_matches(active.ability->player, active.source->controller, player))
+>>>
+        if (active.ability->effect == static_effect::draw_limit)
+
+=== draw limit takes the higher
+@ static_abilities.cpp
+<<<
+            allowed = std::min(allowed, active.ability->amount);
+>>>
+            allowed = active.ability->amount;
+
+=== draw limit always one
+@ static_abilities.cpp
+<<<
+            allowed = std::min(allowed, active.ability->amount);
+>>>
+            allowed = 1;
+
+=== sorcery speed for every player
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::sorcery_speed_casting &&
+            caster_matches(active.ability->player, active.source->controller, player))
+>>>
+        if (active.ability->effect == static_effect::sorcery_speed_casting)
+
+=== sorcery speed never
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::sorcery_speed_casting &&
+>>>
+        if (false &&
+
+=== sorcery speed ignored when casting
+@ battle.cpp
+<<<
+    if (casts_only_at_sorcery_speed(b, player_index)) return engine_detail::sorcery_timing(b, player_index);
+>>>
+
+=== flash beats sorcery speed
+@ battle.cpp
+<<<
+    if (casts_only_at_sorcery_speed(b, player_index)) return engine_detail::sorcery_timing(b, player_index);
+    if (c.has_type(card_type::instant) || c.has_keyword(keyword::flash)) return true;
+>>>
+    if (c.has_type(card_type::instant) || c.has_keyword(keyword::flash)) return true;
+    if (casts_only_at_sorcery_speed(b, player_index)) return engine_detail::sorcery_timing(b, player_index);
+
+=== sorceries as flash ignored
+@ battle.cpp
+<<<
+    if (c.has_type(card_type::sorcery) && b.players[player_index].sorceries_as_flash) return true;
+>>>
+
+=== sorceries as flash for every card
+@ battle.cpp
+<<<
+    if (c.has_type(card_type::sorcery) && b.players[player_index].sorceries_as_flash) return true;
+>>>
+    if (b.players[player_index].sorceries_as_flash) return true;
+
+=== graveyard land without a permission
+@ battle.cpp
+<<<
+        return object.identity.owner == player_index && may_play_lands_from_graveyard(b, player_index) &&
+>>>
+        return object.identity.owner == player_index &&
+
+=== graveyard land never playable
+@ battle.cpp
+<<<
+    if (object.source->has_type(card_type::land)) {   // "You may play lands from your graveyard"
+>>>
+    if (false) {
+
+=== graveyard land play takes anything
+@ battle.cpp
+<<<
+               plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, object_id, land);
+>>>
+               play_land_object(b, player_index, object_id, land);
+
+=== draw limit ignored
+@ draws.cpp
+<<<
+        if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, batch.player)) {
+>>>
+        if (false) {
+
+=== draw limit one too many
+@ draws.cpp
+<<<
+        if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, batch.player)) {
+>>>
+        if (b.players[batch.player].cards_drawn_this_turn > draws_allowed_per_turn(b, batch.player)) {
+
+=== draw limit of the other player
+@ draws.cpp
+<<<
+        if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, batch.player)) {
+>>>
+        if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, 1 - batch.player)) {
+
+=== limited draw still replaced
+@ draws.cpp
+<<<
+        if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, batch.player)) {
+>>>
+        if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, batch.player) &&
+            candidates(b, batch).empty()) {
+
+=== sorceries as flash never ends
+@ continuous_effects.cpp
+<<<
+    b.players[player].sorceries_as_flash = false;
+>>>
+
+=== sorceries as flash ends for the other player
+@ continuous_effects.cpp
+<<<
+    b.players[player].sorceries_as_flash = false;
+>>>
+    b.players[1 - player].sorceries_as_flash = false;
+
+=== sorceries as flash for the opponent
+@ resolution.cpp
+<<<
+            b.players[entry.controller].sorceries_as_flash = true;
+>>>
+            b.players[1 - entry.controller].sorceries_as_flash = true;
+
+=== sorceries as flash does nothing
+@ resolution.cpp
+<<<
+            b.players[entry.controller].sorceries_as_flash = true;
+>>>
+
+=== you_become_target for any player
+@ triggers.cpp
+<<<
+    if (condition.event == trigger_event::you_become_target && event.targeted_player != controller) return false;
+>>>
+
+=== no player targeting events
+@ stack.cpp
+<<<
+        if (each.player_index >= 0 && std::find(players.begin(), players.end(), each.player_index) == players.end())
+>>>
+        if (false)
+
+=== player targeting events repeat
+@ stack.cpp
+<<<
+        if (each.player_index >= 0 && std::find(players.begin(), players.end(), each.player_index) == players.end())
+>>>
+        if (each.player_index >= 0)
+
+=== player targeting events skip player 0
+@ stack.cpp
+<<<
+        if (each.player_index >= 0 && std::find(players.begin(), players.end(), each.player_index) == players.end())
+>>>
+        if (each.player_index > 0 && std::find(players.begin(), players.end(), each.player_index) == players.end())
+
+=== player targeting event names the controller
+@ stack.cpp
+<<<
+        event.targeted_player = player;
+>>>
+        event.targeted_player = controller;
+
+=== loader allows draw_limit without an amount
+@ cards.cpp
+<<<
+    if (ability.effect == static_effect::draw_limit && ability.amount <= 0) fail("draw_limit needs a positive amount");
+>>>
+
+=== loader refuses draw_limit amount
+@ cards.cpp
+<<<
+        ability.effect != static_effect::crew_bonus && ability.effect != static_effect::draw_limit && ability.amount != 0)
+>>>
+        ability.effect != static_effect::crew_bonus && ability.amount != 0)
+
+=== loader refuses a draw_limit player
+@ cards.cpp
+<<<
+                               ability.effect == static_effect::draw_limit ||
+                               ability.effect == static_effect::sorcery_speed_casting;
+>>>
+                               ability.effect == static_effect::sorcery_speed_casting;
+
+=== loader refuses a sorcery_speed_casting player
+@ cards.cpp
+<<<
+                               ability.effect == static_effect::draw_limit ||
+                               ability.effect == static_effect::sorcery_speed_casting;
+>>>
+                               ability.effect == static_effect::draw_limit;
+
+=== loader allows a player rule without a player
+@ cards.cpp
+<<<
+    } else if (names_players) {
+>>>
+    } else if (ability.effect == static_effect::cost_increase) {
+
+=== loader allows sorceries_as_flash for another target
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount != 0 || !e.until_your_next_turn)
+>>>
+            if (e.amount != 0 || !e.until_your_next_turn)
+
+=== loader allows a sorceries_as_flash amount
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount != 0 || !e.until_your_next_turn)
+>>>
+            if (t != target_kind::you || !e.until_your_next_turn)
+
+=== loader allows sorceries_as_flash for ever
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount != 0 || !e.until_your_next_turn)
+>>>
+            if (t != target_kind::you || e.amount != 0)
+
+=== loader refuses until_your_next_turn on sorceries_as_flash
+@ cards.cpp
+<<<
+                e.action != effect_action::grant_trigger && e.action != effect_action::sorceries_as_flash)
+>>>
+                e.action != effect_action::grant_trigger)
+
+=== loader refuses a you_become_target player
+@ cards.cpp
+<<<
+                                  event == trigger_event::plays_land || event == trigger_event::creates_tokens ||
+                                  event == trigger_event::you_become_target;
+>>>
+                                  event == trigger_event::plays_land || event == trigger_event::creates_tokens;
+
+=== loader allows you_become_target about an object
+@ cards.cpp
+<<<
+             event == trigger_event::creates_tokens || event == trigger_event::you_become_target))
+>>>
+             event == trigger_event::creates_tokens))
+
+=== loader allows a you_become_target filter
+@ cards.cpp
+<<<
+        if (event == trigger_event::you_become_target && !ability.filter.empty())
+>>>
+        if (false)
+
+=== graveyard land play with targets
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return true && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with an allocation
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && true && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with X
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && true &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with hybrid
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           true && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with phyrexian life
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && true && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with option
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && true && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with kicked
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && true &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with pitch
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           true && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with return
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && true && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with modes
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && true &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with discard
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           true && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with sacrifice
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && true && !choice.adventure && !choice.back_face;
+
+=== graveyard land play with adventure
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && true && !choice.back_face;
+
+=== graveyard land play with back face
+@ battle.cpp
+<<<
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+>>>
+    return targets.empty() && !allocation && choice.x == 0 &&
+           choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
+           choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && true;

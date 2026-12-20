@@ -1,0 +1,438 @@
+=== revolt never
+@ resolution.cpp
+<<<
+        case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
+>>>
+        case effect_condition::revolt: return false;
+
+=== revolt always
+@ resolution.cpp
+<<<
+        case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
+>>>
+        case effect_condition::revolt: return true;
+
+=== revolt reads the opponent
+@ resolution.cpp
+<<<
+        case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
+>>>
+        case effect_condition::revolt: return b.players[1 - entry.controller].permanent_left_turn == b.turn_number;
+
+=== revolt any turn
+@ resolution.cpp
+<<<
+        case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
+>>>
+        case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn >= 0;
+
+=== library_empty always
+@ resolution.cpp
+<<<
+        case effect_condition::library_empty: return b.players[entry.controller].library.empty();
+>>>
+        case effect_condition::library_empty: return true;
+
+=== library_empty never
+@ resolution.cpp
+<<<
+        case effect_condition::library_empty: return b.players[entry.controller].library.empty();
+>>>
+        case effect_condition::library_empty: return false;
+
+=== nth off by one
+@ resolution.cpp
+<<<
+        case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count;
+>>>
+        case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count + 1;
+
+=== nth at least
+@ resolution.cpp
+<<<
+        case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count;
+>>>
+        case effect_condition::nth_resolution: return progress.resolution_number >= instruction.condition_count;
+
+=== not nth always
+@ resolution.cpp
+<<<
+        case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
+>>>
+        case effect_condition::not_nth_resolution: return true;
+
+=== not nth below
+@ resolution.cpp
+<<<
+        case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
+>>>
+        case effect_condition::not_nth_resolution: return progress.resolution_number < instruction.condition_count;
+
+=== resolutions not per object
+@ resolution.cpp
+<<<
+        return each.source_object_id == entry.source_object_id && each.event == entry.event &&
+               each.ability_index == entry.ability_index;
+>>>
+        return each.event == entry.event && each.ability_index == entry.ability_index;
+
+=== resolutions not per ability
+@ resolution.cpp
+<<<
+        return each.source_object_id == entry.source_object_id && each.event == entry.event &&
+               each.ability_index == entry.ability_index;
+>>>
+        return each.source_object_id == entry.source_object_id && each.event == entry.event;
+
+=== resolutions not per event
+@ resolution.cpp
+<<<
+        return each.source_object_id == entry.source_object_id && each.event == entry.event &&
+               each.ability_index == entry.ability_index;
+>>>
+        return each.source_object_id == entry.source_object_id && each.ability_index == entry.ability_index;
+
+=== resolution count never grows
+@ resolution.cpp
+<<<
+    progress.resolution_number = ++found->count;
+>>>
+    progress.resolution_number = found->count + 1;
+
+=== resolution count not reset
+@ battle.cpp
+<<<
+    b.ability_resolutions.clear();
+>>>
+
+=== revolt not recorded
+@ zones.cpp
+<<<
+        b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
+>>>
+
+=== revolt recorded for the other player
+@ zones.cpp
+<<<
+        b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
+>>>
+        b.players[1 - leaving.controller].permanent_left_turn = b.turn_number;
+
+=== counter of choice never asked
+@ resolution.cpp
+<<<
+                while (progress.counter_offer < kinds.size()) {
+>>>
+                while (false) {
+
+=== counter of choice takes the first kind without asking
+@ resolution.cpp
+<<<
+                    if (!progress.optional_answer) {
+                        progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+>>>
+                    if (!progress.optional_answer && false) {
+                        progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+
+=== counter of choice no is yes
+@ resolution.cpp
+<<<
+                    const bool remove = *progress.optional_answer;
+>>>
+                    const bool remove = true;
+
+=== counter of choice asks once
+@ resolution.cpp
+<<<
+                    ++progress.counter_offer;
+                }
+>>>
+                    progress.counter_offer = kinds.size();
+                }
+
+=== counter of choice not declined by default
+@ resolution.cpp
+<<<
+        if (counter_of_choice) {
+            declined = true;
+>>>
+        if (counter_of_choice) {
+            declined = false;
+
+=== counter of choice kind ignored
+@ resolution.cpp
+<<<
+        if (counter_of_choice) adjusted.counter_kind = chosen_kind;
+>>>
+
+=== counter of choice handled as plain optional
+@ resolution.cpp
+<<<
+        if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice) {
+>>>
+        if (instruction.optional && target_legal && decider >= 0 && !choose_up_to) {
+
+=== optional discard of nothing counts
+@ resolution.cpp
+<<<
+    if (instruction.action == effect_action::discard && instruction.optional && progress.held_objects.empty())
+        progress.did_optional = false;
+>>>
+
+=== win_game does nothing
+@ resolution.cpp
+<<<
+            finish_game(b, entry.controller);
+            return true;
+>>>
+            return false;
+
+=== win_game for the opponent
+@ resolution.cpp
+<<<
+            finish_game(b, entry.controller);
+            return true;
+>>>
+            finish_game(b, 1 - entry.controller);
+            return true;
+
+=== tap untaps
+@ effects.cpp
+<<<
+                    const bool untapping = e.action == effect_action::untap ||
+>>>
+                    const bool untapping = e.action != effect_action::untap ||
+
+=== tap_or_untap always taps
+@ effects.cpp
+<<<
+                                           (e.action == effect_action::tap_or_untap && object->tapped);
+>>>
+                                           (e.action == effect_action::tap_or_untap && false);
+
+=== tap_or_untap always untaps
+@ effects.cpp
+<<<
+                                           (e.action == effect_action::tap_or_untap && object->tapped);
+>>>
+                                           (e.action == effect_action::tap_or_untap);
+
+=== untap ignores stun
+@ effects.cpp
+<<<
+                    if (untapping) engine_detail::untap_permanent(*object);
+>>>
+                    if (untapping) object->tapped = false;
+
+=== keyword counters not printed
+@ continuous_effects.cpp
+<<<
+        if (object.counter_count(kind) > 0 && !result.view.has_keyword(granted)) result.view.keywords.push_back(granted);
+>>>
+
+=== keyword counters fast path ignored
+@ continuous_effects.cpp
+<<<
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) || has_keyword_counter(object, ability) :
+>>>
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) :
+
+=== keyword counter any kind
+@ continuous_effects.cpp
+<<<
+        if (granted == ability && object.counter_count(kind) > 0) return true;
+>>>
+        if (object.counter_count(kind) > 0) return true;
+
+=== flying counter is reach
+@ continuous_effects.cpp
+<<<
+    {"flying", keyword::flying}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::hexproof},
+>>>
+    {"flying", keyword::reach}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::hexproof},
+
+=== lifelink counter is vigilance
+@ continuous_effects.cpp
+<<<
+    {"flying", keyword::flying}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::hexproof},
+>>>
+    {"flying", keyword::flying}, {"lifelink", keyword::vigilance}, {"hexproof", keyword::hexproof},
+
+=== hexproof counter is shroud
+@ continuous_effects.cpp
+<<<
+    {"flying", keyword::flying}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::hexproof},
+>>>
+    {"flying", keyword::flying}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::shroud},
+
+=== indestructible counter is trample
+@ continuous_effects.cpp
+<<<
+    {"indestructible", keyword::indestructible}};
+>>>
+    {"indestructible", keyword::trample}};
+
+=== control condition always
+@ static_abilities.cpp
+<<<
+                return matches_filter(ability.condition_filter, card_filter_subject(each.source, each.controller),
+                                      source.controller);
+>>>
+                return true;
+
+=== control condition any player
+@ static_abilities.cpp
+<<<
+            const auto& field = b.players[source.controller].battlefield;
+            return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+>>>
+            const auto& field = b.players[1 - source.controller].battlefield;
+            return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+
+=== hand_at_most below
+@ static_abilities.cpp
+<<<
+            return static_cast<int>(b.players[source.controller].hand.size()) <= ability.condition_count;
+>>>
+            return static_cast<int>(b.players[source.controller].hand.size()) < ability.condition_count;
+
+=== hand_at_most opponent's hand
+@ static_abilities.cpp
+<<<
+            return static_cast<int>(b.players[source.controller].hand.size()) <= ability.condition_count;
+>>>
+            return static_cast<int>(b.players[1 - source.controller].hand.size()) <= ability.condition_count;
+
+=== loader nth on any event
+@ cards.cpp
+<<<
+        if (nth && e.event != effect_event::activated && e.event != effect_event::triggered)
+>>>
+        if (false)
+
+=== loader nth needs no count
+@ cards.cpp
+<<<
+        if ((e.condition_count > 0) != (counts || e.condition == effect_condition::graveyard_at_least || nth))
+>>>
+        if ((e.condition_count > 0) && !(counts || e.condition == effect_condition::graveyard_at_least || nth))
+
+=== loader any counter anywhere
+@ cards.cpp
+<<<
+    if (e.counter_kind == "any" && (e.action != effect_action::remove_counters || t != target_kind::self ||
+                                    e.amount != 1 || !e.optional))
+>>>
+    if (false)
+
+=== loader any counter forced
+@ cards.cpp
+<<<
+                                    e.amount != 1 || !e.optional))
+>>>
+                                    e.amount != 1))
+
+=== loader any counter any amount
+@ cards.cpp
+<<<
+                                    e.amount != 1 || !e.optional))
+>>>
+                                    !e.optional))
+
+=== loader any counter any target
+@ cards.cpp
+<<<
+    if (e.counter_kind == "any" && (e.action != effect_action::remove_counters || t != target_kind::self ||
+>>>
+    if (e.counter_kind == "any" && (e.action != effect_action::remove_counters ||
+
+=== loader win_game any target
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount != 0) fail("win_game needs target 'you' and amount 0");
+>>>
+            if (e.amount != 0) fail("win_game needs target 'you' and amount 0");
+
+=== loader win_game any amount
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount != 0) fail("win_game needs target 'you' and amount 0");
+>>>
+            if (t != target_kind::you) fail("win_game needs target 'you' and amount 0");
+
+=== loader tap any target
+@ cards.cpp
+<<<
+            if ((t != target_kind::creature && t != target_kind::permanent) || e.amount != 0)
+                fail("tap, untap and tap_or_untap need a chosen creature or permanent target and amount 0");
+>>>
+            if (e.amount != 0)
+                fail("tap, untap and tap_or_untap need a chosen creature or permanent target and amount 0");
+
+=== loader tap any amount
+@ cards.cpp
+<<<
+            if ((t != target_kind::creature && t != target_kind::permanent) || e.amount != 0)
+                fail("tap, untap and tap_or_untap need a chosen creature or permanent target and amount 0");
+>>>
+            if (t != target_kind::creature && t != target_kind::permanent)
+                fail("tap, untap and tap_or_untap need a chosen creature or permanent target and amount 0");
+
+=== loader tap_or_untap forced
+@ cards.cpp
+<<<
+            if (e.action == effect_action::tap_or_untap && !e.optional) fail("tap_or_untap is a 'you may' (optional 1)");
+>>>
+
+=== loader control filter with control elsewhere
+@ cards.cpp
+<<<
+    if (row.supplied("condition_filter") != (ability.condition == static_condition::control))
+>>>
+    if (!row.supplied("condition_filter") && (ability.condition == static_condition::control))
+
+=== loader control filter tapped ok
+@ cards.cpp
+<<<
+            if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+                fail("a 'control' condition_filter names what its controller controls: no tapped, attacking or "
+>>>
+            if (alternative.attacking || alternative.controller != filter_controller::any)
+                fail("a 'control' condition_filter names what its controller controls: no tapped, attacking or "
+
+=== loader control filter attacking ok
+@ cards.cpp
+<<<
+            if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+                fail("a 'control' condition_filter names what its controller controls: no tapped, attacking or "
+>>>
+            if (alternative.tapped || alternative.controller != filter_controller::any)
+                fail("a 'control' condition_filter names what its controller controls: no tapped, attacking or "
+
+=== loader control filter controller ok
+@ cards.cpp
+<<<
+            if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+                fail("a 'control' condition_filter names what its controller controls: no tapped, attacking or "
+>>>
+            if (alternative.tapped || alternative.attacking)
+                fail("a 'control' condition_filter names what its controller controls: no tapped, attacking or "
+
+=== loader control filter x ok
+@ cards.cpp
+<<<
+        if (ability.condition_filter.uses_x()) fail("a 'control' condition_filter has no X");
+>>>
+
+=== loader hand without count
+@ cards.cpp
+<<<
+    if (row.supplied("condition_count") != (ability.condition == static_condition::hand_at_most))
+>>>
+    if (!row.supplied("condition_count") && (ability.condition == static_condition::hand_at_most))
+
+=== loader hand negative
+@ cards.cpp
+<<<
+        if (ability.condition_count < 0) fail("hand_at_most needs a count of 0 or more");
+>>>

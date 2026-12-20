@@ -1,0 +1,431 @@
+=== colorless mana counts as a color
+@ battle.cpp
+<<<
+        if (i < 5 && used > 0) ++result.colors;
+>>>
+        if (used > 0) ++result.colors;
+
+=== colors counted by amount
+@ battle.cpp
+<<<
+        if (i < 5 && used > 0) ++result.colors;
+>>>
+        if (i < 5 && used > 0) result.colors += used;
+
+=== no colors counted
+@ battle.cpp
+<<<
+        if (i < 5 && used > 0) ++result.colors;
+>>>
+        if (i < 0 && used > 0) ++result.colors;
+
+=== colors not recorded on the spell
+@ battle.cpp
+<<<
+    entry.colors_spent = payment->colors;
+>>>
+    entry.colors_spent = 0;
+
+=== exile instead lasts past the turn
+@ battle.cpp
+<<<
+    b.exile_if_dies.clear();   // "this turn" ends
+>>>
+    // "this turn" ends
+
+=== counter cost not checked
+@ mana_abilities.cpp
+<<<
+    if (ability->remove_counter_count > 0 &&
+        (!source || source->counter_count(ability->remove_counter_kind) < ability->remove_counter_count))
+        return false;
+>>>
+    if (ability->remove_counter_count > 0 && !source)
+        return false;
+
+=== counter cost off by one
+@ mana_abilities.cpp
+<<<
+        (!source || source->counter_count(ability->remove_counter_kind) < ability->remove_counter_count))
+>>>
+        (!source || source->counter_count(ability->remove_counter_kind) <= ability->remove_counter_count))
+
+=== counters not removed
+@ mana_abilities.cpp
+<<<
+        if ((found->second -= ability->remove_counter_count) == 0) source->counters.erase(found);
+>>>
+        if ((found->second -= 0) == 0) source->counters.erase(found);
+
+=== empty counter entry kept
+@ mana_abilities.cpp
+<<<
+        if ((found->second -= ability->remove_counter_count) == 0) source->counters.erase(found);
+>>>
+        found->second -= ability->remove_counter_count;
+
+=== sacrificed while counters remain
+@ mana_abilities.cpp
+<<<
+                                 source->counter_count(ability->remove_counter_kind) == 0;
+>>>
+                                 source->counter_count(ability->remove_counter_kind) >= 0;
+
+=== sacrifice ignores the flag
+@ mana_abilities.cpp
+<<<
+    const bool sacrifice_empty = ability->sacrifice_if_no_counters && source &&
+>>>
+    const bool sacrifice_empty = ability->remove_counter_count > 0 && source &&
+
+=== emptied source never sacrificed
+@ mana_abilities.cpp
+<<<
+    if (sacrifice_empty && find_permanent(b, object_id) && find_permanent(b, object_id)->controller == player)
+>>>
+    if (false && sacrifice_empty && find_permanent(b, object_id))
+
+=== per-player count ignores converge
+@ resolution.cpp
+<<<
+                    : instruction.amount_is_colors_spent ? entry.colors_spent   // converge
+>>>
+                    : instruction.amount_is_colors_spent ? 1   // converge
+
+=== explore land stays on top
+@ resolution.cpp
+<<<
+            if (!owner.library.empty() && owner.library.back().source->has_type(card_type::land)) {
+>>>
+            if (false) {
+
+=== explore land not revealed
+@ resolution.cpp
+<<<
+                    remember(owner.hand_seen_by_opponent, *in_hand);   // it was revealed
+>>>
+                    (void)in_hand;   // it was revealed
+
+=== explore land gets counter
+@ resolution.cpp
+<<<
+                return must_wait();
+            }
+            explorer.counters["+1/+1"] += 1;
+>>>
+                explorer.counters["+1/+1"] += 1;
+                return must_wait();
+            }
+            explorer.counters["+1/+1"] += 1;
+
+=== explore no counter
+@ resolution.cpp
+<<<
+            explorer.counters["+1/+1"] += 1;
+            if (owner.library.empty()) return false;
+>>>
+            if (owner.library.empty()) return false;
+
+=== explore nonland not revealed
+@ resolution.cpp
+<<<
+            for (auto& seen : owner.library_seen_by) remember(seen, owner.library.back().id);
+>>>
+            (void)remember;
+
+=== explore no choice
+@ resolution.cpp
+<<<
+            return start_library_look(b, player, keep_or_bin, 1);
+>>>
+            (void)keep_or_bin;
+            return false;
+
+=== explore scry instead
+@ resolution.cpp
+<<<
+            keep_or_bin.mode = look_mode::surveil;
+>>>
+            keep_or_bin.mode = look_mode::scry;
+
+=== fight exile not registered
+@ resolution.cpp
+<<<
+            if (instruction.exile_if_dies) b.exile_if_dies.push_back(other.id);
+>>>
+            if (false) b.exile_if_dies.push_back(other.id);
+
+=== fight without a fighter hits anyway
+@ resolution.cpp
+<<<
+            if (!fighter || !current_has_type(b, *fighter, card_type::creature) ||
+                !current_has_type(b, other, card_type::creature))
+                return false;
+>>>
+            if (!fighter) return false;
+
+=== fight one-sided
+@ resolution.cpp
+<<<
+            deal_damage(b, {hit(*fighter, other), hit(other, *fighter)});
+>>>
+            deal_damage(b, {hit(*fighter, other)});
+
+=== fight only takes damage
+@ resolution.cpp
+<<<
+            deal_damage(b, {hit(*fighter, other), hit(other, *fighter)});
+>>>
+            deal_damage(b, {hit(other, *fighter)});
+
+=== fight uses toughness
+@ resolution.cpp
+<<<
+                return damage_hit{{to.controller, to.id}, std::max(current_power(b, from), 0), from.id,
+>>>
+                return damage_hit{{to.controller, to.id}, std::max(current_toughness(b, from), 0), from.id,
+
+=== damage exile not registered
+@ resolution.cpp
+<<<
+    if (instruction.exile_if_dies && chosen.player_index >= 0 && chosen.permanent_index >= 0)
+>>>
+    if (false && instruction.exile_if_dies && chosen.player_index >= 0 && chosen.permanent_index >= 0)
+
+=== every damaged creature exiled
+@ resolution.cpp
+<<<
+    if (instruction.exile_if_dies && chosen.player_index >= 0 && chosen.permanent_index >= 0)
+>>>
+    if (chosen.player_index >= 0 && chosen.permanent_index >= 0)
+
+=== converge amount ignored
+@ resolution.cpp
+<<<
+                           : instruction.amount_is_colors_spent     ? entry.colors_spent
+>>>
+                           : instruction.amount_is_colors_spent     ? 1
+
+=== sunburst not passed on
+@ resolution.cpp
+<<<
+        destination.colors_spent = entry.colors_spent;
+>>>
+        destination.colors_spent = 0;
+
+=== converge condition ignored
+@ resolution.cpp
+<<<
+        if (instruction.condition == effect_condition::target_mv_at_most_colors_spent &&
+>>>
+        if (false &&
+
+=== converge condition strict
+@ resolution.cpp
+<<<
+                 entry.colors_spent))
+            continue;
+>>>
+                 entry.colors_spent - 1))
+            continue;
+
+=== sunburst ignored on entering
+@ zones.cpp
+<<<
+            if (to.colors_spent > 0)   // sunburst
+>>>
+            if (to.colors_spent > 99)   // sunburst
+
+=== sunburst one counter
+@ zones.cpp
+<<<
+                    incoming.counters[kind] += to.colors_spent;
+>>>
+                    incoming.counters[kind] += 1;
+
+=== exile instead ignored
+@ zone_replacements.cpp
+<<<
+        if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
+>>>
+        if (false &&
+
+=== exile instead for every creature
+@ zone_replacements.cpp
+<<<
+        if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
+            current_has_type(b, dying, card_type::creature))
+>>>
+        if (!b.exile_if_dies.empty() && current_has_type(b, dying, card_type::creature))
+
+=== exile instead for a noncreature
+@ zone_replacements.cpp
+<<<
+        if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
+            current_has_type(b, dying, card_type::creature))
+>>>
+        if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id))
+
+=== exile instead on bounce
+@ zone_replacements.cpp
+<<<
+    if (to != zone::battlefield && to != zone::graveyard) return result;
+
+    if (to == zone::battlefield) {
+>>>
+    if (from.area == zone::battlefield && to != zone::battlefield &&
+        std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), b.players[from.player].battlefield[from.index].id))
+        add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
+    if (to != zone::battlefield && to != zone::graveyard) return result;
+
+    if (to == zone::battlefield) {
+
+=== loader explore any target
+@ cards.cpp
+<<<
+            if (t != target_kind::creature || e.amount != 0) fail("explore needs target 'creature' and amount 0");
+>>>
+            if (e.amount != 0) fail("explore needs target 'creature' and amount 0");
+
+=== loader explore any amount
+@ cards.cpp
+<<<
+            if (t != target_kind::creature || e.amount != 0) fail("explore needs target 'creature' and amount 0");
+>>>
+            if (t != target_kind::creature) fail("explore needs target 'creature' and amount 0");
+
+=== loader fight any target
+@ cards.cpp
+<<<
+            if (t != target_kind::creature || e.amount != 0) fail("fight needs target 'creature' and amount 0");
+>>>
+            if (e.amount != 0) fail("fight needs target 'creature' and amount 0");
+
+=== loader fight any amount
+@ cards.cpp
+<<<
+            if (t != target_kind::creature || e.amount != 0) fail("fight needs target 'creature' and amount 0");
+>>>
+            if (t != target_kind::creature) fail("fight needs target 'creature' and amount 0");
+
+=== loader fight on noncreatures
+@ cards.cpp
+<<<
+            if (!c.has_type(card_type::creature)) fail("fight belongs to a creature's own ability");
+>>>
+            (void)0;
+
+=== loader colors_spent anywhere
+@ cards.cpp
+<<<
+        (!spell_instruction || (e.action != effect_action::damage && e.action != effect_action::draw &&
+>>>
+        (false && (e.action != effect_action::damage && e.action != effect_action::draw &&
+
+=== loader colors_spent any action
+@ cards.cpp
+<<<
+        (!spell_instruction || (e.action != effect_action::damage && e.action != effect_action::draw &&
+>>>
+        (!spell_instruction || (false && e.action != effect_action::draw &&
+
+=== loader converge condition anywhere
+@ cards.cpp
+<<<
+        (!spell_instruction || (e.target != target_kind::creature && e.target != target_kind::permanent)))
+>>>
+        (e.target != target_kind::creature && e.target != target_kind::permanent))
+
+=== loader converge condition any target
+@ cards.cpp
+<<<
+        (!spell_instruction || (e.target != target_kind::creature && e.target != target_kind::permanent)))
+>>>
+        (!spell_instruction))
+
+=== loader exile_if_dies any action
+@ cards.cpp
+<<<
+    if (e.exile_if_dies && ((e.action != effect_action::damage && e.action != effect_action::fight) ||
+>>>
+    if (e.exile_if_dies && ((false) ||
+
+=== loader exile_if_dies any target
+@ cards.cpp
+<<<
+                            e.target != target_kind::creature))
+>>>
+                            false))
+
+=== loader exile_if_dies not read
+@ cards.cpp
+<<<
+        if (row.supplied("exile_if_dies")) e.exile_if_dies = row.flag("exile_if_dies");
+>>>
+        (void)0;
+
+=== loader any counter kind
+@ cards.cpp
+<<<
+            if (ability.remove_counter_kind == "any") throw std::runtime_error("a mana ability removes a named counter kind");
+>>>
+            (void)0;
+
+=== loader zero counters removed
+@ cards.cpp
+<<<
+            if (ability.remove_counter_count <= 0) throw std::runtime_error("removing counters needs a count above 0");
+            if (ability.exile_from_hand || ability.sacrifice_source)
+>>>
+            if (ability.exile_from_hand || ability.sacrifice_source)
+
+=== loader counters from sacrificed source
+@ cards.cpp
+<<<
+            if (ability.exile_from_hand || ability.sacrifice_source)
+>>>
+            if (ability.exile_from_hand)
+
+=== loader count without kind
+@ cards.cpp
+<<<
+                throw std::runtime_error("counters come off a source that stays on the battlefield");
+        } else if (row.integer("remove_counter_count") != 0) {
+>>>
+                throw std::runtime_error("counters come off a source that stays on the battlefield");
+        } else if (false) {
+
+=== loader sacrifice without counters
+@ cards.cpp
+<<<
+        if (ability.sacrifice_if_no_counters && ability.remove_counter_count == 0)
+>>>
+        if (false)
+
+=== loader entering counters need one source
+@ cards.cpp
+<<<
+            if (static_cast<int>(per_x) + static_cast<int>(per_color) + static_cast<int>(has_amount) != 1)
+>>>
+            if (static_cast<int>(per_x) + static_cast<int>(per_color) + static_cast<int>(has_amount) == 0)
+
+=== loader sunburst on lands
+@ cards.cpp
+<<<
+            if (per_color && (!c.is_permanent() || kind != (c.has_type(card_type::creature) ? "+1/+1" : "charge")))
+>>>
+            if (per_color && (kind != (c.has_type(card_type::creature) ? "+1/+1" : "charge")))
+
+=== loader sunburst any kind
+@ cards.cpp
+<<<
+            if (per_color && (!c.is_permanent() || kind != (c.has_type(card_type::creature) ? "+1/+1" : "charge")))
+>>>
+            if (per_color && (!c.is_permanent()))
+
+=== loader entering counters on instants
+@ cards.cpp
+<<<
+            if (std::none_of(c.types.begin(), c.types.end(), is_battlefield_type))
+>>>
+            if (false)

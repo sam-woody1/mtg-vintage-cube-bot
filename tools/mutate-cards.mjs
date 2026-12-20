@@ -50,10 +50,17 @@ const workers = Array.from({ length: jobs }, (_, i) => {
 });
 
 let baselineDone = false;   // the baseline runs every test, in full
-function runTests(folder) {
+// A mutant that names only cube cards (id 1000 and up) can only be seen by the cube card
+// tests; one that touches a fixture card, or names no card, needs the engine tests too.
+function cubeOnly(sql) {
+  const ids = [...sql.matchAll(/\b(?:card_)?id\s*(?:=|IN\s*\()\s*(\d+)/gi)].map((m) => Number(m[1]));
+  return ids.length > 0 && ids.every((id) => id >= 1000);
+}
+function runTests(folder, sql = "") {
   return new Promise((done) => {
-    // Only the cube card tests can see a cube row change; stop at the first failure.
-    const env = baselineDone ? { ...process.env, CARD_TESTS_ONLY: "cube", CARD_TESTS_FAIL_FAST: "1" } : process.env;
+    // Stop at the first failure; skip the engine tests when only cube rows changed.
+    const env = !baselineDone ? process.env
+      : { ...process.env, CARD_TESTS_FAIL_FAST: "1", ...(cubeOnly(sql) ? { CARD_TESTS_ONLY: "cube" } : {}) };
     const child = spawn(join(folder, exeName), [], { cwd: folder, env });
     let stdout = "", stderr = "";
     child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
@@ -162,7 +169,7 @@ await Promise.all(workers.map(async (folder) => {
   while (next < queue.length) {
     const index = next++;
     const why = prepare(folder, queue[index].sql);
-    results[index] = why ? { kind: "broken", detail: why } : await runTests(folder);
+    results[index] = why ? { kind: "broken", detail: why } : await runTests(folder, queue[index].sql);
     flush();
   }
 }));

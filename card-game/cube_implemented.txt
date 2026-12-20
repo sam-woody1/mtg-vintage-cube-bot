@@ -319,3 +319,40 @@ Sedgemoor Witch
 Witherbloom Apprentice
 Eagles of the North
 Oliphaunt
+
+# Stage 7 part 2 (lane A)
+Fatal Push
+Doctor Doom
+Carnage Interpreter
+Scythecat Cub
+Omnath, Locus of Creation
+Jace, Wielder of Mysteries
+Formidable Speaker
+Sewer-veillance Cam
+Leatherhead, Swamp Stalker
+Arwen, Mortal Queen
+# Stage 7 part 2 (lane B)
+Brainstorm
+Dig Through Time
+Bitter Triumph
+Bone Shards
+Mine Collapse
+Corpse Dance
+Malevolent Rumble
+Consult the Star Charts
+Brightglass Gearhulk
+# Stage 7 part 2 (lane C)
+Prismatic Ending
+Together as One
+Pentad Prism
+Gemstone Mine
+Get Lost
+Sentinel of the Nameless City
+Suplex
+Mawloc
+# Stage 7 part 2 (lane D)
+Crucible of Worlds
+Icetill Explorer
+Narset, Parter of Veils
+Teferi, Time Raveler
+Leovold, Emissary of Trest

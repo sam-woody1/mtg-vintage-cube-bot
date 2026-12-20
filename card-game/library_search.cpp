@@ -40,6 +40,19 @@ zone_destination search_move(const library_search_spec& spec, int player) {
 
 }
 
+namespace {
+// The end of a search for up to N cards: the picked cards move together, then the library is shuffled.
+bool finish_multiple(Battle& b, int player) {
+    const auto& request = std::get<library_search_request>(*b.priority.resolving->choice);
+    std::vector<zone_move> moves;
+    for (int id : request.chosen) moves.push_back({id, search_move(request.spec, player)});
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+    engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
+    engine_detail::finish_resolution_choice(b);
+    return true;
+}
+}
+
 int library_search_player(const Battle& b) {
     const auto* request = pending_search(b);
     return request ? request->player : -1;
@@ -52,7 +65,8 @@ std::optional<library_search_view> library_search_for(const Battle& b, int viewe
     library_search_view view{request->id, {}, {}};
     for (const auto& object : b.players[viewer].library) {
         view.inspected_names.push_back(object.source->card_name);
-        if (matches(object.source, request->spec, viewer))
+        const bool picked = std::find(request->chosen.begin(), request->chosen.end(), object.id) != request->chosen.end();
+        if (!picked && matches(object.source, request->spec, viewer))
             view.options.push_back({object.id, object.source->card_name});
     }
     std::sort(view.inspected_names.begin(), view.inspected_names.end());
@@ -66,11 +80,19 @@ std::optional<library_search_view> library_search_for(const Battle& b, int viewe
 bool choose_library_card(Battle& b, int player, int request_id, std::optional<int> object_id) {
     const auto* request = pending_search(b);
     if (!request || request->player != player || request->id != request_id) return false;
+    if (!object_id && request->spec.count > 1) return finish_multiple(b, player);
     if (object_id) {
         const auto location = engine_detail::locate_card(b, *object_id);
         if (!location || location->area != zone::library || location->player != player) return false;
         const auto& object = b.players[player].library[location->index];
         if (!matches(object.source, request->spec, player)) return false;
+        if (request->spec.count > 1) {   // "up to N": pick on, then move them together
+            auto& chosen = std::get<library_search_request>(*b.priority.resolving->choice).chosen;
+            if (std::find(chosen.begin(), chosen.end(), *object_id) != chosen.end()) return false;
+            chosen.push_back(*object_id);
+            if (static_cast<int>(chosen.size()) < request->spec.count) return true;
+            return finish_multiple(b, player);
+        }
         if (request->spec.destination == search_destination::library_top) {
             // Shuffle, then put the chosen card on top. It never leaves the library.
             engine_detail::shuffle_library(b, player);

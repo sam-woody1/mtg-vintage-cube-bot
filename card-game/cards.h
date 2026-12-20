@@ -134,7 +134,15 @@ enum class effect_action {
     exile_hand,              // each recipient exiles their hand face down
     extra_turn,              // the recipient takes an extra turn after this one
     grant_trigger,           // the controller gets the source's granted trigger `amount` until end of turn
-    remove_counter_or_sacrifice   // fading: remove a `counter_kind` counter from the source; if you can't, sacrifice it
+    remove_counter_or_sacrifice,  // fading: remove a `counter_kind` counter from the source; if you can't, sacrifice it
+    win_game,                // its controller wins the game (rule 104.2a)
+    tap,                     // tap the target permanent
+    untap,                   // untap the target permanent (a stun counter is removed instead, rule 122.1d)
+    tap_or_untap,            // "you may tap or untap": the target's tapped state is switched (always 'optional')
+    hand_to_library_top,     // the player puts `amount` cards from their hand on top of their library in any order
+    explore,                 // the target creature explores (rule 701.44)
+    fight,                   // the source creature and the target creature fight (rule 701.14)
+    sorceries_as_flash       // until your next turn, the controller may cast sorceries as though they had flash
 };
 
 // How an exile is linked to the permanent whose ability exiled the card (rule 610.3).
@@ -256,6 +264,7 @@ struct library_search_spec {
     std::string subtype{};   // one subtype, or alternatives separated by '|' ("Mountain|Plains")
     search_destination destination = search_destination::hand;
     bool enters_tapped = false;
+    int count = 1;           // "up to N cards": the searcher picks up to this many, which move together
     target_filter filter{};  // further restrictions, using the target filter terms
 
     // Only a card that is certainly a permanent can be put onto the battlefield.
@@ -288,6 +297,7 @@ struct library_look_spec {
     bool take_optional = false;   // take: "you may" / "up to"
     bool bottom_random = false;   // take: the rest go on the bottom in a random order
     bool may_shuffle = false;     // arrange: "You may shuffle" afterwards (Ponder)
+    bool rest_to_graveyard = false;   // take: the rest go into the graveyard instead of the bottom
 };
 
 struct temporary_cast_spec {
@@ -313,6 +323,12 @@ enum class effect_condition {
     graveyard_at_least, // its controller has condition_count or more cards in their graveyard
     target_card_matches,// the ability's targeted card, as resolution began, matches condition_filter
                         // ("Return target ... card to your hand. If it's a green card, ...")
+    revolt,             // a permanent left the battlefield under its controller's control this turn
+    library_empty,      // its controller's library has no cards in it
+    nth_resolution,     // this is the condition_count-th time this ability has resolved this turn
+    not_nth_resolution, // ... any other time
+    target_mv_at_most_colors_spent, // converge: the target's mana value is at most the number of colors
+                                    // of mana spent to cast the spell (Prismatic Ending)
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -386,6 +402,12 @@ struct effect {
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
     effect_details details{};
+    // Converge: the amount is the number of colors of mana spent to cast the spell (amount_from
+    // 'colors_spent').
+    bool amount_is_colors_spent = false;
+    // "If that creature would die this turn, exile it instead": a replacement for the chosen
+    // creature, set up as this instruction resolves (damage, fight).
+    bool exile_if_dies = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -493,6 +515,11 @@ struct mana_ability {
     mana_multiplier multiplier = mana_multiplier::one;
     mana_restriction restriction = mana_restriction::none;
     activation_condition condition{};
+    // "Remove N counters of a kind from this permanent" is part of the cost (a named kind).
+    std::string remove_counter_kind{};
+    int remove_counter_count = 0;
+    // "If there are no <kind> counters on this permanent, sacrifice it": after the mana is added.
+    bool sacrifice_if_no_counters = false;
 };
 
 // A triggered ability: when its condition matches a game event, the effect rows with event
@@ -527,10 +554,15 @@ enum class static_effect {
     instant_speed_loyalty, // its loyalty abilities may be activated any time its controller could cast an instant
     crew_bonus,            // it crews Vehicles as though its power were `amount` greater
     blocks_only_flying,    // this creature can block only creatures with flying
-    prevent_damage_to_self // prevent all damage that would be dealt to this permanent
+    prevent_damage_to_self, // prevent all damage that would be dealt to this permanent
+    play_lands_from_graveyard, // its controller may play lands from their graveyard (Crucible of Worlds)
+    draw_limit,            // the players `player` names can't draw more than `amount` cards each turn
+    sorcery_speed_casting  // the players `player` names cast spells only any time they could cast a sorcery
 };
-// delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did.
-enum class static_condition { none, delirium, entered_this_turn };
+// delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
+// control: its controller controls a permanent matching condition_filter (printed characteristics);
+// hand_at_most: its controller has condition_count or fewer cards in hand.
+enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
@@ -538,10 +570,13 @@ struct static_ability {
     bool affects_attached = false;      // "equipped creature": the permanent the source is attached to
     target_filter filter{};             // 'you_control' is the source's controller, 'another' leaves it out
     continuous_change change{};         // adjust_stats, grant_keyword
-    int amount = 0;                     // extra_land_plays, cost_increase
+    int amount = 0;                     // extra_land_plays, cost_increase, crew_bonus, draw_limit
     target_filter spell_filter{};       // cost_increase: which spells (empty: every spell)
-    trigger_player player = trigger_player::any;   // cost_increase: whose spells (any = each player's)
+    trigger_player player = trigger_player::any;   // cost_increase: whose spells (any = each player's);
+                                                   // draw_limit, sorcery_speed_casting: who is restricted
     static_condition condition = static_condition::none;
+    target_filter condition_filter{};   // control: what its controller must control
+    int condition_count = 0;            // hand_at_most: the most cards in hand
     int position = 0;
 };
 
@@ -552,7 +587,10 @@ const triggered_ability* preset_trigger(effect_event event);
 // Another way to pay for a spell (card_cost_options): an alternative cost that replaces its mana
 // cost (rule 118.9), evoke (an alternative cost after which the permanent is sacrificed as it
 // enters, rule 702.74), or kicker (an optional additional cost, rule 702.33).
-enum class cost_option_kind { alternative, evoke, kicker };
+// delve (rule 702.66): each card exiled from your graveyard while casting it pays for {1}
+// (cost_choice::delve_ids). buyback (rule 702.27): an optional additional mana cost; a spell cast
+// with it goes to its owner's hand as it resolves (cost_choice::buyback).
+enum class cost_option_kind { alternative, evoke, kicker, delve, buyback };
 // When an alternative cost may be used.
 enum class cost_option_condition { none, not_your_turn, your_turn, control };
 struct cost_option {
@@ -564,8 +602,22 @@ struct cost_option {
     target_filter exile_filter{};
     int return_to_hand = 0;                // return N permanents you control matching return_filter
     target_filter return_filter{};
+    int sacrifice = 0;                     // sacrifice N permanents matching sacrifice_filter
+    target_filter sacrifice_filter{};      // (cost_choice::sacrifice_ids, after the additional costs')
     cost_option_condition condition = cost_option_condition::none;
     target_filter condition_filter{};      // control: you control a permanent matching it
+};
+
+// "As an additional cost to cast this spell, discard a card" and the like (card_additional_costs).
+// Sacrifices that are always paid are card::additional_sacrifices; a sacrifice here is one choice
+// of card::additional_choices.
+enum class additional_cost_kind { sacrifice, discard, exile_graveyard, life };
+struct additional_cost {
+    int position = 0;         // cost_choice::additional_choice names a choice by it
+    additional_cost_kind kind = additional_cost_kind::discard;
+    int amount = 1;           // discard: cards (cost_choice::discard_ids); exile_graveyard: cards from
+                              // your graveyard (cost_choice::exile_ids); life: life; sacrifice: 1
+    target_filter filter{};   // sacrifice: which permanent
 };
 
 struct graveyard_casting {
@@ -633,6 +685,8 @@ struct card{
     std::vector<triggered_ability> triggers{};
     std::vector<sacrifice_requirement> additional_sacrifices{};   // "As an additional cost to cast this spell"
     bool x_life_cost = false;   // "As an additional cost to cast this spell, pay X life": X is chosen without {X}
+    std::vector<additional_cost> additional_costs{};     // discard, exile_graveyard and life: always paid
+    std::vector<additional_cost> additional_choices{};   // "sacrifice a creature or discard a card": one is paid
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
     std::vector<cost_option> cost_options{};   // alternative costs, evoke and kicker
     // A modal spell (rule 700.2): how many modes are chosen as it is cast, whether a mode may be
@@ -654,6 +708,8 @@ struct card{
     // "This creature enters with N counters on it" (card_entering_counters; rule 614.1c).
     std::vector<std::pair<std::string, int>> entering_counters{};
     std::vector<std::string> entering_counters_x{};   // "enters with X ... counters on it"
+    // Sunburst (rule 702.44): a counter of this kind for each color of mana spent to cast it.
+    std::vector<std::string> entering_counters_per_color{};
     std::vector<zone_replacement_rule> zone_replacements{};
     std::vector<draw_rule> draw_replacements{};
     bool doesnt_untap = false;   // "doesn't untap during your untap step"

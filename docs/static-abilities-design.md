@@ -32,6 +32,9 @@ new `card_static_abilities` table has one `effect`.
    | `extra_land_plays` | `land_plays_allowed(b, player)` | `amount` more land plays a turn, or any number with -1 (rule 305.2) |
    | `cost_increase` | `adjusted_spell_cost(b, player, spell, cost)` | spells matching `spell_filter`, cast by `player` ('you', 'opponent', 'each'), cost `amount` more generic mana (rule 601.2f) |
    | `attacks_each_combat` | `must_attack(b, permanent)` | the affected creatures attack each combat if able (rule 508.1d) |
+   | `play_lands_from_graveyard` | `may_play_lands_from_graveyard(b, player)` | its controller may play lands from their graveyard (rule 305.1) |
+   | `draw_limit` | `draws_allowed_per_turn(b, player)` | the players `player` names draw at most `amount` cards each turn |
+   | `sorcery_speed_casting` | `casts_only_at_sorcery_speed(b, player)` | the players `player` names cast spells only at sorcery speed |
 
    New rules get a query function when their first card arrives: `can_cast`, `can_block`,
    `untaps_during_untap`, `can_gain_life` and so on. A rule check never reads card rows

@@ -48,6 +48,7 @@ std::optional<hand_choice_view> hand_choice_for(const Battle& b, int viewer) {
     if (!request || request->chooser != viewer) return std::nullopt;
     hand_choice_view view{request->id, request->owner, request->count, {}, minimum(*request),
                           request->put_onto_battlefield};
+    view.to_library_top = request->to_library_top;
     for (const auto& object : b.players[request->owner].hand)
         view.cards.push_back({object.id, object.source->card_name, eligible(request->filter, object, request->owner)});
     return view;
@@ -128,5 +129,19 @@ bool engine_detail::start_hand_put(Battle& b, int owner, int count, const target
     // "May": even with few eligible cards, putting none is a choice.
     b.priority.resolving->choice = hand_choice_request{
         b.priority.next_search_id++, owner, owner, std::min(count, static_cast<int>(ids.size())), filter, true};
+    return true;
+}
+
+bool engine_detail::start_hand_to_library(Battle& b, int owner, int count) {
+    const auto ids = eligible_ids(b, owner, {});
+    const auto picks = std::min(ids.size(), static_cast<std::size_t>(std::max(count, 0)));
+    if (picks == 0) return false;
+    if (ids.size() == 1) {   // one card, one order
+        hold(b, ids);
+        return false;
+    }
+    hand_choice_request request{b.priority.next_search_id++, owner, owner, static_cast<int>(picks), {}};
+    request.to_library_top = true;
+    b.priority.resolving->choice = request;
     return true;
 }

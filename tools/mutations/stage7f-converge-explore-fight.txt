@@ -1,0 +1,73 @@
+# Stage 7 part 2 (lane C): converge, sunburst, counter mana costs, Map/explore, fight, exile instead.
+map free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=3038
+map costs 2 | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=3038
+map no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=3038
+map not sacrificed | UPDATE card_activated_abilities SET sacrifice='none' WHERE card_id=3038
+map instant speed | UPDATE card_activated_abilities SET sorcery_speed=0 WHERE card_id=3038
+map any creature | UPDATE card_effects SET target_filter=NULL WHERE card_id=3038
+map no explore | DELETE FROM card_effects WHERE card_id=3038
+map puts a counter | UPDATE card_effects SET action='put_counters', counter_kind='+1/+1', amount=1 WHERE card_id=3038
+map enchantment | UPDATE card_types SET type='Enchantment' WHERE card_id=3038
+map colored | UPDATE token_cards SET colors='W' WHERE card_id=3038
+map subtype | UPDATE card_subtypes SET subtype='Clue' WHERE card_id=3038
+get lost exiles | UPDATE card_effects SET action='exile' WHERE card_id=1043 AND position=1
+get lost no planeswalker | UPDATE card_effects SET target_filter='creature|enchantment' WHERE card_id=1043 AND position=1
+get lost no enchantment | UPDATE card_effects SET target_filter='creature|planeswalker' WHERE card_id=1043 AND position=1
+get lost hits artifacts | UPDATE card_effects SET target_filter='creature|enchantment|planeswalker|artifact' WHERE card_id=1043 AND position=1
+get lost maps to you | UPDATE card_effects SET target='you' WHERE card_id=1043 AND position=2
+get lost maps to opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1043 AND position=2
+get lost one map | UPDATE card_effects SET amount=1 WHERE card_id=1043 AND position=2
+get lost clues | UPDATE card_effects SET token_card_id=3001 WHERE card_id=1043 AND position=2
+get lost no maps | DELETE FROM card_effects WHERE card_id=1043 AND position=2
+ending no condition | UPDATE card_effects SET condition=NULL WHERE card_id=1047
+ending hits lands | UPDATE card_effects SET target_filter=NULL WHERE card_id=1047
+ending destroys | UPDATE card_effects SET action='destroy' WHERE card_id=1047
+ending creature only | UPDATE card_effects SET target='creature', target_filter=NULL WHERE card_id=1047
+suplex no exile instead | UPDATE card_effects SET exile_if_dies=NULL WHERE card_id=1241 AND position=1
+suplex 2 damage | UPDATE card_effects SET amount=2 WHERE card_id=1241 AND position=1
+suplex 4 damage | UPDATE card_effects SET amount=4 WHERE card_id=1241 AND position=1
+suplex destroys artifact | UPDATE card_effects SET action='destroy' WHERE card_id=1241 AND position=2
+suplex exiles creature | UPDATE card_effects SET target_filter='creature' WHERE card_id=1241 AND position=2
+suplex exiles anything | UPDATE card_effects SET target_filter=NULL WHERE card_id=1241 AND position=2
+suplex choose two | UPDATE card_modes SET choose_max=2 WHERE card_id=1241
+suplex no mode 2 | DELETE FROM card_effects WHERE card_id=1241 AND position=2
+sentinel no enters map | DELETE FROM card_triggers WHERE card_id=1279 AND ability_index=1
+sentinel no attack map | DELETE FROM card_triggers WHERE card_id=1279 AND ability_index=2
+sentinel two maps | UPDATE card_effects SET amount=2 WHERE card_id=1279 AND ability_index=1
+sentinel map to opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1279 AND ability_index=2
+sentinel clue | UPDATE card_effects SET token_card_id=3001 WHERE card_id=1279 AND ability_index=1
+sentinel no vigilance | DELETE FROM card_keywords WHERE card_id=1279
+together draw 1 | UPDATE card_effects SET amount_from=NULL, amount=1 WHERE card_id=1317 AND position=1
+together damage 3 | UPDATE card_effects SET amount_from=NULL, amount=3 WHERE card_id=1317 AND position=2
+together gain 2 | UPDATE card_effects SET amount_from=NULL, amount=2 WHERE card_id=1317 AND position=3
+together you draw | UPDATE card_effects SET target='you' WHERE card_id=1317 AND position=1
+together creature only | UPDATE card_effects SET target='creature' WHERE card_id=1317 AND position=2
+together opponent gains | UPDATE card_effects SET target='opponent' WHERE card_id=1317 AND position=3
+together no draw | DELETE FROM card_effects WHERE card_id=1317 AND position=1
+together no damage | DELETE FROM card_effects WHERE card_id=1317 AND position=2
+together no life | DELETE FROM card_effects WHERE card_id=1317 AND position=3
+prism two counters | UPDATE card_entering_counters SET per_color_spent=0, amount=2 WHERE card_id=1350
+prism no counters | DELETE FROM card_entering_counters WHERE card_id=1350
+prism taps | UPDATE card_mana_abilities SET tap_source=1 WHERE card_id=1350
+prism removes two | UPDATE card_mana_abilities SET remove_counter_count=2 WHERE card_id=1350
+prism wrong counter | UPDATE card_mana_abilities SET remove_counter_kind='mining' WHERE card_id=1350
+prism free mana | UPDATE card_mana_abilities SET remove_counter_kind=NULL, remove_counter_count=0 WHERE card_id=1350
+prism sacrificed | UPDATE card_mana_abilities SET sacrifice_if_no_counters=1 WHERE card_id=1350
+prism costs 1 | UPDATE card_mana_abilities SET mana_cost='{1}' WHERE card_id=1350
+prism only white | UPDATE card_mana_abilities SET produces='{W}' WHERE card_id=1350
+prism two mana | UPDATE card_mana_abilities SET produces='{W}{W}|{U}{U}|{B}{B}|{R}{R}|{G}{G}' WHERE card_id=1350
+mawloc no trigger | DELETE FROM card_triggers WHERE card_id=1395
+mawloc no fight | DELETE FROM card_effects WHERE card_id=1395
+mawloc damage instead | UPDATE card_effects SET action='damage', amount=3 WHERE card_id=1395
+mawloc fights anything | UPDATE card_effects SET target_filter=NULL WHERE card_id=1395
+mawloc must fight | UPDATE card_effects SET target_optional=NULL WHERE card_id=1395
+mawloc no exile instead | UPDATE card_effects SET exile_if_dies=NULL WHERE card_id=1395
+mawloc no ravenous | DELETE FROM card_keywords WHERE card_id=1395
+mine two counters | UPDATE card_entering_counters SET amount=2 WHERE card_id=1530
+mine four counters | UPDATE card_entering_counters SET amount=4 WHERE card_id=1530
+mine no tap | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1530
+mine never sacrificed | UPDATE card_mana_abilities SET sacrifice_if_no_counters=0 WHERE card_id=1530
+mine removes two | UPDATE card_mana_abilities SET remove_counter_count=2 WHERE card_id=1530
+mine wrong counter | UPDATE card_mana_abilities SET remove_counter_kind='charge' WHERE card_id=1530
+mine colorless | UPDATE card_mana_abilities SET produces='{C}' WHERE card_id=1530
+mine free mana | UPDATE card_mana_abilities SET remove_counter_kind=NULL, remove_counter_count=0, sacrifice_if_no_counters=0 WHERE card_id=1530

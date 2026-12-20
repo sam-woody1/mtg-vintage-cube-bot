@@ -66,6 +66,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
     if (from.area == zone::battlefield) {
         auto& leaving = b.players[from.player].battlefield[from.index];
         b.last_known_power[leaving.id] = current_power(b, leaving);
+        b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
         // Off the battlefield it is its whole card again, front face (rule 712.8a).
         if (leaving.transformed) leaving.source = leaving.whole_card;
     }
@@ -99,6 +100,9 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
             if (incoming.x > 0)
                 for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
+            if (to.colors_spent > 0)   // sunburst
+                for (const auto& kind : incoming.source->entering_counters_per_color)
+                    incoming.counters[kind] += to.colors_spent;
             incoming.entered_turn = b.turn_number;
             b.players[controller].battlefield.push_back(std::move(incoming));
             break;

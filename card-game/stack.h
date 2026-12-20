@@ -65,6 +65,9 @@ struct stack_entry {
     // A copy of a spell (a prepared permanent's prepare spell): no physical card. It ceases to
     // exist when it leaves the stack (rule 707.10a).
     bool copy = false;
+    bool bought_back = false;    // cast with its buyback cost paid: to its owner's hand as it resolves
+    // How many colors of mana were spent to cast it (converge, sunburst; rules 702.44a, 702.140b).
+    int colors_spent = 0;
 };
 
 struct resolution_progress {
@@ -107,6 +110,12 @@ struct resolution_progress {
     // then_delayed are still to be applied once the move has finished, and that instruction.
     std::vector<int> follow_up_cards;
     std::size_t follow_up_effect = 0;
+    // The how-manyth time this ability (or spell) of this object has resolved this turn, this one
+    // included (nth_resolution).
+    int resolution_number = 0;
+    // "You may remove a counter from it": the kind of counter being offered next, by position
+    // among the kinds it has (remove_counters with counter_kind 'any').
+    std::size_t counter_offer = 0;
 };
 
 struct priority_state {

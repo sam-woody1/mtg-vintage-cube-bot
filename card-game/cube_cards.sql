@@ -186,6 +186,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1042, 'Swords to Plowshares', '{W}', 'Exile target creature. Its controller gains life equal to its power.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1042, 'Instant');
 
+-- Get Lost (CubeList.txt line 43) https://scryfall.com/card/lci/14/get-lost
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1043, 'Get Lost', '{1}{W}', 'Destroy target creature, enchantment, or planeswalker. Its controller creates two Map tokens. (They''re artifacts with "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.")', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1043, 'Instant');
+
 -- Reprieve (CubeList.txt line 44) https://scryfall.com/card/ltr/26/reprieve
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1044, 'Reprieve', '{1}{W}', 'Return target spell to its owner''s hand.
@@ -201,6 +206,11 @@ INSERT INTO card_types VALUES (1045, 'Instant');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1046, 'Oust', '{W}', 'Put target creature into its owner''s library second from the top. Its controller gains 3 life.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1046, 'Sorcery');
+
+-- Prismatic Ending (CubeList.txt line 47) https://scryfall.com/card/mh2/25/prismatic-ending
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1047, 'Prismatic Ending', '{X}{W}', 'Converge — Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1047, 'Sorcery');
 
 -- Exorcise (CubeList.txt line 49) https://scryfall.com/card/dsk/8/exorcise
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -306,10 +316,32 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1079, 'Creature');
 INSERT INTO card_subtypes VALUES (1079, 'Human'), (1079, 'Wizard');
 
+-- Narset, Parter of Veils (CubeList.txt line 90) https://scryfall.com/card/cmm/853/narset-parter-of-veils
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1090, 'Narset, Parter of Veils', '{1}{U}{U}', 'Each opponent can''t draw more than one card each turn.
+−2: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.', NULL, NULL, NULL, 5);
+INSERT INTO card_types VALUES (1090, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1090, 'Legendary');
+INSERT INTO card_subtypes VALUES (1090, 'Narset');
+
+-- Jace, Wielder of Mysteries (CubeList.txt line 92) https://scryfall.com/card/war/54/jace-wielder-of-mysteries
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1092, 'Jace, Wielder of Mysteries', '{1}{U}{U}{U}', 'If you would draw a card while your library has no cards in it, you win the game instead.
++1: Target player mills two cards. Draw a card.
+−8: Draw seven cards. Then if your library has no cards in it, you win the game.', NULL, NULL, NULL, 4);
+INSERT INTO card_types VALUES (1092, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1092, 'Legendary');
+INSERT INTO card_subtypes VALUES (1092, 'Jace');
+
 -- Ancestral Recall (CubeList.txt line 93) https://scryfall.com/card/ydmu/32/ancestral-recall
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1093, 'Ancestral Recall', '{U}', 'Target player draws three cards.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1093, 'Instant');
+
+-- Brainstorm (CubeList.txt line 94) https://scryfall.com/card/trc/434/brainstorm
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1094, 'Brainstorm', '{U}', 'Draw three cards, then put two cards from your hand on top of your library in any order.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1094, 'Instant');
 
 -- Mystical Tutor (CubeList.txt line 95) https://scryfall.com/card/dmr/60/mystical-tutor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -325,6 +357,12 @@ INSERT INTO card_types VALUES (1097, 'Instant');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1098, 'Stern Scolding', '{U}', 'Counter target creature spell with power or toughness 2 or less.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1098, 'Instant');
+
+-- Consult the Star Charts (CubeList.txt line 100) https://scryfall.com/card/eoe/51/consult-the-star-charts
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1100, 'Consult the Star Charts', '{1}{U}', 'Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)
+Look at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1100, 'Instant');
 
 -- Counterspell (CubeList.txt line 101) https://scryfall.com/card/dsc/114/counterspell
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -388,6 +426,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 • Return target creature to its owner''s hand.
 • Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1113, 'Instant');
+
+-- Dig Through Time (CubeList.txt line 114) https://scryfall.com/card/soc/195/dig-through-time
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1114, 'Dig Through Time', '{6}{U}{U}', 'Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)
+Look at the top seven cards of your library. Put two of them into your hand and the rest on the bottom of your library in any order.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1114, 'Instant');
 
 -- Gitaxian Probe (CubeList.txt line 115) https://scryfall.com/card/nph/35/gitaxian-probe
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -466,6 +510,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {1}, Sacrifice this artifact: Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1128, 'Artifact');
 
+-- Sewer-veillance Cam (CubeList.txt line 129) https://scryfall.com/card/tmt/53/sewer-veillance-cam
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1129, 'Sewer-veillance Cam', '{U}', 'Flash
+When this artifact enters or leaves the battlefield, you may tap or untap target creature.
+{3}{U}, Sacrifice this artifact: Draw two cards.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1129, 'Artifact');
+INSERT INTO card_keywords VALUES (1129, 'flash');
+
 -- Cryogen Relic (CubeList.txt line 130) https://scryfall.com/card/eoe/52/cryogen-relic
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1130, 'Cryogen Relic', '{1}{U}', 'When this artifact enters or leaves the battlefield, draw a card.
@@ -539,6 +591,15 @@ INSERT INTO card_supertypes VALUES (1146, 'Legendary');
 INSERT INTO card_subtypes VALUES (1146, 'Phyrexian'), (1146, 'Praetor');
 INSERT INTO card_keywords VALUES (1146, 'deathtouch');
 
+-- Doctor Doom (CubeList.txt line 147) https://scryfall.com/card/msh/95/doctor-doom
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1147, 'Doctor Doom', '{4}{B}{B}', 'When Doctor Doom enters, create two 3/3 colorless Robot Villain artifact creature tokens named Doombot.
+As long as you control an artifact creature or a Plan, Doctor Doom has indestructible.
+At the beginning of your end step, you draw a card and lose 1 life.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1147, 'Creature');
+INSERT INTO card_supertypes VALUES (1147, 'Legendary');
+INSERT INTO card_subtypes VALUES (1147, 'Human'), (1147, 'Scientist'), (1147, 'Villain');
+
 -- Archon of Cruelty (CubeList.txt line 150) https://scryfall.com/card/frc/47/archon-of-cruelty
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1150, 'Archon of Cruelty', '{6}{B}{B}', 'Flying
@@ -571,10 +632,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1155, 'Entomb', '{B}', 'Search your library for a card, put that card into your graveyard, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1155, 'Instant');
 
+-- Fatal Push (CubeList.txt line 156) https://scryfall.com/card/2xm/93/fatal-push
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1156, 'Fatal Push', '{B}', 'Destroy target creature if it has mana value 2 or less.
+Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1156, 'Instant');
+
 -- Vampiric Tutor (CubeList.txt line 158) https://scryfall.com/card/dmr/108/vampiric-tutor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1158, 'Vampiric Tutor', '{B}', 'Search your library for a card, then shuffle and put that card on top. You lose 2 life.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1158, 'Instant');
+
+-- Bitter Triumph (CubeList.txt line 159) https://scryfall.com/card/trc/445/bitter-triumph
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1159, 'Bitter Triumph', '{1}{B}', 'As an additional cost to cast this spell, discard a card or pay 3 life.
+Destroy target creature or planeswalker.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1159, 'Instant');
 
 -- Cabal Ritual (CubeList.txt line 160) https://scryfall.com/card/vma/106/cabal-ritual
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -595,6 +668,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 • Each opponent sacrifices a planeswalker of their choice.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1163, 'Instant');
 
+-- Corpse Dance (CubeList.txt line 164) https://scryfall.com/card/tpr/89/corpse-dance
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1164, 'Corpse Dance', '{2}{B}', 'Buyback {2} (You may pay an additional {2} as you cast this spell. If you do, put this card into your hand as it resolves.)
+Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1164, 'Instant');
+
 -- Dismember (CubeList.txt line 165) https://scryfall.com/card/mm2/79/dismember
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1165, 'Dismember', '{1}{B/P}{B/P}', '({B/P} can be paid with either {B} or 2 life.)
@@ -613,6 +692,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1167, 'Snuff Out', '{3}{B}', 'If you control a Swamp, you may pay 4 life rather than pay this spell''s mana cost.
 Destroy target nonblack creature. It can''t be regenerated.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1167, 'Instant');
+
+-- Bone Shards (CubeList.txt line 168) https://scryfall.com/card/mh2/76/bone-shards
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1168, 'Bone Shards', '{B}', 'As an additional cost to cast this spell, sacrifice a creature or discard a card.
+Destroy target creature or planeswalker.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1168, 'Sorcery');
 
 -- Duress (CubeList.txt line 169) https://scryfall.com/card/fdn/606/duress
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -820,6 +905,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1232, 'Sear', '{1}{R}', 'Sear deals 4 damage to target creature or planeswalker.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1232, 'Instant');
 
+-- Mine Collapse (CubeList.txt line 233) https://scryfall.com/card/mh2/135/mine-collapse
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1233, 'Mine Collapse', '{3}{R}', 'If it''s your turn, you may sacrifice a Mountain rather than pay this spell''s mana cost.
+Mine Collapse deals 5 damage to target creature or planeswalker.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1233, 'Instant');
+
 -- Faithless Looting (CubeList.txt line 237) https://scryfall.com/card/soc/244/faithless-looting
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1237, 'Faithless Looting', '{R}', 'Draw two cards, then discard two cards.
@@ -836,6 +927,13 @@ INSERT INTO card_types VALUES (1238, 'Sorcery');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1239, 'Flame Slash', '{R}', 'Flame Slash deals 4 damage to target creature.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1239, 'Sorcery');
+
+-- Suplex (CubeList.txt line 241) https://scryfall.com/card/fin/164/suplex
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1241, 'Suplex', '{1}{R}', 'Choose one —
+• Suplex deals 3 damage to target creature. If that creature would die this turn, exile it instead.
+• Exile target artifact.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1241, 'Sorcery');
 
 -- Wheel of Fortune (CubeList.txt line 242) https://scryfall.com/card/vma/192/wheel-of-fortune
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -954,6 +1052,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1268, 'Creature');
 INSERT INTO card_subtypes VALUES (1268, 'Snake');
 
+-- Scythecat Cub (CubeList.txt line 271) https://scryfall.com/card/j25/24/scythecat-cub
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1271, 'Scythecat Cub', '{1}{G}', 'Trample
+Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature you control. If this is the second time this ability has resolved this turn, double the number of +1/+1 counters on that creature instead.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1271, 'Creature');
+INSERT INTO card_subtypes VALUES (1271, 'Cat');
+INSERT INTO card_keywords VALUES (1271, 'trample');
+
 -- Sylvan Caryatid (CubeList.txt line 273) https://scryfall.com/card/tdc/272/sylvan-caryatid
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1273, 'Sylvan Caryatid', '{1}{G}', 'Defender, hexproof
@@ -998,6 +1104,21 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1277, 'Creature');
 INSERT INTO card_subtypes VALUES (1277, 'Human'), (1277, 'Shaman');
 
+-- Formidable Speaker (CubeList.txt line 278) https://scryfall.com/card/ecl/176/formidable-speaker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1278, 'Formidable Speaker', '{2}{G}', 'When this creature enters, you may discard a card. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.
+{1}, {T}: Untap another target permanent.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1278, 'Creature');
+INSERT INTO card_subtypes VALUES (1278, 'Elf'), (1278, 'Druid');
+
+-- Sentinel of the Nameless City (CubeList.txt line 279) https://scryfall.com/card/lci/211/sentinel-of-the-nameless-city
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1279, 'Sentinel of the Nameless City', '{2}{G}', 'Vigilance
+Whenever this creature enters or attacks, create a Map token. (It''s an artifact with "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.")', 3, 4, NULL);
+INSERT INTO card_types VALUES (1279, 'Creature');
+INSERT INTO card_subtypes VALUES (1279, 'Merfolk'), (1279, 'Warrior'), (1279, 'Scout');
+INSERT INTO card_keywords VALUES (1279, 'vigilance');
+
 -- Tireless Tracker (CubeList.txt line 282) https://scryfall.com/card/trc/471/tireless-tracker
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1282, 'Tireless Tracker', '{2}{G}', 'Landfall — Whenever a land you control enters, investigate. (Create a Clue token. It''s an artifact with "{2}, Sacrifice this token: Draw a card.")
@@ -1012,6 +1133,24 @@ Whenever you sacrifice a land, create a tapped 4/4 green Beast creature token an
 {4}, Sacrifice a land: You gain 2 life.', 10, 10, NULL);
 INSERT INTO card_types VALUES (1285, 'Creature');
 INSERT INTO card_subtypes VALUES (1285, 'Beast');
+
+-- Icetill Explorer (CubeList.txt line 286) https://scryfall.com/card/eoe/192/icetill-explorer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1286, 'Icetill Explorer', '{2}{G}{G}', 'You may play an additional land on each of your turns.
+You may play lands from your graveyard.
+Landfall — Whenever a land you control enters, mill a card.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1286, 'Creature');
+INSERT INTO card_subtypes VALUES (1286, 'Insect'), (1286, 'Scout');
+
+-- Leatherhead, Swamp Stalker (CubeList.txt line 287) https://scryfall.com/card/tmt/117/leatherhead-swamp-stalker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1287, 'Leatherhead, Swamp Stalker', '{2}{G}{G}', 'Trample
+Leatherhead enters with a hexproof counter on her.
+Whenever Leatherhead deals combat damage to a player, you may remove a counter from her. When you do, destroy target artifact or enchantment that player controls.', 5, 4, NULL);
+INSERT INTO card_types VALUES (1287, 'Creature');
+INSERT INTO card_supertypes VALUES (1287, 'Legendary');
+INSERT INTO card_subtypes VALUES (1287, 'Crocodile'), (1287, 'Mutant'), (1287, 'Rogue');
+INSERT INTO card_keywords VALUES (1287, 'trample');
 
 -- Ouroboroid (CubeList.txt line 288) https://scryfall.com/card/eoe/201/ouroboroid
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1057,6 +1196,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1300, 'Green Sun''s Zenith', '{X}{G}', 'Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun''s Zenith into its owner''s library.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1300, 'Sorcery');
 
+-- Malevolent Rumble (CubeList.txt line 302) https://scryfall.com/card/mh3/161/malevolent-rumble
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1302, 'Malevolent Rumble', '{1}{G}', 'Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1302, 'Sorcery');
+
 -- Natural Order (CubeList.txt line 303) https://scryfall.com/card/ema/177/natural-order
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1303, 'Natural Order', '{2}{G}{G}', 'As an additional cost to cast this spell, sacrifice a green creature.
@@ -1092,6 +1236,11 @@ INSERT INTO card_types VALUES (1313, 'Artifact'), (1313, 'Creature');
 INSERT INTO card_supertypes VALUES (1313, 'Legendary');
 INSERT INTO card_subtypes VALUES (1313, 'Utrom'), (1313, 'Robot');
 INSERT INTO card_keywords VALUES (1313, 'flying'), (1313, 'indestructible'), (1313, 'haste'), (1313, 'trample');
+
+-- Together as One (CubeList.txt line 317) https://scryfall.com/card/sos/4/together-as-one
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1317, 'Together as One', '{6}', 'Converge — Target player draws X cards, Together as One deals X damage to any target, and you gain X life, where X is the number of colors of mana spent to cast this spell.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1317, 'Sorcery');
 
 -- Black Lotus (CubeList.txt line 318) https://scryfall.com/card/ydmu/35/black-lotus
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1232,6 +1381,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {1}, {T}, Sacrifice this artifact: Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1349, 'Artifact');
 
+-- Pentad Prism (CubeList.txt line 350) https://scryfall.com/card/eoc/56/pentad-prism
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1350, 'Pentad Prism', '{2}', 'Sunburst (This artifact enters with a charge counter on it for each color of mana spent to cast it.)
+Remove a charge counter from this artifact: Add one mana of any color.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1350, 'Artifact');
+
 -- Reckoner Bankbuster (CubeList.txt line 351) https://scryfall.com/card/neo/255/reckoner-bankbuster
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1351, 'Reckoner Bankbuster', '{2}', 'This Vehicle enters with three charge counters on it.
@@ -1292,6 +1447,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {3}: Untap this artifact.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1362, 'Artifact');
 
+-- Crucible of Worlds (CubeList.txt line 364) https://scryfall.com/card/2x2/303/crucible-of-worlds
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1364, 'Crucible of Worlds', '{3}', 'You may play lands from your graveyard.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1364, 'Artifact');
+
 -- Memory Jar (CubeList.txt line 370) https://scryfall.com/card/vma/276/memory-jar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1370, 'Memory Jar', '{5}', '{T}, Sacrifice this artifact: Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way.', NULL, NULL, NULL);
@@ -1322,6 +1482,15 @@ INSERT INTO card_supertypes VALUES (4377, 'Legendary');
 INSERT INTO card_subtypes VALUES (4377, 'Human'), (4377, 'Warrior'), (4377, 'Hero');
 INSERT INTO card_keywords VALUES (4377, 'double_strike'), (4377, 'flash');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1377, 4377, 'modal');
+
+-- Teferi, Time Raveler (CubeList.txt line 379) https://scryfall.com/card/rvr/232/teferi-time-raveler
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1379, 'Teferi, Time Raveler', '{1}{W}{U}', 'Each opponent can cast spells only any time they could cast a sorcery.
++1: Until your next turn, you may cast sorcery spells as though they had flash.
+−3: Return up to one target artifact, creature, or enchantment to its owner''s hand. Draw a card.', NULL, NULL, NULL, 4);
+INSERT INTO card_types VALUES (1379, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1379, 'Legendary');
+INSERT INTO card_subtypes VALUES (1379, 'Teferi');
 
 -- Teferi, Hero of Dominaria (CubeList.txt line 381) https://scryfall.com/card/dom/207/teferi-hero-of-dominaria
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
@@ -1355,6 +1524,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1388, 'Creature');
 INSERT INTO card_subtypes VALUES (1388, 'Vampire');
 
+-- Carnage Interpreter (CubeList.txt line 390) https://scryfall.com/card/clu/26/carnage-interpreter
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1390, 'Carnage Interpreter', '{1}{B/R}{B/R}', 'When this creature enters, discard your hand, then investigate four times. (To investigate, create a Clue token. It''s an artifact with "{2}, Sacrifice this token: Draw a card.")
+As long as you have one or fewer cards in hand, this creature gets +2/+2 and has menace.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1390, 'Creature');
+INSERT INTO card_subtypes VALUES (1390, 'Devil'), (1390, 'Detective');
+
 -- Kolaghan's Command (CubeList.txt line 392) https://scryfall.com/card/2x2/239/kolaghans-command
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1392, 'Kolaghan''s Command', '{1}{B}{R}', 'Choose two —
@@ -1369,6 +1545,30 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1394, 'Manamorphose', '{1}{R/G}', 'Add two mana in any combination of colors.
 Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1394, 'Instant');
+
+-- Mawloc (CubeList.txt line 395) https://scryfall.com/card/40k/133/mawloc
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1395, 'Mawloc', '{X}{R}{G}', 'Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)
+Terror from the Deep — When this creature enters, it fights up to one target creature an opponent controls. If that creature would die this turn, exile it instead.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1395, 'Creature');
+INSERT INTO card_subtypes VALUES (1395, 'Tyranid');
+INSERT INTO card_keywords VALUES (1395, 'ravenous');
+
+-- Arwen, Mortal Queen (CubeList.txt line 403) https://scryfall.com/card/ltr/193/arwen-mortal-queen
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1403, 'Arwen, Mortal Queen', '{1}{G}{W}', 'Arwen enters with an indestructible counter on her.
+{1}, Remove an indestructible counter from Arwen: Another target creature gains indestructible until end of turn. Put a +1/+1 counter and a lifelink counter on that creature and a +1/+1 counter and a lifelink counter on Arwen.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1403, 'Creature');
+INSERT INTO card_supertypes VALUES (1403, 'Legendary');
+INSERT INTO card_subtypes VALUES (1403, 'Elf'), (1403, 'Noble');
+
+-- Brightglass Gearhulk (CubeList.txt line 404) https://scryfall.com/card/dft/191/brightglass-gearhulk
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1404, 'Brightglass Gearhulk', '{G}{G}{W}{W}', 'First strike, trample
+When this creature enters, you may search your library for up to two artifact, creature, and/or enchantment cards with mana value 1 or less, reveal them, put them into your hand, then shuffle.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1404, 'Artifact'), (1404, 'Creature');
+INSERT INTO card_subtypes VALUES (1404, 'Construct');
+INSERT INTO card_keywords VALUES (1404, 'first_strike'), (1404, 'trample');
 
 -- Torsten, Founder of Benalia (CubeList.txt line 406) https://scryfall.com/card/dmc/47/torsten-founder-of-benalia
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1491,6 +1691,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1442, 'Relic of Sauron', '{4}', '{T}: Add two mana in any combination of {U}, {B}, and/or {R}.
 {3}, {T}: Draw two cards, then discard a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1442, 'Artifact');
+
+-- Leovold, Emissary of Trest (CubeList.txt line 445) https://scryfall.com/card/uma/202/leovold-emissary-of-trest
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1445, 'Leovold, Emissary of Trest', '{B}{G}{U}', 'Each opponent can''t draw more than one card each turn.
+Whenever you or a permanent you control becomes the target of a spell or ability an opponent controls, you may draw a card.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1445, 'Creature');
+INSERT INTO card_supertypes VALUES (1445, 'Legendary');
+INSERT INTO card_subtypes VALUES (1445, 'Elf'), (1445, 'Advisor');
+
+-- Omnath, Locus of Creation (CubeList.txt line 448) https://scryfall.com/card/znr/232/omnath-locus-of-creation
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1448, 'Omnath, Locus of Creation', '{R}{G}{W}{U}', 'When Omnath enters, draw a card.
+Landfall — Whenever a land you control enters, you gain 4 life if this is the first time this ability has resolved this turn. If it''s the second time, add {R}{G}{W}{U}. If it''s the third time, Omnath deals 4 damage to each opponent and each planeswalker you don''t control.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1448, 'Creature');
+INSERT INTO card_supertypes VALUES (1448, 'Legendary');
+INSERT INTO card_subtypes VALUES (1448, 'Elemental');
 
 -- Gleaming Bastion (CubeList.txt line 451) https://scryfall.com/card/msh/267/gleaming-bastion
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1977,6 +2193,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1528, 'Gaea''s Cradle', '', '{T}: Add {G} for each creature you control.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1528, 'Land');
 INSERT INTO card_supertypes VALUES (1528, 'Legendary');
+
+-- Gemstone Mine (CubeList.txt line 530) https://scryfall.com/card/dmr/247/gemstone-mine
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1530, 'Gemstone Mine', '', 'This land enters with three mining counters on it.
+{T}, Remove a mining counter from this land: Add one mana of any color. If there are no mining counters on this land, sacrifice it.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1530, 'Land');
 
 -- Karakas (CubeList.txt line 531) https://scryfall.com/card/uma/244/karakas
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

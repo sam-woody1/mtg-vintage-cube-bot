@@ -54,6 +54,15 @@ struct linked_exile {
     bool on_leave;          // returns as soon as the source leaves the battlefield
 };
 
+// How many times an activated or triggered ability of one object has resolved this turn ("If this
+// is the second time this ability has resolved this turn"). Cleared as each turn begins.
+struct ability_resolution_count {
+    int source_object_id;
+    effect_event event;
+    int ability_index;
+    int count;
+};
+
 namespace engine_detail {
 struct zone_move_followup {
     enum class kind { shuffle_library, complete_cleanup } what;
@@ -108,6 +117,10 @@ struct Battle {
     std::vector<int> first_strikers;   // had first or double strike as the first-strike step began
     bool cleanup_priority = false;
     std::mt19937 rng;
+    std::vector<ability_resolution_count> ability_resolutions;   // this turn's
+    // "If that creature would die this turn, exile it instead": the creatures' object IDs. The
+    // replacement ends at cleanup.
+    std::vector<int> exile_if_dies;
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {

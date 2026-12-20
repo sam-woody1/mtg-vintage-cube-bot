@@ -112,6 +112,8 @@ async function runTests(worker) {
   const env = baselineDone ? { ...process.env, CARD_TESTS_FAIL_FAST: "1" } : process.env;
   const { output } = await run(join(worker.build, exeName), [], worker.build, env);
   const summary = output.match(/(\d+) passed, (\d+) failed/g)?.at(-1);
+  // A mutated loader that refuses the real card data is caught before any test runs.
+  if (!summary && /Could not load .*cards\.db/.test(output)) return { kind: "failed", detail: "loader rejected the card data" };
   if (!summary) return { kind: "crashed", detail: "no summary" };
   return { kind: / 0 failed/.test(summary) ? "passed" : "failed", detail: summary };
 }

@@ -42,3 +42,10 @@ bool blocks_only_flying(const Battle& b, const permanent& object);
 bool prevents_damage_to_self(const Battle& b, const permanent& object);
 // Whether it untaps during its controller's untap step (rule 502.3).
 bool untaps_during_untap(const Battle& b, const permanent& object);
+// "You may play lands from your graveyard" (Crucible of Worlds; rule 305.1).
+bool may_play_lands_from_graveyard(const Battle& b, int player);
+// How many cards the player may draw this turn: "can't draw more than one card each turn"
+// (Narset, Parter of Veils). INT_MAX when nothing limits it.
+int draws_allowed_per_turn(const Battle& b, int player);
+// "Each opponent can cast spells only any time they could cast a sorcery" (Teferi, Time Raveler).
+bool casts_only_at_sorcery_speed(const Battle& b, int player);

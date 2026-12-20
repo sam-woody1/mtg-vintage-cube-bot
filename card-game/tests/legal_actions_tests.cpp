@@ -501,6 +501,20 @@ void test_take_look(const std::vector<card>& deck, const std::vector<card>& all)
     }) == 1);
 }
 
+// Grave Sift puts the cards not taken into the graveyard, so each listed choice must too.
+void test_take_look_rest_to_graveyard(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "legal actions: look, take, rest to graveyard\n";
+    fixture f(deck, all);
+    for (const char* name : {"Forest", "Healing Salve", "Grizzly Bear"}) put_on_library_top(f.b, 0, f.get(name));
+    f.ready(0, {"Grave Sift"}, pool_of(0, 0, 0, 0, 1, 1));
+    CHECK(f.take<play_action>([](const play_action&) { return true; }));
+    resolve_pending(f.b);
+    const auto actions = check_listing(f.b, decision_kind::library_look, "take, rest to graveyard");
+    CHECK(actions.size() == 2 && count_if_of<look_action>(actions, [](const look_action& a) {
+        return a.choice.bottom.empty() && a.choice.hand.size() + a.choice.graveyard.size() == 3;
+    }) == 2);
+}
+
 void test_action_text() {
     std::cout << "legal actions: action text\n";
     cost_choice choice;
@@ -718,6 +732,53 @@ void test_large_scry(const std::vector<card>& deck, const std::vector<card>& all
 }
 }
 
+// Stage 7 part 2 costs: a choice of additional costs, a sacrifice as an alternative cost, delve,
+// buyback, and land plays from the graveyard.
+void test_stage7_costs(const std::vector<card>& deck, const std::vector<card>& all) {
+    {   // Bitter Levy: discard a card or pay 3 life; both are listed.
+        fixture f(deck, all);
+        f.ready(0, {"Bitter Levy", "Mountain"}, pool_of(0, 0, 2, 0, 0, 0));
+        f.field(1, "Grizzly Bear");
+        const auto actions = check_listing(f.b, decision_kind::priority, "choice of additional costs");
+        CHECK(count_if_of<play_action>(actions, [](const play_action& a) {
+            return a.choice.additional_choice == 1 && a.choice.discard_ids.size() == 1; }) > 0);
+        CHECK(count_if_of<play_action>(actions, [](const play_action& a) {
+            return a.choice.additional_choice == 2 && a.choice.discard_ids.empty(); }) > 0);
+    }
+    {   // Quarry Collapse: sacrifice a Mountain instead of its mana cost, on your turn, with no mana.
+        fixture f(deck, all);
+        f.ready(0, {"Quarry Collapse"}, {});
+        const int mountain = f.field(0, "Mountain");
+        f.field(1, "Grizzly Bear");
+        const auto actions = check_listing(f.b, decision_kind::priority, "sacrifice as an alternative cost");
+        CHECK(count_if_of<play_action>(actions, [&](const play_action& a) {
+            return a.choice.option != 0 && a.choice.sacrifice_ids == std::vector<int>{mountain}; }) > 0);
+    }
+    {   // Tomb Scour ({5}{U}, delve) with five cards in the graveyard and only {U}.
+        fixture f(deck, all);
+        f.ready(0, {"Tomb Scour"}, pool_of(0, 1, 0, 0, 0, 0));
+        for (int i = 0; i < 5; ++i) add_to_graveyard(f.b, 0, f.get("Mountain"));
+        const auto actions = check_listing(f.b, decision_kind::priority, "delve");
+        CHECK(count_if_of<play_action>(actions, [](const play_action& a) { return a.choice.delve_ids.size() == 5; }) == 1);
+    }
+    {   // Echoing Jolt: with and without buyback.
+        fixture f(deck, all);
+        f.ready(0, {"Echoing Jolt"}, pool_of(0, 0, 0, 1, 0, 3));
+        const auto actions = check_listing(f.b, decision_kind::priority, "buyback");
+        CHECK(count_if_of<play_action>(actions, [](const play_action& a) { return a.choice.buyback; }) > 0);
+        CHECK(count_if_of<play_action>(actions, [](const play_action& a) { return !a.choice.buyback; }) > 0);
+    }
+    {   // Rootbound Kiln: a land in the graveyard may be played.
+        fixture f(deck, all);
+        f.ready(0, {}, {});
+        f.field(0, "Rootbound Kiln");
+        const int land = add_to_graveyard(f.b, 0, f.get("Mountain"));
+        const auto actions = check_listing(f.b, decision_kind::priority, "land from the graveyard");
+        CHECK(count_if_of<graveyard_cast_action>(actions, [&](const graveyard_cast_action& a) {
+            return a.object_id == land; }) == 1);
+    }
+}
+
 void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_opening_hand_and_advance(deck);
     test_priority(deck, all);
@@ -735,4 +796,6 @@ void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<ca
     test_paid_costs(deck, all);
     test_crew_choices(deck, all);
     test_large_scry(deck, all);
+    test_stage7_costs(deck, all);
+    test_take_look_rest_to_graveyard(deck, all);
 }

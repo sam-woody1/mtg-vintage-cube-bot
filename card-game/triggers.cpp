@@ -25,6 +25,7 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
             if (event.object_id == 0 || event.object_id != attached_to) return false;
             break;
     }
+    if (condition.event == trigger_event::you_become_target && event.targeted_player != controller) return false;
     if (condition.player == trigger_player::you && event.player != controller) return false;
     if (condition.player == trigger_player::opponent && (event.player < 0 || event.player == controller))
         return false;

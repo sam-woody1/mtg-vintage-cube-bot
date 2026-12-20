@@ -258,12 +258,13 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
     if (spell.cost_options.empty()) return true;
     std::cout << "Costs: 0 = its mana cost";
     for (const auto& option : spell.cost_options) {
-        if (option.kind == cost_option_kind::kicker) continue;
+        if (option.kind != cost_option_kind::alternative && option.kind != cost_option_kind::evoke) continue;
         std::cout << ", " << option.position << " = " << (option.kind == cost_option_kind::evoke ? "evoke" : "alternative");
         if (!option.mana.is_free()) std::cout << " (mana)";
         if (option.life > 0) std::cout << " (" << option.life << " life)";
         if (option.exile_from_hand > 0) std::cout << " (exile " << option.exile_from_hand << " from hand)";
         if (option.return_to_hand > 0) std::cout << " (return " << option.return_to_hand << " to hand)";
+        if (option.sacrifice > 0) std::cout << " (sacrifice " << option.sacrifice << ")";
     }
     std::cout << " > ";
     if (!read_int(choice.option)) return false;
@@ -279,6 +280,7 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
             const bool exists = index >= 0 && static_cast<std::size_t>(index) < field.size();
             choice.return_ids.push_back(exists ? field[index].id : 0);
         }
+        if (!read_sacrifices(b, player, static_cast<std::size_t>(option->sacrifice), choice)) return false;
     }
     if (std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
                     [](const cost_option& option) { return option.kind == cost_option_kind::kicker; })) {
@@ -286,6 +288,49 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
         int kicked;
         if (!read_int(kicked)) return false;
         choice.kicked = kicked == 1;
+    }
+    for (const auto& option : spell.cost_options) {
+        if (option.kind == cost_option_kind::buyback) {
+            std::cout << "Pay the buyback? 1 = yes, 0 = no > ";
+            int paid;
+            if (!read_int(paid)) return false;
+            choice.buyback = paid == 1;
+        } else if (option.kind == cost_option_kind::delve) {
+            std::cout << "Delve: how many graveyard cards to exile? > ";
+            int count;
+            if (!read_int(count)) return false;
+            if (!read_card_picks(b.players[player].graveyard, count, "Graveyard index of a card to exile (delve) > ",
+                                 choice.delve_ids))
+                return false;
+        }
+    }
+    return true;
+}
+
+// A spell's discard, graveyard exile and life additional costs, and a choice between additional
+// costs ("sacrifice a creature or discard a card"). False if input ended.
+static bool read_additional_costs(const Battle& b, int player, const card& spell, cost_choice& choice) {
+    std::vector<additional_cost> paid = spell.additional_costs;
+    if (!spell.additional_choices.empty()) {
+        std::cout << "Additional cost:";
+        for (const auto& each : spell.additional_choices) {
+            static const char* const names[] = {"sacrifice", "discard", "exile from graveyard", "pay life"};
+            std::cout << ' ' << each.position << " = " << names[static_cast<int>(each.kind)] << ' ' << each.amount;
+        }
+        std::cout << " > ";
+        if (!read_int(choice.additional_choice)) return false;
+        for (const auto& each : spell.additional_choices)
+            if (each.position == choice.additional_choice) paid.push_back(each);
+    }
+    for (const auto& each : paid) {
+        if (each.kind == additional_cost_kind::sacrifice && !read_sacrifices(b, player, 1, choice)) return false;
+        if (each.kind == additional_cost_kind::discard &&
+            !read_card_picks(b.players[player].hand, each.amount, "Hand index of a card to discard > ", choice.discard_ids))
+            return false;
+        if (each.kind == additional_cost_kind::exile_graveyard &&
+            !read_card_picks(b.players[player].graveyard, each.amount, "Graveyard index of a card to exile > ",
+                             choice.exile_ids))
+            return false;
     }
     return true;
 }
@@ -433,6 +478,9 @@ static bool do_hand_choice(Battle& b, int player) {
     if (choice->put_onto_battlefield)
         std::cout << "Player " << player << ", choose up to " << choice->count
                   << " marked card(s) from your hand to put onto the battlefield (-1 to stop).\n";
+    else if (choice->to_library_top)
+        std::cout << "Player " << player << ", choose exactly " << choice->count
+                  << " card(s) from your hand to put on top of your library, the new top card first.\n";
     else
         std::cout << "Player " << player << ", choose exactly " << choice->count << " marked card(s) from "
                   << (choice->owner == player ? "your hand" : "player " + std::to_string(choice->owner) + "'s hand")
@@ -513,6 +561,11 @@ static bool do_graveyard_cast(Battle& b, int player) {
         return true;
     }
     const card& definition = b.players[player].graveyard[location->index].source;
+    if (definition.has_type(card_type::land)) {   // with Crucible of Worlds
+        if (!cast_from_graveyard(b, player, id, {}, std::nullopt, {}))
+            std::cout << "Can't play that land from the graveyard.\n";
+        return true;
+    }
     if (!definition.cast_from_graveyard) {
         std::cout << "That card has no graveyard casting permission.\n";
         return true;
@@ -656,7 +709,7 @@ static bool do_priority(Battle& b, int player){
     std::cout << "Player " << player << " has priority.\n"
               << "Commands: play <hand index>, tap <battlefield index>, "
                  "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
-                 "activate <battlefield index> <ability index>, cast-graveyard <card ID>, "
+                 "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), "
                  "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
@@ -695,6 +748,7 @@ static bool do_priority(Battle& b, int player){
             if (!read_int(choice.x)) return false;
         }
         if (!read_sacrifices(b, player, p.hand[i].source->additional_sacrifices.size(), choice)) return false;
+        if (!read_additional_costs(b, player, *p.hand[i].source, choice)) return false;
         if (!read_cost_options(b, player, *p.hand[i].source, choice)) return false;
         if(!play_card(b, player, i, targets, choice)) std::cout << "Can't play that.\n";
     } else {
@@ -811,6 +865,7 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::exile_uncast_creature: return "exile a creature that wasn't cast";
         case zone_replacement_kind::exile_opponents_graveyard_cards: return "exile a card headed to an opponent's graveyard";
         case zone_replacement_kind::exile_spell_on_exit: return "exile the spell as it leaves the stack";
+        case zone_replacement_kind::exile_if_dies: return "exile the creature instead of it dying";
     }
     return "";
 }

@@ -52,6 +52,12 @@ struct cost_choice {
     bool adventure = false;
     // play_card: cast a modal double-faced card from hand as its back face.
     bool back_face = false;
+    // A spell with a choice of additional costs (card::additional_choices): the position of the
+    // one paid (0: none). Its discards go in discard_ids, its graveyard exiles in exile_ids, its
+    // sacrifice in sacrifice_ids.
+    int additional_choice = 0;
+    std::vector<int> delve_ids{};          // delve: graveyard cards exiled, each paying for {1}
+    bool buyback = false;                  // the buyback cost is paid
 };
 
 // A cost after its choices: plain mana plus life.

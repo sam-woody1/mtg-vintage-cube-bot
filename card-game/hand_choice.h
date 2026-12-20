@@ -21,6 +21,9 @@ struct hand_choice_request {
     target_filter filter;   // which cards may be picked; empty means any
     bool put_onto_battlefield = false;   // up to `count` go onto the battlefield instead of a discard
     bool up_to = false;                  // "you may choose": up to `count` (none is allowed)
+    // "Put N cards from your hand on top of your library in any order": exactly `count` cards,
+    // listed top card first.
+    bool to_library_top = false;
 };
 
 struct hand_choice_card {
@@ -37,6 +40,7 @@ struct hand_choice_view {
     std::vector<hand_choice_card> cards;   // the owner's hand, in hand order
     int min;     // and at least this many (equal to count for a discard, 0 to put onto the battlefield)
     bool put_onto_battlefield;
+    bool to_library_top = false;   // the picks go on top of the library, the first listed on top
 };
 
 int hand_choice_player(const Battle& b);
@@ -65,6 +69,9 @@ bool start_hand_discard(Battle& b, int chooser, int owner, int count, const targ
 // Starts one player's "you may put up to `count` cards from your hand onto the battlefield". The
 // picks are held like discards. True only if it paused for the choice.
 bool start_hand_put(Battle& b, int owner, int count, const target_filter& filter);
+// Starts `owner`'s "put `count` cards from your hand on top of your library in any order". With a
+// single card in hand there is nothing to choose: it is held at once. True only if it paused.
+bool start_hand_to_library(Battle& b, int owner, int count);
 // Puts these hand cards into their owners' graveyards at the same time.
 void discard_cards(Battle& b, const std::vector<int>& object_ids);
 }

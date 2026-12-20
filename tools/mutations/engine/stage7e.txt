@@ -1,0 +1,687 @@
+# Stage 7 part 2 (lane B): additional cost kinds, sacrifice as an alternative cost, delve, buyback,
+# hand_to_library_top, look_rest 'graveyard', counted looks and searches for up to N cards.
+
+=== chosen sacrifice not required
+@ battle.cpp
+<<<
+            case additional_cost_kind::sacrifice: result.sacrifices.push_back({cost.filter, false}); break;
+>>>
+            case additional_cost_kind::sacrifice: break;
+
+=== additional discards not counted
+@ battle.cpp
+<<<
+            case additional_cost_kind::discard: result.discard += cost.amount; break;
+>>>
+            case additional_cost_kind::discard: break;
+
+=== additional graveyard exiles not counted
+@ battle.cpp
+<<<
+            case additional_cost_kind::exile_graveyard: result.exile += cost.amount; break;
+>>>
+            case additional_cost_kind::exile_graveyard: break;
+
+=== additional life not counted
+@ battle.cpp
+<<<
+            case additional_cost_kind::life: result.life += cost.amount; break;
+>>>
+            case additional_cost_kind::life: break;
+
+=== fixed additional costs ignored
+@ battle.cpp
+<<<
+    for (const auto& cost : definition.additional_costs) add(cost);
+>>>
+
+=== choice of additional cost optional
+@ battle.cpp
+<<<
+    if (definition.additional_choices.empty() != (choice.additional_choice == 0)) return std::nullopt;
+>>>
+
+=== chosen additional cost not paid
+@ battle.cpp
+<<<
+        if (found == choices.end()) return std::nullopt;
+        add(*found);
+>>>
+        if (found == choices.end()) return std::nullopt;
+
+=== unknown additional choice treated as the first
+@ battle.cpp
+<<<
+        if (found == choices.end()) return std::nullopt;
+        add(*found);
+>>>
+        add(found == choices.end() ? choices.front() : *found);
+
+=== alternative cost sacrifices ignored
+@ battle.cpp
+<<<
+        for (int i = 0; i < option->sacrifice; ++i) result.sacrifices.push_back({option->sacrifice_filter, false});
+>>>
+        for (int i = 1; i < option->sacrifice; ++i) result.sacrifices.push_back({option->sacrifice_filter, false});
+
+=== alternative cost sacrifice of anything
+@ battle.cpp
+<<<
+        for (int i = 0; i < option->sacrifice; ++i) result.sacrifices.push_back({option->sacrifice_filter, false});
+>>>
+        for (int i = 0; i < option->sacrifice; ++i) result.sacrifices.push_back({target_filter{}, false});
+
+=== graveyard exile count unchecked
+@ battle.cpp
+<<<
+    if (static_cast<int>(choice.exile_ids.size()) != wanted) return false;
+>>>
+    if (static_cast<int>(choice.exile_ids.size()) > wanted) return false;
+
+=== delve on any spell
+@ battle.cpp
+<<<
+    if (!delve && !choice.delve_ids.empty()) return false;
+>>>
+
+=== graveyard exile may name the spell
+@ battle.cpp
+<<<
+            if (id == spell_id || !there || std::count(seen.begin(), seen.end(), id)) return false;
+>>>
+            if (!there || std::count(seen.begin(), seen.end(), id)) return false;
+
+=== graveyard exile from anywhere
+@ battle.cpp
+<<<
+            if (id == spell_id || !there || std::count(seen.begin(), seen.end(), id)) return false;
+>>>
+            if (id == spell_id || std::count(seen.begin(), seen.end(), id)) return false;
+
+=== graveyard exile twice
+@ battle.cpp
+<<<
+            if (id == spell_id || !there || std::count(seen.begin(), seen.end(), id)) return false;
+>>>
+            if (id == spell_id || !there) return false;
+
+=== additional discards not required
+@ battle.cpp
+<<<
+    const int wanted = (definition.modes ? definition.modes->escalate_discard * std::max(0, modes - 1) : 0) + extra;
+>>>
+    const int wanted = (definition.modes ? definition.modes->escalate_discard * std::max(0, modes - 1) : 0);
+
+=== delve and buyback as alternative costs
+@ battle.cpp
+<<<
+            (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke) ||
+>>>
+            option->kind == cost_option_kind::kicker ||
+
+=== buyback never paid
+@ battle.cpp
+<<<
+    if (choice.buyback) {
+>>>
+    if (false) {
+
+=== buyback found as a kicker
+@ battle.cpp
+<<<
+                                        [](const cost_option& each) { return each.kind == cost_option_kind::buyback; });
+>>>
+                                        [](const cost_option& each) { return each.kind == cost_option_kind::kicker; });
+
+=== wrong additional costs accepted
+@ battle.cpp
+<<<
+    const auto extra = chosen_extra_costs(definition, option, choice);
+    if (!extra) return false;
+>>>
+    auto extra = chosen_extra_costs(definition, option, choice);
+    if (!extra) extra = extra_costs{definition.additional_sacrifices};
+
+=== graveyard exiles unchecked
+@ battle.cpp
+<<<
+    if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile, choice)) return false;
+>>>
+    graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile, choice);
+
+=== buyback free
+@ battle.cpp
+<<<
+    if (buyback) base += buyback->mana;
+>>>
+
+# Equivalent mutant removed: loosening "delved > total.generic_cost" leaves a negative generic
+# cost, which pay() in mana.cpp refuses, so the cast fails either way (the 6-card delve test).
+
+=== delve pays nothing
+@ battle.cpp
+<<<
+    total.generic_cost -= delved;
+>>>
+
+=== additional life not paid
+@ battle.cpp
+<<<
+    const int option_life = (option ? option->life : 0) + extra->life;
+>>>
+    const int option_life = (option ? option->life : 0);
+
+=== chosen sacrifices ignored
+@ battle.cpp
+<<<
+    const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, extra->sacrifices,
+>>>
+    const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, definition.additional_sacrifices,
+
+=== buyback not remembered
+@ battle.cpp
+<<<
+    entry.bought_back = buyback != nullptr;
+>>>
+
+=== additional graveyard exiles stay
+@ battle.cpp
+<<<
+    for (int id : choice.exile_ids) moves.push_back({id, {zone::exile}});
+>>>
+
+=== delved cards stay
+@ battle.cpp
+<<<
+    for (int id : choice.delve_ids) moves.push_back({id, {zone::exile}});
+>>>
+
+=== land with an additional choice
+@ battle.cpp
+<<<
+               choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback &&
+>>>
+               choice.delve_ids.empty() && !choice.buyback &&
+
+=== land with delve
+@ battle.cpp
+<<<
+               choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback &&
+>>>
+               choice.additional_choice == 0 && !choice.buyback &&
+
+=== land with buyback
+@ battle.cpp
+<<<
+               choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback &&
+>>>
+               choice.additional_choice == 0 && choice.delve_ids.empty() &&
+
+=== buyback ignored on resolution
+@ resolution.cpp
+<<<
+        if (entry.bought_back && resolved) destination = zone_destination{zone::hand};
+>>>
+
+=== buyback even when it doesn't resolve
+@ resolution.cpp
+<<<
+        if (entry.bought_back && resolved) destination = zone_destination{zone::hand};
+>>>
+        if (entry.bought_back) destination = zone_destination{zone::hand};
+
+=== counted look uses the amount
+@ resolution.cpp
+<<<
+                                   : instruction.amount_is_count
+>>>
+                                   : false
+
+=== counted look counts the opponent's
+@ resolution.cpp
+<<<
+                                       ? count_controlled(b, entry.controller, instruction.count_filter,
+>>>
+                                       ? count_controlled(b, 1 - entry.controller, instruction.count_filter,
+
+=== hand to library not started
+@ resolution.cpp
+<<<
+        case effect_action::untap_chosen:
+        case effect_action::hand_to_library_top:
+            progress.players_left = recipients(b, entry, instruction, chosen);
+>>>
+        case effect_action::untap_chosen:
+            progress.players_left = recipients(b, entry, instruction, chosen);
+
+=== hand to library is a discard
+@ resolution.cpp
+<<<
+            case effect_action::hand_to_library_top:
+                if (engine_detail::start_hand_to_library(b, player, count)) return true;
+                break;
+>>>
+
+=== hand to library in listed order
+@ resolution.cpp
+<<<
+                for (auto it = held.rbegin(); it != held.rend(); ++it) moves.push_back({*it, {zone::library}});
+>>>
+                for (auto it = held.begin(); it != held.end(); ++it) moves.push_back({*it, {zone::library}});
+
+=== hand to library bottom
+@ resolution.cpp
+<<<
+                for (auto it = held.rbegin(); it != held.rend(); ++it) moves.push_back({*it, {zone::library}});
+>>>
+                for (auto it = held.rbegin(); it != held.rend(); ++it) moves.push_back({*it, {zone::library, -1, true}});
+
+=== hand to library with an empty hand asks
+@ hand_choice.cpp
+<<<
+    if (picks == 0) return false;
+    if (ids.size() == 1) {   // one card, one order
+>>>
+    if (ids.size() == 1) {   // one card, one order
+
+=== hand to library with one card asks
+@ hand_choice.cpp
+<<<
+    if (ids.size() == 1) {   // one card, one order
+>>>
+    if (false) {   // one card, one order
+
+=== hand to library one card stays
+@ hand_choice.cpp
+<<<
+        hold(b, ids);
+        return false;
+    }
+    hand_choice_request request{b.priority.next_search_id++, owner, owner, static_cast<int>(picks), {}};
+>>>
+        return false;
+    }
+    hand_choice_request request{b.priority.next_search_id++, owner, owner, static_cast<int>(picks), {}};
+
+=== hand to library not flagged
+@ hand_choice.cpp
+<<<
+    request.to_library_top = true;
+>>>
+
+=== hand to library not shown
+@ hand_choice.cpp
+<<<
+    view.to_library_top = request->to_library_top;
+>>>
+
+=== look rest to graveyard allows the bottom
+@ library_look.cpp
+<<<
+            if (!choice.top.empty() || !(spec.rest_to_graveyard ? choice.bottom : choice.graveyard).empty())
+>>>
+            if (!choice.top.empty() || !choice.graveyard.empty())
+
+=== look rest to graveyard allows both
+@ library_look.cpp
+<<<
+            if (!choice.top.empty() || !(spec.rest_to_graveyard ? choice.bottom : choice.graveyard).empty())
+>>>
+            if (!choice.top.empty() || (!spec.rest_to_graveyard && !choice.graveyard.empty()))
+
+=== look default rest to the bottom
+@ library_look.cpp
+<<<
+            (view.spec.rest_to_graveyard ? choice.graveyard : choice.bottom).push_back(each.object_id);
+>>>
+            choice.bottom.push_back(each.object_id);
+
+=== search picked cards still offered
+@ library_search.cpp
+<<<
+        if (!picked && matches(object.source, request->spec, viewer))
+>>>
+        if (matches(object.source, request->spec, viewer))
+
+=== search stop drops the picks
+@ library_search.cpp
+<<<
+    if (!object_id && request->spec.count > 1) return finish_multiple(b, player);
+>>>
+
+=== search up to N picks one
+@ library_search.cpp
+<<<
+        if (request->spec.count > 1) {   // "up to N": pick on, then move them together
+>>>
+        if (false) {   // "up to N": pick on, then move them together
+
+=== search picks a card twice
+@ library_search.cpp
+<<<
+            if (std::find(chosen.begin(), chosen.end(), *object_id) != chosen.end()) return false;
+>>>
+
+=== search picks one more
+@ library_search.cpp
+<<<
+            if (static_cast<int>(chosen.size()) < request->spec.count) return true;
+>>>
+            if (static_cast<int>(chosen.size()) <= request->spec.count) return true;
+
+=== search picks are not moved
+@ library_search.cpp
+<<<
+    for (int id : request.chosen) moves.push_back({id, search_move(request.spec, player)});
+>>>
+
+=== search up to N no shuffle
+@ library_search.cpp
+<<<
+    engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
+    engine_detail::finish_resolution_choice(b);
+    return true;
+}
+}
+>>>
+    engine_detail::finish_resolution_choice(b);
+    return true;
+}
+}
+
+=== search up to N never finishes
+@ library_search.cpp
+<<<
+    engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
+    engine_detail::finish_resolution_choice(b);
+    return true;
+}
+}
+>>>
+    engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
+    b.priority.resolving->choice.reset();
+    return true;
+}
+}
+
+=== loader no delve
+@ cards.cpp
+<<<
+    else if (kind == "delve") option.kind = cost_option_kind::delve;
+>>>
+
+=== loader buyback is a kicker
+@ cards.cpp
+<<<
+    else if (kind == "buyback") option.kind = cost_option_kind::buyback;
+>>>
+    else if (kind == "buyback") option.kind = cost_option_kind::kicker;
+
+=== loader sacrifice ignored
+@ cards.cpp
+<<<
+    if (option.sacrifice > 0) option.sacrifice_filter = read_sacrifice_filter(row.text("sacrifice_filter"));
+>>>
+
+=== loader sacrifice filter not checked
+@ cards.cpp
+<<<
+    if (option.sacrifice > 0) option.sacrifice_filter = read_sacrifice_filter(row.text("sacrifice_filter"));
+>>>
+    if (option.sacrifice > 0) option.sacrifice_filter = parse_target_filter(row.text("sacrifice_filter"));
+
+# Equivalent mutant removed: letting a sacrifice go without sacrifice_filter still fails, since
+# read_sacrifice_filter refuses the empty filter text (the "sacrificing anything" rejected row).
+
+=== loader sacrifice filter alone
+@ cards.cpp
+<<<
+    if (row.supplied("sacrifice_filter") != (option.sacrifice > 0))
+>>>
+    if (!row.supplied("sacrifice_filter") && option.sacrifice > 0)
+
+=== loader sacrifice pays nothing
+@ cards.cpp
+<<<
+                                option.return_to_hand > 0 || option.sacrifice > 0;
+>>>
+                                option.return_to_hand > 0;
+
+=== loader mana-only ignores life
+@ cards.cpp
+<<<
+    const bool only_mana = option.life == 0 && option.exile_from_hand == 0 && option.return_to_hand == 0 &&
+>>>
+    const bool only_mana = option.exile_from_hand == 0 && option.return_to_hand == 0 &&
+
+=== loader mana-only ignores sacrifice
+@ cards.cpp
+<<<
+                           option.sacrifice == 0 && option.condition == cost_option_condition::none;
+>>>
+                           option.condition == cost_option_condition::none;
+
+=== loader mana-only ignores condition
+@ cards.cpp
+<<<
+                           option.sacrifice == 0 && option.condition == cost_option_condition::none;
+>>>
+                           option.sacrifice == 0;
+
+=== loader buyback unchecked
+@ cards.cpp
+<<<
+    if (option.kind == cost_option_kind::kicker || option.kind == cost_option_kind::buyback) {
+>>>
+    if (option.kind == cost_option_kind::kicker) {
+
+=== loader free buyback
+@ cards.cpp
+<<<
+        if (option.mana.is_free() || !only_mana) fail("a kicker or buyback is a mana cost and nothing else");
+>>>
+        if (!only_mana) fail("a kicker or buyback is a mana cost and nothing else");
+
+=== loader delve with mana
+@ cards.cpp
+<<<
+        if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
+>>>
+        if (!only_mana) fail("delve pays nothing of its own");
+
+=== loader delve with more
+@ cards.cpp
+<<<
+        if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
+>>>
+        if (!option.mana.is_free()) fail("delve pays nothing of its own");
+
+=== loader many delves
+@ cards.cpp
+<<<
+    for (const auto kind : {cost_option_kind::delve, cost_option_kind::buyback})
+>>>
+    for (const auto kind : {cost_option_kind::buyback})
+
+=== loader many buybacks
+@ cards.cpp
+<<<
+    for (const auto kind : {cost_option_kind::delve, cost_option_kind::buyback})
+>>>
+    for (const auto kind : {cost_option_kind::delve})
+
+=== loader buyback on a permanent
+@ cards.cpp
+<<<
+        if (option.kind == cost_option_kind::buyback && c.is_permanent())
+>>>
+        if (option.kind == cost_option_kind::buyback && c.has_type(card_type::planeswalker))
+
+=== loader choice of one
+@ cards.cpp
+<<<
+    if (c.additional_choices.size() == 1)
+>>>
+    if (c.additional_choices.size() == 99)
+
+=== loader no discard costs
+@ cards.cpp
+<<<
+                if (kind != "sacrifice" && kind != "x_life" && kind != "discard" && kind != "exile_graveyard" &&
+                    kind != "life")
+>>>
+                if (kind != "sacrifice" && kind != "x_life" && kind != "exile_graveyard" &&
+                    kind != "life")
+
+=== loader zero amount
+@ cards.cpp
+<<<
+                if (amount <= 0) throw std::runtime_error("an additional cost's amount is positive");
+>>>
+                if (amount < 0) throw std::runtime_error("an additional cost's amount is positive");
+
+=== loader many sacrifices per row
+@ cards.cpp
+<<<
+                if ((kind == "sacrifice" || kind == "x_life") && amount != 1)
+>>>
+                if (kind == "x_life" && amount != 1)
+
+=== loader x life amount
+@ cards.cpp
+<<<
+                if ((kind == "sacrifice" || kind == "x_life") && amount != 1)
+>>>
+                if (kind == "sacrifice" && amount != 1)
+
+=== loader filter on a discard
+@ cards.cpp
+<<<
+                if (row.supplied("filter") && kind != "sacrifice")
+>>>
+                if (row.supplied("filter") && kind == "x_life")
+
+=== loader x life as a choice
+@ cards.cpp
+<<<
+                    if (c.x_life_cost || c.cost.x_count > 0 || choice)
+>>>
+                    if (c.x_life_cost || c.cost.x_count > 0)
+
+=== loader chosen sacrifice always paid
+@ cards.cpp
+<<<
+                } else if (kind == "sacrifice" && !choice) {
+>>>
+                } else if (kind == "sacrifice") {
+
+=== loader cost position lost
+@ cards.cpp
+<<<
+                    cost.position = row.integer("position");
+>>>
+
+=== loader cost amount lost
+@ cards.cpp
+<<<
+                    cost.amount = amount;
+>>>
+
+=== loader discard read as life
+@ cards.cpp
+<<<
+                              : kind == "discard"   ? additional_cost_kind::discard
+>>>
+                              : kind == "discard"   ? additional_cost_kind::life
+
+=== loader life read as an exile
+@ cards.cpp
+<<<
+                              : kind == "life"      ? additional_cost_kind::life
+>>>
+                              : kind == "life"      ? additional_cost_kind::exile_graveyard
+
+=== loader sacrifice read as a discard
+@ cards.cpp
+<<<
+                    cost.kind = kind == "sacrifice" ? additional_cost_kind::sacrifice
+>>>
+                    cost.kind = kind == "sacrifice" ? additional_cost_kind::discard
+
+=== loader chosen sacrifice of anything
+@ cards.cpp
+<<<
+                    if (row.supplied("filter")) cost.filter = read_sacrifice_filter(row.text("filter"));
+>>>
+
+=== loader choices always paid
+@ cards.cpp
+<<<
+                    (choice ? c.additional_choices : c.additional_costs).push_back(cost);
+>>>
+                    c.additional_costs.push_back(cost);
+
+=== loader no look rest graveyard
+@ cards.cpp
+<<<
+            else if (rest == "graveyard") look.rest_to_graveyard = true;
+>>>
+
+=== loader counted look with an amount
+@ cards.cpp
+<<<
+            if (t != target_kind::you || (e.amount_is_count ? e.amount != 0 : !positive_or_x(e)))
+>>>
+            if (t != target_kind::you || (e.amount_is_count ? false : !positive_or_x(e)))
+
+=== loader search of one counts
+@ cards.cpp
+<<<
+            if (!e.search() || (t != target_kind::you && t != target_kind::target_controller) || e.amount == 1 ||
+>>>
+            if (!e.search() || (t != target_kind::you && t != target_kind::target_controller) ||
+
+=== loader negative search
+@ cards.cpp
+<<<
+                e.amount < 0 || e.amount_is_x)
+>>>
+                e.amount_is_x)
+
+=== loader search for X
+@ cards.cpp
+<<<
+                e.amount < 0 || e.amount_is_x)
+>>>
+                e.amount < 0)
+
+=== loader many cards on top
+@ cards.cpp
+<<<
+            if (e.amount > 1 && e.search()->destination == search_destination::library_top)
+>>>
+            if (false && e.search()->destination == search_destination::library_top)
+
+=== loader search count ignored
+@ cards.cpp
+<<<
+            if (e.amount > 1) search->count = e.amount;   // "up to N cards"
+>>>
+
+=== loader hand to library for anyone
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount <= 0)
+                fail("hand_to_library_top needs target 'you' and a positive amount");
+>>>
+            if (e.amount <= 0)
+                fail("hand_to_library_top needs target 'you' and a positive amount");
+
+=== loader hand to library of nothing
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount <= 0)
+                fail("hand_to_library_top needs target 'you' and a positive amount");
+>>>
+            if (t != target_kind::you)
+                fail("hand_to_library_top needs target 'you' and a positive amount");
