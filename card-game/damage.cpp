@@ -5,6 +5,7 @@
 #include "protection.h"
 #include "static_abilities.h"
 #include "triggers.h"
+#include "monarch.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -53,6 +54,7 @@ int lifelink_player(const Battle& b, int source_id) {
 }
 
 void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
+    int combat_batch = 0;   // combat damage dealt to players at the same time ("one or more creatures")
     for (const auto& hit : hits) {
         if (hit.amount <= 0) continue;
         if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer))
@@ -64,7 +66,11 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                 engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, hit.recipient.player};
                 event.object = permanent_filter_subject(b, *source);
                 event.amount = hit.amount;
+                if (combat_batch == 0) combat_batch = b.next_event_batch++;
+                event.batch = combat_batch;
                 engine_detail::raise_event(b, event);
+                // Rule 724.2: combat damage to the monarch makes the creature's controller the monarch.
+                engine_detail::monarch_dealt_combat_damage(b, hit.recipient.player, source->controller);
             }
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
             // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); one that

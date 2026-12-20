@@ -45,6 +45,8 @@ const handWrittenStats = new Set(["Adeline, Resplendent Cathar"]);
 // Storm is a keyword the engine knows; replicate is a hand-written cost option (Stage 7 part 3, lane H).
 supportedKeywords.set("storm", "storm");
 handWrittenKeywords.add("replicate");
+// Stage 7 part 4 (lane I): domain and Displacer Kitten's ability word are written by hand.
+for (const name of ["domain", "avoidance"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

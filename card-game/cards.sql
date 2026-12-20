@@ -321,6 +321,12 @@ CREATE TABLE card_draw_replacements (
 --   power_equals_count (affects 'self'): a characteristic-defining ability (rule 604.3, layer 7a):
 --     its power is the number of permanents matching object_filter ('creature you_control'),
 --     counted with types already changed. It works only on the battlefield; printed power is 0.
+--   domain_cost_reduction (affects 'self'): "This spell costs {1} less to cast for each basic land
+--     type among lands you control". It works as the spell is cast (from any zone), after cost
+--     increases, and reduces generic mana only.
+--   stats_equal_domain (affects 'self', a creature): a characteristic-defining ability: its power
+--     and toughness are each the number of basic land types among lands its controller controls.
+--     It works only on the battlefield; printed power and toughness are 0.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
@@ -335,7 +341,7 @@ CREATE TABLE card_static_abilities (
         'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying',
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
-        'power_equals_count')),
+        'power_equals_count', 'domain_cost_reduction', 'stats_equal_domain')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -378,7 +384,9 @@ CREATE TABLE card_triggers (
     if_controls_filter TEXT,
     if_controls_count INTEGER NOT NULL DEFAULT 0 CHECK (if_controls_count >= 0),
     -- 1: "Whenever one or more ... die": leaves_battlefield triggers once for everything that
-    -- leaves the battlefield at the same time (rule 603.2c).
+    -- leaves the battlefield at the same time (rule 603.2c). With deals_combat_damage: once for
+    -- all the combat damage dealt to players at the same time ("one or more creatures you control
+    -- deal combat damage to one or more players").
     once_per_batch INTEGER NOT NULL DEFAULT 0 CHECK (once_per_batch IN (0, 1)),
     -- An intervening "if there are N or more cards in your graveyard" (rule 603.4): it triggers only
     -- then, and each of its effect rows checks it again with condition 'graveyard_at_least'.
@@ -387,6 +395,11 @@ CREATE TABLE card_triggers (
     -- ("Whenever you cast or copy an instant or sorcery spell", magecraft). A copy isn't cast, so
     -- other cast triggers don't see it.
     or_copy INTEGER NOT NULL DEFAULT 0 CHECK (or_copy IN (0, 1)),
+    -- The monarch (rule 724) as the event happens. 'you_attacked' (player_attacks, player
+    -- 'opponent'): "whenever an opponent attacks you while you're the monarch": the ability's
+    -- controller is the monarch and one or more creatures attack that player (not only their
+    -- planeswalkers). 'attacked' (attacks): the creature attacks a player who is the monarch.
+    monarch TEXT CHECK (monarch IN ('you_attacked', 'attacked')),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -625,6 +638,27 @@ CREATE TABLE card_triggers (
 --   targets (rule 707.10c). optional = 1 makes it "may copy", asked of the copy's controller;
 --   unless_pays ('{R}{R}') is a cost they may pay first, and only if they do may they copy. The
 --   storm keyword and a replicate cost option add their trigger by themselves.
+--   become_monarch (target 'you', amount 0): the controller becomes the monarch (rule 724). The
+--   monarch draws a card at the beginning of their end step, and a creature that deals combat
+--   damage to the monarch makes its controller the monarch; both are triggers of the game's own.
+--   condition 'monarch': only if the controller is the monarch as it resolves.
+--   link 'until_opponent_monarch' (exile of a chosen permanent): "until an opponent becomes the
+--   monarch". The card returns to the battlefield under its owner's control when an opponent of
+--   the ability's controller becomes the monarch; the source leaving changes nothing.
+--   create_linked_token (target 'none', amount 0, token_card_id; a permanent's triggered ability):
+--   "the exiled card's owner creates an X/X token, where X is the mana value of the exiled card",
+--   for the cards another ability of the permanent exiled with link 'exiled_with_source' that are
+--   still in exile. Each owner gets one token (X is the total for several cards), and the link ends.
+--   exile_return (a chosen creature or permanent, amount 0): "exile it, then return that card to
+--   the battlefield under its owner's control" (a new object; a token doesn't return).
+--   condition 'it_returned_to_you' (a 'delayed' row after return_it): only if the card return_it
+--   returned is on the battlefield under the controller's control ("If it entered under your
+--   control, put a +1/+1 counter on this creature").
+--   grant_trigger may be a spell's own instruction ("Whenever ... this turn, ..."), and with
+--   target 'previous_target' the granted ability sees only events about that permanent ("Whenever
+--   that creature attacks ... this turn").
+--   amount_from 'recipient_hand' (damage to a player, amount 0): the number of cards in that
+--   player's hand as it resolves.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -650,7 +684,8 @@ CREATE TABLE card_effects (
                                         'target_matches', 'delirium', 'no_delirium', 'alternative_paid',
                                         'no_source_counters', 'controls_at_least', 'graveyard_at_least',
                                         'target_card_matches', 'revolt', 'library_empty', 'nth_resolution',
-                                        'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches')),
+                                        'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches',
+                                        'monarch', 'it_returned_to_you')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -674,7 +709,8 @@ CREATE TABLE card_effects (
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
-                                            'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate')),
+                                            'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
+                                            'recipient_hand')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -2301,5 +2337,67 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (347, 2, 'cast', 'copy_spell', 1, 'you', NULL, NULL, NULL, 1, NULL, 1),
     (348, 1, 'triggered', 'gain_life', 1, 'you', NULL, NULL, NULL, NULL, NULL, 1),
     (349, 1, 'triggered', 'gain_life', 1, 'you', NULL, NULL, NULL, NULL, NULL, 1);
+
+-- Original fixtures for the monarch, linked exile and blink (Stage 7 part 4, lane I).
+-- Crown Bearer makes its controller the monarch; Throne Guard punishes attacking the monarch;
+-- Court Jailer exiles until an opponent becomes the monarch; Royal Herald checks "if you're the
+-- monarch"; Arena Mentor grants a trigger about one creature; Rallying Cry (a sorcery) grants a
+-- once-per-damage-step trigger; Vault Warden leaves a token as large as the exiled card (367 is the
+-- token); Flicker Adept blinks; Dusk Shepherd exiles until the next end step and checks who got the
+-- card back; Fivefold Seal and Landbound Beast use domain; Tidewater Flat is a land with two basic
+-- land types.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (360, 'Crown Bearer', '{1}{W}', 'When this creature enters, you become the monarch.', 2, 2),
+    (361, 'Throne Guard', '{2}{R}', 'Whenever an opponent attacks you while you''re the monarch, this creature deals damage to that player equal to the number of cards in their hand.', 3, 3),
+    (362, 'Court Jailer', '{2}{W}', 'When this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.', 2, 2),
+    (363, 'Royal Herald', '{1}{G}', 'Whenever this creature attacks, if you''re the monarch, you gain 2 life.', 2, 2),
+    (364, 'Arena Mentor', '{1}{G}', 'At the beginning of combat on your turn, put a +1/+1 counter on target creature. Whenever that creature attacks the monarch this turn, it gains trample until end of turn.', 2, 2),
+    (365, 'Rallying Cry', '{R}', 'Whenever one or more creatures you control deal combat damage to one or more players this turn, you gain 3 life.', NULL, NULL),
+    (366, 'Vault Warden', '{1}{W}', 'When this creature enters, exile up to one target nonland permanent an opponent controls. When this creature leaves the battlefield, the exiled card''s owner creates an X/X blue Phantom creature token, where X is the mana value of the exiled card.', 2, 2),
+    (367, 'Phantom', '', '', 0, 0),
+    (368, 'Flicker Adept', '{1}{U}', 'When this creature enters, exile up to one other target permanent, then return that card to the battlefield under its owner''s control.', 1, 1),
+    (369, 'Dusk Shepherd', '{1}{W}', 'Whenever this creature attacks, exile up to one other target nonland permanent. At the beginning of the next end step, return that card to the battlefield under its owner''s control. If it entered under your control, put a +1/+1 counter on this creature.', 2, 2),
+    (370, 'Fivefold Seal', '{5}{U}', 'This spell costs {1} less to cast for each basic land type among lands you control.', NULL, NULL),
+    (371, 'Landbound Beast', '{1}{G}', 'Landbound Beast''s power and toughness are each equal to the number of basic land types among lands you control.', 0, 0),
+    (372, 'Tidewater Flat', '', '', NULL, NULL);
+INSERT INTO card_types VALUES (360, 'Creature'), (361, 'Creature'), (362, 'Creature'), (363, 'Creature'),
+    (364, 'Creature'), (365, 'Sorcery'), (366, 'Creature'), (367, 'Creature'), (368, 'Creature'), (369, 'Creature'),
+    (370, 'Enchantment'), (371, 'Creature'), (372, 'Land');
+INSERT INTO card_subtypes VALUES (360, 'Human'), (361, 'Giant'), (362, 'Human'), (363, 'Elf'), (364, 'Elf'),
+    (366, 'Spirit'), (367, 'Phantom'), (368, 'Wizard'), (369, 'Dog'), (371, 'Beast'), (372, 'Plains'), (372, 'Island');
+INSERT INTO token_cards (card_id, colors) VALUES (367, 'U');
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES
+    (370, 1, 'domain_cost_reduction', 'self'),
+    (371, 1, 'stats_equal_domain', 'self');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, filter, granted, once_per_batch, monarch) VALUES
+    (360, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (361, 1, 'player_attacks', 'any', 'opponent', NULL, NULL, 0, 0, 'you_attacked'),
+    (362, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (363, 1, 'attacks', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (364, 1, 'step_begins', 'any', 'you', 'begin_combat', NULL, 0, 0, NULL),
+    (364, 2, 'attacks', 'any', 'any', NULL, NULL, 1, 0, 'attacked'),
+    (365, 1, 'deals_combat_damage', 'any', 'any', NULL, 'creature you_control', 1, 1, NULL),
+    (366, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (366, 2, 'leaves_battlefield', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (368, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (369, 1, 'attacks', 'self', 'any', NULL, NULL, 0, 0, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, condition, amount_from, link, then_delayed, counter_kind, token_card_id,
+                          continuous_operation, continuous_argument) VALUES
+    (360, 1, 'triggered', 'become_monarch', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (361, 1, 'triggered', 'damage', 0, 'opponent', 1, NULL, NULL, NULL, 'recipient_hand', NULL, NULL, NULL, NULL, NULL, NULL),
+    (362, 1, 'triggered', 'exile', 0, 'creature', 1, 'opponent_controls', NULL, NULL, NULL, 'until_opponent_monarch', NULL, NULL, NULL, NULL, NULL),
+    (363, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, 'monarch', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (364, 1, 'triggered', 'put_counters', 1, 'creature', 1, NULL, NULL, NULL, NULL, NULL, NULL, '+1/+1', NULL, NULL, NULL),
+    (364, 2, 'triggered', 'grant_trigger', 2, 'previous_target', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (364, 1, 'triggered', 'apply_continuous', 0, 'event_object', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'grant_keyword', 'trample'),
+    (365, 1, 'cast', 'grant_trigger', 1, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (365, 1, 'triggered', 'gain_life', 3, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (366, 1, 'triggered', 'exile', 0, 'permanent', 1, 'nonland opponent_controls', 1, NULL, NULL, 'exiled_with_source', NULL, NULL, NULL, NULL, NULL),
+    (366, 1, 'triggered', 'create_linked_token', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 367, NULL, NULL),
+    (368, 1, 'triggered', 'exile_return', 0, 'permanent', 1, 'another', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (369, 1, 'triggered', 'exile', 0, 'permanent', 1, 'another nonland', 1, NULL, NULL, NULL, 1, NULL, NULL, NULL, NULL),
+    (369, 1, 'delayed', 'return_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (369, 2, 'delayed', 'put_counters', 1, 'self', 1, NULL, NULL, 'it_returned_to_you', NULL, NULL, NULL, '+1/+1', NULL, NULL, NULL);
 
 COMMIT;

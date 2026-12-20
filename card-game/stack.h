@@ -140,6 +140,9 @@ struct resolution_progress {
     std::shared_ptr<const stack_entry> copy_of{};
     int copies_left = -1;
     bool copy_paid = false;
+    // The physical card (card_identity::id) the last return_it instruction returned to the
+    // battlefield ("If it entered under your control"); 0: none.
+    int returned_card = 0;
 };
 
 struct priority_state {

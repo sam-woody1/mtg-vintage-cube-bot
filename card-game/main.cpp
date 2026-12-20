@@ -136,7 +136,8 @@ static void show_board(const Battle& b, int acting){
               << "'s turn | " << step_name(b.step) << " ===\n";
     for(int i = 0; i < 2; ++i){
         std::cout << "Player " << i << " (life " << b.players[i].life << ", "
-                  << b.players[i].library.size() << " cards in library):\n";
+                  << b.players[i].library.size() << " cards in library"
+                  << (b.monarch == i ? ", the monarch" : "") << "):\n";
         show_battlefield(b, b.players[i]);
         if (!b.players[i].graveyard.empty()) {
             std::cout << "  Graveyard:\n";

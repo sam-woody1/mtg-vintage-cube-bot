@@ -1,0 +1,372 @@
+# Stage 7 part 4 (lane I): the monarch, linked exile and blink.
+
+=== becoming the monarch again is an event
+@ monarch.cpp
+<<<
+    if (b.step == turn_step::game_over || player < 0 || player > 1 || b.monarch == player) return;
+>>>
+    if (b.step == turn_step::game_over || player < 0 || player > 1) return;
+
+=== become_monarch never sets it
+@ monarch.cpp
+<<<
+    b.monarch = player;
+>>>
+    ;
+
+=== the exile ends when its controller becomes the monarch
+@ monarch.cpp
+<<<
+        if (it->until_monarch_opponent_of < 0 || it->until_monarch_opponent_of == player) {
+>>>
+        if (it->until_monarch_opponent_of < 0 || it->until_monarch_opponent_of != player) {
+
+=== every linked exile ends with a new monarch
+@ monarch.cpp
+<<<
+        if (it->until_monarch_opponent_of < 0 || it->until_monarch_opponent_of == player) {
+>>>
+        if (it->until_monarch_opponent_of == player) {
+
+=== the monarch's exile never returns the card
+@ monarch.cpp
+<<<
+    if (!moves.empty()) move_cards_simultaneously(b, moves);
+>>>
+    ;
+
+=== the monarch draws at every end step
+@ monarch.cpp
+<<<
+    if (b.monarch >= 0 && b.monarch == b.active_player) trigger_monarch_ability(b, b.monarch, 1);
+>>>
+    if (b.monarch >= 0) trigger_monarch_ability(b, b.monarch, 1);
+
+=== the monarch never draws
+@ monarch.cpp
+<<<
+    if (b.monarch >= 0 && b.monarch == b.active_player) trigger_monarch_ability(b, b.monarch, 1);
+>>>
+    ;
+
+=== the active player draws for the monarch
+@ monarch.cpp
+<<<
+    if (b.monarch >= 0 && b.monarch == b.active_player) trigger_monarch_ability(b, b.monarch, 1);
+>>>
+    if (b.monarch >= 0) trigger_monarch_ability(b, b.active_player, 1);
+
+=== the monarch draws two
+@ monarch.cpp
+<<<
+        definition.effects.push_back(effect(effect_event::triggered, effect_action::draw, 1, target_kind::you, 1));
+>>>
+        definition.effects.push_back(effect(effect_event::triggered, effect_action::draw, 2, target_kind::you, 1));
+
+=== combat damage to anyone takes the title
+@ monarch.cpp
+<<<
+    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, controller, 2);
+>>>
+    if (b.monarch >= 0 && controller != damaged) trigger_monarch_ability(b, controller, 2);
+
+=== combat damage never takes the title
+@ monarch.cpp
+<<<
+    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, controller, 2);
+>>>
+    ;
+
+=== the damaged player keeps the title by trigger
+@ monarch.cpp
+<<<
+    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, controller, 2);
+>>>
+    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, damaged, 2);
+
+=== the monarch's end step is never announced
+@ battle.cpp
+<<<
+    if (step == trigger_step::end) engine_detail::monarch_end_step(b);   // rule 724.2
+>>>
+    ;
+
+=== the monarch draws at upkeep
+@ battle.cpp
+<<<
+    if (step == trigger_step::end) engine_detail::monarch_end_step(b);   // rule 724.2
+>>>
+    if (step == trigger_step::upkeep) engine_detail::monarch_end_step(b);   // rule 724.2
+
+=== combat damage isn't reported to the monarch
+@ damage.cpp
+<<<
+                engine_detail::monarch_dealt_combat_damage(b, hit.recipient.player, source->controller);
+>>>
+                ;
+
+=== each combat damage hit is its own batch
+@ damage.cpp
+<<<
+                if (combat_batch == 0) combat_batch = b.next_event_batch++;
+>>>
+                combat_batch = b.next_event_batch++;
+
+=== domain counts every land
+@ monarch.cpp
+<<<
+            if (current_has_type(b, object, card_type::land) && current_has_subtype(b, object, type)) {
+                ++count;
+                break;
+            }
+>>>
+            if (current_has_type(b, object, card_type::land) && current_has_subtype(b, object, type)) {
+                ++count;
+            }
+
+=== domain counts the opponent's lands
+@ monarch.cpp
+<<<
+        for (const auto& object : b.players[player].battlefield)
+            if (current_has_type(b, object, card_type::land) && current_has_subtype(b, object, type)) {
+>>>
+        for (const auto& object : b.players[1 - player].battlefield)
+            if (current_has_type(b, object, card_type::land) && current_has_subtype(b, object, type)) {
+
+=== domain has four types
+@ monarch.cpp
+<<<
+    static const char* const basic_types[] = {"Plains", "Island", "Swamp", "Mountain", "Forest"};
+>>>
+    static const char* const basic_types[] = {"Plains", "Island", "Swamp", "Mountain"};
+
+=== domain reduction ignored
+@ static_abilities.cpp
+<<<
+            result.generic_cost = std::max(0, result.generic_cost - engine_detail::domain_count(b, caster));
+>>>
+            ;
+
+=== domain reduction goes below zero
+@ static_abilities.cpp
+<<<
+            result.generic_cost = std::max(0, result.generic_cost - engine_detail::domain_count(b, caster));
+>>>
+            result.generic_cost = result.generic_cost - engine_detail::domain_count(b, caster);
+
+=== domain reduction counts the opponent's lands
+@ static_abilities.cpp
+<<<
+            result.generic_cost = std::max(0, result.generic_cost - engine_detail::domain_count(b, caster));
+>>>
+            result.generic_cost = std::max(0, result.generic_cost - engine_detail::domain_count(b, 1 - caster));
+
+=== domain stats count any player's lands
+@ continuous_effects.cpp
+<<<
+                            return other.object->controller == active.source->controller &&
+                                   other.view.has_type(card_type::land) && other.view.has_subtype(type);
+>>>
+                            return other.view.has_type(card_type::land) && other.view.has_subtype(type);
+
+=== domain stats set only power
+@ continuous_effects.cpp
+<<<
+        if (each.toughness) board[each.at].toughness = each.count;
+>>>
+        ;
+
+=== domain stats aren't characteristic-defining
+@ continuous_effects.cpp
+<<<
+        if (ability.effect == static_effect::power_equals_count ||
+            ability.effect == static_effect::stats_equal_domain)
+>>>
+        if (ability.effect == static_effect::power_equals_count)
+
+=== you_attacked without being the monarch
+@ triggers.cpp
+<<<
+        if (b.monarch != controller || event.player != 1 - controller ||
+>>>
+        if (event.player != 1 - controller ||
+
+=== you_attacked counts planeswalker attacks
+@ triggers.cpp
+<<<
+                return each.attacking && each.attacking_planeswalker == 0;
+            }))
+>>>
+                return each.attacking;
+            }))
+
+=== attacked: any defending player
+@ triggers.cpp
+<<<
+        if (!attacker || attacker->attacking_planeswalker != 0 || b.monarch != 1 - attacker->controller) return;
+>>>
+        if (!attacker || attacker->attacking_planeswalker != 0) return;
+
+=== attacked: the monarch's planeswalker counts
+@ triggers.cpp
+<<<
+        if (!attacker || attacker->attacking_planeswalker != 0 || b.monarch != 1 - attacker->controller) return;
+>>>
+        if (!attacker || b.monarch != 1 - attacker->controller) return;
+
+=== attacked: the attacker must be the monarch
+@ triggers.cpp
+<<<
+        if (!attacker || attacker->attacking_planeswalker != 0 || b.monarch != 1 - attacker->controller) return;
+>>>
+        if (!attacker || attacker->attacking_planeswalker != 0 || b.monarch != attacker->controller) return;
+
+=== two granted batch triggers are one
+@ triggers.cpp
+<<<
+                   waiting.event_batch == event.batch &&
+                   (source_id >= 0 || &waiting.source.get() == &source.get());
+>>>
+                   waiting.event_batch == event.batch;
+
+=== a granted trigger about one creature sees them all
+@ triggers.cpp
+<<<
+            if (ability.granted && ability.ability_index == each.ability_index &&
+                (each.object_id == 0 || each.object_id == event.object_id))
+>>>
+            if (ability.granted && ability.ability_index == each.ability_index)
+
+=== grant_trigger doesn't bind the target
+@ resolution.cpp
+<<<
+                granted.object_id = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+>>>
+                granted.object_id = 0;
+
+=== condition monarch always holds
+@ resolution.cpp
+<<<
+        case effect_condition::monarch: return b.monarch == entry.controller;
+>>>
+        case effect_condition::monarch: return true;
+
+=== condition monarch: any monarch
+@ resolution.cpp
+<<<
+        case effect_condition::monarch: return b.monarch == entry.controller;
+>>>
+        case effect_condition::monarch: return b.monarch >= 0;
+
+=== it_returned_to_you: any return
+@ resolution.cpp
+<<<
+            return progress.returned_card > 0 &&
+                   std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+                       return each.identity.id == progress.returned_card;
+                   });
+>>>
+            return progress.returned_card > 0;
+
+=== it_returned_to_you: the opponent's side
+@ resolution.cpp
+<<<
+            const auto& field = b.players[entry.controller].battlefield;
+            return progress.returned_card > 0 &&
+>>>
+            const auto& field = b.players[1 - entry.controller].battlefield;
+            return progress.returned_card > 0 &&
+
+=== return_it doesn't record the card
+@ resolution.cpp
+<<<
+                progress.returned_card = identity_at(b, *location).id;
+>>>
+                ;
+
+=== until_opponent_monarch isn't recorded
+@ resolution.cpp
+<<<
+                                       instruction.link == exile_link::until_opponent_monarch ? entry.controller
+                                                                                              : -1});
+>>>
+                                       -1});
+
+=== until_opponent_monarch records the opponent
+@ resolution.cpp
+<<<
+                                       instruction.link == exile_link::until_opponent_monarch ? entry.controller
+                                                                                              : -1});
+>>>
+                                       instruction.link == exile_link::until_opponent_monarch ? 1 - entry.controller
+                                                                                              : -1});
+
+=== become_monarch effect crowns the opponent
+@ resolution.cpp
+<<<
+            become_monarch(b, entry.controller);
+>>>
+            become_monarch(b, 1 - entry.controller);
+
+=== linked token counts every source's cards
+@ resolution.cpp
+<<<
+                if (it->source_object_id != entry.source_object_id || it->on_leave ||
+                    it->until_monarch_opponent_of >= 0) {
+>>>
+                if (it->on_leave || it->until_monarch_opponent_of >= 0) {
+
+=== linked token goes to the controller
+@ resolution.cpp
+<<<
+                create_tokens(b, player, card_ref{std::move(sized)}, 1);
+>>>
+                create_tokens(b, entry.controller, card_ref{std::move(sized)}, 1);
+
+=== linked token keeps its printed power
+@ resolution.cpp
+<<<
+                sized.power = total[player];
+>>>
+                ;
+
+=== linked token keeps its printed toughness
+@ resolution.cpp
+<<<
+                sized.toughness = total[player];
+>>>
+                sized.toughness = 1;
+
+=== linked token keeps the link
+@ resolution.cpp
+<<<
+                        total[each.identity.owner] += each.source->mana_value();
+                    }
+                it = links.erase(it);
+>>>
+                        total[each.identity.owner] += each.source->mana_value();
+                    }
+                ++it;
+
+=== linked token for an owner with nothing exiled
+@ resolution.cpp
+<<<
+                if (!owns[player] || !instruction.token) continue;
+>>>
+                if (!instruction.token) continue;
+
+=== recipient_hand counts the controller's hand
+@ resolution.cpp
+<<<
+        with_amount.amount = recipient >= 0 ? static_cast<int>(b.players[recipient].hand.size()) : 0;
+>>>
+        with_amount.amount = recipient >= 0 ? static_cast<int>(b.players[entry.controller].hand.size()) : 0;
+
+=== recipient_hand deals 0 as an event
+@ resolution.cpp
+<<<
+        if (with_amount.amount > 0)
+            apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+>>>
+        with_amount.amount += 1;
+        apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);

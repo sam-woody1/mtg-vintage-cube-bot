@@ -2572,3 +2572,109 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, unle
 INSERT INTO card_effects (card_id, position, event, action, amount, target, optional, unless_pays) VALUES
     (1236, 1, 'cast', 'damage', 3, 'any', NULL, NULL),
     (1236, 2, 'cast', 'copy_spell', 1, 'target_controller', 1, '{R}{R}');
+
+-- Stage 7 part 4 (lane I): the monarch, linked exile and blink.
+
+-- Palace Jailer: When this creature enters, you become the monarch. / When this creature enters,
+-- exile target creature an opponent controls until an opponent becomes the monarch.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1033, 1, 'enters', 'self'), (1033, 2, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, link) VALUES
+    (1033, 1, 'triggered', 'become_monarch', 0, 'you', 1, NULL, NULL),
+    (1033, 1, 'triggered', 'exile', 0, 'creature', 2, 'opponent_controls', 'until_opponent_monarch');
+
+-- Emberwilde Captain: When this creature enters, you become the monarch. / Whenever an opponent
+-- attacks you while you're the monarch, this creature deals damage to that player equal to the
+-- number of cards in their hand.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, monarch) VALUES
+    (1217, 1, 'enters', 'self', 'any', NULL),
+    (1217, 2, 'player_attacks', 'any', 'opponent', 'you_attacked');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from) VALUES
+    (1217, 1, 'triggered', 'become_monarch', 0, 'you', 1, NULL),
+    (1217, 1, 'triggered', 'damage', 0, 'opponent', 2, 'recipient_hand');
+
+-- Okoye, Mighty and Adored: When Okoye enters, you become the monarch. / At the beginning of
+-- combat on your turn, put a +1/+1 counter on target creature. Whenever that creature attacks the
+-- monarch this turn, it gains double strike and trample until end of turn.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, granted, monarch) VALUES
+    (1405, 1, 'enters', 'self', 'any', NULL, 0, NULL),
+    (1405, 2, 'step_begins', 'any', 'you', 'begin_combat', 0, NULL),
+    (1405, 3, 'attacks', 'any', 'any', NULL, 1, 'attacked');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind,
+                          continuous_operation, continuous_argument) VALUES
+    (1405, 1, 'triggered', 'become_monarch', 0, 'you', 1, NULL, NULL, NULL),
+    (1405, 1, 'triggered', 'put_counters', 1, 'creature', 2, '+1/+1', NULL, NULL),
+    (1405, 2, 'triggered', 'grant_trigger', 3, 'previous_target', 2, NULL, NULL, NULL),
+    (1405, 1, 'triggered', 'apply_continuous', 0, 'event_object', 3, NULL, 'grant_keyword', 'double_strike'),
+    (1405, 2, 'triggered', 'apply_continuous', 0, 'event_object', 3, NULL, 'grant_keyword', 'trample');
+
+-- Aragorn, King of Gondor: Vigilance, lifelink / When Aragorn enters, you become the monarch. /
+-- Whenever Aragorn attacks, up to one target creature can't block this turn. If you're the
+-- monarch, creatures can't block this turn.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1444, 1, 'enters', 'self'), (1444, 2, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_optional, condition) VALUES
+    (1444, 1, 'triggered', 'become_monarch', 0, 'you', 1, NULL, NULL),
+    (1444, 1, 'triggered', 'cant_block', 0, 'creature', 2, 1, NULL),
+    (1444, 2, 'triggered', 'cant_block', 0, 'each_player', 2, NULL, 'monarch');
+
+-- Human Knight: a 2/2 red Human Knight creature token with trample and haste (Forth Eorlingas!).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3091, 'Human Knight', 'Trample, haste', 2, 2);
+INSERT INTO card_types (card_id, type) VALUES (3091, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3091, 'Human'), (3091, 'Knight');
+INSERT INTO token_cards (card_id, colors) VALUES (3091, 'R');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3091, 'trample'), (3091, 'haste');
+
+-- Forth Eorlingas!: Create X 2/2 red Human Knight creature tokens with trample and haste. /
+-- Whenever one or more creatures you control deal combat damage to one or more players this turn,
+-- you become the monarch.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, granted, once_per_batch)
+    VALUES (1427, 1, 'deals_combat_damage', 'any', 'creature you_control', 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_x, token_card_id) VALUES
+    (1427, 1, 'cast', 'create_token', 0, 'you', 1, 1, 3091),
+    (1427, 2, 'cast', 'grant_trigger', 1, 'none', 1, NULL, NULL),
+    (1427, 1, 'triggered', 'become_monarch', 0, 'you', 1, NULL, NULL);
+
+-- Illusion: a blue Illusion creature token whose power and toughness are set as it is created
+-- (Skyclave Apparition).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3090, 'Illusion', '', 0, 0);
+INSERT INTO card_types (card_id, type) VALUES (3090, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3090, 'Illusion');
+INSERT INTO token_cards (card_id, colors) VALUES (3090, 'U');
+
+-- Skyclave Apparition: When this creature enters, exile up to one target nonland, nontoken
+-- permanent you don't control with mana value 4 or less. / When this creature leaves the
+-- battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the
+-- mana value of the exiled card.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1030, 1, 'enters', 'self'), (1030, 2, 'leaves_battlefield', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, link, token_card_id) VALUES
+    (1030, 1, 'triggered', 'exile', 0, 'permanent', 1, 'nonland nontoken opponent_controls mv<=4', 1,
+     'exiled_with_source', NULL),
+    (1030, 1, 'triggered', 'create_linked_token', 0, 'none', 2, NULL, NULL, NULL, 3090);
+
+-- Leyline Binding: Flash / Domain — This spell costs {1} less to cast for each basic land type
+-- among lands you control. / When this enchantment enters, exile target nonland permanent an
+-- opponent controls until this enchantment leaves the battlefield.
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (1059, 1, 'domain_cost_reduction', 'self');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1059, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, link)
+    VALUES (1059, 1, 'triggered', 'exile', 0, 'permanent', 1, 'nonland opponent_controls', 'until_source_leaves');
+
+-- Displacer Kitten: Avoidance — Whenever you cast a noncreature spell, exile up to one target
+-- nonland permanent you control, then return that card to the battlefield under its owner's control.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter)
+    VALUES (1081, 1, 'cast', 'any', 'you', 'noncreature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional)
+    VALUES (1081, 1, 'triggered', 'exile_return', 0, 'permanent', 1, 'nonland you_control', 1);
+
+-- Phelia, Exuberant Shepherd: Flash / Whenever Phelia attacks, exile up to one other target
+-- nonland permanent. At the beginning of the next end step, return that card to the battlefield
+-- under its owner's control. If it entered under your control, put a +1/+1 counter on Phelia.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1014, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, then_delayed, condition, counter_kind) VALUES
+    (1014, 1, 'triggered', 'exile', 0, 'permanent', 1, 'another nonland', 1, 1, NULL, NULL),
+    (1014, 1, 'delayed', 'return_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL),
+    (1014, 2, 'delayed', 'put_counters', 1, 'self', 1, NULL, NULL, NULL, 'it_returned_to_you', '+1/+1');

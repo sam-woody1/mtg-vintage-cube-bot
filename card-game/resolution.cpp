@@ -9,6 +9,7 @@
 #include "damage.h"
 #include "rng.h"
 #include "spell_copies.h"
+#include "monarch.h"
 
 #include <algorithm>
 #include <utility>
@@ -39,6 +40,15 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
         case effect_condition::target_mv_at_most_colors_spent: return true;   // resolution checks the target
         case effect_condition::source_matches: return true;       // resolution checks the source
+        case effect_condition::monarch: return b.monarch == entry.controller;
+        case effect_condition::it_returned_to_you: {
+            // The card return_it returned is on the battlefield under this player's control.
+            const auto& field = b.players[entry.controller].battlefield;
+            return progress.returned_card > 0 &&
+                   std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+                       return each.identity.id == progress.returned_card;
+                   });
+        }
     }
     return false;
 }
@@ -156,7 +166,9 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
                                                instruction.action == effect_action::exile_hand
                                            ? zone::hand
                                            : zone::battlefield,
-                                       instruction.link == exile_link::until_source_leaves});
+                                       instruction.link == exile_link::until_source_leaves,
+                                       instruction.link == exile_link::until_opponent_monarch ? entry.controller
+                                                                                              : -1});
     }
 }
 
@@ -384,8 +396,43 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         }
         case effect_action::return_it:
             // The ID is the exiled card's: one that has left exile since is a new object.
-            if (locate_card(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::battlefield});
+            if (const auto location = locate_card(b, entry.event_object_id)) {
+                progress.returned_card = identity_at(b, *location).id;
+                move_card(b, entry.event_object_id, {zone::battlefield});
+            }
             return must_wait();
+        case effect_action::become_monarch:
+            become_monarch(b, entry.controller);
+            return must_wait();
+        case effect_action::create_linked_token: {
+            // "The exiled card's owner creates an X/X token, where X is the mana value of the exiled
+            // card": for the cards exiled with the source that are still in exile. Each owner gets
+            // one token, as large as their cards' total mana value. The link ends here.
+            int total[2] = {0, 0};
+            bool owns[2] = {false, false};
+            auto& links = b.linked_exiles;
+            for (auto it = links.begin(); it != links.end();) {
+                if (it->source_object_id != entry.source_object_id || it->on_leave ||
+                    it->until_monarch_opponent_of >= 0) {
+                    ++it;
+                    continue;
+                }
+                for (const auto& each : b.exile)
+                    if (each.identity.id == it->card && each.identity.owner >= 0 && each.identity.owner < 2) {
+                        owns[each.identity.owner] = true;
+                        total[each.identity.owner] += each.source->mana_value();
+                    }
+                it = links.erase(it);
+            }
+            for (int player : {b.active_player, 1 - b.active_player}) {
+                if (!owns[player] || !instruction.token) continue;
+                card sized = *instruction.token;   // its printed power and toughness are X (rule 111.4)
+                sized.power = total[player];
+                sized.toughness = total[player];
+                create_tokens(b, player, card_ref{std::move(sized)}, 1);
+            }
+            return must_wait();
+        }
         case effect_action::return_top_graveyard_creature: {
             const auto& graveyard = b.players[entry.controller].graveyard;
             const auto top = std::find_if(graveyard.rbegin(), graveyard.rend(), [](const card_instance& each) {
@@ -436,10 +483,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::win_game:   // rule 104.2a
             finish_game(b, entry.controller);
             return true;
-        case effect_action::grant_trigger:
-            b.turn_triggers.push_back({entry.source, entry.controller, instruction.amount, entry.source_object_id,
-                                       instruction.until_your_next_turn ? entry.controller : -1});
+        case effect_action::grant_trigger: {
+            turn_trigger granted{entry.source, entry.controller, instruction.amount, entry.source_object_id,
+                                 instruction.until_your_next_turn ? entry.controller : -1};
+            // "Whenever that creature ... this turn": about the earlier target only.
+            if (chosen.player_index >= 0 && chosen.permanent_index >= 0)
+                granted.object_id = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+            b.turn_triggers.push_back(std::move(granted));
             return false;
+        }
         case effect_action::sorceries_as_flash:   // ends as the controller's next turn begins
             b.players[entry.controller].sorceries_as_flash = true;
             return false;
@@ -584,6 +636,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             for (const auto& object : b.players[recipient].battlefield)
                 if (current_has_type(b, object, card_type::artifact)) ++with_amount.amount;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_recipient_hand) {   // "equal to the number of cards in their hand"
+        effect with_amount = instruction;
+        const int recipient = instruction.target == target_kind::opponent ? 1 - entry.controller : chosen.player_index;
+        with_amount.amount = recipient >= 0 ? static_cast<int>(b.players[recipient].hand.size()) : 0;
+        if (with_amount.amount > 0)
+            apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_x || instruction.amount_is_target_mana_value ||
                instruction.amount_is_target_power || instruction.amount_is_moved_mana_value ||
                instruction.amount_is_source_power || instruction.amount_is_count || instruction.filter.uses_x() ||
