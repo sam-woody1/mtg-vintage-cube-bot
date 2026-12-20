@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "0a3e6038503f0def01d2ed20a821bfd165b1cac99cec5e389b93600660c667c7",
-      "entries": 101
+      "sha256": "90e2c764a57d08aed5fcb6ee8b9846883866ecb5be316ffee5b3fcd3ead85dab",
+      "entries": 111
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "186c1d6cda84f62f922dbf64e3c1f9c09cfe565e5d464b979c0837c5239f1d3e",
-      "entries": 476
+      "sha256": "40546f62da5ba3dffc1b5ddf1f25417f5a43772e7a4f5d1b09620e741b12e91d",
+      "entries": 489
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 463,
-      "registered_without_gameplay": 89
+      "implemented_with_behaviour_test": 476,
+      "registered_without_gameplay": 76
     },
     "tags": {
       "activated_ability": 216,
@@ -3348,7 +3348,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 77,
@@ -3857,7 +3857,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 90,
@@ -5925,7 +5925,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 149,
@@ -7459,7 +7459,7 @@
         "counters",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 196,
@@ -9940,7 +9940,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 258,
@@ -11750,7 +11750,7 @@
         "complex_mana_cost",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 302,
@@ -15099,7 +15099,7 @@
         "counters",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 390,
@@ -15548,7 +15548,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 401,
@@ -15946,7 +15946,7 @@
         "complex_mana_cost",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 411,
@@ -16127,7 +16127,7 @@
         "copy",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 416,
@@ -16178,7 +16178,7 @@
         "keyword_gap",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 417,
@@ -16397,7 +16397,7 @@
       "missing_primitives": [
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 422,
@@ -16852,7 +16852,7 @@
         "complex_mana_cost",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 432,

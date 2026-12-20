@@ -1479,6 +1479,75 @@ worktrees and are merged, tested and mutation-checked together.
   Challenger (cascade).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane U): named keyword mechanics (done, 476 playable)
+
+- Cards: Batroc the Leaper, Sicarian Infiltrator, Pest Infestation, The Ruinous Wrecking Crew,
+  Bloodbraid Challenger, Zirda, the Dawnwaker, Lutri, the Spellchaser, Lurrus of the Dream-Den,
+  Hexdrinker, Kappa Cannoneer, Pinnacle Emissary, Pillage the Bog, Metamorphosis Fanatic. Tests are
+  in `tests/cube_stage7x_tests.cpp`. New cube token: Drone 3600 (Pinnacle Emissary).
+- Engine, counted costs and up to X: cost option kinds `multikicker` and `squad` (a permanent
+  spell's additional mana cost paid any number of times, `cost_choice::replicate`); the count is
+  the spell's X and the permanent's (`permanent::x`, which every trigger of a permanent now
+  carries as `stack_entry::x`). Multikicked at least once is kicked. `targets_x` also works on a
+  spell with {X} or a permanent with X, with `target_optional` ("each of up to X targets"; damage
+  from `source_power` counts too, dealt as one batch); `create_token_copy` takes `amount_x`
+  (squad's copies); `card_ability_modes.max_x` is "choose up to X" (`choose_min` 0).
+- Engine, cascade (rule 702.85): keyword `cascade`; the loader adds a cast trigger with action
+  `cascade`: exile until a nonland card with lesser mana value, offer to cast it free during the
+  resolution (`cast_during_resolution`), the rest on the bottom in a random order.
+- Engine, companions' own text (companion itself is left out: no sideboard or outside-the-game
+  zone): `ability_cost_reduction` without `object_filter` is every ability its controller
+  activates, from any zone (Zirda); `card_triggers.if_cast` ("if you cast it", a permanent's own
+  enters trigger; `permanent::was_cast`); `copy_spell` with target `spell` copies a target spell
+  (Lutri, `instant you_control|sorcery you_control`); static `grant_graveyard_cast` (condition
+  `your_turn`, a nonland `spell_filter`): once during each of your turns, per source permanent
+  (`permanent::graveyard_cast_turn`), cast a matching card from your graveyard for its mana cost
+  (Lurrus).
+- Engine, level up (rule 711): static condition `level` with `condition_count` and the new
+  `condition_max` (NULL for "LEVEL N+"), on a leveler's own statics; a static `adjust_stats` may
+  `set_stats` (layer 7b) only with it, and `grant_keyword` may `grant_protection`. Protection
+  from `instants` (instant spells as sources and targeters). Level up itself is an activated
+  `put_counters` of a `level` counter, sorcery speed. The generator accepts the `leveler` layout.
+- Engine, improvise (rule 702.126): keyword `improvise`; `cost_choice::tap_ids` on a spell names
+  untapped artifacts you control, each paying {1} of the generic mana after other reductions.
+- Engine, warp (rule 702.185): cost option kind `warp`, from the hand only; the loader adds the
+  delayed `warp_exile` (exile at the next end step), which grants a lasting permission with the
+  new `play_permission_terms::later_turn` (only on a later turn).
+- Engine, plot (rule 702.170): cost option kind `plot` (sorceries and permanents without flash)
+  and the special action `plot_action` / `plot_card`: at sorcery timing, pay and exile the card
+  from the hand without the stack; on a later turn it may be cast free from exile. Library looks
+  now honour `amount_multiplier` ("twice the number of lands you control").
+- Engine, miracle (rule 702.94): cost option kind `miracle`; the loader adds the card's own draw
+  trigger (first card drawn this turn, from the hand); as it resolves the owner may cast it from
+  the hand for the miracle cost (a hand permission, revoked as it finishes). A battlefield return
+  from the graveyard may carry a `counter_kind` counter ("with a lifelink counter on it").
+- Decisions: multikicker and squad counts are `cost_choice::replicate` (legal actions offer the
+  counts the mana allows, the CLI asks); up-to-X target slots follow X (or the count); cascade
+  and miracle casts are optional choices with `cast_object_id`; improvise's artifacts are
+  `tap_ids` (legal actions offer none or as many as can pay, artifacts without mana abilities
+  first; the CLI asks); warp is an alternative cost; plot is the new `plot_action` (legal actions,
+  action text "plot", the CLI command `plot <hand index>`). The replay policy needs nothing new.
+- Fixture cards 600-612 (Volley Captain, Squad Recruiter, Scrap Sweep, Mob Boss, Cascade Herald,
+  Echo Familiar, Grave Patron, Tinker Savant, Ladder Squire, Scrap Colossus, Blink Courier,
+  Patient Scheme, Sudden Insight) and engine tests, with rejected rows, in
+  `tests/keyword_mechanic_tests.cpp`.
+- Known limits: companion (rule 702.139) is not implemented, so Zirda, Lutri and Lurrus are only
+  their other text. Miracle's reveal is not modelled: the trigger always happens and the question
+  is asked as it resolves. Cascade's exiled cards are face up. Improvise is offered in the legal
+  actions only as "none" or "as many as can pay". A plotted or warped card's permission lasts while
+  it stays in exile.
+- Not yet: Winds of Abandon (overload: "each" instead of "target", and a search per exiled
+  creature); Fallen Shinobi (ninjutsu from the hand during combat, and playing the exiled cards
+  free); Otharri (experience counters, tokens entering tapped and attacking per counter, and a
+  graveyard return costing a tapped Rebel); Ocelot Pride (ascend and the city's blessing, "if you
+  gained life this turn", copies of tokens that entered this turn); Sunfall (incubate: an
+  Incubator token that transforms); Goryo's Vengeance and Through the Breach (splice onto Arcane,
+  and their delayed exile/sacrifice of "that creature"); Abhorrent Oculus (manifest dread: face-down
+  2/2s); Emperor of Bones (adapt, a linked exile and "counters are put on" triggers); Kaito
+  (ninjutsu, emblems with counters); Quantum Riddler (warp is done, but its draw replacement is
+  not).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
