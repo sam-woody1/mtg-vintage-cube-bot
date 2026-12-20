@@ -1633,6 +1633,17 @@ INSERT INTO card_types VALUES (1314, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1314, 'Legendary');
 INSERT INTO card_subtypes VALUES (1314, 'Tezzeret');
 
+-- Ugin, Eye of the Storms (CubeList.txt line 316) https://scryfall.com/card/tdm/1/ugin-eye-of-the-storms
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1316, 'Ugin, Eye of the Storms', '{7}', 'When you cast this spell, exile up to one target permanent that''s one or more colors.
+Whenever you cast a colorless spell, exile up to one target permanent that''s one or more colors.
++2: You gain 3 life and draw a card.
+0: Add {C}{C}{C}.
+−11: Search your library for any number of colorless nonland cards, exile them, then shuffle. Until end of turn, you may cast those cards without paying their mana costs.', NULL, NULL, NULL, 7);
+INSERT INTO card_types VALUES (1316, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1316, 'Legendary');
+INSERT INTO card_subtypes VALUES (1316, 'Ugin');
+
 -- Together as One (CubeList.txt line 317) https://scryfall.com/card/sos/4/together-as-one
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1317, 'Together as One', '{6}', 'Converge — Target player draws X cards, Together as One deals X damage to any target, and you gain X life, where X is the number of colors of mana spent to cast this spell.', NULL, NULL, NULL);

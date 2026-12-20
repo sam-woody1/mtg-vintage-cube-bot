@@ -450,3 +450,4 @@ The Legend of Roku
 # Stage 7 part 6 (lane P)
 Oko, Thief of Crowns
 Tezzeret, Cruel Captain
+Ugin, Eye of the Storms

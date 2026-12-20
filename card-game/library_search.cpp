@@ -32,6 +32,7 @@ zone_destination search_move(const library_search_spec& spec, int player) {
     switch (spec.destination) {
         case search_destination::hand: return {zone::hand};
         case search_destination::graveyard: return {zone::graveyard};
+        case search_destination::exile: return {zone::exile};
         case search_destination::battlefield:
         case search_destination::library_top: break;
     }
@@ -41,11 +42,24 @@ zone_destination search_move(const library_search_spec& spec, int player) {
 }
 
 namespace {
+// "Exile them. ... you may cast those cards": the resolving instruction follows the cards it moves
+// once they have moved (resume_resolution applies the follow-ups). Only a search into exile has one.
+void follow(Battle& b, const std::vector<int>& object_ids) {
+    auto& progress = *b.priority.resolving;
+    const auto& request = std::get<library_search_request>(*progress.choice);
+    if (request.spec.destination != search_destination::exile || progress.next_effect == 0) return;
+    progress.follow_up_effect = progress.next_effect - 1;
+    for (int id : object_ids)
+        if (const auto location = engine_detail::locate_card(b, id))
+            progress.follow_up_cards.push_back(engine_detail::identity_at(b, *location).id);
+}
+
 // The end of a search for up to N cards: the picked cards move together, then the library is shuffled.
 bool finish_multiple(Battle& b, int player) {
     const auto& request = std::get<library_search_request>(*b.priority.resolving->choice);
     std::vector<zone_move> moves;
     for (int id : request.chosen) moves.push_back({id, search_move(request.spec, player)});
+    follow(b, request.chosen);
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
     engine_detail::finish_resolution_choice(b);
@@ -104,6 +118,7 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
             engine_detail::finish_resolution_choice(b);
             return true;
         }
+        follow(b, {*object_id});
         if (!engine_detail::request_card_move(b, *object_id, search_move(request->spec, player))) return false;
     }
     // "Then shuffle" waits for the card to finish moving (a replacement may need a choice).

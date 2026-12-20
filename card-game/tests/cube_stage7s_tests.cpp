@@ -1,4 +1,5 @@
 // Behaviour tests for the Stage 7 part 6 (lane P) cube cards: the remaining planeswalkers.
+#include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -12,7 +13,7 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage7s_cards_with_tests = {
-    "Oko, Thief of Crowns", "Tezzeret, Cruel Captain"};
+    "Oko, Thief of Crowns", "Tezzeret, Cruel Captain", "Ugin, Eye of the Storms"};
 
 namespace {
 target at(int id) {
@@ -214,10 +215,95 @@ void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) 
                "a creature only gets the counters");
     }
 }
+
+void test_ugin(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Ugin, Eye of the Storms";
+    const mana_pool seven = pool_of(0, 0, 0, 0, 0, 7);
+    {   // When you cast it: exile up to one target permanent that's one or more colors.
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        const int mox = f.field(1, "Mox Pearl");
+        report(f.start(0, name, seven) > 0 && trigger_choice_player(f.b) == 0, name, "its cast trigger");
+        report(!f.place({at(mox)}), name, "not a colorless permanent");
+        report(f.place({at(bear)}), name, "a colored one");
+        resolve_pending(f.b);
+        report(!find_permanent(f.b, bear) && f.in_zone(f.b.exile, "Grizzly Bear") != 0 && f.first(0, name) != 0 &&
+                   f.loyalty(f.first(0, name)) == 7,
+               name, "the Bear is exiled and Ugin resolves");
+    }
+    {   // Up to one: no target.
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        report(f.start(0, name, seven) > 0, name, "cast");
+        report(trigger_choice_player(f.b) == 0 && f.place({target{}}), name, "no target");
+        resolve_pending(f.b);
+        report(f.first(0, name) != 0 && find_permanent(f.b, bear) && f.b.exile.empty(), name, "nothing is exiled");
+    }
+    {   // Whenever you cast a colorless spell.
+        fixture f(deck, all);
+        f.walker(name, 7);
+        const int bear = f.field(1, "Grizzly Bear");
+        const int other = f.field(1, "Mother of Runes");
+        report(f.start(0, "Mox Pearl", {}) > 0 && trigger_choice_player(f.b) == 0 && f.place({at(bear)}), name,
+               "a colorless spell triggers it");
+        resolve_pending(f.b);
+        report(!find_permanent(f.b, bear) && f.first(0, "Mox Pearl") != 0, name, "the Bear is exiled");
+        report(f.start(0, "Lightning Bolt", red, {player(1)}) > 0 && f.b.priority.pending.empty(), name,
+               "a red spell doesn't");
+        resolve_pending(f.b);
+        report(find_permanent(f.b, other) != nullptr, name, "the Mother stays");
+    }
+    {   // +2 and 0.
+        fixture f(deck, all);
+        const int ugin = f.walker(name, 7);
+        const auto hand = f.b.players[0].hand.size();
+        report(f.activate(ugin, 1), name, "+2");
+        resolve_pending(f.b);
+        report(f.life(0) == 23 && f.b.players[0].hand.size() == hand + 1 && f.loyalty(ugin) == 9, name,
+               "3 life and a card");
+        f.next_upkeep_of(0);
+        advance_to(f.b, turn_step::main1);
+        report(f.activate(ugin, 2) && pass_pair(f.b), name, "0");
+        report(f.b.players[0].mana.colorless == 3 && f.loyalty(ugin) == 9, name, "{C}{C}{C}");
+    }
+    {   // −11: any number of colorless nonland cards, exiled, then cast free this turn.
+        fixture f(deck, all);
+        const int ugin = f.walker(name, 11);
+        const int sol = put_on_library_top(f.b, 0, f.get("Sol Ring"));
+        const int mox = put_on_library_top(f.b, 0, f.get("Mox Jet"));
+        const int bear = put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+        const int forest = put_on_library_top(f.b, 0, f.get("Forest"));
+        report(f.activate(ugin, 3) && pass_pair(f.b), name, "−11");
+        const auto view = library_search_for(f.b, 0);
+        const auto offered = [&](int id) {
+            return view && std::any_of(view->options.begin(), view->options.end(),
+                                       [id](const auto& each) { return each.object_id == id; });
+        };
+        report(offered(sol) && offered(mox) && !offered(bear) && !offered(forest), name,
+               "colorless nonland cards only");
+        report(view && choose_library_card(f.b, 0, view->request_id, sol), name, "pick the Sol Ring");
+        report(library_search_for(f.b, 0).has_value(), name, "any number: it asks again");
+        report(view && choose_library_card(f.b, 0, view->request_id, mox), name, "and the Mox");
+        report(view && library_search_for(f.b, 0) && choose_library_card(f.b, 0, view->request_id, std::nullopt), name,
+               "then stop");
+        const int sol_exiled = f.in_zone(f.b.exile, "Sol Ring");
+        const int mox_exiled = f.in_zone(f.b.exile, "Mox Jet");
+        report(sol_exiled != 0 && mox_exiled != 0 && f.b.cast_permissions.size() == 2 && !find_permanent(f.b, ugin),
+               name, "both exiled, castable");
+        f.b.players[0].mana = {};
+        report(apply_game_action(f.b, {0, permitted_cast_action{sol_exiled, 0, {}, std::nullopt, {}}}), name,
+               "cast the Sol Ring without paying");
+        resolve_pending(f.b);
+        report(f.first(0, "Sol Ring") != 0, name, "it resolves");
+        f.next_upkeep_of(1);
+        report(temporary_cast_options(f.b, 0, mox_exiled).empty(), name, "only until end of turn");
+    }
+}
 }
 
 void run_cube_stage7s_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "cube stage 7 part 6 (lane P): the remaining planeswalkers\n";
     test_oko(deck, all);
     test_tezzeret(deck, all);
+    test_ugin(deck, all);
 }

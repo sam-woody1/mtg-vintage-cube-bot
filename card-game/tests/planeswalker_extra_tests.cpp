@@ -4,6 +4,7 @@
 #include "continuous_effects.h"
 #include "effects.h"
 #include "game_actions.h"
+#include "library_search.h"
 #include "stack.h"
 #include "test_support.h"
 #include "zones.h"
@@ -116,6 +117,39 @@ void test_filter_terms(const std::vector<card>& deck, const std::vector<card>& a
     }
 }
 
+void test_search_into_exile(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "remaining planeswalkers: searching for any number of cards, into exile\n";
+    fixture f(deck, all);
+    const int mox = put_on_library_top(f.b, 0, f.get("Mox Pearl"));
+    const int sol = put_on_library_top(f.b, 0, f.get("Sol Ring"));
+    const int jet = put_on_library_top(f.b, 0, f.get("Mox Jet"));
+    const int bear = put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    const auto size = f.b.players[0].library.size();
+    CHECK(f.start(0, "Deep Vault", pool_of(0, 1, 0, 0, 0, 2)) > 0 && pass_pair(f.b));
+    const auto view = library_search_for(f.b, 0);
+    CHECK(view && view->options.size() == 3);
+    if (!view) return;
+    CHECK(!choose_library_card(f.b, 0, view->request_id, bear));
+    CHECK(choose_library_card(f.b, 0, view->request_id, mox));
+    CHECK(choose_library_card(f.b, 0, view->request_id, sol));
+    CHECK(choose_library_card(f.b, 0, view->request_id, jet));
+    // Every match picked: it still waits for the searcher to stop.
+    const auto again = library_search_for(f.b, 0);
+    CHECK(again && again->options.empty());
+    CHECK(choose_library_card(f.b, 0, view->request_id, std::nullopt));
+    CHECK(f.b.exile.size() == 3 && f.b.players[0].library.size() == size - 3 && f.b.cast_permissions.size() == 3);
+    // Cast with its mana cost paid (not free).
+    int sol_exiled = 0;
+    for (const auto& each : f.b.exile)
+        if (each.source->card_name == "Sol Ring") sol_exiled = each.id;
+    f.b.players[0].mana = {};
+    CHECK(!apply_game_action(f.b, {0, permitted_cast_action{sol_exiled, 0, {}, std::nullopt, {}}}));
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+    CHECK(apply_game_action(f.b, {0, permitted_cast_action{sol_exiled, 0, {}, std::nullopt, {}}}));
+    resolve_pending(f.b);
+    CHECK(f.first(0, "Sol Ring") != 0);
+}
+
 void test_rejected_rows() {
     std::cout << "remaining planeswalkers: rows the loader refuses\n";
     const bad_row rows[] = {
@@ -132,6 +166,12 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET target_filter = 'colored colorless' WHERE card_id = 502", "colored and colorless"},
         {"UPDATE card_effects SET target_filter = 'trample trample' WHERE card_id = 504", "a keyword term twice"},
         {"UPDATE card_effects SET target_filter = 'nontrample' WHERE card_id = 504", "a negated keyword term"},
+        {"UPDATE card_effects SET amount = -2 WHERE card_id = 505", "a search for -2 cards"},
+        {"UPDATE card_effects SET search_destination = 'hand' WHERE card_id = 505",
+         "then_play after a search into a hand"},
+        {"UPDATE card_effects SET search_destination = 'library_top' WHERE card_id = 505",
+         "any number of cards on top of the library"},
+        {"UPDATE card_effects SET search_enters_tapped = 1 WHERE card_id = 505", "a tapped card in exile"},
     };
     expect_rejected_rows(rows, "lane P rows");
 }
@@ -141,5 +181,6 @@ void run_planeswalker_extra_tests(const std::vector<card>& deck, const std::vect
     test_exchange_control(deck, all);
     test_creature_types(deck, all);
     test_filter_terms(deck, all);
+    test_search_into_exile(deck, all);
     test_rejected_rows();
 }

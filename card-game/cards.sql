@@ -505,13 +505,15 @@ CREATE TABLE card_triggers (
 --   may list alternatives separated by '|' ('Mountain|Plains').
 --   search_filter: further restrictions using the target_filter terms below (no controller or
 --   tapped terms), e.g. 'instant mv<=2|sorcery mv<=2'.
---   search_destination: hand by default, battlefield, graveyard (Entomb), or library_top
+--   search_destination: hand by default, battlefield, graveyard (Entomb), exile, or library_top
 --   ("then shuffle and put that card on top"). A battlefield search must find only permanents.
+--   With exile, then_play may follow: "exile them ... you may cast those cards" (lane P).
 --   optional = 1: "you may". The controller chooses, as the instruction resolves, whether to do
 --   it (a declined search doesn't shuffle). Not asked when its target has become illegal.
 --   search_enters_tapped: 1 to enter tapped, 0 or NULL to enter untapped
---   amount: 0 finds one card; N (2 or more) is "search for up to N cards": the searcher picks
---   them one at a time and they move together (never to library_top).
+--   amount: 0 finds one card; N (2 or more) is "search for up to N cards" and -1 "search for any
+--   number of cards": the searcher picks them one at a time and they move together (never to
+--   library_top).
 --   graveyard actions use explicit graveyard targets. Battlefield returns use
 --   amount 0 (untapped) or 1 (tapped). Mill uses a player recipient and a count.
 --   grant_temporary_cast uses a graveyard or exile card target. A NULL
@@ -851,7 +853,7 @@ CREATE TABLE card_effects (
     search_type TEXT,
     search_supertype TEXT,
     search_subtype TEXT,
-    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top')),
+    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top', 'exile')),
     search_enters_tapped INTEGER CHECK (search_enters_tapped IN (0, 1)),
     cast_permission_cost TEXT,
     cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1)),
@@ -2976,5 +2978,12 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (502, 1, 'cast', 'damage', 2, 'creature', 1, 'colored', NULL, NULL),
     (503, 1, 'cast', 'damage', 2, 'creature', 1, 'colorless', NULL, NULL),
     (504, 1, 'cast', 'damage', 2, 'creature', 1, 'trample|haste', NULL, NULL);
+-- Deep Vault: a search for any number of cards, into exile, that may then be cast.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (505, 'Deep Vault', '{2}{U}', 'Search your library for any number of artifact cards, exile them, then shuffle. You may cast those cards this turn.', NULL, NULL);
+INSERT INTO card_types VALUES (505, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_destination,
+                          then_play) VALUES
+    (505, 1, 'cast', 'search_library', -1, 'you', 'Artifact', 'exile', 'cast');
 
 COMMIT;

@@ -137,6 +137,7 @@ static search_destination parse_search_destination(std::string_view text) {
     if (text == "battlefield") return search_destination::battlefield;
     if (text == "library_top") return search_destination::library_top;
     if (text == "graveyard") return search_destination::graveyard;
+    if (text == "exile") return search_destination::exile;
     throw std::runtime_error("Unknown search destination: " + std::string(text));
 }
 
@@ -1088,6 +1089,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         e.ability_index = read_ability_index(row.statement(), row.index("ability_index"));
         if (auto search = read_search(row, e.action)) {
             if (e.amount > 1) search->count = e.amount;   // "up to N cards"
+            if (e.amount == -1) search->count = std::numeric_limits<int>::max();   // "any number of cards"
             set_details(std::move(*search));
         }
         if (auto cast = read_temporary_cast(row, e.action)) set_details(std::move(*cast));
@@ -2135,11 +2137,12 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (e.mana().empty()) fail("add_mana needs the mana it adds");
             break;
         case effect_action::search_library:
-            // amount N (2 or more): "search for up to N cards"; 0 is one card.
+            // amount N (2 or more): "search for up to N cards"; -1: "any number of cards"; 0 is one card.
             if (!e.search() || (t != target_kind::you && t != target_kind::target_controller) || e.amount == 1 ||
-                e.amount < 0 || e.amount_is_x)
-                fail("search_library requires target 'you' or 'target_controller' and amount 0 (or 2 or more: up to N cards)");
-            if (e.amount > 1 && e.search()->destination == search_destination::library_top)
+                e.amount < -1 || e.amount_is_x)
+                fail("search_library requires target 'you' or 'target_controller' and amount 0 (or 2 or more: up to "
+                     "N cards; -1: any number)");
+            if (e.amount != 0 && e.search()->destination == search_destination::library_top)
                 fail("only one searched card goes on top of the library");
             if (!e.search()->valid_destination())
                 fail("tapped entry and battlefield search require a permanent battlefield destination");
@@ -3211,9 +3214,12 @@ static void validate_follow_ups(const card& c) {
         const bool exiles_cards = e.action == effect_action::exile_library_top ||
                                   e.action == effect_action::exile_graveyard_random ||
                                   e.action == effect_action::exile_chosen ||
-                                  e.action == effect_action::exile_graveyard_card;
+                                  e.action == effect_action::exile_graveyard_card ||
+                                  (e.action == effect_action::search_library && e.search() &&
+                                   e.search()->destination == search_destination::exile);
         if (e.then_play != impulse_play::none && !exiles_cards)
-            fail("then_play needs exile_library_top, exile_graveyard_random, exile_chosen or exile_graveyard_card");
+            fail("then_play needs exile_library_top, exile_graveyard_random, exile_chosen, exile_graveyard_card or "
+                 "a search_library into exile");
         // "Then draw that many cards": after a discard of the same ability.
         if (e.amount_is_discarded &&
             (e.action != effect_action::draw || e.amount != 0 ||

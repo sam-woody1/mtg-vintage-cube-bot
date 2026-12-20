@@ -324,7 +324,7 @@ struct target_filter {
     }
 };
 // library_top: "then shuffle and put that card on top".
-enum class search_destination { hand, battlefield, library_top, graveyard };
+enum class search_destination { hand, battlefield, library_top, graveyard, exile };
 
 constexpr bool is_battlefield_type(card_type type) {
     return type == card_type::land || type == card_type::creature || type == card_type::artifact ||

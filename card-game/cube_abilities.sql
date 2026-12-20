@@ -3316,4 +3316,21 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1314, 3, 'triggered', 'apply_continuous', 0, 'previous_target', 5, 'noncreature', NULL, NULL, 'add_subtype',
          'Robot', NULL, NULL, 'indefinite'),
     (1314, 4, 'triggered', 'apply_continuous', 0, 'previous_target', 5, 'noncreature', NULL, NULL, 'add_type',
-         'Creature', NULL, NULL, 'indefinite');
+         'Creature', NULL, NULL, 'indefinite');
+-- Ugin, Eye of the Storms: When you cast this spell, exile up to one target permanent that's one
+-- or more colors. / Whenever you cast a colorless spell, exile up to one target permanent that's
+-- one or more colors. / +2: You gain 3 life and draw a card. / 0: Add {C}{C}{C}. / −11: Search
+-- your library for any number of colorless nonland cards, exile them, then shuffle. Until end of
+-- turn, you may cast those cards without paying their mana costs.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1316, 1, 'cast', 'self', 'any', NULL), (1316, 2, 'cast', 'any', 'you', 'colorless');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (1316, 1, '', 2), (1316, 2, '', 0), (1316, 3, '', -11);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, mana, search_filter, search_destination, then_play, then_play_free) VALUES
+    (1316, 1, 'triggered', 'exile', 0, 'permanent', 1, 'colored', 1, NULL, NULL, NULL, NULL, NULL),
+    (1316, 1, 'triggered', 'exile', 0, 'permanent', 2, 'colored', 1, NULL, NULL, NULL, NULL, NULL),
+    (1316, 1, 'activated', 'gain_life', 3, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1316, 2, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1316, 1, 'activated', 'add_mana', 0, 'you', 2, NULL, NULL, '{C}{C}{C}', NULL, NULL, NULL, NULL),
+    (1316, 1, 'activated', 'search_library', -1, 'you', 3, NULL, NULL, NULL, 'colorless nonland', 'exile', 'cast', 1);

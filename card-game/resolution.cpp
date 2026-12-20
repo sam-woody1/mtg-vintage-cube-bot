@@ -124,7 +124,9 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
                         instruction.action == effect_action::exile_graveyard_card ||
                         instruction.action == effect_action::exile_library_top ||
                         instruction.action == effect_action::exile_library ||
-                        instruction.action == effect_action::exile_graveyard_random;
+                        instruction.action == effect_action::exile_graveyard_random ||
+                        (instruction.action == effect_action::search_library && instruction.search() &&
+                         instruction.search()->destination == search_destination::exile);
     for (int card : std::exchange(progress.follow_up_cards, {})) {
         int object_id = 0;
         if (exiled) {
