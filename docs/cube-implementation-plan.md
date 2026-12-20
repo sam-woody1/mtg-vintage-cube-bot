@@ -1017,15 +1017,16 @@ was; it now skips them, and the part 3 survivors are tested or removed as equiva
 
 Two lane branches remain, each cut from part 3 and not yet merged or reviewed:
 
-- `wave3/lane-j-mana-rocks`: mana rocks and artifact abilities. One WIP commit, stopped before
-  docs and mutation lists were done. Not known to build.
+- `wave3/lane-j-mana-rocks`: mana rocks and artifact abilities. Finished on
+  `wave3/lane-j-finish` (merged up with main, below); not yet merged into main.
 - `wave3/lane-l-emblems-planeswalkers`: spell-count triggers, emblems and planeswalkers. One WIP
   commit, stopped early. Not known to build; the `.laneL/` folder holds its author's scratch
   scripts and should be deleted before merging.
 - Their briefs: fixture IDs 380-399 (J) and 420-439 (L); tests in `cube_stage7m_tests.cpp` and
   `cube_stage7o_tests.cpp`. Both touch the same loader and schema lists as I and K, so expect
   keep-both merge conflicts, and regenerate `cube_cards.sql` and the coverage afterwards.
-### Part 4 (lane J): mana rocks and artifact abilities
+
+### Part 4 (lane J): mana rocks and artifact abilities (done, 391 playable)
 
 - Cards: Manifold Key, City of Traitors, Mana Crypt, Mana Vault, The One Ring, Coalition Relic,
   The Mightstone and Weakstone, Umezawa's Jitte, Vivi Ornitier, Loot, the Pathfinder, Chrome Mox,
@@ -1061,8 +1062,18 @@ Two lane branches remain, each cut from part 3 and not yet merged or reviewed:
   reminder text (Urza, Lord Protector isn't in the cube); the generator prints it as an ordinary
   card. A mana ability with a variable output that would add nothing (no imprinted card, power 0)
   can't be activated.
-- Fixture cards 380-393 and engine tests in `tests/artifact_mana_tests.cpp`.
-- Mutations: `tools/mutations/stage7m-lane-j.txt` and `engine/stage7m-artifact-mana.txt`.
+- Fixture cards 380-393 and engine tests in `tests/artifact_mana_tests.cpp`, with 74 rejected
+  rows.
+- Merged up with main after lanes I and K: the shared lists were kept both ways. A link
+  `exiled_with_source` now goes with exactly one reader: `return_linked`, `create_linked_token`
+  (lane I) or a mana ability with `imprinted_colors`. Checked: the build, CTest and a 200-game
+  fuzz run (seeds 1-200, no failures).
+- Known limits: exhaust and "once each turn" are remembered on the permanent, so a blinked or
+  returned permanent starts fresh (rule 400.7). Protection from everything covers targeting and
+  damage only. With no land card in hand, Mox Diamond goes to the graveyard without a question.
+- Not yet: no lane J card was dropped.
+- Mutations: `tools/mutations/stage7m-lane-j.txt` and `engine/stage7m-artifact-mana.txt` were
+  written with the WIP commit and have not been run since the merge; runs wait for a request.
 
 ## Per-mechanic workflow
 

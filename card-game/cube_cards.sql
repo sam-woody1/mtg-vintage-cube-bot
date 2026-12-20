@@ -2081,6 +2081,7 @@ INSERT INTO card_types VALUES (1443, 'Creature');
 INSERT INTO card_supertypes VALUES (1443, 'Legendary');
 INSERT INTO card_subtypes VALUES (1443, 'Beast'), (1443, 'Noble');
 INSERT INTO card_keywords VALUES (1443, 'vigilance'), (1443, 'haste'), (1443, 'double_strike');
+
 -- Aragorn, King of Gondor (CubeList.txt line 444) https://scryfall.com/card/ltc/5/aragorn-king-of-gondor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1444, 'Aragorn, King of Gondor', '{1}{U}{R}{W}', 'Vigilance, lifelink
