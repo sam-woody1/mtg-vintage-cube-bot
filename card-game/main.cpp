@@ -234,6 +234,24 @@ static bool do_copy_targets(Battle& b, int player) {
     return true;
 }
 
+// A modal triggered or activated ability ("choose one —"): which modes, by number. Its targets
+// then follow in printed mode order. False if input ended.
+static bool read_ability_modes(const card::mode_rule* rule, std::vector<int>& modes) {
+    if (!rule) return true;
+    std::cout << "Choose " << rule->choose_min;
+    if (rule->choose_max != rule->choose_min) std::cout << " to " << rule->choose_max;
+    std::cout << " of modes 1-" << rule->count << ". How many > ";
+    int count;
+    if (!read_int(count)) return false;
+    for (int i = 0; i < count && i < 100; ++i) {
+        std::cout << "Mode > ";
+        int mode;
+        if (!read_int(mode)) return false;
+        modes.push_back(mode);
+    }
+    return true;
+}
+
 static bool do_trigger_choice(Battle& b, int player) {
     show_board(b, player);
     const auto& pending = b.priority.pending;
@@ -251,8 +269,10 @@ static bool do_trigger_choice(Battle& b, int player) {
     const auto& entry = pending[index];
     std::vector<target> targets;
     std::vector<int> division;
-    if (!read_targets(entry.source, entry.event, targets, entry.ability_index, {}, &division)) return false;
-    if (!choose_trigger(b, player, index, targets, division)) std::cout << "Invalid targets.\n";
+    std::vector<int> modes;
+    if (!read_ability_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes)) return false;
+    if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division)) return false;
+    if (!choose_trigger(b, player, index, targets, division, modes)) std::cout << "Invalid modes or targets.\n";
     return true;
 }
 
@@ -422,8 +442,11 @@ static bool do_activation(Battle& b, int player) {
         return true;
     }
     std::vector<target> targets;
-    if (!read_targets(source.source, effect_event::activated, targets, ability_index)) return false;
     activation_payment payment;
+    if (!read_ability_modes(mode_rule_of(source.source, effect_event::activated, ability_index), payment.choice.modes))
+        return false;
+    if (!read_targets(source.source, effect_event::activated, targets, ability_index, payment.choice.modes))
+        return false;
     if (ability->loyalty_x) {
         std::cout << "X (loyalty to remove) > ";
         if (!read_int(payment.choice.x)) return false;

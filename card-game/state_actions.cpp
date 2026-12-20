@@ -1,6 +1,9 @@
 #include "battle.h"
 #include "continuous_effects.h"
 #include "zones.h"
+#include "sagas.h"
+
+#include <algorithm>
 
 void engine_detail::finish_game(Battle& b, int winner) {
     b.winner = winner;
@@ -100,11 +103,22 @@ bool check_state_based_actions(Battle& b) {
                     deaths.push_back(object.id);
             }
         }
+        // A Saga past its last chapter is sacrificed (rule 714.4), with the rest.
+        std::vector<int> sagas;
+        for (int id : engine_detail::sagas_to_sacrifice(b))
+            if (std::find(deaths.begin(), deaths.end(), id) == deaths.end()) sagas.push_back(id);
         // The legend rule (704.5j) needs its controller's choice; it pauses the game.
-        if (deaths.empty()) return engine_detail::start_legend_rule_choice(b) || changed;
+        if (deaths.empty() && sagas.empty()) return engine_detail::start_legend_rule_choice(b) || changed;
 
         changed = true;
-        engine_detail::move_battlefield_to_graveyard(b, deaths);
+        if (sagas.empty()) {
+            engine_detail::move_battlefield_to_graveyard(b, deaths);
+        } else {
+            std::vector<zone_move> batch;
+            for (int id : deaths) batch.push_back({id, {zone::graveyard}});
+            for (int id : sagas) batch.push_back({id, engine_detail::sacrifice_destination()});
+            engine_detail::move_cards_simultaneously(b, batch);
+        }
         if (b.zone_moves) return changed;
         // The checks repeat until none apply (rule 704.3): tokens that just died cease to exist.
         erase_all_tokens();

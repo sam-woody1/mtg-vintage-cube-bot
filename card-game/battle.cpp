@@ -9,6 +9,7 @@
 #include "triggers.h"
 #include "zones.h"
 #include "monarch.h"
+#include "sagas.h"
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
@@ -611,6 +612,8 @@ static void enter_step(Battle& b){
             if (b.players[b.active_player].hand.size() <= hand_size_limit(b, b.active_player))
                 engine_detail::complete_cleanup(b);
             return;
+        // As the precombat main phase begins, lore counters go on the active player's Sagas (714.3b).
+        case turn_step::main1: engine_detail::add_saga_lore_counters(b); break;
         default: break;
     }
     raise_step_begins(b);
@@ -635,8 +638,22 @@ void advance_step(Battle& b){
 }
 
 void engine_detail::next_step(Battle& b){
+    // Mana that lasts until end of combat stays as a combat step ends, if unspent: spent mana is
+    // taken from the rest of the pool first.
+    const bool in_combat = b.step == turn_step::begin_combat || b.step == turn_step::declare_attackers ||
+                           b.step == turn_step::declare_blockers || b.step == turn_step::combat_damage;
     for(Player& p : b.players) {
-        p.mana = mana_pool{};
+        mana_pool kept{};
+        if (in_combat) {
+            kept.white = std::min(p.mana.white, p.combat_mana.white);
+            kept.blue = std::min(p.mana.blue, p.combat_mana.blue);
+            kept.black = std::min(p.mana.black, p.combat_mana.black);
+            kept.red = std::min(p.mana.red, p.combat_mana.red);
+            kept.green = std::min(p.mana.green, p.combat_mana.green);
+            kept.colorless = std::min(p.mana.colorless, p.combat_mana.colorless);
+        }
+        p.mana = kept;
+        p.combat_mana = kept;
         p.restricted_mana.clear();
     }
 

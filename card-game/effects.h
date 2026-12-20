@@ -23,6 +23,15 @@ bool division_fits(const card& c, effect_event event, int ability_index, const s
 // modes (in printed order, a repeated mode once each time) replace its modal effects.
 std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,
                                            const std::vector<int>& modes = {});
+// A modal spell's mode rule (event 'cast'), or a modal triggered or activated ability's
+// (card_ability_modes); null if it isn't modal.
+const card::mode_rule* mode_rule_of(const card& c, effect_event event, int ability_index);
+// The chosen modes in printed order (rule 700.2), or nothing if the rule doesn't allow them. With
+// no rule, only choosing no modes is allowed.
+std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::vector<int> modes);
+// Every allowed choice of modes, in printed order: each count from choose_min to choose_max,
+// repeats where allowed, at most `limit` choices. With no rule: one choice of no modes.
+std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::size_t limit = 96);
 bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, int controller = -1);
 inline bool is_valid_target(const Battle& b, target_kind kind, const target& t, int controller = -1) {
     return is_valid_target(b, target_spec{kind}, t, controller);

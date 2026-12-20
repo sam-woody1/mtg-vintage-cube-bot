@@ -155,7 +155,7 @@ struct dispatch {
     bool operator()(const trigger_action& action) const {
         const auto targets = located(b, action.targets);
         return decision == decision_kind::trigger && targets &&
-            choose_trigger(b, player, action.pending_index, *targets, action.division);
+            choose_trigger(b, player, action.pending_index, *targets, action.division, action.modes);
     }
     bool operator()(const copy_action& action) const {
         const auto targets = located(b, action.targets);

@@ -152,6 +152,8 @@ enum class effect_action {
     become_monarch,          // its controller becomes the monarch (rule 724)
     create_linked_token,     // "the exiled card's owner creates an X/X token, where X is the mana value of
                              // the exiled card": for the cards still exiled with the source
+    create_token_copy,       // the controller creates a token that's a copy of the target permanent
+                             // (rule 707.2), with then_gains as part of the copy ("except it has haste")
     // About the card the trigger's event object became in its owner's graveyard ("it"):
     return_it_from_graveyard,   // return it to the battlefield under its owner's control, with `amount`
                                 // counters of `counter_kind` if named (persist)
@@ -479,6 +481,9 @@ struct effect {
     // "It's a Phyrexian in addition to its other types": each object this instruction puts onto
     // the battlefield has these subtypes for as long as it stays there.
     std::vector<std::string> then_subtypes{};
+    // add_mana: "This mana lasts until end of combat" (firebending): it stays in the pool through
+    // the combat phase's steps instead of emptying as each one ends.
+    bool mana_until_end_of_combat = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -799,6 +804,16 @@ struct card{
         int escalate_discard = 0;
     };
     std::optional<mode_rule> modes{};
+    // Modal triggered and activated abilities (card_ability_modes): "When ..., choose one —". The
+    // modes are chosen as the ability is put on the stack (rule 603.3c) or activated (602.2b).
+    struct ability_mode_rule {
+        effect_event event = effect_event::triggered;
+        int ability_index = 1;
+        mode_rule rule{};
+    };
+    std::vector<ability_mode_rule> ability_modes{};
+    // A Saga (rule 714): its highest chapter number (0: no chapter abilities).
+    int final_chapter = 0;
     const cost_option* cost_option_at(int position) const {
         for (const auto& option : cost_options)
             if (option.position == position) return &option;

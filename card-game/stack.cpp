@@ -34,27 +34,46 @@ void place_unambiguous_triggers(Battle& b) {
         const auto& first = priority.pending.front();
         const bool order_choice = priority.pending.size() > 1 &&
                                   priority.pending[1].controller == first.controller;
-        if (order_choice || !targets_needed(first.source, first.event, first.ability_index).empty()) return;
+        // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
+        if (order_choice || !targets_needed(first.source, first.event, first.ability_index).empty() ||
+            mode_rule_of(first.source, first.event, first.ability_index))
+            return;
         place_trigger(b, 0, {});
     }
     priority.holder = std::exchange(priority.recipient, -1);
 }
 
+// Whether a pending trigger can be put on the stack: some allowed choice of its modes (none, if it
+// isn't modal) has legal targets. Otherwise it is removed (rules 603.3c-d).
+bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
+    for (const auto& modes : mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index)))
+        if (has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
+                                                entry.source_object_id, modes),
+                              entry.controller))
+            return true;
+    return false;
+}
+
 }
 
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
-                    const std::vector<target>& targets, const std::vector<int>& division) {
+                    const std::vector<target>& targets, const std::vector<int>& division,
+                    const std::vector<int>& modes) {
     if (player < 0 || trigger_choice_player(b) != player) return false;
     auto& pending = b.priority.pending;
     if (pending_index >= pending.size() || pending[pending_index].controller != player) return false;
     auto& entry = pending[pending_index];
+    const auto chosen_modes = sorted_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes);
+    if (!chosen_modes) return false;
     auto captured = capture_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                      entry.source_object_id, {}, division.size()),
+                                                      entry.source_object_id, *chosen_modes, division.size()),
                                     targets, entry.controller);
     // A divided amount is divided as the trigger is put on the stack (rule 603.3d).
-    if (!captured || !division_fits(entry.source, entry.event, entry.ability_index, {}, entry.x, division, *captured))
+    if (!captured ||
+        !division_fits(entry.source, entry.event, entry.ability_index, *chosen_modes, entry.x, division, *captured))
         return false;
     entry.division = division;
+    entry.modes = *chosen_modes;
     place_trigger(b, pending_index, std::move(*captured));
     place_unambiguous_triggers(b);
     return true;
@@ -150,15 +169,19 @@ void engine_detail::grant_priority(Battle& b, int player) {
     priority.one_pass = false;
     priority.recipient = player;
     if (pending_game_event(b)) return;
-    check_state_based_actions(b);
-    if (b.step == turn_step::game_over || pending_game_event(b)) return;
-
     auto& pending = priority.pending;
-    pending.erase(std::remove_if(pending.begin(), pending.end(), [&](const stack_entry& entry) {
-        return !has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                    entry.source_object_id),
-                                  entry.controller);
-    }), pending.end());
+    // State-based actions, then triggers that can't be put on the stack are removed; that can
+    // make a state-based action apply (a Saga whose last chapter had no target, rule 714.4), so
+    // they are checked again (rule 117.5).
+    for (int round = 0; round < 8; ++round) {
+        check_state_based_actions(b);
+        if (b.step == turn_step::game_over || pending_game_event(b)) return;
+        const auto waiting = pending.size();
+        pending.erase(std::remove_if(pending.begin(), pending.end(), [&](const stack_entry& entry) {
+            return !can_be_put_on_stack(b, entry);
+        }), pending.end());
+        if (pending.size() == waiting) break;
+    }
     std::stable_partition(pending.begin(), pending.end(), [&](const stack_entry& entry) {
         return entry.controller == b.active_player;
     });

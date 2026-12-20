@@ -3,6 +3,7 @@
 #include "battle.h"
 #include "casting_permissions.h"
 #include "triggers.h"
+#include "sagas.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -267,14 +268,17 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     for (auto& event : arrivals) {
         const auto location = locate_card(b, event.object_id);
         if (!location) continue;
+        int lore = 0;   // a Saga enters with its lore counter (rule 714.3a), which triggers chapter I
         if (location->area == zone::battlefield) {
             const auto& entered = b.players[location->player].battlefield[location->index];
             event.player = entered.controller;
             event.object = permanent_filter_subject(b, entered);
+            if (event.kind == trigger_event::enters) lore = entered.counter_count("lore");
         } else {
             event.object = card_filter_subject(definition_at(b, *location), event.player);
         }
         raise_event(b, event);
+        if (lore > 0) raise_lore_counters(b, event.object_id, 0);
     }
     // "Until this leaves the battlefield": the linked cards return at once (rule 610.3a).
     for (int source : left_battlefield) return_linked_exiles(b, source, true);
@@ -406,7 +410,9 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
         const auto& entered = b.players[location->player].battlefield[location->index];
         game_event event{trigger_event::enters, id, controller, std::nullopt, trigger_zone::battlefield};
         event.object = permanent_filter_subject(b, entered);
+        const bool lore = entered.counter_count("lore") > 0;
         raise_event(b, event);
+        if (lore) raise_lore_counters(b, id, 0);
     }
     // "Whenever you create one or more tokens": once for the whole batch.
     if (const auto first = ids.empty() ? std::nullopt : locate_card(b, ids.front())) {

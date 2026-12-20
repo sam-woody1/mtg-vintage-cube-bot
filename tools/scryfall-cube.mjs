@@ -52,6 +52,10 @@ for (const name of ["domain", "avoidance"]) handWrittenKeywords.add(name);
 supportedKeywords.set("persist", "persist");
 supportedKeywords.set("infect", "infect");
 for (const name of ["escape", "annihilator", "protection"]) handWrittenKeywords.add(name);
+// Stage 7 part 5 (lane N): firebending is an attack trigger written by hand; Territorial Kavu's
+// "*" stats are its stats_equal_domain static ability.
+handWrittenKeywords.add("firebending");
+handWrittenStats.add("Territorial Kavu");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

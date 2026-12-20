@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS card_static_abilities;
 DROP TABLE IF EXISTS card_graveyard_casting;
 DROP TABLE IF EXISTS card_cost_options;
 DROP TABLE IF EXISTS card_modes;
+DROP TABLE IF EXISTS card_ability_modes;
 DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
 DROP TABLE IF EXISTS card_draw_replacements;
@@ -240,6 +241,19 @@ CREATE TABLE card_modes (
     escalate_discard INTEGER NOT NULL DEFAULT 0 CHECK (escalate_discard >= 0)
 );
 
+-- A modal triggered or activated ability ("When ..., choose one —", rule 700.2): its effect rows
+-- (event 'triggered', 'activated' or an older trigger event such as 'attacks', and this
+-- ability_index) carry mode numbers 1..N, and its controller chooses between choose_min and
+-- choose_max of them as it is put on the stack (603.3c) or activated (602.2b). No repeats.
+CREATE TABLE card_ability_modes (
+    card_id INTEGER NOT NULL REFERENCES cards(id),
+    event TEXT NOT NULL,
+    ability_index INTEGER NOT NULL DEFAULT 1 CHECK (ability_index > 0),
+    choose_min INTEGER NOT NULL DEFAULT 1 CHECK (choose_min >= 1),
+    choose_max INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (card_id, event, ability_index)
+);
+
 -- Entering replacements (the "enters tapped" kinds and permanents_enter_tapped) apply to tokens
 -- as they are created too; exile_uncast_creature only exiles nontoken creatures. A token can't
 -- have pay_life_or_enter_tapped (there is no choice as it's created).
@@ -377,7 +391,7 @@ CREATE TABLE card_triggers (
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
-        'player_attacks', 'attackers_unblocked', 'put_into_exile')),
+        'player_attacks', 'attackers_unblocked', 'put_into_exile', 'chapter')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -413,6 +427,12 @@ CREATE TABLE card_triggers (
     -- controller is the monarch and one or more creatures attack that player (not only their
     -- planeswalkers). 'attacked' (attacks): the creature attacks a player who is the monarch.
     monarch TEXT CHECK (monarch IN ('you_attacked', 'attacked')),
+    -- event 'chapter' (and only it): a Saga's chapter ability (rule 714.2), subject 'self'. It
+    -- triggers when lore counters on the Saga go from fewer than this number to at least it. A
+    -- Saga enters with a lore counter, gets another as its controller's precombat main phase
+    -- begins, and is sacrificed once it has at least its final chapter's number of them and none
+    -- of its chapter abilities is waiting or on the stack (rules 714.3-714.4).
+    chapter INTEGER NOT NULL DEFAULT 0 CHECK (chapter >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -459,6 +479,9 @@ CREATE TABLE card_triggers (
 --   permanent, then return it to the battlefield transformed under its owner's control (a new
 --   object; a planeswalker back face gets its printed loyalty). Nothing happens if it has left
 --   or changed face since the ability was put on the stack.
+--   create_token_copy (a chosen creature or permanent target, amount 0): its controller creates a
+--   token that is a copy of the target as it is now (rule 707.2); then_gains is part of the copy
+--   ("except it has haste"), and then_delayed follows the token.
 --   create_emblem (target 'you', a planeswalker's loyalty ability): its controller gets an emblem
 --   with the granted card_triggers row whose ability_index is `amount`; it lasts the game.
 --   no_maximum_hand_size (target 'you', amount 0, a planeswalker's loyalty ability): an emblem
@@ -724,7 +747,7 @@ CREATE TABLE card_effects (
                              -- ("If this creature is a Spirit": 'Spirit')
     condition_count INTEGER NOT NULL DEFAULT 0,   -- controls_at_least, graveyard_at_least: how many;
                                                   -- (not_)nth_resolution: which time
-    mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
+    mode INTEGER CHECK (mode > 0),   -- a modal spell's or ability's mode (card_modes, card_ability_modes)
     target_filter TEXT,
     search_filter TEXT,
     optional INTEGER CHECK (optional IN (0, 1)),
@@ -784,6 +807,9 @@ CREATE TABLE card_effects (
     -- to its other types").
     then_subtype TEXT,
     divided INTEGER CHECK (divided IN (0, 1)),
+    -- add_mana with one fixed output (firebending): "This mana lasts until end of combat." It stays
+    -- in its controller's pool, if unspent, as each combat step ends, until combat ends.
+    mana_until_end_of_combat INTEGER CHECK (mana_until_end_of_combat IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -2492,5 +2518,55 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (410, 1, 'cast', 'damage', 2, 'any', 1, NULL, NULL, NULL),
     (411, 1, 'enters', 'damage', 1, 'any', 1, NULL, NULL, NULL),
     (412, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL);
+
+-- Original fixtures for Sagas and modal triggered and activated abilities (Stage 7 part 5, lane N).
+-- Tale of Trials and Short Tale are Sagas (the last chapter of Tale of Trials targets); Lore Quill
+-- puts lore counters on a permanent; Choosing Raider has a modal attack trigger with a targeted
+-- mode; Twofold Herald a "choose one or both" enters trigger (an older trigger event); Mode Engine
+-- a modal activated ability; Binding Choice a modal trigger whose modes all need a target;
+-- Mirror Lens makes a hasty token copy that is sacrificed at the next end step; Ember Dancer adds
+-- mana that lasts until end of combat.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (460, 'Tale of Trials', '{1}{W}', '(As this Saga enters and after your draw step, add a lore counter.) I — You gain 1 life. II — You gain 2 life. III — Tale of Trials deals 2 damage to target creature.', NULL, NULL),
+    (461, 'Lore Quill', '{1}', '{0}: Put two lore counters on target permanent.', NULL, NULL),
+    (462, 'Choosing Raider', '{1}{R}', 'Whenever this creature attacks, choose one — You gain 2 life; or this creature deals 1 damage to any target.', 2, 2),
+    (463, 'Twofold Herald', '{2}{U}', 'When this creature enters, choose one or both — Draw a card; and/or you gain 3 life.', 1, 1),
+    (464, 'Mode Engine', '{2}', '{1}: Choose one — You gain 1 life; or Mode Engine deals 1 damage to target player.', NULL, NULL),
+    (465, 'Mirror Lens', '{1}', '{T}: Create a token that''s a copy of target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.', NULL, NULL),
+    (466, 'Ember Dancer', '{1}{R}', 'Whenever this creature attacks, add {R}{R}. This mana lasts until end of combat.', 1, 1),
+    (467, 'Binding Choice', '{2}{W}', 'When this creature enters, choose one — Destroy target creature an opponent controls; or tap target creature an opponent controls.', 2, 2),
+    (468, 'Short Tale', '{G}', '(As this Saga enters and after your draw step, add a lore counter.) I — Draw a card. II — You gain 2 life.', NULL, NULL);
+INSERT INTO card_types VALUES (460, 'Enchantment'), (461, 'Artifact'), (462, 'Creature'), (463, 'Creature'),
+    (464, 'Artifact'), (465, 'Artifact'), (466, 'Creature'), (467, 'Creature'), (468, 'Enchantment');
+INSERT INTO card_subtypes VALUES (460, 'Saga'), (462, 'Human'), (462, 'Warrior'), (463, 'Wizard'), (466, 'Human'),
+    (467, 'Cleric'), (468, 'Saga');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES
+    (461, 1, '{0}', 0), (464, 1, '{1}', 0), (465, 1, '', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, chapter) VALUES
+    (460, 1, 'chapter', 'self', 1), (460, 2, 'chapter', 'self', 2), (460, 3, 'chapter', 'self', 3),
+    (468, 1, 'chapter', 'self', 1), (468, 2, 'chapter', 'self', 2),
+    (462, 1, 'attacks', 'self', 0), (466, 1, 'attacks', 'self', 0), (467, 1, 'enters', 'self', 0);
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max) VALUES
+    (462, 'triggered', 1, 1, 1), (463, 'enters', 1, 1, 2), (464, 'activated', 1, 1, 1), (467, 'triggered', 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mode, counter_kind,
+                          target_filter, mana, mana_until_end_of_combat, then_gains, then_delayed) VALUES
+    (460, 1, 'triggered', 'gain_life', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (460, 1, 'triggered', 'gain_life', 2, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (460, 1, 'triggered', 'damage', 2, 'creature', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (468, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (468, 1, 'triggered', 'gain_life', 2, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (461, 1, 'activated', 'put_counters', 2, 'permanent', 1, NULL, 'lore', NULL, NULL, NULL, NULL, NULL),
+    (462, 1, 'triggered', 'gain_life', 2, 'you', 1, 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (462, 2, 'triggered', 'damage', 1, 'any', 1, 2, NULL, NULL, NULL, NULL, NULL, NULL),
+    (463, 1, 'enters', 'draw', 1, 'you', 1, 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (463, 2, 'enters', 'gain_life', 3, 'you', 1, 2, NULL, NULL, NULL, NULL, NULL, NULL),
+    (464, 1, 'activated', 'gain_life', 1, 'you', 1, 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (464, 2, 'activated', 'damage', 1, 'player', 1, 2, NULL, NULL, NULL, NULL, NULL, NULL),
+    (465, 1, 'activated', 'create_token_copy', 0, 'creature', 1, NULL, NULL, 'nonlegendary you_control', NULL, NULL,
+         'haste', 1),
+    (465, 1, 'delayed', 'sacrifice_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (466, 1, 'triggered', 'add_mana', 0, 'you', 1, NULL, NULL, NULL, '{R}{R}', 1, NULL, NULL),
+    (467, 1, 'triggered', 'destroy', 0, 'creature', 1, 1, NULL, 'opponent_controls', NULL, NULL, NULL, NULL),
+    (467, 2, 'triggered', 'tap', 0, 'creature', 1, 2, NULL, 'opponent_controls', NULL, NULL, NULL, NULL);
 
 COMMIT;

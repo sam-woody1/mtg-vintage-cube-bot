@@ -25,7 +25,8 @@ enum class trigger_event {
     player_attacks,       // a player attacks with one or more creatures, once per combat ("whenever you attack")
     attackers_unblocked,  // one or more creatures attacking a player aren't blocked, once per combat
                           // (`player` attacks)
-    put_into_exile        // a card is put into exile from a library or a graveyard (`player` owns it)
+    put_into_exile,       // a card is put into exile from a library or a graveyard (`player` owns it)
+    lore_counters         // lore counters are put on a permanent (a Saga's chapter abilities, rule 714.2c)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),
@@ -56,4 +57,7 @@ struct trigger_condition {
     bool replicated = false; // only if the source spell's replicate cost was paid (rule 702.56a)
     // Only if the source permanent had no -1/-1 counters on it as the event happened (persist).
     bool no_minus_counters = false;
+    // lore_counters: a Saga's chapter ability (rule 714.2c). It triggers when the number of lore
+    // counters on its source goes from less than `chapter` to at least `chapter`.
+    int chapter = 0;
 };

@@ -112,6 +112,14 @@ INSERT INTO card_types VALUES (1020, 'Creature');
 INSERT INTO card_supertypes VALUES (1020, 'Legendary');
 INSERT INTO card_subtypes VALUES (1020, 'Human'), (1020, 'Soldier');
 
+-- Cosmogrand Zenith (CubeList.txt line 22) https://scryfall.com/card/eoe/9/cosmogrand-zenith
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1022, 'Cosmogrand Zenith', '{2}{W}', 'Whenever you cast your second spell each turn, choose one —
+• Create two 1/1 white Human Soldier creature tokens.
+• Put a +1/+1 counter on each creature you control.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1022, 'Creature');
+INSERT INTO card_subtypes VALUES (1022, 'Human'), (1022, 'Soldier');
+
 -- Elite Spellbinder (CubeList.txt line 23) https://scryfall.com/card/stx/17/elite-spellbinder
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1023, 'Elite Spellbinder', '{2}{W}', 'Flying
@@ -1144,10 +1152,42 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1247, 'Goblin Bombardment', '{1}{R}', 'Sacrifice a creature: This enchantment deals 1 damage to any target.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1247, 'Enchantment');
 
+-- Fable of the Mirror-Breaker // Reflection of Kiki-Jiki (CubeList.txt line 249) https://scryfall.com/card/neo/141/fable-of-the-mirror-breaker-reflection-of-kiki-jiki
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1249, 'Fable of the Mirror-Breaker', '{2}{R}', '(As this Saga enters and after your draw step, add a lore counter.)
+I — Create a 2/2 red Goblin Shaman creature token with "Whenever this token attacks, create a Treasure token."
+II — You may discard up to two cards. If you do, draw that many cards.
+III — Exile this Saga, then return it to the battlefield transformed under your control.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1249, 'Enchantment');
+INSERT INTO card_subtypes VALUES (1249, 'Saga');
+-- Fable of the Mirror-Breaker // Reflection of Kiki-Jiki, face Reflection of Kiki-Jiki (CubeList.txt line 249) https://scryfall.com/card/neo/141/fable-of-the-mirror-breaker-reflection-of-kiki-jiki
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4249, 'Reflection of Kiki-Jiki', '', '{1}, {T}: Create a token that''s a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.', 2, 2, NULL, 1);
+INSERT INTO card_types VALUES (4249, 'Enchantment'), (4249, 'Creature');
+INSERT INTO card_subtypes VALUES (4249, 'Goblin'), (4249, 'Shaman');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1249, 4249, 'transform', 'R');
+
 -- Sneak Attack (CubeList.txt line 250) https://scryfall.com/card/dmr/139/sneak-attack
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1250, 'Sneak Attack', '{3}{R}', '{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1250, 'Enchantment');
+
+-- The Legend of Roku // Avatar Roku (CubeList.txt line 251) https://scryfall.com/card/tla/145/the-legend-of-roku-avatar-roku
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1251, 'The Legend of Roku', '{2}{R}{R}', '(As this Saga enters and after your draw step, add a lore counter.)
+I — Exile the top three cards of your library. Until the end of your next turn, you may play those cards.
+II — Add one mana of any color.
+III — Exile this Saga, then return it to the battlefield transformed under your control.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1251, 'Enchantment');
+INSERT INTO card_subtypes VALUES (1251, 'Saga');
+-- The Legend of Roku // Avatar Roku, face Avatar Roku (CubeList.txt line 251) https://scryfall.com/card/tla/145/the-legend-of-roku-avatar-roku
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4251, 'Avatar Roku', '', 'Firebending 4 (Whenever this creature attacks, add {R}{R}{R}{R}. This mana lasts until end of combat.)
+{8}: Create a 4/4 red Dragon creature token with flying and firebending 4.', 4, 4, NULL, 1);
+INSERT INTO card_types VALUES (4251, 'Creature');
+INSERT INTO card_supertypes VALUES (4251, 'Legendary');
+INSERT INTO card_subtypes VALUES (4251, 'Avatar');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1251, 4251, 'transform', '');
 
 -- Avacyn's Pilgrim (CubeList.txt line 252) https://scryfall.com/card/mic/132/avacyns-pilgrim
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1799,6 +1839,15 @@ Terror from the Deep — When this creature enters, it fights up to one target c
 INSERT INTO card_types VALUES (1395, 'Creature');
 INSERT INTO card_subtypes VALUES (1395, 'Tyranid');
 INSERT INTO card_keywords VALUES (1395, 'ravenous');
+
+-- Territorial Kavu (CubeList.txt line 396) https://scryfall.com/card/mh2/216/territorial-kavu
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1396, 'Territorial Kavu', '{R}{G}', 'Domain — Territorial Kavu''s power and toughness are each equal to the number of basic land types among lands you control.
+Whenever this creature attacks, choose one —
+• Discard a card. If you do, draw a card.
+• Exile up to one target card from a graveyard.', 0, 0, NULL);
+INSERT INTO card_types VALUES (1396, 'Creature');
+INSERT INTO card_subtypes VALUES (1396, 'Kavu');
 
 -- Figure of Fable (CubeList.txt line 401) https://scryfall.com/card/ecl/224/figure-of-fable
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

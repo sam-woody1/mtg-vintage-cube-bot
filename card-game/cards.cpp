@@ -273,6 +273,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"owner_shuffles_graveyard", effect_action::owner_shuffles_graveyard},
     {"play_from_graveyard", effect_action::play_from_graveyard},
     {"exile_instead_of_graveyard", effect_action::exile_instead_of_graveyard},
+    {"create_token_copy", effect_action::create_token_copy},
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -1219,8 +1220,9 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         }
         if (row.supplied("mode")) {
             e.mode = row.integer("mode");
-            if (e.mode < 1 || e.event != effect_event::cast)
-                throw std::runtime_error("mode belongs to a spell's own effects");
+            // A modal spell's, or a modal triggered or activated ability's (card_ability_modes).
+            if (e.mode < 1 || e.event == effect_event::reflexive || e.event == effect_event::delayed)
+                throw std::runtime_error("mode belongs to a spell's own effects or a triggered or activated ability's");
             if (e.condition == effect_condition::if_you_did || e.target == target_kind::target_controller ||
                 e.target == target_kind::previous_target)
                 throw std::runtime_error("a modal instruction can't depend on an earlier instruction");
@@ -1260,6 +1262,13 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (row.supplied("target_filter"))
             e.filter = parse_target_filter(row.text("target_filter"), true);
         if (row.supplied("exile_if_dies")) e.exile_if_dies = row.flag("exile_if_dies");
+        if (row.supplied("mana_until_end_of_combat")) {
+            e.mana_until_end_of_combat = row.flag("mana_until_end_of_combat");
+            // Firebending: "add {R}{R}{R}{R}. This mana lasts until end of combat."
+            if (e.mana_until_end_of_combat &&
+                (e.action != effect_action::add_mana || e.mana().size() != 1 || e.amount_is_x))
+                throw std::runtime_error("mana_until_end_of_combat is for add_mana with one fixed output");
+        }
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
     }
@@ -1717,9 +1726,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::into_library && e.action != effect_action::damage &&
         e.action != effect_action::return_to_hand && e.action != effect_action::tap &&
         e.action != effect_action::untap && e.action != effect_action::tap_or_untap &&
-        e.action != effect_action::exile_return)
+        e.action != effect_action::exile_return && e.action != effect_action::create_token_copy)
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
-             "return_to_hand, tap, untap, tap_or_untap and exile_return");
+             "return_to_hand, tap, untap, tap_or_untap, exile_return and create_token_copy");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token &&
         (e.action != effect_action::create_linked_token || e.token_tapped || e.token_attacking))
         fail("token_card_id, token_tapped and token_attacking are for create_token");
@@ -2201,6 +2210,14 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (e.token_card_id <= 0 || !c.is_permanent() || e.event != effect_event::triggered)
                 fail("create_linked_token is a permanent's triggered instruction with a token_card_id");
             break;
+        case effect_action::create_token_copy:
+            // "Create a token that's a copy of target creature, except it has haste": the keyword is
+            // part of the copy (rule 707.9b), so it lasts.
+            if ((t != target_kind::creature && t != target_kind::permanent) || e.amount != 0 || e.optional ||
+                e.then_gains_until_end_of_turn || !e.then_subtypes.empty())
+                fail("create_token_copy needs a chosen creature or permanent target and amount 0; its then_gains "
+                     "is part of the copy");
+            break;
         case effect_action::change_control:
             fail("this action can't be loaded from card data");
             break;
@@ -2319,7 +2336,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"blocks", trigger_event::blocks}, {"transforms", trigger_event::transforms},
         {"you_become_target", trigger_event::you_become_target},
         {"player_attacks", trigger_event::player_attacks}, {"attackers_unblocked", trigger_event::attackers_unblocked},
-        {"put_into_exile", trigger_event::put_into_exile}};
+        {"put_into_exile", trigger_event::put_into_exile}, {"chapter", trigger_event::lore_counters}};
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -2354,6 +2371,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
     }
     condition.nth_this_turn = row.integer("nth_this_turn");
     condition.min_nth_this_turn = row.integer("min_nth_this_turn");
+    // A Saga's chapter ability (rule 714.2): its chapter number, and only it has one.
+    condition.chapter = row.integer("chapter");
+    if ((condition.chapter > 0) != (condition.event == trigger_event::lore_counters))
+        throw std::runtime_error("event 'chapter' needs a positive chapter number, and only it has one");
     if (row.supplied("granted")) ability.granted = row.flag("granted");
     ability.once_per_batch = row.flag("once_per_batch");
     if (row.supplied("or_copy")) condition.or_copy = row.flag("or_copy");
@@ -2629,6 +2650,12 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             (!c.has_subtype("Equipment") || ability.granted ||
              (!on_battlefield_object && event != trigger_event::becomes_target)))
             fail("subject 'attached' is an Equipment's trigger about the creature it equips");
+        // A chapter ability (rule 714.2b) is a Saga's own, about lore counters put on it.
+        if (event == trigger_event::lore_counters &&
+            (condition.subject != trigger_subject::self || ability.granted || !c.has_subtype("Saga") ||
+             condition.player != trigger_player::any || !ability.filter.empty() || ability.once_per_batch ||
+             ability.if_controls_count > 0 || ability.if_graveyard_count > 0))
+            fail("a chapter ability is a Saga's own, with subject 'self' and no player, filter or condition");
         if (std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
                 return e.event == effect_event::triggered && e.ability_index == ability.ability_index;
             })) fail("a card_triggers row has no 'triggered' effect rows");
@@ -2704,6 +2731,13 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         if (!own_cast && !own_graveyard && !ability.granted && (is_spell || (!is_land && !c.is_permanent())))
             fail("this trigger needs a battlefield source");
     }
+    // A Saga's chapters run from I to its final chapter (rule 714.2d), each with an ability.
+    if (c.has_subtype("Saga") != (c.final_chapter > 0)) fail("a Saga, and only a Saga, has chapter abilities");
+    for (int chapter = 1; chapter <= c.final_chapter; ++chapter)
+        if (std::none_of(c.triggers.begin(), c.triggers.end(), [chapter](const triggered_ability& ability) {
+                return ability.condition.chapter == chapter;
+            }))
+            fail("chapter " + std::to_string(chapter) + " has no ability");
     for (const auto& e : c.effects) {
         if (e.event == effect_event::reflexive &&
             std::count_if(c.effects.begin(), c.effects.end(), [&](const effect& other) {
@@ -2727,7 +2761,8 @@ static void validate_follow_ups(const card& c) {
         const bool to_battlefield = e.action == effect_action::put_from_hand ||
                                     e.action == effect_action::return_graveyard_to_battlefield ||
                                     e.action == effect_action::return_graveyard_to_owner_battlefield ||
-                                    e.action == effect_action::return_top_graveyard_creature;
+                                    e.action == effect_action::return_top_graveyard_creature ||
+                                    e.action == effect_action::create_token_copy;
         const bool to_exile = e.action == effect_action::exile && e.target == target_kind::permanent;
         if (e.then_gains && !to_battlefield) fail("then_gains needs an instruction that puts a card onto the battlefield");
         if (!e.then_subtypes.empty() && !to_battlefield)
@@ -2876,8 +2911,12 @@ static void validate_target_mana_value(const card& c, const effect& e) {
 
 // A modal spell: a card_modes row and modes 1..N on its own effects, each with an instruction.
 // A permanent can't be modal: its card has no cast instructions (validate_card_shape).
+static void validate_ability_modes(const card& c);
 static void validate_modes(const card& c) {
-    const bool modal_effects = std::any_of(c.effects.begin(), c.effects.end(), [](const effect& e) { return e.mode > 0; });
+    validate_ability_modes(c);
+    const bool modal_effects = std::any_of(c.effects.begin(), c.effects.end(), [](const effect& e) {
+        return e.mode > 0 && e.event == effect_event::cast;
+    });
     if (!c.modes) {
         if (modal_effects) throw std::runtime_error(c.card_name + ": modal effects need a card_modes row");
         return;
@@ -2886,7 +2925,9 @@ static void validate_modes(const card& c) {
     const auto& rule = *c.modes;
     if (rule.count < 2) fail("a modal spell has two or more modes");
     for (int mode = 1; mode <= rule.count; ++mode)
-        if (std::none_of(c.effects.begin(), c.effects.end(), [mode](const effect& e) { return e.mode == mode; }))
+        if (std::none_of(c.effects.begin(), c.effects.end(), [mode](const effect& e) {
+                return e.mode == mode && e.event == effect_event::cast;
+            }))
             fail("mode " + std::to_string(mode) + " has no instructions");
     for (const effect& e : c.effects)
         if (e.event == effect_event::cast && e.mode == 0) fail("every instruction of a modal spell belongs to a mode");
@@ -2895,6 +2936,52 @@ static void validate_modes(const card& c) {
     if (rule.repeatable && rule.choose_max < 2) fail("repeatable modes need two or more choices");
     if (rule.escalate_discard > 0 && (rule.choose_max < 2 || rule.repeatable))
         fail("escalate pays for each mode after the first, of different modes");
+}
+
+// Modal triggered and activated abilities (card_ability_modes): like a modal spell's, each of
+// the ability's instructions belongs to one of its modes 1..N, and the modes are chosen as it is
+// put on the stack (rule 603.3c) or activated (rule 602.2b). No repeats and no escalate.
+static void validate_ability_modes(const card& c) {
+    const auto fail = [&](const std::string& why) { throw std::runtime_error(c.card_name + ": " + why); };
+    for (std::size_t i = 0; i < c.ability_modes.size(); ++i) {
+        const auto& modal = c.ability_modes[i];
+        const bool ability = modal.event == effect_event::activated || modal.event == effect_event::triggered ||
+                             preset_trigger(modal.event) != nullptr;
+        if (!ability) fail("card_ability_modes is for a triggered or activated ability");
+        for (std::size_t j = 0; j < i; ++j)
+            if (c.ability_modes[j].event == modal.event && c.ability_modes[j].ability_index == modal.ability_index)
+                fail("one card_ability_modes row per ability");
+        const auto belongs = [&](const effect& e) {
+            return e.event == modal.event && e.ability_index == modal.ability_index;
+        };
+        if (std::none_of(c.effects.begin(), c.effects.end(), belongs)) fail("card_ability_modes names no ability");
+        const auto& rule = modal.rule;
+        if (rule.count < 2) fail("a modal ability has two or more modes");
+        for (int mode = 1; mode <= rule.count; ++mode)
+            if (std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+                    return belongs(e) && e.mode == mode;
+                }))
+                fail("mode " + std::to_string(mode) + " has no instructions");
+        for (const effect& e : c.effects)
+            if (belongs(e) && e.mode == 0) fail("every instruction of a modal ability belongs to a mode");
+        if (rule.choose_min < 1 || rule.choose_max < rule.choose_min) fail("choose_max is below choose_min");
+        if (rule.choose_max > rule.count) fail("more modes chosen than there are");
+    }
+    for (const effect& e : c.effects) {
+        if (e.mode == 0 || e.event == effect_event::cast) continue;
+        if (std::none_of(c.ability_modes.begin(), c.ability_modes.end(), [&](const card::ability_mode_rule& modal) {
+                return modal.event == e.event && modal.ability_index == e.ability_index;
+            }))
+            fail("an ability's modal effects need a card_ability_modes row");
+        // "Discard a card. If you do, draw a card": the discard is in the same mode.
+        if ((e.amount_is_discarded || e.amount_is_discarded_nonland) &&
+            std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                return &earlier < &e && earlier.event == e.event && earlier.ability_index == e.ability_index &&
+                       earlier.mode == e.mode &&
+                       (earlier.action == effect_action::discard || earlier.action == effect_action::discard_chosen);
+            }))
+            fail("a modal amount_from 'discarded' reads a discard in the same mode");
+    }
 }
 
 // Converge reads the colors of mana spent to cast the spell, so only an instant's or sorcery's
@@ -3253,6 +3340,25 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             c.modes = rule;   // count is set once every effect is loaded
         }
     }
+    // Modal triggered and activated abilities ("When ..., choose one —").
+    if (require_table(db.get(), "card_ability_modes")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_ability_modes ORDER BY card_id, event, ability_index;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")),
+                                  "card_ability_modes");
+            try {
+                card::ability_mode_rule modal;
+                modal.event = parse_event(row.text("event"));
+                modal.ability_index = read_ability_index(row.statement(), row.index("ability_index"));
+                modal.rule.choose_min = row.integer("choose_min");
+                modal.rule.choose_max = row.integer("choose_max");
+                c.ability_modes.push_back(modal);   // count is set once every effect is loaded
+            } catch (const std::runtime_error& error) {
+                throw std::runtime_error(c.card_name + ": " + error.what());
+            }
+        }
+    }
 
     if (require_table(db.get(), "card_zone_replacements")) {
         auto rows = prepare(db.get(),
@@ -3468,9 +3574,17 @@ std::vector<card> load_all_cards(const std::string& database_path) {
 
     for (card& c : cards) {
         if (c.modes)
-            for (const effect& e : c.effects) c.modes->count = std::max(c.modes->count, e.mode);
+            for (const effect& e : c.effects)
+                if (e.event == effect_event::cast) c.modes->count = std::max(c.modes->count, e.mode);
+        for (auto& modal : c.ability_modes)
+            for (const effect& e : c.effects)
+                if (e.event == modal.event && e.ability_index == modal.ability_index)
+                    modal.rule.count = std::max(modal.rule.count, e.mode);
         // A planeswalker enters with its printed loyalty (rule 306.5b).
         if (c.has_type(card_type::planeswalker) && c.loyalty > 0) c.entering_counters.emplace_back("loyalty", c.loyalty);
+        // A Saga enters with a lore counter (rule 714.3a), which triggers chapter I.
+        for (const auto& ability : c.triggers) c.final_chapter = std::max(c.final_chapter, ability.condition.chapter);
+        if (c.final_chapter > 0) c.entering_counters.emplace_back("lore", 1);
     }
     for (const card& c : cards) {
         validate_card(c);
