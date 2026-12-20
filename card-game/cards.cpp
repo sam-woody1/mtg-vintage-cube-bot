@@ -1347,8 +1347,10 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (counts) e.condition_filter = parse_target_filter(row.text("condition_filter"), true);   // "other than this"
         if (e.condition == effect_condition::target_matches) {
             // Lane S: or "the token" a create_token_copy made ("If the token isn't a creature").
-            if (!is_chosen_target_kind(e.target) && e.target != target_kind::created_token)
-                throw std::runtime_error("target_matches needs a chosen target or 'created_token'");
+            // Lane T: or "it", the earlier chosen target ("If it isn't a creature", Does Machines).
+            if (!is_chosen_target_kind(e.target) && e.target != target_kind::created_token &&
+                e.target != target_kind::previous_target)
+                throw std::runtime_error("target_matches needs a chosen target, 'previous_target' or 'created_token'");
             e.condition_filter = parse_target_filter(row.text("condition_filter"));
             if (e.condition_filter.another)
                 throw std::runtime_error("condition_filter can't use 'another'");

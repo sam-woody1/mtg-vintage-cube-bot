@@ -3913,3 +3913,37 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     VALUES (1073, 1, 'triggered', 'create_token', 1, 'you', 1, 3001);
 INSERT INTO card_static_abilities (card_id, position, effect, amount, object_filter)
     VALUES (1073, 1, 'ability_cost_reduction', 1, 'artifact');
+
+-- Does Machines: When this Class enters, mill two cards, draw two cards, then discard two cards. /
+-- {1}{U}: Level 2 / When this Class becomes level 2, return up to two target artifact cards from
+-- your graveyard to your hand. / {4}{U}: Level 3 / At the beginning of combat on your turn, put
+-- three +1/+1 counters on target artifact you control. If it isn't a creature, it becomes a 0/0
+-- Robot creature in addition to its other types.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed, level_up) VALUES
+    (1132, 2, '{1}{U}', 1, 2), (1132, 3, '{4}{U}', 1, 3);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, class_level) VALUES
+    (1132, 1, 'enters', 'self', 'any', NULL, 0),
+    (1132, 4, 'becomes_level', 'self', 'any', NULL, 2),
+    (1132, 5, 'step_begins', 'any', 'you', 'begin_combat', 3);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, target_group, counter_kind, continuous_operation, continuous_argument,
+                          continuous_power, continuous_toughness, duration, condition, condition_filter) VALUES
+    (1132, 1, 'triggered', 'mill', 2, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1132, 2, 'triggered', 'draw', 2, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1132, 3, 'triggered', 'discard', 2, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1132, 1, 'activated', 'gain_level', 2, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+         NULL),
+    (1132, 1, 'activated', 'gain_level', 3, 'none', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+         NULL),
+    (1132, 4, 'triggered', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 4, 'artifact', 1, 1, NULL, NULL,
+         NULL, NULL, NULL, NULL, NULL, NULL),
+    (1132, 5, 'triggered', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 4, 'artifact', 1, 1, NULL, NULL,
+         NULL, NULL, NULL, NULL, NULL, NULL),
+    (1132, 6, 'triggered', 'put_counters', 3, 'permanent', 5, 'artifact you_control', NULL, NULL, '+1/+1', NULL,
+         NULL, NULL, NULL, NULL, NULL, NULL),
+    (1132, 7, 'triggered', 'apply_continuous', 0, 'previous_target', 5, NULL, NULL, NULL, NULL, 'set_stats', NULL,
+         0, 0, 'indefinite', 'target_matches', 'noncreature'),
+    (1132, 8, 'triggered', 'apply_continuous', 0, 'previous_target', 5, NULL, NULL, NULL, NULL, 'add_subtype',
+         'Robot', NULL, NULL, 'indefinite', 'target_matches', 'noncreature'),
+    (1132, 9, 'triggered', 'apply_continuous', 0, 'previous_target', 5, NULL, NULL, NULL, NULL, 'add_type',
+         'Creature', NULL, NULL, 'indefinite', 'target_matches', 'noncreature');

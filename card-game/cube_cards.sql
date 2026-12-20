@@ -780,6 +780,17 @@ Whenever you cast an instant or sorcery spell, create a 1/1 blue and red Otter c
 INSERT INTO card_types VALUES (1131, 'Enchantment');
 INSERT INTO card_subtypes VALUES (1131, 'Class');
 
+-- Does Machines (CubeList.txt line 132) https://scryfall.com/card/tmt/34/does-machines
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1132, 'Does Machines', '{1}{U}', '(Gain the next level as a sorcery to add its ability.)
+When this Class enters, mill two cards, draw two cards, then discard two cards.
+{1}{U}: Level 2
+When this Class becomes level 2, return up to two target artifact cards from your graveyard to your hand.
+{4}{U}: Level 3
+At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it isn''t a creature, it becomes a 0/0 Robot creature in addition to its other types.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1132, 'Enchantment');
+INSERT INTO card_subtypes VALUES (1132, 'Class');
+
 -- Concealing Curtains // Revealing Eye (CubeList.txt line 133) https://scryfall.com/card/vow/101/concealing-curtains-revealing-eye
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1133, 'Concealing Curtains', '{B}', 'Defender

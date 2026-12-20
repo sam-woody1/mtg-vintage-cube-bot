@@ -19,7 +19,7 @@
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
     "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw",
-    "Inti, Seneschal of the Sun", "Forensic Gadgeteer"};
+    "Inti, Seneschal of the Sun", "Forensic Gadgeteer", "Does Machines"};
 
 namespace {
 target at(int id) {
@@ -269,6 +269,57 @@ void test_forensic_gadgeteer(const std::vector<card>& deck, const std::vector<ca
     report(f.b.players[0].hand.size() == hand + 1 && f.b.players[0].mana.total() == 0, name, "draws a card");
 }
 
+void test_does_machines(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Does Machines";
+    fixture f(deck, all);
+    set_hand(f.b, 0, {});
+    for (const char* each : {"Forest", "Forest", "Mountain", "Mountain"}) put_on_library_top(f.b, 0, f.get(each));
+    const auto library = f.b.players[0].library.size();
+    report(f.start(0, name, pool_of(0, 1, 0, 0, 0, 1)) > 0, name, "casts for {1}{U}");
+    for (int i = 0; i < 10; ++i) {
+        if (const auto discard = hand_choice_for(f.b, 0)) {
+            CHECK(choose_hand_cards(f.b, 0, discard->request_id, default_hand_choice(*discard)));
+            continue;
+        }
+        if (trigger_choice_player(f.b) >= 0) { CHECK(choose_trigger(f.b, trigger_choice_player(f.b), 0)); continue; }
+        if (f.b.priority.stack.empty() || !pass_pair(f.b)) break;
+    }
+    report(f.b.players[0].library.size() == library - 4 && f.b.players[0].hand.empty() &&
+               f.b.players[0].graveyard.size() == 4,
+           name, "enters: mill two, draw two, discard two");
+    const int machines = f.first(0, name);
+    // Level 2: up to two artifact cards back.
+    f.b.players[0].graveyard.clear();
+    const int ring_card = add_to_graveyard(f.b, 0, f.get("Sol Ring"));
+    add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    report(f.activate(0, machines, 2, {}, pool_of(0, 1, 0, 0, 0, 1)), name, "level 2 for {1}{U}");
+    report(f.until_trigger(), name, "becomes level 2: the trigger");
+    target card;
+    card.graveyard_id = ring_card;
+    report(apply_game_action(f.b, {0, trigger_action{0, {card, target{}}}}), name,
+           "targets one artifact card (up to two)");
+    resolve_pending(f.b);
+    report(f.in_zone(f.b.players[0].hand, "Sol Ring") != 0, name, "returns it to hand");
+    // Level 3: at the beginning of combat, three counters; a noncreature artifact becomes a 0/0 Robot.
+    const int ring = f.field(0, "Sol Ring");
+    report(f.activate(0, machines, 3, {}, pool_of(0, 1, 0, 0, 0, 4)), name, "level 3 for {4}{U}");
+    resolve_pending(f.b);
+    advance_to(f.b, turn_step::begin_combat);
+    report(f.until_trigger(), name, "beginning of combat");
+    CHECK(apply_game_action(f.b, {0, trigger_action{0, {at(ring)}}}));
+    resolve_pending(f.b);
+    report(f.object(ring) && current_has_type(f.b, *f.object(ring), card_type::creature) &&
+               current_has_subtype(f.b, *f.object(ring), "Robot") && f.power(ring) == 3 && f.toughness(ring) == 3,
+           name, "a noncreature artifact becomes a 0/0 Robot creature with three counters");
+    // Next turn an artifact creature stays as it is, plus counters.
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::begin_combat);
+    report(f.until_trigger(), name, "again next turn");
+    CHECK(apply_game_action(f.b, {0, trigger_action{0, {at(ring)}}}));
+    resolve_pending(f.b);
+    report(f.power(ring) == 6 && f.toughness(ring) == 6, name, "an artifact creature just gets the counters");
+}
+
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
     fixture f(deck, all);
@@ -445,4 +496,5 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_alpha_deathclaw(deck, all);
     test_inti(deck, all);
     test_forensic_gadgeteer(deck, all);
+    test_does_machines(deck, all);
 }
