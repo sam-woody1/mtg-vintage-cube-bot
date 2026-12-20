@@ -26,7 +26,7 @@ The counts come from a heuristic tagger run over the Oracle text. Each one is th
 | 4 | Triggers, delayed effects, variable amounts (done) | 247 | 24 |
 | 5 | Static effects, alternative costs, modes, choices (266 after part 3) | ~453 | ~189 |
 | 6 | Planeswalkers, attachments, faces, copy (done, 289) | 552 | ~99 |
-| 7 | Remaining cards, ranked by payoff (334 after part 2) | 552 | 263 |
+| 7 | Remaining cards, ranked by payoff (361 after part 3) | 552 | 263 |
 
 Stage 5 is large. It will be split into sub-stages when it starts.
 
@@ -821,7 +821,7 @@ worktrees and are merged, tested and mutation-checked together.
   be played from a graveyard yet (no MDFC land faces exist).
 - Mutations: `tools/mutations/stage7g-player-rules.txt` and `tools/mutations/engine/stage7g.txt`.
 
-### Part 3 (lane E): subtypes and lasting continuous effects
+### Part 3 (lane E): subtypes and lasting continuous effects (done, 343 playable)
 
 - Layer 4 now has subtypes: `permanent_characteristics::subtypes`, `current_has_subtype`, and
   continuous operations `add_subtype` and `set_subtypes` (arguments are subtypes separated by
@@ -853,7 +853,7 @@ worktrees and are merged, tested and mutation-checked together.
   the triggered mana ability "whenever you tap a creature for mana, add an additional {G}").
 - Mutations: `tools/mutations/stage7h-lane-e.txt` and `tools/mutations/engine/stage7h-subtypes.txt`.
 
-### Part 3 (lane F): combat restrictions and attack triggers
+### Part 3 (lane F): combat restrictions and attack triggers (done, 348 playable)
 
 - Trigger events `player_attacks` ("whenever you attack": once per combat, as one or more
   creatures are declared as attackers; player 'opponent' is "whenever an opponent attacks") and
@@ -893,7 +893,7 @@ worktrees and are merged, tested and mutation-checked together.
 - Mutations: `tools/mutations/stage7i-combat-attack-triggers.txt` and
   `tools/mutations/engine/stage7i-combat.txt`.
 
-### Part 3 (lane G): impulse play and dash (done, 307 playable)
+### Part 3 (lane G): impulse play and dash (done, 353 playable)
 
 - Cards: Ragavan, Nimble Pilferer, Laelia, the Blade Reforged, Elite Spellbinder, Practiced
   Scrollsmith and Tersa Lightshatter. Tests are in `tests/cube_stage7j_tests.cpp`.
@@ -921,7 +921,7 @@ worktrees and are merged, tested and mutation-checked together.
   power), Fallen Shinobi (ninjutsu), The Legend of Roku (Sagas and firebending). A permission
   can't cast an adventure or back face (as before).
 
-### Part 3, lane H: divided damage and copies of spells (done, 310 playable)
+### Part 3 (lane H): divided damage and copies of spells (done, 361 playable)
 
 - Cards: Fury, Pyrokinesis, Fire Covenant (divided damage); Brain Freeze, Tendrils of Agony
   (storm); Lose Focus (replicate); Chain of Smog, Chain Lightning ("that player may copy this

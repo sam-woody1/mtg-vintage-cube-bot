@@ -392,17 +392,18 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1098, 'Stern Scolding', '{U}', 'Counter target creature spell with power or toughness 2 or less.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1098, 'Instant');
 
--- Consult the Star Charts (CubeList.txt line 100) https://scryfall.com/card/eoe/51/consult-the-star-charts
-INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
-    VALUES (1100, 'Consult the Star Charts', '{1}{U}', 'Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)
-Look at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.', NULL, NULL, NULL);
-INSERT INTO card_types VALUES (1100, 'Instant');
 -- Brain Freeze (CubeList.txt line 99) https://scryfall.com/card/vma/57/brain-freeze
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1099, 'Brain Freeze', '{1}{U}', 'Target player mills three cards.
 Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1099, 'Instant');
 INSERT INTO card_keywords VALUES (1099, 'storm');
+
+-- Consult the Star Charts (CubeList.txt line 100) https://scryfall.com/card/eoe/51/consult-the-star-charts
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1100, 'Consult the Star Charts', '{1}{U}', 'Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)
+Look at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1100, 'Instant');
 
 -- Counterspell (CubeList.txt line 101) https://scryfall.com/card/dsc/114/counterspell
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -645,6 +646,7 @@ At the beginning of your end step, you draw a card and lose 1 life.', 3, 3, NULL
 INSERT INTO card_types VALUES (1147, 'Creature');
 INSERT INTO card_supertypes VALUES (1147, 'Legendary');
 INSERT INTO card_subtypes VALUES (1147, 'Human'), (1147, 'Scientist'), (1147, 'Villain');
+
 -- Troll of Khazad-dûm (CubeList.txt line 149) https://scryfall.com/card/hoc/191/troll-of-khazad-d%C3%BBm
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1149, 'Troll of Khazad-dûm', '{5}{B}', 'This creature can''t be blocked except by three or more creatures.
@@ -927,6 +929,7 @@ Choose a Background (You can have a Background as a second commander.)', 2, 2, N
 INSERT INTO card_types VALUES (1210, 'Creature');
 INSERT INTO card_supertypes VALUES (1210, 'Legendary');
 INSERT INTO card_subtypes VALUES (1210, 'Goblin'), (1210, 'Shaman');
+
 -- Laelia, the Blade Reforged (CubeList.txt line 211) https://scryfall.com/card/soc/246/laelia-the-blade-reforged
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1211, 'Laelia, the Blade Reforged', '{2}{R}', 'Haste
@@ -1018,6 +1021,7 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1233, 'Mine Collapse', '{3}{R}', 'If it''s your turn, you may sacrifice a Mountain rather than pay this spell''s mana cost.
 Mine Collapse deals 5 damage to target creature or planeswalker.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1233, 'Instant');
+
 -- Pyrokinesis (CubeList.txt line 235) https://scryfall.com/card/ema/143/pyrokinesis
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1235, 'Pyrokinesis', '{4}{R}{R}', 'You may exile a red card from your hand rather than pay this spell''s mana cost.
@@ -1586,17 +1590,18 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1370, 'Memory Jar', '{5}', '{T}, Sacrifice this artifact: Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1370, 'Artifact');
 
--- Portal to Phyrexia (CubeList.txt line 374) https://scryfall.com/card/bro/240/portal-to-phyrexia
-INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
-    VALUES (1374, 'Portal to Phyrexia', '{9}', 'When this artifact enters, each opponent sacrifices three creatures of their choice.
-At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control. It''s a Phyrexian in addition to its other types.', NULL, NULL, NULL);
-INSERT INTO card_types VALUES (1374, 'Artifact');
 -- Coveted Jewel (CubeList.txt line 372) https://scryfall.com/card/msc/196/coveted-jewel
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1372, 'Coveted Jewel', '{6}', 'When this artifact enters, draw three cards.
 {T}: Add three mana of any one color.
 Whenever one or more creatures an opponent controls attack you and aren''t blocked, that player draws three cards and gains control of this artifact. Untap it.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1372, 'Artifact');
+
+-- Portal to Phyrexia (CubeList.txt line 374) https://scryfall.com/card/bro/240/portal-to-phyrexia
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1374, 'Portal to Phyrexia', '{9}', 'When this artifact enters, each opponent sacrifices three creatures of their choice.
+At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control. It''s a Phyrexian in addition to its other types.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1374, 'Artifact');
 
 -- No More Lies (CubeList.txt line 375) https://scryfall.com/card/mkm/221/no-more-lies
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1671,6 +1676,7 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 As long as you have one or fewer cards in hand, this creature gets +2/+2 and has menace.', 3, 3, NULL);
 INSERT INTO card_types VALUES (1390, 'Creature');
 INSERT INTO card_subtypes VALUES (1390, 'Devil'), (1390, 'Detective');
+
 -- Fire Covenant (CubeList.txt line 391) https://scryfall.com/card/ecc/54/fire-covenant
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1391, 'Fire Covenant', '{1}{B}{R}', 'As an additional cost to cast this spell, pay X life.
@@ -1700,6 +1706,14 @@ INSERT INTO card_types VALUES (1395, 'Creature');
 INSERT INTO card_subtypes VALUES (1395, 'Tyranid');
 INSERT INTO card_keywords VALUES (1395, 'ravenous');
 
+-- Figure of Fable (CubeList.txt line 401) https://scryfall.com/card/ecl/224/figure-of-fable
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1401, 'Figure of Fable', '{G/W}', '{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.
+{1}{G/W}{G/W}: If this creature is a Scout, it becomes a Kithkin Soldier with base power and toughness 4/5.
+{3}{G/W}{G/W}{G/W}: If this creature is a Soldier, it becomes a Kithkin Avatar with base power and toughness 7/8 and protection from each of your opponents.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1401, 'Creature');
+INSERT INTO card_subtypes VALUES (1401, 'Kithkin');
+
 -- Arwen, Mortal Queen (CubeList.txt line 403) https://scryfall.com/card/ltr/193/arwen-mortal-queen
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1403, 'Arwen, Mortal Queen', '{1}{G}{W}', 'Arwen enters with an indestructible counter on her.
@@ -1715,13 +1729,6 @@ When this creature enters, you may search your library for up to two artifact, c
 INSERT INTO card_types VALUES (1404, 'Artifact'), (1404, 'Creature');
 INSERT INTO card_subtypes VALUES (1404, 'Construct');
 INSERT INTO card_keywords VALUES (1404, 'first_strike'), (1404, 'trample');
--- Figure of Fable (CubeList.txt line 401) https://scryfall.com/card/ecl/224/figure-of-fable
-INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
-    VALUES (1401, 'Figure of Fable', '{G/W}', '{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.
-{1}{G/W}{G/W}: If this creature is a Scout, it becomes a Kithkin Soldier with base power and toughness 4/5.
-{3}{G/W}{G/W}{G/W}: If this creature is a Soldier, it becomes a Kithkin Avatar with base power and toughness 7/8 and protection from each of your opponents.', 1, 1, NULL);
-INSERT INTO card_types VALUES (1401, 'Creature');
-INSERT INTO card_subtypes VALUES (1401, 'Kithkin');
 
 -- Torsten, Founder of Benalia (CubeList.txt line 406) https://scryfall.com/card/dmc/47/torsten-founder-of-benalia
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1868,6 +1875,7 @@ Landfall — Whenever a land you control enters, you gain 4 life if this is the 
 INSERT INTO card_types VALUES (1448, 'Creature');
 INSERT INTO card_supertypes VALUES (1448, 'Legendary');
 INSERT INTO card_subtypes VALUES (1448, 'Elemental');
+
 -- Celestial Colonnade (CubeList.txt line 450) https://scryfall.com/card/uma/238/celestial-colonnade
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1450, 'Celestial Colonnade', '', 'This land enters tapped.
