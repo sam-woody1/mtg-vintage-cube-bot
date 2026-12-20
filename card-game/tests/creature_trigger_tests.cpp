@@ -2,7 +2,9 @@
 // with original fixture cards 580-599 (cards.sql). "If it was kicked" triggers and offspring-style
 // token copies, backup's "if that's another creature", and devoid.
 #include "continuous_effects.h"
+#include "casting_permissions.h"
 #include "game_actions.h"
+#include "hand_choice.h"
 #include "optional_choice.h"
 #include "test_support.h"
 #include "zones.h"
@@ -229,6 +231,52 @@ void test_boast_monstrosity(const std::vector<card>& deck, const std::vector<car
     }
 }
 
+void test_discard_batch_and_end_step(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane T: \"discard one or more cards\" and \"until your next end step\"\n";
+    {
+        fixture f(deck, all);
+        f.field(0, "Discard Muse");
+        f.b.players[0].life = 20;
+        CHECK(f.start(0, "Faithless Looting", pool_of(0, 0, 0, 1, 0, 0)) > 0);
+        CHECK(pass_pair(f.b));
+        if (const auto choice = hand_choice_for(f.b, 0)) CHECK(choose_hand_cards(f.b, 0, choice->request_id,
+                                                                                default_hand_choice(*choice)));
+        resolve_pending(f.b);
+        CHECK(f.b.players[0].life == 21);   // two cards, one trigger
+    }
+    const auto exiled_playable = [](const fixture& f) {
+        for (const auto& each : f.b.exile)
+            if (each.identity.owner == 0 && !temporary_cast_options(f.b, 0, each.id).empty()) return true;
+        return false;
+    };
+    {   // Cast in your main phase: until this turn's end step, so not next turn.
+        fixture f(deck, all);
+        CHECK(f.cast("Delayed Spark", pool_of(0, 0, 0, 1, 0, 0)));
+        CHECK(exiled_playable(f));
+        advance_to(f.b, turn_step::end);
+        CHECK(exiled_playable(f));
+        f.next_upkeep_of(1);
+        CHECK(!exiled_playable(f));
+    }
+    {   // Cast in the opponent's turn: until your next turn's end step.
+        fixture f(deck, all);
+        f.next_upkeep_of(1);
+        advance_to(f.b, turn_step::main1);
+        // A sorcery can't be cast now: grant the permission as a resolving instant would.
+        const int top = put_on_library_top(f.b, 0, f.get("Forest"));
+        CHECK(engine_detail::request_card_move(f.b, top, {zone::exile}));
+        play_permission_terms terms;
+        terms.lands = true;
+        terms.until_end_step_of = 0;
+        const int moved = f.b.exile.back().id;
+        CHECK(grant_temporary_cast_permission(f.b, 0, moved, std::nullopt, false, false, terms));
+        f.next_upkeep_of(0);
+        CHECK(exiled_playable(f));
+        f.next_upkeep_of(1);
+        CHECK(!exiled_playable(f));
+    }
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_triggers SET event = 'step_begins', subject = 'any', step = 'upkeep' WHERE card_id = 580 AND "
@@ -266,6 +314,8 @@ void test_rejected_rows() {
          "monstrosity of a target"},
         {"UPDATE card_effects SET amount = 0 WHERE card_id = 587 AND event = 'activated'", "monstrosity 0"},
         {"UPDATE card_triggers SET subject = 'another' WHERE card_id = 587", "becomes_monstrous of another"},
+        {"UPDATE card_triggers SET event = 'draws' WHERE card_id = 588", "once_per_batch on draws"},
+        {"UPDATE card_effects SET then_play = NULL WHERE card_id = 589", "your_next_end_step without then_play"},
     };
     expect_rejected_rows(rows, "lane T rows");
 }
@@ -277,5 +327,6 @@ void run_creature_trigger_tests(const std::vector<card>& deck, const std::vector
     test_devoid(all);
     test_energy(deck, all);
     test_boast_monstrosity(deck, all);
+    test_discard_batch_and_end_step(deck, all);
     test_rejected_rows();
 }

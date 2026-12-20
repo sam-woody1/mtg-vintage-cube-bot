@@ -18,7 +18,8 @@
 
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
-    "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw"};
+    "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw",
+    "Inti, Seneschal of the Sun"};
 
 namespace {
 target at(int id) {
@@ -206,6 +207,51 @@ void test_alpha_deathclaw(const std::vector<card>& deck, const std::vector<card>
     report(f.power(deathclaw) == 10 && trigger_choice_player(f.b) < 0, name, "already monstrous: nothing happens");
 }
 
+void test_inti(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Inti, Seneschal of the Sun";
+    fixture f(deck, all);
+    const int inti = f.field(0, name);
+    const int bear = f.field(0, "Grizzly Bear");
+    set_hand(f.b, 0, {f.get("Forest"), f.get("Lightning Bolt")});
+    put_on_library_top(f.b, 0, f.get("Mountain"));
+    f.attack({inti, bear});
+    resolve_pending(f.b);
+    const auto choice = optional_choice_for(f.b, 0);
+    report(choice.has_value(), name, "whenever you attack: may discard a card");
+    CHECK(answer_optionals(f.b, {true}) == 1);
+    for (int i = 0; i < 4; ++i) {
+        if (const auto discard = hand_choice_for(f.b, 0)) {
+            CHECK(choose_hand_cards(f.b, 0, discard->request_id, {f.in_zone(f.b.players[0].hand, "Forest")}));
+            continue;
+        }
+        if (trigger_choice_player(f.b) == 0 && f.b.priority.pending.front().source->card_name == name &&
+            f.b.priority.pending.front().event == effect_event::reflexive) {
+            CHECK(apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}));
+            continue;
+        }
+        if (trigger_choice_player(f.b) >= 0) { CHECK(choose_trigger(f.b, trigger_choice_player(f.b), 0)); continue; }
+        if (f.b.priority.stack.empty() || !pass_pair(f.b)) break;
+    }
+    resolve_pending(f.b);
+    report(f.counters(bear, "+1/+1") == 1 && f.has(bear, keyword::trample), name,
+           "when you do: a +1/+1 counter and trample on an attacking creature");
+    const int mountain = f.in_zone(f.b.exile, "Mountain");
+    report(mountain != 0 && !temporary_cast_options(f.b, 0, mountain).empty(), name,
+           "the discard exiles the top card; it may be played");
+    advance_to(f.b, turn_step::main2);
+    engine_detail::grant_priority(f.b, 0);
+    report(cast_with_permission(f.b, 0, mountain) && f.first(0, "Mountain") != 0, name, "plays the exiled land");
+    // Declining: no counter.
+    fixture g(deck, all);
+    const int other = g.field(0, name);
+    set_hand(g.b, 0, {g.get("Forest")});
+    g.attack({other});
+    resolve_pending(g.b);
+    CHECK(answer_optionals(g.b, {false}) == 1);
+    resolve_pending(g.b);
+    report(g.counters(other, "+1/+1") == 0 && g.b.players[0].hand.size() == 1, name, "declined: nothing");
+}
+
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
     fixture f(deck, all);
@@ -380,4 +426,5 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_galvanic_discharge(deck, all);
     test_broadside_bombardiers(deck, all);
     test_alpha_deathclaw(deck, all);
+    test_inti(deck, all);
 }

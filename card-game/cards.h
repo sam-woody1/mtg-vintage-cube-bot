@@ -219,7 +219,8 @@ enum class effect_action {
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
 // be played as, by whom and for how long.
 enum class impulse_play { none, cast, play };   // play: a land may be played too (rule 305.1)
-enum class impulse_duration { end_of_turn, end_of_your_next_turn, while_exiled };
+// Lane T: your_next_end_step: "until your next end step" (Inti).
+enum class impulse_duration { end_of_turn, end_of_your_next_turn, while_exiled, your_next_end_step };
 
 // How an exile is linked to the permanent whose ability exiled the card (rule 610.3).
 enum class exile_link {

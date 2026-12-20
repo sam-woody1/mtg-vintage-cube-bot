@@ -1213,6 +1213,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             if (until == "end_of_turn") e.then_play_until = impulse_duration::end_of_turn;
             else if (until == "end_of_your_next_turn") e.then_play_until = impulse_duration::end_of_your_next_turn;
             else if (until == "while_exiled") e.then_play_until = impulse_duration::while_exiled;
+            else if (until == "your_next_end_step") e.then_play_until = impulse_duration::your_next_end_step;   // lane T
             else throw std::runtime_error("unknown then_play_until: " + until);
         }
         if (row.supplied("then_play_free")) e.then_play_free = row.flag("then_play_free");
@@ -3103,8 +3104,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (condition.or_copy && (condition.event != trigger_event::cast || condition.subject == trigger_subject::self))
         throw std::runtime_error("or_copy is for cast triggers about other spells (\"whenever you cast or copy\")");
     if (ability.once_per_batch && condition.event != trigger_event::leaves_battlefield &&
-        condition.event != trigger_event::put_into_exile && condition.event != trigger_event::deals_combat_damage)
-        throw std::runtime_error("once_per_batch is for leaves_battlefield, put_into_exile and deals_combat_damage");
+        condition.event != trigger_event::put_into_exile && condition.event != trigger_event::deals_combat_damage &&
+        condition.event != trigger_event::discards)   // lane T: "whenever you discard one or more cards"
+        throw std::runtime_error("once_per_batch is for leaves_battlefield, put_into_exile, deals_combat_damage and "
+                                 "discards");
     if (row.supplied("monarch")) {
         const std::string monarch = row.text("monarch");
         if (monarch == "you_attacked") ability.monarch = triggered_ability::monarch_rule::you_attacked;

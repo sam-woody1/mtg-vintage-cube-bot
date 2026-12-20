@@ -1084,7 +1084,10 @@ CREATE TABLE card_effects (
     -- the player's land plays; a spell follows its usual timing and may use an alternative cost
     -- (not when free).
     then_play TEXT CHECK (then_play IN ('cast', 'play')),
-    then_play_until TEXT CHECK (then_play_until IN ('end_of_turn', 'end_of_your_next_turn', 'while_exiled')),
+    -- Lane T: 'your_next_end_step': "until your next end step": the cleanup of the controller's turn
+    -- whose end step began after the grant.
+    then_play_until TEXT CHECK (then_play_until IN ('end_of_turn', 'end_of_your_next_turn', 'while_exiled',
+                                                    'your_next_end_step')),
     then_play_free INTEGER CHECK (then_play_free IN (0, 1)),
     then_play_cost_increase INTEGER CHECK (then_play_cost_increase > 0),
     then_play_by_owner INTEGER CHECK (then_play_by_owner IN (0, 1)),
@@ -3325,4 +3328,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (586, 1, 'activated', 'damage', 1, 'any', 1, 'plus_sacrificed'),
     (587, 1, 'activated', 'monstrosity', 2, 'self', 1, NULL),
     (587, 1, 'triggered', 'gain_life', 3, 'you', 2, NULL);
+-- Lane T: Discard Muse: "Whenever you discard one or more cards, you gain 1 life." Delayed Spark:
+-- "Exile the top card of your library. You may play that card until your next end step."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (588, 'Discard Muse', '{1}{B}', 'Whenever you discard one or more cards, you gain 1 life.', 1, 1),
+    (589, 'Delayed Spark', '{R}', 'Exile the top card of your library. You may play that card until your next end step.', NULL, NULL);
+INSERT INTO card_types VALUES (588, 'Creature'), (589, 'Sorcery');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, once_per_batch) VALUES
+    (588, 1, 'discards', 'any', 'you', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_play, then_play_until) VALUES
+    (588, 1, 'triggered', 'gain_life', 1, 'you', 1, NULL, NULL),
+    (589, 1, 'cast', 'exile_library_top', 1, 'you', 1, 'play', 'your_next_end_step');
 COMMIT;

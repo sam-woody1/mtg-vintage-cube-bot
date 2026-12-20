@@ -12,6 +12,7 @@ struct play_permission_terms {
     int cost_increase = 0;       // "A spell cast this way costs {N} more to cast"
     bool alternatives = false;   // an alternative cost (evoke, dash, ...) may be paid instead of the mana cost
     int until_end_of_turn_of = -1;   // "until the end of your next turn": this player's (-1: this turn)
+    int until_end_step_of = -1;      // lane T: "until your next end step": this player's
 };
 
 struct temporary_cast_permission {
@@ -25,6 +26,9 @@ struct temporary_cast_permission {
     bool lasting = false;   // for as long as the card stays in that zone (an adventure, rule 715.4), not this turn
     play_permission_terms terms{};
     int turns_started = 0;  // terms.until_end_of_turn_of's Player::turns_started when it was granted
+    // Lane T: granted during terms.until_end_step_of's own turn, before its end step began: that
+    // turn's end step is the next one.
+    bool before_end_step = false;
 };
 
 bool grant_temporary_cast_permission(Battle& b, int player, int object_id,

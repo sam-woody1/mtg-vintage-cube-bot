@@ -245,6 +245,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     std::vector<int> ids;
     std::vector<int> left_battlefield;
     int exile_batch = 0;   // "one or more cards are put into exile": these cards together
+    int discard_batch = 0;   // lane T: "one or more cards are discarded"
     std::vector<int> shuffled;   // owners whose library a card was shuffled into
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
@@ -277,8 +278,13 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             const int player = owner ? owner->player : -1;
             if (origin != trigger_zone::battlefield)
                 arrivals.push_back({trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard});
-            if (plan.move.discard)
-                arrivals.push_back({trigger_event::discards, id, player, trigger_zone::hand, trigger_zone::graveyard});
+            if (plan.move.discard) {
+                // Lane T: "whenever you discard one or more cards": these cards together.
+                if (discard_batch == 0) discard_batch = b.next_event_batch++;
+                game_event event{trigger_event::discards, id, player, trigger_zone::hand, trigger_zone::graveyard};
+                event.batch = discard_batch;
+                arrivals.push_back(event);
+            }
         } else if (destination == zone::exile &&
                    (origin == trigger_zone::library || origin == trigger_zone::graveyard)) {
             if (exile_batch == 0) exile_batch = b.next_event_batch++;

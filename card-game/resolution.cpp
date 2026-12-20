@@ -177,6 +177,8 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
             terms.alternatives = !instruction.then_play_free;
             if (instruction.then_play_until == impulse_duration::end_of_your_next_turn)
                 terms.until_end_of_turn_of = entry.controller;
+            if (instruction.then_play_until == impulse_duration::your_next_end_step)   // lane T
+                terms.until_end_step_of = entry.controller;
             const auto location = engine_detail::locate_card(b, object_id);
             const int player = instruction.then_play_by_owner && location
                 ? engine_detail::identity_at(b, *location).owner : entry.controller;

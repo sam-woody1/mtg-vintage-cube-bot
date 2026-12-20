@@ -1145,6 +1145,14 @@ INSERT INTO card_types VALUES (1199, 'Creature');
 INSERT INTO card_subtypes VALUES (1199, 'Human'), (1199, 'Rogue');
 INSERT INTO card_keywords VALUES (1199, 'menace');
 
+-- Inti, Seneschal of the Sun (CubeList.txt line 202) https://scryfall.com/card/lci/156/inti-seneschal-of-the-sun
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1202, 'Inti, Seneschal of the Sun', '{1}{R}', 'Whenever you attack, you may discard a card. When you do, put a +1/+1 counter on target attacking creature. It gains trample until end of turn.
+Whenever you discard one or more cards, exile the top card of your library. You may play that card until your next end step.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1202, 'Creature');
+INSERT INTO card_supertypes VALUES (1202, 'Legendary');
+INSERT INTO card_subtypes VALUES (1202, 'Human'), (1202, 'Knight');
+
 -- Ivora, Insatiable Heir (CubeList.txt line 203) https://scryfall.com/card/j25/50/ivora-insatiable-heir
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1203, 'Ivora, Insatiable Heir', '{1}{R}', 'Trample

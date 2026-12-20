@@ -30,6 +30,11 @@ bool grant_temporary_cast_permission(Battle& b, int player, int object_id,
                                   b.turn_number, alternate_cost, exile_on_leave_stack, lasting, terms});
     if (valid_player(terms.until_end_of_turn_of))
         b.cast_permissions.back().turns_started = b.players[terms.until_end_of_turn_of].turns_started;
+    if (valid_player(terms.until_end_step_of)) {   // lane T
+        b.cast_permissions.back().turns_started = b.players[terms.until_end_step_of].turns_started;
+        b.cast_permissions.back().before_end_step = b.active_player == terms.until_end_step_of &&
+                                                    b.step < turn_step::end;
+    }
     return true;
 }
 
@@ -42,7 +47,8 @@ std::vector<temporary_cast_permission> temporary_cast_options(const Battle& b, i
     for (const auto& permission : b.cast_permissions)
         if (permission.player == player && permission.object_id == object_id &&
             permission.source_zone == location->area &&
-            (permission.lasting || permission.turn == b.turn_number || permission.terms.until_end_of_turn_of >= 0))
+            (permission.lasting || permission.turn == b.turn_number || permission.terms.until_end_of_turn_of >= 0 ||
+             permission.terms.until_end_step_of >= 0))
             options.push_back(permission);
     return options;
 }
@@ -60,6 +66,9 @@ void engine_detail::expire_cast_permissions(Battle& b) {
     auto& permissions = b.cast_permissions;
     permissions.erase(std::remove_if(permissions.begin(), permissions.end(), [&b](const auto& entry) {
         if (entry.lasting) return false;
+        if (const int player = entry.terms.until_end_step_of; valid_player(player))   // lane T
+            return b.active_player == player &&
+                   (entry.before_end_step || b.players[player].turns_started > entry.turns_started);
         const int until = entry.terms.until_end_of_turn_of;
         return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
     }), permissions.end());

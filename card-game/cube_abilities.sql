@@ -3885,3 +3885,21 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1425, 1, 'triggered', 'destroy', 0, 'permanent', 1),
     (1425, 2, 'triggered', 'destroy', 0, 'permanent', 2),
     (1425, 1, 'activated', 'monstrosity', 4, 'self', 3);
+
+-- Inti, Seneschal of the Sun: Whenever you attack, you may discard a card. When you do, put a +1/+1
+-- counter on target attacking creature. It gains trample until end of turn. / Whenever you discard
+-- one or more cards, exile the top card of your library. You may play that card until your next end
+-- step.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, once_per_batch) VALUES
+    (1202, 1, 'player_attacks', 'any', 'you', 0),
+    (1202, 2, 'discards', 'any', 'you', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, condition,
+                          counter_kind, target_filter, continuous_operation, continuous_argument, then_play,
+                          then_play_until) VALUES
+    (1202, 1, 'triggered', 'discard', 1, 'you', 1, 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1202, 2, 'triggered', 'reflexive_trigger', 1, 'none', 1, 0, 'if_you_did', NULL, NULL, NULL, NULL, NULL, NULL),
+    (1202, 3, 'triggered', 'exile_library_top', 1, 'you', 2, 0, NULL, NULL, NULL, NULL, NULL, 'play',
+         'your_next_end_step'),
+    (1202, 1, 'reflexive', 'put_counters', 1, 'creature', 1, 0, NULL, '+1/+1', 'attacking', NULL, NULL, NULL, NULL),
+    (1202, 2, 'reflexive', 'apply_continuous', 0, 'previous_target', 1, 0, NULL, NULL, NULL, 'grant_keyword',
+         'trample', NULL, NULL);
