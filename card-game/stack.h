@@ -68,6 +68,7 @@ struct stack_entry {
     bool bought_back = false;    // cast with its buyback cost paid: to its owner's hand as it resolves
     // How many colors of mana were spent to cast it (converge, sunburst; rules 702.44a, 702.140b).
     int colors_spent = 0;
+    int event_amount = 0;        // a triggered ability: its event's amount ("that much damage")
 };
 
 struct resolution_progress {

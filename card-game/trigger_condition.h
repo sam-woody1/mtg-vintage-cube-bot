@@ -21,7 +21,10 @@ enum class trigger_event {
     sacrificed,           // a player sacrifices a permanent (`player` sacrifices it)
     blocks,               // a creature is declared as a blocker (`player` blocks)
     transforms,           // a permanent transforms (only its new face's abilities see it)
-    you_become_target     // the ability's controller becomes the target of a spell or ability (`player` controls it)
+    you_become_target,    // the ability's controller becomes the target of a spell or ability (`player` controls it)
+    player_attacks,       // a player attacks with one or more creatures, once per combat ("whenever you attack")
+    attackers_unblocked   // one or more creatures attacking a player aren't blocked, once per combat
+                          // (`player` attacks)
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

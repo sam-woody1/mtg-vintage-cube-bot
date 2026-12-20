@@ -31,10 +31,11 @@ const permanent_choice_request* pending_choice(const Battle& b) {
 // The permanents the chooser controls that fit. Untapping an untapped permanent does nothing, so
 // only tapped ones are offered for an untap.
 std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_choice_purpose purpose,
-                                       const target_filter& filter) {
+                                       const target_filter& filter, int excluded_id = 0) {
     std::vector<const permanent*> found;
     for (const auto& object : b.players[chooser].battlefield) {
         if (purpose == permanent_choice_purpose::untap && !object.tapped) continue;
+        if (excluded_id != 0 && object.id == excluded_id) continue;
         if (purpose == permanent_choice_purpose::keep) {   // every nonland permanent; the filter names categories
             if (!current_has_type(b, object, card_type::land)) found.push_back(&object);
             continue;
@@ -77,7 +78,8 @@ int minimum(const Battle& b, const permanent_choice_request& request) {
         case permanent_choice_purpose::untap: return 0;
         case permanent_choice_purpose::keep:
             return static_cast<int>(
-                best_keep(b, request.chooser, request.filter, eligible(b, request.chooser, request.purpose, request.filter))
+                best_keep(b, request.chooser, request.filter,
+                          eligible(b, request.chooser, request.purpose, request.filter, request.excluded_id))
                     .size());
     }
     return 0;
@@ -90,8 +92,8 @@ void hold(Battle& b, const std::vector<int>& ids) {
 }
 
 bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_choice_purpose purpose, int count,
-                                           const target_filter& filter) {
-    const auto found = eligible(b, chooser, purpose, filter);
+                                           const target_filter& filter, int excluded_id) {
+    const auto found = eligible(b, chooser, purpose, filter, excluded_id);
     if (purpose == permanent_choice_purpose::keep) {
         // Nothing is sacrificed if every nonland permanent can be kept.
         if (best_keep(b, chooser, filter, found).size() == found.size()) return false;
@@ -107,7 +109,8 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
         hold(b, ids);
         return false;
     }
-    b.priority.resolving->choice = permanent_choice_request{b.priority.next_search_id++, chooser, purpose, picks, filter};
+    b.priority.resolving->choice =
+        permanent_choice_request{b.priority.next_search_id++, chooser, purpose, picks, filter, excluded_id};
     return true;
 }
 
@@ -120,7 +123,7 @@ std::optional<permanent_choice_view> permanent_choice_for(const Battle& b, int v
     const auto* request = pending_choice(b);
     if (!request || request->chooser != viewer) return std::nullopt;
     permanent_choice_view view{request->id, request->purpose, request->count, minimum(b, *request), {}};
-    const auto found = eligible(b, request->chooser, request->purpose, request->filter);
+    const auto found = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id);
     for (const auto* object : found) view.options.push_back({object->id, object->source->card_name});
     if (request->purpose == permanent_choice_purpose::keep) {
         for (const auto& alternative : request->filter.alternatives)
@@ -137,7 +140,7 @@ bool choose_permanents(Battle& b, int player, int request_id, const std::vector<
         object_ids.size() < static_cast<std::size_t>(minimum(b, *request)) ||
         std::set<int>(object_ids.begin(), object_ids.end()).size() != object_ids.size())
         return false;
-    const auto allowed = eligible(b, request->chooser, request->purpose, request->filter);
+    const auto allowed = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id);
     for (int id : object_ids)
         if (std::none_of(allowed.begin(), allowed.end(), [id](const permanent* each) { return each->id == id; }))
             return false;

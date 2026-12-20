@@ -26,6 +26,7 @@ struct permanent_choice_request {
     permanent_choice_purpose purpose;
     int count;
     target_filter filter;   // empty: any permanent
+    int excluded_id = 0;    // "another": the resolving ability's source, which can't be chosen
 };
 
 struct permanent_choice_option {
@@ -56,6 +57,7 @@ namespace engine_detail {
 // Starts one player's part of the resolving sacrifice or untap. The permanents (all of them at
 // once when there is nothing to choose, otherwise after the choice) are held in
 // resolution_progress::held_objects. True only if it paused for the choice.
+// `excluded_id`: a permanent that can't be chosen ("sacrifice another creature": the source).
 bool start_permanent_choice(Battle& b, int chooser, permanent_choice_purpose purpose, int count,
-                            const target_filter& filter);
+                            const target_filter& filter, int excluded_id = 0);
 }

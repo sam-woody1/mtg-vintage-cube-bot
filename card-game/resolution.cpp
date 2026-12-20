@@ -189,7 +189,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 break;
             case effect_action::sacrifice:
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::sacrifice, count,
-                                                          filter))
+                                                          filter, filter.another ? entry.source_object_id : 0))
                     return true;
                 break;
             case effect_action::untap_chosen:
@@ -212,9 +212,10 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         }
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
     }
-    // "You may discard a card. If you do": only if a card was discarded.
-    if (instruction.action == effect_action::discard && instruction.optional && progress.held_objects.empty())
-        progress.did_optional = false;
+    // "You may sacrifice / discard ... If you do": only if something was (rule 608.2c).
+    if (instruction.optional &&
+        (instruction.action == effect_action::sacrifice || instruction.action == effect_action::discard))
+        progress.did_optional = !progress.held_objects.empty();
     if (!progress.held_objects.empty()) {
         // Every player's picks happen at the same time.
         const auto held = std::exchange(progress.held_objects, {});
@@ -524,15 +525,16 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     } else if (instruction.amount_is_x || instruction.amount_is_target_mana_value ||
                instruction.amount_is_target_power || instruction.amount_is_moved_mana_value ||
                instruction.amount_is_source_power || instruction.amount_is_count || instruction.filter.uses_x() ||
-               instruction.amount_is_colors_spent) {
+               instruction.amount_is_colors_spent || instruction.amount_is_event_amount) {
         const auto first = [](const std::vector<int>& values) { return values.empty() ? 0 : std::max(values.front(), 0); };
         effect with_amount = instruction;
         if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);   // "mana value X or less"
         with_amount.amount = !instruction.amount_is_x && !instruction.amount_is_target_mana_value &&
                                      !instruction.amount_is_target_power && !instruction.amount_is_moved_mana_value &&
                                      !instruction.amount_is_source_power && !instruction.amount_is_count &&
-                                     !instruction.amount_is_colors_spent
+                                     !instruction.amount_is_colors_spent && !instruction.amount_is_event_amount
                                  ? instruction.amount
+                           : instruction.amount_is_event_amount     ? entry.event_amount
                            : instruction.amount_is_x                ? entry.x
                            : instruction.amount_is_colors_spent     ? entry.colors_spent
                            : instruction.amount_is_target_power     ? first(progress.target_powers)

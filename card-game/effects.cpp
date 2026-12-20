@@ -238,6 +238,19 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::exile_it:
         case effect_action::return_it:
             break;
+        case effect_action::cant_block:
+        case effect_action::cant_be_blocked:
+            for (const auto& each : targets) {
+                combat_restriction restriction{e.action == effect_action::cant_block};
+                if (each.permanent_index >= 0)
+                    restriction.object_id = b.players[each.player_index].battlefield[each.permanent_index].id;
+                else if (each.player_index >= 0)
+                    restriction.controller = each.player_index;
+                else
+                    continue;
+                b.combat_restrictions.push_back(restriction);
+            }
+            break;
         case effect_action::lose_life:
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1)

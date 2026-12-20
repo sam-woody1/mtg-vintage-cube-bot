@@ -86,6 +86,16 @@ INSERT INTO card_supertypes VALUES (1017, 'Legendary');
 INSERT INTO card_subtypes VALUES (1017, 'Human'), (1017, 'Soldier');
 INSERT INTO card_keywords VALUES (1017, 'first_strike');
 
+-- Adeline, Resplendent Cathar (CubeList.txt line 19) https://scryfall.com/card/tdc/108/adeline-resplendent-cathar
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1019, 'Adeline, Resplendent Cathar', '{1}{W}{W}', 'Vigilance
+Adeline''s power is equal to the number of creatures you control.
+Whenever you attack, for each opponent, create a 1/1 white Human creature token that''s tapped and attacking that player or a planeswalker they control.', 0, 4, NULL);
+INSERT INTO card_types VALUES (1019, 'Creature');
+INSERT INTO card_supertypes VALUES (1019, 'Legendary');
+INSERT INTO card_subtypes VALUES (1019, 'Human'), (1019, 'Knight');
+INSERT INTO card_keywords VALUES (1019, 'vigilance');
+
 -- Agent Bishop, Man in Black (CubeList.txt line 20) https://scryfall.com/card/tmt/2/agent-bishop-man-in-black
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1020, 'Agent Bishop, Man in Black', '{2}{W}', 'At the beginning of combat on your turn, put a +1/+1 counter on each of up to two target creatures.', 1, 2, NULL);
@@ -615,6 +625,12 @@ At the beginning of your end step, you draw a card and lose 1 life.', 3, 3, NULL
 INSERT INTO card_types VALUES (1147, 'Creature');
 INSERT INTO card_supertypes VALUES (1147, 'Legendary');
 INSERT INTO card_subtypes VALUES (1147, 'Human'), (1147, 'Scientist'), (1147, 'Villain');
+-- Troll of Khazad-dûm (CubeList.txt line 149) https://scryfall.com/card/hoc/191/troll-of-khazad-d%C3%BBm
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1149, 'Troll of Khazad-dûm', '{5}{B}', 'This creature can''t be blocked except by three or more creatures.
+Swampcycling {1} ({1}, Discard this card: Search your library for a Swamp card, reveal it, put it into your hand, then shuffle.)', 6, 5, NULL);
+INSERT INTO card_types VALUES (1149, 'Creature');
+INSERT INTO card_subtypes VALUES (1149, 'Troll');
 
 -- Archon of Cruelty (CubeList.txt line 150) https://scryfall.com/card/frc/47/archon-of-cruelty
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -863,6 +879,14 @@ At the beginning of combat on your turn, create a 1/1 red Goblin creature token 
 Whenever this creature attacks, it gets +1/+0 until end of turn for each other attacking Goblin.', 2, 2, NULL);
 INSERT INTO card_types VALUES (1209, 'Creature');
 INSERT INTO card_subtypes VALUES (1209, 'Goblin'), (1209, 'Warrior');
+
+-- Gut, True Soul Zealot (CubeList.txt line 210) https://scryfall.com/card/clb/180/gut-true-soul-zealot
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1210, 'Gut, True Soul Zealot', '{2}{R}', 'Whenever you attack, you may sacrifice another creature or an artifact. If you do, create a 4/1 black Skeleton creature token with menace that''s tapped and attacking. (It can''t be blocked except by two or more creatures.)
+Choose a Background (You can have a Background as a second commander.)', 2, 2, NULL);
+INSERT INTO card_types VALUES (1210, 'Creature');
+INSERT INTO card_supertypes VALUES (1210, 'Legendary');
+INSERT INTO card_subtypes VALUES (1210, 'Goblin'), (1210, 'Shaman');
 
 -- Simian Spirit Guide (CubeList.txt line 215) https://scryfall.com/card/tsr/190/simian-spirit-guide
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1174,6 +1198,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1288, 'Creature');
 INSERT INTO card_subtypes VALUES (1288, 'Plant'), (1288, 'Wurm');
 
+-- Questing Beast (CubeList.txt line 289) https://scryfall.com/card/eld/171/questing-beast
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1289, 'Questing Beast', '{2}{G}{G}', 'Vigilance, deathtouch, haste
+Questing Beast can''t be blocked by creatures with power 2 or less.
+Combat damage that would be dealt by creatures you control can''t be prevented.
+Whenever Questing Beast deals combat damage to an opponent, it deals that much damage to target planeswalker that player controls.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1289, 'Creature');
+INSERT INTO card_supertypes VALUES (1289, 'Legendary');
+INSERT INTO card_subtypes VALUES (1289, 'Beast');
+INSERT INTO card_keywords VALUES (1289, 'vigilance'), (1289, 'haste'), (1289, 'deathtouch');
+
 -- Ulvenwald Oddity // Ulvenwald Behemoth (CubeList.txt line 291) https://scryfall.com/card/vow/225/ulvenwald-oddity-ulvenwald-behemoth
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1291, 'Ulvenwald Oddity', '{2}{G}{G}', 'Trample, haste
@@ -1478,6 +1513,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1374, 'Portal to Phyrexia', '{9}', 'When this artifact enters, each opponent sacrifices three creatures of their choice.
 At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control. It''s a Phyrexian in addition to its other types.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1374, 'Artifact');
+-- Coveted Jewel (CubeList.txt line 372) https://scryfall.com/card/msc/196/coveted-jewel
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1372, 'Coveted Jewel', '{6}', 'When this artifact enters, draw three cards.
+{T}: Add three mana of any one color.
+Whenever one or more creatures an opponent controls attack you and aren''t blocked, that player draws three cards and gains control of this artifact. Untap it.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1372, 'Artifact');
 
 -- No More Lies (CubeList.txt line 375) https://scryfall.com/card/mkm/221/no-more-lies
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

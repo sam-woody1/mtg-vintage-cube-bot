@@ -142,7 +142,9 @@ enum class effect_action {
     hand_to_library_top,     // the player puts `amount` cards from their hand on top of their library in any order
     explore,                 // the target creature explores (rule 701.44)
     fight,                   // the source creature and the target creature fight (rule 701.14)
-    sorceries_as_flash       // until your next turn, the controller may cast sorceries as though they had flash
+    sorceries_as_flash,      // until your next turn, the controller may cast sorceries as though they had flash
+    cant_block,              // the recipient creature, or creatures the recipient player controls, can't block this turn
+    cant_be_blocked          // ... can't be blocked this turn
 };
 
 // How an exile is linked to the permanent whose ability exiled the card (rule 610.3).
@@ -190,7 +192,8 @@ enum class keyword {
     prowess,         // whenever you cast a noncreature spell, it gets +1/+1 until end of turn
     exalted,         // whenever a creature you control attacks alone, it gets +1/+1 until end of turn
     ravenous,        // enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters
-    unblockable      // "can't be blocked" (granted by effects, as in "It can't be blocked this turn")
+    unblockable,     // "can't be blocked" (granted by effects, as in "It can't be blocked this turn")
+    shadow           // can block or be blocked by only creatures with shadow (rule 702.28)
 };
 
 enum class card_type {
@@ -390,6 +393,7 @@ struct effect {
     target_filter count_filter{};
     int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
     int amount_kicked = 0;                 // "if this spell was kicked, ... N instead" (0: no change)
+    bool amount_is_event_amount = false;   // the trigger's event amount ("deals that much damage")
     // What happens to each object this instruction puts onto the battlefield or exiles:
     std::string counter_kind{};                 // put_counters, double_counters: "+1/+1", "wish", ...
     int token_card_id = 0;                      // create_token: the token's definition (a token card)
@@ -576,7 +580,12 @@ enum class static_effect {
     play_lands_from_graveyard, // its controller may play lands from their graveyard (Crucible of Worlds)
     draw_limit,            // the players `player` names can't draw more than `amount` cards each turn
     sorcery_speed_casting, // the players `player` names cast spells only any time they could cast a sorcery
-    add_subtype            // affected permanents have these subtypes in addition ("Each land is a Swamp")
+    add_subtype,           // affected permanents have these subtypes in addition ("Each land is a Swamp")
+    min_blockers,          // this creature can't be blocked except by `amount` or more creatures
+    cant_be_blocked_by,    // this creature can't be blocked by creatures matching object_filter
+    combat_damage_unpreventable,   // combat damage the affected creatures would deal can't be prevented
+    power_equals_count     // this creature's power is the number of permanents its controller controls
+                           // matching object_filter (a characteristic-defining ability, rule 604.3)
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -597,6 +606,7 @@ struct static_ability {
     target_filter condition_filter{};   // control: what its controller must control
     int condition_count = 0;            // hand_at_most: the most cards in hand
     int position = 0;
+    target_filter object_filter{};      // cant_be_blocked_by: the blockers; power_equals_count: what is counted
 };
 
 // The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,
@@ -737,7 +747,8 @@ struct card{
     bool has_characteristic_statics() const {
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
-                   each.effect == static_effect::add_subtype;
+                   each.effect == static_effect::add_subtype ||
+                   each.effect == static_effect::power_equals_count;
         });
     }
 

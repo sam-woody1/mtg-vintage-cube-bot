@@ -25,7 +25,7 @@ const supportedTypes = ["Creature", "Instant", "Sorcery", "Land", "Artifact", "E
 const supportedSupertypes = ["Basic", "Legendary", "Snow", "World", "Ongoing"];
 const supportedKeywords = new Map(
   ["flying", "haste", "trample", "vigilance", "deathtouch", "reach", "defender", "menace", "lifelink",
-   "indestructible", "hexproof", "shroud", "flash", "prowess", "exalted", "ravenous"].map(name => [name, name])
+   "indestructible", "hexproof", "shroud", "flash", "prowess", "exalted", "ravenous", "shadow"].map(name => [name, name])
     .concat([["first strike", "first_strike"], ["double strike", "double_strike"], ["battle cry", "battle_cry"]]),
 );
 // Colored, colorless and generic symbols, two-color hybrid ({R/W}), Phyrexian ({B/P}) and {X}.
@@ -34,9 +34,14 @@ const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
 // They need no card_keywords row.
 const handWrittenKeywords = new Set(["ward", "prepared", "transform", "equip", "crew", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
   "scry", "surveil", "threshold", "typecycling", "plainscycling", "mountaincycling", "magecraft", "revolt", "mill",
-  "delve", "buyback"]);
+  "delve", "buyback", "swampcycling",
+  // Commander deck building only: it does nothing in a two-player cube game.
+  "choose a background"]);
 // Stage 7 part 2 (lane C): converge, sunburst, explore and fight, and Mawloc's named ability.
 for (const name of ["converge", "sunburst", "explore", "fight", "terror from the deep"]) handWrittenKeywords.add(name);
+// Cards whose "*" power is a characteristic-defining ability written by hand in
+// cube_abilities.sql (static power_equals_count); "*" is printed as 0.
+const handWrittenStats = new Set(["Adeline, Resplendent Cathar"]);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||
@@ -156,6 +161,7 @@ function printedFace(entry, id, keywordNames, about, isFace = false) {
   const subtypes = right ? right.split(" ") : [];
   const stat = value => {
     if (value === undefined) return undefined;
+    if (value === "*" && handWrittenStats.has(entry.name)) return 0;
     if (!/^\d+$/u.test(value)) problems.push(`characteristic-defining stat ${value}`);
     return Number(value);
   };

@@ -694,6 +694,7 @@ int main() {
         run_converge_explore_fight_tests(deck, all);
         run_player_rule_static_tests(deck, all);
         run_subtype_effect_tests(deck, all);
+        run_combat_restriction_tests(deck, all);
       }
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
@@ -733,6 +734,7 @@ int main() {
         run_cube_stage7f_tests(deck, all);
         run_cube_stage7g_tests(deck, all);
         run_cube_stage7h_tests(deck, all);
+        run_cube_stage7i_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

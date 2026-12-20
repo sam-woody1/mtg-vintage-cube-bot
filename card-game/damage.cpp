@@ -63,6 +63,7 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
             if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
                 engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, hit.recipient.player};
                 event.object = permanent_filter_subject(b, *source);
+                event.amount = hit.amount;
                 engine_detail::raise_event(b, event);
             }
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
@@ -167,6 +168,12 @@ bool prevent_combat_damage_this_turn(Battle& b, std::string source) {
 
 void engine_detail::deal_damage(Battle& b, std::vector<damage_hit> hits) {
     if (b.step == turn_step::game_over || pending_game_event(b)) return;
+    // "Combat damage that would be dealt by creatures you control can't be prevented."
+    for (auto& hit : hits)
+        if (hit.combat)
+            if (const permanent* source = find_permanent(b, hit.source_id);
+                source && combat_damage_unpreventable(b, *source))
+                hit.preventable = false;
     // Protection prevents damage from sources with its quality (rule 702.16e).
     for (auto& hit : hits) {
         if (hit.amount <= 0 || !hit.preventable || hit.recipient.permanent_id <= 0) continue;

@@ -178,3 +178,27 @@ bool casts_only_at_sorcery_speed(const Battle& b, int player) {
             return true;
     return false;
 }
+
+int min_blockers(const Battle& b, const permanent& attacker) {
+    int most = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::min_blockers && static_affects(b, active, attacker))
+            most = std::max(most, active.ability->amount);
+    return most;
+}
+
+bool cant_be_blocked_by(const Battle& b, const permanent& attacker, const permanent& blocker) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::cant_be_blocked_by && static_affects(b, active, attacker) &&
+            matches_filter(active.ability->object_filter, permanent_filter_subject(b, blocker),
+                           active.source->controller))
+            return true;
+    return false;
+}
+
+bool combat_damage_unpreventable(const Battle& b, const permanent& source) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::combat_damage_unpreventable && static_affects(b, active, source))
+            return true;
+    return false;
+}

@@ -230,6 +230,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"create_token", effect_action::create_token},
     {"remove_counters", effect_action::remove_counters},
     {"source_to_opponent", effect_action::source_to_opponent},
+    {"cant_block", effect_action::cant_block},
+    {"cant_be_blocked", effect_action::cant_be_blocked},
     {"top_to_hand", effect_action::top_to_hand},
     {"into_library", effect_action::into_library},
     {"exile_chosen", effect_action::exile_chosen},
@@ -341,6 +343,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "exalted")    return keyword::exalted;
     if (text == "ravenous")   return keyword::ravenous;
     if (text == "unblockable") return keyword::unblockable;
+    if (text == "shadow")     return keyword::shadow;
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -973,7 +976,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             if (!chooses)
                 throw std::runtime_error(
                     "choice_filter is only valid on put_from_hand, sacrifice, sacrifice_unchosen and untap_chosen");
-            card_choice_spec choice{parse_target_filter(row.text("choice_filter"))};
+            // 'another' ("sacrifice another creature"): not the ability's source.
+            card_choice_spec choice{parse_target_filter(row.text("choice_filter"), e.action == effect_action::sacrifice)};
             for (const auto& alternative : choice.filter.alternatives)
                 if (alternative.controller != filter_controller::any || alternative.tapped)
                     throw std::runtime_error("choice_filter can't name a controller or tapped state");
@@ -989,6 +993,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "count") e.amount_is_count = true;
             else if (from == "half_library") e.amount_is_half_library = true;
             else if (from == "colors_spent") e.amount_is_colors_spent = true;
+            else if (from == "event_amount") e.amount_is_event_amount = true;
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -1559,7 +1564,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         effect_action::draw, effect_action::discard, effect_action::discard_random, effect_action::discard_hand,
         effect_action::lose_life, effect_action::gain_life, effect_action::damage,
         effect_action::damage_unpreventable, effect_action::mill, effect_action::put_from_hand,
-        effect_action::sacrifice, effect_action::shuffle_hand_graveyard, effect_action::exile_hand};
+        effect_action::sacrifice, effect_action::shuffle_hand_graveyard, effect_action::exile_hand,
+        effect_action::cant_block};
     if (t == target_kind::each_player &&
         std::find(std::begin(each_player_actions), std::end(each_player_actions), e.action) ==
             std::end(each_player_actions))
@@ -1613,6 +1619,15 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::put_counters)
             fail("target 'event_object' works with adjust_stats, apply_continuous and put_counters");
     }
+    if (e.amount_is_event_amount) {
+        // "It deals that much damage": the damage its deals_combat_damage event dealt.
+        const auto trigger = std::find_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+            return ability.ability_index == e.ability_index;
+        });
+        if (e.event != effect_event::triggered || trigger == c.triggers.end() ||
+            trigger->condition.event != trigger_event::deals_combat_damage || e.action != effect_action::damage)
+            fail("amount_from 'event_amount' is damage in a deals_combat_damage trigger");
+    }
     if (t == target_kind::previous_target &&
         e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
         e.action != effect_action::put_counters && e.action != effect_action::damage &&
@@ -1631,8 +1646,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::put_counters && e.action != effect_action::double_counters &&
             e.action != effect_action::remove_counters &&
             e.action != effect_action::prepare && e.action != effect_action::transform &&
-            e.action != effect_action::exile_return_transformed)
-            fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform and "
+            e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
+            e.action != effect_action::cant_be_blocked)
+            fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
+                 "cant_be_blocked and "
                  "exile_return_transformed");
         if (!c.has_type(card_type::creature) && e.action == effect_action::adjust_stats)
             fail("adjust_stats on 'self' needs a creature");
@@ -1666,10 +1683,10 @@ static void validate_effect_action(const card& c, const effect& e) {
     switch (e.action) {
         case effect_action::damage:
             // "Damage equal to the number of creatures you control": amount_from 'count'.
-            if (e.amount_is_count ? e.amount != 0
-                                  : e.amount <= 0 && !e.amount_is_x && !e.amount_is_recipient_artifacts &&
-                                        !e.amount_is_colors_spent)
-                fail("effect needs an amount greater than 0 (amount 0 with amount_from 'count')");
+            if (e.amount_is_count || e.amount_is_event_amount
+                    ? e.amount != 0
+                    : e.amount <= 0 && !e.amount_is_x && !e.amount_is_recipient_artifacts && !e.amount_is_colors_spent)
+                fail("effect needs an amount greater than 0 (amount 0 with amount_from 'count' or 'event_amount')");
             break;
         case effect_action::damage_unpreventable:
         case effect_action::prevent_damage:
@@ -1825,6 +1842,15 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 0 || !e.until_your_next_turn)
                 fail("sorceries_as_flash has target 'you', amount 0 and until_your_next_turn 1");
             break;
+        case effect_action::cant_block:
+        case effect_action::cant_be_blocked: {
+            // A creature ("target creature", "this creature") or a player ("creatures target player
+            // controls"; each_player: "creatures can't block this turn").
+            const bool reaches = t == target_kind::creature || t == target_kind::self || reaches_players(t);
+            if (!reaches || e.amount != 0)
+                fail("cant_block and cant_be_blocked need a creature, 'self' or a player, and amount 0");
+            break;
+        }
         case effect_action::remove_counter_or_sacrifice:
             if (t != target_kind::none || e.amount != 1 || e.counter_kind.empty() || !c.is_permanent() ||
                 (e.event != effect_event::triggered && e.event != effect_event::upkeep))
@@ -2058,7 +2084,8 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"deals_combat_damage", trigger_event::deals_combat_damage},
         {"attacks_alone", trigger_event::attacks_alone}, {"sacrificed", trigger_event::sacrificed},
         {"blocks", trigger_event::blocks}, {"transforms", trigger_event::transforms},
-        {"you_become_target", trigger_event::you_become_target}};
+        {"you_become_target", trigger_event::you_become_target},
+        {"player_attacks", trigger_event::player_attacks}, {"attackers_unblocked", trigger_event::attackers_unblocked}};
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -2173,7 +2200,10 @@ static static_ability read_static_row(const named_row& row) {
         {"prevent_damage_to_self", static_effect::prevent_damage_to_self},
         {"play_lands_from_graveyard", static_effect::play_lands_from_graveyard},
         {"draw_limit", static_effect::draw_limit}, {"sorcery_speed_casting", static_effect::sorcery_speed_casting},
-        {"add_subtype", static_effect::add_subtype}};
+        {"add_subtype", static_effect::add_subtype},
+        {"min_blockers", static_effect::min_blockers}, {"cant_be_blocked_by", static_effect::cant_be_blocked_by},
+        {"combat_damage_unpreventable", static_effect::combat_damage_unpreventable},
+        {"power_equals_count", static_effect::power_equals_count}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -2187,7 +2217,11 @@ static static_ability read_static_row(const named_row& row) {
                                     ability.effect == static_effect::instant_speed_loyalty ||
                                     ability.effect == static_effect::crew_bonus ||
                                     ability.effect == static_effect::blocks_only_flying ||
-                                    ability.effect == static_effect::prevent_damage_to_self;
+                                    ability.effect == static_effect::prevent_damage_to_self ||
+                                    ability.effect == static_effect::min_blockers ||
+                                    ability.effect == static_effect::cant_be_blocked_by ||
+                                    ability.effect == static_effect::combat_damage_unpreventable ||
+                                    ability.effect == static_effect::power_equals_count;
     if (row.supplied("affects")) {
         const auto affects = row.text("affects");
         if (affects == "self") ability.affects_self = true;
@@ -2208,6 +2242,15 @@ static static_ability read_static_row(const named_row& row) {
         !ability.affects_self)
         fail("doesnt_untap, instant_speed_loyalty, crew_bonus, blocks_only_flying and prevent_damage_to_self "
              "affect 'self'");
+    if ((ability.effect == static_effect::min_blockers || ability.effect == static_effect::cant_be_blocked_by ||
+         ability.effect == static_effect::power_equals_count) &&
+        !ability.affects_self)
+        fail("min_blockers, cant_be_blocked_by and power_equals_count affect 'self'");
+    const bool uses_object_filter = ability.effect == static_effect::cant_be_blocked_by ||
+                                    ability.effect == static_effect::power_equals_count;
+    if (row.supplied("object_filter") != uses_object_filter)
+        fail("object_filter goes with cant_be_blocked_by and power_equals_count, which need one");
+    if (uses_object_filter) ability.object_filter = parse_target_filter(row.text("object_filter"));
     for (const auto& alternative : ability.filter.alternatives)
         if (alternative.tapped || alternative.attacking)
             fail("tapped and attacking aren't static filter terms");   // checked only at fixed points
@@ -2233,9 +2276,12 @@ static static_ability read_static_row(const named_row& row) {
     if (ability.effect == static_effect::cost_increase && ability.amount <= 0) fail("cost_increase needs a positive amount");
     if (ability.effect == static_effect::crew_bonus && ability.amount <= 0) fail("crew_bonus needs a positive amount");
     if (ability.effect == static_effect::draw_limit && ability.amount <= 0) fail("draw_limit needs a positive amount");
+    // "Except by two or more": fewer is no restriction.
+    if (ability.effect == static_effect::min_blockers && ability.amount < 2) fail("min_blockers needs 2 or more");
     if (ability.effect != static_effect::extra_land_plays && ability.effect != static_effect::cost_increase &&
-        ability.effect != static_effect::crew_bonus && ability.effect != static_effect::draw_limit && ability.amount != 0)
-        fail("amount is for extra_land_plays, cost_increase, crew_bonus and draw_limit");
+        ability.effect != static_effect::crew_bonus && ability.effect != static_effect::draw_limit &&
+        ability.effect != static_effect::min_blockers && ability.amount != 0)
+        fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit and min_blockers");
     if (row.supplied("spell_filter")) {
         if (ability.effect != static_effect::cost_increase) fail("spell_filter is for cost_increase");
         ability.spell_filter = parse_target_filter(row.text("spell_filter"));
@@ -2296,7 +2342,8 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         const bool player_event = event == trigger_event::cast || event == trigger_event::step_begins ||
                                   event == trigger_event::draws || event == trigger_event::discards ||
                                   event == trigger_event::plays_land || event == trigger_event::creates_tokens ||
-                                  event == trigger_event::you_become_target;
+                                  event == trigger_event::you_become_target ||
+                                  event == trigger_event::player_attacks || event == trigger_event::attackers_unblocked;
         const bool on_battlefield_object = event == trigger_event::enters ||
                                            event == trigger_event::leaves_battlefield ||
                                            event == trigger_event::attacks ||
@@ -2330,7 +2377,8 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             event != trigger_event::deals_combat_damage && event != trigger_event::attacks_alone &&
             event != trigger_event::sacrificed)
             fail("trigger player is for cast, step_begins, draws, discards, plays_land, creates_tokens, "
-                 "becomes_target, deals_combat_damage, attacks_alone and sacrificed");
+                 "player_attacks, attackers_unblocked, becomes_target, deals_combat_damage, attacks_alone and "
+                 "sacrificed");
         const bool counted = event == trigger_event::cast || event == trigger_event::draws ||
                              event == trigger_event::plays_land;
         if ((condition.nth_this_turn != 0 || condition.min_nth_this_turn != 0) && !counted)
@@ -2353,9 +2401,13 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         if (condition.subject != trigger_subject::any &&
             (event == trigger_event::step_begins || event == trigger_event::draws ||
              event == trigger_event::discards || event == trigger_event::plays_land ||
-             event == trigger_event::creates_tokens || event == trigger_event::you_become_target))
+             event == trigger_event::creates_tokens || event == trigger_event::you_become_target ||
+             event == trigger_event::player_attacks || event == trigger_event::attackers_unblocked))
             fail("this event is about a player: use subject 'any'");
         if (event == trigger_event::step_begins && !ability.filter.empty()) fail("a step has no object to filter");
+        if ((event == trigger_event::player_attacks || event == trigger_event::attackers_unblocked) &&
+            !ability.filter.empty())
+            fail("player_attacks and attackers_unblocked have no object to filter");
         if (event == trigger_event::you_become_target && !ability.filter.empty())
             fail("you_become_target has no object to filter");
         for (const auto& alternative : ability.filter.alternatives)

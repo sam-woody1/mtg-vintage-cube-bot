@@ -853,6 +853,46 @@ worktrees and are merged, tested and mutation-checked together.
   the triggered mana ability "whenever you tap a creature for mana, add an additional {G}").
 - Mutations: `tools/mutations/stage7h-lane-e.txt` and `tools/mutations/engine/stage7h-subtypes.txt`.
 
+### Part 3 (lane F): combat restrictions and attack triggers
+
+- Trigger events `player_attacks` ("whenever you attack": once per combat, as one or more
+  creatures are declared as attackers; player 'opponent' is "whenever an opponent attacks") and
+  `attackers_unblocked` (once, as blockers are declared, if one or more creatures attacking a
+  player rather than a planeswalker are unblocked). Both are about a player: subject 'any', no
+  filter; `player` is the attacking player.
+- Statics `min_blockers` ("can't be blocked except by N or more creatures", with menace the larger
+  number counts), `cant_be_blocked_by` (blockers matching the new `object_filter` column can't
+  block it), `combat_damage_unpreventable` (combat damage the affected creatures would deal can't
+  be prevented, by shields or protection) and `power_equals_count` (a characteristic-defining
+  power, rule 604.3: the number of permanents matching `object_filter`, counted in layer 7a after
+  type and ability changes).
+- Keyword shadow (702.28): blocks and is blocked only by creatures with shadow.
+- `amount_from 'event_amount'`: the combat damage a `deals_combat_damage` event dealt ("it deals
+  that much damage to target planeswalker that player controls"). `game_event::amount` and
+  `stack_entry::event_amount` carry it.
+- Actions `cant_block` and `cant_be_blocked` (this turn): on a creature ('creature', 'self') or on
+  every creature a player controls, including later arrivals ('player', 'opponent',
+  `each_player` for "creatures can't block this turn"). They are rules effects
+  (`Battle::combat_restrictions`), not abilities, and end at cleanup.
+- `sacrifice` choice filters may say 'another' (not the ability's source). After an optional
+  sacrifice or discard, `if_you_did` needs something to have been sacrificed or discarded.
+- No new player decision: blocks and attacks are still checked by `declare_blockers`, which
+  `legal_game_actions` already filters through.
+- Engine tests are in `tests/combat_restriction_tests.cpp`, with fixture cards 300-314 and 23
+  rejected rows.
+- Playable: Troll of Khazad-dûm, Questing Beast, Gut, True Soul Zealot (with the Skeleton token
+  3047; "Choose a Background" does nothing outside Commander), Adeline, Resplendent Cathar (with
+  the White Human token 3048) and Coveted Jewel. Tests are in `tests/cube_stage7i_tests.cpp`.
+- Limits: Adeline's power is defined only on the battlefield (in other zones it is 0), and her
+  token attacks the player, as every token that enters attacking does.
+- Waiting: Raffine, Scheming Seer (connive), Inti, Seneschal of the Sun and Headliner Scarlett
+  (playing an exiled card, lands included, until a later turn), Aragorn, King of Gondor (the
+  monarch), Kappa Cannoneer (improvise) and Dauthi Voidwalker (exiling with void counters and
+  playing such a card free). Their combat parts (`player_attacks`, `cant_block`,
+  `cant_be_blocked`, shadow) are done.
+- Mutations: `tools/mutations/stage7i-combat-attack-triggers.txt` and
+  `tools/mutations/engine/stage7i-combat.txt`.
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

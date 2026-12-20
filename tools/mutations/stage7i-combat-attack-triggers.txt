@@ -1,0 +1,56 @@
+troll min blockers 2 | UPDATE card_static_abilities SET amount=2 WHERE card_id=1149
+troll min blockers 4 | UPDATE card_static_abilities SET amount=4 WHERE card_id=1149
+troll no restriction | DELETE FROM card_static_abilities WHERE card_id=1149
+troll cycling free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1149
+troll cycling from battlefield | UPDATE card_activated_abilities SET from_hand=0 WHERE card_id=1149
+troll finds islands | UPDATE card_effects SET search_subtype='Island' WHERE card_id=1149
+troll finds any card | UPDATE card_effects SET search_subtype=NULL WHERE card_id=1149
+troll power 5 | UPDATE cards SET power=5 WHERE id=1149
+beast blocked by power 1 | UPDATE card_static_abilities SET object_filter='power<=1' WHERE card_id=1289 AND position=1
+beast blocked by nothing big | UPDATE card_static_abilities SET object_filter='power<=3' WHERE card_id=1289 AND position=1
+beast no block restriction | DELETE FROM card_static_abilities WHERE card_id=1289 AND position=1
+beast preventable | DELETE FROM card_static_abilities WHERE card_id=1289 AND position=2
+beast unpreventable for all | UPDATE card_static_abilities SET filter='creature' WHERE card_id=1289 AND position=2
+beast unpreventable self only | UPDATE card_static_abilities SET filter=NULL, affects='self' WHERE card_id=1289 AND position=2
+beast trigger on any damage | UPDATE card_triggers SET subject='any' WHERE card_id=1289
+beast trigger amount fixed | UPDATE card_effects SET amount_from=NULL, amount=4 WHERE card_id=1289
+beast trigger power | UPDATE card_effects SET amount_from='source_power' WHERE card_id=1289
+beast trigger any planeswalker | UPDATE card_effects SET target_filter='planeswalker' WHERE card_id=1289
+beast no trigger | DELETE FROM card_triggers WHERE card_id=1289
+beast no haste | DELETE FROM card_keywords WHERE card_id=1289 AND keyword='haste'
+beast no vigilance | DELETE FROM card_keywords WHERE card_id=1289 AND keyword='vigilance'
+beast no deathtouch | DELETE FROM card_keywords WHERE card_id=1289 AND keyword='deathtouch'
+gut opponent attacks | UPDATE card_triggers SET player='opponent' WHERE card_id=1210
+gut not optional | UPDATE card_effects SET optional=NULL WHERE card_id=1210 AND position=1
+gut sacrifices itself too | UPDATE card_effects SET choice_filter='creature|artifact' WHERE card_id=1210 AND position=1
+gut only creatures | UPDATE card_effects SET choice_filter='another creature' WHERE card_id=1210 AND position=1
+gut any permanent | UPDATE card_effects SET choice_filter='another creature|artifact|land' WHERE card_id=1210 AND position=1
+gut token always | UPDATE card_effects SET condition=NULL WHERE card_id=1210 AND position=2
+gut two tokens | UPDATE card_effects SET amount=2 WHERE card_id=1210 AND position=2
+gut token not attacking | UPDATE card_effects SET token_attacking=0 WHERE card_id=1210 AND position=2
+gut token untapped | UPDATE card_effects SET token_tapped=0, token_attacking=0 WHERE card_id=1210 AND position=2
+skeleton power 3 | UPDATE cards SET power=3 WHERE id=3047
+skeleton toughness 2 | UPDATE cards SET toughness=2 WHERE id=3047
+skeleton no menace | DELETE FROM card_keywords WHERE card_id=3047
+skeleton red | UPDATE token_cards SET colors='R' WHERE card_id=3047
+adeline counts all creatures | UPDATE card_static_abilities SET object_filter='creature' WHERE card_id=1019
+adeline counts permanents | UPDATE card_static_abilities SET object_filter='you_control' WHERE card_id=1019
+adeline counts others | DELETE FROM card_static_abilities WHERE card_id=1019
+adeline toughness 3 | UPDATE cards SET toughness=3 WHERE id=1019
+adeline no vigilance | DELETE FROM card_keywords WHERE card_id=1019
+adeline opponent attacks | UPDATE card_triggers SET player='any' WHERE card_id=1019
+adeline only when she attacks | UPDATE card_triggers SET event='attacks', subject='self', player='any' WHERE card_id=1019
+adeline two tokens | UPDATE card_effects SET amount=2 WHERE card_id=1019
+adeline token not attacking | UPDATE card_effects SET token_attacking=0 WHERE card_id=1019
+human power 2 | UPDATE cards SET power=2 WHERE id=3048
+human black | UPDATE token_cards SET colors='B' WHERE card_id=3048
+jewel draws two | UPDATE card_effects SET amount=2 WHERE card_id=1372 AND ability_index=1
+jewel no draw | DELETE FROM card_effects WHERE card_id=1372 AND ability_index=1
+jewel two mana | UPDATE card_mana_abilities SET produces='{W}{W}|{U}{U}|{B}{B}|{R}{R}|{G}{G}' WHERE card_id=1372
+jewel mixed mana | UPDATE card_mana_abilities SET produces='{W}{W}{W}|{U}{U}{U}|{B}{B}{G}|{R}{R}{R}|{G}{G}{G}' WHERE card_id=1372
+jewel on own attack | UPDATE card_triggers SET player='any' WHERE card_id=1372 AND ability_index=2
+jewel on attack declared | UPDATE card_triggers SET event='player_attacks' WHERE card_id=1372 AND ability_index=2
+jewel you draw | UPDATE card_effects SET target='you' WHERE card_id=1372 AND ability_index=2 AND position=1
+jewel they draw one | UPDATE card_effects SET amount=1 WHERE card_id=1372 AND ability_index=2 AND position=1
+jewel stays | DELETE FROM card_effects WHERE card_id=1372 AND ability_index=2 AND position=2
+jewel stays tapped | DELETE FROM card_effects WHERE card_id=1372 AND ability_index=2 AND position=3

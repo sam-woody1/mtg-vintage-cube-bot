@@ -68,6 +68,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.event_batch = event.batch;
     entry.event_object_id = event.object_id;
     entry.event_stack_id = event.stack_object_id;
+    entry.event_amount = event.amount;
     b.priority.pending.push_back(std::move(entry));
 }
 

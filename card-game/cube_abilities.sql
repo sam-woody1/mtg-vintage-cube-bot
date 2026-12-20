@@ -2406,3 +2406,72 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1078, 1, 'triggered', 'counter', 0, 'ability', 1, NULL, 1, NULL, NULL),
     (1078, 2, 'triggered', 'apply_continuous', 0, 'countered_source', 1, 'artifact|creature|planeswalker', NULL,
          'remove_abilities', 'while_source');
+-- Stage 7 part 3 (lane F)
+
+-- Troll of Khazad-dûm: This creature can't be blocked except by three or more creatures. /
+-- Swampcycling {1}
+INSERT INTO card_static_abilities (card_id, position, effect, affects, amount) VALUES (1149, 1, 'min_blockers', 'self', 3);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand) VALUES (1149, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, search_subtype)
+    VALUES (1149, 1, 'activated', 'search_library', 0, 'you', 1, 'Swamp');
+
+-- Questing Beast: Vigilance, deathtouch, haste / Questing Beast can't be blocked by creatures with
+-- power 2 or less. / Combat damage that would be dealt by creatures you control can't be prevented.
+-- / Whenever Questing Beast deals combat damage to an opponent, it deals that much damage to target
+-- planeswalker that player controls.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, filter, object_filter) VALUES
+    (1289, 1, 'cant_be_blocked_by', 'self', NULL, 'power<=2'),
+    (1289, 2, 'combat_damage_unpreventable', NULL, 'creature you_control', NULL);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player)
+    VALUES (1289, 1, 'deals_combat_damage', 'self', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, amount_from)
+    VALUES (1289, 1, 'triggered', 'damage', 0, 'permanent', 1, 'planeswalker opponent_controls', 'event_amount');
+
+-- Skeleton: a 4/1 black Skeleton creature token with menace (Gut, True Soul Zealot).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3047, 'Skeleton', 'Menace', 4, 1);
+INSERT INTO card_types (card_id, type) VALUES (3047, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3047, 'Skeleton');
+INSERT INTO token_cards (card_id, colors) VALUES (3047, 'B');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3047, 'menace');
+
+-- Gut, True Soul Zealot: Whenever you attack, you may sacrifice another creature or an artifact.
+-- If you do, create a 4/1 black Skeleton creature token with menace that's tapped and attacking. /
+-- Choose a Background (Commander deck building only: nothing in a two-player game).
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player)
+    VALUES (1210, 1, 'player_attacks', 'any', 'you');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter, optional,
+                          condition, token_card_id, token_tapped, token_attacking) VALUES
+    (1210, 1, 'triggered', 'sacrifice', 1, 'you', 1, 'another creature|artifact', 1, NULL, NULL, NULL, NULL),
+    (1210, 2, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, 'if_you_did', 3047, 1, 1);
+
+-- White Human: a 1/1 white Human creature token (Adeline, Resplendent Cathar).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3048, 'White Human', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3048, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3048, 'Human');
+INSERT INTO token_cards (card_id, colors) VALUES (3048, 'W');
+
+-- Adeline, Resplendent Cathar: Vigilance / Adeline's power is equal to the number of creatures you
+-- control. / Whenever you attack, for each opponent, create a 1/1 white Human creature token that's
+-- tapped and attacking that player or a planeswalker they control. (One opponent: one token, which
+-- attacks the player, as for every token that enters attacking.)
+INSERT INTO card_static_abilities (card_id, position, effect, affects, object_filter)
+    VALUES (1019, 1, 'power_equals_count', 'self', 'creature you_control');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player)
+    VALUES (1019, 1, 'player_attacks', 'any', 'you');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          token_tapped, token_attacking)
+    VALUES (1019, 1, 'triggered', 'create_token', 1, 'you', 1, 3048, 1, 1);
+
+-- Coveted Jewel: When this artifact enters, draw three cards. / {T}: Add three mana of any one
+-- color. / Whenever one or more creatures an opponent controls attack you and aren't blocked, that
+-- player draws three cards and gains control of this artifact. Untap it.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES
+    (1372, 1, 'enters', 'self', 'any'),
+    (1372, 2, 'attackers_unblocked', 'any', 'opponent');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces)
+    VALUES (1372, 1, '{W}{W}{W}|{U}{U}{U}|{B}{B}{B}|{R}{R}{R}|{G}{G}{G}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1372, 1, 'triggered', 'draw', 3, 'you', 1),
+    (1372, 1, 'triggered', 'draw', 3, 'opponent', 2),
+    (1372, 2, 'triggered', 'source_to_opponent', 0, 'none', 2),
+    (1372, 3, 'triggered', 'untap_source', 0, 'none', 2);

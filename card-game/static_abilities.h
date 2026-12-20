@@ -49,3 +49,9 @@ bool may_play_lands_from_graveyard(const Battle& b, int player);
 int draws_allowed_per_turn(const Battle& b, int player);
 // "Each opponent can cast spells only any time they could cast a sorcery" (Teferi, Time Raveler).
 bool casts_only_at_sorcery_speed(const Battle& b, int player);
+// "Can't be blocked except by N or more creatures": the largest such N, or 0.
+int min_blockers(const Battle& b, const permanent& attacker);
+// "Can't be blocked by creatures with power 2 or less."
+bool cant_be_blocked_by(const Battle& b, const permanent& attacker, const permanent& blocker);
+// "Combat damage that would be dealt by creatures you control can't be prevented."
+bool combat_damage_unpreventable(const Battle& b, const permanent& source);

@@ -1,0 +1,355 @@
+# Stage 7 part 3 (lane F): combat restrictions and attack triggers.
+
+=== player_attacks raised with no attackers
+@ combat.cpp
+<<<
+    if (!attacker_indexes.empty())   // "whenever you attack": once for the combat (rule 508.3d)
+>>>
+    if (true)   // "whenever you attack": once for the combat (rule 508.3d)
+
+=== player_attacks never raised
+@ combat.cpp
+<<<
+        engine_detail::raise_event(b, {trigger_event::player_attacks, 0, b.active_player});
+>>>
+        ;
+
+=== player_attacks for the defending player
+@ combat.cpp
+<<<
+        engine_detail::raise_event(b, {trigger_event::player_attacks, 0, b.active_player});
+>>>
+        engine_detail::raise_event(b, {trigger_event::player_attacks, 0, 1 - b.active_player});
+
+=== attackers_unblocked counts blocked attackers
+@ combat.cpp
+<<<
+            return each.attacking && !each.blocked && each.attacking_planeswalker == 0;
+>>>
+            return each.attacking && each.attacking_planeswalker == 0;
+
+=== attackers_unblocked counts planeswalker attackers
+@ combat.cpp
+<<<
+            return each.attacking && !each.blocked && each.attacking_planeswalker == 0;
+>>>
+            return each.attacking && !each.blocked;
+
+=== attackers_unblocked counts creatures that aren't attacking
+@ combat.cpp
+<<<
+            return each.attacking && !each.blocked && each.attacking_planeswalker == 0;
+>>>
+            return !each.blocked && each.attacking_planeswalker == 0;
+
+=== attackers_unblocked never raised
+@ combat.cpp
+<<<
+        engine_detail::raise_event(b, {trigger_event::attackers_unblocked, 0, b.active_player});
+>>>
+        ;
+
+=== attackers_unblocked for the defending player
+@ combat.cpp
+<<<
+        engine_detail::raise_event(b, {trigger_event::attackers_unblocked, 0, b.active_player});
+>>>
+        engine_detail::raise_event(b, {trigger_event::attackers_unblocked, 0, 1 - b.active_player});
+
+=== min_blockers ignored
+@ combat.cpp
+<<<
+        const int needed = std::max(current_has_keyword(b, attacker, keyword::menace) ? 2 : 1,
+                                    min_blockers(b, attacker));
+>>>
+        const int needed = current_has_keyword(b, attacker, keyword::menace) ? 2 : 1;
+
+=== menace ignored beside min_blockers
+@ combat.cpp
+<<<
+        const int needed = std::max(current_has_keyword(b, attacker, keyword::menace) ? 2 : 1,
+                                    min_blockers(b, attacker));
+>>>
+        const int needed = std::max(1, min_blockers(b, attacker));
+
+=== too few blockers allowed by one
+@ combat.cpp
+<<<
+        if (blockers < needed) return false;
+>>>
+        if (blockers < needed - 1) return false;
+
+=== min_blockers counts statics of other creatures
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::min_blockers && static_affects(b, active, attacker))
+>>>
+        if (active.ability->effect == static_effect::min_blockers)
+
+=== shadow ignored
+@ combat.cpp
+<<<
+    if (current_has_keyword(b, attacker, keyword::shadow) != current_has_keyword(b, blocker, keyword::shadow))
+        return false;
+>>>
+
+=== shadow only restricts its attacker
+@ combat.cpp
+<<<
+    if (current_has_keyword(b, attacker, keyword::shadow) != current_has_keyword(b, blocker, keyword::shadow))
+>>>
+    if (current_has_keyword(b, attacker, keyword::shadow) && !current_has_keyword(b, blocker, keyword::shadow))
+
+=== shadow only restricts its blocker
+@ combat.cpp
+<<<
+    if (current_has_keyword(b, attacker, keyword::shadow) != current_has_keyword(b, blocker, keyword::shadow))
+>>>
+    if (!current_has_keyword(b, attacker, keyword::shadow) && current_has_keyword(b, blocker, keyword::shadow))
+
+=== cant_be_blocked_by ignored
+@ combat.cpp
+<<<
+    if (cant_be_blocked_by(b, attacker, blocker)) return false;
+>>>
+
+=== cant_be_blocked_by for every attacker
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::cant_be_blocked_by && static_affects(b, active, attacker) &&
+>>>
+        if (active.ability->effect == static_effect::cant_be_blocked_by &&
+
+=== cant_be_blocked_by ignores its filter
+@ static_abilities.cpp
+<<<
+            matches_filter(active.ability->object_filter, permanent_filter_subject(b, blocker),
+                           active.source->controller))
+>>>
+            true)
+
+=== combat damage unpreventable ignored
+@ damage.cpp
+<<<
+                hit.preventable = false;
+>>>
+                ;
+
+=== unpreventable for every source
+@ static_abilities.cpp
+<<<
+        if (active.ability->effect == static_effect::combat_damage_unpreventable && static_affects(b, active, source))
+>>>
+        if (active.ability->effect == static_effect::combat_damage_unpreventable)
+
+=== power_equals_count not applied
+@ continuous_effects.cpp
+<<<
+    for (const auto& [at, count] : defined) board[at].power = count;
+>>>
+
+=== power_equals_count adds to printed power
+@ continuous_effects.cpp
+<<<
+    for (const auto& [at, count] : defined) board[at].power = count;
+>>>
+    for (const auto& [at, count] : defined) board[at].power += count + 1;
+
+=== power_equals_count without the whole board
+@ continuous_effects.cpp
+<<<
+    const bool needs_board = !defining.empty() || std::any_of(effects.begin(), effects.end(), [](const layered& effect) {
+>>>
+    const bool needs_board = std::any_of(effects.begin(), effects.end(), [](const layered& effect) {
+
+=== power_equals_count counts printed types
+@ continuous_effects.cpp
+<<<
+                if (matches_filter(active.ability->object_filter, projected_subject(other), active.source->controller))
+>>>
+                if (matches_filter(active.ability->object_filter, projected_subject(printed(*other.object)), active.source->controller))
+
+=== power_equals_count for the other player
+@ continuous_effects.cpp
+<<<
+                if (matches_filter(active.ability->object_filter, projected_subject(other), active.source->controller))
+>>>
+                if (matches_filter(active.ability->object_filter, projected_subject(other), 1 - active.source->controller))
+
+=== power_equals_count after other power changes
+@ continuous_effects.cpp
+<<<
+    for (const auto& [at, count] : defined) board[at].power = count;
+    apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
+    apply_layer(effects, layer::base_stats, board);
+    apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
+    for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)
+        const int net = item.object->counter_count("+1/+1") - item.object->counter_count("-1/-1");
+        item.power += net;
+        item.toughness += net;
+    }
+    apply_layer(effects, layer::stat_adjustments, board);
+>>>
+    apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
+    apply_layer(effects, layer::base_stats, board);
+    apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
+    for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)
+        const int net = item.object->counter_count("+1/+1") - item.object->counter_count("-1/-1");
+        item.power += net;
+        item.toughness += net;
+    }
+    apply_layer(effects, layer::stat_adjustments, board);
+    for (std::size_t k = 0; k < defined.size(); ++k) board[defined[k].first].power = static_cast<int>(defined[k].second);
+
+=== combat damage event amount not kept
+@ damage.cpp
+<<<
+                event.amount = hit.amount;
+>>>
+
+=== trigger event amount not kept
+@ triggers.cpp
+<<<
+    entry.event_amount = event.amount;
+>>>
+
+=== event amount read as the source's power
+@ resolution.cpp
+<<<
+                           : instruction.amount_is_event_amount     ? entry.event_amount
+>>>
+                           : instruction.amount_is_event_amount     ? source_power(b, entry.source_object_id)
+
+=== sacrifice another may choose the source
+@ resolution.cpp
+<<<
+                                                          filter, filter.another ? entry.source_object_id : 0))
+>>>
+                                                          filter, 0))
+
+=== excluded permanent still eligible
+@ permanent_choice.cpp
+<<<
+        if (excluded_id != 0 && object.id == excluded_id) continue;
+>>>
+
+=== optional sacrifice or discard counts as done when nothing moved
+@ resolution.cpp
+<<<
+        progress.did_optional = !progress.held_objects.empty();
+>>>
+        ;
+
+=== did_optional fix only for sacrifice
+@ resolution.cpp
+<<<
+        (instruction.action == effect_action::sacrifice || instruction.action == effect_action::discard))
+>>>
+        (instruction.action == effect_action::sacrifice))
+
+=== did_optional fix only for discard
+@ resolution.cpp
+<<<
+        (instruction.action == effect_action::sacrifice || instruction.action == effect_action::discard))
+>>>
+        (instruction.action == effect_action::discard))
+
+=== restrictions ignored when blocking
+@ combat.cpp
+<<<
+    if (restricted(b, blocker, true) || restricted(b, attacker, false)) return false;
+>>>
+
+=== can't block ignored
+@ combat.cpp
+<<<
+    if (restricted(b, blocker, true) || restricted(b, attacker, false)) return false;
+>>>
+    if (restricted(b, attacker, false)) return false;
+
+=== can't be blocked ignored
+@ combat.cpp
+<<<
+    if (restricted(b, blocker, true) || restricted(b, attacker, false)) return false;
+>>>
+    if (restricted(b, blocker, true)) return false;
+
+=== restriction kind ignored
+@ combat.cpp
+<<<
+        return each.cant_block == cant_block &&
+>>>
+        return
+
+=== player restriction applies to every creature
+@ combat.cpp
+<<<
+               (each.object_id != 0 ? each.object_id == object.id : each.controller == object.controller);
+>>>
+               (each.object_id != 0 ? each.object_id == object.id : true);
+
+=== object restriction applies to its controller's creatures
+@ effects.cpp
+<<<
+                    restriction.object_id = b.players[each.player_index].battlefield[each.permanent_index].id;
+>>>
+                    restriction.controller = each.player_index;
+
+=== player restriction on the other player
+@ effects.cpp
+<<<
+                    restriction.controller = each.player_index;
+                else
+>>>
+                    restriction.controller = 1 - each.player_index;
+                else
+
+=== cant_be_blocked made can't block
+@ effects.cpp
+<<<
+                combat_restriction restriction{e.action == effect_action::cant_block};
+>>>
+                combat_restriction restriction{true};
+
+=== restrictions last past cleanup
+@ battle.cpp
+<<<
+    b.combat_restrictions.clear();
+>>>
+
+=== loader: min_blockers below 2 accepted
+@ cards.cpp
+<<<
+    if (ability.effect == static_effect::min_blockers && ability.amount < 2) fail("min_blockers needs 2 or more");
+>>>
+
+# (Equivalent, removed: dropping "object_filter is required" from the supplied() check; a missing
+# object_filter is still refused when the empty text fails to parse as a filter.)
+
+=== loader: player_attacks filter accepted
+@ cards.cpp
+<<<
+            fail("player_attacks and attackers_unblocked have no object to filter");
+>>>
+            ;
+
+=== loader: event_amount anywhere
+@ cards.cpp
+<<<
+            fail("amount_from 'event_amount' is damage in a deals_combat_damage trigger");
+>>>
+            ;
+
+=== loader: another on any choice
+@ cards.cpp
+<<<
+            card_choice_spec choice{parse_target_filter(row.text("choice_filter"), e.action == effect_action::sacrifice)};
+>>>
+            card_choice_spec choice{parse_target_filter(row.text("choice_filter"), true)};
+
+=== loader: cant_block on any recipient
+@ cards.cpp
+<<<
+                fail("cant_block and cant_be_blocked need a creature, 'self' or a player, and amount 0");
+>>>
+                ;

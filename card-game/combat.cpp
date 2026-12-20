@@ -67,14 +67,25 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
         event.object = permanent_filter_subject(b, attacker);
         engine_detail::raise_event(b, event);
     }
+    if (!attacker_indexes.empty())   // "whenever you attack": once for the combat (rule 508.3d)
+        engine_detail::raise_event(b, {trigger_event::player_attacks, 0, b.active_player});
     b.combat_declared = true;
     b.had_attackers = !attacker_indexes.empty();
     engine_detail::grant_priority(b, b.active_player);
     return true;
 }
 
+// A "this turn" restriction on it: can't block (`cant_block`) or can't be blocked.
+static bool restricted(const Battle& b, const permanent& object, bool cant_block) {
+    return std::any_of(b.combat_restrictions.begin(), b.combat_restrictions.end(), [&](const combat_restriction& each) {
+        return each.cant_block == cant_block &&
+               (each.object_id != 0 ? each.object_id == object.id : each.controller == object.controller);
+    });
+}
+
 static bool can_block(const Battle& b, const permanent& blocker, const permanent& attacker){
     if(!current_has_type(b, blocker, card_type::creature)) return false;
+    if (restricted(b, blocker, true) || restricted(b, attacker, false)) return false;
     if (blocker.tapped) return false;
     if (current_has_keyword(b, attacker, keyword::unblockable)) return false;
     // Protection: it can't be blocked by creatures with the quality (rule 702.16f).
@@ -82,6 +93,10 @@ static bool can_block(const Battle& b, const permanent& blocker, const permanent
     if (current_has_keyword(b, attacker, keyword::flying) && !current_has_keyword(b, blocker, keyword::flying) &&
         !current_has_keyword(b, blocker, keyword::reach)) return false;
     if (blocks_only_flying(b, blocker) && !current_has_keyword(b, attacker, keyword::flying)) return false;
+    // Shadow: blocks and is blocked only by creatures with shadow (rule 702.28b).
+    if (current_has_keyword(b, attacker, keyword::shadow) != current_has_keyword(b, blocker, keyword::shadow))
+        return false;
+    if (cant_be_blocked_by(b, attacker, blocker)) return false;
     return true;
 }
 bool declare_blockers(Battle& b, const std::vector<block>& blocks){
@@ -105,11 +120,15 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
         }
     }
 
-    // Menace: blocked by two or more creatures, or not at all (rule 702.111b).
+    // Menace: blocked by two or more creatures, or not at all (rule 702.111b); "can't be blocked
+    // except by N or more creatures" likewise (rule 509.1b).
     for (const block& b1 : blocks) {
         const auto blockers = std::count_if(blocks.begin(), blocks.end(),
                                             [&](const block& other) { return other.attacker_id == b1.attacker_id; });
-        if (blockers == 1 && current_has_keyword(b, *find_permanent(b, b1.attacker_id), keyword::menace)) return false;
+        const permanent& attacker = *find_permanent(b, b1.attacker_id);
+        const int needed = std::max(current_has_keyword(b, attacker, keyword::menace) ? 2 : 1,
+                                    min_blockers(b, attacker));
+        if (blockers < needed) return false;
     }
 
     for (const block& b1 : blocks){
@@ -124,6 +143,13 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
             event.object = permanent_filter_subject(b, *blocker);
             engine_detail::raise_event(b, event);
         }
+    // "Whenever one or more creatures ... attack you and aren't blocked": once, for those attacking
+    // the player rather than a planeswalker (rule 509.1h).
+    const auto& attacking_side = b.players[b.active_player].battlefield;
+    if (std::any_of(attacking_side.begin(), attacking_side.end(), [](const permanent& each) {
+            return each.attacking && !each.blocked && each.attacking_planeswalker == 0;
+        }))
+        engine_detail::raise_event(b, {trigger_event::attackers_unblocked, 0, b.active_player});
 
     b.combat_declared = true;
     engine_detail::grant_priority(b, b.active_player);

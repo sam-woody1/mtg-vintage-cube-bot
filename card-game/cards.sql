@@ -265,7 +265,11 @@ CREATE TABLE card_draw_replacements (
 --             declared as an attacker) or transforms (subject 'self' on a double-faced card:
 --             "when this creature transforms into <its back face>") or you_become_target (the
 --             ability's controller becomes the target of a spell or ability, once per spell or
---             ability; no filter).
+--             ability; no filter) or player_attacks (once per
+--             combat, as one or more creatures are declared as attackers: "whenever you attack")
+--             or attackers_unblocked (once, as blockers are declared, if one or more creatures
+--             attacking a player rather than a planeswalker aren't blocked: "whenever one or more
+--             creatures an opponent controls attack you and aren't blocked"). Both have no object.
 --   subject : 'self' (this object), 'another' (any other object) or 'any'. Player events
 --             (step_begins, draws, discards, plays_land, you_become_target) use 'any'.
 --   filter  : target filter terms the event's object must match; "you_control" means the
@@ -273,7 +277,8 @@ CREATE TABLE card_draw_replacements (
 --   player  : for cast, step_begins, draws, discards and plays_land: who acted, or whose turn it
 --             is ('you', 'opponent' or 'any'). For becomes_target and you_become_target: who controls
 --             the spell or ability.
---             For deals_combat_damage: the player dealt damage. For attacks_alone: the attacker.
+--             For deals_combat_damage: the player dealt damage. For attacks_alone, player_attacks
+--             and attackers_unblocked: the attacking player.
 --   from_zone / to_zone : for enters (from), leaves_battlefield (to) and put_into_graveyard (from).
 --   step    : for step_begins: upkeep, draw, main1, begin_combat, main2 or end.
 --   nth_this_turn : for cast and draws: only that player's Nth this turn ("your second spell").
@@ -300,6 +305,14 @@ CREATE TABLE card_draw_replacements (
 --     make doesn't happen, and nothing replaces it.
 --   sorcery_speed_casting: the players `player` names cast spells only any time they could cast a
 --     sorcery (their own main phase with an empty stack), even with flash.
+--   min_blockers (affects 'self', amount 2 or more): "can't be blocked except by N or more creatures".
+--   cant_be_blocked_by (affects 'self'): can't be blocked by creatures matching object_filter
+--     ('power<=2'; 'you_control' is this permanent's controller).
+--   combat_damage_unpreventable: combat damage the affected creatures would deal can't be prevented
+--     (filter 'creature you_control').
+--   power_equals_count (affects 'self'): a characteristic-defining ability (rule 604.3, layer 7a):
+--     its power is the number of permanents matching object_filter ('creature you_control'),
+--     counted with types already changed. It works only on the battlefield; printed power is 0.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
@@ -313,7 +326,8 @@ CREATE TABLE card_static_abilities (
     effect TEXT NOT NULL CHECK (effect IN ('adjust_stats', 'grant_keyword', 'extra_land_plays', 'cost_increase',
         'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying',
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
-        'add_subtype')),
+        'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
+        'power_equals_count')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -326,6 +340,7 @@ CREATE TABLE card_static_abilities (
     condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most')),
     condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
     condition_count INTEGER,    -- condition 'hand_at_most' (and only it): the most cards in hand
+    object_filter TEXT,   -- cant_be_blocked_by: the blockers; power_equals_count: what is counted
     PRIMARY KEY (card_id, position)
 );
 
@@ -334,7 +349,8 @@ CREATE TABLE card_triggers (
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
-        'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target')),
+        'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
+        'player_attacks', 'attackers_unblocked')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -446,7 +462,9 @@ CREATE TABLE card_triggers (
 --   hand onto the battlefield. With 'each_player' both choose (active player first) and the
 --   cards enter at the same time.
 --   sacrifice: the player sacrifices `amount` permanents matching choice_filter of their choice
---   ("each opponent sacrifices a creature"); all of them if fewer.
+--   ("each opponent sacrifices a creature"); all of them if fewer. choice_filter may say 'another'
+--   (not the ability's source). With optional 1, a following if_you_did instruction happens only if
+--   something was sacrificed (so too for an optional discard).
 --   untap_chosen: target 'you'; you untap up to `amount` permanents you control matching
 --   choice_filter ("untap up to three lands").
 --   return_top_graveyard_creature: target 'you', amount 0. The top creature card of your
@@ -462,6 +480,8 @@ CREATE TABLE card_triggers (
 --   first target ("You lose life equal to that card's mana value").
 --   amount_from 'half_library' (draw, target 'you', amount 0): half the number of cards in your
 --   library as it resolves, rounded up.
+--   amount_from 'event_amount' (damage, amount 0, in a deals_combat_damage trigger): the combat
+--   damage the event dealt ("it deals that much damage to ...").
 --   amount_from 'target_power' (gain_life, amount 0): the first target's power as the spell or
 --   ability began to resolve, the first target being a creature ("gains life equal to its power").
 --   target 'event_object' ("that creature"): the permanent a triggered ability's event was about
@@ -510,6 +530,11 @@ CREATE TABLE card_triggers (
 --   ability that targeted the trigger's source. A countered ability is removed from the stack.
 --   return_to_hand: the target spell, creature or permanent goes to its owner's hand (amount 0).
 --   untap_source: untaps the activated ability's source (target 'none').
+--   cant_block / cant_be_blocked (amount 0): until end of turn, the recipient creature ('creature',
+--   'self') can't block or can't be blocked; with a player recipient, every creature that player
+--   controls this turn, including ones that arrive later ("creatures target player controls can't
+--   block this turn"); cant_block with 'each_player' is "creatures can't block this turn". These
+--   aren't abilities, so losing abilities doesn't end them.
 --   amount_x = 1: the amount is the spell's X (amount 0).
 --   condition: 'threshold' / 'no_threshold' -- the instruction applies only if its controller
 --   has (or doesn't have) seven or more cards in their graveyard as it resolves.
@@ -612,7 +637,7 @@ CREATE TABLE card_effects (
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
-                                            'colors_spent')),
+                                            'colors_spent', 'event_amount')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -685,8 +710,9 @@ CREATE TABLE card_entering_counters (
 );
 
 -- Keywords: flying, haste, trample, vigilance, deathtouch, reach, defender, menace, lifelink,
--- indestructible, hexproof, shroud, flash, first_strike, double_strike, prowess, battle_cry and
--- exalted (the loader adds the last three's triggers). Ward is a becomes_target trigger written as card_triggers rows.
+-- indestructible, hexproof, shroud, flash, first_strike, double_strike, prowess, battle_cry,
+-- exalted (the loader adds the last three's triggers), ravenous and shadow (blocks and is blocked
+-- only by creatures with shadow). Ward is a becomes_target trigger written as card_triggers rows.
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -1899,6 +1925,60 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (246, 1, 'triggered', 'fight', 0, 'creature', 1, NULL, NULL, 'opponent_controls', 1, NULL),
     (247, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL, NULL, 1),
     (248, 1, 'activated', 'fight', 0, 'creature', 1, NULL, NULL, NULL, NULL, 1);
+-- Fixture cards 300-314, Stage 7 part 3 (lane F): combat restrictions and attack triggers.
+-- Warband Herald, Watchtower Sentry and Grim Recruiter: "whenever you attack" and "whenever an
+-- opponent attacks" (player_attacks), with an optional discard or sacrifice of another creature
+-- before "if you do". Toll Bridge: unblocked attackers (attackers_unblocked). Ridgeback Titan:
+-- menace and min_blockers. Greenshun Stalker: cant_be_blocked_by and unpreventable combat damage.
+-- Scrap Marshal: power equal to a count. Veilwalker and Veil Lurker: shadow. Spiteful Duelist:
+-- "that much damage" (event_amount). Hobbling Snare, Slipstream Step, Rout Horn, Phantom Raider
+-- and Panic Bell: "can't block / can't be blocked this turn".
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (300, 'Warband Herald', '{1}{R}', 'Whenever you attack, you may discard a card. If you do, you gain 2 life.', 2, 2),
+    (301, 'Watchtower Sentry', '{1}{W}', 'Whenever an opponent attacks, draw a card.', 1, 3),
+    (302, 'Toll Bridge', '{2}', 'Whenever one or more creatures an opponent controls attack you and aren''t blocked, you gain 2 life.', NULL, NULL),
+    (303, 'Ridgeback Titan', '{4}{R}', 'Menace. This creature can''t be blocked except by three or more creatures.', 4, 4),
+    (304, 'Greenshun Stalker', '{2}{B}', 'This creature can''t be blocked by green creatures. Combat damage that would be dealt by creatures you control can''t be prevented.', 3, 2),
+    (305, 'Scrap Marshal', '{2}{W}', 'This creature''s power is equal to the number of artifacts you control.', 0, 3),
+    (306, 'Veilwalker', '{1}{B}', 'Shadow', 2, 1),
+    (307, 'Veil Lurker', '{2}{B}', 'Shadow', 1, 3),
+    (308, 'Spiteful Duelist', '{3}{R}', 'Whenever this creature deals combat damage to an opponent, it deals that much damage to target creature that player controls.', 3, 3),
+    (309, 'Grim Recruiter', '{1}{B}', 'Whenever you attack, you may sacrifice another creature. If you do, draw a card.', 2, 2),
+    (310, 'Hobbling Snare', '{R}', 'Target creature can''t block this turn.', NULL, NULL),
+    (311, 'Slipstream Step', '{U}', 'Target creature can''t be blocked this turn.', NULL, NULL),
+    (312, 'Rout Horn', '{1}{R}', 'Creatures target player controls can''t block this turn.', NULL, NULL),
+    (313, 'Phantom Raider', '{2}{U}', '{U}: This creature can''t be blocked this turn.', 2, 2),
+    (314, 'Panic Bell', '{2}{R}', 'Creatures can''t block this turn.', NULL, NULL);
+INSERT INTO card_types VALUES (300, 'Creature'), (301, 'Creature'), (302, 'Artifact'), (303, 'Creature'),
+    (304, 'Creature'), (305, 'Creature'), (306, 'Creature'), (307, 'Creature'), (308, 'Creature'), (309, 'Creature'),
+    (310, 'Instant'), (311, 'Instant'), (312, 'Sorcery'), (313, 'Creature'), (314, 'Sorcery');
+INSERT INTO card_keywords VALUES (303, 'menace'), (306, 'shadow'), (307, 'shadow');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, filter, amount, object_filter) VALUES
+    (303, 1, 'min_blockers', 'self', NULL, 3, NULL),
+    (304, 1, 'cant_be_blocked_by', 'self', NULL, 0, 'green'),
+    (304, 2, 'combat_damage_unpreventable', NULL, 'creature you_control', 0, NULL),
+    (305, 1, 'power_equals_count', 'self', NULL, 0, 'artifact you_control');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES
+    (300, 1, 'player_attacks', 'any', 'you'),
+    (301, 1, 'player_attacks', 'any', 'opponent'),
+    (302, 1, 'attackers_unblocked', 'any', 'opponent'),
+    (308, 1, 'deals_combat_damage', 'self', 'opponent'),
+    (309, 1, 'player_attacks', 'any', 'you');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (313, 1, '{U}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, condition,
+                          target_filter, amount_from, choice_filter) VALUES
+    (300, 1, 'triggered', 'discard', 1, 'you', 1, 1, NULL, NULL, NULL, NULL),
+    (300, 2, 'triggered', 'gain_life', 2, 'you', 1, NULL, 'if_you_did', NULL, NULL, NULL),
+    (301, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL),
+    (302, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, NULL, NULL, NULL),
+    (308, 1, 'triggered', 'damage', 0, 'creature', 1, NULL, NULL, 'opponent_controls', 'event_amount', NULL),
+    (309, 1, 'triggered', 'sacrifice', 1, 'you', 1, 1, NULL, NULL, NULL, 'another creature'),
+    (309, 2, 'triggered', 'draw', 1, 'you', 1, NULL, 'if_you_did', NULL, NULL, NULL),
+    (310, 1, 'cast', 'cant_block', 0, 'creature', 1, NULL, NULL, NULL, NULL, NULL),
+    (311, 1, 'cast', 'cant_be_blocked', 0, 'creature', 1, NULL, NULL, NULL, NULL, NULL),
+    (312, 1, 'cast', 'cant_block', 0, 'player', 1, NULL, NULL, NULL, NULL, NULL),
+    (313, 1, 'activated', 'cant_be_blocked', 0, 'self', 1, NULL, NULL, NULL, NULL, NULL),
+    (314, 1, 'cast', 'cant_block', 0, 'each_player', 1, NULL, NULL, NULL, NULL, NULL);
 
 -- Quick Ember's flashback: an alternative cost applies only when casting from hand.
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VALUES (160, '{R}', 1);

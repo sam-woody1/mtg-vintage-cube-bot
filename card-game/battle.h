@@ -63,6 +63,14 @@ struct ability_resolution_count {
     int count;
 };
 
+// "Target creature can't block this turn", "creatures target player controls can't block this
+// turn", "it can't be blocked this turn" (rule 509.1b). Not abilities: they last until cleanup.
+struct combat_restriction {
+    bool cant_block = true;   // false: can't be blocked
+    int object_id = 0;        // that permanent; 0: every creature `controller` controls
+    int controller = -1;
+};
+
 namespace engine_detail {
 struct zone_move_followup {
     enum class kind { shuffle_library, complete_cleanup } what;
@@ -121,6 +129,7 @@ struct Battle {
     // "If that creature would die this turn, exile it instead": the creatures' object IDs. The
     // replacement ends at cleanup.
     std::vector<int> exile_if_dies;
+    std::vector<combat_restriction> combat_restrictions;   // this turn's; cleared at cleanup
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {
