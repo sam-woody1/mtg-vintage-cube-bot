@@ -870,7 +870,9 @@ enum class static_effect {
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
 // hand_at_most: its controller has condition_count or fewer cards in hand; your_turn (lane Q): it is
 // its controller's turn.
-enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn };
+// level (lane U, level up): its source has at least condition_count level counters, and at most
+// condition_max if that is not -1.
+enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn, level };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
@@ -885,7 +887,8 @@ struct static_ability {
                                                    // draw_limit, sorcery_speed_casting: who is restricted
     static_condition condition = static_condition::none;
     target_filter condition_filter{};   // control: what its controller must control
-    int condition_count = 0;            // hand_at_most: the most cards in hand
+    int condition_count = 0;            // hand_at_most: the most cards in hand; level: the fewest counters
+    int condition_max = -1;             // level (lane U): the most level counters (-1: no most)
     int position = 0;
     target_filter object_filter{};      // cant_be_blocked_by: the blockers; power_equals_count: what is counted
                                         // extra_mana_when_tapped: what is tapped for mana
@@ -1101,6 +1104,7 @@ struct target_spec {
     bool source_is_spell = false;   // the targets are a spell's ("protection from spells that are ...")
     bool optional = false;   // "up to": may be left unchosen
     int group = 0;           // targets sharing a group must be different objects
+    bool source_instant = false;   // lane U: the targets are an instant spell's (protection from instants)
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.

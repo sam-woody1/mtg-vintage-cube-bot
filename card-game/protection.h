@@ -12,6 +12,7 @@ struct source_qualities {
     color_mask colors = 0;
     int controller = -1;
     bool spell = false;   // a spell on the stack (not a permanent, and not an ability)
+    bool instant = false; // lane U: an instant spell
 };
 
 // A damage or targeting source: a permanent, a spell, or an ability (its source permanent, or

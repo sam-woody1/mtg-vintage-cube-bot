@@ -4050,3 +4050,15 @@ INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, cond
     (1410, 1, 'grant_graveyard_cast',
          'artifact nonland mv<=2|creature nonland mv<=2|enchantment nonland mv<=2|planeswalker nonland mv<=2',
          'your_turn');
+
+-- Hexdrinker: Level up {1} ({1}: Put a level counter on this. Level up only as a sorcery.) /
+-- LEVEL 3-7: 4/4, Protection from instants / LEVEL 8+: 6/6, Protection from everything
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1257, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (1257, 1, 'activated', 'put_counters', 1, 'self', 1, 'level');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness, condition, condition_count, condition_max) VALUES
+    (1257, 1, 'adjust_stats', 'self', 'set_stats', NULL, 4, 4, 'level', 3, 7),
+    (1257, 2, 'grant_keyword', 'self', 'grant_protection', 'instants', NULL, NULL, 'level', 3, 7),
+    (1257, 3, 'adjust_stats', 'self', 'set_stats', NULL, 6, 6, 'level', 8, NULL),
+    (1257, 4, 'grant_keyword', 'self', 'grant_protection', 'everything', NULL, NULL, 'level', 8, NULL);

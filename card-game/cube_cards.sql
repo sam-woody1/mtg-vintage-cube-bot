@@ -1552,6 +1552,18 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1256, 'Artifact'), (1256, 'Creature');
 INSERT INTO card_subtypes VALUES (1256, 'Insect');
 
+-- Hexdrinker (CubeList.txt line 257) https://scryfall.com/card/mh1/168/hexdrinker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1257, 'Hexdrinker', '{G}', 'Level up {1} ({1}: Put a level counter on this. Level up only as a sorcery.)
+LEVEL 3-7
+4/4
+Protection from instants
+LEVEL 8+
+6/6
+Protection from everything', 2, 1, NULL);
+INSERT INTO card_types VALUES (1257, 'Creature');
+INSERT INTO card_subtypes VALUES (1257, 'Snake');
+
 -- Ignoble Hierarch (CubeList.txt line 258) https://scryfall.com/card/ecc/52/ignoble-hierarch
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1258, 'Ignoble Hierarch', '{G}', 'Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)

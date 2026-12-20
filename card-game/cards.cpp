@@ -900,6 +900,7 @@ static continuous_change read_continuous_change(const named_row& row) {
         else if (from == "chosen_color") change.shield.choose_color = true;
         else if (from == "chosen_color_or_colorless") change.shield.choose_color = change.shield.choice_allows_colorless = true;
         else if (from == "opponents") change.shield.from_opponents = true;
+        else if (from == "instants") change.shield.instants = true;   // lane U (Hexdrinker)
         else change.shield.colors = parse_colors(from);
     }
     if (names_subtypes) change.subtypes = read_subtype_list(row.text("continuous_argument"));
@@ -3446,6 +3447,13 @@ static static_ability read_static_row(const named_row& row) {
         const bool fits = (ability.effect == static_effect::adjust_stats &&
                            (change.operation == continuous_operation::adjust_stats ||
                             change.operation == continuous_operation::adjust_stats_per_count)) ||
+                          // Lane U (level up): "LEVEL 3-7 / 4/4 / Protection from instants".
+                          (ability.effect == static_effect::adjust_stats && ability.affects_self &&
+                           change.operation == continuous_operation::set_stats &&
+                           row.supplied("condition") && row.text("condition") == "level") ||
+                          (ability.effect == static_effect::grant_keyword &&
+                           change.operation == continuous_operation::grant_protection && !change.shield.choose_color &&
+                           !change.shield.from_opponents) ||
                           (ability.effect == static_effect::grant_keyword &&
                            change.operation == continuous_operation::grant_keyword) ||
                           (ability.effect == static_effect::add_subtype &&
@@ -3541,6 +3549,7 @@ static static_ability read_static_row(const named_row& row) {
         else if (condition == "control") ability.condition = static_condition::control;
         else if (condition == "hand_at_most") ability.condition = static_condition::hand_at_most;
         else if (condition == "your_turn") ability.condition = static_condition::your_turn;   // lane Q
+        else if (condition == "level") ability.condition = static_condition::level;            // lane U
         else fail("unknown static condition: " + condition);
     }
     // Lane Q: "during your turn" goes with the rules that ask it as they are used, not with
@@ -3562,12 +3571,29 @@ static static_ability read_static_row(const named_row& row) {
                      "controller terms");
         if (ability.condition_filter.uses_x()) fail("a 'control' condition_filter has no X");
     }
-    if (row.supplied("condition_count") != (ability.condition == static_condition::hand_at_most))
-        fail("condition_count goes with condition 'hand_at_most', and only with it");
+    if (row.supplied("condition_count") != (ability.condition == static_condition::hand_at_most ||
+                                            ability.condition == static_condition::level))
+        fail("condition_count goes with condition 'hand_at_most' or 'level', and only with them");
     if (ability.condition == static_condition::hand_at_most) {
         ability.condition_count = row.integer("condition_count");
         if (ability.condition_count < 0) fail("hand_at_most needs a count of 0 or more");
     }
+    // Lane U (level up, rule 711): "LEVEL N-M" (condition_max) or "LEVEL N+" (no condition_max): a
+    // leveler's own characteristic abilities while it has that many level counters.
+    if (ability.condition == static_condition::level) {
+        if (!ability.affects_self || (ability.effect != static_effect::adjust_stats &&
+                                      ability.effect != static_effect::grant_keyword))
+            fail("condition 'level' is for a leveler's own adjust_stats or grant_keyword");
+        ability.condition_count = row.integer("condition_count");
+        ability.condition_max = row.supplied("condition_max") ? row.integer("condition_max") : -1;
+        if (ability.condition_count < 1 || (ability.condition_max != -1 && ability.condition_max < ability.condition_count))
+            fail("condition 'level' needs condition_count 1 or more, and condition_max at least that if given");
+    } else if (row.supplied("condition_max")) {
+        fail("condition_max goes with condition 'level'");
+    }
+    if (ability.effect == static_effect::adjust_stats && ability.change.operation == continuous_operation::set_stats &&
+        ability.condition != static_condition::level)
+        fail("a static set_stats is a leveler's 'LEVEL N-M' power and toughness");
     return ability;
 }
 

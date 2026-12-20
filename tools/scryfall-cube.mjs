@@ -86,7 +86,7 @@ for (const name of ["backup", "offspring", "wasp's sting", "boast", "monstrosity
 // Stage 7 part 6 (lane U): named keyword mechanics, written by hand.
 // Cascade is an engine keyword (the loader adds its trigger).
 supportedKeywords.set("cascade", "cascade");
-const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah", "companion"];
+const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah", "companion", "level up"];
 for (const name of laneUKeywords) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
@@ -166,7 +166,8 @@ function printedRows(entry) {
     // A Class (layout "class") is one face: its levels are abilities written by hand.
     // A standalone meld card is printed as an ordinary single-faced card.
     // A Saga (layout "saga", lane R: Urza's Saga) is one face: its chapters are written by hand.
-    if (entry.layout !== "normal" && entry.layout !== "class" && entry.layout !== "saga" &&
+    // A leveler (layout "leveler", lane U: Hexdrinker) is one face: its levels are written by hand.
+    if (entry.layout !== "normal" && entry.layout !== "class" && entry.layout !== "saga" && entry.layout !== "leveler" &&
         !(entry.layout === "meld" && standaloneMeldCards.has(entry.name)))
       throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
     return printedFace(entry, idOffset + entry.source_line, entry.keywords ?? [], entry);

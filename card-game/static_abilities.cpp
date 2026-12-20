@@ -38,6 +38,10 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
         case static_condition::hand_at_most:
             return static_cast<int>(b.players[source.controller].hand.size()) <= ability.condition_count;
         case static_condition::your_turn: return b.active_player == source.controller;   // lane Q
+        case static_condition::level: {   // lane U: "LEVEL N-M" / "LEVEL N+"
+            const int level = source.counter_count("level");
+            return level >= ability.condition_count && (ability.condition_max < 0 || level <= ability.condition_max);
+        }
     }
     return false;
 }

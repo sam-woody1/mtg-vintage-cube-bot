@@ -32,6 +32,7 @@ struct protection {
     // the instruction's controller.
     bool from_opponents = false;
     bool colored_spells = false;   // from spells that are one or more colors (not permanents or abilities)
+    bool instants = false;         // lane U: from instants (instant spells; Hexdrinker)
 };
 
 enum class continuous_operation {

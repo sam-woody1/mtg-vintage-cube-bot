@@ -8,6 +8,7 @@
 #include "mana_payment.h"
 #include "optional_choice.h"
 #include "permanent_choice.h"
+#include "protection.h"
 #include "static_abilities.h"
 #include "test_support.h"
 #include "spell_copies.h"
@@ -18,7 +19,8 @@
 
 const std::vector<std::string> cube_stage7x_cards_with_tests = {
     "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew",
-    "Bloodbraid Challenger", "Zirda, the Dawnwaker", "Lutri, the Spellchaser", "Lurrus of the Dream-Den"};
+    "Bloodbraid Challenger", "Zirda, the Dawnwaker", "Lutri, the Spellchaser", "Lurrus of the Dream-Den",
+    "Hexdrinker"};
 
 namespace {
 target at(int id) {
@@ -262,6 +264,34 @@ void test_lurrus(const std::vector<card>& deck, const std::vector<card>& all) {
     report(graveyard_cast_source(f.b, 0, f.get("Grizzly Bear")) == 0, name, "once during each of your turns");
 }
 
+void test_hexdrinker(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Hexdrinker";
+    fixture f(deck, all);
+    const int snake = f.field(0, name);
+    const auto level_up = [&](int times) {
+        for (int n = 0; n < times; ++n) {
+            f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+            if (!apply_game_action(f.b, {0, activate_action{snake, 1}})) return false;
+            for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i) {}
+        }
+        return true;
+    };
+    report(f.power(snake) == 2 && f.toughness(snake) == 1, name, "2/1");
+    report(level_up(2) && f.power(snake) == 2 && f.counters(snake, "level") == 2, name, "level 2: still 2/1");
+    report(level_up(1) && f.power(snake) == 4 && f.toughness(snake) == 4, name, "LEVEL 3-7: 4/4");
+    // Protection from instants: Lightning Bolt can't target it; a sorcery or creature ability can.
+    const int bolt = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
+    f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
+    engine_detail::grant_priority(f.b, 1);
+    report(!apply_game_action(f.b, {1, play_action{f.b.players[1].hand[bolt].id, {at(snake)}}}), name,
+           "protection from instants");
+    engine_detail::grant_priority(f.b, 0);
+    report(level_up(5) && f.power(snake) == 6 && f.toughness(snake) == 6, name, "LEVEL 8+: 6/6");
+    const auto& field = f.b.players[0].battlefield;
+    const auto& object = *std::find_if(field.begin(), field.end(), [&](const permanent& p) { return p.id == snake; });
+    report(has_protection_from(f.b, object, source_qualities{0, 1, false}), name, "protection from everything");
+}
+
 void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_batroc(deck, all);
     test_sicarian(deck, all);
@@ -271,4 +301,5 @@ void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<car
     test_zirda(deck, all);
     test_lutri(deck, all);
     test_lurrus(deck, all);
+    test_hexdrinker(deck, all);
 }

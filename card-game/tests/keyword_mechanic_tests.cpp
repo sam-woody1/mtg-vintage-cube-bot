@@ -9,6 +9,7 @@
 #include "library_look.h"
 #include "optional_choice.h"
 #include "permanent_choice.h"
+#include "protection.h"
 #include "test_support.h"
 #include "spell_copies.h"
 #include "static_abilities.h"
@@ -331,6 +332,32 @@ void test_companion_texts(const std::vector<card>& deck, const std::vector<card>
     }
 }
 
+
+void test_level_up(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane U: level up\n";
+    fixture f(deck, all);
+    const int squire = f.field(0, "Ladder Squire");
+    const auto level_up = [&] {
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+        if (!apply_game_action(f.b, {0, activate_action{squire, 1}})) return false;
+        for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i) {}
+        return true;
+    };
+    CHECK(level_up() && f.counters(squire, "level") == 1 && f.power(squire) == 1);
+    CHECK(level_up() && f.power(squire) == 3 && f.toughness(squire) == 3);   // LEVEL 2-3
+    // Protection from red: a red spell can't target it.
+    const int bolt_index = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
+    (void)bolt_index;
+    const auto& field = f.b.players[0].battlefield;
+    const auto& object = *std::find_if(field.begin(), field.end(), [&](const permanent& p) { return p.id == squire; });
+    CHECK(has_protection_from(f.b, object, source_qualities{color_bit(card_color::red), 1, true}));
+    CHECK(level_up() && level_up() && f.power(squire) == 5 && f.toughness(squire) == 5);   // LEVEL 4+
+    CHECK(!has_protection_from(f.b, object, source_qualities{color_bit(card_color::red), 1, true}));
+    // Its +1/+1 counters still count on top (layer 7c after 7b).
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+    advance_to(f.b, turn_step::begin_combat);
+    CHECK(!apply_game_action(f.b, {0, activate_action{squire, 1}}));   // only as a sorcery
+}
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 600", "multikicker of nothing"},
@@ -354,6 +381,12 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET condition = NULL WHERE card_id = 606", "graveyard cast every turn"},
         {"UPDATE card_static_abilities SET spell_filter = 'creature' WHERE card_id = 606", "graveyard cast of a land"},
         {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 607", "reduction of nothing"},
+        {"UPDATE card_static_abilities SET condition_max = 1 WHERE card_id = 608 AND position = 1", "LEVEL 2-1"},
+        {"UPDATE card_static_abilities SET condition_count = 0 WHERE card_id = 608 AND position = 3", "LEVEL 0+"},
+        {"UPDATE card_static_abilities SET condition = 'delirium', condition_count = NULL, condition_max = NULL WHERE card_id = 608 AND position = 1", "set_stats without a level"},
+        {"UPDATE card_static_abilities SET affects = NULL, filter = 'creature' WHERE card_id = 608 AND position = 3", "a level for other creatures"},
+        {"UPDATE card_static_abilities SET condition_max = 3 WHERE card_id = 607", "condition_max without a level"},
+        {"UPDATE card_static_abilities SET continuous_argument = 'chosen_color' WHERE card_id = 608 AND position = 2", "a static chosen color"},
     };
     expect_rejected_rows(rows, "lane U rows");
 }
@@ -366,5 +399,6 @@ void run_keyword_mechanic_tests(const std::vector<card>& deck, const std::vector
     test_up_to_x_modes(deck, all);
     test_cascade(deck, all);
     test_companion_texts(deck, all);
+    test_level_up(deck, all);
     test_rejected_rows();
 }

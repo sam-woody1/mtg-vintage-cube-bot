@@ -478,6 +478,12 @@ CREATE TABLE card_draw_replacements (
 --   instead, for each counter of that kind on this permanent ("for each +1/+1 counter on this Equipment").
 -- condition 'your_turn' (lane Q; grant_retrace, grant_escape and cant_cast_spells only): only during
 -- its controller's turn.
+-- condition 'level' (lane U, level up, rule 711; a leveler's own adjust_stats or grant_keyword,
+-- affects 'self'): only while it has condition_count or more level counters, and condition_max or
+-- fewer if given ("LEVEL 3-7": 3 and 7; "LEVEL 8+": 8 and NULL). adjust_stats may then use
+-- continuous_operation 'set_stats' (its base power and toughness, layer 7b), and grant_keyword
+-- 'grant_protection' ('everything', 'instants', colors). Level up N itself is an activated ability
+-- row: {N}, sorcery_speed, put_counters 1 'level' on 'self'.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
@@ -504,9 +510,11 @@ CREATE TABLE card_static_abilities (
     amount INTEGER NOT NULL DEFAULT 0,
     spell_filter TEXT,
     player TEXT CHECK (player IN ('you', 'opponent', 'each')),
-    condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most', 'your_turn')),
+    condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most', 'your_turn',
+                                        'level')),
     condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
-    condition_count INTEGER,    -- condition 'hand_at_most' (and only it): the most cards in hand
+    condition_count INTEGER,    -- condition 'hand_at_most': the most cards in hand; 'level': the fewest level counters
+    condition_max INTEGER,      -- lane U, condition 'level': the most level counters (NULL: "LEVEL N+")
     object_filter TEXT,   -- cant_be_blocked_by: the blockers; power_equals_count: what is counted
     mana TEXT,            -- extra_mana_when_tapped (and only it): the additional mana ('{G}')
     -- Lane R, adjust_stats with continuous_operation 'adjust_stats_per_count': count the counters of
@@ -826,7 +834,8 @@ CREATE TABLE card_triggers (
 --   Elemental creature" with add_type 'Creature'), set_subtypes replaces every subtype ("becomes
 --   a Kithkin Spirit"; only for permanents whose subtypes are all creature types).
 --   grant_protection takes 'everything', 'colorless', color letters, 'chosen_color',
---   'chosen_color_or_colorless' or 'opponents' ("protection from each of your opponents").
+--   'chosen_color_or_colorless' or 'opponents' ("protection from each of your opponents"), or
+--   (lane U) 'instants' ("protection from instants": instant spells).
 --   Keyword 'unblockable' is "can't be blocked" ("It can't be blocked this turn").
 --   Target 'ability' (counter only): "target activated or triggered ability" on the stack.
 --   Target 'countered_source' (apply_continuous, after a counter of target 'ability' in the same
@@ -3500,4 +3509,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
     (607, 'Tinker Savant', '{1}{R}', 'Abilities you activate that aren''t mana abilities cost {1} less to activate.', 1, 1);
 INSERT INTO card_types VALUES (607, 'Creature');
 INSERT INTO card_static_abilities (card_id, position, effect, amount) VALUES (607, 1, 'ability_cost_reduction', 1);
+
+-- Lane U: Ladder Squire: "Level up {1} / LEVEL 2-3: 3/3, protection from red / LEVEL 4+: 5/5".
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (608, 'Ladder Squire', '{W}', 'Level up {1}', 1, 1);
+INSERT INTO card_types VALUES (608, 'Creature');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (608, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (608, 1, 'activated', 'put_counters', 1, 'self', 1, 'level');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness, condition, condition_count, condition_max) VALUES
+    (608, 1, 'adjust_stats', 'self', 'set_stats', NULL, 3, 3, 'level', 2, 3),
+    (608, 2, 'grant_keyword', 'self', 'grant_protection', 'R', NULL, NULL, 'level', 2, 3),
+    (608, 3, 'adjust_stats', 'self', 'set_stats', NULL, 5, 5, 'level', 4, NULL);
 COMMIT;
