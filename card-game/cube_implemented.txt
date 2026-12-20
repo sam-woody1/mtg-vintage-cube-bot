@@ -461,3 +461,4 @@ Raffine, Scheming Seer
 Orcish Bowmasters
 Balance
 Tear Asunder
+Thassa's Oracle

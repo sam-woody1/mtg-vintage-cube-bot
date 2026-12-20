@@ -393,6 +393,12 @@ INSERT INTO card_types VALUES (1065, 'Creature');
 INSERT INTO card_subtypes VALUES (1065, 'Human'), (1065, 'Wizard');
 INSERT INTO card_keywords VALUES (1065, 'flash');
 
+-- Thassa's Oracle (CubeList.txt line 66) https://scryfall.com/card/thb/73/thassas-oracle
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1066, 'Thassa''s Oracle', '{U}{U}', 'When this creature enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game. (Each {U} in the mana costs of permanents you control counts toward your devotion to blue.)', 1, 3, NULL);
+INSERT INTO card_types VALUES (1066, 'Creature');
+INSERT INTO card_subtypes VALUES (1066, 'Merfolk'), (1066, 'Wizard');
+
 -- Brazen Borrower // Petty Theft (CubeList.txt line 72) https://scryfall.com/card/soc/190/brazen-borrower-petty-theft
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1072, 'Brazen Borrower', '{1}{U}{U}', 'Flash

@@ -194,6 +194,8 @@ struct resolution_progress {
     std::optional<sacrificed_snapshot> sacrificed;
     // Lane Q, endure: the controller's answer to "put the counters on it" (no: create the Spirit token).
     std::optional<bool> endure_counters;
+    // Lane Q: how many cards the last library look was for (its X; condition looked_at_library).
+    int looked_amount = -1;
 };
 
 struct priority_state {

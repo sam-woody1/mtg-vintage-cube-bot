@@ -18,7 +18,8 @@
 
 const std::vector<std::string> cube_stage7t_cards_with_tests = {
     "Six", "Underworld Breach", "Voice of Victory", "Descendant of Storms", "Raffine, Scheming Seer",
-    "Orcish Bowmasters", "Balance", "Tear Asunder"};
+    "Orcish Bowmasters", "Balance", "Tear Asunder",
+    "Thassa's Oracle"};
 
 namespace {
 target at(int id) {
@@ -395,6 +396,63 @@ void test_tear_asunder(const std::vector<card>& deck, const std::vector<card>& a
         report(listed, name, "the kicked cast can target a creature");
     }
 }
+void test_thassas_oracle(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Thassa's Oracle";
+    {   // Devotion 4 (with another Oracle): look at four, keep one on top, the rest on the bottom.
+        fixture f(deck, all);
+        f.field(0, name);
+        auto& library = f.b.players[0].library;
+        library.clear();
+        for (int i = 0; i < 3; ++i) put_on_library_top(f.b, 0, f.get("Forest"));
+        put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+        put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+        for (int i = 0; i < 2; ++i) put_on_library_top(f.b, 0, f.get("Mountain"));
+        report(f.start(0, name, pool_of(0, 2, 0, 0, 0, 0)) > 0, name, "cast for {U}{U}");
+        std::optional<library_look_view> look;
+        for (int i = 0; i < 6 && !(look = library_look_for(f.b, 0)); ++i) {
+            const int chooser = trigger_choice_player(f.b);
+            if (chooser >= 0) CHECK(choose_trigger(f.b, chooser, 0));
+            else if (!pass_pair(f.b)) break;
+        }
+        report(look && look->cards.size() == 4 && look->spec.take_to_top && look->must_take == 1, name,
+               "devotion to blue 4: the top four, up to one kept on top");
+        if (!look) return;
+        library_look_choice two_on_top;
+        two_on_top.top = {look->cards[0].object_id, look->cards[2].object_id};
+        two_on_top.bottom = {look->cards[1].object_id, look->cards[3].object_id};
+        report(!choose_library_look(f.b, 0, look->request_id, two_on_top), name, "not two on top");
+        library_look_choice to_hand;
+        to_hand.hand = {look->cards[2].object_id};
+        to_hand.bottom = {look->cards[0].object_id, look->cards[1].object_id, look->cards[3].object_id};
+        report(!choose_library_look(f.b, 0, look->request_id, to_hand), name, "not into the hand");
+        library_look_choice keep;
+        keep.top = {look->cards[2].object_id};   // the Grizzly Bear
+        keep.bottom = {look->cards[0].object_id, look->cards[1].object_id, look->cards[3].object_id};
+        report(choose_library_look(f.b, 0, look->request_id, keep), name, "keep one on top");
+        resolve_pending(f.b);
+        report(library.size() == 7 && library.back().source->card_name == "Grizzly Bear" &&
+                   library[library.size() - 2].source->card_name == "Forest" && f.b.step != turn_step::game_over,
+               name, "the Bear on top, three on the bottom; 4 is fewer than 7 cards: no win");
+    }
+    {   // X at least the library's size: you win.
+        fixture f(deck, all);
+        auto& library = f.b.players[0].library;
+        library.clear();
+        put_on_library_top(f.b, 0, f.get("Forest"));
+        put_on_library_top(f.b, 0, f.get("Forest"));
+        report(f.start(0, name, pool_of(0, 2, 0, 0, 0, 0)) > 0, name, "cast with two cards in the library");
+        for (int i = 0; i < 8 && f.b.step != turn_step::game_over; ++i) {
+            if (const auto look = library_look_for(f.b, 0)) {
+                CHECK(choose_library_look(f.b, 0, look->request_id, default_library_look(*look)));
+                continue;
+            }
+            const int chooser = trigger_choice_player(f.b);
+            if (chooser >= 0) CHECK(choose_trigger(f.b, chooser, 0));
+            else if (!pass_pair(f.b)) break;
+        }
+        report(f.b.step == turn_step::game_over && f.b.winner == 0, name, "devotion 2, two cards: you win");
+    }
+}
 }
 
 void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -406,4 +464,5 @@ void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<car
     test_orcish_bowmasters(deck, all);
     test_balance(deck, all);
     test_tear_asunder(deck, all);
+    test_thassas_oracle(deck, all);
 }

@@ -3488,3 +3488,13 @@ INSERT INTO card_modes (card_id, choose_min, choose_max, kicker_picks) VALUES (1
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode) VALUES
     (1299, 1, 'cast', 'exile', 0, 'permanent', 'artifact|enchantment', 1),
     (1299, 2, 'cast', 'exile', 0, 'permanent', 'nonland', 2);
+
+-- Thassa's Oracle: When this creature enters, look at the top X cards of your library, where X is
+-- your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of
+-- your library in a random order. If X is greater than or equal to the number of cards in your
+-- library, you win the game.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1066, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, count_filter,
+                          look_take, look_optional, look_rest, condition) VALUES
+    (1066, 1, 'triggered', 'look_take', 0, 'you', 1, 'devotion', 'blue', 1, 1, 'keep_top', NULL),
+    (1066, 2, 'triggered', 'win_game', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, 'looked_at_library');

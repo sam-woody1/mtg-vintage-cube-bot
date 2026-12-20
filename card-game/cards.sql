@@ -903,6 +903,11 @@ CREATE TABLE card_triggers (
 --   amount_from 'over_fewest' (Balance; a sacrifice with a choice_filter, or a discard of any cards, for
 --   'each_player', amount 0): each player's amount is how many more matching permanents they
 --   control (cards in hand, for the discard) than the player with the fewest.
+--   amount_from 'devotion' (a library look, amount 0, count_filter one color such as 'blue'): the
+--   controller's devotion to that color (rule 700.5). look_rest 'keep_top' (look_take): the chosen
+--   cards stay on top of the library and the rest go on the bottom in a random order. condition
+--   'looked_at_library' (after a library look of the same ability): the look was for at least as many
+--   cards as the controller's library now has ("If X is greater than or equal to ...").
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -931,7 +936,8 @@ CREATE TABLE card_effects (
                                         'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches',
                                         'if_you_didnt',
                                         'lost_flip', 'won_flip', 'no_target_chosen',
-                                        'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches')),
+                                        'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches',
+                                        'looked_at_library')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -948,7 +954,7 @@ CREATE TABLE card_effects (
     look_filter TEXT,
     look_optional INTEGER CHECK (look_optional IN (0, 1)),
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
-    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill')),
+    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top')),
     unless_pays TEXT,
     unless_pays_life INTEGER CHECK (unless_pays_life > 0),
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
@@ -957,7 +963,7 @@ CREATE TABLE card_effects (
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
                                             'source_counters',
-                                            'recipient_hand', 'discarded_nonland', 'over_fewest')),
+                                            'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"

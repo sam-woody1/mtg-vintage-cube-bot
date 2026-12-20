@@ -39,6 +39,8 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::target_card_matches: return true;  // resolution checks the snapshot
         case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
         case effect_condition::library_empty: return b.players[entry.controller].library.empty();
+        case effect_condition::looked_at_library:   // lane Q (Thassa's Oracle)
+            return progress.looked_amount >= static_cast<int>(b.players[entry.controller].library.size());
         case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count;
         case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
         case effect_condition::target_mv_at_most_colors_spent: return true;   // resolution checks the target
@@ -262,6 +264,27 @@ target_filter army_filter() {
     target_filter filter;
     filter.alternatives.push_back(army);
     return filter;
+}
+
+// Lane Q (Thassa's Oracle): devotion to a color (rule 700.5): its mana symbols, hybrid and
+// Phyrexian ones included, among the mana costs of permanents the player controls.
+int devotion(const Battle& b, int player, color_mask color) {
+    static const std::pair<card_color, mana_color> colors[] = {
+        {card_color::white, mana_color::white}, {card_color::blue, mana_color::blue},
+        {card_color::black, mana_color::black}, {card_color::red, mana_color::red},
+        {card_color::green, mana_color::green}};
+    int total = 0;
+    for (const auto& object : b.players[player].battlefield) {
+        const mana_cost& cost = object.source->cost;
+        const int plain[] = {cost.w_cost, cost.u_cost, cost.b_cost, cost.r_cost, cost.g_cost};
+        for (std::size_t i = 0; i < 5; ++i) {
+            if (!(color & color_bit(colors[i].first))) continue;
+            total += plain[i] + cost.phyrexian[i];
+            for (const auto& symbol : cost.hybrid)
+                if (symbol.first == colors[i].second || symbol.second == colors[i].second) ++total;
+        }
+    }
+    return total;
 }
 
 // Lane Q (Balance): the player's cards in hand (a discard) or matching permanents (a sacrifice),
@@ -883,15 +906,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // Lane O: will of the council. Starting with you, each player votes (rule 701.38).
             progress.players_left = {entry.controller, 1 - entry.controller};
             return continue_per_player(b, entry, progress);
-        case effect_action::library_look:
-            return instruction.look() &&
-                start_library_look(b, entry.controller, *instruction.look(),
-                                   instruction.amount_is_x ? entry.x
-                                   : instruction.amount_is_event_amount ? entry.event_amount   // "mill that many"
-                                   : instruction.amount_is_count
-                                       ? count_controlled(b, entry.controller, instruction.count_filter,
-                                                          entry.source_object_id)
-                                       : instruction.amount);
+        case effect_action::library_look: {
+            const int looked = instruction.amount_is_x ? entry.x
+                             : instruction.amount_is_event_amount ? entry.event_amount   // "mill that many"
+                             : instruction.amount_is_count
+                                 ? count_controlled(b, entry.controller, instruction.count_filter,
+                                                    entry.source_object_id)
+                             : instruction.amount_is_devotion   // lane Q (Thassa's Oracle)
+                                 ? devotion(b, entry.controller, instruction.count_filter.alternatives.front().colors)
+                                 : instruction.amount;
+            progress.looked_amount = looked;
+            return instruction.look() && start_library_look(b, entry.controller, *instruction.look(), looked);
+        }
         case effect_action::draw:
         case effect_action::discard:
         case effect_action::discard_chosen:

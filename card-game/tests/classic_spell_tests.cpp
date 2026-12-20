@@ -146,6 +146,12 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET amount_from = 'over_fewest' WHERE card_id = 1226", "over_fewest damage"},
         {"DELETE FROM card_cost_options WHERE card_id = 1299", "kicker_picks without a kicker"},
         {"UPDATE card_modes SET choose_max = 2 WHERE card_id = 1299", "kicker_picks with two modes chosen"},
+        {"UPDATE card_effects SET count_filter = 'blue black' WHERE card_id = 1066 AND position = 1",
+         "devotion to two colors"},
+        {"UPDATE card_effects SET count_filter = NULL WHERE card_id = 1066 AND position = 1", "devotion to no color"},
+        {"UPDATE card_effects SET amount_from = 'devotion', count_filter = 'blue' WHERE card_id = 1226",
+         "devotion damage"},
+        {"UPDATE card_effects SET condition = 'looked_at_library' WHERE card_id = 1226", "looked_at_library with no look"},
     };
     expect_rejected_rows(rows, "lane Q rows");
 }

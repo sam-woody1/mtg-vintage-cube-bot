@@ -1,6 +1,7 @@
 #include "cards.h"
 #include "sqlite3.h"
 #include <algorithm>
+#include <bitset>
 #include <cctype>
 #include <charconv>
 #include <functional>
@@ -1058,6 +1059,7 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
             if (rest == "bottom_random") look.bottom_random = true;
             else if (rest == "graveyard") look.rest_to_graveyard = true;
             else if (rest == "mill") look.rest_to_graveyard = look.mill_first = true;   // lane O (Barrowgoyf)
+            else if (rest == "keep_top") look.take_to_top = look.bottom_random = true;   // lane Q (Thassa's Oracle)
             else if (rest != "bottom") throw std::runtime_error("Unknown look_rest: " + rest);
         }
     }
@@ -1143,6 +1145,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "replicate") e.amount_is_replicate = true;
             else if (from == "source_counters") e.amount_is_source_counters = true;
             else if (from == "over_fewest") e.amount_is_over_fewest = true;   // lane Q (Balance)
+            else if (from == "devotion") e.amount_is_devotion = true;         // lane Q (Thassa's Oracle)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -1198,11 +1201,17 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (e.until_your_next_turn && e.duration != continuous_duration::end_of_turn)
             throw std::runtime_error("until_your_next_turn and duration are two different durations");
         if (row.supplied("count_filter")) {
-            if (!e.amount_is_count) throw std::runtime_error("count_filter belongs to amount_from 'count'");
+            if (!e.amount_is_count && !e.amount_is_devotion)
+                throw std::runtime_error("count_filter belongs to amount_from 'count' (or 'devotion')");
             // 'another': not the ability's own source ("each other attacking Goblin").
             e.count_filter = parse_target_filter(row.text("count_filter"), true);
         }
         if (e.amount_is_count && e.count_filter.empty()) throw std::runtime_error("amount_from 'count' needs count_filter");
+        // Lane Q: devotion to one color, named by count_filter ('blue'); only a library look's amount.
+        if (e.amount_is_devotion &&
+            (e.count_filter.alternatives.size() != 1 || std::bitset<8>(e.count_filter.alternatives[0].colors).count() != 1 ||
+             e.action != effect_action::library_look || e.amount != 0))
+            throw std::runtime_error("amount_from 'devotion' is a library look's amount 0 with one color as count_filter");
         if (e.amount_is_half_library && e.action != effect_action::draw)
             throw std::runtime_error("amount_from 'half_library' is for draw");
         if (row.supplied("amount_kicked")) {
@@ -1269,6 +1278,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "it_returned_to_you") e.condition = effect_condition::it_returned_to_you;
             else if (condition == "not_escaped") e.condition = effect_condition::not_escaped;
             else if (condition == "sacrificed_matches") e.condition = effect_condition::sacrificed_matches;
+            else if (condition == "looked_at_library") e.condition = effect_condition::looked_at_library;   // lane Q
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
@@ -1907,6 +1917,14 @@ static void validate_effect_action(const card& c, const effect& e) {
         (e.action != effect_action::damage || e.amount != 0 || e.amount_is_x || e.divided ||
          (t != target_kind::opponent && t != target_kind::target_opponent && t != target_kind::player)))
         fail("amount_from 'recipient_hand' is for damage to a player, with amount 0");
+    // Lane Q: "If X is greater than or equal to the number of cards in your library": after a
+    // library look of the same ability.
+    if (e.condition == effect_condition::looked_at_library &&
+        std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+            return &earlier < &e && earlier.action == effect_action::library_look && earlier.event == e.event &&
+                   earlier.ability_index == e.ability_index;
+        }))
+        fail("looked_at_library follows a library look of the same ability");
     // "If it entered under your control": after return_it in the same delayed ability.
     if (e.condition == effect_condition::it_returned_to_you &&
         (e.event != effect_event::delayed ||
@@ -2198,7 +2216,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::library_look:
             // "the top X cards, where X is the number of lands you control": amount_from 'count'.
             if (t != target_kind::you ||
-                (e.amount_is_count || e.amount_is_event_amount ? e.amount != 0 : !positive_or_x(e)))
+                (e.amount_is_count || e.amount_is_event_amount || e.amount_is_devotion ? e.amount != 0 : !positive_or_x(e)))
                 fail("a library look needs target 'you' and a positive amount, amount_x or amount_from 'count' "
                      "or 'event_amount'");
             if (!e.look()) fail("a library look needs its look settings");

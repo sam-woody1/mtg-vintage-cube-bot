@@ -381,6 +381,9 @@ struct library_look_spec {
     // from among them into your hand". Every card is milled first, together; the ones chosen for
     // hand then go there from the graveyard, if they are still there.
     bool mill_first = false;
+    // Lane Q (look_rest 'keep_top', Thassa's Oracle): the chosen cards stay on top of the library
+    // instead of going to hand, and the rest go on the bottom in a random order.
+    bool take_to_top = false;
 };
 
 struct temporary_cast_spec {
@@ -426,6 +429,9 @@ enum class effect_condition {
     // Lane P, a 'reflexive' row: the creature sacrificed by the ability that set up this reflexive
     // ability matched condition_filter as it was sacrificed ("If the sacrificed creature was a Hamster").
     sacrificed_matches,
+    // Lane Q (Thassa's Oracle): the number of cards the ability's last library look was for (its X,
+    // even if the library had fewer) is at least the number of cards in its controller's library.
+    looked_at_library,
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -545,6 +551,9 @@ struct effect {
     // each player's amount is how many more matching permanents they control (cards in hand, for a
     // discard) than the player with the fewest.
     bool amount_is_over_fewest = false;
+    // Lane Q (amount_from 'devotion', count_filter one color): the controller's devotion to that color,
+    // the number of its mana symbols among the mana costs of permanents they control (rule 700.5).
+    bool amount_is_devotion = false;
     // "Untap X target lands": this instruction has X targets, all different, X being the {X} paid
     // for the activated ability (cost_choice::x).
     bool targets_x = false;

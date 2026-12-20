@@ -46,13 +46,16 @@ bool valid_choice(const Battle& b, const library_look_request& request, const li
         case look_mode::surveil: return choice.bottom.empty() && choice.hand.empty();
         case look_mode::arrange: return choice.bottom.empty() && choice.graveyard.empty() && choice.hand.empty();
         case look_mode::take: {
-            // The rest go on the bottom, or into the graveyard with rest_to_graveyard.
-            if (!choice.top.empty() || !(spec.rest_to_graveyard ? choice.bottom : choice.graveyard).empty())
+            // The rest go on the bottom, or into the graveyard with rest_to_graveyard. Lane Q: with
+            // take_to_top the chosen cards stay on top instead of going to hand.
+            const auto& chosen = spec.take_to_top ? choice.top : choice.hand;
+            if (!(spec.take_to_top ? choice.hand : choice.top).empty() ||
+                !(spec.rest_to_graveyard ? choice.bottom : choice.graveyard).empty())
                 return false;
             const int limit = must_take(b, request);
-            const int taken = static_cast<int>(choice.hand.size());
+            const int taken = static_cast<int>(chosen.size());
             if (spec.take_optional ? taken > limit : taken != limit) return false;
-            return std::all_of(choice.hand.begin(), choice.hand.end(), [&](int id) {
+            return std::all_of(chosen.begin(), chosen.end(), [&](int id) {
                 return can_take(spec, library_card(b, request.player, id)->source, request.player);
             });
         }
@@ -136,7 +139,7 @@ library_look_choice default_library_look(const library_look_view& view) {
     for (const auto& each : view.cards) {
         if (view.spec.mode != look_mode::take) choice.top.push_back(each.object_id);
         else if (each.can_take && remaining > 0) {
-            choice.hand.push_back(each.object_id);
+            (view.spec.take_to_top ? choice.top : choice.hand).push_back(each.object_id);
             --remaining;
         } else {
             (view.spec.rest_to_graveyard ? choice.graveyard : choice.bottom).push_back(each.object_id);

@@ -992,7 +992,7 @@ struct lister {
                 const int lo = look->spec.take_optional ? 0 : look->must_take;
                 for (const auto& taken : id_subsets(eligible, lo, look->must_take, look_sets)) {
                     library_look_choice choice;
-                    choice.hand = taken;
+                    (look->spec.take_to_top ? choice.top : choice.hand) = taken;   // lane Q: keep_top
                     auto& rest = look->spec.rest_to_graveyard ? choice.graveyard : choice.bottom;
                     for (int id : ids)
                         if (std::find(taken.begin(), taken.end(), id) == taken.end()) rest.push_back(id);

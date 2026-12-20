@@ -658,7 +658,8 @@ static bool do_library_look(Battle& b, int player) {
         case look_mode::surveil: allowed = "0 = top, 2 = graveyard"; break;
         case look_mode::arrange: allowed = "0 = top"; break;
         case look_mode::take:
-            allowed = look->spec.rest_to_graveyard ? "2 = graveyard, 3 = hand" : "1 = bottom, 3 = hand";
+            allowed = look->spec.take_to_top ? "0 = top, 1 = bottom"   // lane Q: keep_top
+                      : look->spec.rest_to_graveyard ? "2 = graveyard, 3 = hand" : "1 = bottom, 3 = hand";
             break;
     }
     std::cout << "Player " << player << ", you look at the top of your library (top card first).\n";
@@ -666,7 +667,8 @@ static bool do_library_look(Battle& b, int player) {
         std::cout << "All of them are milled; the cards you put into your hand return from the graveyard.\n";
     if (look->spec.mode == look_mode::take)
         std::cout << (look->spec.take_optional ? "Put up to " : "Put exactly ") << look->must_take
-                  << " marked card(s) into your hand.\n";
+                  << " marked card(s) " << (look->spec.take_to_top ? "on top of your library" : "into your hand")
+                  << (look->spec.bottom_random ? "; the rest go on the bottom in a random order" : "") << ".\n";
     for (std::size_t i = 0; i < look->cards.size(); ++i)
         std::cout << i << ": " << look->cards[i].name << (look->cards[i].can_take ? " *" : "") << '\n';
     std::cout << "Destination for each card in turn (" << allowed << "):\n";
