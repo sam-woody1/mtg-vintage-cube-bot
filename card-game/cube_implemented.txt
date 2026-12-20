@@ -387,3 +387,12 @@ Tendrils of Agony
 Chain of Smog
 Lose Focus
 Chain Lightning
+# Stage 7 part 4 (lane K)
+Uro, Titan of Nature's Wrath
+Phlage, Titan of Fire's Fury
+Woodfall Primus
+Worldspine Wurm
+Blightsteel Colossus
+Emrakul, the Aeons Torn
+Seasoned Pyromancer
+Yawgmoth's Will

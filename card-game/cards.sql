@@ -75,6 +75,8 @@ CREATE TABLE card_subtypes (
 --   control_artifacts_at_least (condition_argument is the count, e.g. '3' for metalcraft).
 --   from_hand: activated from its owner's hand by discarding the card as part of the cost
 --   (cycling). It can't also tap, sacrifice or have a condition.
+--   from_graveyard: activated from its owner's graveyard by exiling the card as part of the cost
+--   ("{3}{R}{R}, Exile this card from your graveyard: ..."). It pays mana or life and nothing else.
 --   sacrifice: 'source' (this permanent), 'permanent' (a permanent you control matching
 --   sacrifice_filter, which may be this one) or 'another' (one other than this). The player
 --   names it as they pay. sacrifice_filter takes target filter terms such as 'creature' or 'land'.
@@ -111,6 +113,7 @@ CREATE TABLE card_activated_abilities (
     -- Crew N (rule 702.122): tap any number of untapped creatures you control with total power N
     -- or more. Its rows make the Vehicle a creature until end of turn.
     crew INTEGER NOT NULL DEFAULT 0 CHECK (crew >= 0),
+    from_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (from_graveyard IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -177,10 +180,15 @@ CREATE TABLE card_mana_abilities (
 );
 
 -- A card can be cast from its owner's graveyard using this cost.
+--   escape_exiles (a permanent card; rule 702.138): escape. Exiling that many other cards from
+--   your graveyard is part of the cost (cost_choice::exile_ids), the spell and the permanent it
+--   becomes have "escaped", and effect condition 'not_escaped' reads it ("sacrifice it unless it
+--   escaped").
 CREATE TABLE card_graveyard_casting (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
     mana_cost TEXT NOT NULL DEFAULT '',
-    exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1))
+    exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1)),
+    escape_exiles INTEGER NOT NULL DEFAULT 0 CHECK (escape_exiles >= 0)
 );
 
 -- Other ways to pay for a spell cast from hand. kind:
@@ -235,13 +243,18 @@ CREATE TABLE card_modes (
 -- Entering replacements (the "enters tapped" kinds and permanents_enter_tapped) apply to tokens
 -- as they are created too; exile_uncast_creature only exiles nontoken creatures. A token can't
 -- have pay_life_or_enter_tapped (there is no choice as it's created).
+--   shuffle_into_library_instead: "If this would be put into a graveyard from anywhere, reveal it
+--   and shuffle it into its owner's library instead." The card's own, in every zone (on the
+--   battlefield only while it has its abilities). A discard or mill it replaces isn't seen by
+--   "whenever a player discards" triggers.
 CREATE TABLE card_zone_replacements (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     kind TEXT NOT NULL CHECK (kind IN ('enter_tapped', 'pay_life_or_enter_tapped',
         'enter_tapped_unless_two_or_fewer_other_lands', 'enter_tapped_unless_first_three_turns',
         'enter_tapped_unless_control_basic',
-        'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards')),
+        'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards',
+        'shuffle_into_library_instead')),
     life INTEGER NOT NULL DEFAULT 0 CHECK (
         (kind = 'pay_life_or_enter_tapped' AND life > 0) OR
         (kind <> 'pay_life_or_enter_tapped' AND life = 0)),
@@ -625,6 +638,23 @@ CREATE TABLE card_triggers (
 --   targets (rule 707.10c). optional = 1 makes it "may copy", asked of the copy's controller;
 --   unless_pays ('{R}{R}') is a cost they may pay first, and only if they do may they copy. The
 --   storm keyword and a replicate cost option add their trigger by themselves.
+--   condition 'not_escaped' (a triggered ability of a card with escape): only if the source
+--   permanent, still on the battlefield, didn't escape ("sacrifice it unless it escaped").
+--   shuffle_it_into_library (target 'none', amount 0; the card's own "put into a graveyard"
+--   trigger): its owner shuffles that card into their library. A card that has left the graveyard
+--   since stays where it is, but the library is still shuffled (rule 701.24c).
+--   return_it_from_graveyard (same triggers; target 'none'): return that card to the battlefield
+--   under its owner's control, with `amount` counters of counter_kind if both are given. The
+--   persist keyword adds its trigger by itself.
+--   owner_shuffles_graveyard (target 'none', amount 0; a triggered ability): the source card's owner
+--   shuffles their graveyard into their library ("its owner shuffles their graveyard into their
+--   library").
+--   amount_from 'discarded_nonland' (create_token, amount 0): one for each nonland card this
+--   ability's earlier discard instructions discarded.
+--   play_from_graveyard (target 'you', amount 0): until end of turn, you may play lands and cast
+--   spells from your graveyard, paying their costs as usual.
+--   exile_instead_of_graveyard (target 'you', amount 0): this turn, a card that would be put into
+--   your graveyard from anywhere is exiled instead.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -650,7 +680,8 @@ CREATE TABLE card_effects (
                                         'target_matches', 'delirium', 'no_delirium', 'alternative_paid',
                                         'no_source_counters', 'controls_at_least', 'graveyard_at_least',
                                         'target_card_matches', 'revolt', 'library_empty', 'nth_resolution',
-                                        'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches')),
+                                        'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches',
+                                        'not_escaped')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -674,7 +705,8 @@ CREATE TABLE card_effects (
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
-                                            'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate')),
+                                            'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
+                                            'discarded_nonland')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -765,6 +797,14 @@ CREATE TABLE card_entering_counters (
 -- only by creatures with shadow). Ward is a becomes_target trigger written as card_triggers rows.
 -- storm (instants and sorceries only): the loader adds "When you cast this spell, copy it for each
 -- spell cast before it this turn" (rule 702.40).
+-- persist (a permanent): the loader adds "When this permanent is put into a graveyard from the
+-- battlefield, if it had no -1/-1 counters on it, return it to the battlefield under its owner's
+-- control with a -1/-1 counter on it" (rule 702.79).
+-- infect: its damage gives players poison counters and creatures -1/-1 counters (rule 702.90); a
+-- player with ten or more poison counters loses.
+-- cant_be_countered: "This spell can't be countered."
+-- protection_from_colored_spells (a permanent): "protection from spells that are one or more
+-- colors"; such a spell can't target it and its damage to it is prevented.
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -2301,5 +2341,61 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (347, 2, 'cast', 'copy_spell', 1, 'you', NULL, NULL, NULL, 1, NULL, 1),
     (348, 1, 'triggered', 'gain_life', 1, 'you', NULL, NULL, NULL, NULL, NULL, 1),
     (349, 1, 'triggered', 'gain_life', 1, 'you', NULL, NULL, NULL, NULL, NULL, 1);
+
+-- Original fixtures for graveyard recursion and finishers (Stage 7 part 4, lane K).
+-- Tide Returner has escape and "sacrifice it unless it escaped"; Stubborn Mite persist; Rooted
+-- Giant shuffles itself into its owner's library from any graveyard arrival (and gains life when it
+-- dies); Plague Fang and Venom Whelp have infect; Iron Returner is shuffled into its owner's library
+-- instead of going to a graveyard; Unstoppable Ogre can't be countered; Spellproof Sentry has
+-- protection from colored spells; Memory Keeper makes its owner shuffle their graveyard into their
+-- library; Scrap Sifter counts the nonland cards it discards and has an ability activated from the
+-- graveyard; Grave Opening lets its caster play from the graveyard for the turn and exiles what
+-- would go there; Blank Dart is a colorless spell and Thorn Dart a green one.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (400, 'Tide Returner', '{1}{U}', 'When this creature enters, sacrifice it unless it escaped. Whenever this creature enters or attacks, you gain 1 life. Escape—{U}{U}, Exile two other cards from your graveyard.', 3, 3),
+    (401, 'Stubborn Mite', '{1}{G}', 'Persist', 2, 2),
+    (402, 'Rooted Giant', '{3}{G}', 'When this creature dies, you gain 2 life. When this card is put into a graveyard from anywhere, shuffle it into its owner''s library.', 5, 5),
+    (403, 'Plague Fang', '{1}{B}', 'Infect', 2, 2),
+    (404, 'Iron Returner', '{4}', 'If this card would be put into a graveyard from anywhere, reveal it and shuffle it into its owner''s library instead.', 4, 4),
+    (405, 'Unstoppable Ogre', '{2}{R}', 'This spell can''t be countered.', 3, 3),
+    (406, 'Spellproof Sentry', '{1}{W}', 'Protection from spells that are one or more colors', 2, 2),
+    (407, 'Memory Keeper', '{2}{U}', 'When this card is put into a graveyard from anywhere, its owner shuffles their graveyard into their library.', 2, 2),
+    (408, 'Scrap Sifter', '{1}{R}', 'When this creature enters, discard two cards, then draw two cards. For each nonland card discarded this way, create a 1/1 white Squire creature token. {2}{R}, Exile this card from your graveyard: Create a 1/1 white Squire creature token.', 2, 2),
+    (409, 'Grave Opening', '{1}{B}', 'Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.', NULL, NULL),
+    (410, 'Blank Dart', '{2}', 'Blank Dart deals 2 damage to any target.', NULL, NULL),
+    (411, 'Venom Whelp', '{2}{B}', 'Infect. When this creature enters, it deals 1 damage to any target.', 1, 1),
+    (412, 'Thorn Dart', '{G}', 'Thorn Dart deals 2 damage to target creature.', NULL, NULL);
+INSERT INTO card_types VALUES (400, 'Creature'), (401, 'Creature'), (402, 'Creature'), (403, 'Creature'),
+    (404, 'Artifact'), (404, 'Creature'), (405, 'Creature'), (406, 'Creature'), (407, 'Creature'),
+    (408, 'Creature'), (409, 'Sorcery'), (410, 'Instant'), (411, 'Creature'), (412, 'Instant');
+INSERT INTO card_subtypes VALUES (400, 'Elemental'), (401, 'Insect'), (402, 'Treefolk'), (403, 'Snake'),
+    (404, 'Golem'), (405, 'Ogre'), (406, 'Soldier'), (407, 'Wizard'), (408, 'Goblin'), (411, 'Snake');
+INSERT INTO card_keywords VALUES (401, 'persist'), (403, 'infect'), (411, 'infect'), (405, 'cant_be_countered'),
+    (406, 'protection_from_colored_spells');
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack, escape_exiles) VALUES (400, '{U}{U}', 0, 2);
+INSERT INTO card_zone_replacements (card_id, position, kind) VALUES (404, 1, 'shuffle_into_library_instead');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_graveyard) VALUES (408, 1, '{2}{R}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone) VALUES
+    (400, 1, 'enters', 'self', NULL), (400, 2, 'enters', 'self', NULL), (400, 3, 'attacks', 'self', NULL),
+    (402, 1, 'leaves_battlefield', 'self', 'graveyard'), (402, 2, 'put_into_graveyard', 'self', NULL),
+    (407, 1, 'put_into_graveyard', 'self', NULL),
+    (408, 1, 'enters', 'self', NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition, amount_from,
+                          token_card_id) VALUES
+    (400, 1, 'triggered', 'sacrifice_source', 0, 'none', 1, 'not_escaped', NULL, NULL),
+    (400, 1, 'triggered', 'gain_life', 1, 'you', 2, NULL, NULL, NULL),
+    (400, 1, 'triggered', 'gain_life', 1, 'you', 3, NULL, NULL, NULL),
+    (402, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, NULL),
+    (402, 1, 'triggered', 'shuffle_it_into_library', 0, 'none', 2, NULL, NULL, NULL),
+    (407, 1, 'triggered', 'owner_shuffles_graveyard', 0, 'none', 1, NULL, NULL, NULL),
+    (408, 1, 'triggered', 'discard', 2, 'you', 1, NULL, NULL, NULL),
+    (408, 2, 'triggered', 'draw', 2, 'you', 1, NULL, NULL, NULL),
+    (408, 3, 'triggered', 'create_token', 0, 'you', 1, NULL, 'discarded_nonland', 109),
+    (408, 1, 'activated', 'create_token', 1, 'you', 1, NULL, NULL, 109),
+    (409, 1, 'cast', 'play_from_graveyard', 0, 'you', 1, NULL, NULL, NULL),
+    (409, 2, 'cast', 'exile_instead_of_graveyard', 0, 'you', 1, NULL, NULL, NULL),
+    (410, 1, 'cast', 'damage', 2, 'any', 1, NULL, NULL, NULL),
+    (411, 1, 'enters', 'damage', 1, 'any', 1, NULL, NULL, NULL),
+    (412, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL);
 
 COMMIT;

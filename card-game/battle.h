@@ -10,6 +10,7 @@
 
 constexpr int opening_hand_size = 7;
 constexpr int max_hand_size = 7;
+constexpr int poison_to_lose = 10;   // rule 704.5c
 
 
 enum class turn_step {
@@ -150,6 +151,10 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id,
                          const std::vector<target>& targets = {},
                          const std::optional<mana_pool>& allocation = std::nullopt,
                          const cost_choice& choice = {});
+// "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will):
+// cast_from_graveyard then takes any card there, for its own cost (cost_choice::graveyard_play
+// picks that over the card's own flashback or escape).
+bool may_play_from_graveyard(const Battle& b, int player);
 // While a permanent `player` controls is prepared, cast a copy of its prepare spell (with that
 // spell's mana cost and timing). Doing so makes the permanent unprepared.
 bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<target>& targets = {},

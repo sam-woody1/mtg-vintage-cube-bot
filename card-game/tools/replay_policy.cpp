@@ -71,10 +71,19 @@ std::optional<game_action> priority_action(Battle& b, int player) {
             if (auto picks = choose_targets(b, player, targets_needed(*object.source->face_card)))
                 if (auto result = attempt(prepared_cast_action{object.id, std::move(*picks)})) return result;
         }
-        for (const auto& object : state.graveyard) {   // a flashback spell, or a land (Crucible of Worlds)
-            if (!object.source->cast_from_graveyard && !object.source->has_type(card_type::land)) continue;
+        // A flashback or escape spell, a land (Crucible of Worlds), or any card while the player
+        // may play from their graveyard (Yawgmoth's Will).
+        for (const auto& object : state.graveyard) {
+            const auto& own = object.source->cast_from_graveyard;
+            if (!own && !object.source->has_type(card_type::land) && !may_play_from_graveyard(b, player)) continue;
+            cost_choice choice;
+            if (own)   // escape: the first other cards there are exiled
+                for (const auto& other : state.graveyard)
+                    if (other.id != object.id && static_cast<int>(choice.exile_ids.size()) < own->escape_exiles)
+                        choice.exile_ids.push_back(other.id);
             if (auto picks = choose_targets(b, player, targets_needed(object.source), object.id))
-                if (auto result = attempt(graveyard_cast_action{object.id, std::move(*picks), {}})) return result;
+                if (auto result = attempt(graveyard_cast_action{object.id, std::move(*picks), {}, choice}))
+                    return result;
         }
         for (const auto& option : b.cast_permissions) {
             const auto location = engine_detail::locate_card(b, option.object_id);

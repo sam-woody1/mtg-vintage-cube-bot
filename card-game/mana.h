@@ -62,6 +62,10 @@ struct cost_choice {
     // it has one target, which may be left unchosen, and that target gets all of it.
     std::vector<int> division{};
     int replicate = 0;   // how many times the replicate cost is paid
+    // A spell cast from the graveyard: for its own mana cost by an effect that lets you cast spells
+    // from your graveyard (Yawgmoth's Will), rather than by the card's own flashback or escape. Only
+    // matters to a card with both; one with neither is always cast this way.
+    bool graveyard_play = false;
 };
 
 // A cost after its choices: plain mana plus life.

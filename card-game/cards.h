@@ -148,7 +148,14 @@ enum class effect_action {
     exile_library_top,       // each recipient exiles the top `amount` cards of their library (face up, together)
     exile_graveyard_random,  // the recipient exiles `amount` cards at random from their graveyard (together)
     return_it_to_hand,       // dash's delayed instruction: return it to its owner's hand (only the loader writes it)
-    copy_spell               // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    copy_spell,              // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    // About the card the trigger's event object became in its owner's graveyard ("it"):
+    return_it_from_graveyard,   // return it to the battlefield under its owner's control, with `amount`
+                                // counters of `counter_kind` if named (persist)
+    shuffle_it_into_library,    // its owner shuffles it into their library (shuffled even if it has left)
+    owner_shuffles_graveyard,   // the source card's owner shuffles their graveyard into their library
+    play_from_graveyard,        // until end of turn, the controller may play lands and cast spells from their graveyard
+    exile_instead_of_graveyard  // this turn, a card that would be put into the controller's graveyard is exiled instead
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -203,7 +210,10 @@ enum class keyword {
     ravenous,        // enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters
     unblockable,     // "can't be blocked" (granted by effects, as in "It can't be blocked this turn")
     shadow,          // can block or be blocked by only creatures with shadow (rule 702.28)
-    storm            // the loader adds its cast trigger: copy it for each spell cast before it this turn
+    storm,           // the loader adds its cast trigger: copy it for each spell cast before it this turn
+    persist,         // the loader adds its trigger: it returns with a -1/-1 counter if it had none (rule 702.79)
+    infect,          // deals damage to players as poison counters and to creatures as -1/-1 counters (rule 702.90)
+    cant_be_countered   // "This spell can't be countered."
 };
 
 enum class card_type {
@@ -348,6 +358,7 @@ enum class effect_condition {
                                     // of mana spent to cast the spell (Prismatic Ending)
     source_matches,     // the source permanent, as it is now, matches condition_filter ("If this
                         // creature is a Spirit"); nothing happens once it has left the battlefield
+    not_escaped,        // the source permanent didn't escape ("sacrifice it unless it escaped", rule 702.138)
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -401,6 +412,9 @@ struct effect {
     bool amount_is_half_library = false;   // half the cards in its controller's library, rounded up
     bool amount_is_count = false;          // permanents the controller controls matching count_filter
     bool amount_is_discarded = false;      // draw: the cards this ability's earlier instructions discarded
+    // create_token: the nonland cards this ability's earlier instructions discarded ("for each
+    // nonland card discarded this way").
+    bool amount_is_discarded_nonland = false;
     // copy_spell: the number of spells cast before the copied spell this turn (storm), or the
     // number of times its replicate cost was paid.
     bool amount_is_storm = false;
@@ -522,6 +536,9 @@ struct activated_ability {
     int life = 0;   // life paid as part of the cost
     activation_condition condition{};
     bool from_hand = false;   // activated from hand; discarding the card is part of the cost (cycling)
+    // Activated from its owner's graveyard; exiling the card is part of the cost ("Exile this card
+    // from your graveyard").
+    bool from_graveyard = false;
     // "Remove N counters of a kind from this permanent" is part of the cost; "any" is any kind.
     std::string remove_counter_kind{};
     int remove_counter_count = 0;
@@ -684,6 +701,9 @@ struct additional_cost {
 struct graveyard_casting {
     mana_cost cost;
     bool exile_on_leave_stack = false;
+    // Escape (rule 702.138): exiling this many other cards from your graveyard is part of the cost
+    // (cost_choice::exile_ids), and the spell and the permanent it becomes have "escaped".
+    int escape_exiles = 0;
 };
 
 // A card's second face (card_faces): an adventure (rule 715) or a prepare spell.
@@ -749,6 +769,7 @@ struct card{
     std::vector<additional_cost> additional_costs{};     // discard, exile_graveyard and life: always paid
     std::vector<additional_cost> additional_choices{};   // "sacrifice a creature or discard a card": one is paid
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
+    std::vector<protection> protections{};   // printed "protection from ..." (card_keywords 'protection_from_...')
     std::vector<cost_option> cost_options{};   // alternative costs, evoke and kicker
     // A modal spell (rule 700.2): how many modes are chosen as it is cast, whether a mode may be
     // chosen more than once, and escalate (rule 702.120): cards discarded for each mode after the first.
@@ -798,6 +819,7 @@ struct target_spec {
     // as it is; otherwise the card's colors.
     int source_object_id = 0;
     color_mask source_colors = 0;
+    bool source_is_spell = false;   // the targets are a spell's ("protection from spells that are ...")
     bool optional = false;   // "up to": may be left unchosen
     int group = 0;           // targets sharing a group must be different objects
 };

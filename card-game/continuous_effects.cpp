@@ -33,7 +33,7 @@ bool has_keyword_counter(const permanent& object, keyword ability) {
 
 projection printed(const permanent& object) {
     projection result{&object, {object.source->types, object.source->subtypes, printed_colors(object.source),
-                                object.source->keywords, {}},
+                                object.source->keywords, object.source->protections},
                       object.source->power.value_or(0), object.source->toughness.value_or(0)};
     // Dash: "As long as this permanent's dash cost was paid, it has haste" (rule 702.109a).
     if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);

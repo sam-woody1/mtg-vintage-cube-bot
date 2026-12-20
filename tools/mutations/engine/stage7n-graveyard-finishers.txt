@@ -1,0 +1,644 @@
+# Stage 7 part 4 (lane K): graveyard recursion and finishers.
+
+=== escape exiles nothing
+@ battle.cpp
+<<<
+extra->exile + form.escape_exiles, choice))
+>>>
+extra->exile, choice))
+
+=== escape spell never escaped
+@ battle.cpp
+<<<
+    entry.escaped = form.escape_exiles > 0;
+>>>
+    entry.escaped = false;
+
+=== every spell escaped
+@ battle.cpp
+<<<
+    entry.escaped = form.escape_exiles > 0;
+>>>
+    entry.escaped = true;
+
+=== cant_be_countered ignored
+@ battle.cpp
+<<<
+    entry.uncounterable = payment->uncounterable || definition.has_keyword(keyword::cant_be_countered);
+>>>
+    entry.uncounterable = payment->uncounterable;
+
+=== every spell uncounterable
+@ battle.cpp
+<<<
+    entry.uncounterable = payment->uncounterable || definition.has_keyword(keyword::cant_be_countered);
+>>>
+    entry.uncounterable = true;
+
+=== graveyard play without the effect
+@ battle.cpp
+<<<
+        if (!may_play_from_graveyard(b, player_index)) return false;
+>>>
+
+
+=== graveyard_play flag ignored
+@ battle.cpp
+<<<
+    if (!permission || choice.graveyard_play) {
+>>>
+    if (!permission) {
+
+=== graveyard play lasts
+@ battle.cpp
+<<<
+b.players[player].graveyard_play_turn == b.turn_number;
+>>>
+b.players[player].graveyard_play_turn >= 0;
+
+=== graveyard play for both players
+@ battle.cpp
+<<<
+b.players[player].graveyard_play_turn == b.turn_number;
+>>>
+b.players[0].graveyard_play_turn == b.turn_number;
+
+=== no land from the graveyard with the effect
+@ battle.cpp
+<<<
+               (may_play_lands_from_graveyard(b, player_index) || may_play_from_graveyard(b, player_index)) &&
+>>>
+               may_play_lands_from_graveyard(b, player_index) &&
+
+=== escape count dropped
+@ battle.cpp
+<<<
+    form.escape_exiles = permission->escape_exiles;
+>>>
+
+
+=== graveyard play pays the graveyard cost only
+@ battle.cpp
+<<<
+        return cast_spell(b, player_index, *location, object, object.source->cost, false, targets, allocation,
+>>>
+        return cast_spell(b, player_index, *location, object, mana_cost{}, false, targets, allocation,
+
+=== not_escaped always sacrifices
+@ resolution.cpp
+<<<
+            if (!source || source->escaped) continue;
+>>>
+            if (!source) continue;
+
+=== not_escaped inverted
+@ resolution.cpp
+<<<
+            if (!source || source->escaped) continue;
+>>>
+            if (!source || !source->escaped) continue;
+
+=== escaped not carried to the permanent
+@ resolution.cpp
+<<<
+        destination.escaped = entry.escaped;
+>>>
+
+
+=== persist returns without a counter
+@ resolution.cpp
+<<<
+                back.counters = instruction.counter_kind.empty() ? 0 : instruction.amount;
+>>>
+                back.counters = 0;
+
+=== return_it from anywhere
+@ resolution.cpp
+<<<
+                if (!there) return false;
+>>>
+
+
+=== no shuffle when the card is gone
+@ resolution.cpp
+<<<
+            const int owner = there ? location->player : entry.source_owner;
+>>>
+            const int owner = there ? location->player : -1;
+
+=== shuffle_it takes the card from any zone
+@ resolution.cpp
+<<<
+            const bool there = location && location->area == zone::graveyard;
+>>>
+            const bool there = location.has_value();
+
+=== shuffle_it never shuffles
+@ resolution.cpp
+<<<
+            if (owner >= 0) after_zone_moves(b, {zone_move_followup::kind::shuffle_library, owner});
+>>>
+
+
+=== shuffle_it leaves the card
+@ resolution.cpp
+<<<
+            if (there) move_card(b, id, {zone::library});
+>>>
+
+
+=== owner_shuffles uses the controller
+@ resolution.cpp
+<<<
+            const int owner = entry.source_owner;
+            if (owner < 0) return false;
+>>>
+            const int owner = entry.controller;
+
+=== owner_shuffles exiles the graveyard
+@ resolution.cpp
+<<<
+            for (const auto& each : b.players[owner].graveyard) moves.push_back({each.id, {zone::library}});
+>>>
+            for (const auto& each : b.players[owner].graveyard) moves.push_back({each.id, {zone::exile}});
+
+=== owner_shuffles never shuffles
+@ resolution.cpp
+<<<
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            after_zone_moves(b, {zone_move_followup::kind::shuffle_library, owner});
+>>>
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+
+=== play_from_graveyard for the opponent
+@ resolution.cpp
+<<<
+            b.players[entry.controller].graveyard_play_turn = b.turn_number;
+>>>
+            b.players[1 - entry.controller].graveyard_play_turn = b.turn_number;
+
+=== exile_instead_of_graveyard for the opponent
+@ resolution.cpp
+<<<
+            b.players[entry.controller].graveyard_exile_turn = b.turn_number;
+>>>
+            b.players[1 - entry.controller].graveyard_exile_turn = b.turn_number;
+
+=== discarded_nonland counts lands
+@ resolution.cpp
+<<<
+                        location && !engine_detail::definition_at(b, *location).has_type(card_type::land))
+>>>
+                        location)
+
+=== discarded_nonland counts only lands
+@ resolution.cpp
+<<<
+                        location && !engine_detail::definition_at(b, *location).has_type(card_type::land))
+>>>
+                        location && engine_detail::definition_at(b, *location).has_type(card_type::land))
+
+=== discarded_nonland counts every discard
+@ resolution.cpp
+<<<
+                           : instruction.amount_is_discarded_nonland ? progress.discarded_nonland
+>>>
+                           : instruction.amount_is_discarded_nonland ? progress.discarded
+
+=== permanent never escaped
+@ zones.cpp
+<<<
+            incoming.escaped = to.escaped;
+>>>
+
+
+=== entering counters dropped
+@ zones.cpp
+<<<
+            if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;   // "with a -1/-1 counter on it"
+>>>
+
+
+=== triggers lose the moved card
+@ zones.cpp
+<<<
+            if (waiting.event_object_id == plan.move.object_id) waiting.event_moved_id = id;
+>>>
+            ;
+
+=== replacement shuffle skipped
+@ zones.cpp
+<<<
+        if (destination == zone::library && plan.move.destination.shuffle) shuffled.push_back(owner);
+>>>
+
+
+=== every library arrival shuffles
+@ zones.cpp
+<<<
+        if (destination == zone::library && plan.move.destination.shuffle) shuffled.push_back(owner);
+>>>
+        if (destination == zone::library) shuffled.push_back(owner);
+
+=== shuffle replacement without abilities
+@ zone_replacements.cpp
+<<<
+            (from.area != zone::battlefield ||
+             has_printed_abilities(b, b.players[from.player].battlefield[from.index])))
+>>>
+            true)
+
+=== shuffle replacement only off the battlefield
+@ zone_replacements.cpp
+<<<
+            (from.area != zone::battlefield ||
+             has_printed_abilities(b, b.players[from.player].battlefield[from.index])))
+>>>
+            from.area != zone::battlefield)
+
+=== shuffle replacement only on the battlefield
+@ zone_replacements.cpp
+<<<
+            (from.area != zone::battlefield ||
+             has_printed_abilities(b, b.players[from.player].battlefield[from.index])))
+>>>
+            from.area == zone::battlefield)
+
+=== graveyard exile lasts
+@ zone_replacements.cpp
+<<<
+b.players[plan.owner].graveyard_exile_turn == b.turn_number)
+>>>
+b.players[plan.owner].graveyard_exile_turn >= 0)
+
+=== graveyard exile for the other owner
+@ zone_replacements.cpp
+<<<
+b.players[plan.owner].graveyard_exile_turn == b.turn_number)
+>>>
+b.players[1 - plan.owner].graveyard_exile_turn == b.turn_number)
+
+=== graveyard exile never
+@ zone_replacements.cpp
+<<<
+b.players[plan.owner].graveyard_exile_turn == b.turn_number)
+>>>
+false)
+
+=== shuffle replacement goes to exile
+@ zone_replacements.cpp
+<<<
+            plan.move.destination = {zone::library};
+            plan.move.destination.shuffle = true;
+>>>
+            plan.move.destination = {zone::exile};
+
+=== persist ignores counters
+@ triggers.cpp
+<<<
+        if (!object || object->counter_count("-1/-1") > 0) return;
+>>>
+        if (!object) return;
+
+=== persist needs a counter
+@ triggers.cpp
+<<<
+        if (!object || object->counter_count("-1/-1") > 0) return;
+>>>
+        if (!object || object->counter_count("-1/-1") == 0) return;
+
+=== source owner is the controller
+@ triggers.cpp
+<<<
+        entry.source_owner = engine_detail::identity_at(b, *location).owner;
+>>>
+        entry.source_owner = controller;
+
+=== infect damage to players is life
+@ damage.cpp
+<<<
+            if (infect) b.players[hit.recipient.player].poison += hit.amount;
+>>>
+            if (false) b.players[hit.recipient.player].poison += hit.amount;
+
+=== infect gives one poison
+@ damage.cpp
+<<<
+            if (infect) b.players[hit.recipient.player].poison += hit.amount;
+>>>
+            if (infect) b.players[hit.recipient.player].poison += 1;
+
+=== infect damage to creatures is marked
+@ damage.cpp
+<<<
+            if (infect)
+                object->counters["-1/-1"] += hit.amount;
+>>>
+            if (false)
+                object->counters["-1/-1"] += hit.amount;
+
+=== infect gives one counter
+@ damage.cpp
+<<<
+                object->counters["-1/-1"] += hit.amount;
+>>>
+                object->counters["-1/-1"] += 1;
+
+=== every source has infect
+@ damage.cpp
+<<<
+        const bool infect = valid_player(keyword_source_controller(b, hit.source_id, keyword::infect));
+>>>
+        const bool infect = true;
+
+=== infect read as lifelink
+@ damage.cpp
+<<<
+        const bool infect = valid_player(keyword_source_controller(b, hit.source_id, keyword::infect));
+>>>
+        const bool infect = valid_player(keyword_source_controller(b, hit.source_id, keyword::lifelink));
+
+=== eleven poison counters to lose
+@ battle.h
+<<<
+constexpr int poison_to_lose = 10;
+>>>
+constexpr int poison_to_lose = 12;
+
+=== nine poison counters lose
+@ battle.h
+<<<
+constexpr int poison_to_lose = 10;
+>>>
+constexpr int poison_to_lose = 9;
+
+=== poison never loses
+@ state_actions.cpp
+<<<
+        return player.life <= 0 || player.drew_from_empty || player.poison >= poison_to_lose;
+>>>
+        return player.life <= 0 || player.drew_from_empty;
+
+=== poison strictly above ten
+@ state_actions.cpp
+<<<
+player.poison >= poison_to_lose;
+>>>
+player.poison > poison_to_lose;
+
+=== colored_spells stops colorless spells
+@ protection.cpp
+<<<
+           (shield.colored_spells && source.spell && source.colors != 0) ||
+>>>
+           (shield.colored_spells && source.spell) ||
+
+=== colored_spells stops colored abilities
+@ protection.cpp
+<<<
+           (shield.colored_spells && source.spell && source.colors != 0) ||
+>>>
+           (shield.colored_spells && source.colors != 0) ||
+
+=== colored_spells stops nothing
+@ protection.cpp
+<<<
+           (shield.colored_spells && source.spell && source.colors != 0) ||
+>>>
+
+
+=== abilities on the stack are spells
+@ protection.cpp
+<<<
+                                entry.kind == stack_entry_kind::spell};
+>>>
+                                true};
+
+=== spells on the stack are not spells
+@ protection.cpp
+<<<
+                                entry.kind == stack_entry_kind::spell};
+>>>
+                                false};
+
+=== every targeting source is a spell
+@ targets.cpp
+<<<
+printed_colors(c), when == effect_event::cast, e.target_optional
+>>>
+printed_colors(c), true, e.target_optional
+
+=== no targeting source is a spell
+@ targets.cpp
+<<<
+printed_colors(c), when == effect_event::cast, e.target_optional
+>>>
+printed_colors(c), false, e.target_optional
+
+=== target check drops the spell flag
+@ targets.cpp
+<<<
+                                              : source_qualities{spec.source_colors, controller,
+                                                                 spec.source_is_spell}))
+>>>
+                                              : source_qualities{spec.source_colors, controller}))
+
+=== printed protection dropped
+@ continuous_effects.cpp
+<<<
+                                object.source->keywords, object.source->protections},
+>>>
+                                object.source->keywords, {}},
+
+=== graveyard ability from any zone
+@ abilities.cpp
+<<<
+        ability->from_graveyard != (location->area == zone::graveyard))
+>>>
+        false)
+
+=== graveyard ability keeps its card
+@ abilities.cpp
+<<<
+    if (ability->from_graveyard) moves.push_back({source_id, {zone::exile}});   // "Exile this card from your graveyard"
+>>>
+
+
+=== graveyard ability from any graveyard
+@ abilities.cpp
+<<<
+    } else if (location->area == zone::graveyard && location->player == player) {
+>>>
+    } else if (location->area == zone::graveyard) {
+
+=== escape choices not listed
+@ legal_actions.cpp
+<<<
+            if (own) spells(object.source, object.id, false, {}, make, &own->cost, own->escape_exiles);
+>>>
+            if (own) spells(object.source, object.id, false, {}, make, &own->cost);
+
+=== graveyard play not listed
+@ legal_actions.cpp
+<<<
+            if (any_card) {   // for its own cost, or an alternative to it
+>>>
+            if (false) {   // for its own cost, or an alternative to it
+
+=== graveyard abilities not listed
+@ legal_actions.cpp
+<<<
+                if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
+>>>
+                ;
+
+=== graveyard land play not listed
+@ legal_actions.cpp
+<<<
+                if (any_card || may_play_lands_from_graveyard(b, player))
+>>>
+                if (may_play_lands_from_graveyard(b, player))
+
+=== graveyard_play flag not listed
+@ legal_actions.cpp
+<<<
+                printed.graveyard_play = own.has_value();
+>>>
+
+
+=== graveyard_play flag lost in listing
+@ legal_actions.cpp
+<<<
+            choice.graveyard_play = base.graveyard_play;
+>>>
+
+
+=== persist adds no trigger
+@ cards.cpp
+<<<
+        if (c.has_keyword(keyword::persist)) add_persist(c);
+>>>
+
+
+=== persist returns with two counters
+@ cards.cpp
+<<<
+    effect back(effect_event::triggered, effect_action::return_it_from_graveyard, 1, target_kind::none, index);
+>>>
+    effect back(effect_event::triggered, effect_action::return_it_from_graveyard, 2, target_kind::none, index);
+
+=== persist with +1/+1
+@ cards.cpp
+<<<
+    back.counter_kind = "-1/-1";
+>>>
+    back.counter_kind = "+1/+1";
+
+=== escape may exile the spell
+@ cards.cpp
+<<<
+        if (casting.escape_exiles > 0 && casting.exile_on_leave_stack)
+>>>
+        if (false)
+
+=== escape_exiles not read
+@ cards.cpp
+<<<
+        casting.escape_exiles = row.integer("escape_exiles");
+>>>
+
+
+=== infect on any card
+@ cards.cpp
+<<<
+    if (c.has_keyword(keyword::infect) && !c.has_type(card_type::creature))
+>>>
+    if (false)
+
+=== protection on any card
+@ cards.cpp
+<<<
+    if (!c.protections.empty() && !c.is_permanent())
+>>>
+    if (false)
+
+=== escape on any card
+@ cards.cpp
+<<<
+    if (c.cast_from_graveyard && c.cast_from_graveyard->escape_exiles > 0 && !c.is_permanent())
+>>>
+    if (false)
+
+=== not_escaped anywhere
+@ cards.cpp
+<<<
+        if (e.condition == effect_condition::not_escaped &&
+>>>
+        if (false &&
+
+=== graveyard trigger actions anywhere
+@ cards.cpp
+<<<
+            if (!own_graveyard_trigger)
+>>>
+            if (false)
+
+=== return_it_from_graveyard shape unchecked
+@ cards.cpp
+<<<
+            if (e.action == effect_action::return_it_from_graveyard &&
+                (t != target_kind::none
+>>>
+            if (false &&
+                (t != target_kind::none
+
+=== owner_shuffles_graveyard in a spell
+@ cards.cpp
+<<<
+            if (e.event != effect_event::triggered) fail("owner_shuffles_graveyard belongs to a triggered ability");
+>>>
+
+
+=== play_from_graveyard shape unchecked
+@ cards.cpp
+<<<
+            if (t != target_kind::you || e.amount != 0)
+                fail("play_from_graveyard and exile_instead_of_graveyard need target 'you' and amount 0");
+>>>
+
+
+=== discarded_nonland without a discard
+@ cards.cpp
+<<<
+        if (e.amount_is_discarded_nonland &&
+>>>
+        if (false &&
+
+=== discarded_nonland not read
+@ cards.cpp
+<<<
+            else if (from == "discarded_nonland") e.amount_is_discarded_nonland = true;
+>>>
+            else if (from == "discarded_nonland") e.amount_is_discarded = true;
+
+=== graveyard ability costs unchecked
+@ cards.cpp
+<<<
+        if (ability.from_graveyard && (ability.from_hand || ability.tap_source || ability.sacrifice_source ||
+>>>
+        if (false && (ability.from_hand || ability.tap_source || ability.sacrifice_source ||
+
+=== from_graveyard not read
+@ cards.cpp
+<<<
+        ability.from_graveyard = row.flag("from_graveyard");
+>>>
+
+
+=== shuffle no_target check dropped
+@ cards.cpp
+<<<
+                           e.action == effect_action::shuffle_it_into_library ||
+                           e.action == effect_action::owner_shuffles_graveyard;
+>>>
+                           false;

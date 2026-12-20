@@ -45,6 +45,11 @@ const handWrittenStats = new Set(["Adeline, Resplendent Cathar"]);
 // Storm is a keyword the engine knows; replicate is a hand-written cost option (Stage 7 part 3, lane H).
 supportedKeywords.set("storm", "storm");
 handWrittenKeywords.add("replicate");
+// Stage 7 part 4 (lane K): persist and infect are engine keywords; escape, annihilator and Emrakul's
+// protection are written by hand.
+supportedKeywords.set("persist", "persist");
+supportedKeywords.set("infect", "infect");
+for (const name of ["escape", "annihilator", "protection"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||
