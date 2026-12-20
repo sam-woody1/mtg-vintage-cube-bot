@@ -1,6 +1,7 @@
 // Engine tests for divided damage (rule 601.2d) and copies of spells (rule 707.10): storm,
 // replicate, "that player may copy this spell" (with a cost), "cast or copy" triggers and the
 // copy's new targets. Original fixture cards 340-349 only.
+#include "continuous_effects.h"
 #include "effects.h"
 #include "game_actions.h"
 #include "mana_payment.h"
@@ -106,6 +107,8 @@ void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& 
         report(f.cast(0, name, pool, {at(big), at(other), target{}}, divided({1, 1, 1})) == 0, name,
                "every share has a target");
         report(f.cast(0, name, pool, {at(big), at(other)}) == 0, name, "two targets need a division");
+        report(f.cast(0, "Storm Pellet", pool_of(0, 0, 0, 1, 0, 0), {player(1)}, divided({1})) == 0, name,
+               "no division for a spell that isn't divided");
     }
     {   // No division: one target takes everything, or no target at all.
         fixture f(deck, all);
@@ -132,11 +135,23 @@ void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& 
         engine_detail::move_card(f.b, bear, zone_destination{zone::hand});
         f.resolve_all();
         report(f.damage(big) == 1, name, "the charger still gets only 1");
+        // A target still on the battlefield but no longer legal (hexproof): its share isn't dealt.
+        const int shy = f.field(1, "Grizzly Bear");
+        const int fresh = f.field(1, "Tusked Charger");
+        report(f.cast(0, name, pool_of(0, 0, 0, 1, 0, 1), {at(shy), at(fresh)}, divided({2, 1})) > 0, name,
+               "2 to another bear, 1 to another charger");
+        continuous_effect hexproof;
+        hexproof.target_id = shy;
+        hexproof.change.operation = continuous_operation::grant_keyword;
+        hexproof.change.ability = keyword::hexproof;
+        report(add_continuous_effect(f.b, hexproof), name, "the bear gains hexproof");
+        f.resolve_all();
+        report(f.damage(shy) == 0 && f.damage(fresh) == 1, name, "the hexproof bear is dealt nothing");
         // Every target illegal: it doesn't resolve.
         report(f.cast(0, name, pool_of(0, 0, 0, 1, 0, 1), {at(big)}) > 0, name, "cast at the charger");
         engine_detail::move_card(f.b, big, zone_destination{zone::hand});
         f.resolve_all();
-        report(f.b.players[0].graveyard.size() == 2, name, "fizzled into the graveyard");
+        report(f.b.players[0].graveyard.size() == 3, name, "fizzled into the graveyard");
     }
 }
 
@@ -205,6 +220,8 @@ void test_storm(const std::vector<card>& deck, const std::vector<card>& all) {
                    view->targets[0].player_index == 1,
                name, "two copies, each starting with the original's target");
         report(!copy_targets_for(f.b, 1), name, "only the copy's controller sees it");
+        report(view && !choose_copy_targets(f.b, 1, view->request_id, {target{}}), name,
+               "only the copy's controller answers");
         report(!f.copy_targets(0, {at(99999)}), name, "a missing permanent is refused");
         report(f.copy_targets(0, {}), name, "keep the first copy's target");
         report(f.copy_targets(0, {player(0)}), name, "change the second copy's target to yourself");

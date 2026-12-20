@@ -115,7 +115,8 @@
 === delve and buyback as alternative costs
 @ battle.cpp
 <<<
-            (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke) ||
+            (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke &&
+             option->kind != cost_option_kind::dash) ||
 >>>
             option->kind == cost_option_kind::kicker ||
 
@@ -471,16 +472,16 @@
 === loader buyback unchecked
 @ cards.cpp
 <<<
-    if (option.kind == cost_option_kind::kicker || option.kind == cost_option_kind::buyback) {
+    if (option.kind == cost_option_kind::kicker || option.kind == cost_option_kind::buyback ||
 >>>
-    if (option.kind == cost_option_kind::kicker) {
+    if (option.kind == cost_option_kind::kicker ||
 
 === loader free buyback
 @ cards.cpp
 <<<
-        if (option.mana.is_free() || !only_mana) fail("a kicker or buyback is a mana cost and nothing else");
+        if (option.mana.is_free() || !only_mana) fail("a kicker, buyback or replicate cost is a mana cost and nothing else");
 >>>
-        if (!only_mana) fail("a kicker or buyback is a mana cost and nothing else");
+        if (!only_mana) fail("a kicker, buyback or replicate cost is a mana cost and nothing else");
 
 === loader delve with mana
 @ cards.cpp
