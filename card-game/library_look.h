@@ -19,6 +19,7 @@ struct library_look_card {
     int object_id;
     std::string name;
     bool can_take;   // take: this card may go to hand
+    std::vector<card_type> types{};   // its card types (for one_per_card_type)
 };
 
 // Only the looking player sees the cards.

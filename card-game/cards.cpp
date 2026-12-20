@@ -1033,7 +1033,8 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
     else if (action == "look_arrange") mode = look_mode::arrange;
     else if (action == "look_take") mode = look_mode::take;
     if (!mode) {
-        for (const char* column : {"look_take", "look_filter", "look_optional", "look_shuffle", "look_rest"})
+        for (const char* column : {"look_take", "look_filter", "look_optional", "look_shuffle", "look_rest",
+                                   "look_one_per_type"})
             if (row.supplied(column) &&
                 !(std::string_view(column) == "look_filter" && (action == "discard_chosen" || action == "exile_chosen")))
                 throw std::runtime_error("look options require a library look action");
@@ -1066,6 +1067,12 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
         }
     }
     if (row.supplied("look_shuffle")) look.may_shuffle = row.flag("look_shuffle");
+    // Lane Q (Atraxa): one card of each card type, "you may" for each.
+    if (row.supplied("look_one_per_type")) {
+        look.one_per_card_type = row.flag("look_one_per_type");
+        if (look.one_per_card_type && (!takes || !look.take_optional || look.take_to_top || look.mill_first))
+            throw std::runtime_error("look_one_per_type belongs to an optional look_take into the hand");
+    }
     return look;
 }
 

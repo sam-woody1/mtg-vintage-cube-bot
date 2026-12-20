@@ -2431,6 +2431,15 @@ INSERT INTO card_types VALUES (1448, 'Creature');
 INSERT INTO card_supertypes VALUES (1448, 'Legendary');
 INSERT INTO card_subtypes VALUES (1448, 'Elemental');
 
+-- Atraxa, Grand Unifier (CubeList.txt line 449) https://scryfall.com/card/one/196/atraxa-grand-unifier
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1449, 'Atraxa, Grand Unifier', '{3}{G}{W}{U}{B}', 'Flying, vigilance, deathtouch, lifelink
+When Atraxa enters, reveal the top ten cards of your library. For each card type, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. (Artifact, battle, creature, enchantment, instant, land, planeswalker, and sorcery are card types.)', 7, 7, NULL);
+INSERT INTO card_types VALUES (1449, 'Creature');
+INSERT INTO card_supertypes VALUES (1449, 'Legendary');
+INSERT INTO card_subtypes VALUES (1449, 'Phyrexian'), (1449, 'Angel');
+INSERT INTO card_keywords VALUES (1449, 'deathtouch'), (1449, 'flying'), (1449, 'lifelink'), (1449, 'vigilance');
+
 -- Celestial Colonnade (CubeList.txt line 450) https://scryfall.com/card/uma/238/celestial-colonnade
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1450, 'Celestial Colonnade', '', 'This land enters tapped.

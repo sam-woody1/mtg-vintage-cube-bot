@@ -3512,3 +3512,12 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
 INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter) VALUES
     (1103, 1, 'cast', 'put_from_hand', 1, 'you', 'creature'),
     (1103, 2, 'cast', 'sacrifice_put_unless_pays', 2, 'you', NULL);
+
+-- Atraxa, Grand Unifier: Flying, vigilance, deathtouch, lifelink / When Atraxa enters, reveal the top
+-- ten cards of your library. For each card type, you may put a card of that type from among the
+-- revealed cards into your hand. Put the rest on the bottom of your library in a random order.
+-- (Seven card types exist in this game; a card counts for only one of its types.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1449, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_optional,
+                          look_rest, look_one_per_type)
+    VALUES (1449, 1, 'triggered', 'look_take', 10, 'you', 1, 7, 1, 'bottom_random', 1);

@@ -668,6 +668,7 @@ static bool do_library_look(Battle& b, int player) {
     if (look->spec.mode == look_mode::take)
         std::cout << (look->spec.take_optional ? "Put up to " : "Put exactly ") << look->must_take
                   << " marked card(s) " << (look->spec.take_to_top ? "on top of your library" : "into your hand")
+                  << (look->spec.one_per_card_type ? ", each for a different card type" : "")   // lane Q (Atraxa)
                   << (look->spec.bottom_random ? "; the rest go on the bottom in a random order" : "") << ".\n";
     for (std::size_t i = 0; i < look->cards.size(); ++i)
         std::cout << i << ": " << look->cards[i].name << (look->cards[i].can_take ? " *" : "") << '\n';

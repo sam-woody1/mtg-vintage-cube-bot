@@ -5,6 +5,8 @@
 #include "zones.h"
 
 #include <algorithm>
+#include <functional>
+#include <map>
 #include <set>
 
 namespace {
@@ -23,13 +25,46 @@ bool can_take(const library_look_spec& spec, const card& source, int player) {
            (spec.filter.empty() || matches_filter(spec.filter, card_filter_subject(source, player), player));
 }
 
+// Lane Q (Atraxa): the most of `cards` that can each be matched to a different card type (rule
+// 205.2a), by augmenting paths.
+int type_matching(const std::vector<const card*>& cards) {
+    std::map<card_type, std::size_t> owner;   // a type and the card matched to it
+    std::function<bool(std::size_t, std::set<card_type>&)> augment = [&](std::size_t i, std::set<card_type>& seen) {
+        for (const card_type type : cards[i]->types) {
+            if (!seen.insert(type).second) continue;
+            const auto found = owner.find(type);
+            if (found == owner.end() || augment(found->second, seen)) {
+                owner[type] = i;
+                return true;
+            }
+        }
+        return false;
+    };
+    int matched = 0;
+    for (std::size_t i = 0; i < cards.size(); ++i) {
+        std::set<card_type> seen;
+        if (augment(i, seen)) ++matched;
+    }
+    return matched;
+}
+
+std::vector<const card*> definitions(const Battle& b, int player, const std::vector<int>& ids) {
+    std::vector<const card*> result;
+    for (int id : ids)
+        if (const auto* object = library_card(b, player, id)) result.push_back(&*object->source);
+    return result;
+}
+
 int must_take(const Battle& b, const library_look_request& request) {
     if (request.spec.mode != look_mode::take) return 0;
-    const int eligible = static_cast<int>(std::count_if(request.cards.begin(), request.cards.end(), [&](int id) {
+    std::vector<int> eligible;
+    for (int id : request.cards) {
         const auto* object = library_card(b, request.player, id);
-        return object && can_take(request.spec, object->source, request.player);
-    }));
-    return std::min(request.spec.take, eligible);
+        if (object && can_take(request.spec, object->source, request.player)) eligible.push_back(id);
+    }
+    const int most = request.spec.one_per_card_type ? type_matching(definitions(b, request.player, eligible))
+                                                    : static_cast<int>(eligible.size());
+    return std::min(request.spec.take, most);
 }
 
 bool valid_choice(const Battle& b, const library_look_request& request, const library_look_choice& choice) {
@@ -55,6 +90,8 @@ bool valid_choice(const Battle& b, const library_look_request& request, const li
             const int limit = must_take(b, request);
             const int taken = static_cast<int>(chosen.size());
             if (spec.take_optional ? taken > limit : taken != limit) return false;
+            // Lane Q (Atraxa): each card taken for a different card type.
+            if (spec.one_per_card_type && type_matching(definitions(b, request.player, chosen)) != taken) return false;
             return std::all_of(chosen.begin(), chosen.end(), [&](int id) {
                 return can_take(spec, library_card(b, request.player, id)->source, request.player);
             });
@@ -87,7 +124,8 @@ std::optional<library_look_view> library_look_for(const Battle& b, int viewer) {
     for (int id : request->cards) {
         const auto* object = library_card(b, viewer, id);
         if (!object) continue;
-        view.cards.push_back({id, object->source->card_name, can_take(request->spec, object->source, viewer)});
+        view.cards.push_back({id, object->source->card_name, can_take(request->spec, object->source, viewer),
+                              object->source->types});
     }
     return view;
 }
@@ -136,9 +174,21 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
 library_look_choice default_library_look(const library_look_view& view) {
     library_look_choice choice;
     int remaining = view.must_take;
+    std::vector<card> kept;   // one_per_card_type: the types of the cards taken so far
     for (const auto& each : view.cards) {
+        // Lane Q (Atraxa): take a card only if every card taken still has a type of its own
+        // (greedy is enough: the sets that can be matched form a matroid).
+        bool fits = true;
+        if (view.spec.one_per_card_type && each.can_take && remaining > 0) {
+            kept.push_back(card{});
+            kept.back().types = each.types;
+            std::vector<const card*> all;
+            for (const auto& one : kept) all.push_back(&one);
+            fits = type_matching(all) == static_cast<int>(kept.size());
+            if (!fits) kept.pop_back();
+        }
         if (view.spec.mode != look_mode::take) choice.top.push_back(each.object_id);
-        else if (each.can_take && remaining > 0) {
+        else if (each.can_take && remaining > 0 && fits) {
             (view.spec.take_to_top ? choice.top : choice.hand).push_back(each.object_id);
             --remaining;
         } else {

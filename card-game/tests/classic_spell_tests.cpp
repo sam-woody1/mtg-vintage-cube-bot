@@ -160,6 +160,9 @@ void test_rejected_rows() {
          "sacrifice_put_unless_pays for an opponent"},
         {"UPDATE card_effects SET amount = 2 WHERE card_id = 1103 AND position = 1",
          "sacrifice_put_unless_pays after a put of two cards"},
+        {"UPDATE card_effects SET look_optional = 0 WHERE card_id = 1449", "one card per type that must be taken"},
+        {"UPDATE card_effects SET look_one_per_type = 1 WHERE card_id = 1066 AND position = 1",
+         "one card per type kept on top"},
     };
     expect_rejected_rows(rows, "lane Q rows");
 }

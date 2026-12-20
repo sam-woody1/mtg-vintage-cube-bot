@@ -960,6 +960,9 @@ CREATE TABLE card_effects (
     look_optional INTEGER CHECK (look_optional IN (0, 1)),
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
     look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top')),
+    -- Lane Q (Atraxa), an optional look_take into the hand: 1 lets each card taken be of a different
+    -- card type ("for each card type, you may put a card of that type ... into your hand").
+    look_one_per_type INTEGER CHECK (look_one_per_type IN (0, 1)),
     unless_pays TEXT,
     unless_pays_life INTEGER CHECK (unless_pays_life > 0),
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),

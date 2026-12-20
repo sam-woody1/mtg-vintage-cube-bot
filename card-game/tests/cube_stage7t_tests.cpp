@@ -19,7 +19,7 @@
 const std::vector<std::string> cube_stage7t_cards_with_tests = {
     "Six", "Underworld Breach", "Voice of Victory", "Descendant of Storms", "Raffine, Scheming Seer",
     "Orcish Bowmasters", "Balance", "Tear Asunder",
-    "Thassa's Oracle", "Subtlety", "Flash"};
+    "Thassa's Oracle", "Subtlety", "Flash", "Atraxa, Grand Unifier"};
 
 namespace {
 target at(int id) {
@@ -519,6 +519,58 @@ void test_flash(const std::vector<card>& deck, const std::vector<card>& all) {
             report(!bear && f.in_zone(f.b.players[0].graveyard, "Grizzly Bear"), name, "not paid: sacrificed");
     }
 }
+void test_atraxa(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Atraxa, Grand Unifier";
+    fixture f(deck, all);
+    const char* bottom_up[] = {"Forest", "Forest", "Mountain", "Balance", "Underworld Breach", "Sol Ring", "Forest",
+                               "Lightning Bolt", "Grizzly Bear", "Grizzly Bear"};
+    for (const char* each : bottom_up) put_on_library_top(f.b, 0, f.get(each));
+    const auto library_before = f.b.players[0].library.size();
+    f.b.players[0].hand.clear();
+    report(f.start(0, name, pool_of(1, 1, 1, 0, 1, 3)) > 0, name, "cast for {3}{G}{W}{U}{B}");
+    std::optional<library_look_view> look;
+    for (int i = 0; i < 6 && !(look = library_look_for(f.b, 0)); ++i) {
+        const int chooser = trigger_choice_player(f.b);
+        if (chooser >= 0) CHECK(choose_trigger(f.b, chooser, 0));
+        else if (!pass_pair(f.b)) break;
+    }
+    report(look && look->cards.size() == 10 && look->must_take == 6, name,
+           "the top ten; up to six cards, one of each type among them");
+    if (!look) return;
+    const auto id_of = [&](const std::string& card_name, int skip = 0) {
+        for (const auto& each : look->cards)
+            if (each.name == card_name && skip-- == 0) return each.object_id;
+        return 0;
+    };
+    const auto choose = [&](const std::vector<int>& hand) {
+        library_look_choice choice;
+        choice.hand = hand;
+        for (const auto& each : look->cards)
+            if (std::find(hand.begin(), hand.end(), each.object_id) == hand.end()) choice.bottom.push_back(each.object_id);
+        return choice;
+    };
+    report(!choose_library_look(f.b, 0, look->request_id, choose({id_of("Grizzly Bear"), id_of("Grizzly Bear", 1)})),
+           name, "not two creature cards");
+    report(!choose_library_look(f.b, 0, look->request_id, choose({id_of("Forest"), id_of("Forest", 1)})), name,
+           "not two land cards");
+    const auto picked = default_library_look(*look);
+    report(picked.hand.size() == 6, name, "the default takes one of each type");
+    report(choose_library_look(f.b, 0, look->request_id,
+                               choose({id_of("Grizzly Bear"), id_of("Lightning Bolt"), id_of("Forest"), id_of("Sol Ring"),
+                                       id_of("Underworld Breach"), id_of("Balance")})),
+           name, "a creature, an instant, a land, an artifact, an enchantment and a sorcery");
+    resolve_pending(f.b);
+    report(f.b.players[0].hand.size() == 6 && f.b.players[0].library.size() == library_before - 6 &&
+               f.first(0, name) != 0,
+           name, "six cards to hand, the other four on the bottom");
+    const int atraxa = f.first(0, name);
+    if (atraxa)
+        report(current_has_keyword(f.b, *f.object(atraxa), keyword::flying) &&
+                   current_has_keyword(f.b, *f.object(atraxa), keyword::vigilance) &&
+                   current_has_keyword(f.b, *f.object(atraxa), keyword::deathtouch) &&
+                   current_has_keyword(f.b, *f.object(atraxa), keyword::lifelink),
+               name, "flying, vigilance, deathtouch and lifelink");
+}
 }
 
 void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -533,4 +585,5 @@ void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<car
     test_thassas_oracle(deck, all);
     test_subtlety(deck, all);
     test_flash(deck, all);
+    test_atraxa(deck, all);
 }
