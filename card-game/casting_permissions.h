@@ -13,6 +13,7 @@ struct play_permission_terms {
     bool alternatives = false;   // an alternative cost (evoke, dash, ...) may be paid instead of the mana cost
     int until_end_of_turn_of = -1;   // "until the end of your next turn": this player's (-1: this turn)
     int until_end_step_of = -1;      // lane T: "until your next end step": this player's
+    bool later_turn = false;         // lane U (warp, plot): only on a turn after the one it was granted in
 };
 
 struct temporary_cast_permission {

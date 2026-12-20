@@ -47,6 +47,7 @@ std::vector<temporary_cast_permission> temporary_cast_options(const Battle& b, i
     for (const auto& permission : b.cast_permissions)
         if (permission.player == player && permission.object_id == object_id &&
             permission.source_zone == location->area &&
+            (!permission.terms.later_turn || permission.turn != b.turn_number) &&   // lane U
             (permission.lasting || permission.turn == b.turn_number || permission.terms.until_end_of_turn_of >= 0 ||
              permission.terms.until_end_step_of >= 0))
             options.push_back(permission);

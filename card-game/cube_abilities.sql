@@ -4073,3 +4073,21 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1089, 1, 'triggered', 'counter', 0, 'targeting_object', 1, '{4}', NULL),
     (1089, 1, 'triggered', 'put_counters', 1, 'self', 2, NULL, '+1/+1'),
     (1089, 2, 'triggered', 'cant_be_blocked', 0, 'self', 2, NULL, NULL);
+
+-- Drone: a 1/1 colorless Drone artifact creature token with flying and "This token can block only
+-- creatures with flying." (Pinnacle Emissary).
+INSERT INTO cards (id, name, rules_text, power, toughness)
+    VALUES (3600, 'Drone', 'Flying. This token can block only creatures with flying.', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3600, 'Artifact'), (3600, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3600, 'Drone');
+INSERT INTO token_cards (card_id, colors) VALUES (3600, '');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3600, 'flying');
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (3600, 1, 'blocks_only_flying', 'self');
+
+-- Pinnacle Emissary: Whenever you cast an artifact spell, create a 1/1 colorless Drone artifact
+-- creature token with flying and "This token can block only creatures with flying." / Warp {U/R}
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1416, 1, 'warp', '{U/R}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter)
+    VALUES (1416, 1, 'cast', 'any', 'you', 'artifact');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
+    VALUES (1416, 1, 'triggered', 'create_token', 1, 'you', 1, 3600);

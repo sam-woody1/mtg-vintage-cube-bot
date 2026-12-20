@@ -596,6 +596,16 @@ static void add_dash_return(card& c) {
     c.effects.push_back(effect(effect_event::delayed, effect_action::return_it_to_hand, 0, target_kind::none, index + 1));
 }
 
+// Lane U: warp (rule 702.185a): "exile the permanent this spell becomes at the beginning of the
+// next end step; its owner may cast it from exile on a later turn". Resolution sets up the delayed
+// trigger for a warped spell.
+static void add_warp_exile(card& c) {
+    int index = 0;
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::delayed) index = std::max(index, e.ability_index);
+    c.effects.push_back(effect(effect_event::delayed, effect_action::warp_exile, 0, target_kind::none, index + 1));
+}
+
 // flash_sacrifice (Necromancy): "If you cast it any time a sorcery couldn't have been cast, the
 // controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
 // Resolution sets up the delayed trigger for a spell cast that way.
@@ -2027,7 +2037,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             fail("one divided instruction per spell or ability");
     }
     const bool delayed_action = e.action == effect_action::sacrifice_it || e.action == effect_action::exile_it ||
-                                e.action == effect_action::return_it || e.action == effect_action::return_it_to_hand;
+                                e.action == effect_action::return_it || e.action == effect_action::return_it_to_hand ||
+                                e.action == effect_action::warp_exile;   // lane U
     // Lane S: and the loader's own enter-as-copy "When you do, exile that card" row.
     const bool copy_exile = e.action == effect_action::exile_it && e.event == effect_event::reflexive &&
                             e.ability_index == copy_exile_ability_index && c.enters_as_copy &&
@@ -2788,6 +2799,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::exile_it:
         case effect_action::return_it:
         case effect_action::return_it_to_hand:
+        case effect_action::warp_exile:   // lane U
             break;   // checked above
         case effect_action::exile_library_top:
             if (!one_player(t) || e.amount <= 0) fail("exile_library_top needs one player and a positive amount");
@@ -3281,6 +3293,7 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "delve") option.kind = cost_option_kind::delve;
     else if (kind == "buyback") option.kind = cost_option_kind::buyback;
     else if (kind == "dash") option.kind = cost_option_kind::dash;
+    else if (kind == "warp") option.kind = cost_option_kind::warp;   // lane U
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else if (kind == "multikicker") option.kind = cost_option_kind::multikicker;   // lane U
     else if (kind == "squad") option.kind = cost_option_kind::squad;               // lane U
@@ -3327,8 +3340,8 @@ static cost_option read_cost_option_row(const named_row& row) {
             fail("a kicker, buyback, replicate, multikicker or squad cost is a mana cost and nothing else");
     } else if (option.kind == cost_option_kind::delve) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
-    } else if (option.kind == cost_option_kind::dash) {
-        if (option.mana.is_free() || !only_mana) fail("a dash cost is a mana cost and nothing else");
+    } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp) {   // lane U: warp
+        if (option.mana.is_free() || !only_mana) fail("a dash or warp cost is a mana cost and nothing else");
     } else if (!pays_something) {
         fail("an alternative cost pays something");
     }
@@ -3781,7 +3794,8 @@ static void validate_follow_ups(const card& c) {
         if (e.then_delayed && !to_battlefield && !to_exile && !creates)
             fail("then_delayed needs an instruction that puts a card onto the battlefield, exiles a permanent or "
                  "creates tokens");
-        if (e.action == effect_action::return_it_to_hand) continue;   // dash's, added by the loader
+        if (e.action == effect_action::return_it_to_hand || e.action == effect_action::warp_exile)
+            continue;   // dash's and warp's, added by the loader
         // flash_sacrifice's, added by the loader (a data row can't name the cleanup step).
         if (e.action == effect_action::sacrifice_it && e.delay_step == trigger_step::cleanup) continue;
         if (e.event == effect_event::delayed) {
@@ -4099,6 +4113,10 @@ static void validate_card(const card& c) {
             return option.kind == cost_option_kind::dash;
         }) > (c.has_type(card_type::creature) ? 1 : 0))
         throw std::runtime_error(c.card_name + ": dash belongs to a creature spell, once");
+    if (std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {   // lane U
+            return option.kind == cost_option_kind::warp;
+        }) > (c.is_permanent() && !c.has_type(card_type::land) ? 1 : 0))
+        throw std::runtime_error(c.card_name + ": warp belongs to a permanent spell, once");
     {
         const bool has_kicker = std::any_of(c.cost_options.begin(), c.cost_options.end(),
                         [](const cost_option& option) { return option.kind == cost_option_kind::kicker; });
@@ -4611,6 +4629,9 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
                         [](const cost_option& option) { return option.kind == cost_option_kind::dash; }))
             add_dash_return(c);
+        if (std::any_of(c.cost_options.begin(), c.cost_options.end(),   // lane U
+                        [](const cost_option& option) { return option.kind == cost_option_kind::warp; }))
+            add_warp_exile(c);
         if (c.has_keyword(keyword::battle_cry)) add_battle_cry(c);
         for (const auto each : c.keywords)
             if (each == keyword::exalted) add_exalted(c);

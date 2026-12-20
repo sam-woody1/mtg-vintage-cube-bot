@@ -541,6 +541,17 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 location && (location->area == zone::battlefield || location->area == zone::graveyard))
                 move_card(b, entry.event_object_id, {zone::exile});
             return must_wait();
+        case effect_action::warp_exile:   // lane U: exiled; its owner may cast it from exile on a later turn
+            if (const auto location = locate_card(b, entry.event_object_id);
+                location && location->area == zone::battlefield) {
+                const int owner = identity_at(b, *location).owner;
+                if (const auto exiled = move_card(b, entry.event_object_id, {zone::exile})) {
+                    play_permission_terms later;
+                    later.later_turn = true;
+                    grant_temporary_cast_permission(b, owner, *exiled, std::nullopt, false, true, later);
+                }
+            }
+            return must_wait();
         case effect_action::return_it_to_hand:   // dash: a permanent that left since is a new object
             if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::hand});
             return must_wait();
@@ -1347,6 +1358,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         destination.evoked = entry.evoked;
         destination.colors_spent = entry.colors_spent;
         destination.dashed = entry.dashed;
+        destination.warped = entry.warped;   // lane U
         destination.kicked = entry.kicked;   // lane T
         destination.was_cast = !entry.copy;   // lane U: "if you cast it"
         destination.escaped = entry.escaped;
@@ -1371,6 +1383,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             const card_ref source = entry.source;
             const int controller = entry.controller;
             const bool dashed = entry.dashed;
+            const bool warped = entry.warped;   // lane U
             const bool cleanup_sacrifice = entry.without_sorcery_timing && resolved;
             const std::optional<stack_target> enchanted = resolved && enchant_row(entry.source) && !entry.targets.empty()
                 ? std::optional<stack_target>{entry.targets.front()}
@@ -1396,6 +1409,12 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             });
             if (id && dashed && dash != rows.end() && find_permanent(b, *id))
                 b.delayed_triggers.push_back({source, controller, dash->ability_index, *id, *id});
+            // Lane U: warp: "exile it at the beginning of the next end step" (rule 702.185a).
+            const auto warp = std::find_if(rows.begin(), rows.end(), [](const effect& row) {
+                return row.action == effect_action::warp_exile;
+            });
+            if (id && warped && warp != rows.end() && find_permanent(b, *id))
+                b.delayed_triggers.push_back({source, controller, warp->ability_index, *id, *id});
         }
         if (to_library) engine_detail::shuffle_library(b, owner);
     } else {

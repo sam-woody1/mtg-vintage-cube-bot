@@ -24,6 +24,7 @@ struct permanent : card_instance {
     int x = 0;   // the value of X its spell was cast with (rule 107.3m); 0 otherwise
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     bool dashed = false;   // its spell was cast for its dash cost: it has haste (rule 702.109a)
+    bool warped = false;   // lane U: its spell was cast for its warp cost (rule 702.185)
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
     bool was_cast = false; // lane U: it entered as its own resolving spell, which was cast ("if you cast it")
     bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)

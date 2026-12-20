@@ -370,10 +370,11 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
     std::cout << "Costs: 0 = its mana cost";
     for (const auto& option : spell.cost_options) {
         if (option.kind != cost_option_kind::alternative && option.kind != cost_option_kind::evoke &&
-            option.kind != cost_option_kind::dash)
+            option.kind != cost_option_kind::dash && option.kind != cost_option_kind::warp)
             continue;
         std::cout << ", " << option.position << " = " << (option.kind == cost_option_kind::evoke ? "evoke"
-                                                         : option.kind == cost_option_kind::dash ? "dash" : "alternative");
+                                                         : option.kind == cost_option_kind::dash ? "dash"
+                                                         : option.kind == cost_option_kind::warp ? "warp (from hand)" : "alternative");
         if (!option.mana.is_free()) std::cout << " (mana)";
         if (option.life > 0) std::cout << " (" << option.life << " life)";
         if (option.exile_from_hand > 0) std::cout << " (exile " << option.exile_from_hand << " from hand)";

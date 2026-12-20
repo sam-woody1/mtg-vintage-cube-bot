@@ -113,6 +113,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
             incoming.dashed = to.dashed;
+            incoming.warped = to.warped;   // lane U
             incoming.kicked = to.kicked;
             incoming.was_cast = to.was_cast;   // lane U
             incoming.escaped = to.escaped;

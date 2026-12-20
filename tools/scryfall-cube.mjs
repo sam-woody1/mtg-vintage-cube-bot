@@ -87,7 +87,7 @@ for (const name of ["backup", "offspring", "wasp's sting", "boast", "monstrosity
 // Cascade is an engine keyword (the loader adds its trigger).
 supportedKeywords.set("cascade", "cascade");
 supportedKeywords.set("improvise", "improvise");
-const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah", "companion", "level up"];
+const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah", "companion", "level up", "warp"];
 for (const name of laneUKeywords) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);

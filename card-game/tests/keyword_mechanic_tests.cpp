@@ -395,6 +395,47 @@ void test_improvise(const std::vector<card>& deck, const std::vector<card>& all)
     // A tapped artifact can't be tapped again.
     CHECK(!f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 3), tapping({first})));
 }
+
+void test_warp(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane U: warp\n";
+    fixture f(deck, all);
+    cost_choice warp;
+    warp.option = 1;
+    bool offered = false;
+    put_in_hand(f.b, 0, f.get("Blink Courier"));
+    f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 0);
+    for (const auto& action : legal_game_actions(f.b, 0))
+        if (const auto* play = std::get_if<play_action>(&action.payload)) offered = offered || play->choice.option == 1;
+    CHECK(offered);
+    f.b.players[0].hand.clear();
+    CHECK(f.cast_with("Blink Courier", pool_of(0, 1, 0, 0, 0, 0), warp));
+    CHECK(f.b.priority.stack.back().warped);
+    resolve_pending(f.b);
+    const int courier = f.first(0, "Blink Courier");
+    CHECK(courier && f.object(courier)->warped);
+    advance_to(f.b, turn_step::end);
+    resolve_pending(f.b);
+    CHECK(f.count(0, "Blink Courier") == 0 && f.b.exile.size() == 1);
+    const int exiled = f.b.exile.empty() ? 0 : f.b.exile.front().id;
+    CHECK(temporary_cast_options(f.b, 0, exiled).empty());   // not this turn
+    // Its owner's next turn: cast it from exile for its mana cost, not for warp.
+    advance_to(f.b, turn_step::cleanup);
+    // Two turns later (the opponent's turn passes untouched here): its owner's next main phase.
+    f.b.turn_number += 2;
+    f.b.step = turn_step::main1;
+    engine_detail::grant_priority(f.b, 0);
+    CHECK(f.b.active_player == 0 && temporary_cast_options(f.b, 0, exiled).size() == 1);
+    f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 0);
+    CHECK(!apply_game_action(f.b, {0, permitted_cast_action{exiled, 0, {}, std::nullopt, warp}}));
+    f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 2);
+    CHECK(apply_game_action(f.b, {0, permitted_cast_action{exiled, 0, {}, std::nullopt, {}}}));
+    resolve_pending(f.b);
+    const int again = f.first(0, "Blink Courier");
+    CHECK(again && !f.object(again)->warped);
+    advance_to(f.b, turn_step::end);
+    resolve_pending(f.b);
+    CHECK(f.count(0, "Blink Courier") == 1);   // cast normally: it stays
+}
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 600", "multikicker of nothing"},
@@ -420,6 +461,9 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 607", "reduction of nothing"},
         {"UPDATE cards SET mana_cost = '{U}' WHERE id = 609", "improvise with no generic mana"},
         {"INSERT INTO card_keywords VALUES (565, 'improvise')", "improvise on a land"},
+        {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 610", "warp for nothing"},
+        {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (610, 2, 'warp', '{1}')", "two warps"},
+        {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (565, 1, 'warp', '{1}')", "warp on a land"},
         {"UPDATE card_static_abilities SET condition_max = 1 WHERE card_id = 608 AND position = 1", "LEVEL 2-1"},
         {"UPDATE card_static_abilities SET condition_count = 0 WHERE card_id = 608 AND position = 3", "LEVEL 0+"},
         {"UPDATE card_static_abilities SET condition = 'delirium', condition_count = NULL, condition_max = NULL WHERE card_id = 608 AND position = 1", "set_stats without a level"},
@@ -440,5 +484,6 @@ void run_keyword_mechanic_tests(const std::vector<card>& deck, const std::vector
     test_companion_texts(deck, all);
     test_level_up(deck, all);
     test_improvise(deck, all);
+    test_warp(deck, all);
     test_rejected_rows();
 }

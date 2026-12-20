@@ -2566,6 +2566,13 @@ INSERT INTO card_supertypes VALUES (1415, 'Legendary');
 INSERT INTO card_subtypes VALUES (1415, 'Elemental'), (1415, 'Otter');
 INSERT INTO card_keywords VALUES (1415, 'flash');
 
+-- Pinnacle Emissary (CubeList.txt line 416) https://scryfall.com/card/eoe/223/pinnacle-emissary
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1416, 'Pinnacle Emissary', '{1}{U}{R}', 'Whenever you cast an artifact spell, create a 1/1 colorless Drone artifact creature token with flying and "This token can block only creatures with flying."
+Warp {U/R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)', 3, 3, NULL);
+INSERT INTO card_types VALUES (1416, 'Artifact'), (1416, 'Creature');
+INSERT INTO card_subtypes VALUES (1416, 'Robot');
+
 -- Saheeli, Sublime Artificer (CubeList.txt line 417) https://scryfall.com/card/cmm/935/saheeli-sublime-artificer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1417, 'Saheeli, Sublime Artificer', '{1}{U/R}{U/R}', 'Whenever you cast a noncreature spell, create a 1/1 colorless Servo artifact creature token.

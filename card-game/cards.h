@@ -216,6 +216,7 @@ enum class effect_action {
     monstrosity,             // lane T: "Monstrosity N" (rule 701.37): N +1/+1 counters if it isn't monstrous
     no_life_gain,            // lane T: the player can't gain life for the rest of the game
     become_saddled,          // lane T: saddle's "This Mount becomes saddled until end of turn"
+    warp_exile,              // lane U: warp's delayed instruction: exile it; its owner may cast it from exile on a later turn
     // Lane U: cascade (rule 702.85a; the loader adds the cast trigger): exile cards from the top of
     // the controller's library until a nonland card with lesser mana value than the source; they
     // may cast it without paying its mana cost; the rest go on the bottom in a random order.
@@ -914,7 +915,10 @@ const triggered_ability* preset_trigger(effect_event event);
 // spell without {X} may pay any number of times (cost_choice::replicate counts them); the count is
 // the spell's X, and so the permanent's ("enters with a +1/+1 counter for each time it was kicked",
 // "create that many tokens"). Multikicked at least once, the spell is kicked.
-enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad };
+// Lane U: warp (rule 702.185): an alternative cost, from the hand only; the permanent is exiled at
+// the beginning of the next end step, and its owner may cast it from exile on a later turn. The
+// loader adds that delayed instruction (warp_exile).
+enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad, warp };
 // Lane U: the cost option paid any number of times (replicate, multikicker or squad), if any.
 inline bool is_counted_cost(cost_option_kind kind) {
     return kind == cost_option_kind::replicate || kind == cost_option_kind::multikicker ||

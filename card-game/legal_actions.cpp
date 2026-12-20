@@ -326,6 +326,10 @@ struct lister {
             if (option.kind == cost_option_kind::kicker) kicker = kicker ? kicker : &option;
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
+            else if (option.kind == cost_option_kind::warp &&   // lane U: warp only from the hand
+                     std::none_of(state.hand.begin(), state.hand.end(),
+                                  [spell_id](const card_instance& each) { return each.id == spell_id; }))
+                continue;
             else if (!is_counted_cost(option.kind) && alternatives) options.push_back(&option);
         }
         const auto modes = mode_choices(definition);

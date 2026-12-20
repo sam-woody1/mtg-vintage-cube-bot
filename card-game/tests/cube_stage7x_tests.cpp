@@ -20,7 +20,7 @@
 const std::vector<std::string> cube_stage7x_cards_with_tests = {
     "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew",
     "Bloodbraid Challenger", "Zirda, the Dawnwaker", "Lutri, the Spellchaser", "Lurrus of the Dream-Den",
-    "Hexdrinker", "Kappa Cannoneer"};
+    "Hexdrinker", "Kappa Cannoneer", "Pinnacle Emissary"};
 
 namespace {
 target at(int id) {
@@ -331,6 +331,45 @@ void test_kappa_cannoneer(const std::vector<card>& deck, const std::vector<card>
            name, "ward: the Bolt is countered");
 }
 
+void test_pinnacle_emissary(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Pinnacle Emissary";
+    fixture f(deck, all);
+    cost_choice warp;
+    warp.option = 1;
+    report(!f.cast_with(name, pool_of(0, 0, 0, 0, 0, 1), warp), name, "warp is {U/R}, not {1}");
+    f.b.players[0].hand.clear();
+    report(f.cast_with(name, pool_of(0, 0, 0, 1, 0, 0), warp), name, "cast for its warp cost {U/R}");
+    resolve_pending(f.b);
+    const int emissary = f.first(0, name);
+    report(emissary != 0, name, "it resolves");
+    report(f.cast_with("Mind Stone", pool_of(0, 0, 0, 0, 0, 2), {}), name, "cast an artifact spell");
+    resolve_pending(f.b);
+    const int drone = f.first(0, "Drone");
+    report(drone && f.has(drone, keyword::flying) && f.power(drone) == 1, name, "a 1/1 flying Drone");
+    const permanent* token = f.object(drone);
+    report(token && token->source->statics.size() == 1 &&
+               token->source->statics.front().effect == static_effect::blocks_only_flying,
+           name, "it can block only creatures with flying");
+    advance_to(f.b, turn_step::end);
+    resolve_pending(f.b);
+    int exiled = 0;
+    for (const auto& each : f.b.exile)
+        if (each.source->card_name == name) exiled = each.id;
+    report(f.first(0, name) == 0 && exiled != 0, name, "warped: exiled at the beginning of the next end step");
+    report(exiled && temporary_cast_options(f.b, 0, exiled).empty(), name, "not castable again this turn");
+    advance_to(f.b, turn_step::cleanup);
+    // Two turns later (the opponent's turn passes untouched here): its owner's next main phase.
+    f.b.turn_number += 2;
+    f.b.step = turn_step::main1;
+    engine_detail::grant_priority(f.b, 0);
+    f.b.players[0].mana = pool_of(0, 1, 0, 1, 0, 1);
+    report(f.b.active_player == 0 &&
+               apply_game_action(f.b, {0, permitted_cast_action{exiled, 0, {}, std::nullopt, {}}}),
+           name, "a later turn: cast from exile for {1}{U}{R}");
+    resolve_pending(f.b);
+    report(f.first(0, name) != 0, name, "it is back");
+}
+
 void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_batroc(deck, all);
     test_sicarian(deck, all);
@@ -342,4 +381,5 @@ void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<car
     test_lurrus(deck, all);
     test_hexdrinker(deck, all);
     test_kappa_cannoneer(deck, all);
+    test_pinnacle_emissary(deck, all);
 }

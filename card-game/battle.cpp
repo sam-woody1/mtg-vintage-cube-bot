@@ -321,7 +321,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         option = definition.cost_option_at(choice.option);
         if (!alternatives || !option ||
             (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke &&
-             option->kind != cost_option_kind::dash) ||
+             option->kind != cost_option_kind::dash && option->kind != cost_option_kind::warp) ||
+            (option->kind == cost_option_kind::warp && from.area != zone::hand) ||   // lane U: from the hand only
             !cost_option_allowed(b, player_index, *option))
             return false;
     }
@@ -458,6 +459,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
                                                       [](const cost_option& each) { return each.kind == cost_option_kind::multikicker; }));
     entry.evoked = option && option->kind == cost_option_kind::evoke;
     entry.dashed = option && option->kind == cost_option_kind::dash;
+    entry.warped = option && option->kind == cost_option_kind::warp;   // lane U
     entry.alternative = option && option->kind == cost_option_kind::alternative;
     entry.bought_back = buyback != nullptr;
     entry.without_sorcery_timing = without_sorcery_timing;

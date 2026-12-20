@@ -246,6 +246,10 @@ CREATE TABLE card_graveyard_casting (
 --   dash: a creature's alternative mana_cost (rule 702.109), and nothing else. The permanent has
 --     haste, and the loader adds the delayed trigger that returns it to its owner's hand at the
 --     beginning of the next end step.
+--   warp (lane U): a permanent card's alternative mana_cost (rule 702.185), and nothing else, only
+--     while casting it from its owner's hand. The loader adds the delayed trigger that exiles the
+--     permanent at the beginning of the next end step; its owner may then cast it from exile (for
+--     its mana cost) on a later turn, for as long as it stays there.
 --   replicate: an extra mana_cost an instant or sorcery may pay any number of times (rule 702.56,
 --     cost_choice::replicate). The loader adds "When you cast this spell, if its replicate cost was
 --     paid, copy it for each time it was paid".
@@ -266,7 +270,7 @@ CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate',
-                                       'multikicker', 'squad')),
+                                       'multikicker', 'squad', 'warp')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -1256,6 +1260,13 @@ CREATE TABLE card_entering_counters (
 -- reconfigure (an Equipment creature, rule 702.151; lane R): while attached to a creature it isn't
 -- a creature and has no creature types. Its attach and unattach abilities are rows (an `attach`
 -- with filter 'another you_control', and an `unattach` with condition 'attached').
+-- devoid (lane T, rule 702.114): its mana cost gives it no colors.
+-- cascade (a spell, rule 702.85; lane U): the loader adds its "when you cast this spell" trigger:
+-- exile cards from the top of your library until a nonland card with lesser mana value; you may
+-- cast it without paying its mana cost (as the trigger resolves); the rest go on the bottom in a
+-- random order.
+-- improvise (a spell with generic mana in its cost, rule 702.126; lane U): cost_choice::tap_ids
+-- names untapped artifacts you control, each paying for {1} of the generic mana.
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -3528,4 +3539,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
     (609, 'Scrap Colossus', '{4}{U}', 'Improvise', 5, 5);
 INSERT INTO card_types VALUES (609, 'Artifact'), (609, 'Creature');
 INSERT INTO card_keywords VALUES (609, 'improvise');
+
+-- Lane U: Blink Courier: "Warp {U}" (cast from your hand for {U}: exiled at the beginning of the
+-- next end step; you may cast it from exile on a later turn).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (610, 'Blink Courier', '{2}{U}', 'Warp {U}', 2, 2);
+INSERT INTO card_types VALUES (610, 'Creature');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (610, 1, 'warp', '{U}');
 COMMIT;
