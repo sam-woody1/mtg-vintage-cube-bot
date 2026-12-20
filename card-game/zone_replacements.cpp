@@ -39,6 +39,9 @@ bool condition_requires_tapped(const Battle& b, zone_replacement_kind kind, int 
     }
 }
 
+// The rule index of a player's turn-long replacement (no card's own rule has it).
+constexpr std::size_t turn_rule_index = 1000;
+
 bool already_applied(const planned_zone_move& plan, const replacement_source& source) {
     return std::any_of(plan.applied.begin(), plan.applied.end(), [&](const auto& item) {
         return item.object_id == source.object_id && item.rule_index == source.rule_index;
@@ -106,6 +109,16 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add);
         return result;
     }
+    // The card's own "if this would be put into a graveyard from anywhere, ... shuffle it into its
+    // owner's library instead", wherever it is. On the battlefield it needs its abilities.
+    const auto& moving = engine_detail::definition_at(b, from);
+    for (std::size_t i = 0; i < moving.zone_replacements.size(); ++i) {
+        const auto rule = moving.zone_replacements[i];
+        if (rule.kind == zone_replacement_kind::shuffle_into_library_instead &&
+            (from.area != zone::battlefield ||
+             has_printed_abilities(b, b.players[from.player].battlefield[from.index])))
+            add({plan.move.object_id, i + 1, rule});
+    }
     // "If that creature would die this turn, exile it instead": that object, still a creature.
     if (from.area == zone::battlefield) {
         const auto& dying = b.players[from.player].battlefield[from.index];
@@ -123,6 +136,14 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
             }
         }
     }
+    // "If a card would be put into your graveyard from anywhere this turn, exile that card instead"
+    // (a token isn't a card). Not offered when another replacement already exiles it: the result
+    // is the same, so there is nothing to choose.
+    const bool exiled_anyway = std::any_of(result.begin(), result.end(), [](const replacement_source& each) {
+        return each.rule.kind != zone_replacement_kind::shuffle_into_library_instead;
+    });
+    if (!moving.token && !exiled_anyway && b.players[plan.owner].graveyard_exile_turn == b.turn_number)
+        add({plan.move.object_id, turn_rule_index, {zone_replacement_kind::exile_instead_of_graveyard}});
     return result;
 }
 
@@ -144,8 +165,20 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
         case zone_replacement_kind::exile_opponents_graveyard_cards:
         case zone_replacement_kind::exile_spell_on_exit:
         case zone_replacement_kind::exile_if_dies:
+        case zone_replacement_kind::exile_instead_of_graveyard: {
+            // A sacrificed permanent is still sacrificed wherever it goes (rule 701.21a).
+            const bool sacrificed = plan.move.destination.sacrificed;
             plan.move.destination = {zone::exile};
+            plan.move.destination.sacrificed = sacrificed;
             break;
+        }
+        case zone_replacement_kind::shuffle_into_library_instead: {
+            const bool sacrificed = plan.move.destination.sacrificed;
+            plan.move.destination = {zone::library};
+            plan.move.destination.shuffle = true;
+            plan.move.destination.sacrificed = sacrificed;
+            break;
+        }
     }
 }
 

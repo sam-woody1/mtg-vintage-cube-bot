@@ -972,6 +972,34 @@ worktrees and are merged, tested and mutation-checked together.
   help pay) isn't modelled.
 - Mutations: `tools/mutations/stage7l-lane-i.txt` and `engine/stage7l-monarch-blink.txt`.
 
+### Part 4 (lane K): graveyard recursion and finishers
+
+- Cards: Uro, Titan of Nature's Wrath and Phlage, Titan of Fire's Fury (escape); Woodfall Primus
+  (persist); Worldspine Wurm; Blightsteel Colossus (infect); Emrakul, the Aeons Torn; Seasoned
+  Pyromancer; Yawgmoth's Will. Tests are in `tests/cube_stage7n_tests.cpp`.
+- Engine: escape is `card_graveyard_casting.escape_exiles` (the other graveyard cards go in
+  `cost_choice::exile_ids`; the spell and its permanent are `escaped`, read by effect condition
+  `not_escaped`). The `persist` keyword adds its trigger (`return_it_from_graveyard`, with a
+  -1/-1 counter). `infect` turns damage into poison counters (`Player::poison`, ten lose) and
+  -1/-1 counters. `shuffle_it_into_library` and `owner_shuffles_graveyard` are for a card's own
+  "put into a graveyard from anywhere" trigger; zone replacement `shuffle_into_library_instead`
+  is the card's own in every zone. Keyword rows `cant_be_countered` and
+  `protection_from_colored_spells` (a spell's targets and damage only). `amount_from
+  'discarded_nonland'` counts tokens; `card_activated_abilities.from_graveyard` exiles the card
+  from its owner's graveyard as a cost. `play_from_graveyard` and `exile_instead_of_graveyard`
+  last the turn: `cast_from_graveyard` then takes any card for its own cost
+  (`cost_choice::graveyard_play` picks that over the card's own flashback or escape).
+- No new decision kind: the CLI has `activate-graveyard` and asks for escape's cards, legal
+  actions list each way, and the replay policy tries them.
+- Fixture cards 400-412 and engine tests in `tests/graveyard_finisher_tests.cpp`.
+- Mutations: `tools/mutations/stage7n-lane-k.txt` and `engine/stage7n-graveyard-finishers.txt`.
+- Not yet: Goryo's Vengeance and Through the Breach, because splice onto Arcane isn't
+  implemented (their own effects fit existing actions). Animate Dead and Necromancy, because
+  Aura spells aren't supported (an Aura that targets a graveyard card, then enchants the
+  creature it returned and sacrifices it when the Aura leaves).
+- Known limits: a discard or mill replaced by `shuffle_into_library_instead` raises no discard
+  event. Poison counters are only given by infect damage.
+
 ### Part 4 (lanes I-L): in progress, paused 2026-12-20
 
 Work moved to another computer mid-wave. State at the pause:

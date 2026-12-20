@@ -861,6 +861,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 All creatures get -X/-X until end of turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1183, 'Sorcery');
 
+-- Yawgmoth's Will (CubeList.txt line 184) https://scryfall.com/card/vma/148/yawgmoths-will
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1184, 'Yawgmoth''s Will', '{2}{B}', 'Until end of turn, you may play lands and cast spells from your graveyard.
+If a card would be put into your graveyard from anywhere this turn, exile that card instead.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1184, 'Sorcery');
+
 -- Tendrils of Agony (CubeList.txt line 185) https://scryfall.com/card/vma/142/tendrils-of-agony
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1185, 'Tendrils of Agony', '{2}{B}{B}', 'Target player loses 2 life and you gain 2 life.
@@ -976,6 +982,13 @@ INSERT INTO card_types VALUES (1211, 'Creature');
 INSERT INTO card_supertypes VALUES (1211, 'Legendary');
 INSERT INTO card_subtypes VALUES (1211, 'Spirit'), (1211, 'Warrior');
 INSERT INTO card_keywords VALUES (1211, 'haste');
+
+-- Seasoned Pyromancer (CubeList.txt line 214) https://scryfall.com/card/2x2/123/seasoned-pyromancer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1214, 'Seasoned Pyromancer', '{1}{R}{R}', 'When this creature enters, discard two cards, then draw two cards. For each nonland card discarded this way, create a 1/1 red Elemental creature token.
+{3}{R}{R}, Exile this card from your graveyard: Create two 1/1 red Elemental creature tokens.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1214, 'Creature');
+INSERT INTO card_subtypes VALUES (1214, 'Human'), (1214, 'Shaman');
 
 -- Simian Spirit Guide (CubeList.txt line 215) https://scryfall.com/card/tsr/190/simian-spirit-guide
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1368,6 +1381,24 @@ INSERT INTO card_types VALUES (1293, 'Creature');
 INSERT INTO card_subtypes VALUES (1293, 'Treefolk');
 INSERT INTO card_keywords VALUES (1293, 'reach');
 
+-- Woodfall Primus (CubeList.txt line 295) https://scryfall.com/card/ncc/322/woodfall-primus
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1295, 'Woodfall Primus', '{5}{G}{G}{G}', 'Trample
+When this creature enters, destroy target noncreature permanent.
+Persist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner''s control with a -1/-1 counter on it.)', 6, 6, NULL);
+INSERT INTO card_types VALUES (1295, 'Creature');
+INSERT INTO card_subtypes VALUES (1295, 'Treefolk'), (1295, 'Shaman');
+INSERT INTO card_keywords VALUES (1295, 'persist'), (1295, 'trample');
+
+-- Worldspine Wurm (CubeList.txt line 296) https://scryfall.com/card/dsc/206/worldspine-wurm
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1296, 'Worldspine Wurm', '{8}{G}{G}{G}', 'Trample
+When this creature dies, create three 5/5 green Wurm creature tokens with trample.
+When Worldspine Wurm is put into a graveyard from anywhere, shuffle it into its owner''s library.', 15, 15, NULL);
+INSERT INTO card_types VALUES (1296, 'Creature');
+INSERT INTO card_subtypes VALUES (1296, 'Wurm');
+INSERT INTO card_keywords VALUES (1296, 'trample');
+
 -- Green Sun's Zenith (CubeList.txt line 300) https://scryfall.com/card/2x2/150/green-suns-zenith
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1300, 'Green Sun''s Zenith', '{X}{G}', 'Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun''s Zenith into its owner''s library.', NULL, NULL, NULL);
@@ -1404,6 +1435,25 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 As you draft a card, you may draft an additional card from that booster pack. If you do, put this card into that booster pack.', 3, 3, NULL);
 INSERT INTO card_types VALUES (1310, 'Artifact'), (1310, 'Creature');
 INSERT INTO card_subtypes VALUES (1310, 'Construct');
+
+-- Blightsteel Colossus (CubeList.txt line 311) https://scryfall.com/card/2xm/235/blightsteel-colossus
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1311, 'Blightsteel Colossus', '{12}', 'Trample, infect, indestructible
+If Blightsteel Colossus would be put into a graveyard from anywhere, reveal Blightsteel Colossus and shuffle it into its owner''s library instead.', 11, 11, NULL);
+INSERT INTO card_types VALUES (1311, 'Artifact'), (1311, 'Creature');
+INSERT INTO card_subtypes VALUES (1311, 'Phyrexian'), (1311, 'Golem');
+INSERT INTO card_keywords VALUES (1311, 'indestructible'), (1311, 'trample'), (1311, 'infect');
+
+-- Emrakul, the Aeons Torn (CubeList.txt line 312) https://scryfall.com/card/2x2/1/emrakul-the-aeons-torn
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1312, 'Emrakul, the Aeons Torn', '{15}', 'This spell can''t be countered.
+When you cast this spell, take an extra turn after this one.
+Flying, protection from spells that are one or more colors, annihilator 6
+When Emrakul is put into a graveyard from anywhere, its owner shuffles their graveyard into their library.', 15, 15, NULL);
+INSERT INTO card_types VALUES (1312, 'Creature');
+INSERT INTO card_supertypes VALUES (1312, 'Legendary');
+INSERT INTO card_subtypes VALUES (1312, 'Eldrazi');
+INSERT INTO card_keywords VALUES (1312, 'flying');
 
 -- Krang, Utrom Warlord (CubeList.txt line 313) https://scryfall.com/card/tmt/175/krang-utrom-warlord
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1880,6 +1930,15 @@ INSERT INTO card_subtypes VALUES (4428, 'Elemental'), (4428, 'Hero');
 INSERT INTO card_keywords VALUES (4428, 'flying'), (4428, 'prowess'), (4428, 'hexproof');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1428, 4428, 'modal');
 
+-- Phlage, Titan of Fire's Fury (CubeList.txt line 429) https://scryfall.com/card/mh3/197/phlage-titan-of-fires-fury
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1429, 'Phlage, Titan of Fire''s Fury', '{1}{R}{W}', 'When Phlage enters, sacrifice it unless it escaped.
+Whenever Phlage enters or attacks, it deals 3 damage to any target and you gain 3 life.
+Escape—{R}{R}{W}{W}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)', 6, 6, NULL);
+INSERT INTO card_types VALUES (1429, 'Creature');
+INSERT INTO card_supertypes VALUES (1429, 'Legendary');
+INSERT INTO card_subtypes VALUES (1429, 'Elder'), (1429, 'Giant');
+
 -- Practiced Scrollsmith (CubeList.txt line 430) https://scryfall.com/card/sos/210/practiced-scrollsmith
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1430, 'Practiced Scrollsmith', '{R}{R/W}{W}', 'First strike
@@ -1906,6 +1965,15 @@ INSERT INTO card_types VALUES (4434, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (4434, 'Legendary');
 INSERT INTO card_subtypes VALUES (4434, 'Tamiyo');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1434, 4434, 'transform', 'GU');
+
+-- Uro, Titan of Nature's Wrath (CubeList.txt line 437) https://scryfall.com/card/thb/229/uro-titan-of-natures-wrath
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1437, 'Uro, Titan of Nature''s Wrath', '{1}{G}{U}', 'When Uro enters, sacrifice it unless it escaped.
+Whenever Uro enters or attacks, you gain 3 life and draw a card, then you may put a land card from your hand onto the battlefield.
+Escape—{G}{G}{U}{U}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)', 6, 6, NULL);
+INSERT INTO card_types VALUES (1437, 'Creature');
+INSERT INTO card_supertypes VALUES (1437, 'Legendary');
+INSERT INTO card_subtypes VALUES (1437, 'Elder'), (1437, 'Giant');
 
 -- Thopter Foundry (CubeList.txt line 439) https://scryfall.com/card/2xm/222/thopter-foundry
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

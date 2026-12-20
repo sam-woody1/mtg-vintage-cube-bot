@@ -47,6 +47,11 @@ supportedKeywords.set("storm", "storm");
 handWrittenKeywords.add("replicate");
 // Stage 7 part 4 (lane I): domain and Displacer Kitten's ability word are written by hand.
 for (const name of ["domain", "avoidance"]) handWrittenKeywords.add(name);
+// Stage 7 part 4 (lane K): persist and infect are engine keywords; escape, annihilator and Emrakul's
+// protection are written by hand.
+supportedKeywords.set("persist", "persist");
+supportedKeywords.set("infect", "infect");
+for (const name of ["escape", "annihilator", "protection"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

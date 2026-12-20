@@ -60,6 +60,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         definition = source->source;
     } else if (location->area == zone::hand && location->player == player) {
         definition = b.players[player].hand[location->index].source;
+    } else if (location->area == zone::graveyard && location->player == player) {
+        definition = b.players[player].graveyard[location->index].source;
     } else {
         return false;
     }
@@ -67,7 +69,10 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     const auto ability = std::find_if(definitions.begin(), definitions.end(), [ability_index](const auto& item) {
         return item.index == ability_index;
     });
-    if (ability == definitions.end() || ability->from_hand != (source == nullptr)) return false;
+    // Each ability works from one zone: the battlefield, or its owner's hand or graveyard.
+    if (ability == definitions.end() || ability->from_hand != (location->area == zone::hand) ||
+        ability->from_graveyard != (location->area == zone::graveyard))
+        return false;
     if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
     if (ability->remove_counter_count > 0 && (!source || removable_counters(*source, ability->remove_counter_kind) <
                                                          ability->remove_counter_count))
@@ -145,6 +150,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->sacrifice_source) moves.push_back({source_id, engine_detail::sacrifice_destination()});
     if (ability->return_source_to_hand) moves.push_back({source_id, {zone::hand}});
     if (ability->from_hand) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
+    if (ability->from_graveyard) moves.push_back({source_id, {zone::exile}});   // "Exile this card from your graveyard"
     for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
     for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);

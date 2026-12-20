@@ -1,0 +1,80 @@
+uro escape for mana cost | UPDATE card_graveyard_casting SET mana_cost='{1}{G}{U}' WHERE card_id=1437
+uro escape four cards | UPDATE card_graveyard_casting SET escape_exiles=4 WHERE card_id=1437
+uro escape six cards | UPDATE card_graveyard_casting SET escape_exiles=6 WHERE card_id=1437
+uro always sacrificed | UPDATE card_effects SET condition=NULL WHERE card_id=1437 AND ability_index=1
+uro sacrifice is a life gain | UPDATE card_effects SET action='gain_life', amount=0, target='you', condition=NULL WHERE card_id=1437 AND ability_index=1
+uro enters gains 2 | UPDATE card_effects SET amount=2 WHERE card_id=1437 AND action='gain_life' AND ability_index=2
+uro attack gains 2 | UPDATE card_effects SET amount=2 WHERE card_id=1437 AND action='gain_life' AND ability_index=3
+uro enters draws 2 | UPDATE card_effects SET amount=2 WHERE card_id=1437 AND action='draw' AND ability_index=2
+uro attack draws 2 | UPDATE card_effects SET amount=2 WHERE card_id=1437 AND action='draw' AND ability_index=3
+uro puts creatures | UPDATE card_effects SET choice_filter='creature' WHERE card_id=1437 AND action='put_from_hand' AND ability_index=2
+uro enters no land drop | DELETE FROM card_effects WHERE card_id=1437 AND action='put_from_hand' AND ability_index=2
+uro attack trigger on blocks | UPDATE card_triggers SET event='blocks' WHERE card_id=1437 AND ability_index=3
+uro power 5 | UPDATE cards SET power=5 WHERE id=1437
+phlage escape for mana cost | UPDATE card_graveyard_casting SET mana_cost='{1}{R}{W}' WHERE card_id=1429
+phlage escape four cards | UPDATE card_graveyard_casting SET escape_exiles=4 WHERE card_id=1429
+phlage escape six cards | UPDATE card_graveyard_casting SET escape_exiles=6 WHERE card_id=1429
+phlage always sacrificed | UPDATE card_effects SET condition=NULL WHERE card_id=1429 AND ability_index=1
+phlage enters damage 2 | UPDATE card_effects SET amount=2 WHERE card_id=1429 AND action='damage' AND ability_index=2
+phlage attack damage 2 | UPDATE card_effects SET amount=2 WHERE card_id=1429 AND action='damage' AND ability_index=3
+phlage enters gains 2 | UPDATE card_effects SET amount=2 WHERE card_id=1429 AND action='gain_life' AND ability_index=2
+phlage attack gains 2 | UPDATE card_effects SET amount=2 WHERE card_id=1429 AND action='gain_life' AND ability_index=3
+phlage hits only players | UPDATE card_effects SET target='player' WHERE card_id=1429 AND action='damage' AND ability_index=2
+phlage attack hits only creatures | UPDATE card_effects SET target='creature' WHERE card_id=1429 AND action='damage' AND ability_index=3
+phlage attack trigger on blocks | UPDATE card_triggers SET event='blocks' WHERE card_id=1429 AND ability_index=3
+phlage power 5 | UPDATE cards SET power=5 WHERE id=1429
+primus destroys anything | UPDATE card_effects SET target_filter=NULL WHERE card_id=1295
+primus destroys only artifacts | UPDATE card_effects SET target_filter='artifact' WHERE card_id=1295
+primus exiles | UPDATE card_effects SET action='exile' WHERE card_id=1295
+primus no persist | DELETE FROM card_keywords WHERE card_id=1295 AND keyword='persist'
+primus no trample | DELETE FROM card_keywords WHERE card_id=1295 AND keyword='trample'
+primus power 5 | UPDATE cards SET power=5 WHERE id=1295
+wurm two tokens | UPDATE card_effects SET amount=2 WHERE card_id=1296 AND ability_index=1
+wurm no shuffle | UPDATE card_effects SET action='gain_life', amount=1, target='you' WHERE card_id=1296 AND ability_index=2
+wurm tokens from anywhere | UPDATE card_triggers SET event='put_into_graveyard', to_zone=NULL WHERE card_id=1296 AND ability_index=1
+wurm shuffle only when it dies | UPDATE card_triggers SET event='leaves_battlefield', to_zone='graveyard' WHERE card_id=1296 AND ability_index=2
+wurm tokens for the opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1296 AND ability_index=1
+wurm no trample | DELETE FROM card_keywords WHERE card_id=1296 AND keyword='trample'
+wurm power 14 | UPDATE cards SET power=14 WHERE id=1296
+wurm token 4/5 | UPDATE cards SET power=4 WHERE id=3070
+wurm token 5/4 | UPDATE cards SET toughness=4 WHERE id=3070
+wurm token no trample | DELETE FROM card_keywords WHERE card_id=3070
+wurm token red | UPDATE token_cards SET colors='R' WHERE card_id=3070
+wurm token an Elemental | UPDATE card_subtypes SET subtype='Elemental' WHERE card_id=3070
+blightsteel no infect | DELETE FROM card_keywords WHERE card_id=1311 AND keyword='infect'
+blightsteel no trample | DELETE FROM card_keywords WHERE card_id=1311 AND keyword='trample'
+blightsteel no indestructible | DELETE FROM card_keywords WHERE card_id=1311 AND keyword='indestructible'
+blightsteel goes to the graveyard | DELETE FROM card_zone_replacements WHERE card_id=1311
+blightsteel power 10 | UPDATE cards SET power=10 WHERE id=1311
+emrakul counterable | DELETE FROM card_keywords WHERE card_id=1312 AND keyword='cant_be_countered'
+emrakul no protection | DELETE FROM card_keywords WHERE card_id=1312 AND keyword='protection_from_colored_spells'
+emrakul no flying | DELETE FROM card_keywords WHERE card_id=1312 AND keyword='flying'
+emrakul extra turn for the opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1312 AND ability_index=1
+emrakul cast trigger gains life | UPDATE card_effects SET action='gain_life', amount=1 WHERE card_id=1312 AND ability_index=1
+emrakul extra turn on entering | UPDATE card_triggers SET event='enters' WHERE card_id=1312 AND ability_index=1
+emrakul annihilator 5 | UPDATE card_effects SET amount=5 WHERE card_id=1312 AND ability_index=2
+emrakul annihilator 7 | UPDATE card_effects SET amount=7 WHERE card_id=1312 AND ability_index=2
+emrakul annihilates its controller | UPDATE card_effects SET target='you' WHERE card_id=1312 AND ability_index=2
+emrakul annihilates only creatures | UPDATE card_effects SET choice_filter='creature' WHERE card_id=1312 AND ability_index=2
+emrakul shuffle only when it dies | UPDATE card_triggers SET event='leaves_battlefield', to_zone='graveyard' WHERE card_id=1312 AND ability_index=3
+emrakul shuffle only from hand | UPDATE card_triggers SET from_zone='hand' WHERE card_id=1312 AND ability_index=3
+emrakul shuffles only itself | UPDATE card_effects SET action='shuffle_it_into_library' WHERE card_id=1312 AND ability_index=3
+emrakul power 14 | UPDATE cards SET power=14 WHERE id=1312
+pyromancer discards one | UPDATE card_effects SET amount=1 WHERE card_id=1214 AND action='discard'
+pyromancer draws one | UPDATE card_effects SET amount=1 WHERE card_id=1214 AND action='draw'
+pyromancer draws three | UPDATE card_effects SET amount=3 WHERE card_id=1214 AND action='draw'
+pyromancer draws as many as discarded | UPDATE card_effects SET amount=0, amount_from='discarded' WHERE card_id=1214 AND action='draw'
+pyromancer always one token | UPDATE card_effects SET amount=1, amount_from=NULL WHERE card_id=1214 AND event='triggered' AND action='create_token'
+pyromancer always two tokens | UPDATE card_effects SET amount=2, amount_from=NULL WHERE card_id=1214 AND event='triggered' AND action='create_token'
+pyromancer ability costs four | UPDATE card_activated_abilities SET mana_cost='{2}{R}{R}' WHERE card_id=1214
+pyromancer ability one token | UPDATE card_effects SET amount=1 WHERE card_id=1214 AND event='activated'
+pyromancer ability three tokens | UPDATE card_effects SET amount=3 WHERE card_id=1214 AND event='activated'
+pyromancer ability from the battlefield | UPDATE card_activated_abilities SET from_graveyard=0 WHERE card_id=1214
+pyromancer token 2/1 | UPDATE cards SET power=2 WHERE id=3071
+pyromancer token 1/2 | UPDATE cards SET toughness=2 WHERE id=3071
+pyromancer token green | UPDATE token_cards SET colors='G' WHERE card_id=3071
+pyromancer token a Wurm | UPDATE card_subtypes SET subtype='Wurm' WHERE card_id=3071
+will no graveyard play | DELETE FROM card_effects WHERE card_id=1184 AND position=1
+will no exile | DELETE FROM card_effects WHERE card_id=1184 AND position=2
+will for the opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1184 AND position=1
+will costs four | UPDATE cards SET mana_cost='{3}{B}' WHERE id=1184

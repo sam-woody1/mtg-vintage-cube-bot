@@ -26,8 +26,12 @@ void lose_game(Battle& b, int loser) {
 
 bool check_state_based_actions(Battle& b) {
     if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return false;
-    const bool p0_out = b.players[0].life <= 0 || b.players[0].drew_from_empty;
-    const bool p1_out = b.players[1].life <= 0 || b.players[1].drew_from_empty;
+    // No life, a draw from an empty library, or ten or more poison counters (rules 704.5a-c).
+    const auto out = [](const Player& player) {
+        return player.life <= 0 || player.drew_from_empty || player.poison >= poison_to_lose;
+    };
+    const bool p0_out = out(b.players[0]);
+    const bool p1_out = out(b.players[1]);
     if (p0_out && p1_out) {
         engine_detail::finish_game(b, draw_result);
         return true;

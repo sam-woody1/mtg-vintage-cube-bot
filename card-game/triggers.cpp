@@ -74,6 +74,10 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* attacker = find_permanent(b, event.object_id);
         if (!attacker || attacker->attacking_planeswalker != 0 || b.monarch != 1 - attacker->controller) return;
     }
+    if (ability.condition.no_minus_counters) {   // as it last existed on the battlefield (rule 603.10)
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || object->counter_count("-1/-1") > 0) return;
+    }
     const stack_entry* own_spell = ability.condition.subject == trigger_subject::self &&
                                            event.kind == trigger_event::cast && !event.copy
                                        ? engine_detail::find_spell(b, source_id)
@@ -94,6 +98,8 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.event_object_id = event.object_id;
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;
+    if (const auto location = engine_detail::locate_card(b, source_id))
+        entry.source_owner = engine_detail::identity_at(b, *location).owner;
     // "When you cast this spell": the spell as cast, for copying it once it has left the stack.
     if (own_spell) entry.cast_spell = std::make_shared<const stack_entry>(*own_spell);
     b.priority.pending.push_back(std::move(entry));

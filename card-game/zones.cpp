@@ -98,6 +98,8 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
             incoming.dashed = to.dashed;
+            incoming.escaped = to.escaped;
+            if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;   // "with a -1/-1 counter on it"
             incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
             if (incoming.x > 0)
                 for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
@@ -227,6 +229,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     std::vector<int> ids;
     std::vector<int> left_battlefield;
     int exile_batch = 0;   // "one or more cards are put into exile": these cards together
+    std::vector<int> shuffled;   // owners whose library a card was shuffled into
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
         if (!from || from->area == plan.move.destination.area) continue;
@@ -236,6 +239,10 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         const int owner = identity_at(b, *from).owner;
         const int id = move(b, *from, plan.move.destination);
         ids.push_back(id);
+        // Abilities that triggered on its leaving follow the card to where it went ("return it").
+        for (auto& waiting : b.priority.pending)
+            if (waiting.event_object_id == plan.move.object_id) waiting.event_moved_id = id;
+        if (destination == zone::library && plan.move.destination.shuffle) shuffled.push_back(owner);
         if (destination == zone::battlefield) {
             game_event event{trigger_event::enters, id, -1, origin, trigger_zone::battlefield};
             arrivals.push_back(event);
@@ -254,6 +261,9 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             arrivals.push_back(event);
         }
     }
+    // "Shuffle it into its owner's library instead": once for each library.
+    for (int player = 0; player < 2; ++player)
+        if (std::count(shuffled.begin(), shuffled.end(), player)) shuffle_library(b, player);
     for (auto& event : arrivals) {
         const auto location = locate_card(b, event.object_id);
         if (!location) continue;

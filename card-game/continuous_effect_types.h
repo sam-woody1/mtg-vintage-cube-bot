@@ -29,6 +29,7 @@ struct protection {
     // "protection from each of your opponents": resolution fills in `player` with the opponent of
     // the instruction's controller.
     bool from_opponents = false;
+    bool colored_spells = false;   // from spells that are one or more colors (not permanents or abilities)
 };
 
 enum class continuous_operation {
