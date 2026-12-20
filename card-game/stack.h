@@ -70,6 +70,20 @@ struct stack_entry {
     // How many colors of mana were spent to cast it (converge, sunburst; rules 702.44a, 702.140b).
     int colors_spent = 0;
     int event_amount = 0;        // a triggered ability: its event's amount ("that much damage")
+    // A divided instruction's amount for each of its targets, in order (cost_choice::division).
+    std::vector<int> division{};
+    int replicate = 0;     // a spell: how many times its replicate cost was paid
+    int storm_count = 0;   // a spell: how many spells were cast before it this turn (storm)
+    // A "when you cast this spell" trigger: the spell as it was cast, for copying it after it has
+    // left the stack (last known information).
+    std::shared_ptr<const stack_entry> cast_spell{};
+};
+
+// A copy of a spell being put on the stack (rule 707.10c): its controller may choose new targets.
+struct copy_target_request {
+    int id;
+    int player;
+    stack_entry copy;   // with the original's targets
 };
 
 struct resolution_progress {
@@ -83,7 +97,7 @@ struct resolution_progress {
     // The choice resolution is waiting for, if any. Exactly one can be pending at a time.
     std::optional<std::variant<library_search_request, library_look_request, hand_choice_request,
                                optional_choice_request, mana_payment_request, permanent_choice_request,
-                               color_choice_request>> choice;
+                               color_choice_request, copy_target_request>> choice;
     std::optional<bool> optional_answer;   // the reply to the "you may" for the next instruction
     std::optional<bool> payment_answer;    // whether "unless its controller pays" was paid
     std::optional<color_mask> chosen_color;   // "the color of your choice" (0: colorless)
@@ -121,6 +135,11 @@ struct resolution_progress {
     std::size_t counter_offer = 0;
     // The source permanent of the ability the last counter instruction countered (0: none).
     int countered_source = 0;
+    // copy_spell: the spell being copied, how many copies are still to be made (-1: not started),
+    // and whether its cost was paid.
+    std::shared_ptr<const stack_entry> copy_of{};
+    int copies_left = -1;
+    bool copy_paid = false;
 };
 
 struct priority_state {
@@ -137,8 +156,9 @@ int priority_player(const Battle& b);
 bool pass_priority(Battle& b, int player);
 
 int trigger_choice_player(const Battle& b);
+// `division`: a divided instruction's amount for each of its targets (cost_choice::division).
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
-                    const std::vector<target>& targets = {});
+                    const std::vector<target>& targets = {}, const std::vector<int>& division = {});
 
 namespace engine_detail {
 // Puts an ability on the stack; each permanent it targets becomes a target (ward).

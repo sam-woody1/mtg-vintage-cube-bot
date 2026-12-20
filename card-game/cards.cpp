@@ -264,6 +264,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"hand_to_library_top", effect_action::hand_to_library_top},
     {"exile_library_top", effect_action::exile_library_top},
     {"exile_graveyard_random", effect_action::exile_graveyard_random},
+    {"copy_spell", effect_action::copy_spell},
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -346,6 +347,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "ravenous")   return keyword::ravenous;
     if (text == "unblockable") return keyword::unblockable;
     if (text == "shadow")     return keyword::shadow;
+    if (text == "storm")      return keyword::storm;
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -540,6 +542,25 @@ static void add_dash_return(card& c) {
     for (const auto& e : c.effects)
         if (e.event == effect_event::delayed) index = std::max(index, e.ability_index);
     c.effects.push_back(effect(effect_event::delayed, effect_action::return_it_to_hand, 0, target_kind::none, index + 1));
+}
+
+// "When you cast this spell, copy it for each ...": storm (rule 702.40, each spell cast before it this
+// turn) or replicate (rule 702.56, each time its replicate cost was paid; only if it was paid).
+static void add_cast_copy_trigger(card& c, bool storm) {
+    int index = 0;
+    for (const auto& ability : c.triggers) index = std::max(index, ability.ability_index);
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::triggered) index = std::max(index, e.ability_index);
+    ++index;
+    triggered_ability copies;
+    copies.condition.event = trigger_event::cast;
+    copies.condition.subject = trigger_subject::self;
+    copies.condition.replicated = !storm;
+    copies.ability_index = index;
+    c.triggers.push_back(copies);
+    effect copy(effect_event::triggered, effect_action::copy_spell, 0, target_kind::you, index);
+    (storm ? copy.amount_is_storm : copy.amount_is_replicate) = true;
+    c.effects.push_back(copy);
 }
 
 // Battle cry (rule 702.91): "Whenever this creature attacks, each other attacking creature gets
@@ -1006,6 +1027,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "colors_spent") e.amount_is_colors_spent = true;
             else if (from == "event_amount") e.amount_is_event_amount = true;
             else if (from == "discarded") e.amount_is_discarded = true;
+            else if (from == "storm") e.amount_is_storm = true;
+            else if (from == "replicate") e.amount_is_replicate = true;
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -1025,6 +1048,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (row.supplied("token_attacking")) e.token_attacking = row.flag("token_attacking");
         if (row.supplied("target_optional")) e.target_optional = row.flag("target_optional");
         if (row.supplied("target_group")) e.target_group = row.integer("target_group");
+        if (row.supplied("divided")) e.divided = row.flag("divided");
         if (row.supplied("then_until_end_of_turn")) {
             if (!e.then_gains) throw std::runtime_error("then_until_end_of_turn needs then_gains");
             e.then_gains_until_end_of_turn = row.flag("then_until_end_of_turn");
@@ -1158,8 +1182,12 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         }
         if (row.supplied("optional")) e.optional = row.flag("optional");
         if (row.supplied("unless_pays") || row.supplied("spell_destination") || row.supplied("unless_pays_life")) {
-            if (e.action != effect_action::counter)
-                throw std::runtime_error("unless_pays, unless_pays_life and spell_destination are only valid on counter");
+            // copy_spell: "may pay {R}{R}. If the player does, they may copy this spell".
+            const bool pays_to_copy = e.action == effect_action::copy_spell && row.supplied("unless_pays") &&
+                                      !row.supplied("spell_destination") && !row.supplied("unless_pays_life");
+            if (e.action != effect_action::counter && !pays_to_copy)
+                throw std::runtime_error("unless_pays, unless_pays_life and spell_destination are only valid on counter "
+                                         "(and unless_pays on copy_spell)");
             counter_spec spec;
             if (row.supplied("unless_pays")) {
                 const auto cost = parse_mana_cost(row.text("unless_pays"));
@@ -1180,7 +1208,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                 else if (where == "exile") spec.destination = spell_destination::exile;
                 else throw std::runtime_error("unknown spell_destination: " + where);
             }
-            if ((spec.unless_pays || spec.unless_pays_life > 0) && e.optional) throw std::runtime_error("an optional counter can't have unless_pays");
+            if ((spec.unless_pays || spec.unless_pays_life > 0) && e.optional && e.action == effect_action::counter)
+                throw std::runtime_error("an optional counter can't have unless_pays");
             set_details(std::move(spec));
         }
         if (row.supplied("target_filter"))
@@ -1566,6 +1595,24 @@ static void validate_target_filter(const card& c, const effect& e) {
 static void validate_effect_action(const card& c, const effect& e) {
     const auto fail = [&c](const char* why) { throw std::runtime_error(c.card_name + ": " + why); };
     const target_kind t = e.target;
+    if ((e.amount_is_storm || e.amount_is_replicate) && e.action != effect_action::copy_spell)
+        fail("amount_from 'storm' and 'replicate' are for copy_spell");
+    if (e.divided) {
+        // "N damage divided as you choose among any number of target ...": one instruction, a fixed
+        // amount or X, chosen as a spell is cast or a trigger is put on the stack.
+        if (e.action != effect_action::damage || (t != target_kind::creature && t != target_kind::permanent &&
+                                                  t != target_kind::any) ||
+            (e.amount <= 0 && !e.amount_is_x) || e.amount_is_target_mana_value || e.amount_is_recipient_artifacts ||
+            e.amount_is_target_power || e.amount_is_moved_mana_value || e.amount_is_source_power || e.amount_is_count ||
+            e.amount_multiplier != 1 || e.amount_kicked != 0 || e.target_optional || e.target_group != 0 || e.optional ||
+            e.condition != effect_condition::none || e.event == effect_event::activated || e.mode != 0)
+            fail("divided is damage to creatures, permanents or any target, a fixed amount or X, in a spell or "
+                 "trigger with no condition, option, group or mode");
+        if (std::count_if(c.effects.begin(), c.effects.end(), [&](const effect& other) {
+                return other.divided && other.event == e.event && other.ability_index == e.ability_index;
+            }) > 1)
+            fail("one divided instruction per spell or ability");
+    }
     const bool delayed_action = e.action == effect_action::sacrifice_it || e.action == effect_action::exile_it ||
                                 e.action == effect_action::return_it || e.action == effect_action::return_it_to_hand;
     if (delayed_action && e.event != effect_event::delayed)
@@ -1883,6 +1930,23 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("cant_block and cant_be_blocked need a creature, 'self' or a player, and amount 0");
             break;
         }
+        case effect_action::copy_spell: {
+            // "Copy this spell" (an instant's or sorcery's own instruction) or "copy it" (its own
+            // "when you cast this spell" trigger). The copy's controller: you, or "that player".
+            const bool own_cast_trigger = e.event == effect_event::triggered &&
+                std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                    return ability.ability_index == e.ability_index && ability.condition.event == trigger_event::cast &&
+                           ability.condition.subject == trigger_subject::self;
+                });
+            const bool counted = e.amount_is_storm || e.amount_is_replicate;
+            if ((t != target_kind::you && t != target_kind::target_controller) ||
+                !(c.has_type(card_type::instant) || c.has_type(card_type::sorcery)) ||
+                (e.event != effect_event::cast && !own_cast_trigger) || (counted ? e.amount != 0 : e.amount <= 0) ||
+                (counted && e.event == effect_event::cast) || e.amount_is_x || e.condition != effect_condition::none)
+                fail("copy_spell copies an instant or sorcery (its own instruction or its own cast trigger) for you "
+                     "or target_controller, a positive amount or amount_from 'storm'/'replicate'");
+            break;
+        }
         case effect_action::remove_counter_or_sacrifice:
             if (t != target_kind::none || e.amount != 1 || e.counter_kind.empty() || !c.is_permanent() ||
                 (e.event != effect_event::triggered && e.event != effect_event::upkeep))
@@ -2162,6 +2226,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
     condition.min_nth_this_turn = row.integer("min_nth_this_turn");
     if (row.supplied("granted")) ability.granted = row.flag("granted");
     ability.once_per_batch = row.flag("once_per_batch");
+    if (row.supplied("or_copy")) condition.or_copy = row.flag("or_copy");
+    if (condition.or_copy && (condition.event != trigger_event::cast || condition.subject == trigger_subject::self))
+        throw std::runtime_error("or_copy is for cast triggers about other spells (\"whenever you cast or copy\")");
     if (ability.once_per_batch && condition.event != trigger_event::leaves_battlefield &&
         condition.event != trigger_event::put_into_exile)
         throw std::runtime_error("once_per_batch is for leaves_battlefield and put_into_exile");
@@ -2189,6 +2256,7 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "delve") option.kind = cost_option_kind::delve;
     else if (kind == "buyback") option.kind = cost_option_kind::buyback;
     else if (kind == "dash") option.kind = cost_option_kind::dash;
+    else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else fail("unknown kind " + kind);
     option.mana = parse_mana_cost(row.text("mana_cost"));
     if (option.mana.x_count > 0) fail("no {X} in a cost option");
@@ -2224,8 +2292,9 @@ static cost_option read_cost_option_row(const named_row& row) {
                                 option.return_to_hand > 0 || option.sacrifice > 0;
     const bool only_mana = option.life == 0 && option.exile_from_hand == 0 && option.return_to_hand == 0 &&
                            option.sacrifice == 0 && option.condition == cost_option_condition::none;
-    if (option.kind == cost_option_kind::kicker || option.kind == cost_option_kind::buyback) {
-        if (option.mana.is_free() || !only_mana) fail("a kicker or buyback is a mana cost and nothing else");
+    if (option.kind == cost_option_kind::kicker || option.kind == cost_option_kind::buyback ||
+        option.kind == cost_option_kind::replicate) {
+        if (option.mana.is_free() || !only_mana) fail("a kicker, buyback or replicate cost is a mana cost and nothing else");
     } else if (option.kind == cost_option_kind::delve) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
     } else if (option.kind == cost_option_kind::dash) {
@@ -2697,6 +2766,12 @@ static void validate_card(const card& c) {
     for (const auto& option : c.cost_options)
         if (option.kind == cost_option_kind::buyback && c.is_permanent())
             throw std::runtime_error(c.card_name + ": buyback belongs to an instant or sorcery");
+    if (std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+            return option.kind == cost_option_kind::replicate;
+        }) > (is_spell ? 1 : 0))
+        throw std::runtime_error(c.card_name + ": replicate belongs to an instant or sorcery, once");
+    if (c.has_keyword(keyword::storm) && !is_spell)
+        throw std::runtime_error(c.card_name + ": storm belongs to an instant or sorcery");
     for (const auto& option : c.cost_options)
         if (option.kind == cost_option_kind::evoke && !c.is_permanent())
             throw std::runtime_error(c.card_name + ": evoke belongs to a permanent spell");
@@ -3087,6 +3162,10 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         for (const auto each : c.keywords)
             if (each == keyword::exalted) add_exalted(c);
         if (c.has_keyword(keyword::ravenous)) add_ravenous(c);
+        if (c.has_keyword(keyword::storm)) add_cast_copy_trigger(c, true);
+        if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
+                        [](const cost_option& option) { return option.kind == cost_option_kind::replicate; }))
+            add_cast_copy_trigger(c, false);
     }
     if (require_table(db.get(), "card_entering_counters")) {
         auto rows = prepare(db.get(), "SELECT card_id, counter_kind, amount, per_x, per_color_spent "

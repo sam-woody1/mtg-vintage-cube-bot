@@ -1,0 +1,463 @@
+# Divided damage (601.2d) and copies of spells (707.10): storm, replicate, chain copies, "cast or
+# copy" triggers (Stage 7 part 3, lane H).
+
+=== divided: illegal target's share dealt anyway
+@ resolution.cpp
+<<<
+                if (!progress.legal_targets[at]) continue;
+                if (const auto recipient = capture_damage_recipient(b, locate_target(b, entry.targets[at])))
+>>>
+                if (const auto recipient = capture_damage_recipient(b, locate_target(b, entry.targets[at])))
+
+=== divided: every target gets the total
+@ resolution.cpp
+<<<
+                    hits.push_back({*recipient, entry.division.empty() ? total : entry.division[n], entry.id,
+>>>
+                    hits.push_back({*recipient, total, entry.id,
+
+=== divided: X ignored
+@ resolution.cpp
+<<<
+            const int total = instruction.amount_is_x ? entry.x : instruction.amount;
+            std::vector<damage_hit> hits;
+>>>
+            const int total = instruction.amount;
+            std::vector<damage_hit> hits;
+
+=== divided: only the first target
+@ resolution.cpp
+<<<
+            for (std::size_t n = 0; n < std::max<std::size_t>(entry.division.size(), 1); ++n) {
+>>>
+            for (std::size_t n = 0; n < 1; ++n) {
+
+=== divided branch skipped
+@ resolution.cpp
+<<<
+        if (instruction.divided) {
+            // Each legal target
+>>>
+        if (false) {
+            // Each legal target
+
+=== division_fits: shares may be 0
+@ targets.cpp
+<<<
+        if (amount < 1) return false;
+>>>
+        if (amount < 0) return false;
+
+=== division_fits: any sum
+@ targets.cpp
+<<<
+    return sum == total;
+>>>
+    return sum >= 1;
+
+=== division_fits: one target with nothing to deal
+@ targets.cpp
+<<<
+            if (&e == divided) return at < captured.size() && (engine_detail::no_target(captured[at]) || total >= 1);
+>>>
+            if (&e == divided) return at < captured.size();
+
+=== division_fits: division on an undivided spell
+@ targets.cpp
+<<<
+    if (!divided) return division.empty();
+>>>
+    if (!divided) return true;
+
+=== divided targets: none required
+@ targets.cpp
+<<<
+            spec.optional = divided_targets == 0;
+>>>
+            spec.optional = true;
+
+=== divided targets: may repeat
+@ targets.cpp
+<<<
+            spec.group = divided_target_group;
+>>>
+            spec.group = 0;
+
+=== cast: division not checked
+@ battle.cpp
+<<<
+    if (!division_fits(definition, effect_event::cast, 1, *modes, x, choice.division, *captured)) return false;
+>>>
+
+=== cast: division not stored
+@ battle.cpp
+<<<
+    entry.division = choice.division;
+>>>
+
+=== cast: storm counts only your spells
+@ battle.cpp
+<<<
+    entry.storm_count = b.players[0].spells_cast_this_turn + b.players[1].spells_cast_this_turn;
+>>>
+    entry.storm_count = b.players[player_index].spells_cast_this_turn;
+
+=== cast: replicate free
+@ battle.cpp
+<<<
+        for (int i = 0; i < choice.replicate; ++i) base += replicate->mana;
+>>>
+
+=== cast: replicate on any card
+@ battle.cpp
+<<<
+        if (replicate == definition.cost_options.end() || choice.replicate < 0 || choice.replicate > 1000) return false;
+>>>
+        if (choice.replicate < 0 || choice.replicate > 1000) return false;
+
+=== cast: negative replicate
+@ battle.cpp
+<<<
+        if (replicate == definition.cost_options.end() || choice.replicate < 0 || choice.replicate > 1000) return false;
+>>>
+        if (replicate == definition.cost_options.end() || choice.replicate > 1000) return false;
+
+=== cast: replicate as an alternative cost
+@ battle.cpp
+<<<
+            option->kind == cost_option_kind::replicate || !cost_option_allowed(b, player_index, *option))
+>>>
+            !cost_option_allowed(b, player_index, *option))
+
+=== cast: replicate count not stored
+@ battle.cpp
+<<<
+    entry.replicate = choice.replicate;
+>>>
+
+=== trigger: division not checked
+@ stack.cpp
+<<<
+    if (!captured || !division_fits(entry.source, entry.event, entry.ability_index, {}, entry.x, division, *captured))
+>>>
+    if (!captured)
+
+=== trigger: division not stored
+@ stack.cpp
+<<<
+    entry.division = division;
+>>>
+
+=== triggers: cast triggers see copies
+@ triggers.cpp
+<<<
+    if (event.copy && !condition.or_copy) return false;   // a copy isn't cast (rule 707.10)
+>>>
+
+=== triggers: replicate trigger without replicate
+@ triggers.cpp
+<<<
+    if (ability.condition.replicated && (!own_spell || own_spell->replicate == 0)) return;
+>>>
+
+=== triggers: no last known spell
+@ triggers.cpp
+<<<
+    if (own_spell) entry.cast_spell = std::make_shared<const stack_entry>(*own_spell);
+>>>
+
+=== copy: controller is the spell's
+@ spell_copies.cpp
+<<<
+    const int copier = instruction.target == target_kind::target_controller ? progress.target_controller
+                                                                            : entry.controller;
+>>>
+    const int copier = entry.controller;
+
+=== copy: no target still copies
+@ spell_copies.cpp
+<<<
+        if (copier < 0) return finished();
+>>>
+        if (copier < 0) return false;
+
+=== copy: payment skipped
+@ spell_copies.cpp
+<<<
+        if (cost && !progress.copy_paid) {
+>>>
+        if (false) {
+
+=== copy: declined payment still copies
+@ spell_copies.cpp
+<<<
+            if (!paid) return finished();
+>>>
+
+=== copy: optional ignored
+@ spell_copies.cpp
+<<<
+        if (instruction.optional) {
+>>>
+        if (false) {
+
+=== copy: declined still copies
+@ spell_copies.cpp
+<<<
+            if (!accepted) return finished();
+>>>
+
+=== copy: storm counts nothing
+@ spell_copies.cpp
+<<<
+        progress.copies_left = instruction.amount_is_storm       ? progress.copy_of->storm_count
+>>>
+        progress.copies_left = instruction.amount_is_storm       ? 0
+
+=== copy: replicate counts once
+@ spell_copies.cpp
+<<<
+                             : instruction.amount_is_replicate   ? progress.copy_of->replicate
+>>>
+                             : instruction.amount_is_replicate   ? 1
+
+=== copy: controller kept
+@ spell_copies.cpp
+<<<
+        copy.controller = copier;
+>>>
+
+=== copy: not marked a copy
+@ spell_copies.cpp
+<<<
+        copy.copy = true;
+        copy.physical_card.reset();
+>>>
+        copy.physical_card.reset();
+
+=== copy: keeps the card
+@ spell_copies.cpp
+<<<
+        copy.physical_card.reset();
+        copy.cast_spell.reset();
+>>>
+        copy.cast_spell.reset();
+
+=== copy: keeps "can't be countered"
+@ spell_copies.cpp
+<<<
+        copy.uncounterable = false;
+>>>
+
+=== copy: targets never asked
+@ spell_copies.cpp
+<<<
+        if (!copy.targets.empty()) {
+>>>
+        if (false) {
+
+=== copy: put on top of the resolving spell
+@ spell_copies.cpp
+<<<
+    const auto at = b.priority.resolving && !stack.empty() ? stack.end() - 1 : stack.end();
+>>>
+    const auto at = stack.end();
+
+=== copy: no cast event
+@ spell_copies.cpp
+<<<
+    engine_detail::raise_event(b, copied);
+>>>
+
+=== copy: the event isn't a copy
+@ spell_copies.cpp
+<<<
+    copied.copy = true;
+>>>
+
+=== copy targets: illegal new target accepted
+@ spell_copies.cpp
+<<<
+        if (!captured) return false;
+        copy.targets[i] = captured->front();
+>>>
+        if (!captured) continue;
+        copy.targets[i] = captured->front();
+
+=== copy targets: wrong count accepted
+@ spell_copies.cpp
+<<<
+    if (targets.size() != specs.size() || specs.size() != copy.targets.size()) return false;
+>>>
+    if (targets.size() > specs.size()) return false;
+
+=== copy targets: same object twice
+@ spell_copies.cpp
+<<<
+                !engine_detail::no_target(copy.targets[i]) && same_object(copy.targets[i], copy.targets[j]))
+                return false;
+>>>
+                false)
+                return false;
+
+=== copy targets: copies counted wrong
+@ spell_copies.cpp
+<<<
+    --b.priority.resolving->copies_left;
+>>>
+
+=== copy targets: anyone answers
+@ spell_copies.cpp
+<<<
+    if (!request || request->player != player || request->id != request_id) return false;
+>>>
+    if (!request || request->id != request_id) return false;
+
+=== copy targets: shown to everyone
+@ spell_copies.cpp
+<<<
+    if (!request || request->player != viewer) return std::nullopt;
+>>>
+    if (!request) return std::nullopt;
+
+=== loader: storm keyword without its trigger
+@ cards.cpp
+<<<
+        if (c.has_keyword(keyword::storm)) add_cast_copy_trigger(c, true);
+>>>
+
+=== loader: replicate without its trigger
+@ cards.cpp
+<<<
+            add_cast_copy_trigger(c, false);
+>>>
+            ;
+
+=== loader: replicate trigger is unconditional
+@ cards.cpp
+<<<
+    copies.condition.replicated = !storm;
+>>>
+
+=== loader: storm on a creature
+@ cards.cpp
+<<<
+    if (c.has_keyword(keyword::storm) && !is_spell)
+>>>
+    if (false)
+
+=== loader: two replicate costs
+@ cards.cpp
+<<<
+        }) > (is_spell ? 1 : 0))
+>>>
+        }) > 1)
+
+=== loader: or_copy on any trigger
+@ cards.cpp
+<<<
+    if (condition.or_copy && (condition.event != trigger_event::cast || condition.subject == trigger_subject::self))
+>>>
+    if (false)
+
+=== loader: divided on anything
+@ cards.cpp
+<<<
+    if (e.divided) {
+        // "N damage divided
+>>>
+    if (false) {
+        // "N damage divided
+
+=== loader: two divided instructions
+@ cards.cpp
+<<<
+            }) > 1)
+            fail("one divided instruction per spell or ability");
+>>>
+            }) > 9)
+            fail("one divided instruction per spell or ability");
+
+=== loader: copy_spell anywhere
+@ cards.cpp
+<<<
+                (counted && e.event == effect_event::cast) || e.amount_is_x || e.condition != effect_condition::none)
+                fail("copy_spell copies
+>>>
+                false)
+                fail("copy_spell copies
+
+=== loader: storm amount on any action
+@ cards.cpp
+<<<
+    if ((e.amount_is_storm || e.amount_is_replicate) && e.action != effect_action::copy_spell)
+>>>
+    if (false)
+
+=== loader: unless_pays anywhere
+@ cards.cpp
+<<<
+            if (e.action != effect_action::counter && !pays_to_copy)
+>>>
+            if (false)
+
+=== lister: replicate never listed
+@ legal_actions.cpp
+<<<
+        std::vector<int> replicates{0};
+        if (replicate != definition.cost_options.end())
+>>>
+        std::vector<int> replicates{0};
+        if (false)
+
+=== lister: replicate as an alternative
+@ legal_actions.cpp
+<<<
+            else if (option.kind != cost_option_kind::replicate && alternatives) options.push_back(&option);
+>>>
+            else if (alternatives) options.push_back(&option);
+
+=== lister: no divisions for spells
+@ legal_actions.cpp
+<<<
+            if (with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); }))
+                divisions_of(
+>>>
+            if (with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); }) && false)
+                divisions_of(
+
+=== lister: no divisions for triggers
+@ legal_actions.cpp
+<<<
+            if (accepted)
+                divisions_of(
+>>>
+            if (false)
+                divisions_of(
+
+=== lister: divided targets in every order
+@ legal_actions.cpp
+<<<
+                         !target_before(row[j], row[i]));
+>>>
+                         false);
+
+=== lister: shares may be 0
+@ legal_actions.cpp
+<<<
+        for (int amount = 1; amount <= left - (parts - 1 - at); ++amount) {
+>>>
+        for (int amount = 0; amount <= left - (parts - 1 - at); ++amount) {
+
+=== lister: no copy targets
+@ legal_actions.cpp
+<<<
+        case decision_kind::copy_targets: list.copy_targets(); break;
+>>>
+        case decision_kind::copy_targets: break;
+
+=== lister: copy targets must all change
+@ legal_actions.cpp
+<<<
+            spec.optional = true;   // unchosen: unchanged
+>>>

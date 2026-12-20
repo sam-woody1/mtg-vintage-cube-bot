@@ -328,12 +328,22 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (kicker) base += kicker->mana;
     if (buyback) base += buyback->mana;
     base.generic_cost += form.cost_increase;
+    // Replicate: its cost once for each copy (rule 702.56a).
+    if (choice.replicate != 0) {
+        const auto replicate = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
+            [](const cost_option& each) { return each.kind == cost_option_kind::replicate; });
+        if (replicate == definition.cost_options.end() || choice.replicate < 0 || choice.replicate > 1000) return false;
+        for (int i = 0; i < choice.replicate; ++i) base += replicate->mana;
+    }
 
     // check everything before changing anything
     if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
-    auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes), targets,
-                                    player_index);
+    auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes,
+                                                      choice.division.size()),
+                                    targets, player_index);
     if(!captured) return false;
+    const int x = base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
+    if (!division_fits(definition, effect_event::cast, 1, *modes, x, choice.division, *captured)) return false;
     // The source will be on the stack by the time its targets are chosen.
     if (std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
             return target.graveyard_id == object.id || target.exile_id == object.id;
@@ -369,7 +379,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         entry.whole_card = *form.whole_card;
         entry.source = object.source;   // on the stack it has only that face's characteristics
     }
-    entry.x = base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
+    entry.x = x;
+    entry.division = choice.division;
+    entry.replicate = choice.replicate;
+    entry.storm_count = b.players[0].spells_cast_this_turn + b.players[1].spells_cast_this_turn;
     entry.uncounterable = payment->uncounterable;
     entry.colors_spent = payment->colors;
     entry.kicked = kicker != nullptr;
@@ -435,7 +448,7 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() &&
                choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback &&
-               play_land(b, player_index, hand_index);
+               choice.division.empty() && choice.replicate == 0 && play_land(b, player_index, hand_index);
     const auto& object = p.hand[hand_index];
     return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
                       object, object.source->cost, false, targets, allocation, choice, true);

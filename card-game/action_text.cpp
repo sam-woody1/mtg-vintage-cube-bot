@@ -9,7 +9,8 @@ namespace {
 const char* const action_names[] = {
     "keep", "mulligan", "bottom", "advance", "replacement", "search", "trigger", "pass", "play", "tap",
     "graveyard_cast", "permitted_cast", "activate", "attack", "block", "damage", "discard", "game_event",
-    "mana", "look", "hand_choice", "optional", "color", "payment", "permanent_choice", "prepared_cast"};
+    "mana", "look", "hand_choice", "optional", "color", "payment", "permanent_choice", "prepared_cast",
+    "copy_targets"};
 static_assert(std::size(action_names) == std::variant_size_v<action_payload>, "a name for each action");
 
 struct writer {
@@ -84,7 +85,7 @@ template <class A> bool io(A& a, mana_pool& p) { return all(a, p.white, p.blue, 
 template <class A> bool io(A& a, cost_choice& c) {
     return all(a, c.x, c.hybrid, c.phyrexian_life, c.sacrifice_ids, c.discard_ids, c.exile_ids, c.option, c.kicked,
                c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face, c.additional_choice,
-               c.delve_ids, c.buyback);
+               c.delve_ids, c.buyback, c.division, c.replicate);
 }
 template <class A> bool io(A& a, activation_payment& p) { return all(a, p.mana, p.choice); }
 template <class A> bool io(A& a, library_look_choice& c) { return all(a, c.top, c.bottom, c.graveyard, c.hand, c.shuffle); }
@@ -98,7 +99,7 @@ template <class A> bool io(A& a, bottom_action& x) { return all(a, x.object_ids)
 template <class A> bool io(A&, advance_action&) { return true; }
 template <class A> bool io(A& a, replacement_action& x) { return all(a, x.request_id, x.choice); }
 template <class A> bool io(A& a, search_action& x) { return all(a, x.request_id, x.object_id); }
-template <class A> bool io(A& a, trigger_action& x) { return all(a, x.pending_index, x.targets); }
+template <class A> bool io(A& a, trigger_action& x) { return all(a, x.pending_index, x.targets, x.division); }
 template <class A> bool io(A&, pass_action&) { return true; }
 template <class A> bool io(A& a, play_action& x) { return all(a, x.object_id, x.targets, x.choice, x.allocation); }
 template <class A> bool io(A& a, tap_action& x) { return all(a, x.object_id); }
@@ -122,6 +123,7 @@ template <class A> bool io(A& a, color_action& x) { return all(a, x.request_id, 
 template <class A> bool io(A& a, payment_action& x) { return all(a, x.request_id, x.pay); }
 template <class A> bool io(A& a, permanent_choice_action& x) { return all(a, x.request_id, x.object_ids); }
 template <class A> bool io(A& a, prepared_cast_action& x) { return all(a, x.object_id, x.targets, x.allocation, x.choice); }
+template <class A> bool io(A& a, copy_action& x) { return all(a, x.request_id, x.targets); }
 
 // Default-constructs the alternative with this index.
 template <std::size_t... I>

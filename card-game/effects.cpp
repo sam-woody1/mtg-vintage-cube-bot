@@ -223,6 +223,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::grant_trigger:
         case effect_action::remove_counter_or_sacrifice:
         case effect_action::sorceries_as_flash:
+        case effect_action::copy_spell:   // resolution makes the copies (spell_copies.cpp)
         case effect_action::return_linked:
         case effect_action::schedule:
         case effect_action::source_to_library_top:

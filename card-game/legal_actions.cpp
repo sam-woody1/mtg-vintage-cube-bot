@@ -13,6 +13,7 @@
 #include "zones.h"
 
 #include <algorithm>
+#include <tuple>
 
 namespace {
 using namespace legal_action_caps;
@@ -192,6 +193,32 @@ bool same_target(const target& a, const target& b) {
            a.graveyard_id == b.graveyard_id && a.exile_id == b.exile_id;
 }
 
+bool target_before(const target& a, const target& b) {
+    return std::tie(a.player_index, a.permanent_id, a.stack_id, a.graveyard_id, a.exile_id) <
+           std::tie(b.player_index, b.permanent_id, b.stack_id, b.graveyard_id, b.exile_id);
+}
+
+// The ways to split `total` into `parts` shares of at least 1, in lexicographic order, at most `cap`.
+std::vector<std::vector<int>> shares(int total, int parts, std::size_t cap) {
+    std::vector<std::vector<int>> result;
+    if (parts < 1 || total < parts) return result;
+    std::vector<int> row(static_cast<std::size_t>(parts));
+    const auto fill = [&](const auto& self, int at, int left) -> void {
+        if (result.size() >= cap) return;
+        if (at == parts - 1) {
+            row[static_cast<std::size_t>(at)] = left;
+            result.push_back(row);
+            return;
+        }
+        for (int amount = 1; amount <= left - (parts - 1 - at); ++amount) {
+            row[static_cast<std::size_t>(at)] = amount;
+            self(self, at + 1, left - amount);
+        }
+    };
+    fill(fill, 0, total);
+    return result;
+}
+
 // Target combinations for these specs (an unchosen target for "up to"), at most target_sets.
 // `casting_id`: the card being cast, which can't target itself. Empty if a required target has
 // no legal choice.
@@ -216,8 +243,11 @@ std::vector<std::vector<target>> target_choices(const Battle& b, int controller,
         bool clash = false;   // one word "target" names an object once (rule 115.3)
         for (std::size_t i = 0; i < row.size() && !clash; ++i)
             for (std::size_t j = 0; j < i && !clash; ++j)
-                clash = specs[i].group != 0 && specs[i].group == specs[j].group &&
-                        !engine_detail::no_target(row[i]) && same_target(row[i], row[j]);
+                clash = (specs[i].group != 0 && specs[i].group == specs[j].group &&
+                         !engine_detail::no_target(row[i]) && same_target(row[i], row[j])) ||
+                        // A divided amount's targets in one order only: their shares are listed separately.
+                        (specs[i].group == divided_target_group && specs[j].group == divided_target_group &&
+                         !target_before(row[j], row[i]));
         if (!clash) result.push_back(std::move(row));
         if (result.size() >= target_sets) break;
     }
@@ -238,12 +268,37 @@ struct lister {
 
     // Tries `make(targets)` for each target set, giving up early when they keep being refused.
     template <class Make>
-    void with_targets(const std::vector<std::vector<target>>& sets, Make make) const {
+    bool with_targets(const std::vector<std::vector<target>>& sets, Make make) const {
         int refused = 0;
         bool accepted = false;
         for (const auto& targets : sets) {
             if (probe(make(targets))) accepted = true;
-            else if (!accepted && ++refused >= refusals_before_giving_up) return;
+            else if (!accepted && ++refused >= refusals_before_giving_up) return false;
+        }
+        return accepted;
+    }
+
+    // A divided amount over two or more targets: `make(targets, division)` builds the action. Only
+    // tried once a single target (or none) was accepted, since the targets don't change the costs.
+    template <class Make>
+    void divisions_of(const card& definition, effect_event event, int ability_index, int source_id,
+                      const std::vector<int>& modes, int x, int casting_id, Make make) const {
+        const effect* divided = divided_instruction(definition, event, ability_index, modes);
+        if (!divided) return;
+        const int total = divided->amount_is_x ? x : divided->amount;
+        std::size_t listed = 0;
+        int refused = 0;
+        for (int k = 2; k <= total && listed < divisions; ++k) {
+            const auto sets = target_choices(b, player, targets_needed(definition, event, ability_index, source_id,
+                                                                       modes, static_cast<std::size_t>(k)),
+                                             casting_id);
+            if (sets.empty()) return;   // not that many different targets
+            for (const auto& targets : sets)
+                for (const auto& division : shares(total, k, divisions - listed)) {
+                    if (listed >= divisions) return;
+                    if (probe(make(targets, division))) ++listed;
+                    else if (listed == 0 && ++refused >= refusals_before_giving_up) return;
+                }
         }
     }
 
@@ -269,7 +324,7 @@ struct lister {
             if (option.kind == cost_option_kind::kicker) kicker = kicker ? kicker : &option;
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
-            else if (alternatives) options.push_back(&option);
+            else if (option.kind != cost_option_kind::replicate && alternatives) options.push_back(&option);
         }
         const auto modes = mode_choices(definition);
         // A choice of additional costs (card::additional_choices): exactly one is paid (0: none to choose).
@@ -281,6 +336,12 @@ struct lister {
         std::vector<int> graveyard;
         for (const auto& object : state.graveyard)
             if (object.id != spell_id) graveyard.push_back(object.id);
+        const auto replicate = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
+            [](const cost_option& option) { return option.kind == cost_option_kind::replicate; });
+        std::vector<int> replicates{0};
+        if (replicate != definition.cost_options.end())
+            replicates = range(0, std::min(max_replicate, mana_available(state) /
+                                                              std::max(1, replicate->mana.mana_value())));
         std::vector<cost_choice> result;
         for (const additional_cost* extra : extras)
         for (const cost_option* option : options) {
@@ -334,12 +395,14 @@ struct lister {
                                         for (const auto& discarded :
                                              id_subsets(others, discards, discards, cost_card_sets))
                                         for (const auto& exiled : exiles)
-                                        for (const auto& delved : delve_choices(delve, graveyard, exiled, base.generic_cost)) {
+                                        for (const auto& delved : delve_choices(delve, graveyard, exiled, base.generic_cost))
+                                        for (const int replicated : replicates) {
                                             cost_choice choice;
                                             choice.additional_choice = extra ? extra->position : 0;
                                             choice.exile_ids = exiled;
                                             choice.delve_ids = delved;
                                             choice.buyback = bought;
+                                            choice.replicate = replicated;
                                             choice.x = x;
                                             choice.phyrexian_life = life;
                                             choice.sacrifice_ids = sacrificed;
@@ -384,7 +447,13 @@ struct lister {
             choice.back_face = base.back_face;
             const auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes),
                                           spell_id);
-            with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); });
+            if (with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); }))
+                divisions_of(definition, effect_event::cast, 1, 0, choice.modes, choice.x, spell_id,
+                             [&](const std::vector<target>& targets, const std::vector<int>& division) {
+                                 auto divided = choice;
+                                 divided.division = division;
+                                 return make(targets, divided);
+                             });
         }
     }
 
@@ -569,8 +638,28 @@ struct lister {
             if (entry.controller != player) continue;
             const auto sets = target_choices(b, player, targets_needed(entry.source, entry.event, entry.ability_index,
                                                                     entry.source_object_id), 0);
-            for (const auto& targets : sets) probe(trigger_action{i, targets});
+            bool accepted = false;
+            for (const auto& targets : sets) accepted = probe(trigger_action{i, targets}) || accepted;
+            if (accepted)
+                divisions_of(entry.source, entry.event, entry.ability_index, entry.source_object_id, {}, entry.x, 0,
+                             [&](const std::vector<target>& targets, const std::vector<int>& division) {
+                                 return trigger_action{i, targets, division};
+                             });
         }
+    }
+
+    // Keep every target, or change some: each target unchanged (unchosen) or any legal choice.
+    void copy_targets() const {
+        const auto view = copy_targets_for(b, player);
+        if (!view) return;
+        auto specs = view->specs;
+        for (auto& spec : specs) {
+            spec.optional = true;   // unchosen: unchanged
+            if (spec.group == divided_target_group) spec.group = 0;   // the division stays as it was
+        }
+        auto sets = target_choices(b, player, specs, 0);
+        if (sets.size() > copy_target_sets) sets.resize(copy_target_sets);
+        for (auto& targets : sets) probe(copy_action{view->request_id, std::move(targets)});
     }
 
     void attackers() const {
@@ -932,6 +1021,7 @@ std::vector<game_action> legal_game_actions(const Battle& b) {
         case decision_kind::color_choice: list.color_choice(); break;
         case decision_kind::mana_payment: list.mana_payment(); break;
         case decision_kind::permanent_choice: list.permanent_choice(); break;
+        case decision_kind::copy_targets: list.copy_targets(); break;
     }
     return result;
 }

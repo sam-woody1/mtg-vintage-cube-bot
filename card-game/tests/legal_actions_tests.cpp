@@ -705,6 +705,46 @@ void test_crew_choices(const std::vector<card>& deck, const std::vector<card>& a
 }
 
 // Scry or surveil 5 lists all on top and all away first (review regression).
+// Divided damage, replicate and the targets of copies: every listed division, replicate count and
+// copy target is legal, applies, and round-trips as text (Stage 7 part 3).
+void test_divided_and_copies(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "legal actions: divided damage, replicate, copy targets\n";
+    {
+        fixture f(deck, all);
+        f.field(1, "Grizzly Bear");
+        f.field(1, "Tusked Charger");
+        f.ready(0, {"Twin Spark"}, pool_of(0, 0, 0, 1, 0, 1));
+        const auto actions = check_listing(f.b, decision_kind::priority, "divided and replicated spell");
+        const int spark = f.hand_id(0, "Twin Spark");
+        const auto plays = [&](auto pred) {
+            return count_if_of<play_action>(actions, [&](const play_action& a) { return a.object_id == spark && pred(a); });
+        };
+        // Replicated at most once with {R}{1}; both creatures split 1+1, replicated or not.
+        CHECK(plays([](const play_action& a) { return a.choice.division == std::vector<int>({1, 1}); }) == 2);
+        CHECK(plays([](const play_action& a) { return a.choice.replicate == 1; }) > 0);
+        CHECK(plays([](const play_action& a) { return a.choice.replicate > 1; }) == 0);
+        CHECK(plays([](const play_action& a) { return a.choice.option != 0; }) == 0);   // replicate isn't an alternative cost
+        CHECK(f.take<play_action>([&](const play_action& a) {
+            return a.object_id == spark && a.choice.replicate == 1 && a.choice.division.size() == 2;
+        }));
+        resolve_pending(f.b);
+        for (int i = 0; i < 6 && current_decision(f.b).kind != decision_kind::copy_targets; ++i) pass_pair(f.b);
+        const auto copies = check_listing(f.b, decision_kind::copy_targets, "copy targets");
+        CHECK(count_of<copy_action>(copies) == static_cast<int>(copies.size()));
+        CHECK(f.take<copy_action>([](const copy_action&) { return true; }));
+        CHECK(f.b.priority.stack.back().copy && f.b.priority.stack.back().division == std::vector<int>({1, 1}));
+    }
+    {   // An enters trigger's division.
+        fixture f(deck, all);
+        f.field(1, "Grizzly Bear");
+        f.ready(0, {"Shard Hurler"}, pool_of(0, 0, 0, 1, 0, 2));
+        CHECK(f.take<play_action>([](const play_action&) { return true; }));
+        for (int i = 0; i < 4 && trigger_choice_player(f.b) < 0; ++i) pass_pair(f.b);
+        const auto actions = check_listing(f.b, decision_kind::trigger, "divided trigger");
+        CHECK(count_if_of<trigger_action>(actions, [](const trigger_action& a) { return a.division.size() == 2; }) == 1);
+    }
+}
+
 void test_large_scry(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "legal actions: scry and surveil 5\n";
     for (const auto mode : {look_mode::scry, look_mode::surveil}) {
@@ -863,4 +903,5 @@ void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<ca
     test_take_look_rest_to_graveyard(deck, all);
     test_ability_targets(deck, all);
     test_impulse_actions(deck, all);
+    test_divided_and_copies(deck, all);
 }

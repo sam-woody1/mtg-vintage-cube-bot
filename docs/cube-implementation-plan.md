@@ -921,6 +921,25 @@ worktrees and are merged, tested and mutation-checked together.
   power), Fallen Shinobi (ninjutsu), The Legend of Roku (Sagas and firebending). A permission
   can't cast an adventure or back face (as before).
 
+### Part 3, lane H: divided damage and copies of spells (done, 310 playable)
+
+- Cards: Fury, Pyrokinesis, Fire Covenant (divided damage); Brain Freeze, Tendrils of Agony
+  (storm); Lose Focus (replicate); Chain of Smog, Chain Lightning ("that player may copy this
+  spell"). Sedgemoor Witch and Witherbloom Apprentice now also trigger on copies (magecraft).
+  Tests are in `tests/cube_stage7k_tests.cpp`.
+- Engine: a `divided` damage instruction (rule 601.2d): the division is chosen with the targets,
+  in `cost_choice::division` for a spell and `trigger_action::division` for a trigger; an illegal
+  target's share isn't dealt. `copy_spell` (rule 707.10) copies the spell for you or the earlier
+  target's controller, optionally after paying `unless_pays`; a copy with targets asks its
+  controller to keep or change them (decision `copy_targets`, `copy_action`) and goes on the stack
+  above the original. The `storm` keyword and `replicate` cost options add "when you cast this
+  spell" copy triggers (copy counts from the spell as cast: spells cast before it this turn, or
+  times replicate was paid). `card_triggers.or_copy` makes a cast trigger see copies
+  ("whenever you cast or copy"). Fix: a replicate cost option is not an alternative cost.
+- Fixture cards 340-349 and engine tests in `tests/divided_copy_tests.cpp`; legal-action tests
+  in `tests/legal_actions_tests.cpp`.
+- Mutations: `tools/mutations/stage7k-divided-copies.txt` and `engine/divided-copies.txt`.
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

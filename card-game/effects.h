@@ -4,9 +4,21 @@
 
 // `source_object_id` is the ability's source on the battlefield, which an "another" target
 // can't be.
+// `divided_targets`: how many targets a divided instruction (effect::divided) has, the size of
+// the division; 0 gives it one target that may be left unchosen and gets everything.
 std::vector<target_spec> targets_needed(const card& c, effect_event event = effect_event::cast,
                                         int ability_index = 1, int source_object_id = 0,
-                                        const std::vector<int>& modes = {});
+                                        const std::vector<int>& modes = {}, std::size_t divided_targets = 0);
+// The target group of a divided instruction's targets: they must be different objects.
+constexpr int divided_target_group = -1;
+// The ability's divided instruction, if it has one.
+const effect* divided_instruction(const card& c, effect_event event, int ability_index,
+                                  const std::vector<int>& modes = {});
+// Whether `division` divides the ability's divided amount (X: `x`) among its captured targets
+// (rule 601.2d): each gets at least 1 and they get all of it. Without a divided instruction the
+// division must be empty.
+bool division_fits(const card& c, effect_event event, int ability_index, const std::vector<int>& modes, int x,
+                   const std::vector<int>& division, const std::vector<stack_target>& captured);
 // The indexes of c's effects an ability or spell carries out, in order. A modal spell's chosen
 // modes (in printed order, a repeated mode once each time) replace its modal effects.
 std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,

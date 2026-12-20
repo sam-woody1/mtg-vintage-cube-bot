@@ -8,6 +8,7 @@
 #include "continuous_effects.h"
 #include "damage.h"
 #include "rng.h"
+#include "spell_copies.h"
 
 #include <algorithm>
 #include <utility>
@@ -671,7 +672,7 @@ void engine_detail::resolve_top(Battle& b) {
     }
 
     const auto specs = targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id,
-                                      entry.modes);
+                                      entry.modes, entry.division.size());
     if (specs.size() != entry.targets.size()) {
         finish_resolution(b, entry, true);
         return;
@@ -741,6 +742,28 @@ void engine_detail::resume_resolution(Battle& b) {
         return;
     while (progress.next_effect < progress.order.size()) {
         const effect& instruction = entry.source->effects[progress.order[progress.next_effect]];
+        if (instruction.divided) {
+            // Each legal target gets its share at the same time; an illegal one's share isn't dealt
+            // (rule 608.2b). Without a division its one target, if chosen, gets everything.
+            ++progress.next_effect;
+            const int total = instruction.amount_is_x ? entry.x : instruction.amount;
+            std::vector<damage_hit> hits;
+            for (std::size_t n = 0; n < std::max<std::size_t>(entry.division.size(), 1); ++n) {
+                const auto at = progress.next_target++;
+                if (!progress.legal_targets[at]) continue;
+                if (const auto recipient = capture_damage_recipient(b, locate_target(b, entry.targets[at])))
+                    hits.push_back({*recipient, entry.division.empty() ? total : entry.division[n], entry.id,
+                                    entry.source->card_name});
+            }
+            deal_damage(b, std::move(hits));
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::copy_spell) {
+            if (resolve_copy_spell(b, entry, progress, instruction)) return;
+            ++progress.next_effect;
+            continue;
+        }
         const bool chosen_target = is_chosen_target(instruction.target);
         const bool target_legal = !chosen_target || progress.legal_targets[progress.next_target];
         // "You may": ask as the instruction resolves. An instruction whose target became illegal

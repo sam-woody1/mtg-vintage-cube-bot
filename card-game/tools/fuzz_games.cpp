@@ -48,7 +48,7 @@ struct options {
 const char* const decision_names[] = {
     "finished", "opening_hand", "advance", "replacement", "library_search", "library_look", "trigger",
     "priority", "attackers", "blockers", "combat_damage", "discard", "game_event", "hand_choice",
-    "optional_choice", "color_choice", "mana_payment", "permanent_choice"};
+    "optional_choice", "color_choice", "mana_payment", "permanent_choice", "copy_targets"};
 
 // The cards decks are built from: the implemented cube cards and the five basic lands.
 struct card_pool {

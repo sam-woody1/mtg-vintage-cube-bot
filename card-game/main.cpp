@@ -164,10 +164,9 @@ static void show_board(const Battle& b, int acting){
     show_mana(b.players[acting].mana);
 }
 
-// Asks for one target per entry in targets_needed. play_card checks they're legal.
-static bool read_targets(const card& c, effect_event event, std::vector<target>& targets, int ability_index = 1,
-                         const std::vector<int>& modes = {}){
-    for(const target_spec& spec : targets_needed(c, event, ability_index, 0, modes)){
+// Asks for one target per spec. The engine checks they're legal.
+static bool read_target_specs(const std::vector<target_spec>& specs, std::vector<target>& targets) {
+    for(const target_spec& spec : specs){
         const target_kind kind = spec.kind;
         if (kind == target_kind::spell || kind == target_kind::ability) {
             std::cout << (kind == target_kind::spell ? "Target spell ID: " : "Target ability ID: ");
@@ -192,6 +191,44 @@ static bool read_targets(const card& c, effect_event event, std::vector<target>&
     return true;
 }
 
+// Asks for one target per entry in targets_needed. play_card checks they're legal. A divided
+// amount ("4 damage divided as you choose") asks for each target's share first, into `division`.
+static bool read_targets(const card& c, effect_event event, std::vector<target>& targets, int ability_index = 1,
+                         const std::vector<int>& modes = {}, std::vector<int>* division = nullptr){
+    if (division && divided_instruction(c, event, ability_index, modes)) {
+        std::cout << "Divide it among how many targets (0 = one target, which gets all of it)? ";
+        int count;
+        if (!read_int(count)) return false;
+        for (int i = 0; i < count && i < 100; ++i) {
+            std::cout << "Share of target " << i + 1 << ": ";
+            int share;
+            if (!read_int(share)) return false;
+            division->push_back(share);
+        }
+    }
+    return read_target_specs(targets_needed(c, event, ability_index, 0, modes, division ? division->size() : 0),
+                             targets);
+}
+
+// A copy of a spell: keep its targets, or choose new ones (a target given as -1 -1 stays as it was).
+static bool do_copy_targets(Battle& b, int player) {
+    const auto view = copy_targets_for(b, player);
+    if (!view) return false;
+    std::cout << "Player " << player << ", a copy of " << view->spell_name << " (" << view->copies_left
+              << " to make): keep its targets? (1 = yes, 0 = choose new ones): ";
+    int keep;
+    if (!read_int(keep)) return false;
+    std::vector<target> targets;
+    if (keep != 1 && !read_target_specs(view->specs, targets)) return false;
+    if (keep == 1) targets.resize(view->specs.size());
+    for (auto& each : targets)
+        if (each.player_index == -1 && each.permanent_index == -1 && each.stack_id == 0 && each.graveyard_id == 0 &&
+            each.exile_id == 0)
+            each = target{};   // unchanged
+    if (!choose_copy_targets(b, player, view->request_id, targets)) std::cout << "Invalid targets.\n";
+    return true;
+}
+
 static bool do_trigger_choice(Battle& b, int player) {
     show_board(b, player);
     const auto& pending = b.priority.pending;
@@ -208,8 +245,9 @@ static bool do_trigger_choice(Battle& b, int player) {
     }
     const auto& entry = pending[index];
     std::vector<target> targets;
-    if (!read_targets(entry.source, entry.event, targets, entry.ability_index)) return false;
-    if (!choose_trigger(b, player, index, targets)) std::cout << "Invalid targets.\n";
+    std::vector<int> division;
+    if (!read_targets(entry.source, entry.event, targets, entry.ability_index, {}, &division)) return false;
+    if (!choose_trigger(b, player, index, targets, division)) std::cout << "Invalid targets.\n";
     return true;
 }
 
@@ -284,6 +322,11 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
             choice.return_ids.push_back(exists ? field[index].id : 0);
         }
         if (!read_sacrifices(b, player, static_cast<std::size_t>(option->sacrifice), choice)) return false;
+    }
+    if (std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
+                    [](const cost_option& option) { return option.kind == cost_option_kind::replicate; })) {
+        std::cout << "Times to pay the replicate cost > ";
+        if (!read_int(choice.replicate)) return false;
     }
     if (std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
                     [](const cost_option& option) { return option.kind == cost_option_kind::kicker; })) {
@@ -744,7 +787,7 @@ static bool do_priority(Battle& b, int player){
         std::vector<target> targets;
         cost_choice choice;
         if (!read_modes(b, player, *p.hand[i].source, choice)) return false;
-        if(!read_targets(p.hand[i].source, effect_event::cast, targets, 1, choice.modes)) return false;
+        if(!read_targets(p.hand[i].source, effect_event::cast, targets, 1, choice.modes, &choice.division)) return false;
         // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
         if (p.hand[i].source->cost.x_count > 0 || p.hand[i].source->x_life_cost) {
             std::cout << (p.hand[i].source->x_life_cost ? "X (life to pay): " : "X: ");
@@ -1004,6 +1047,7 @@ int main(int argc, char* argv[]){
             case decision_kind::optional_choice: ok = do_optional_choice(b, decision.player); break;
             case decision_kind::color_choice: ok = do_color_choice(b, decision.player); break;
             case decision_kind::mana_payment: ok = do_mana_payment(b, decision.player); break;
+            case decision_kind::copy_targets: ok = do_copy_targets(b, decision.player); break;
             case decision_kind::trigger: ok = do_trigger_choice(b, decision.player); break;
             case decision_kind::priority: ok = do_priority(b, decision.player); break;
             case decision_kind::attackers: ok = do_attacks(b); break;   // shows the board itself

@@ -58,6 +58,10 @@ struct cost_choice {
     int additional_choice = 0;
     std::vector<int> delve_ids{};          // delve: graveyard cards exiled, each paying for {1}
     bool buyback = false;                  // the buyback cost is paid
+    // A divided instruction (effect::divided): the amount each of its targets gets, in order. Empty:
+    // it has one target, which may be left unchosen, and that target gets all of it.
+    std::vector<int> division{};
+    int replicate = 0;   // how many times the replicate cost is paid
 };
 
 // A cost after its choices: plain mana plus life.

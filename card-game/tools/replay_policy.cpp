@@ -163,6 +163,11 @@ std::optional<game_action> play_demo_action(Battle& b) {
             action.payload = look_action{look->request_id, default_library_look(*look)};
             break;
         }
+        case decision_kind::copy_targets: {   // a copy keeps its targets
+            const auto view = copy_targets_for(b, player);
+            action.payload = copy_action{view->request_id, std::vector<target>(view->specs.size())};
+            break;
+        }
         case decision_kind::color_choice:   // the first color allowed
             action.payload = color_action{color_choice_for(b, player)->request_id, color_bit(card_color::white)};
             break;

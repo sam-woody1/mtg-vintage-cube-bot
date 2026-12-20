@@ -42,6 +42,9 @@ for (const name of ["converge", "sunburst", "explore", "fight", "terror from the
 // Cards whose "*" power is a characteristic-defining ability written by hand in
 // cube_abilities.sql (static power_equals_count); "*" is printed as 0.
 const handWrittenStats = new Set(["Adeline, Resplendent Cathar"]);
+// Storm is a keyword the engine knows; replicate is a hand-written cost option (Stage 7 part 3, lane H).
+supportedKeywords.set("storm", "storm");
+handWrittenKeywords.add("replicate");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

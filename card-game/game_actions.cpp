@@ -24,6 +24,8 @@ game_decision current_decision(const Battle& b) {
         return {decision_kind::color_choice, chooser};
     if (const int chooser = mana_payment_player(b); chooser >= 0)
         return {decision_kind::mana_payment, chooser};
+    if (const int chooser = copy_targets_player(b); chooser >= 0)
+        return {decision_kind::copy_targets, chooser};
     if (const int chooser = trigger_choice_player(b); chooser >= 0)
         return {decision_kind::trigger, chooser};
     if (const int chooser = priority_player(b); chooser >= 0)
@@ -153,7 +155,12 @@ struct dispatch {
     bool operator()(const trigger_action& action) const {
         const auto targets = located(b, action.targets);
         return decision == decision_kind::trigger && targets &&
-            choose_trigger(b, player, action.pending_index, *targets);
+            choose_trigger(b, player, action.pending_index, *targets, action.division);
+    }
+    bool operator()(const copy_action& action) const {
+        const auto targets = located(b, action.targets);
+        return decision == decision_kind::copy_targets && targets &&
+            choose_copy_targets(b, player, action.request_id, *targets);
     }
     bool operator()(pass_action) const { return decision == decision_kind::priority && pass_priority(b, player); }
     bool operator()(const play_action& action) const {

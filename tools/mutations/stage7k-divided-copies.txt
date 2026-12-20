@@ -1,0 +1,38 @@
+fury evoke any card | UPDATE card_cost_options SET exile_filter=NULL WHERE card_id=1221
+fury evoke not evoke | UPDATE card_cost_options SET kind='alternative' WHERE card_id=1221
+fury damage 3 | UPDATE card_effects SET amount=3 WHERE card_id=1221
+fury not divided | UPDATE card_effects SET divided=0 WHERE card_id=1221
+fury creatures only | UPDATE card_effects SET target='creature', target_filter=NULL WHERE card_id=1221
+fury no double strike | DELETE FROM card_keywords WHERE card_id=1221
+fury cast trigger | UPDATE card_effects SET event='cast' WHERE card_id=1221
+pyrokinesis pitch any card | UPDATE card_cost_options SET exile_filter=NULL WHERE card_id=1235
+pyrokinesis no pitch | DELETE FROM card_cost_options WHERE card_id=1235
+pyrokinesis damage 3 | UPDATE card_effects SET amount=3 WHERE card_id=1235
+pyrokinesis not divided | UPDATE card_effects SET divided=0 WHERE card_id=1235
+pyrokinesis any target | UPDATE card_effects SET target='any' WHERE card_id=1235
+fire covenant no life | DELETE FROM card_additional_costs WHERE card_id=1391
+fire covenant fixed 4 | UPDATE card_effects SET amount=4, amount_x=0 WHERE card_id=1391
+fire covenant not divided | UPDATE card_effects SET divided=0 WHERE card_id=1391
+brain freeze mill 2 | UPDATE card_effects SET amount=2 WHERE card_id=1099
+brain freeze no storm | DELETE FROM card_keywords WHERE card_id=1099
+brain freeze mills you | UPDATE card_effects SET target='you' WHERE card_id=1099
+tendrils lose 1 | UPDATE card_effects SET amount=1 WHERE card_id=1185 AND position=1
+tendrils gain 1 | UPDATE card_effects SET amount=1 WHERE card_id=1185 AND position=2
+tendrils no gain | DELETE FROM card_effects WHERE card_id=1185 AND position=2
+tendrils no storm | DELETE FROM card_keywords WHERE card_id=1185
+chain of smog discard 1 | UPDATE card_effects SET amount=1 WHERE card_id=1176 AND position=1
+chain of smog no copy | DELETE FROM card_effects WHERE card_id=1176 AND position=2
+chain of smog copy is yours | UPDATE card_effects SET target='you' WHERE card_id=1176 AND position=2
+chain of smog must copy | UPDATE card_effects SET optional=NULL WHERE card_id=1176 AND position=2
+chain of smog copy costs | UPDATE card_effects SET unless_pays='{1}' WHERE card_id=1176 AND position=2
+lose focus no replicate | DELETE FROM card_cost_options WHERE card_id=1104
+lose focus replicate 2 | UPDATE card_cost_options SET mana_cost='{1}' WHERE card_id=1104
+lose focus hard counter | UPDATE card_effects SET unless_pays=NULL WHERE card_id=1104
+lose focus pays 3 | UPDATE card_effects SET unless_pays='{3}' WHERE card_id=1104
+chain lightning damage 2 | UPDATE card_effects SET amount=2 WHERE card_id=1236 AND position=1
+chain lightning no copy | DELETE FROM card_effects WHERE card_id=1236 AND position=2
+chain lightning free copy | UPDATE card_effects SET unless_pays=NULL WHERE card_id=1236 AND position=2
+chain lightning copy costs 1 | UPDATE card_effects SET unless_pays='{R}' WHERE card_id=1236 AND position=2
+chain lightning copy is yours | UPDATE card_effects SET target='you' WHERE card_id=1236 AND position=2
+sedgemoor witch ignores copies | UPDATE card_triggers SET or_copy=0 WHERE card_id=1144
+witherbloom apprentice ignores copies | UPDATE card_triggers SET or_copy=0 WHERE card_id=1422

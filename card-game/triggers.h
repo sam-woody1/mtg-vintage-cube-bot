@@ -18,6 +18,7 @@ struct game_event {
     int batch = 0;                            // leaves_battlefield: the same for objects leaving together
     int targeted_player = -1;                 // you_become_target: the player who became a target
     int amount = 0;                           // deals_combat_damage: how much damage was dealt
+    bool copy = false;   // cast: a spell was copied, not cast; only "cast or copy" abilities see it
 };
 
 // Every triggered ability that can see the event and whose condition matches it triggers: it

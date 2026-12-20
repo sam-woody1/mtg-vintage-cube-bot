@@ -52,4 +52,6 @@ struct trigger_condition {
     int min_nth_this_turn = 0;   // ... or only their Nth and later ("if it wasn't the first")
     int min_source_x = 0;    // only if X for the source permanent was at least this (ravenous)
     bool evoked = false;     // only if the source's spell was cast for its evoke cost (rule 702.74a)
+    bool or_copy = false;    // cast: also when the player copies a matching spell ("cast or copy", magecraft)
+    bool replicated = false; // only if the source spell's replicate cost was paid (rule 702.56a)
 };

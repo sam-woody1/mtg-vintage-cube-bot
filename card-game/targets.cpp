@@ -34,15 +34,53 @@ std::vector<std::size_t> instruction_order(const card& c, effect_event event, in
 }
 
 std::vector<target_spec> targets_needed(const card& c, effect_event when, int ability_index, int source_object_id,
-                                        const std::vector<int>& modes) {
+                                        const std::vector<int>& modes, std::size_t divided_targets) {
     std::vector<target_spec> specs;
     for (std::size_t i : instruction_order(c, when, ability_index, modes)) {
         const effect& e = c.effects[i];
-        if (engine_detail::is_chosen_target(e.target))
-            specs.push_back({e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
-                             printed_colors(c), e.target_optional, e.target_group});
+        if (!engine_detail::is_chosen_target(e.target)) continue;
+        target_spec spec{e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
+                         printed_colors(c), e.target_optional, e.target_group};
+        if (e.divided) {
+            // Different objects, each named once (rule 115.3); none is a legal choice ("any number").
+            spec.group = divided_target_group;
+            spec.optional = divided_targets == 0;
+            for (std::size_t n = 0; n < std::max<std::size_t>(divided_targets, 1); ++n) specs.push_back(spec);
+            continue;
+        }
+        specs.push_back(spec);
     }
     return specs;
+}
+
+const effect* divided_instruction(const card& c, effect_event when, int ability_index, const std::vector<int>& modes) {
+    for (std::size_t i : instruction_order(c, when, ability_index, modes))
+        if (c.effects[i].divided) return &c.effects[i];
+    return nullptr;
+}
+
+bool division_fits(const card& c, effect_event when, int ability_index, const std::vector<int>& modes, int x,
+                   const std::vector<int>& division, const std::vector<stack_target>& captured) {
+    const effect* divided = divided_instruction(c, when, ability_index, modes);
+    if (!divided) return division.empty();
+    const int total = divided->amount_is_x ? x : divided->amount;
+    if (division.empty()) {
+        // One target, which gets everything: at least 1 (rule 601.2d), or none chosen at all.
+        std::size_t at = 0;
+        for (std::size_t i : instruction_order(c, when, ability_index, modes)) {
+            const effect& e = c.effects[i];
+            if (!engine_detail::is_chosen_target(e.target)) continue;
+            if (&e == divided) return at < captured.size() && (engine_detail::no_target(captured[at]) || total >= 1);
+            ++at;
+        }
+        return false;
+    }
+    int sum = 0;
+    for (int amount : division) {
+        if (amount < 1) return false;
+        sum += amount;
+    }
+    return sum == total;
 }
 
 namespace {

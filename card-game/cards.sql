@@ -196,6 +196,9 @@ CREATE TABLE card_graveyard_casting (
 --   dash: a creature's alternative mana_cost (rule 702.109), and nothing else. The permanent has
 --     haste, and the loader adds the delayed trigger that returns it to its owner's hand at the
 --     beginning of the next end step.
+--   replicate: an extra mana_cost an instant or sorcery may pay any number of times (rule 702.56,
+--     cost_choice::replicate). The loader adds "When you cast this spell, if its replicate cost was
+--     paid, copy it for each time it was paid".
 -- An alternative or evoke cost pays any of: mana_cost, life, exile_from_hand cards matching
 -- exile_filter, return_to_hand permanents you control matching return_filter, and sacrifice
 -- permanents matching sacrifice_filter ("you may sacrifice a Mountain rather than pay this
@@ -204,7 +207,7 @@ CREATE TABLE card_graveyard_casting (
 CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
-    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash')),
+    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -380,6 +383,10 @@ CREATE TABLE card_triggers (
     -- An intervening "if there are N or more cards in your graveyard" (rule 603.4): it triggers only
     -- then, and each of its effect rows checks it again with condition 'graveyard_at_least'.
     if_graveyard_count INTEGER NOT NULL DEFAULT 0 CHECK (if_graveyard_count >= 0),
+    -- 1: a cast trigger about other spells also triggers when the player copies a matching spell
+    -- ("Whenever you cast or copy an instant or sorcery spell", magecraft). A copy isn't cast, so
+    -- other cast triggers don't see it.
+    or_copy INTEGER NOT NULL DEFAULT 0 CHECK (or_copy IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -604,6 +611,20 @@ CREATE TABLE card_triggers (
 --   planeswalker is countered this way, that permanent loses all abilities").
 --   condition 'source_matches' with condition_filter: only if the ability's source permanent,
 --   as it is now, matches ("If this creature is a Spirit", 'Spirit').
+--   divided = 1 (damage to 'creature', 'permanent' or 'any', a fixed amount or amount_x; a spell's
+--   or trigger's only divided row, with no condition, option, group or mode): "N damage divided as
+--   you choose among any number of target ..." (rule 601.2d). The targets and each one's share (at
+--   least 1, all of it in total) are chosen with the spell or trigger: cost_choice::division or
+--   trigger_action::division. With no division there is one target, which may be left unchosen.
+--   An illegal target's share isn't dealt.
+--   copy_spell (an instant's or sorcery's own row, or a row of its own "when you cast this spell"
+--   trigger; target 'you' or 'target_controller'): copy the spell `amount` times, or with
+--   amount_from 'storm' once for each spell cast before it this turn, or 'replicate' once for
+--   each time its replicate cost was paid (amount 0). A trigger copies the spell as it last
+--   existed, even after it has left the stack. The copy's controller may keep or change its
+--   targets (rule 707.10c). optional = 1 makes it "may copy", asked of the copy's controller;
+--   unless_pays ('{R}{R}') is a cost they may pay first, and only if they do may they copy. The
+--   storm keyword and a replicate cost option add their trigger by themselves.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -653,7 +674,7 @@ CREATE TABLE card_effects (
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
-                                            'colors_spent', 'event_amount', 'discarded')),
+                                            'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -696,6 +717,7 @@ CREATE TABLE card_effects (
     -- has in addition to its others for as long as it stays there ("It's a Phyrexian in addition
     -- to its other types").
     then_subtype TEXT,
+    divided INTEGER CHECK (divided IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -741,6 +763,8 @@ CREATE TABLE card_entering_counters (
 -- indestructible, hexproof, shroud, flash, first_strike, double_strike, prowess, battle_cry,
 -- exalted (the loader adds the last three's triggers), ravenous and shadow (blocks and is blocked
 -- only by creatures with shadow). Ward is a becomes_target trigger written as card_triggers rows.
+-- storm (instants and sorceries only): the loader adds "When you cast this spell, copy it for each
+-- spell cast before it this turn" (rule 702.40).
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -2237,5 +2261,45 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (326, 1, 'triggered', 'discard_chosen', 2, 'you', 1, 1, NULL, NULL, 0, NULL),
     (326, 2, 'triggered', 'draw', 0, 'you', 1, NULL, 'discarded', NULL, 0, NULL),
     (326, 1, 'triggered', 'exile_graveyard_random', 1, 'you', 2, NULL, NULL, 'graveyard_at_least', 4, 'play');
+-- Original fixtures for divided damage and copies of spells (Stage 7 part 3, lane H).
+-- Spark Fan divides a fixed amount among creatures; Ember Spray divides X among any targets;
+-- Shard Hurler's enters trigger divides among creatures and planeswalkers. Echo Jolt lets its
+-- target's controller copy it; Toll Echo lets that player pay {1} first. Storm Pellet has storm,
+-- Twin Spark replicate (and a divided amount), Mirror Lesson "you may copy this spell". Copy Watcher
+-- sees copies ("cast or copy"); Cast Watcher sees only spells cast.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (340, 'Spark Fan', '{1}{R}', 'Spark Fan deals 3 damage divided as you choose among any number of target creatures.', NULL, NULL),
+    (341, 'Ember Spray', '{X}{R}', 'Ember Spray deals X damage divided as you choose among any number of targets.', NULL, NULL),
+    (342, 'Shard Hurler', '{2}{R}', 'When this creature enters, it deals 2 damage divided as you choose among any number of target creatures and/or planeswalkers.', 2, 2),
+    (343, 'Echo Jolt', '{R}', 'Echo Jolt deals 1 damage to any target. Then that player or that permanent''s controller may copy this spell and may choose a new target for that copy.', NULL, NULL),
+    (344, 'Toll Echo', '{B}', 'Target player loses 1 life. That player may pay {1}. If they do, they may copy this spell and may choose a new target for that copy.', NULL, NULL),
+    (345, 'Storm Pellet', '{R}', 'Storm Pellet deals 1 damage to any target. Storm', NULL, NULL),
+    (346, 'Twin Spark', '{R}', 'Replicate {1}. Twin Spark deals 2 damage divided as you choose among any number of target creatures.', NULL, NULL),
+    (347, 'Mirror Lesson', '{2}{U}', 'Draw a card. You may copy this spell.', NULL, NULL),
+    (348, 'Copy Watcher', '{G}', 'Whenever you cast or copy an instant or sorcery spell, you gain 1 life.', 1, 1),
+    (349, 'Cast Watcher', '{G}', 'Whenever you cast an instant or sorcery spell, you gain 1 life.', 1, 1);
+INSERT INTO card_types VALUES (340, 'Instant'), (341, 'Sorcery'), (342, 'Creature'), (343, 'Instant'),
+    (344, 'Sorcery'), (345, 'Instant'), (346, 'Instant'), (347, 'Sorcery'), (348, 'Creature'), (349, 'Creature');
+INSERT INTO card_subtypes VALUES (342, 'Elemental'), (348, 'Elf'), (349, 'Elf');
+INSERT INTO card_keywords VALUES (345, 'storm');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (346, 1, 'replicate', '{1}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, or_copy) VALUES
+    (348, 1, 'cast', 'any', 'you', 'instant|sorcery', 1),
+    (349, 1, 'cast', 'any', 'you', 'instant|sorcery', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_x, divided,
+                          optional, unless_pays, ability_index) VALUES
+    (340, 1, 'cast', 'damage', 3, 'creature', NULL, NULL, 1, NULL, NULL, 1),
+    (341, 1, 'cast', 'damage', 0, 'any', NULL, 1, 1, NULL, NULL, 1),
+    (342, 1, 'enters', 'damage', 2, 'permanent', 'creature|planeswalker', NULL, 1, NULL, NULL, 1),
+    (343, 1, 'cast', 'damage', 1, 'any', NULL, NULL, NULL, NULL, NULL, 1),
+    (343, 2, 'cast', 'copy_spell', 1, 'target_controller', NULL, NULL, NULL, 1, NULL, 1),
+    (344, 1, 'cast', 'lose_life', 1, 'player', NULL, NULL, NULL, NULL, NULL, 1),
+    (344, 2, 'cast', 'copy_spell', 1, 'target_controller', NULL, NULL, NULL, 1, '{1}', 1),
+    (345, 1, 'cast', 'damage', 1, 'any', NULL, NULL, NULL, NULL, NULL, 1),
+    (346, 1, 'cast', 'damage', 2, 'creature', NULL, NULL, 1, NULL, NULL, 1),
+    (347, 1, 'cast', 'draw', 1, 'you', NULL, NULL, NULL, NULL, NULL, 1),
+    (347, 2, 'cast', 'copy_spell', 1, 'you', NULL, NULL, NULL, 1, NULL, 1),
+    (348, 1, 'triggered', 'gain_life', 1, 'you', NULL, NULL, NULL, NULL, NULL, 1),
+    (349, 1, 'triggered', 'gain_life', 1, 'you', NULL, NULL, NULL, NULL, NULL, 1);
 
 COMMIT;

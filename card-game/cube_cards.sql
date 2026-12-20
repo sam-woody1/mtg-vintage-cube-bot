@@ -397,6 +397,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1100, 'Consult the Star Charts', '{1}{U}', 'Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)
 Look at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1100, 'Instant');
+-- Brain Freeze (CubeList.txt line 99) https://scryfall.com/card/vma/57/brain-freeze
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1099, 'Brain Freeze', '{1}{U}', 'Target player mills three cards.
+Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1099, 'Instant');
+INSERT INTO card_keywords VALUES (1099, 'storm');
 
 -- Counterspell (CubeList.txt line 101) https://scryfall.com/card/dsc/114/counterspell
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -408,6 +414,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1102, 'Daze', '{1}{U}', 'You may return an Island you control to its owner''s hand rather than pay this spell''s mana cost.
 Counter target spell unless its controller pays {1}.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1102, 'Instant');
+
+-- Lose Focus (CubeList.txt line 104) https://scryfall.com/card/mh2/49/lose-focus
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1104, 'Lose Focus', '{1}{U}', 'Replicate {U} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)
+Counter target spell unless its controller pays {2}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1104, 'Instant');
 
 -- Mana Drain (CubeList.txt line 105) https://scryfall.com/card/2x2/57/mana-drain
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -775,6 +787,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Cycling {2} ({2}, Discard this card: Draw a card.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1175, 'Sorcery');
 
+-- Chain of Smog (CubeList.txt line 176) https://scryfall.com/card/ons/132/chain-of-smog
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1176, 'Chain of Smog', '{1}{B}', 'Target player discards two cards. That player may copy this spell and may choose a new target for that copy.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1176, 'Sorcery');
+
 -- Collective Brutality (CubeList.txt line 177) https://scryfall.com/card/inr/101/collective-brutality
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1177, 'Collective Brutality', '{1}{B}', 'Escalate—Discard a card. (Pay this cost for each mode chosen beyond the first.)
@@ -804,6 +821,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1183, 'Toxic Deluge', '{2}{B}', 'As an additional cost to cast this spell, pay X life.
 All creatures get -X/-X until end of turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1183, 'Sorcery');
+
+-- Tendrils of Agony (CubeList.txt line 185) https://scryfall.com/card/vma/142/tendrils-of-agony
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1185, 'Tendrils of Agony', '{2}{B}{B}', 'Target player loses 2 life and you gain 2 life.
+Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1185, 'Sorcery');
+INSERT INTO card_keywords VALUES (1185, 'storm');
 
 -- Wishclaw Talisman (CubeList.txt line 186) https://scryfall.com/card/fdn/617/wishclaw-talisman
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -935,6 +959,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1218, 'Creature');
 INSERT INTO card_subtypes VALUES (1218, 'Kavu');
 
+-- Fury (CubeList.txt line 221) https://scryfall.com/card/ecc/50/fury
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1221, 'Fury', '{3}{R}{R}', 'Double strike
+When this creature enters, it deals 4 damage divided as you choose among any number of target creatures and/or planeswalkers.
+Evoke—Exile a red card from your hand.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1221, 'Creature');
+INSERT INTO card_subtypes VALUES (1221, 'Elemental'), (1221, 'Incarnation');
+INSERT INTO card_keywords VALUES (1221, 'double_strike');
+
 -- Oliphaunt (CubeList.txt line 223) https://scryfall.com/card/hoc/199/oliphaunt
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1223, 'Oliphaunt', '{5}{R}', 'Trample
@@ -985,6 +1018,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1233, 'Mine Collapse', '{3}{R}', 'If it''s your turn, you may sacrifice a Mountain rather than pay this spell''s mana cost.
 Mine Collapse deals 5 damage to target creature or planeswalker.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1233, 'Instant');
+-- Pyrokinesis (CubeList.txt line 235) https://scryfall.com/card/ema/143/pyrokinesis
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1235, 'Pyrokinesis', '{4}{R}{R}', 'You may exile a red card from your hand rather than pay this spell''s mana cost.
+Pyrokinesis deals 4 damage divided as you choose among any number of target creatures.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1235, 'Instant');
+
+-- Chain Lightning (CubeList.txt line 236) https://scryfall.com/card/dmr/113/chain-lightning
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1236, 'Chain Lightning', '{R}', 'Chain Lightning deals 3 damage to any target. Then that player or that permanent''s controller may pay {R}{R}. If the player does, they may copy this spell and may choose a new target for that copy.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1236, 'Sorcery');
 
 -- Faithless Looting (CubeList.txt line 237) https://scryfall.com/card/soc/244/faithless-looting
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1628,6 +1671,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 As long as you have one or fewer cards in hand, this creature gets +2/+2 and has menace.', 3, 3, NULL);
 INSERT INTO card_types VALUES (1390, 'Creature');
 INSERT INTO card_subtypes VALUES (1390, 'Devil'), (1390, 'Detective');
+-- Fire Covenant (CubeList.txt line 391) https://scryfall.com/card/ecc/54/fire-covenant
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1391, 'Fire Covenant', '{1}{B}{R}', 'As an additional cost to cast this spell, pay X life.
+Fire Covenant deals X damage divided as you choose among any number of target creatures.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1391, 'Instant');
 
 -- Kolaghan's Command (CubeList.txt line 392) https://scryfall.com/card/2x2/239/kolaghans-command
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

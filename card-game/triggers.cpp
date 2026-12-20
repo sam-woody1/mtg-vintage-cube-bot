@@ -13,6 +13,7 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
              int attached_to) {
     const auto& condition = ability.condition;
     if (condition.event != event.kind) return false;
+    if (event.copy && !condition.or_copy) return false;   // a copy isn't cast (rule 707.10)
     switch (condition.subject) {
         case trigger_subject::self:
             if (event.object_id == 0 || event.object_id != source_id) return false;
@@ -59,6 +60,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;
     }
+    const stack_entry* own_spell = ability.condition.subject == trigger_subject::self &&
+                                           event.kind == trigger_event::cast && !event.copy
+                                       ? engine_detail::find_spell(b, source_id)
+                                       : nullptr;
+    if (ability.condition.replicated && (!own_spell || own_spell->replicate == 0)) return;
     // "One or more": once for the batch, so not if this ability already triggered for it.
     if (ability.once_per_batch &&
         std::any_of(b.priority.pending.begin(), b.priority.pending.end(), [&](const stack_entry& waiting) {
@@ -72,6 +78,8 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.event_object_id = event.object_id;
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;
+    // "When you cast this spell": the spell as cast, for copying it once it has left the stack.
+    if (own_spell) entry.cast_spell = std::make_shared<const stack_entry>(*own_spell);
     b.priority.pending.push_back(std::move(entry));
 }
 

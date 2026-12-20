@@ -1928,11 +1928,11 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 -- you gain 1 life."
 -- Witherbloom Apprentice: Magecraft — Whenever you cast or copy an instant or sorcery spell, each
 -- opponent loses 1 life and you gain 1 life.
--- (The engine copies spells only by casting the copy, which raises the cast event.)
-INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
-    (1144, 1, 'becomes_target', 'self', 'opponent', NULL),
-    (1144, 2, 'cast', 'any', 'you', 'instant|sorcery'),
-    (1422, 1, 'cast', 'any', 'you', 'instant|sorcery');
+-- "Cast or copy": or_copy also sees the copies you make (storm, replicate, Chain Lightning).
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, or_copy) VALUES
+    (1144, 1, 'becomes_target', 'self', 'opponent', NULL, 0),
+    (1144, 2, 'cast', 'any', 'you', 'instant|sorcery', 1),
+    (1422, 1, 'cast', 'any', 'you', 'instant|sorcery', 1);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays_life,
                           token_card_id) VALUES
     (1144, 1, 'triggered', 'counter', 0, 'targeting_object', 1, 3, NULL),
@@ -2524,3 +2524,51 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1216, 1, 'triggered', 'discard_chosen', 2, 'you', 1, 1, NULL, NULL, 0, NULL),
     (1216, 2, 'triggered', 'draw', 0, 'you', 1, NULL, 'discarded', NULL, 0, NULL),
     (1216, 1, 'triggered', 'exile_graveyard_random', 1, 'you', 2, NULL, NULL, 'graveyard_at_least', 7, 'play');
+-- Stage 7 part 3 (lane H)
+-- Fury: Double strike / When this creature enters, it deals 4 damage divided as you choose among
+-- any number of target creatures and/or planeswalkers. / Evoke—Exile a red card from your hand.
+INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter)
+    VALUES (1221, 1, 'evoke', 1, 'red');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, divided)
+    VALUES (1221, 1, 'enters', 'damage', 4, 'permanent', 'creature|planeswalker', 1);
+
+-- Pyrokinesis: You may exile a red card from your hand rather than pay this spell's mana cost. /
+-- Pyrokinesis deals 4 damage divided as you choose among any number of target creatures.
+INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter)
+    VALUES (1235, 1, 'alternative', 1, 'red');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, divided)
+    VALUES (1235, 1, 'cast', 'damage', 4, 'creature', 1);
+
+-- Fire Covenant: As an additional cost to cast this spell, pay X life. / Fire Covenant deals X
+-- damage divided as you choose among any number of target creatures.
+INSERT INTO card_additional_costs (card_id, position, kind) VALUES (1391, 1, 'x_life');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_x, divided)
+    VALUES (1391, 1, 'cast', 'damage', 0, 'creature', 1, 1);
+
+-- Brain Freeze: Target player mills three cards. / Storm (the storm keyword adds its trigger).
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1099, 1, 'cast', 'mill', 3, 'player');
+
+-- Tendrils of Agony: Target player loses 2 life and you gain 2 life. / Storm
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1185, 1, 'cast', 'lose_life', 2, 'player'),
+    (1185, 2, 'cast', 'gain_life', 2, 'you');
+
+-- Chain of Smog: Target player discards two cards. That player may copy this spell and may choose
+-- a new target for that copy.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, optional) VALUES
+    (1176, 1, 'cast', 'discard', 2, 'player', NULL),
+    (1176, 2, 'cast', 'copy_spell', 1, 'target_controller', 1);
+
+-- Lose Focus: Replicate {U} (the replicate cost option adds its trigger) / Counter target spell
+-- unless its controller pays {2}.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1104, 1, 'replicate', '{U}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, unless_pays)
+    VALUES (1104, 1, 'cast', 'counter', 0, 'spell', '{2}');
+
+-- Chain Lightning: Chain Lightning deals 3 damage to any target. Then that player or that
+-- permanent's controller may pay {R}{R}. If the player does, they may copy this spell and may
+-- choose a new target for that copy.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, optional, unless_pays) VALUES
+    (1236, 1, 'cast', 'damage', 3, 'any', NULL, NULL),
+    (1236, 2, 'cast', 'copy_spell', 1, 'target_controller', 1, '{R}{R}');

@@ -3,6 +3,7 @@
 #include "abilities.h"
 #include "mana_abilities.h"
 #include "combat.h"
+#include "spell_copies.h"
 
 #include <array>
 #include <variant>
@@ -11,7 +12,8 @@ enum class decision_kind {
     finished, opening_hand, advance, replacement, library_search, library_look, trigger,
     priority, attackers, blockers, combat_damage, discard, game_event, hand_choice, optional_choice, color_choice,
     mana_payment,      // "unless its controller pays": pay, decline, or activate mana abilities first
-    permanent_choice   // permanents to sacrifice or untap while a spell or ability resolves
+    permanent_choice,  // permanents to sacrifice or untap while a spell or ability resolves
+    copy_targets       // keep or change the targets of a copy of a spell (rule 707.10c)
 };
 
 struct game_decision {
@@ -38,7 +40,13 @@ struct optional_action { int request_id; bool accept; };
 struct color_action { int request_id; color_mask color; };
 // Pay or decline the cost of "counter target spell unless its controller pays".
 struct payment_action { int request_id; bool pay; };
-struct trigger_action { std::size_t pending_index; std::vector<target> targets; };
+struct trigger_action {
+    std::size_t pending_index;
+    std::vector<target> targets;
+    std::vector<int> division{};   // a divided instruction's amount for each of its targets
+};
+// The targets of a copy of a spell: one per target, an unchosen one keeping the original's.
+struct copy_action { int request_id; std::vector<target> targets{}; };
 struct pass_action {};
 struct play_action {
     int object_id;   // a card in the player's hand
@@ -94,7 +102,7 @@ using action_payload = std::variant<keep_action, mulligan_action, bottom_action,
     graveyard_cast_action, permitted_cast_action, activate_action, attack_action, block_action,
     damage_action, discard_action, game_event_action, mana_action, look_action, hand_choice_action, optional_action,
     color_action,
-    payment_action, permanent_choice_action, prepared_cast_action>;
+    payment_action, permanent_choice_action, prepared_cast_action, copy_action>;
 
 struct game_action {
     int player;
@@ -147,6 +155,12 @@ constexpr std::size_t scry_orders_up_to = 3;  // scry/surveil: every order of th
 constexpr int scry_split_cards = 6;        // scry/surveil: top/away splits of this many first cards (after all top, all away)
 constexpr int arrange_orders_up_to = 4;    // arrange: every order up to this many cards, then canonical ones
 constexpr std::size_t distributions = 48;  // damage prevention distributions
+// A divided amount (Fury, Pyrokinesis): for each way of casting or putting the ability on the
+// stack, at most this many (targets, division) pairs with two or more targets, the targets in
+// the order listed and the shares in lexicographic order. One target or none is always listed.
+constexpr std::size_t divisions = 48;
+constexpr int max_replicate = 10;          // replicate paid 0..min(this, what is affordable) times
+constexpr std::size_t copy_target_sets = 48;  // target choices for a copy of a spell (keeping them comes first)
 }
 
 // A capped, deterministic subset of the legal actions for the current decision (current_decision),

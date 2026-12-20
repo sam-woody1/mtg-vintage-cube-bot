@@ -147,7 +147,8 @@ enum class effect_action {
     cant_be_blocked,         // ... can't be blocked this turn
     exile_library_top,       // each recipient exiles the top `amount` cards of their library (face up, together)
     exile_graveyard_random,  // the recipient exiles `amount` cards at random from their graveyard (together)
-    return_it_to_hand        // dash's delayed instruction: return it to its owner's hand (only the loader writes it)
+    return_it_to_hand,       // dash's delayed instruction: return it to its owner's hand (only the loader writes it)
+    copy_spell               // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -201,7 +202,8 @@ enum class keyword {
     exalted,         // whenever a creature you control attacks alone, it gets +1/+1 until end of turn
     ravenous,        // enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters
     unblockable,     // "can't be blocked" (granted by effects, as in "It can't be blocked this turn")
-    shadow           // can block or be blocked by only creatures with shadow (rule 702.28)
+    shadow,          // can block or be blocked by only creatures with shadow (rule 702.28)
+    storm            // the loader adds its cast trigger: copy it for each spell cast before it this turn
 };
 
 enum class card_type {
@@ -399,6 +401,14 @@ struct effect {
     bool amount_is_half_library = false;   // half the cards in its controller's library, rounded up
     bool amount_is_count = false;          // permanents the controller controls matching count_filter
     bool amount_is_discarded = false;      // draw: the cards this ability's earlier instructions discarded
+    // copy_spell: the number of spells cast before the copied spell this turn (storm), or the
+    // number of times its replicate cost was paid.
+    bool amount_is_storm = false;
+    bool amount_is_replicate = false;
+    // damage: the amount (or X) is divided as the controller chooses among any number of targets
+    // of this instruction's kind, each getting at least 1 (rule 601.2d). The division is chosen
+    // with the targets (cost_choice::division, trigger_action::division).
+    bool divided = false;
     target_filter count_filter{};
     int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
     int amount_kicked = 0;                 // "if this spell was kicked, ... N instead" (0: no change)
@@ -639,7 +649,9 @@ const triggered_ability* preset_trigger(effect_event event);
 // with it goes to its owner's hand as it resolves (cost_choice::buyback).
 // dash (rule 702.109): an alternative cost; the permanent has haste and returns to its owner's hand
 // at the beginning of the next end step. The loader adds that delayed instruction.
-enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash };
+// replicate (rule 702.56): an additional cost that may be paid any number of times
+// (cost_choice::replicate); the spell is copied once for each time.
+enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate };
 // When an alternative cost may be used.
 enum class cost_option_condition { none, not_your_turn, your_turn, control };
 struct cost_option {

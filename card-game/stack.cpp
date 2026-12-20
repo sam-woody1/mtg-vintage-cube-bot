@@ -43,15 +43,18 @@ void place_unambiguous_triggers(Battle& b) {
 }
 
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
-                    const std::vector<target>& targets) {
+                    const std::vector<target>& targets, const std::vector<int>& division) {
     if (player < 0 || trigger_choice_player(b) != player) return false;
-    const auto& pending = b.priority.pending;
+    auto& pending = b.priority.pending;
     if (pending_index >= pending.size() || pending[pending_index].controller != player) return false;
-    const auto& entry = pending[pending_index];
+    auto& entry = pending[pending_index];
     auto captured = capture_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                      entry.source_object_id),
+                                                      entry.source_object_id, {}, division.size()),
                                     targets, entry.controller);
-    if (!captured) return false;
+    // A divided amount is divided as the trigger is put on the stack (rule 603.3d).
+    if (!captured || !division_fits(entry.source, entry.event, entry.ability_index, {}, entry.x, division, *captured))
+        return false;
+    entry.division = division;
     place_trigger(b, pending_index, std::move(*captured));
     place_unambiguous_triggers(b);
     return true;
