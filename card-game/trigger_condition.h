@@ -55,4 +55,6 @@ struct trigger_condition {
     bool evoked = false;     // only if the source's spell was cast for its evoke cost (rule 702.74a)
     bool or_copy = false;    // cast: also when the player copies a matching spell ("cast or copy", magecraft)
     bool replicated = false; // only if the source spell's replicate cost was paid (rule 702.56a)
+    // Only if the source permanent had no -1/-1 counters on it as the event happened (persist).
+    bool no_minus_counters = false;
 };

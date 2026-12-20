@@ -940,6 +940,91 @@ worktrees and are merged, tested and mutation-checked together.
   in `tests/legal_actions_tests.cpp`.
 - Mutations: `tools/mutations/stage7k-divided-copies.txt` and `engine/divided-copies.txt`.
 
+### Part 4 (lane I): the monarch, linked exile and blink (done, 370 playable)
+
+- Cards: Palace Jailer, Emberwilde Captain, Okoye, Mighty and Adored, Aragorn, King of Gondor,
+  Forth Eorlingas! (the monarch); Skyclave Apparition, Leyline Binding (linked exile, domain);
+  Displacer Kitten, Phelia, Exuberant Shepherd (blink). Tests are in
+  `tests/cube_stage7l_tests.cpp`.
+- Engine: the monarch (rule 724, `Battle::monarch`, `monarch.cpp`): action `become_monarch`; the
+  draw at the monarch's end step and "combat damage to the monarch" are real triggers from a
+  hidden rules card ("The Monarch"), so they use the stack and need no new decision. Effect
+  condition `monarch`; `card_triggers.monarch` (`you_attacked`: an opponent attacks you, not just
+  your planeswalkers, while you're the monarch; `attacked`: the creature attacks the player who
+  is the monarch); link `until_opponent_monarch` on `exile`. `amount_from 'recipient_hand'`
+  (damage equal to the cards in that player's hand). `grant_trigger` may now be in a sorcery's or
+  instant's `cast` rows, and with target `previous_target` the granted trigger is about that
+  creature only; `once_per_batch` works for `deals_combat_damage` ("one or more creatures deal
+  combat damage"). `create_linked_token` (with link `exiled_with_source`): each owner of a card
+  still exiled with the source creates the token as an X/X, X the card's mana value.
+  `exile_return` is now loadable ("exile, then return it under its owner's control"; a token
+  doesn't return). Condition `it_returned_to_you` after `return_it` in delayed rows. Domain:
+  statics `domain_cost_reduction` (the spell's generic cost, after increases) and
+  `stats_equal_domain` (layer 7a, on the battlefield). The CLI shows who is the monarch.
+- Fixture cards 360-372 and engine tests in `tests/monarch_blink_tests.cpp`. Cube tokens 3090
+  (Illusion) and 3091 (Human Knight).
+- Limits: becoming the monarch while already the monarch does nothing; two granted
+  once-per-batch triggers from the very same card object would count as one (a singleton cube
+  can't produce that); `stats_equal_domain` isn't applied outside the battlefield.
+- Not yet: Territorial Kavu, because its attack trigger is modal ("choose one") and triggered
+  abilities have no modes yet (`stats_equal_domain` for its power and toughness is done and
+  tested with a fixture). Aang's Iceberg, because waterbend (tapping artifacts and creatures to
+  help pay) isn't modelled.
+- Mutations: `tools/mutations/stage7l-lane-i.txt` and `engine/stage7l-monarch-blink.txt`. After
+  the merge, tests were added for four survivors: becoming the monarch ends no other kind of link,
+  combat damage to a player who isn't the monarch raises no trigger, a domain reduction larger than
+  the generic cost leaves {0}, and an owner with nothing exiled gets no (0/0) linked token.
+
+### Part 4 (lane K): graveyard recursion and finishers (done, 378 playable)
+
+- Cards: Uro, Titan of Nature's Wrath and Phlage, Titan of Fire's Fury (escape); Woodfall Primus
+  (persist); Worldspine Wurm; Blightsteel Colossus (infect); Emrakul, the Aeons Torn; Seasoned
+  Pyromancer; Yawgmoth's Will. Tests are in `tests/cube_stage7n_tests.cpp`.
+- Engine: escape is `card_graveyard_casting.escape_exiles` (the other graveyard cards go in
+  `cost_choice::exile_ids`; the spell and its permanent are `escaped`, read by effect condition
+  `not_escaped`). The `persist` keyword adds its trigger (`return_it_from_graveyard`, with a
+  -1/-1 counter). `infect` turns damage into poison counters (`Player::poison`, ten lose) and
+  -1/-1 counters. `shuffle_it_into_library` and `owner_shuffles_graveyard` are for a card's own
+  "put into a graveyard from anywhere" trigger; zone replacement `shuffle_into_library_instead`
+  is the card's own in every zone. Keyword rows `cant_be_countered` and
+  `protection_from_colored_spells` (a spell's targets and damage only). `amount_from
+  'discarded_nonland'` counts tokens; `card_activated_abilities.from_graveyard` exiles the card
+  from its owner's graveyard as a cost. `play_from_graveyard` and `exile_instead_of_graveyard`
+  last the turn: `cast_from_graveyard` then takes any card for its own cost
+  (`cost_choice::graveyard_play` picks that over the card's own flashback or escape).
+- No new decision kind: the CLI has `activate-graveyard` and asks for escape's cards, legal
+  actions list each way, and the replay policy tries them.
+- Fixture cards 400-412 and engine tests in `tests/graveyard_finisher_tests.cpp`.
+- Mutations: `tools/mutations/stage7n-lane-k.txt` and `engine/stage7n-graveyard-finishers.txt`.
+  After the merge, a test was added for an ability whose source has left the battlefield (still
+  not a spell, for both targeting and damage), and the "escape on an instant" rejected row no
+  longer trips the flashback check first. "return_it" and "shuffle_it" from another zone were
+  removed as equivalent.
+- Not yet: Goryo's Vengeance and Through the Breach, because splice onto Arcane isn't
+  implemented (their own effects fit existing actions). Animate Dead and Necromancy, because
+  Aura spells aren't supported (an Aura that targets a graveyard card, then enchants the
+  creature it returned and sacrifices it when the Aura leaves).
+- Known limits: a discard or mill replaced by `shuffle_into_library_instead` raises no discard
+  event. Poison counters are only given by infect damage.
+
+### Part 4 (lanes J and L): in progress
+
+Lanes I and K are merged (above). Checked after the merge: the build, CTest, a 600-game fuzz run
+(seeds 1-600, both policies, no failures), lanes I and K's card-row lists (171 mutations) and
+engine lists (137 mutants), all killed. The part 3 engine lists were finished too: the runner had
+pasted '#' comments that follow a block into its replacement, which is what "does not compile"
+was; it now skips them, and the part 3 survivors are tested or removed as equivalent.
+
+Two lane branches remain, each cut from part 3 and not yet merged or reviewed:
+
+- `wave3/lane-j-mana-rocks`: mana rocks and artifact abilities. One WIP commit, stopped before
+  docs and mutation lists were done. Not known to build.
+- `wave3/lane-l-emblems-planeswalkers`: spell-count triggers, emblems and planeswalkers. One WIP
+  commit, stopped early. Not known to build; the `.laneL/` folder holds its author's scratch
+  scripts and should be deleted before merging.
+- Their briefs: fixture IDs 380-399 (J) and 420-439 (L); tests in `cube_stage7m_tests.cpp` and
+  `cube_stage7o_tests.cpp`. Both touch the same loader and schema lists as I and K, so expect
+  keep-both merge conflicts, and regenerate `cube_cards.sql` and the coverage afterwards.
 ### Part 4 (lane J): mana rocks and artifact abilities
 
 - Cards: Manifold Key, City of Traitors, Mana Crypt, Mana Vault, The One Ring, Coalition Relic,

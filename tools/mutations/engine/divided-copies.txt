@@ -108,6 +108,8 @@
         for (int i = 0; i < choice.replicate; ++i) base += replicate->mana;
 >>>
 
+# Crashes rather than failing cleanly: without the check, a card with no replicate cost reads
+# cost_options.end(). "only a card with replicate" in test_replicate reaches it, so it is caught.
 === cast: replicate on any card
 @ battle.cpp
 <<<
@@ -125,9 +127,9 @@
 === cast: replicate as an alternative cost
 @ battle.cpp
 <<<
-            option->kind == cost_option_kind::replicate || !cost_option_allowed(b, player_index, *option))
+             option->kind != cost_option_kind::dash) ||
 >>>
-            !cost_option_allowed(b, player_index, *option))
+             option->kind != cost_option_kind::dash && option->kind != cost_option_kind::replicate) ||
 
 === cast: replicate count not stored
 @ battle.cpp
@@ -174,12 +176,9 @@
 >>>
     const int copier = entry.controller;
 
-=== copy: no target still copies
-@ spell_copies.cpp
-<<<
-        if (copier < 0) return finished();
->>>
-        if (copier < 0) return false;
+# Removed as equivalent: "copy: no target still copies" (return false instead of finished()). Both
+# end the instruction; finished() only also resets copy progress, which no later instruction of a
+# spell with a copy_spell instruction reads.
 
 === copy: payment skipped
 @ spell_copies.cpp
@@ -284,12 +283,9 @@
         if (!captured) continue;
         copy.targets[i] = captured->front();
 
-=== copy targets: wrong count accepted
-@ spell_copies.cpp
-<<<
-    if (targets.size() != specs.size() || specs.size() != copy.targets.size()) return false;
->>>
-    if (targets.size() > specs.size()) return false;
+# Removed: "copy targets: wrong count accepted" (only too many refused). Too few entries then read
+# past the end of the vector: undefined behaviour, which "one entry for each target" in
+# test_replicate only catches by luck. It needs a checked build (_GLIBCXX_ASSERTIONS) to fail cleanly.
 
 === copy targets: same object twice
 @ spell_copies.cpp
@@ -339,19 +335,9 @@
     copies.condition.replicated = !storm;
 >>>
 
-=== loader: storm on a creature
-@ cards.cpp
-<<<
-    if (c.has_keyword(keyword::storm) && !is_spell)
->>>
-    if (false)
-
-=== loader: two replicate costs
-@ cards.cpp
-<<<
-        }) > (is_spell ? 1 : 0))
->>>
-        }) > 1)
+# Removed as equivalent: "loader: storm on a creature" and "loader: two replicate costs" (one on a
+# permanent). Storm and replicate add a copy_spell cast trigger, and validate_effect_action already
+# rejects copy_spell on anything but an instant or sorcery; these checks only give a clearer message.
 
 === loader: or_copy on any trigger
 @ cards.cpp
@@ -387,12 +373,9 @@
                 false)
                 fail("copy_spell copies
 
-=== loader: storm amount on any action
-@ cards.cpp
-<<<
-    if ((e.amount_is_storm || e.amount_is_replicate) && e.action != effect_action::copy_spell)
->>>
-    if (false)
+# Removed as equivalent: "loader: storm amount on any action". amount_from 'storm' or 'replicate'
+# leaves amount 0, and the tested row ("storm amount on damage") is still rejected for that. An
+# action that accepts amount 0 would need a new rejected row to bring this mutant back.
 
 === loader: unless_pays anywhere
 @ cards.cpp
@@ -410,12 +393,8 @@
         std::vector<int> replicates{0};
         if (false)
 
-=== lister: replicate as an alternative
-@ legal_actions.cpp
-<<<
-            else if (option.kind != cost_option_kind::replicate && alternatives) options.push_back(&option);
->>>
-            else if (alternatives) options.push_back(&option);
+# Removed as equivalent: "lister: replicate as an alternative" and "lister: shares may be 0". Every
+# listed action is first tried against the rules, which refuse both, so neither is ever listed.
 
 === lister: no divisions for spells
 @ legal_actions.cpp
@@ -441,13 +420,6 @@
                          !target_before(row[j], row[i]));
 >>>
                          false);
-
-=== lister: shares may be 0
-@ legal_actions.cpp
-<<<
-        for (int amount = 1; amount <= left - (parts - 1 - at); ++amount) {
->>>
-        for (int amount = 0; amount <= left - (parts - 1 - at); ++amount) {
 
 === lister: no copy targets
 @ legal_actions.cpp

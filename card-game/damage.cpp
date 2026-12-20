@@ -5,6 +5,7 @@
 #include "protection.h"
 #include "static_abilities.h"
 #include "triggers.h"
+#include "monarch.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -35,25 +36,31 @@ std::vector<std::size_t> matching_hits(const damage_batch& batch, const preventi
 // Who gains life for damage from this source, if it has lifelink (rule 702.15b). A permanent
 // deals combat damage itself. A spell's damage comes from the spell; an ability's from its
 // source, as it last existed on the battlefield if it has left.
-int lifelink_player(const Battle& b, int source_id) {
+// The controller of a damage source that has `ability`, or -1 if it doesn't have it.
+int keyword_source_controller(const Battle& b, int source_id, keyword ability) {
     if (source_id <= 0) return -1;
     for (const auto& player : b.players)
         for (const auto& object : player.battlefield)
             if (object.id == source_id)
-                return current_has_keyword(b, object, keyword::lifelink) ? object.controller : -1;
+                return current_has_keyword(b, object, ability) ? object.controller : -1;
     for (const auto& entry : b.priority.stack) {
         if (entry.id != source_id) continue;
         for (const auto& player : b.players)
             for (const auto& object : player.battlefield)
                 if (object.id == entry.source_object_id)
-                    return current_has_keyword(b, object, keyword::lifelink) ? object.controller : -1;
-        return entry.source->has_keyword(keyword::lifelink) ? entry.controller : -1;
+                    return current_has_keyword(b, object, ability) ? object.controller : -1;
+        return entry.source->has_keyword(ability) ? entry.controller : -1;
     }
     return -1;
 }
 
+int lifelink_player(const Battle& b, int source_id) {
+    return keyword_source_controller(b, source_id, keyword::lifelink);
+}
+
 void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
     std::vector<int> combat_dealers;   // each creature that deals combat damage here, once
+    int combat_batch = 0;   // combat damage dealt to players at the same time ("one or more creatures")
     for (const auto& hit : hits) {
         if (hit.amount <= 0) continue;
         const bool dealt = hit.recipient.permanent_id == 0 ? valid_player(hit.recipient.player)
@@ -63,14 +70,22 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
             combat_dealers.push_back(hit.source_id);
         if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer))
             gain_life(b.players[gainer], hit.amount);
+        // Infect (rule 702.90): damage to a player gives that many poison counters instead of losing
+        // life, and damage to a creature puts that many -1/-1 counters on it instead of being marked.
+        const bool infect = valid_player(keyword_source_controller(b, hit.source_id, keyword::infect));
         if (hit.recipient.permanent_id == 0) {
             if (!valid_player(hit.recipient.player)) continue;
-            lose_life(b.players[hit.recipient.player], hit.amount);
+            if (infect) b.players[hit.recipient.player].poison += hit.amount;
+            else lose_life(b.players[hit.recipient.player], hit.amount);
             if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
                 engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, hit.recipient.player};
                 event.object = permanent_filter_subject(b, *source);
                 event.amount = hit.amount;
+                if (combat_batch == 0) combat_batch = b.next_event_batch++;
+                event.batch = combat_batch;
                 engine_detail::raise_event(b, event);
+                // Rule 724.2: combat damage to the monarch makes the creature's controller the monarch.
+                engine_detail::monarch_dealt_combat_damage(b, hit.recipient.player, source->controller);
             }
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
             // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); one that
@@ -80,8 +95,11 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                 if (removed > 0 && (object->counters["loyalty"] -= removed) == 0) object->counters.erase("loyalty");
                 if (!current_has_type(b, *object, card_type::creature)) continue;
             }
-            object->damage_marked = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
-                                                            std::int64_t{object->damage_marked} + hit.amount));
+            if (infect)
+                object->counters["-1/-1"] += hit.amount;
+            else
+                object->damage_marked = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
+                                                                std::int64_t{object->damage_marked} + hit.amount));
             object->hit_by_deathtouch = object->hit_by_deathtouch || hit.deathtouch;
         }
     }

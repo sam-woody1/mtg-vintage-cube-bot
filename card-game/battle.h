@@ -10,6 +10,7 @@
 
 constexpr int opening_hand_size = 7;
 constexpr int max_hand_size = 7;
+constexpr int poison_to_lose = 10;   // rule 704.5c
 
 
 enum class turn_step {
@@ -44,6 +45,7 @@ struct turn_trigger {
     int ability_index;
     int source_object_id;
     int until_turn_of = -1;   // "until your next turn": kept past cleanup, until this player's next turn
+    int object_id = 0;        // "whenever that creature ...": only events about this permanent (0: any)
 };
 
 // A card exiled by a permanent's ability and linked to it (rule 610.3, 607).
@@ -52,6 +54,9 @@ struct linked_exile {
     int card;               // card_identity::id of the exiled card
     zone return_to;         // where it returns: the battlefield or its owner's hand
     bool on_leave;          // returns as soon as the source leaves the battlefield
+    // "Until an opponent becomes the monarch": it returns when an opponent of this player becomes
+    // the monarch (-1: not that kind). The source leaving changes nothing.
+    int until_monarch_opponent_of = -1;
 };
 
 // How many times an activated or triggered ability of one object has resolved this turn ("If this
@@ -134,6 +139,7 @@ struct Battle {
     std::map<int, std::map<std::string, int>> last_known_counters;
     // What each Equipment or Aura was attached to as it left the battlefield, by its ID there.
     std::map<int, int> last_known_attachment;
+    int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {
@@ -154,6 +160,10 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id,
                          const std::vector<target>& targets = {},
                          const std::optional<mana_pool>& allocation = std::nullopt,
                          const cost_choice& choice = {});
+// "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will):
+// cast_from_graveyard then takes any card there, for its own cost (cost_choice::graveyard_play
+// picks that over the card's own flashback or escape).
+bool may_play_from_graveyard(const Battle& b, int player);
 // While a permanent `player` controls is prepared, cast a copy of its prepare spell (with that
 // spell's mana cost and timing). Doing so makes the permanent unprepared.
 bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<target>& targets = {},

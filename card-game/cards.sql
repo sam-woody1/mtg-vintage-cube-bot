@@ -75,6 +75,8 @@ CREATE TABLE card_subtypes (
 --   control_artifacts_at_least (condition_argument is the count, e.g. '3' for metalcraft).
 --   from_hand: activated from its owner's hand by discarding the card as part of the cost
 --   (cycling). It can't also tap, sacrifice or have a condition.
+--   from_graveyard: activated from its owner's graveyard by exiling the card as part of the cost
+--   ("{3}{R}{R}, Exile this card from your graveyard: ..."). It pays mana or life and nothing else.
 --   sacrifice: 'source' (this permanent), 'permanent' (a permanent you control matching
 --   sacrifice_filter, which may be this one) or 'another' (one other than this). The player
 --   names it as they pay. sacrifice_filter takes target filter terms such as 'creature' or 'land'.
@@ -115,6 +117,7 @@ CREATE TABLE card_activated_abilities (
     -- or more. Its rows make the Vehicle a creature until end of turn.
     crew INTEGER NOT NULL DEFAULT 0 CHECK (crew >= 0),
     exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
+    from_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (from_graveyard IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -194,10 +197,15 @@ CREATE TABLE card_mana_abilities (
 );
 
 -- A card can be cast from its owner's graveyard using this cost.
+--   escape_exiles (a permanent card; rule 702.138): escape. Exiling that many other cards from
+--   your graveyard is part of the cost (cost_choice::exile_ids), the spell and the permanent it
+--   becomes have "escaped", and effect condition 'not_escaped' reads it ("sacrifice it unless it
+--   escaped").
 CREATE TABLE card_graveyard_casting (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
     mana_cost TEXT NOT NULL DEFAULT '',
-    exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1))
+    exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1)),
+    escape_exiles INTEGER NOT NULL DEFAULT 0 CHECK (escape_exiles >= 0)
 );
 
 -- Other ways to pay for a spell cast from hand. kind:
@@ -256,6 +264,10 @@ CREATE TABLE card_modes (
 -- a land card instead. If you do, put it onto the battlefield. If you don't, put it into its
 -- owner's graveyard." Its controller chooses a land card in hand or declines (zone_choice_kind::
 -- discard_land); with no land card in hand it goes to the graveyard.
+--   shuffle_into_library_instead: "If this would be put into a graveyard from anywhere, reveal it
+--   and shuffle it into its owner's library instead." The card's own, in every zone (on the
+--   battlefield only while it has its abilities). A discard or mill it replaces isn't seen by
+--   "whenever a player discards" triggers.
 CREATE TABLE card_zone_replacements (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
@@ -263,7 +275,7 @@ CREATE TABLE card_zone_replacements (
         'enter_tapped_unless_two_or_fewer_other_lands', 'enter_tapped_unless_first_three_turns',
         'enter_tapped_unless_control_basic',
         'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards',
-        'discard_land_or_graveyard')),
+        'discard_land_or_graveyard', 'shuffle_into_library_instead')),
     life INTEGER NOT NULL DEFAULT 0 CHECK (
         (kind = 'pay_life_or_enter_tapped' AND life > 0) OR
         (kind <> 'pay_life_or_enter_tapped' AND life = 0)),
@@ -343,6 +355,12 @@ CREATE TABLE card_draw_replacements (
 --   power_equals_count (affects 'self'): a characteristic-defining ability (rule 604.3, layer 7a):
 --     its power is the number of permanents matching object_filter ('creature you_control'),
 --     counted with types already changed. It works only on the battlefield; printed power is 0.
+--   domain_cost_reduction (affects 'self'): "This spell costs {1} less to cast for each basic land
+--     type among lands you control". It works as the spell is cast (from any zone), after cost
+--     increases, and reduces generic mana only.
+--   stats_equal_domain (affects 'self', a creature): a characteristic-defining ability: its power
+--     and toughness are each the number of basic land types among lands its controller controls.
+--     It works only on the battlefield; printed power and toughness are 0.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
@@ -357,7 +375,7 @@ CREATE TABLE card_static_abilities (
         'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying',
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
-        'power_equals_count')),
+        'power_equals_count', 'domain_cost_reduction', 'stats_equal_domain')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -400,7 +418,9 @@ CREATE TABLE card_triggers (
     if_controls_filter TEXT,
     if_controls_count INTEGER NOT NULL DEFAULT 0 CHECK (if_controls_count >= 0),
     -- 1: "Whenever one or more ... die": leaves_battlefield triggers once for everything that
-    -- leaves the battlefield at the same time (rule 603.2c).
+    -- leaves the battlefield at the same time (rule 603.2c). With deals_combat_damage: once for
+    -- all the combat damage dealt to players at the same time ("one or more creatures you control
+    -- deal combat damage to one or more players").
     once_per_batch INTEGER NOT NULL DEFAULT 0 CHECK (once_per_batch IN (0, 1)),
     -- An intervening "if there are N or more cards in your graveyard" (rule 603.4): it triggers only
     -- then, and each of its effect rows checks it again with condition 'graveyard_at_least'.
@@ -413,6 +433,11 @@ CREATE TABLE card_triggers (
     -- must match as the event happens ('tapped'); each of its effect rows checks it again with
     -- condition 'source_matches'.
     if_source_matches TEXT,
+    -- The monarch (rule 724) as the event happens. 'you_attacked' (player_attacks, player
+    -- 'opponent'): "whenever an opponent attacks you while you're the monarch": the ability's
+    -- controller is the monarch and one or more creatures attack that player (not only their
+    -- planeswalkers). 'attacked' (attacks): the creature attacks a player who is the monarch.
+    monarch TEXT CHECK (monarch IN ('you_attacked', 'attacked')),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -673,6 +698,44 @@ CREATE TABLE card_triggers (
 --   lands": the row has X targets, all different.
 --   exile_chosen with target 'you' and optional = 1: "you may exile a card from your hand"
 --   (imprint, with link 'exiled_with_source' and a mana ability with variable 'imprinted_colors').
+--   become_monarch (target 'you', amount 0): the controller becomes the monarch (rule 724). The
+--   monarch draws a card at the beginning of their end step, and a creature that deals combat
+--   damage to the monarch makes its controller the monarch; both are triggers of the game's own.
+--   condition 'monarch': only if the controller is the monarch as it resolves.
+--   link 'until_opponent_monarch' (exile of a chosen permanent): "until an opponent becomes the
+--   monarch". The card returns to the battlefield under its owner's control when an opponent of
+--   the ability's controller becomes the monarch; the source leaving changes nothing.
+--   create_linked_token (target 'none', amount 0, token_card_id; a permanent's triggered ability):
+--   "the exiled card's owner creates an X/X token, where X is the mana value of the exiled card",
+--   for the cards another ability of the permanent exiled with link 'exiled_with_source' that are
+--   still in exile. Each owner gets one token (X is the total for several cards), and the link ends.
+--   exile_return (a chosen creature or permanent, amount 0): "exile it, then return that card to
+--   the battlefield under its owner's control" (a new object; a token doesn't return).
+--   condition 'it_returned_to_you' (a 'delayed' row after return_it): only if the card return_it
+--   returned is on the battlefield under the controller's control ("If it entered under your
+--   control, put a +1/+1 counter on this creature").
+--   grant_trigger may be a spell's own instruction ("Whenever ... this turn, ..."), and with
+--   target 'previous_target' the granted ability sees only events about that permanent ("Whenever
+--   that creature attacks ... this turn").
+--   amount_from 'recipient_hand' (damage to a player, amount 0): the number of cards in that
+--   player's hand as it resolves.
+--   condition 'not_escaped' (a triggered ability of a card with escape): only if the source
+--   permanent, still on the battlefield, didn't escape ("sacrifice it unless it escaped").
+--   shuffle_it_into_library (target 'none', amount 0; the card's own "put into a graveyard"
+--   trigger): its owner shuffles that card into their library. A card that has left the graveyard
+--   since stays where it is, but the library is still shuffled (rule 701.24c).
+--   return_it_from_graveyard (same triggers; target 'none'): return that card to the battlefield
+--   under its owner's control, with `amount` counters of counter_kind if both are given. The
+--   persist keyword adds its trigger by itself.
+--   owner_shuffles_graveyard (target 'none', amount 0; a triggered ability): the source card's owner
+--   shuffles their graveyard into their library ("its owner shuffles their graveyard into their
+--   library").
+--   amount_from 'discarded_nonland' (create_token, amount 0): one for each nonland card this
+--   ability's earlier discard instructions discarded.
+--   play_from_graveyard (target 'you', amount 0): until end of turn, you may play lands and cast
+--   spells from your graveyard, paying their costs as usual.
+--   exile_instead_of_graveyard (target 'you', amount 0): this turn, a card that would be put into
+--   your graveyard from anywhere is exiled instead.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -699,7 +762,8 @@ CREATE TABLE card_effects (
                                         'no_source_counters', 'controls_at_least', 'graveyard_at_least',
                                         'target_card_matches', 'revolt', 'library_empty', 'nth_resolution',
                                         'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches',
-                                        'lost_flip', 'won_flip', 'no_target_chosen')),
+                                        'lost_flip', 'won_flip', 'no_target_chosen',
+                                        'monarch', 'it_returned_to_you', 'not_escaped')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -724,7 +788,8 @@ CREATE TABLE card_effects (
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
-                                            'source_counters')),
+                                            'source_counters',
+                                            'recipient_hand', 'discarded_nonland')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -816,6 +881,14 @@ CREATE TABLE card_entering_counters (
 -- only by creatures with shadow). Ward is a becomes_target trigger written as card_triggers rows.
 -- storm (instants and sorceries only): the loader adds "When you cast this spell, copy it for each
 -- spell cast before it this turn" (rule 702.40).
+-- persist (a permanent): the loader adds "When this permanent is put into a graveyard from the
+-- battlefield, if it had no -1/-1 counters on it, return it to the battlefield under its owner's
+-- control with a -1/-1 counter on it" (rule 702.79).
+-- infect: its damage gives players poison counters and creatures -1/-1 counters (rule 702.90); a
+-- player with ten or more poison counters loses.
+-- cant_be_countered: "This spell can't be countered."
+-- protection_from_colored_spells (a permanent): "protection from spells that are one or more
+-- colors"; such a spell can't target it and its damage to it is prevented.
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -2463,5 +2536,121 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (386, 1, 'activated', 'apply_continuous', 0, 'attached', 2, 'adjust_stats', 1, 1, NULL);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, look_filter, link)
     VALUES (389, 1, 'triggered', 'exile_chosen', 1, 'you', 2, 1, 'nonartifact nonland', 'exiled_with_source');
+-- Original fixtures for the monarch, linked exile and blink (Stage 7 part 4, lane I).
+-- Crown Bearer makes its controller the monarch; Throne Guard punishes attacking the monarch;
+-- Court Jailer exiles until an opponent becomes the monarch; Royal Herald checks "if you're the
+-- monarch"; Arena Mentor grants a trigger about one creature; Rallying Cry (a sorcery) grants a
+-- once-per-damage-step trigger; Vault Warden leaves a token as large as the exiled card (367 is the
+-- token); Flicker Adept blinks; Dusk Shepherd exiles until the next end step and checks who got the
+-- card back; Fivefold Seal and Landbound Beast use domain; Tidewater Flat is a land with two basic
+-- land types.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (360, 'Crown Bearer', '{1}{W}', 'When this creature enters, you become the monarch.', 2, 2),
+    (361, 'Throne Guard', '{2}{R}', 'Whenever an opponent attacks you while you''re the monarch, this creature deals damage to that player equal to the number of cards in their hand.', 3, 3),
+    (362, 'Court Jailer', '{2}{W}', 'When this creature enters, exile target creature an opponent controls until an opponent becomes the monarch.', 2, 2),
+    (363, 'Royal Herald', '{1}{G}', 'Whenever this creature attacks, if you''re the monarch, you gain 2 life.', 2, 2),
+    (364, 'Arena Mentor', '{1}{G}', 'At the beginning of combat on your turn, put a +1/+1 counter on target creature. Whenever that creature attacks the monarch this turn, it gains trample until end of turn.', 2, 2),
+    (365, 'Rallying Cry', '{R}', 'Whenever one or more creatures you control deal combat damage to one or more players this turn, you gain 3 life.', NULL, NULL),
+    (366, 'Vault Warden', '{1}{W}', 'When this creature enters, exile up to one target nonland permanent an opponent controls. When this creature leaves the battlefield, the exiled card''s owner creates an X/X blue Phantom creature token, where X is the mana value of the exiled card.', 2, 2),
+    (367, 'Phantom', '', '', 0, 0),
+    (368, 'Flicker Adept', '{1}{U}', 'When this creature enters, exile up to one other target permanent, then return that card to the battlefield under its owner''s control.', 1, 1),
+    (369, 'Dusk Shepherd', '{1}{W}', 'Whenever this creature attacks, exile up to one other target nonland permanent. At the beginning of the next end step, return that card to the battlefield under its owner''s control. If it entered under your control, put a +1/+1 counter on this creature.', 2, 2),
+    (370, 'Fivefold Seal', '{5}{U}', 'This spell costs {1} less to cast for each basic land type among lands you control.', NULL, NULL),
+    (371, 'Landbound Beast', '{1}{G}', 'Landbound Beast''s power and toughness are each equal to the number of basic land types among lands you control.', 0, 0),
+    (372, 'Tidewater Flat', '', '', NULL, NULL);
+INSERT INTO card_types VALUES (360, 'Creature'), (361, 'Creature'), (362, 'Creature'), (363, 'Creature'),
+    (364, 'Creature'), (365, 'Sorcery'), (366, 'Creature'), (367, 'Creature'), (368, 'Creature'), (369, 'Creature'),
+    (370, 'Enchantment'), (371, 'Creature'), (372, 'Land');
+INSERT INTO card_subtypes VALUES (360, 'Human'), (361, 'Giant'), (362, 'Human'), (363, 'Elf'), (364, 'Elf'),
+    (366, 'Spirit'), (367, 'Phantom'), (368, 'Wizard'), (369, 'Dog'), (371, 'Beast'), (372, 'Plains'), (372, 'Island');
+INSERT INTO token_cards (card_id, colors) VALUES (367, 'U');
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES
+    (370, 1, 'domain_cost_reduction', 'self'),
+    (371, 1, 'stats_equal_domain', 'self');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, filter, granted, once_per_batch, monarch) VALUES
+    (360, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (361, 1, 'player_attacks', 'any', 'opponent', NULL, NULL, 0, 0, 'you_attacked'),
+    (362, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (363, 1, 'attacks', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (364, 1, 'step_begins', 'any', 'you', 'begin_combat', NULL, 0, 0, NULL),
+    (364, 2, 'attacks', 'any', 'any', NULL, NULL, 1, 0, 'attacked'),
+    (365, 1, 'deals_combat_damage', 'any', 'any', NULL, 'creature you_control', 1, 1, NULL),
+    (366, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (366, 2, 'leaves_battlefield', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (368, 1, 'enters', 'self', 'any', NULL, NULL, 0, 0, NULL),
+    (369, 1, 'attacks', 'self', 'any', NULL, NULL, 0, 0, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, condition, amount_from, link, then_delayed, counter_kind, token_card_id,
+                          continuous_operation, continuous_argument) VALUES
+    (360, 1, 'triggered', 'become_monarch', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (361, 1, 'triggered', 'damage', 0, 'opponent', 1, NULL, NULL, NULL, 'recipient_hand', NULL, NULL, NULL, NULL, NULL, NULL),
+    (362, 1, 'triggered', 'exile', 0, 'creature', 1, 'opponent_controls', NULL, NULL, NULL, 'until_opponent_monarch', NULL, NULL, NULL, NULL, NULL),
+    (363, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, 'monarch', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (364, 1, 'triggered', 'put_counters', 1, 'creature', 1, NULL, NULL, NULL, NULL, NULL, NULL, '+1/+1', NULL, NULL, NULL),
+    (364, 2, 'triggered', 'grant_trigger', 2, 'previous_target', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (364, 1, 'triggered', 'apply_continuous', 0, 'event_object', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'grant_keyword', 'trample'),
+    (365, 1, 'cast', 'grant_trigger', 1, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (365, 1, 'triggered', 'gain_life', 3, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (366, 1, 'triggered', 'exile', 0, 'permanent', 1, 'nonland opponent_controls', 1, NULL, NULL, 'exiled_with_source', NULL, NULL, NULL, NULL, NULL),
+    (366, 1, 'triggered', 'create_linked_token', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 367, NULL, NULL),
+    (368, 1, 'triggered', 'exile_return', 0, 'permanent', 1, 'another', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (369, 1, 'triggered', 'exile', 0, 'permanent', 1, 'another nonland', 1, NULL, NULL, NULL, 1, NULL, NULL, NULL, NULL),
+    (369, 1, 'delayed', 'return_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (369, 2, 'delayed', 'put_counters', 1, 'self', 1, NULL, NULL, 'it_returned_to_you', NULL, NULL, NULL, '+1/+1', NULL, NULL, NULL);
+-- Original fixtures for graveyard recursion and finishers (Stage 7 part 4, lane K).
+-- Tide Returner has escape and "sacrifice it unless it escaped"; Stubborn Mite persist; Rooted
+-- Giant shuffles itself into its owner's library from any graveyard arrival (and gains life when it
+-- dies); Plague Fang and Venom Whelp have infect; Iron Returner is shuffled into its owner's library
+-- instead of going to a graveyard; Unstoppable Ogre can't be countered; Spellproof Sentry has
+-- protection from colored spells; Memory Keeper makes its owner shuffle their graveyard into their
+-- library; Scrap Sifter counts the nonland cards it discards and has an ability activated from the
+-- graveyard; Grave Opening lets its caster play from the graveyard for the turn and exiles what
+-- would go there; Blank Dart is a colorless spell and Thorn Dart a green one.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (400, 'Tide Returner', '{1}{U}', 'When this creature enters, sacrifice it unless it escaped. Whenever this creature enters or attacks, you gain 1 life. Escape—{U}{U}, Exile two other cards from your graveyard.', 3, 3),
+    (401, 'Stubborn Mite', '{1}{G}', 'Persist', 2, 2),
+    (402, 'Rooted Giant', '{3}{G}', 'When this creature dies, you gain 2 life. When this card is put into a graveyard from anywhere, shuffle it into its owner''s library.', 5, 5),
+    (403, 'Plague Fang', '{1}{B}', 'Infect', 2, 2),
+    (404, 'Iron Returner', '{4}', 'If this card would be put into a graveyard from anywhere, reveal it and shuffle it into its owner''s library instead.', 4, 4),
+    (405, 'Unstoppable Ogre', '{2}{R}', 'This spell can''t be countered.', 3, 3),
+    (406, 'Spellproof Sentry', '{1}{W}', 'Protection from spells that are one or more colors', 2, 2),
+    (407, 'Memory Keeper', '{2}{U}', 'When this card is put into a graveyard from anywhere, its owner shuffles their graveyard into their library.', 2, 2),
+    (408, 'Scrap Sifter', '{1}{R}', 'When this creature enters, discard two cards, then draw two cards. For each nonland card discarded this way, create a 1/1 white Squire creature token. {2}{R}, Exile this card from your graveyard: Create a 1/1 white Squire creature token.', 2, 2),
+    (409, 'Grave Opening', '{1}{B}', 'Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.', NULL, NULL),
+    (410, 'Blank Dart', '{2}', 'Blank Dart deals 2 damage to any target.', NULL, NULL),
+    (411, 'Venom Whelp', '{2}{B}', 'Infect. When this creature enters, it deals 1 damage to any target.', 1, 1),
+    (412, 'Thorn Dart', '{G}', 'Thorn Dart deals 2 damage to target creature.', NULL, NULL);
+INSERT INTO card_types VALUES (400, 'Creature'), (401, 'Creature'), (402, 'Creature'), (403, 'Creature'),
+    (404, 'Artifact'), (404, 'Creature'), (405, 'Creature'), (406, 'Creature'), (407, 'Creature'),
+    (408, 'Creature'), (409, 'Sorcery'), (410, 'Instant'), (411, 'Creature'), (412, 'Instant');
+INSERT INTO card_subtypes VALUES (400, 'Elemental'), (401, 'Insect'), (402, 'Treefolk'), (403, 'Snake'),
+    (404, 'Golem'), (405, 'Ogre'), (406, 'Soldier'), (407, 'Wizard'), (408, 'Goblin'), (411, 'Snake');
+INSERT INTO card_keywords VALUES (401, 'persist'), (403, 'infect'), (411, 'infect'), (405, 'cant_be_countered'),
+    (406, 'protection_from_colored_spells');
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack, escape_exiles) VALUES (400, '{U}{U}', 0, 2);
+INSERT INTO card_zone_replacements (card_id, position, kind) VALUES (404, 1, 'shuffle_into_library_instead');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_graveyard) VALUES (408, 1, '{2}{R}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone) VALUES
+    (400, 1, 'enters', 'self', NULL), (400, 2, 'enters', 'self', NULL), (400, 3, 'attacks', 'self', NULL),
+    (402, 1, 'leaves_battlefield', 'self', 'graveyard'), (402, 2, 'put_into_graveyard', 'self', NULL),
+    (407, 1, 'put_into_graveyard', 'self', NULL),
+    (408, 1, 'enters', 'self', NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition, amount_from,
+                          token_card_id) VALUES
+    (400, 1, 'triggered', 'sacrifice_source', 0, 'none', 1, 'not_escaped', NULL, NULL),
+    (400, 1, 'triggered', 'gain_life', 1, 'you', 2, NULL, NULL, NULL),
+    (400, 1, 'triggered', 'gain_life', 1, 'you', 3, NULL, NULL, NULL),
+    (402, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, NULL),
+    (402, 1, 'triggered', 'shuffle_it_into_library', 0, 'none', 2, NULL, NULL, NULL),
+    (407, 1, 'triggered', 'owner_shuffles_graveyard', 0, 'none', 1, NULL, NULL, NULL),
+    (408, 1, 'triggered', 'discard', 2, 'you', 1, NULL, NULL, NULL),
+    (408, 2, 'triggered', 'draw', 2, 'you', 1, NULL, NULL, NULL),
+    (408, 3, 'triggered', 'create_token', 0, 'you', 1, NULL, 'discarded_nonland', 109),
+    (408, 1, 'activated', 'create_token', 1, 'you', 1, NULL, NULL, 109),
+    (409, 1, 'cast', 'play_from_graveyard', 0, 'you', 1, NULL, NULL, NULL),
+    (409, 2, 'cast', 'exile_instead_of_graveyard', 0, 'you', 1, NULL, NULL, NULL),
+    (410, 1, 'cast', 'damage', 2, 'any', 1, NULL, NULL, NULL),
+    (411, 1, 'enters', 'damage', 1, 'any', 1, NULL, NULL, NULL),
+    (412, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL);
 
 COMMIT;

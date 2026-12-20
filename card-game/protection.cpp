@@ -14,7 +14,8 @@ std::optional<source_qualities> describe_source(const Battle& b, int object_id) 
         if (entry.kind != stack_entry_kind::spell)
             if (const permanent* source = find_permanent(b, entry.source_object_id))
                 return permanent_qualities(b, *source);
-        return source_qualities{printed_colors(entry.source), entry.controller};
+        return source_qualities{printed_colors(entry.source), entry.controller,
+                                entry.kind == stack_entry_kind::spell};
     }
     return std::nullopt;
 }
@@ -22,6 +23,7 @@ std::optional<source_qualities> describe_source(const Battle& b, int object_id) 
 bool protects_from(const protection& shield, const source_qualities& source) {
     return shield.everything || (shield.colors & source.colors) != 0 ||
            (shield.colorless && source.colors == 0) ||
+           (shield.colored_spells && source.spell && source.colors != 0) ||
            (shield.player >= 0 && shield.player == source.controller);
 }
 

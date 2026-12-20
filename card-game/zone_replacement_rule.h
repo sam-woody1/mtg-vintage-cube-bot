@@ -13,7 +13,13 @@ enum class zone_replacement_kind {
     exile_if_dies,      // a creature that would die this turn is exiled instead (Battle::exile_if_dies)
     // "If this would enter, you may discard a land card instead. If you do, put it onto the
     // battlefield. If you don't, put it into its owner's graveyard."
-    discard_land_or_graveyard
+    discard_land_or_graveyard,
+    // "If this would be put into a graveyard from anywhere, reveal it and shuffle it into its owner's
+    // library instead" (the card's own, in every zone).
+    shuffle_into_library_instead,
+    // "If a card would be put into your graveyard from anywhere this turn, exile that card instead"
+    // (Player::graveyard_exile_turn).
+    exile_instead_of_graveyard
 };
 
 struct zone_replacement_rule {

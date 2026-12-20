@@ -7,10 +7,11 @@
 struct Battle;
 struct permanent;
 
-// What protection looks at in a source: its colors and its controller.
+// What protection looks at in a source: its colors, its controller and whether it is a spell.
 struct source_qualities {
     color_mask colors = 0;
     int controller = -1;
+    bool spell = false;   // a spell on the stack (not a permanent, and not an ability)
 };
 
 // A damage or targeting source: a permanent, a spell, or an ability (its source permanent, or

@@ -152,7 +152,17 @@ enum class effect_action {
     flip_coin,               // the controller flips a coin (the game's seeded rng); 'won_flip' / 'lost_flip' rows read it
     pay_mana,                // "you may pay {N}": the controller pays `mana` or declines; "if you do" follows a payment
     remove_counters_for_mana,   // remove every `counter_kind` counter from the source; add one of `mana` for each
-    player_protection        // the controller gains protection from everything until their next turn
+    player_protection,       // the controller gains protection from everything until their next turn
+    become_monarch,          // its controller becomes the monarch (rule 724)
+    create_linked_token,     // "the exiled card's owner creates an X/X token, where X is the mana value of
+                             // the exiled card": for the cards still exiled with the source
+    // About the card the trigger's event object became in its owner's graveyard ("it"):
+    return_it_from_graveyard,   // return it to the battlefield under its owner's control, with `amount`
+                                // counters of `counter_kind` if named (persist)
+    shuffle_it_into_library,    // its owner shuffles it into their library (shuffled even if it has left)
+    owner_shuffles_graveyard,   // the source card's owner shuffles their graveyard into their library
+    play_from_graveyard,        // until end of turn, the controller may play lands and cast spells from their graveyard
+    exile_instead_of_graveyard  // this turn, a card that would be put into the controller's graveyard is exiled instead
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -164,7 +174,9 @@ enum class impulse_duration { end_of_turn, end_of_your_next_turn, while_exiled }
 enum class exile_link {
     none,
     until_source_leaves,   // "until this leaves the battlefield": it returns when the source leaves
-    exiled_with_source     // "the exiled card": a later return_linked instruction returns it
+    exiled_with_source,    // "the exiled card": a later return_linked instruction returns it
+    until_opponent_monarch // "until an opponent becomes the monarch": it returns when an opponent of
+                           // the ability's controller becomes the monarch, whatever happens to the source
 };
 
 struct card;
@@ -208,7 +220,10 @@ enum class keyword {
     ravenous,        // enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters
     unblockable,     // "can't be blocked" (granted by effects, as in "It can't be blocked this turn")
     shadow,          // can block or be blocked by only creatures with shadow (rule 702.28)
-    storm            // the loader adds its cast trigger: copy it for each spell cast before it this turn
+    storm,           // the loader adds its cast trigger: copy it for each spell cast before it this turn
+    persist,         // the loader adds its trigger: it returns with a -1/-1 counter if it had none (rule 702.79)
+    infect,          // deals damage to players as poison counters and to creatures as -1/-1 counters (rule 702.90)
+    cant_be_countered   // "This spell can't be countered."
 };
 
 enum class card_type {
@@ -355,8 +370,12 @@ enum class effect_condition {
                         // creature is a Spirit"); nothing happens once it has left the battlefield
     lost_flip,          // the controller lost this ability's earlier coin flip ("If you lose the flip")
     won_flip,           // ... or won it
-    no_target_chosen    // every "up to" target of this ability was left unchosen: the other mode of
+    no_target_chosen,   // every "up to" target of this ability was left unchosen: the other mode of
                         // "choose one - <this>; or <something with a target>"
+    monarch,            // its controller is the monarch as it resolves ("If you're the monarch")
+    it_returned_to_you, // a 'delayed' row after return_it: the card returned to the battlefield under
+                        // the ability's controller's control ("If it entered under your control")
+    not_escaped,        // the source permanent didn't escape ("sacrifice it unless it escaped", rule 702.138)
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -410,6 +429,9 @@ struct effect {
     bool amount_is_half_library = false;   // half the cards in its controller's library, rounded up
     bool amount_is_count = false;          // permanents the controller controls matching count_filter
     bool amount_is_discarded = false;      // draw: the cards this ability's earlier instructions discarded
+    // create_token: the nonland cards this ability's earlier instructions discarded ("for each
+    // nonland card discarded this way").
+    bool amount_is_discarded_nonland = false;
     // copy_spell: the number of spells cast before the copied spell this turn (storm), or the
     // number of times its replicate cost was paid.
     bool amount_is_storm = false;
@@ -422,6 +444,7 @@ struct effect {
     int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
     int amount_kicked = 0;                 // "if this spell was kicked, ... N instead" (0: no change)
     bool amount_is_event_amount = false;   // the trigger's event amount ("deals that much damage")
+    bool amount_is_recipient_hand = false; // damage: the number of cards in the damaged player's hand
     // What happens to each object this instruction puts onto the battlefield or exiles:
     std::string counter_kind{};                 // put_counters, double_counters: "+1/+1", "wish", ...
     int token_card_id = 0;                      // create_token: the token's definition (a token card)
@@ -537,6 +560,9 @@ struct activated_ability {
     int life = 0;   // life paid as part of the cost
     activation_condition condition{};
     bool from_hand = false;   // activated from hand; discarding the card is part of the cost (cycling)
+    // Activated from its owner's graveyard; exiling the card is part of the cost ("Exile this card
+    // from your graveyard").
+    bool from_graveyard = false;
     // "Remove N counters of a kind from this permanent" is part of the cost; "any" is any kind.
     std::string remove_counter_kind{};
     int remove_counter_count = 0;
@@ -624,6 +650,11 @@ struct triggered_ability {
     // An intervening "if this artifact is tapped" (rule 603.4): the source permanent must match as
     // the event happens; its rows check it again with 'source_matches'. Empty: none.
     target_filter if_source_filter{};
+    // The monarch (rule 724) as the event happens. you_attacked (player_attacks): one or more of
+    // the creatures attack the ability's controller, who is the monarch ("whenever an opponent
+    // attacks you while you're the monarch"). attacked (attacks): the creature attacks a player
+    // who is the monarch ("whenever that creature attacks the monarch").
+    enum class monarch_rule { none, you_attacked, attacked } monarch = monarch_rule::none;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change
@@ -647,8 +678,12 @@ enum class static_effect {
     min_blockers,          // this creature can't be blocked except by `amount` or more creatures
     cant_be_blocked_by,    // this creature can't be blocked by creatures matching object_filter
     combat_damage_unpreventable,   // combat damage the affected creatures would deal can't be prevented
-    power_equals_count     // this creature's power is the number of permanents its controller controls
+    power_equals_count,    // this creature's power is the number of permanents its controller controls
                            // matching object_filter (a characteristic-defining ability, rule 604.3)
+    domain_cost_reduction, // this spell costs {1} less to cast for each basic land type among lands its
+                           // caster controls (works as it is cast, not on the battlefield)
+    stats_equal_domain     // this creature's power and toughness are each the number of basic land types
+                           // among lands its controller controls (characteristic-defining, rule 604.3)
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -719,6 +754,9 @@ struct additional_cost {
 struct graveyard_casting {
     mana_cost cost;
     bool exile_on_leave_stack = false;
+    // Escape (rule 702.138): exiling this many other cards from your graveyard is part of the cost
+    // (cost_choice::exile_ids), and the spell and the permanent it becomes have "escaped".
+    int escape_exiles = 0;
 };
 
 // A card's second face (card_faces): an adventure (rule 715) or a prepare spell.
@@ -784,6 +822,7 @@ struct card{
     std::vector<additional_cost> additional_costs{};     // discard, exile_graveyard and life: always paid
     std::vector<additional_cost> additional_choices{};   // "sacrifice a creature or discard a card": one is paid
     std::optional<graveyard_casting> cast_from_graveyard = std::nullopt;
+    std::vector<protection> protections{};   // printed "protection from ..." (card_keywords 'protection_from_...')
     std::vector<cost_option> cost_options{};   // alternative costs, evoke and kicker
     // A modal spell (rule 700.2): how many modes are chosen as it is cast, whether a mode may be
     // chosen more than once, and escalate (rule 702.120): cards discarded for each mode after the first.
@@ -815,7 +854,8 @@ struct card{
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
                    each.effect == static_effect::add_subtype ||
-                   each.effect == static_effect::power_equals_count;
+                   each.effect == static_effect::power_equals_count ||
+                   each.effect == static_effect::stats_equal_domain;
         });
     }
 
@@ -833,6 +873,7 @@ struct target_spec {
     // as it is; otherwise the card's colors.
     int source_object_id = 0;
     color_mask source_colors = 0;
+    bool source_is_spell = false;   // the targets are a spell's ("protection from spells that are ...")
     bool optional = false;   // "up to": may be left unchosen
     int group = 0;           // targets sharing a group must be different objects
 };

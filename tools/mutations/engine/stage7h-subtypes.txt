@@ -10,9 +10,9 @@
 === printed subtypes dropped
 @ continuous_effects.cpp
 <<<
-    return {&object, {object.source->types, object.source->subtypes, printed_colors(object.source),
+    projection result{&object, {object.source->types, object.source->subtypes, printed_colors(object.source),
 >>>
-    return {&object, {object.source->types, {}, printed_colors(object.source),
+    projection result{&object, {object.source->types, {}, printed_colors(object.source),
 
 === add_subtype in the ability layer
 @ continuous_effects.cpp
@@ -125,10 +125,8 @@
 === then_subtype not followed
 @ resolution.cpp
 <<<
-    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
-           !instruction.then_subtypes.empty();
+           !instruction.then_subtypes.empty() ||
 >>>
-    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none;
 
 === then_subtype ends at cleanup
 @ resolution.cpp
@@ -246,7 +244,5 @@
 === static add_subtype is no characteristic
 @ cards.h
 <<<
-            return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
-                   each.effect == static_effect::add_subtype;
+                   each.effect == static_effect::add_subtype ||
 >>>
-            return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword;

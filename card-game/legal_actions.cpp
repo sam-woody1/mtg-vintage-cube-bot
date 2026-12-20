@@ -312,9 +312,10 @@ struct lister {
     // The cost choices for casting `definition` (spell_id: its card, -1 for a copy).
     // `alternatives`: alternative and evoke costs may be used (casting from hand). `paid`: the
     // mana cost this way of casting pays instead of the printed one (a graveyard or permission
-    // cost), or null; its X and Phyrexian symbols are the ones chosen.
+    // cost), or null; its X and Phyrexian symbols are the ones chosen. `escape`: other graveyard
+    // cards exiled as part of an escape cost.
     std::vector<cost_choice> spell_costs(const card& definition, int spell_id, bool alternatives,
-                                         const mana_cost* paid) const {
+                                         const mana_cost* paid, int escape = 0) const {
         const auto& state = b.players[player];
         std::vector<const cost_option*> options{nullptr};
         const cost_option* kicker = nullptr;
@@ -358,7 +359,7 @@ struct lister {
             if (option)
                 for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
             const auto sacrifices = sacrifice_choices(b, player, 0, requirements);
-            const auto exiles = id_subsets(graveyard, exile_cost, exile_cost, cost_card_sets);
+            const auto exiles = id_subsets(graveyard, exile_cost + escape, exile_cost + escape, cost_card_sets);
             std::vector<std::vector<int>> pitches{{}}, returns{{}};
             if (option && option->exile_from_hand > 0)
                 pitches = id_subsets(hand_ids_except(spell_id, option->exile_filter), option->exile_from_hand,
@@ -441,10 +442,11 @@ struct lister {
     // Each way to cast `definition`: `make(targets, choice)` builds the action.
     template <class Make>
     void spells(const card& definition, int spell_id, bool alternatives, cost_choice base, Make make,
-                const mana_cost* paid = nullptr) const {
-        for (auto choice : spell_costs(definition, spell_id, alternatives, paid)) {
+                const mana_cost* paid = nullptr, int escape = 0) const {
+        for (auto choice : spell_costs(definition, spell_id, alternatives, paid, escape)) {
             choice.adventure = base.adventure;
             choice.back_face = base.back_face;
+            choice.graveyard_play = base.graveyard_play;
             const auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes),
                                           spell_id);
             if (with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); }))
@@ -595,12 +597,25 @@ struct lister {
         }
         for (const auto& object : state.graveyard) {
             // A land played from the graveyard (Crucible of Worlds) goes through cast_from_graveyard.
-            if (object.source->has_type(card_type::land) && may_play_lands_from_graveyard(b, player))
-                probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
-            if (!object.source->cast_from_graveyard) continue;
-            spells(object.source, object.id, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
+            // So does one played or cast because of "you may play lands and cast spells from your graveyard".
+            const bool any_card = may_play_from_graveyard(b, player);
+            if (object.source->has_type(card_type::land)) {
+                if (any_card || may_play_lands_from_graveyard(b, player))
+                    probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
+                continue;
+            }
+            const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{object.id, targets, std::nullopt, choice};
-            }, &object.source->cast_from_graveyard->cost);
+            };
+            const auto& own = object.source->cast_from_graveyard;   // flashback or escape
+            if (own) spells(object.source, object.id, false, {}, make, &own->cost, own->escape_exiles);
+            if (any_card) {   // for its own cost, or an alternative to it
+                cost_choice printed;
+                printed.graveyard_play = own.has_value();
+                spells(object.source, object.id, true, printed, make);
+            }
+            for (const auto& ability : object.source->activated_abilities)
+                if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
         }
         for (const auto& permission : b.cast_permissions) {
             if (permission.player != player) continue;
@@ -622,7 +637,8 @@ struct lister {
                     return prepared_cast_action{object.id, targets, std::nullopt, choice};
                 });
             for (const auto& ability : object.source->activated_abilities)
-                if (!ability.from_hand) activations(object.source, ability, object.id, &object);
+                if (!ability.from_hand && !ability.from_graveyard)
+                    activations(object.source, ability, object.id, &object);
         }
         all_mana_abilities();
     }

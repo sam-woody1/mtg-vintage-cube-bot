@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "continuous_effects.h"
 #include "effects.h"
+#include "monarch.h"
 
 #include <algorithm>
 #include <climits>
@@ -110,6 +111,10 @@ mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, co
             continue;
         result.generic_cost += ability.amount;
     }
+    // The spell's own reduction, after the increases (rule 601.2f): generic mana only, never below 0.
+    for (const auto& ability : spell.statics)
+        if (ability.effect == static_effect::domain_cost_reduction)
+            result.generic_cost = std::max(0, result.generic_cost - engine_detail::domain_count(b, caster));
     return result;
 }
 

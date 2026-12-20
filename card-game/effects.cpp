@@ -229,6 +229,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::pay_mana:
         case effect_action::remove_counters_for_mana:
         case effect_action::player_protection:
+        case effect_action::become_monarch:
+        case effect_action::create_linked_token:
         case effect_action::return_linked:
         case effect_action::schedule:
         case effect_action::source_to_library_top:
@@ -326,9 +328,13 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         }
         case effect_action::exile_return: {
             std::vector<zone_move> returns;
-            for (int id : permanent_ids(b, targets))
-                if (const auto moved = engine_detail::move_card(b, id, {zone::exile}))
+            for (int id : permanent_ids(b, targets)) {
+                // A token that has left the battlefield can't come back (rule 111.8).
+                const permanent* object = find_permanent(b, id);
+                const bool token = object && object->source->token;
+                if (const auto moved = engine_detail::move_card(b, id, {zone::exile}); moved && !token)
                     returns.push_back({*moved, {zone::battlefield}});
+            }
             engine_detail::move_cards_simultaneously(b, returns);
             break;
         }

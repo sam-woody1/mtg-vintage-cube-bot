@@ -54,6 +54,7 @@ struct stack_entry {
     bool kicked = false;         // a spell cast with its kicker paid
     bool evoked = false;         // a spell cast for its evoke cost
     bool dashed = false;         // a spell cast for its dash cost (rule 702.109)
+    bool escaped = false;        // a spell cast with escape (rule 702.138); so is the permanent it becomes
     bool alternative = false;    // a spell cast for an alternative cost (card_cost_options kind 'alternative')
     std::vector<int> modes{};    // a modal spell's chosen modes, in printed order (rule 700.2)
     // An adventure (rule 715.3): `source` is the adventure; the card is `whole_card`, which is what
@@ -70,6 +71,11 @@ struct stack_entry {
     // How many colors of mana were spent to cast it (converge, sunburst; rules 702.44a, 702.140b).
     int colors_spent = 0;
     int event_amount = 0;        // a triggered ability: its event's amount ("that much damage")
+    // A triggered ability whose event moved its object: the object it became where it went (a
+    // dying creature's card in the graveyard), for "return it" and "shuffle it into its owner's
+    // library". 0: it didn't move, or the event's object is already that object.
+    int event_moved_id = 0;
+    int source_owner = -1;       // a triggered ability: the owner of its source as it triggered
     // A divided instruction's amount for each of its targets, in order (cost_choice::division).
     std::vector<int> division{};
     int replicate = 0;     // a spell: how many times its replicate cost was paid
@@ -119,6 +125,7 @@ struct resolution_progress {
     bool spell_to_exile = false;     // exile_self
     std::vector<int> target_powers;   // each target's power as resolution began; -1 if not a permanent
     int discarded = 0;                // the cards this ability's discard instructions have discarded so far
+    int discarded_nonland = 0;        // ... and how many of them weren't land cards
     int moved_mana_value = 0;         // the total mana value of the cards the last top_to_hand moved
     // The first targeted graveyard card as resolution began, for "if it's a green card" after it
     // has moved (last known information, rule 608.2h).
@@ -141,6 +148,9 @@ struct resolution_progress {
     int copies_left = -1;
     bool copy_paid = false;
     std::optional<bool> flip_won;   // this ability's last coin flip (flip_coin), if it has flipped
+    // The physical card (card_identity::id) the last return_it instruction returned to the
+    // battlefield ("If it entered under your control"); 0: none.
+    int returned_card = 0;
 };
 
 struct priority_state {
