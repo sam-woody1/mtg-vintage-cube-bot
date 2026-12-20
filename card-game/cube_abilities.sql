@@ -2475,3 +2475,52 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1372, 1, 'triggered', 'draw', 3, 'opponent', 2),
     (1372, 2, 'triggered', 'source_to_opponent', 0, 'none', 2),
     (1372, 3, 'triggered', 'untap_source', 0, 'none', 2);
+-- Stage 7 part 3 (lane G)
+-- Ragavan, Nimble Pilferer: Whenever Ragavan deals combat damage to a player, create a Treasure
+-- token and exile the top card of that player's library. Until end of turn, you may cast that
+-- card. / Dash {1}{R}
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1194, 1, 'deals_combat_damage', 'self');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1194, 1, 'dash', '{1}{R}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          then_play) VALUES
+    (1194, 1, 'triggered', 'create_token', 1, 'you', 1, 3013, NULL),
+    (1194, 2, 'triggered', 'exile_library_top', 1, 'opponent', 1, NULL, 'cast');
+
+-- Laelia, the Blade Reforged: Haste / Whenever Laelia attacks, exile the top card of your
+-- library. You may play that card this turn. / Whenever one or more cards are put into exile from
+-- your library and/or your graveyard, put a +1/+1 counter on Laelia.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, from_zone, once_per_batch) VALUES
+    (1211, 1, 'attacks', 'self', 'any', NULL, 0),
+    (1211, 2, 'put_into_exile', 'any', 'you', 'library|graveyard', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind,
+                          then_play) VALUES
+    (1211, 1, 'triggered', 'exile_library_top', 1, 'you', 1, NULL, 'play'),
+    (1211, 1, 'triggered', 'put_counters', 1, 'self', 2, '+1/+1', NULL);
+
+-- Elite Spellbinder: Flying / When this creature enters, look at target opponent's hand. You may
+-- exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A
+-- spell cast this way costs {2} more to cast.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1023, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, look_filter,
+                          then_play, then_play_until, then_play_cost_increase, then_play_by_owner) VALUES
+    (1023, 1, 'triggered', 'look_hand', 0, 'opponent', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1023, 2, 'triggered', 'exile_chosen', 1, 'opponent', 1, 1, 'nonland', 'play', 'while_exiled', 2, 1);
+
+-- Practiced Scrollsmith: First strike / When this creature enters, exile target noncreature,
+-- nonland card from your graveyard. Until the end of your next turn, you may cast that card.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1430, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          then_play, then_play_until) VALUES
+    (1430, 1, 'triggered', 'exile_graveyard_card', 0, 'own_graveyard_card', 1, 'noncreature nonland', 'cast',
+         'end_of_your_next_turn');
+
+-- Tersa Lightshatter: Haste / When Tersa Lightshatter enters, discard up to two cards, then draw
+-- that many cards. / Whenever Tersa Lightshatter attacks, if there are seven or more cards in your
+-- graveyard, exile a card at random from your graveyard. You may play that card this turn.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_graveyard_count) VALUES
+    (1216, 1, 'enters', 'self', 0), (1216, 2, 'attacks', 'self', 7);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, amount_from,
+                          condition, condition_count, then_play) VALUES
+    (1216, 1, 'triggered', 'discard_chosen', 2, 'you', 1, 1, NULL, NULL, 0, NULL),
+    (1216, 2, 'triggered', 'draw', 0, 'you', 1, NULL, 'discarded', NULL, 0, NULL),
+    (1216, 1, 'triggered', 'exile_graveyard_random', 1, 'you', 2, NULL, NULL, 'graveyard_at_least', 7, 'play');

@@ -1,0 +1,357 @@
+# Stage 7 part 3 (lane G): impulse play (then_play), put_into_exile, dash, "discard up to N, then
+# draw that many", exile_graveyard_random and the intervening graveyard count.
+
+=== dashed spell isn't marked
+@ battle.cpp
+<<<
+    entry.dashed = option && option->kind == cost_option_kind::dash;
+>>>
+    entry.dashed = false;
+
+=== permission ignores cost increase
+@ battle.cpp
+<<<
+    base.generic_cost += form.cost_increase;
+>>>
+
+=== permission land plays need no land terms
+@ battle.cpp
+<<<
+            if (option.terms.lands && plain && play_land_object(b, player, object_id, object->source)) return true;
+>>>
+            if (plain && play_land_object(b, player, object_id, object->source)) return true;
+
+=== permission land plays ignore choices
+@ battle.cpp
+<<<
+            if (option.terms.lands && plain && play_land_object(b, player, object_id, object->source)) return true;
+>>>
+            if (option.terms.lands && play_land_object(b, player, object_id, object->source)) return true;
+
+=== permission casts never offer alternatives
+@ battle.cpp
+<<<
+                       option.terms.alternatives && !option.alternate_cost, form))
+>>>
+                       false, form))
+
+=== free permission casts offer alternatives
+@ battle.cpp
+<<<
+                       option.terms.alternatives && !option.alternate_cost, form))
+>>>
+                       option.terms.alternatives, form))
+
+=== grants allow lands without terms
+@ casting_permissions.cpp
+<<<
+    if (definition.has_type(card_type::land) ? !terms.lands
+>>>
+    if (definition.has_type(card_type::land) ? false
+
+=== next-turn permission not usable after this turn
+@ casting_permissions.cpp
+<<<
+            (permission.lasting || permission.turn == b.turn_number || permission.terms.until_end_of_turn_of >= 0))
+>>>
+            (permission.lasting || permission.turn == b.turn_number))
+
+=== next-turn permission expires at the first cleanup
+@ casting_permissions.cpp
+<<<
+        return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
+>>>
+        return true;
+
+=== next-turn permission expires in the granting turn
+@ casting_permissions.cpp
+<<<
+        return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
+>>>
+        return until < 0 || b.active_player == until;
+
+=== next-turn permission expires at opponent's cleanup
+@ casting_permissions.cpp
+<<<
+        return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
+>>>
+        return until < 0 || b.players[until].turns_started > entry.turns_started;
+
+=== next-turn permission never expires
+@ casting_permissions.cpp
+<<<
+        return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
+>>>
+        return until < 0;
+
+=== dashed permanent has no haste
+@ continuous_effects.cpp
+<<<
+    if (object.dashed && std::find(keywords.begin(), keywords.end(), keyword::haste) == keywords.end())
+>>>
+    if (false)
+
+=== dashed haste missing on the fast path
+@ continuous_effects.cpp
+<<<
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) || (object.dashed && ability == keyword::haste)
+>>>
+    return no_continuous_effects(b) ? object.source->has_keyword(ability)
+
+=== dash gives every keyword
+@ continuous_effects.cpp
+<<<
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) || (object.dashed && ability == keyword::haste)
+>>>
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) || object.dashed
+
+=== exiled lands not listed
+@ legal_actions.cpp
+<<<
+                probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, {}});
+                continue;
+>>>
+                continue;
+
+=== listing never offers permission alternatives
+@ legal_actions.cpp
+<<<
+            spells(object->source, object->id, permission.terms.alternatives && !permission.alternate_cost, {},
+>>>
+            spells(object->source, object->id, false, {},
+
+=== or_from ignored
+@ triggers.cpp
+<<<
+    if (condition.from && condition.from != event.from && (!condition.or_from || condition.or_from != event.from))
+>>>
+    if (condition.from && condition.from != event.from)
+
+=== intervening graveyard count ignored
+@ triggers.cpp
+<<<
+        static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
+>>>
+        false) return;
+
+=== intervening graveyard count off by one
+@ triggers.cpp
+<<<
+        static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
+>>>
+        static_cast<int>(b.players[controller].graveyard.size()) <= ability.if_graveyard_count) return;
+
+=== permanents forget dash
+@ zones.cpp
+<<<
+            incoming.dashed = to.dashed;
+>>>
+
+=== no put_into_exile from graveyards
+@ zones.cpp
+<<<
+                   (origin == trigger_zone::library || origin == trigger_zone::graveyard)) {
+>>>
+                   origin == trigger_zone::library) {
+
+=== put_into_exile from any zone
+@ zones.cpp
+<<<
+                   (origin == trigger_zone::library || origin == trigger_zone::graveyard)) {
+>>>
+                   true) {
+
+=== each exiled card its own batch
+@ zones.cpp
+<<<
+            if (exile_batch == 0) exile_batch = b.next_event_batch++;
+>>>
+            exile_batch = b.next_event_batch++;
+
+=== then_play not a follow-up
+@ resolution.cpp
+<<<
+    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
+           instruction.then_play != impulse_play::none;
+>>>
+    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none;
+
+=== impulse lands never playable
+@ resolution.cpp
+<<<
+            terms.lands = instruction.then_play == impulse_play::play;
+>>>
+            terms.lands = false;
+
+=== impulse spells always playable lands
+@ resolution.cpp
+<<<
+            terms.lands = instruction.then_play == impulse_play::play;
+>>>
+            terms.lands = true;
+
+=== impulse cost increase dropped
+@ resolution.cpp
+<<<
+            terms.cost_increase = instruction.then_play_cost_increase;
+>>>
+
+=== impulse alternatives always
+@ resolution.cpp
+<<<
+            terms.alternatives = !instruction.then_play_free;
+>>>
+            terms.alternatives = true;
+
+=== impulse alternatives never
+@ resolution.cpp
+<<<
+            terms.alternatives = !instruction.then_play_free;
+>>>
+            terms.alternatives = false;
+
+=== next turn treated as this turn
+@ resolution.cpp
+<<<
+                terms.until_end_of_turn_of = entry.controller;
+>>>
+                terms.until_end_of_turn_of = -1;
+
+=== owner never plays
+@ resolution.cpp
+<<<
+            const int player = instruction.then_play_by_owner && location
+>>>
+            const int player = false && location
+
+=== free play costs mana
+@ resolution.cpp
+<<<
+                                            instruction.then_play_free ? std::optional<mana_cost>{mana_cost{}}
+>>>
+                                            false ? std::optional<mana_cost>{mana_cost{}}
+
+=== while exiled lasts only this turn
+@ resolution.cpp
+<<<
+                                            false, instruction.then_play_until == impulse_duration::while_exiled,
+>>>
+                                            false, false,
+
+=== draw that many draws none
+@ resolution.cpp
+<<<
+                                                     : instruction.amount_is_discarded  ? progress.discarded
+>>>
+                                                     : instruction.amount_is_discarded  ? 0
+
+=== discarded count not kept
+@ resolution.cpp
+<<<
+                progress.discarded += static_cast<int>(held.size());   // "then draw that many"
+>>>
+
+=== dash return ignores a permanent that left
+@ resolution.cpp
+<<<
+            if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::hand});
+>>>
+            move_card(b, entry.event_object_id, {zone::hand});
+
+=== dash never returns
+@ resolution.cpp
+<<<
+            if (id && dashed && dash != rows.end() && find_permanent(b, *id))
+>>>
+            if (false)
+
+=== hard cast returns like dash
+@ resolution.cpp
+<<<
+            if (id && dashed && dash != rows.end() && find_permanent(b, *id))
+>>>
+            if (id && dash != rows.end() && find_permanent(b, *id))
+
+=== random exile always the first card
+@ resolution.cpp
+<<<
+            engine_rng::shuffle(ids, b.rng);
+>>>
+
+=== random exile takes them all
+@ resolution.cpp
+<<<
+            ids.resize(std::min(ids.size(), static_cast<std::size_t>(instruction.amount)));
+>>>
+
+=== random exile not tracked
+@ resolution.cpp
+<<<
+                        instruction.action == effect_action::exile_library_top ||
+                        instruction.action == effect_action::exile_graveyard_random;
+>>>
+                        instruction.action == effect_action::exile_library_top;
+
+=== library exile takes one
+@ resolution.cpp
+<<<
+                int count = instruction.amount;
+>>>
+                int count = 1;
+
+=== library exile from the bottom
+@ resolution.cpp
+<<<
+                for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count) {
+>>>
+                for (auto it = library.begin(); count > 0 && it != library.end(); ++it, --count) {
+
+=== loader: dash is an alternative
+@ cards.cpp
+<<<
+    else if (kind == "dash") option.kind = cost_option_kind::dash;
+>>>
+    else if (kind == "dash") option.kind = cost_option_kind::alternative;
+
+=== loader: no dash return row
+@ cards.cpp
+<<<
+            add_dash_return(c);
+>>>
+
+=== loader: or_from not read
+@ cards.cpp
+<<<
+        condition.or_from = trigger_zone::graveyard;
+>>>
+
+=== loader: if_graveyard_count not read
+@ cards.cpp
+<<<
+    if (row.supplied("if_graveyard_count")) ability.if_graveyard_count = row.integer("if_graveyard_count");
+>>>
+
+=== loader: free not read
+@ cards.cpp
+<<<
+        if (row.supplied("then_play_free")) e.then_play_free = row.flag("then_play_free");
+>>>
+
+=== loader: by_owner not read
+@ cards.cpp
+<<<
+        if (row.supplied("then_play_by_owner")) e.then_play_by_owner = row.flag("then_play_by_owner");
+>>>
+
+=== loader: cost increase not read
+@ cards.cpp
+<<<
+            e.then_play_cost_increase = row.integer("then_play_cost_increase");   // positive (schema)
+>>>
+
+=== loader: discarded not read
+@ cards.cpp
+<<<
+            else if (from == "discarded") e.amount_is_discarded = true;
+>>>
+            else if (from == "discarded") e.amount = 1;

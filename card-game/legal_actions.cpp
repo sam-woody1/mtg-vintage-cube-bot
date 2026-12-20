@@ -532,7 +532,12 @@ struct lister {
             const auto location = engine_detail::locate_card(b, permission.object_id);
             const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
             if (!object) continue;
-            spells(object->source, object->id, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
+            if (object->source->has_type(card_type::land)) {   // "you may play that card": a land play
+                probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, {}});
+                continue;
+            }
+            spells(object->source, object->id, permission.terms.alternatives && !permission.alternate_cost, {},
+                   [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return permitted_cast_action{object->id, permission.id, targets, std::nullopt, choice};
             }, permission.alternate_cost ? &*permission.alternate_cost : nullptr);
         }

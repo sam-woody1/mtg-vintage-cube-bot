@@ -893,6 +893,34 @@ worktrees and are merged, tested and mutation-checked together.
 - Mutations: `tools/mutations/stage7i-combat-attack-triggers.txt` and
   `tools/mutations/engine/stage7i-combat.txt`.
 
+### Part 3 (lane G): impulse play and dash (done, 307 playable)
+
+- Cards: Ragavan, Nimble Pilferer, Laelia, the Blade Reforged, Elite Spellbinder, Practiced
+  Scrollsmith and Tersa Lightshatter. Tests are in `tests/cube_stage7j_tests.cpp`.
+- Engine: impulse play. An exiling instruction (`exile_library_top`, new; `exile_graveyard_random`,
+  new; `exile_chosen`; `exile_graveyard_card`) can grant "you may play/cast that card" with the
+  `then_play` columns: lands too (`play`) or spells only (`cast`); this turn, until the end of
+  your next turn, or for as long as it stays exiled; free, or costing {N} more; to the
+  controller or to the card's owner. It extends the temporary cast permissions (an exiled land is
+  played with a land play, through `permitted_cast_action`, and listed by `legal_game_actions`).
+- Engine: trigger event `put_into_exile` ("whenever one or more cards are put into exile from your
+  library and/or your graveyard"), with from_zone `library|graveyard` and `once_per_batch`.
+- Engine: dash (cost option kind `dash`): haste while dashed, and the loader adds the delayed
+  "return it to its owner's hand at the beginning of the next end step".
+- Engine: "discard up to N cards, then draw that many" (`discard_chosen` for 'you' with
+  optional, and draw `amount_from 'discarded'`), and an intervening "if there are N or more cards
+  in your graveyard" (`card_triggers.if_graveyard_count`, rows rechecked with
+  `graveyard_at_least`).
+- Fix: a permanent's keywords on the no-continuous-effects fast path now include dash's haste.
+- Engine tests (fixtures 320-326) are in `tests/impulse_tests.cpp` and
+  `tests/legal_actions_tests.cpp`. Mutations: `tools/mutations/stage7j-impulse.txt` and
+  `engine/impulse.txt`.
+- Not done, with blockers: Chandra, Torch of Defiance (casting during resolution, emblem),
+  Etali, Primal Conqueror (casting any number during resolution, poison counters), Urza, Lord
+  High Artificer (tapping an artifact for mana and a Construct token with a characteristic-defining
+  power), Fallen Shinobi (ninjutsu), The Legend of Roku (Sagas and firebending). A permission
+  can't cast an adventure or back face (as before).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

@@ -6,6 +6,14 @@
 
 struct Battle;
 
+// An impulse permission's terms ("You may play that card until the end of your next turn").
+struct play_permission_terms {
+    bool lands = false;          // "play": a land may be played with it (using a land play), not only cast
+    int cost_increase = 0;       // "A spell cast this way costs {N} more to cast"
+    bool alternatives = false;   // an alternative cost (evoke, dash, ...) may be paid instead of the mana cost
+    int until_end_of_turn_of = -1;   // "until the end of your next turn": this player's (-1: this turn)
+};
+
 struct temporary_cast_permission {
     int id;
     int player;
@@ -15,16 +23,20 @@ struct temporary_cast_permission {
     std::optional<mana_cost> alternate_cost;
     bool exile_on_leave_stack;
     bool lasting = false;   // for as long as the card stays in that zone (an adventure, rule 715.4), not this turn
+    play_permission_terms terms{};
+    int turns_started = 0;  // terms.until_end_of_turn_of's Player::turns_started when it was granted
 };
 
 bool grant_temporary_cast_permission(Battle& b, int player, int object_id,
                                      const std::optional<mana_cost>& alternate_cost = std::nullopt,
-                                     bool exile_on_leave_stack = false, bool lasting = false);
+                                     bool exile_on_leave_stack = false, bool lasting = false,
+                                     const play_permission_terms& terms = {});
 
 // Reports the player's active grants, independently of current timing or mana.
 std::vector<temporary_cast_permission> temporary_cast_options(const Battle& b, int player, int object_id);
 
-// Permission ID 0 tries the grants in order. Use a specific ID to choose a
+// Permission ID 0 tries the grants in order. A land is played with a grant whose terms allow it
+// (no targets or cost choices). Use a specific ID to choose a
 // cost and stack-exit treatment when several grants apply to the same card.
 bool cast_with_permission(Battle& b, int player, int object_id,
                           const std::vector<target>& targets = {},

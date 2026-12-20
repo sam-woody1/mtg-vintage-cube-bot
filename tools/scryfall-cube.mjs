@@ -34,7 +34,7 @@ const supportedMana = /^(?:\{(?:[WUBRGC]|\d+|X|[WUBRG]\/[WUBRGP])\})*$/u;
 // They need no card_keywords row.
 const handWrittenKeywords = new Set(["ward", "prepared", "transform", "equip", "crew", "evoke", "escalate", "kicker", "delirium", "surveil", "fading", "treasure", "forestcycling", "food", "investigate", "landfall", "double", "cycling", "flashback", "islandcycling", "landcycling", "metalcraft",
   "scry", "surveil", "threshold", "typecycling", "plainscycling", "mountaincycling", "magecraft", "revolt", "mill",
-  "delve", "buyback", "swampcycling",
+  "delve", "buyback", "swampcycling", "dash",
   // Commander deck building only: it does nothing in a two-player cube game.
   "choose a background"]);
 // Stage 7 part 2 (lane C): converge, sunburst, explore and fight, and Mawloc's named ability.

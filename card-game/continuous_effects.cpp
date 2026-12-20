@@ -35,6 +35,8 @@ projection printed(const permanent& object) {
     projection result{&object, {object.source->types, object.source->subtypes, printed_colors(object.source),
                                 object.source->keywords, {}},
                       object.source->power.value_or(0), object.source->toughness.value_or(0)};
+    // Dash: "As long as this permanent's dash cost was paid, it has haste" (rule 702.109a).
+    if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
     for (const auto& [kind, granted] : keyword_counters)
         if (object.counter_count(kind) > 0 && !result.view.has_keyword(granted)) result.view.keywords.push_back(granted);
     return result;
@@ -408,8 +410,10 @@ bool current_has_subtype(const Battle& b, const permanent& object, const std::st
 }
 
 bool current_has_keyword(const Battle& b, const permanent& object, keyword ability) {
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || has_keyword_counter(object, ability) :
-        current_characteristics(b, object).has_keyword(ability);
+    // A dashed permanent's haste is its own (printed()).
+    return no_continuous_effects(b) ? object.source->has_keyword(ability) || has_keyword_counter(object, ability) ||
+                                          (object.dashed && ability == keyword::haste)
+                                    : current_characteristics(b, object).has_keyword(ability);
 }
 
 bool has_printed_abilities(const Battle& b, const permanent& object) {

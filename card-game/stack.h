@@ -53,6 +53,7 @@ struct stack_entry {
     bool uncounterable = false;  // "that spell can't be countered"
     bool kicked = false;         // a spell cast with its kicker paid
     bool evoked = false;         // a spell cast for its evoke cost
+    bool dashed = false;         // a spell cast for its dash cost (rule 702.109)
     bool alternative = false;    // a spell cast for an alternative cost (card_cost_options kind 'alternative')
     std::vector<int> modes{};    // a modal spell's chosen modes, in printed order (rule 700.2)
     // An adventure (rule 715.3): `source` is the adventure; the card is `whole_card`, which is what
@@ -103,6 +104,7 @@ struct resolution_progress {
     bool spell_to_library = false;   // shuffle_self_into_library: where the spell goes as it finishes
     bool spell_to_exile = false;     // exile_self
     std::vector<int> target_powers;   // each target's power as resolution began; -1 if not a permanent
+    int discarded = 0;                // the cards this ability's discard instructions have discarded so far
     int moved_mana_value = 0;         // the total mana value of the cards the last top_to_hand moved
     // The first targeted graveyard card as resolution began, for "if it's a green card" after it
     // has moved (last known information, rule 608.2h).

@@ -1,0 +1,57 @@
+# Stage 7 part 3 (lane G): impulse play and dash cube cards.
+ragavan no dash | DELETE FROM card_cost_options WHERE card_id=1194
+ragavan dash free | UPDATE card_cost_options SET mana_cost='{R}' WHERE card_id=1194
+ragavan dash as alternative | UPDATE card_cost_options SET kind='alternative' WHERE card_id=1194
+ragavan no treasure | DELETE FROM card_effects WHERE card_id=1194 AND position=1
+ragavan two treasures | UPDATE card_effects SET amount=2 WHERE card_id=1194 AND position=1
+ragavan no exile | DELETE FROM card_effects WHERE card_id=1194 AND position=2
+ragavan exiles own library | UPDATE card_effects SET target='you' WHERE card_id=1194 AND position=2
+ragavan exiles two | UPDATE card_effects SET amount=2 WHERE card_id=1194 AND position=2
+ragavan can't cast | UPDATE card_effects SET then_play=NULL WHERE card_id=1194 AND position=2
+ragavan plays lands | UPDATE card_effects SET then_play='play' WHERE card_id=1194 AND position=2
+ragavan free | UPDATE card_effects SET then_play_free=1 WHERE card_id=1194 AND position=2
+ragavan until next turn | UPDATE card_effects SET then_play_until='end_of_your_next_turn' WHERE card_id=1194 AND position=2
+ragavan any combat damage | UPDATE card_triggers SET event='attacks' WHERE card_id=1194
+ragavan power 3 | UPDATE cards SET power=3 WHERE id=1194
+laelia no attack exile | DELETE FROM card_effects WHERE card_id=1211 AND ability_index=1
+laelia exiles two | UPDATE card_effects SET amount=2 WHERE card_id=1211 AND ability_index=1
+laelia cast only | UPDATE card_effects SET then_play='cast' WHERE card_id=1211 AND ability_index=1
+laelia while exiled | UPDATE card_effects SET then_play_until='while_exiled' WHERE card_id=1211 AND ability_index=1
+laelia exiles opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1211 AND ability_index=1
+laelia no counters | DELETE FROM card_effects WHERE card_id=1211 AND ability_index=2
+laelia two counters | UPDATE card_effects SET amount=2 WHERE card_id=1211 AND ability_index=2
+laelia each card | UPDATE card_triggers SET once_per_batch=0 WHERE card_id=1211 AND ability_index=2
+laelia any player | UPDATE card_triggers SET player='any' WHERE card_id=1211 AND ability_index=2
+laelia library only | UPDATE card_triggers SET from_zone='library' WHERE card_id=1211 AND ability_index=2
+laelia graveyard only | UPDATE card_triggers SET from_zone='graveyard' WHERE card_id=1211 AND ability_index=2
+laelia no haste | DELETE FROM card_keywords WHERE card_id=1211 AND keyword='haste'
+spellbinder no look | DELETE FROM card_effects WHERE card_id=1023 AND position=1
+spellbinder no exile | DELETE FROM card_effects WHERE card_id=1023 AND position=2
+spellbinder lands too | UPDATE card_effects SET look_filter=NULL WHERE card_id=1023 AND position=2
+spellbinder must exile | UPDATE card_effects SET optional=NULL WHERE card_id=1023 AND position=2
+spellbinder owner can't play | UPDATE card_effects SET then_play=NULL, then_play_until=NULL, then_play_cost_increase=NULL, then_play_by_owner=NULL WHERE card_id=1023 AND position=2
+spellbinder controller plays | UPDATE card_effects SET then_play_by_owner=NULL WHERE card_id=1023 AND position=2
+spellbinder costs 1 more | UPDATE card_effects SET then_play_cost_increase=1 WHERE card_id=1023 AND position=2
+spellbinder no tax | UPDATE card_effects SET then_play_cost_increase=NULL WHERE card_id=1023 AND position=2
+spellbinder this turn | UPDATE card_effects SET then_play_until=NULL WHERE card_id=1023 AND position=2
+spellbinder no flying | DELETE FROM card_keywords WHERE card_id=1023 AND keyword='flying'
+scrollsmith no exile | DELETE FROM card_effects WHERE card_id=1430
+scrollsmith creatures | UPDATE card_effects SET target_filter='nonland' WHERE card_id=1430
+scrollsmith lands | UPDATE card_effects SET target_filter='noncreature' WHERE card_id=1430
+scrollsmith can't cast | UPDATE card_effects SET then_play=NULL, then_play_until=NULL WHERE card_id=1430
+scrollsmith this turn | UPDATE card_effects SET then_play_until=NULL WHERE card_id=1430
+scrollsmith while exiled | UPDATE card_effects SET then_play_until='while_exiled' WHERE card_id=1430
+scrollsmith free | UPDATE card_effects SET then_play_free=1 WHERE card_id=1430
+scrollsmith no first strike | DELETE FROM card_keywords WHERE card_id=1430 AND keyword='first_strike'
+tersa no discard | DELETE FROM card_effects WHERE card_id=1216 AND ability_index=1 AND position=1
+tersa discard one | UPDATE card_effects SET amount=1 WHERE card_id=1216 AND ability_index=1 AND position=1
+tersa no draw | DELETE FROM card_effects WHERE card_id=1216 AND ability_index=1 AND position=2
+tersa draws two | UPDATE card_effects SET amount=2, amount_from=NULL WHERE card_id=1216 AND ability_index=1 AND position=2
+tersa no attack exile | DELETE FROM card_effects WHERE card_id=1216 AND ability_index=2
+tersa six cards | UPDATE card_triggers SET if_graveyard_count=6 WHERE card_id=1216 AND ability_index=2; UPDATE card_effects SET condition_count=6 WHERE card_id=1216 AND ability_index=2
+tersa eight cards | UPDATE card_triggers SET if_graveyard_count=8 WHERE card_id=1216 AND ability_index=2; UPDATE card_effects SET condition_count=8 WHERE card_id=1216 AND ability_index=2
+tersa no threshold | UPDATE card_triggers SET if_graveyard_count=0 WHERE card_id=1216 AND ability_index=2; UPDATE card_effects SET condition=NULL, condition_count=0 WHERE card_id=1216 AND ability_index=2
+tersa exiles two | UPDATE card_effects SET amount=2 WHERE card_id=1216 AND ability_index=2
+tersa cast only | UPDATE card_effects SET then_play='cast' WHERE card_id=1216 AND ability_index=2
+tersa until next turn | UPDATE card_effects SET then_play_until='end_of_your_next_turn' WHERE card_id=1216 AND ability_index=2
+tersa no haste | DELETE FROM card_keywords WHERE card_id=1216 AND keyword='haste'

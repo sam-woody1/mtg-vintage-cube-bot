@@ -28,6 +28,7 @@ struct zone_destination {
     bool sacrificed = false; // from the battlefield: it is being sacrificed (raises a sacrificed event)
     bool transformed = false; // battlefield: a double-faced card enters with its back face up
     int colors_spent = 0;     // battlefield: how many colors of mana its spell was cast with (sunburst)
+    bool dashed = false;     // battlefield: its spell was cast for its dash cost
 };
 
 struct zone_move {

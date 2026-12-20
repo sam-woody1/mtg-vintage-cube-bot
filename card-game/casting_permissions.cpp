@@ -15,18 +15,21 @@ bool is_permission_source(zone area) {
 
 bool grant_temporary_cast_permission(Battle& b, int player, int object_id,
                                      const std::optional<mana_cost>& alternate_cost,
-                                     bool exile_on_leave_stack, bool lasting) {
+                                     bool exile_on_leave_stack, bool lasting, const play_permission_terms& terms) {
     if (b.step == turn_step::game_over || !valid_player(player)) return false;
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location || !is_permission_source(location->area)) return false;
     const auto* object = engine_detail::spell_cast_card_at(b, *location);
-    if (!object || object->source->has_type(card_type::land)) return false;
+    if (!object) return false;
     const card& definition = object->source;
-    if (!definition.is_permanent() && !definition.has_type(card_type::instant) &&
-        !definition.has_type(card_type::sorcery)) return false;
+    if (definition.has_type(card_type::land) ? !terms.lands
+        : !definition.is_permanent() && !definition.has_type(card_type::instant) &&
+              !definition.has_type(card_type::sorcery)) return false;
 
     b.cast_permissions.push_back({b.next_cast_permission_id++, player, object_id, location->area,
-                                  b.turn_number, alternate_cost, exile_on_leave_stack, lasting});
+                                  b.turn_number, alternate_cost, exile_on_leave_stack, lasting, terms});
+    if (valid_player(terms.until_end_of_turn_of))
+        b.cast_permissions.back().turns_started = b.players[terms.until_end_of_turn_of].turns_started;
     return true;
 }
 
@@ -38,7 +41,8 @@ std::vector<temporary_cast_permission> temporary_cast_options(const Battle& b, i
     std::vector<temporary_cast_permission> options;
     for (const auto& permission : b.cast_permissions)
         if (permission.player == player && permission.object_id == object_id &&
-            permission.source_zone == location->area && (permission.lasting || permission.turn == b.turn_number))
+            permission.source_zone == location->area &&
+            (permission.lasting || permission.turn == b.turn_number || permission.terms.until_end_of_turn_of >= 0))
             options.push_back(permission);
     return options;
 }
@@ -50,8 +54,13 @@ void engine_detail::revoke_cast_permissions(Battle& b, int object_id) {
     }), permissions.end());
 }
 
+// At cleanup: "this turn" grants end, and "until the end of your next turn" ones end in that
+// player's next turn (a turn of theirs that began after the grant).
 void engine_detail::expire_cast_permissions(Battle& b) {
     auto& permissions = b.cast_permissions;
-    permissions.erase(std::remove_if(permissions.begin(), permissions.end(),
-                                     [](const auto& entry) { return !entry.lasting; }), permissions.end());
+    permissions.erase(std::remove_if(permissions.begin(), permissions.end(), [&b](const auto& entry) {
+        if (entry.lasting) return false;
+        const int until = entry.terms.until_end_of_turn_of;
+        return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
+    }), permissions.end());
 }

@@ -7,6 +7,7 @@
 #include "permanent_choice.h"
 #include "continuous_effects.h"
 #include "damage.h"
+#include "rng.h"
 
 #include <algorithm>
 #include <utility>
@@ -74,7 +75,8 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
 
 bool has_follow_ups(const effect& instruction) {
     return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
-           !instruction.then_subtypes.empty();
+           !instruction.then_subtypes.empty() ||
+           instruction.then_play != impulse_play::none;
 }
 
 // The physical card of an object, or 0 if it can't be found.
@@ -97,7 +99,10 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
     if (progress.follow_up_cards.empty() || b.zone_moves) return;
     const effect& instruction = entry.source->effects[progress.order[progress.follow_up_effect]];
     const bool exiled = instruction.action == effect_action::exile || instruction.action == effect_action::exile_chosen ||
-                        instruction.action == effect_action::exile_hand;
+                        instruction.action == effect_action::exile_hand ||
+                        instruction.action == effect_action::exile_graveyard_card ||
+                        instruction.action == effect_action::exile_library_top ||
+                        instruction.action == effect_action::exile_graveyard_random;
     for (int card : std::exchange(progress.follow_up_cards, {})) {
         int object_id = 0;
         if (exiled) {
@@ -109,6 +114,22 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
                     if (each.identity.id == card) object_id = each.id;
         }
         if (object_id == 0) continue;
+        if (instruction.then_play != impulse_play::none) {   // "You may play that card this turn"
+            play_permission_terms terms;
+            terms.lands = instruction.then_play == impulse_play::play;
+            terms.cost_increase = instruction.then_play_cost_increase;
+            terms.alternatives = !instruction.then_play_free;
+            if (instruction.then_play_until == impulse_duration::end_of_your_next_turn)
+                terms.until_end_of_turn_of = entry.controller;
+            const auto location = engine_detail::locate_card(b, object_id);
+            const int player = instruction.then_play_by_owner && location
+                ? engine_detail::identity_at(b, *location).owner : entry.controller;
+            grant_temporary_cast_permission(b, player, object_id,
+                                            instruction.then_play_free ? std::optional<mana_cost>{mana_cost{}}
+                                                                       : std::nullopt,
+                                            false, instruction.then_play_until == impulse_duration::while_exiled,
+                                            terms);
+        }
         if (instruction.then_gains) {
             continuous_effect gains;
             gains.target_id = object_id;
@@ -182,7 +203,9 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         const auto& filter = instruction.card_choice();
         switch (instruction.action) {
             case effect_action::draw:
-                engine_detail::draw_cards(b, player, instruction.amount_is_half_library ? half_library : count);
+                engine_detail::draw_cards(b, player, instruction.amount_is_half_library ? half_library
+                                                     : instruction.amount_is_discarded  ? progress.discarded
+                                                                                        : count);
                 break;
             case effect_action::put_from_hand:
                 if (engine_detail::start_hand_put(b, player, count, filter)) return true;
@@ -246,7 +269,10 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 // Held top card first; each goes on top in turn, so the first ends on top.
                 for (auto it = held.rbegin(); it != held.rend(); ++it) moves.push_back({*it, {zone::library}});
                 break;
-            default: engine_detail::discard_cards(b, held); break;
+            default:
+                engine_detail::discard_cards(b, held);
+                progress.discarded += static_cast<int>(held.size());   // "then draw that many"
+                break;
         }
         if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
         apply_follow_ups(b, entry, progress);
@@ -320,6 +346,41 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::exile_it:
             if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::exile});
             return must_wait();
+        case effect_action::return_it_to_hand:   // dash: a permanent that left since is a new object
+            if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::hand});
+            return must_wait();
+        case effect_action::exile_graveyard_random: {   // the cards move together
+            std::vector<int> ids;
+            for (const auto& each : b.players[entry.controller].graveyard) ids.push_back(each.id);
+            engine_rng::shuffle(ids, b.rng);
+            ids.resize(std::min(ids.size(), static_cast<std::size_t>(instruction.amount)));
+            std::vector<zone_move> moves;
+            std::vector<int> cards;
+            for (int id : ids) {
+                moves.push_back({id, {zone::exile}});
+                cards.push_back(identity_of(b, id));
+            }
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            apply_follow_ups(b, entry, progress);
+            return must_wait();
+        }
+        case effect_action::exile_library_top: {   // the cards move together, face up
+            std::vector<zone_move> moves;
+            std::vector<int> cards;
+            for (int player : recipients(b, entry, instruction, chosen)) {
+                const auto& library = b.players[player].library;
+                int count = instruction.amount;
+                for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count) {
+                    moves.push_back({it->id, {zone::exile}});
+                    cards.push_back(it->identity.id);
+                }
+            }
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            apply_follow_ups(b, entry, progress);
+            return must_wait();
+        }
         case effect_action::return_it:
             // The ID is the exiled card's: one that has left exile since is a new object.
             if (locate_card(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::battlefield});
@@ -570,6 +631,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         destination.x = entry.x;
         destination.evoked = entry.evoked;
         destination.colors_spent = entry.colors_spent;
+        destination.dashed = entry.dashed;
         destination.transformed = entry.back_face;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
         // A copy ceases to exist instead (rule 707.10a: start_moves removes it).
@@ -579,7 +641,19 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             const auto id = engine_detail::move_card(b, entry.id, zone_destination{zone::exile});
             if (id) grant_temporary_cast_permission(b, caster, *id, std::nullopt, false, true);
         } else {
-            engine_detail::move_card(b, entry.id, destination);
+            // The entry is gone once the spell has moved.
+            const card_ref source = entry.source;
+            const int controller = entry.controller;
+            const bool dashed = entry.dashed;
+            const auto id = engine_detail::move_card(b, entry.id, destination);
+            // Dash: "return the permanent this spell becomes to its owner's hand at the beginning of
+            // the next end step" (rule 702.109a), with the delayed row the loader added.
+            const auto& rows = source->effects;
+            const auto dash = std::find_if(rows.begin(), rows.end(), [](const effect& row) {
+                return row.action == effect_action::return_it_to_hand;
+            });
+            if (id && dashed && dash != rows.end() && find_permanent(b, *id))
+                b.delayed_triggers.push_back({source, controller, dash->ability_index, *id, *id});
         }
         if (to_library) engine_detail::shuffle_library(b, owner);
     } else {

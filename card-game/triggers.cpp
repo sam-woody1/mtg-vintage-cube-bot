@@ -29,7 +29,8 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
     if (condition.player == trigger_player::you && event.player != controller) return false;
     if (condition.player == trigger_player::opponent && (event.player < 0 || event.player == controller))
         return false;
-    if (condition.from && condition.from != event.from) return false;
+    if (condition.from && condition.from != event.from && (!condition.or_from || condition.or_from != event.from))
+        return false;
     if (condition.to && condition.to != event.to) return false;
     if (condition.step && condition.step != event.step) return false;
     if (condition.nth_this_turn > 0 && condition.nth_this_turn != event.nth_this_turn) return false;
@@ -52,6 +53,8 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     }
     if (ability.if_controls_count > 0 &&
         controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
+    if (ability.if_graveyard_count > 0 &&
+        static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
     if (ability.condition.evoked) {
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;

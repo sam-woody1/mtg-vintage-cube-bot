@@ -97,6 +97,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
+            incoming.dashed = to.dashed;
             incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
             if (incoming.x > 0)
                 for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
@@ -225,12 +226,14 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     std::vector<game_event> arrivals;
     std::vector<int> ids;
     std::vector<int> left_battlefield;
+    int exile_batch = 0;   // "one or more cards are put into exile": these cards together
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
         if (!from || from->area == plan.move.destination.area) continue;
         if (from->area == zone::battlefield) left_battlefield.push_back(plan.move.object_id);
         const auto origin = trigger_zone_of(from->area);
         const auto destination = plan.move.destination.area;
+        const int owner = identity_at(b, *from).owner;
         const int id = move(b, *from, plan.move.destination);
         ids.push_back(id);
         if (destination == zone::battlefield) {
@@ -243,6 +246,12 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
                 arrivals.push_back({trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard});
             if (plan.move.discard)
                 arrivals.push_back({trigger_event::discards, id, player, trigger_zone::hand, trigger_zone::graveyard});
+        } else if (destination == zone::exile &&
+                   (origin == trigger_zone::library || origin == trigger_zone::graveyard)) {
+            if (exile_batch == 0) exile_batch = b.next_event_batch++;
+            game_event event{trigger_event::put_into_exile, id, owner, origin, trigger_zone::exile};
+            event.batch = exile_batch;
+            arrivals.push_back(event);
         }
     }
     for (auto& event : arrivals) {

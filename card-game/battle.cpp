@@ -31,8 +31,8 @@ static bool can_cast_now(const Battle& b, int player_index, const card& c){
 }
 
 // Plays the land with this object ID from wherever it is (the hand, or a graveyard with Crucible
-// of Worlds). The caller checks that the player may play it from there.
-static bool play_land_object(Battle& b, int player_index, int object_id, const card_ref& land){
+// of Worlds, or exile with a permission). The caller checks that the player may play it from there.
+static bool play_land_object(Battle& b, int player_index, int object_id, card_ref land){
     Player& p = b.players[player_index];
     if (!is_main_phase_of(b, player_index) || !b.priority.stack.empty()) return false;
     if (p.lands_played_this_turn >= land_plays_allowed(b, player_index)) return false;
@@ -279,6 +279,7 @@ struct cast_form {
     const card_ref* whole_card = nullptr;
     int prepared_id = 0;
     bool back_face = false;   // whole_card is a modal double-faced card cast as its back face
+    int cost_increase = 0;    // a permission's "costs {N} more to cast"
 };
 
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
@@ -296,7 +297,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (choice.option != 0) {
         option = definition.cost_option_at(choice.option);
         if (!alternatives || !option ||
-            (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke) ||
+            (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke &&
+             option->kind != cost_option_kind::dash) ||
             !cost_option_allowed(b, player_index, *option))
             return false;
     }
@@ -325,6 +327,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     mana_cost base = option ? option->mana : cost;
     if (kicker) base += kicker->mana;
     if (buyback) base += buyback->mana;
+    base.generic_cost += form.cost_increase;
 
     // check everything before changing anything
     if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
@@ -371,6 +374,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.colors_spent = payment->colors;
     entry.kicked = kicker != nullptr;
     entry.evoked = option && option->kind == cost_option_kind::evoke;
+    entry.dashed = option && option->kind == cost_option_kind::dash;
     entry.alternative = option && option->kind == cost_option_kind::alternative;
     entry.bought_back = buyback != nullptr;
     entry.modes = *modes;
@@ -463,10 +467,23 @@ bool cast_with_permission(Battle& b, int player, int object_id, const std::vecto
     const auto location = engine_detail::locate_card(b, object_id);
     const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
     if (!object) return false;
+    const bool land = object->source->has_type(card_type::land);
+    const bool plain = targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
+                       choice.phyrexian_life.empty() && choice.sacrifice_ids.empty() && choice.discard_ids.empty() &&
+                       choice.exile_ids.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
+                       choice.return_ids.empty() && choice.modes.empty() && choice.tap_ids.empty() &&
+                       !choice.adventure && !choice.back_face;
     for (const auto& option : options) {
         if (permission_id != 0 && permission_id != option.id) continue;
+        if (land) {   // "You may play that card": a land play (rule 305.1)
+            if (option.terms.lands && plain && play_land_object(b, player, object_id, object->source)) return true;
+            continue;
+        }
         const mana_cost& cost = option.alternate_cost ? *option.alternate_cost : object->source->cost;
-        if (cast_spell(b, player, *location, *object, cost, option.exile_on_leave_stack, targets, allocation, choice))
+        cast_form form;
+        form.cost_increase = option.terms.cost_increase;
+        if (cast_spell(b, player, *location, *object, cost, option.exile_on_leave_stack, targets, allocation, choice,
+                       option.terms.alternatives && !option.alternate_cost, form))
             return true;
     }
     return false;

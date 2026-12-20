@@ -372,3 +372,9 @@ Questing Beast
 Gut, True Soul Zealot
 Adeline, Resplendent Cathar
 Coveted Jewel
+# Stage 7 part 3 (lane G)
+Ragavan, Nimble Pilferer
+Laelia, the Blade Reforged
+Elite Spellbinder
+Practiced Scrollsmith
+Tersa Lightshatter

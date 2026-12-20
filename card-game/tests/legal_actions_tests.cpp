@@ -805,6 +805,43 @@ void test_ability_targets(const std::vector<card>& deck, const std::vector<card>
     }));
 }
 
+// Impulse permissions: a land is played with a "play" permission; a spell's alternative cost is
+// offered unless the permission is free. Dash is a cost option of a hand card.
+void test_impulse_actions(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "legal actions: impulse permissions and dash\n";
+    fixture f(deck, all);
+    const auto exile = [&](const std::string& name) {
+        const int index = put_in_hand(f.b, 0, f.get(name));
+        return engine_detail::move_card(f.b, f.b.players[0].hand[index].id, {zone::exile}).value_or(0);
+    };
+    const int land = exile("Mountain"), ember = exile("Quick Ember"), free_ember = exile("Quick Ember");
+    play_permission_terms play;
+    play.lands = true;
+    play.alternatives = true;
+    CHECK(!grant_temporary_cast_permission(f.b, 0, land));   // a land needs a "play" permission
+    CHECK(grant_temporary_cast_permission(f.b, 0, land, std::nullopt, false, false, play));
+    CHECK(grant_temporary_cast_permission(f.b, 0, ember, std::nullopt, false, false, play));
+    CHECK(grant_temporary_cast_permission(f.b, 0, free_ember, mana_cost{}, false, false, play));
+    f.ready(0, {"Gutter Prowler"}, pool_of(0, 0, 0, 1, 0, 1));
+    const int prowler = f.hand_id(0, "Gutter Prowler");
+    const auto actions = check_listing(f.b, decision_kind::priority, "impulse permissions");
+    CHECK(count_if_of<permitted_cast_action>(actions, [&](const permitted_cast_action& a) {
+        return a.object_id == land && a.targets.empty();
+    }) == 1);
+    CHECK(count_if_of<permitted_cast_action>(actions, [&](const permitted_cast_action& a) {
+        return a.object_id == ember && a.choice.option == 1;
+    }) > 0);
+    CHECK(count_if_of<permitted_cast_action>(actions, [&](const permitted_cast_action& a) {
+        return a.object_id == free_ember && a.choice.option == 1;
+    }) == 0);
+    CHECK(count_if_of<permitted_cast_action>(actions, [&](const permitted_cast_action& a) {
+        return a.object_id == free_ember;
+    }) > 0);
+    CHECK(count_if_of<play_action>(actions, [&](const play_action& a) {
+        return a.object_id == prowler && a.choice.option == 1;
+    }) == 1);
+}
+
 void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_opening_hand_and_advance(deck);
     test_priority(deck, all);
@@ -825,4 +862,5 @@ void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<ca
     test_stage7_costs(deck, all);
     test_take_look_rest_to_graveyard(deck, all);
     test_ability_targets(deck, all);
+    test_impulse_actions(deck, all);
 }

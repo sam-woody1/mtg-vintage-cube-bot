@@ -103,6 +103,14 @@ INSERT INTO card_types VALUES (1020, 'Creature');
 INSERT INTO card_supertypes VALUES (1020, 'Legendary');
 INSERT INTO card_subtypes VALUES (1020, 'Human'), (1020, 'Soldier');
 
+-- Elite Spellbinder (CubeList.txt line 23) https://scryfall.com/card/stx/17/elite-spellbinder
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1023, 'Elite Spellbinder', '{2}{W}', 'Flying
+When this creature enters, look at target opponent''s hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast.', 3, 1, NULL);
+INSERT INTO card_types VALUES (1023, 'Creature');
+INSERT INTO card_subtypes VALUES (1023, 'Human'), (1023, 'Cleric');
+INSERT INTO card_keywords VALUES (1023, 'flying');
+
 -- Flickerwisp (CubeList.txt line 25) https://scryfall.com/card/2x2/11/flickerwisp
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1025, 'Flickerwisp', '{1}{W}{W}', 'Flying
@@ -821,6 +829,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1193, 'Creature');
 INSERT INTO card_subtypes VALUES (1193, 'Orc');
 
+-- Ragavan, Nimble Pilferer (CubeList.txt line 194) https://scryfall.com/card/mh2/138/ragavan-nimble-pilferer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1194, 'Ragavan, Nimble Pilferer', '{R}', 'Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player''s library. Until end of turn, you may cast that card.
+Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it''s returned from the battlefield to its owner''s hand at the beginning of the next end step.)', 2, 1, NULL);
+INSERT INTO card_types VALUES (1194, 'Creature');
+INSERT INTO card_supertypes VALUES (1194, 'Legendary');
+INSERT INTO card_subtypes VALUES (1194, 'Monkey'), (1194, 'Pirate');
+
 -- Embereth Shieldbreaker // Battle Display (CubeList.txt line 196) https://scryfall.com/card/clb/792/embereth-shieldbreaker-battle-display
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1196, 'Embereth Shieldbreaker', '{1}{R}', '', 2, 1, NULL);
@@ -887,12 +903,31 @@ Choose a Background (You can have a Background as a second commander.)', 2, 2, N
 INSERT INTO card_types VALUES (1210, 'Creature');
 INSERT INTO card_supertypes VALUES (1210, 'Legendary');
 INSERT INTO card_subtypes VALUES (1210, 'Goblin'), (1210, 'Shaman');
+-- Laelia, the Blade Reforged (CubeList.txt line 211) https://scryfall.com/card/soc/246/laelia-the-blade-reforged
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1211, 'Laelia, the Blade Reforged', '{2}{R}', 'Haste
+Whenever Laelia attacks, exile the top card of your library. You may play that card this turn.
+Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1211, 'Creature');
+INSERT INTO card_supertypes VALUES (1211, 'Legendary');
+INSERT INTO card_subtypes VALUES (1211, 'Spirit'), (1211, 'Warrior');
+INSERT INTO card_keywords VALUES (1211, 'haste');
 
 -- Simian Spirit Guide (CubeList.txt line 215) https://scryfall.com/card/tsr/190/simian-spirit-guide
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1215, 'Simian Spirit Guide', '{2}{R}', 'Exile this card from your hand: Add {R}.', 2, 2, NULL);
 INSERT INTO card_types VALUES (1215, 'Creature');
 INSERT INTO card_subtypes VALUES (1215, 'Ape'), (1215, 'Spirit');
+
+-- Tersa Lightshatter (CubeList.txt line 216) https://scryfall.com/card/tdm/127/tersa-lightshatter
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1216, 'Tersa Lightshatter', '{2}{R}', 'Haste
+When Tersa Lightshatter enters, discard up to two cards, then draw that many cards.
+Whenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1216, 'Creature');
+INSERT INTO card_supertypes VALUES (1216, 'Legendary');
+INSERT INTO card_subtypes VALUES (1216, 'Orc'), (1216, 'Wizard');
+INSERT INTO card_keywords VALUES (1216, 'haste');
 
 -- Flametongue Kavu (CubeList.txt line 218) https://scryfall.com/card/yeoe/41/flametongue-kavu
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1731,6 +1766,14 @@ INSERT INTO card_supertypes VALUES (4428, 'Legendary');
 INSERT INTO card_subtypes VALUES (4428, 'Elemental'), (4428, 'Hero');
 INSERT INTO card_keywords VALUES (4428, 'flying'), (4428, 'prowess'), (4428, 'hexproof');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1428, 4428, 'modal');
+
+-- Practiced Scrollsmith (CubeList.txt line 430) https://scryfall.com/card/sos/210/practiced-scrollsmith
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1430, 'Practiced Scrollsmith', '{R}{R/W}{W}', 'First strike
+When this creature enters, exile target noncreature, nonland card from your graveyard. Until the end of your next turn, you may cast that card.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1430, 'Creature');
+INSERT INTO card_subtypes VALUES (1430, 'Dwarf'), (1430, 'Cleric');
+INSERT INTO card_keywords VALUES (1430, 'first_strike');
 
 -- Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar (CubeList.txt line 434) https://scryfall.com/card/mh3/242/tamiyo-inquisitive-student-tamiyo-seasoned-scholar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

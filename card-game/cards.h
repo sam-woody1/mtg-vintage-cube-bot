@@ -144,8 +144,16 @@ enum class effect_action {
     fight,                   // the source creature and the target creature fight (rule 701.14)
     sorceries_as_flash,      // until your next turn, the controller may cast sorceries as though they had flash
     cant_block,              // the recipient creature, or creatures the recipient player controls, can't block this turn
-    cant_be_blocked          // ... can't be blocked this turn
+    cant_be_blocked,         // ... can't be blocked this turn
+    exile_library_top,       // each recipient exiles the top `amount` cards of their library (face up, together)
+    exile_graveyard_random,  // the recipient exiles `amount` cards at random from their graveyard (together)
+    return_it_to_hand        // dash's delayed instruction: return it to its owner's hand (only the loader writes it)
 };
+
+// "You may play that card" (an impulse): what each card an exile instruction puts into exile may
+// be played as, by whom and for how long.
+enum class impulse_play { none, cast, play };   // play: a land may be played too (rule 305.1)
+enum class impulse_duration { end_of_turn, end_of_your_next_turn, while_exiled };
 
 // How an exile is linked to the permanent whose ability exiled the card (rule 610.3).
 enum class exile_link {
@@ -390,6 +398,7 @@ struct effect {
     bool amount_is_source_power = false;   // the source's power (last known, if it has left)
     bool amount_is_half_library = false;   // half the cards in its controller's library, rounded up
     bool amount_is_count = false;          // permanents the controller controls matching count_filter
+    bool amount_is_discarded = false;      // draw: the cards this ability's earlier instructions discarded
     target_filter count_filter{};
     int amount_multiplier = 1;             // multiplies amount_x and amount_from amounts ("twice X", "-X")
     int amount_kicked = 0;                 // "if this spell was kicked, ... N instead" (0: no change)
@@ -418,6 +427,13 @@ struct effect {
     int mode = 0;                          // a modal spell's mode this instruction belongs to (0: not modal)
     target_filter filter{};   // further restricts a chosen target
     bool optional = false;    // "you may": the controller chooses whether to do it as it resolves
+    // Impulse: each card this instruction exiles may then be cast (or played) by the controller, or
+    // by the card's owner, until then_play_until; without paying its mana cost, or for N more.
+    impulse_play then_play = impulse_play::none;
+    impulse_duration then_play_until = impulse_duration::end_of_turn;
+    bool then_play_free = false;
+    int then_play_cost_increase = 0;
+    bool then_play_by_owner = false;
     effect_details details{};
     // Converge: the amount is the number of colors of mana spent to cast the spell (amount_from
     // 'colors_spent').
@@ -561,6 +577,8 @@ struct triggered_ability {
     // "Whenever one or more ...": triggers once for all the objects that leave the battlefield
     // together (rule 603.2c), not once for each.
     bool once_per_batch = false;
+    // An intervening "if there are N or more cards in your graveyard" (rule 603.4); 0: none.
+    int if_graveyard_count = 0;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change
@@ -619,7 +637,9 @@ const triggered_ability* preset_trigger(effect_event event);
 // delve (rule 702.66): each card exiled from your graveyard while casting it pays for {1}
 // (cost_choice::delve_ids). buyback (rule 702.27): an optional additional mana cost; a spell cast
 // with it goes to its owner's hand as it resolves (cost_choice::buyback).
-enum class cost_option_kind { alternative, evoke, kicker, delve, buyback };
+// dash (rule 702.109): an alternative cost; the permanent has haste and returns to its owner's hand
+// at the beginning of the next end step. The loader adds that delayed instruction.
+enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash };
 // When an alternative cost may be used.
 enum class cost_option_condition { none, not_your_turn, your_turn, control };
 struct cost_option {

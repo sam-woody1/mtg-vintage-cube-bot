@@ -237,6 +237,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::sacrifice_it:
         case effect_action::exile_it:
         case effect_action::return_it:
+        case effect_action::return_it_to_hand:
+        case effect_action::exile_library_top:   // resolution moves the cards together
+        case effect_action::exile_graveyard_random:
             break;
         case effect_action::cant_block:
         case effect_action::cant_be_blocked:

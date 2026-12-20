@@ -193,6 +193,9 @@ CREATE TABLE card_graveyard_casting (
 --     cost_choice::buyback); a spell cast with it goes to its owner's hand as it resolves.
 --   delve: no columns of its own (rule 702.66): each card exiled from your graveyard while
 --     casting it (cost_choice::delve_ids) pays for one generic mana of the total cost.
+--   dash: a creature's alternative mana_cost (rule 702.109), and nothing else. The permanent has
+--     haste, and the loader adds the delayed trigger that returns it to its owner's hand at the
+--     beginning of the next end step.
 -- An alternative or evoke cost pays any of: mana_cost, life, exile_from_hand cards matching
 -- exile_filter, return_to_hand permanents you control matching return_filter, and sacrifice
 -- permanents matching sacrifice_filter ("you may sacrifice a Mountain rather than pay this
@@ -201,7 +204,7 @@ CREATE TABLE card_graveyard_casting (
 CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
-    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback')),
+    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -269,7 +272,9 @@ CREATE TABLE card_draw_replacements (
 --             combat, as one or more creatures are declared as attackers: "whenever you attack")
 --             or attackers_unblocked (once, as blockers are declared, if one or more creatures
 --             attacking a player rather than a planeswalker aren't blocked: "whenever one or more
---             creatures an opponent controls attack you and aren't blocked"). Both have no object.
+--             creatures an opponent controls attack you and aren't blocked"; both have no object) or put_into_exile (a card is put
+--             into exile from a library or a graveyard; from_zone 'library', 'graveyard' or
+--             'library|graveyard' says which, player whose card it is; once_per_batch: "one or more").
 --   subject : 'self' (this object), 'another' (any other object) or 'any'. Player events
 --             (step_begins, draws, discards, plays_land, you_become_target) use 'any'.
 --   filter  : target filter terms the event's object must match; "you_control" means the
@@ -350,11 +355,12 @@ CREATE TABLE card_triggers (
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
-        'player_attacks', 'attackers_unblocked')),
+        'player_attacks', 'attackers_unblocked', 'put_into_exile')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
-    from_zone TEXT CHECK (from_zone IN ('library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack')),
+    from_zone TEXT CHECK (from_zone IN ('library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack',
+                                        'library|graveyard')),
     to_zone TEXT CHECK (to_zone IN ('library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack')),
     step TEXT CHECK (step IN ('upkeep', 'draw', 'main1', 'begin_combat', 'main2', 'end')),
     nth_this_turn INTEGER NOT NULL DEFAULT 0 CHECK (nth_this_turn >= 0),
@@ -371,6 +377,9 @@ CREATE TABLE card_triggers (
     -- 1: "Whenever one or more ... die": leaves_battlefield triggers once for everything that
     -- leaves the battlefield at the same time (rule 603.2c).
     once_per_batch INTEGER NOT NULL DEFAULT 0 CHECK (once_per_batch IN (0, 1)),
+    -- An intervening "if there are N or more cards in your graveyard" (rule 603.4): it triggers only
+    -- then, and each of its effect rows checks it again with condition 'graveyard_at_least'.
+    if_graveyard_count INTEGER NOT NULL DEFAULT 0 CHECK (if_graveyard_count >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -429,6 +438,13 @@ CREATE TABLE card_triggers (
 --   transform: this double-faced permanent turns to its other face (target 'self', amount 0;
 --   rule 701.28). Nothing happens if it has transformed since the ability was put on the stack.
 --   look_hand: the controller looks at the player's hand (amount 0).
+--   amount_from 'discarded' (draw, amount 0): as many cards as this ability's earlier discard or
+--   discard_chosen instructions discarded ("discard up to two cards, then draw that many").
+--   discard_chosen with target 'you' and optional 1: "discard up to `amount` cards" of your choice.
+--   exile_graveyard_random (target 'you'): exile `amount` cards at random from your graveyard,
+--   together; then_play may follow.
+--   exile_library_top: the player (one player recipient) exiles the top `amount` cards of their
+--   library, face up and together; with then_play the controller may play them (see then_play).
 --   exile_chosen: as discard_chosen, but the chosen cards are exiled.
 --   look_library_top: the controller looks at the top card of the player's library (amount 0).
 --   look_random_hand: the controller looks at a card at random from the player's hand (amount 0).
@@ -637,7 +653,7 @@ CREATE TABLE card_effects (
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
-                                            'colors_spent', 'event_amount')),
+                                            'colors_spent', 'event_amount', 'discarded')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -645,6 +661,18 @@ CREATE TABLE card_effects (
     -- needs it.
     until_your_next_turn INTEGER CHECK (until_your_next_turn IN (0, 1)),
     then_delayed INTEGER CHECK (then_delayed IN (0, 1)),
+    -- Impulse (exile_library_top, exile_chosen, exile_graveyard_card): each card the instruction
+    -- exiles may then be cast ('cast') or also played as a land ('play'), by the controller or, with
+    -- then_play_by_owner = 1, by the card's owner. then_play_until: 'end_of_turn' (the default),
+    -- 'end_of_your_next_turn' or 'while_exiled'. then_play_free = 1: without paying its mana cost;
+    -- then_play_cost_increase N: a spell cast this way costs {N} more. A land is played with one of
+    -- the player's land plays; a spell follows its usual timing and may use an alternative cost
+    -- (not when free).
+    then_play TEXT CHECK (then_play IN ('cast', 'play')),
+    then_play_until TEXT CHECK (then_play_until IN ('end_of_turn', 'end_of_your_next_turn', 'while_exiled')),
+    then_play_free INTEGER CHECK (then_play_free IN (0, 1)),
+    then_play_cost_increase INTEGER CHECK (then_play_cost_increase > 0),
+    then_play_by_owner INTEGER CHECK (then_play_by_owner IN (0, 1)),
     counter_kind TEXT,
     token_card_id INTEGER REFERENCES cards(id),
     token_tapped INTEGER CHECK (token_tapped IN (0, 1)),
@@ -2146,5 +2174,68 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (288, 2, 'triggered', 'apply_continuous', 0, 'countered_source', 1, 'artifact|creature', NULL, 'remove_abilities',
          'while_source'),
     (289, 1, 'cast', 'counter', 0, 'ability', 1, NULL, NULL, NULL, NULL);
+-- Fixture cards 320-326, Stage 7 part 3 (lane G): impulse play and dash.
+-- Gutter Prowler (320) exiles the top card of the damaged player's library to cast this turn,
+-- and has dash. Ashfall Seer (321) exiles two cards to play this turn and grows whenever cards
+-- are exiled from its controller's library or graveyard. Lingering Glimpse (322) lasts until
+-- the end of your next turn; Covetous Binder (323) lets the card's owner play it while it stays
+-- exiled, for {2} more; Unbound Archive (324) plays it free; Cinder Recall (325) exiles a card
+-- from the graveyard to cast.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (320, 'Gutter Prowler', '{R}',
+         'Whenever this creature deals combat damage to a player, exile the top card of that player''s library. Until end of turn, you may cast that card. Dash {1}{R}',
+         1, 1),
+    (321, 'Ashfall Seer', '{1}{R}',
+         'Whenever this creature attacks, exile the top two cards of your library. You may play them this turn. Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on this creature.',
+         1, 3),
+    (322, 'Lingering Glimpse', '{1}{U}',
+         'Exile the top card of your library. Until the end of your next turn, you may play that card.', NULL, NULL),
+    (323, 'Covetous Binder', '{2}{W}',
+         'When this creature enters, look at target opponent''s hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast.',
+         2, 1),
+    (324, 'Unbound Archive', '{3}',
+         '{2}, {T}: Exile the top card of your library. Until end of turn, you may play that card without paying its mana cost.',
+         NULL, NULL),
+    (325, 'Cinder Recall', '{1}{R}',
+         'Exile target instant or sorcery card from your graveyard. Until the end of your next turn, you may cast that card.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (320, 'Creature'), (321, 'Creature'), (322, 'Sorcery'), (323, 'Creature'),
+    (324, 'Artifact'), (325, 'Instant');
+INSERT INTO card_subtypes VALUES (320, 'Rogue'), (321, 'Shaman'), (323, 'Cleric');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (320, 1, 'dash', '{1}{R}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (324, 1, '{2}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, from_zone, once_per_batch) VALUES
+    (320, 1, 'deals_combat_damage', 'self', 'any', NULL, 0),
+    (321, 1, 'attacks', 'self', 'any', NULL, 0),
+    (321, 2, 'put_into_exile', 'any', 'you', 'library|graveyard', 1),
+    (323, 1, 'enters', 'self', 'any', NULL, 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, optional,
+                          look_filter, counter_kind, then_play, then_play_until, then_play_free,
+                          then_play_cost_increase, then_play_by_owner) VALUES
+    (320, 1, 'triggered', 'exile_library_top', 1, 'opponent', 1, NULL, NULL, NULL, NULL, 'cast', NULL, NULL, NULL, NULL),
+    (321, 1, 'triggered', 'exile_library_top', 2, 'you', 1, NULL, NULL, NULL, NULL, 'play', NULL, NULL, NULL, NULL),
+    (321, 1, 'triggered', 'put_counters', 1, 'self', 2, NULL, NULL, NULL, '+1/+1', NULL, NULL, NULL, NULL, NULL),
+    (322, 1, 'cast', 'exile_library_top', 1, 'you', 1, NULL, NULL, NULL, NULL, 'play', 'end_of_your_next_turn', NULL, NULL, NULL),
+    (323, 1, 'triggered', 'look_hand', 0, 'opponent', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (323, 2, 'triggered', 'exile_chosen', 1, 'opponent', 1, NULL, 1, 'nonland', NULL, 'play', 'while_exiled', NULL, 2, 1),
+    (324, 1, 'activated', 'exile_library_top', 1, 'you', 1, NULL, NULL, NULL, NULL, 'play', NULL, 1, NULL, NULL),
+    (325, 1, 'cast', 'exile_graveyard_card', 0, 'own_graveyard_card', 1, 'instant|sorcery', NULL, NULL, NULL, 'cast', 'end_of_your_next_turn', NULL, NULL, NULL);
+
+
+-- Cinder Gambler (326): "discard up to two, then draw that many", and an attack trigger with an
+-- intervening "if there are four or more cards in your graveyard" that exiles a random one to play.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (326, 'Cinder Gambler', '{1}{R}',
+         'When this creature enters, discard up to two cards, then draw that many cards. Whenever this creature attacks, if there are four or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.',
+         2, 2);
+INSERT INTO card_types VALUES (326, 'Creature');
+INSERT INTO card_subtypes VALUES (326, 'Warrior');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_graveyard_count) VALUES
+    (326, 1, 'enters', 'self', 0), (326, 2, 'attacks', 'self', 4);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, amount_from,
+                          condition, condition_count, then_play) VALUES
+    (326, 1, 'triggered', 'discard_chosen', 2, 'you', 1, 1, NULL, NULL, 0, NULL),
+    (326, 2, 'triggered', 'draw', 0, 'you', 1, NULL, 'discarded', NULL, 0, NULL),
+    (326, 1, 'triggered', 'exile_graveyard_random', 1, 'you', 2, NULL, NULL, 'graveyard_at_least', 4, 'play');
 
 COMMIT;
