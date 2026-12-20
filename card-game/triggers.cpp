@@ -100,6 +100,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
                                        ? engine_detail::find_spell(b, source_id)
                                        : nullptr;
     if (ability.condition.replicated && (!own_spell || own_spell->replicate == 0)) return;
+    // Lane T: "if it was kicked": the spell itself (a cast trigger) or the permanent it became.
+    if (ability.condition.kicked) {
+        const permanent* object = event.kind == trigger_event::cast ? nullptr : find_permanent(b, source_id);
+        if (event.kind == trigger_event::cast ? !own_spell || !own_spell->kicked : !object || !object->kicked) return;
+    }
     // "A spell that targets one or more permanents": the ones it targets as it is cast.
     std::vector<int> targeted;
     if (ability.targets_permanent) {

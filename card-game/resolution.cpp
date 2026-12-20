@@ -39,6 +39,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::target_card_matches: return true;  // resolution checks the snapshot
         case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
         case effect_condition::library_empty: return b.players[entry.controller].library.empty();
+        case effect_condition::another_target: return true;   // lane T: resolution checks the target
         case effect_condition::looked_at_library:   // lane Q (Thassa's Oracle)
             return progress.looked_amount >= static_cast<int>(b.players[entry.controller].library.size());
         case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count;
@@ -810,6 +811,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 copy.keywords.push_back(*instruction.then_gains);
             if (instruction.copy_add_type && !copy.has_type(*instruction.copy_add_type))
                 copy.types.push_back(*instruction.copy_add_type);
+            if (instruction.copy_power) {   // lane T (offspring): "a 1/1 token copy of it"
+                copy.power = *instruction.copy_power;
+                copy.toughness = *instruction.copy_toughness;
+            }
             // "Each player other than its controller creates ...": two players, so its controller's opponent.
             const int creator = instruction.copy_for_others ? 1 - original_controller : entry.controller;
             if (creator < 0 || creator > 1) return false;
@@ -1244,6 +1249,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         destination.evoked = entry.evoked;
         destination.colors_spent = entry.colors_spent;
         destination.dashed = entry.dashed;
+        destination.kicked = entry.kicked;   // lane T
         destination.escaped = entry.escaped;
         destination.transformed = entry.back_face;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
@@ -1687,6 +1693,11 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         if (instruction.condition == effect_condition::target_matches &&
             !target_still_matches(b, instruction, chosen, entry.controller))
+            continue;
+        // Lane T (backup): "If that's another creature": a permanent other than the source.
+        if (instruction.condition == effect_condition::another_target &&
+            (chosen.player_index < 0 || chosen.permanent_index < 0 ||
+             b.players[chosen.player_index].battlefield[chosen.permanent_index].id == entry.source_object_id))
             continue;
         if (instruction.condition == effect_condition::controls_at_least &&
             controlled_matching(b, entry.controller, instruction.condition_filter, entry.source_object_id) <

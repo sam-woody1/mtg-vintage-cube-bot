@@ -76,4 +76,7 @@ struct trigger_condition {
     // Lane Q, draws: not the first card the player draws in their own draw step ("except the first
     // one they draw in each of their draw steps").
     bool except_first_draw_step = false;
+    // Lane T: "if it was kicked": a cast trigger about the spell itself, or an enters trigger about
+    // the permanent itself, whose spell was cast with its kicker paid (offspring, Sowing Mycospawn).
+    bool kicked = false;
 };

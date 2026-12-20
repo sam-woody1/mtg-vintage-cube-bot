@@ -408,6 +408,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1066, 'Creature');
 INSERT INTO card_subtypes VALUES (1066, 'Merfolk'), (1066, 'Wizard');
 
+-- The Wondrous Wasp (CubeList.txt line 67) https://scryfall.com/card/msh/84/the-wondrous-wasp
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1067, 'The Wondrous Wasp', '{1}{U}', 'Flash
+Flying
+Wasp''s Sting — When The Wondrous Wasp enters, tap up to one target creature. It loses all abilities for as long as The Wondrous Wasp remains on the battlefield.', 2, 1, NULL);
+INSERT INTO card_types VALUES (1067, 'Creature');
+INSERT INTO card_supertypes VALUES (1067, 'Legendary');
+INSERT INTO card_subtypes VALUES (1067, 'Human'), (1067, 'Hero');
+INSERT INTO card_keywords VALUES (1067, 'flying'), (1067, 'flash');
+
 -- Thieving Skydiver (CubeList.txt line 68) https://scryfall.com/card/otc/118/thieving-skydiver
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1068, 'Thieving Skydiver', '{1}{U}', 'Kicker {X}. X can''t be 0. (You may pay an additional {X} as you cast this spell.)
@@ -416,6 +426,13 @@ When this creature enters, if it was kicked, gain control of target artifact wit
 INSERT INTO card_types VALUES (1068, 'Creature');
 INSERT INTO card_subtypes VALUES (1068, 'Merfolk'), (1068, 'Rogue');
 INSERT INTO card_keywords VALUES (1068, 'flying');
+
+-- Thundertrap Trainer (CubeList.txt line 69) https://scryfall.com/card/blb/78/thundertrap-trainer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1069, 'Thundertrap Trainer', '{1}{U}', 'Offspring {4} (You may pay an additional {4} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)
+When this creature enters, look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1069, 'Creature');
+INSERT INTO card_subtypes VALUES (1069, 'Otter'), (1069, 'Wizard');
 
 -- Tony Stark // The Invincible Iron Man (CubeList.txt line 70) https://scryfall.com/card/msh/80/tony-stark-the-invincible-iron-man
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1138,6 +1155,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1205, 'Artifact'), (1205, 'Creature');
 INSERT INTO card_subtypes VALUES (1205, 'Robot');
 
+-- Death-Greeter's Champion (CubeList.txt line 208) https://scryfall.com/card/moc/30/death-greeters-champion
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1208, 'Death-Greeter''s Champion', '{2}{R}', 'Dash {3}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it''s returned from the battlefield to its owner''s hand at the beginning of the next end step.)
+Backup 1 (When this creature enters, put a +1/+1 counter on target creature. If that''s another creature, it gains the following ability until end of turn.)
+Double strike', 2, 1, NULL);
+INSERT INTO card_types VALUES (1208, 'Creature');
+INSERT INTO card_subtypes VALUES (1208, 'Human'), (1208, 'Warrior');
+INSERT INTO card_keywords VALUES (1208, 'double_strike');
+
 -- Goblin Rabblemaster (CubeList.txt line 209) https://scryfall.com/card/j25/558/goblin-rabblemaster
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1209, 'Goblin Rabblemaster', '{2}{R}', 'Other Goblin creatures you control attack each combat if able.
@@ -1199,6 +1225,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1218, 'Flametongue Kavu', '{3}{R}', 'When this creature enters, it deals 4 damage to target creature.', 4, 2, NULL);
 INSERT INTO card_types VALUES (1218, 'Creature');
 INSERT INTO card_subtypes VALUES (1218, 'Kavu');
+
+-- Headliner Scarlett (CubeList.txt line 219) https://scryfall.com/card/clu/4/headliner-scarlett
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1219, 'Headliner Scarlett', '{3}{R}', 'Haste
+When Headliner Scarlett enters, creatures target player controls can''t block this turn.
+At the beginning of your upkeep, exile the top card of your library face down. You may look at and play that card this turn.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1219, 'Creature');
+INSERT INTO card_supertypes VALUES (1219, 'Legendary');
+INSERT INTO card_subtypes VALUES (1219, 'Human'), (1219, 'Warlock');
+INSERT INTO card_keywords VALUES (1219, 'haste');
 
 -- Pyrogoyf (CubeList.txt line 220) https://scryfall.com/card/aa2/12/pyrogoyf
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1611,6 +1647,16 @@ INSERT INTO card_types VALUES (1289, 'Creature');
 INSERT INTO card_supertypes VALUES (1289, 'Legendary');
 INSERT INTO card_subtypes VALUES (1289, 'Beast');
 INSERT INTO card_keywords VALUES (1289, 'vigilance'), (1289, 'haste'), (1289, 'deathtouch');
+
+-- Sowing Mycospawn (CubeList.txt line 290) https://scryfall.com/card/mh3/170/sowing-mycospawn
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1290, 'Sowing Mycospawn', '{3}{G}', 'Devoid (This card has no color.)
+Kicker {1}{C} (You may pay an additional {1}{C} as you cast this spell.)
+When you cast this spell, search your library for a land card, put it onto the battlefield, then shuffle.
+When you cast this spell, if it was kicked, exile target land.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1290, 'Creature');
+INSERT INTO card_subtypes VALUES (1290, 'Eldrazi'), (1290, 'Fungus');
+INSERT INTO card_keywords VALUES (1290, 'devoid');
 
 -- Ulvenwald Oddity // Ulvenwald Behemoth (CubeList.txt line 291) https://scryfall.com/card/vow/225/ulvenwald-oddity-ulvenwald-behemoth
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

@@ -561,6 +561,9 @@ CREATE TABLE card_triggers (
     -- Lane R: only if the source permanent's X (its spell's) is at least this: "if it was kicked" for
     -- kicker {X} where X can't be 0 (min_source_x 1). Its targets' 'mv<=x' is that X.
     min_source_x INTEGER NOT NULL DEFAULT 0 CHECK (min_source_x >= 0),
+    -- Lane T: 1, "if it was kicked": a card's own cast trigger (the spell was kicked) or its own
+    -- enters trigger (the permanent's spell was kicked; offspring, Sowing Mycospawn).
+    if_kicked INTEGER NOT NULL DEFAULT 0 CHECK (if_kicked IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -1018,7 +1021,7 @@ CREATE TABLE card_effects (
                                         'if_you_didnt',
                                         'lost_flip', 'won_flip', 'no_target_chosen',
                                         'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches',
-                                        'looked_at_library')),
+                                        'looked_at_library', 'another_target')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -1101,6 +1104,10 @@ CREATE TABLE card_effects (
     -- Lane S (create_token_copy): "each player other than its controller creates a token that's a
     -- copy of it" instead of the ability's controller.
     copy_for_others INTEGER CHECK (copy_for_others IN (0, 1)),
+    -- Lane T (create_token_copy): "a 1/1 token copy of it" (offspring): the copy's power and
+    -- toughness, both or neither.
+    copy_power INTEGER,
+    copy_toughness INTEGER,
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -3244,4 +3251,28 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (563, 1, 'cast', 'become_copy', 1, 'creature', 1, 'you_control', 1, NULL),
     (563, 2, 'cast', 'become_copy', 0, 'creature', 1, NULL, 1, NULL),
     (564, 1, 'triggered', 'create_token_copy', 0, 'self', 1, NULL, NULL, 'Artifact');
+
+-- Stage 7 part 6 (lane T) fixtures: creatures with counters, triggers and small statics
+-- (tests/creature_trigger_tests.cpp).
+-- Brood Kicker: kicker {2}; "if it was kicked" on its cast trigger (gain 2 life) and its enters
+-- trigger (a 1/1 token copy of it). Backup Squire: a +1/+1 counter on target creature; if that's
+-- another creature, it gains flying until end of turn. Void Sprite: devoid.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (580, 'Brood Kicker', '{1}{G}', 'Kicker {2}. When you cast this spell, if it was kicked, you gain 2 life. When this creature enters, if it was kicked, create a 1/1 token copy of it.', 3, 3),
+    (581, 'Backup Squire', '{1}{W}', 'When this creature enters, put a +1/+1 counter on target creature. If that''s another creature, it gains flying until end of turn.', 2, 2),
+    (582, 'Void Sprite', '{U}', 'Devoid', 1, 1);
+INSERT INTO card_types VALUES (580, 'Creature'), (581, 'Creature'), (582, 'Creature');
+INSERT INTO card_keywords VALUES (582, 'devoid');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (580, 1, 'kicker', '{2}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_kicked) VALUES
+    (580, 1, 'cast', 'self', 1),
+    (580, 2, 'enters', 'self', 1),
+    (581, 1, 'enters', 'self', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, condition,
+                          continuous_operation, continuous_argument, copy_power, copy_toughness) VALUES
+    (580, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (580, 1, 'triggered', 'create_token_copy', 0, 'self', 2, NULL, NULL, NULL, NULL, 1, 1),
+    (581, 1, 'triggered', 'put_counters', 1, 'creature', 1, '+1/+1', NULL, NULL, NULL, NULL, NULL),
+    (581, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'another_target', 'grant_keyword',
+         'flying', NULL, NULL);
 COMMIT;

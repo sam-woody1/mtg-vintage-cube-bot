@@ -30,6 +30,7 @@ struct zone_destination {
     bool transformed = false; // battlefield: a double-faced card enters with its back face up
     int colors_spent = 0;     // battlefield: how many colors of mana its spell was cast with (sunburst)
     bool dashed = false;     // battlefield: its spell was cast for its dash cost
+    bool kicked = false;     // battlefield (lane T): its spell was cast with its kicker paid
     bool escaped = false;    // battlefield: its spell was cast with escape
     // battlefield: it enters with this many more counters of this kind (persist's -1/-1 counter).
     std::string counter_kind{};

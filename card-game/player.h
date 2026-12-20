@@ -24,6 +24,7 @@ struct permanent : card_instance {
     int x = 0;   // the value of X its spell was cast with (rule 107.3m); 0 otherwise
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     bool dashed = false;   // its spell was cast for its dash cost: it has haste (rule 702.109a)
+    bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
     int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
     int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)
     bool prepared = false;

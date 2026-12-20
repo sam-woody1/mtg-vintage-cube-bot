@@ -3782,3 +3782,62 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, conditi
     VALUES (1543, 2, '{2}{G}{G}', 'delirium');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1543, 1, 'activated', 'become_copy', 0, 'own_graveyard_permanent', 2);
+
+-- Stage 7 part 6 (lane T): creatures with counters, triggers and small statics
+
+-- The Wondrous Wasp: Flash / Flying / Wasp's Sting — When The Wondrous Wasp enters, tap up to one
+-- target creature. It loses all abilities for as long as The Wondrous Wasp remains on the
+-- battlefield.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1067, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_optional,
+                          continuous_operation, duration) VALUES
+    (1067, 1, 'triggered', 'tap', 0, 'creature', 1, 1, NULL, NULL),
+    (1067, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'remove_abilities', 'while_source');
+
+-- Headliner Scarlett: Haste / When Headliner Scarlett enters, creatures target player controls can't
+-- block this turn. / At the beginning of your upkeep, exile the top card of your library face down.
+-- You may look at and play that card this turn. (Exiled face up here: only its controller may play
+-- it, and the opponent seeing it is the one difference.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
+    (1219, 1, 'enters', 'self', 'any', NULL),
+    (1219, 2, 'step_begins', 'any', 'you', 'upkeep');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_play) VALUES
+    (1219, 1, 'triggered', 'cant_block', 0, 'player', 1, NULL),
+    (1219, 1, 'triggered', 'exile_library_top', 1, 'you', 2, 'play');
+
+-- Sowing Mycospawn: Devoid / Kicker {1}{C} / When you cast this spell, search your library for a land
+-- card, put it onto the battlefield, then shuffle. / When you cast this spell, if it was kicked,
+-- exile target land.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1290, 1, 'kicker', '{1}{C}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_kicked) VALUES
+    (1290, 1, 'cast', 'self', 0),
+    (1290, 2, 'cast', 'self', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, search_type,
+                          search_destination, target_filter) VALUES
+    (1290, 1, 'triggered', 'search_library', 0, 'you', 1, 'Land', 'battlefield', NULL),
+    (1290, 1, 'triggered', 'exile', 0, 'permanent', 2, NULL, NULL, 'land');
+
+-- Death-Greeter's Champion: Dash {3}{R} / Backup 1 (When this creature enters, put a +1/+1 counter
+-- on target creature. If that's another creature, it gains the following ability until end of
+-- turn.) / Double strike
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1208, 1, 'dash', '{3}{R}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1208, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, condition,
+                          continuous_operation, continuous_argument) VALUES
+    (1208, 1, 'triggered', 'put_counters', 1, 'creature', 1, '+1/+1', NULL, NULL, NULL),
+    (1208, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'another_target', 'grant_keyword',
+         'double_strike');
+
+-- Thundertrap Trainer: Offspring {4} (You may pay an additional {4} as you cast this spell. If you
+-- do, when this creature enters, create a 1/1 token copy of it.) / When this creature enters, look at
+-- the top four cards of your library. You may reveal a noncreature, nonland card from among them and
+-- put it into your hand. Put the rest on the bottom of your library in a random order.
+-- Offspring is a kicker; its trigger is an enters trigger with if_kicked.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1069, 1, 'kicker', '{4}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_kicked) VALUES
+    (1069, 1, 'enters', 'self', 0),
+    (1069, 2, 'enters', 'self', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_filter,
+                          look_optional, look_rest, copy_power, copy_toughness) VALUES
+    (1069, 1, 'triggered', 'look_take', 4, 'you', 1, 1, 'noncreature nonland', 1, 'bottom_random', NULL, NULL),
+    (1069, 1, 'triggered', 'create_token_copy', 0, 'self', 2, NULL, NULL, NULL, NULL, 1, 1);

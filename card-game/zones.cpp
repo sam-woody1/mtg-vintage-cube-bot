@@ -113,6 +113,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
             incoming.dashed = to.dashed;
+            incoming.kicked = to.kicked;
             incoming.escaped = to.escaped;
             if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;   // "with a -1/-1 counter on it"
             incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;

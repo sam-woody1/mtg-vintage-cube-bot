@@ -392,6 +392,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "cant_be_countered") return keyword::cant_be_countered;
     if (text == "flash_sacrifice") return keyword::flash_sacrifice;
     if (text == "reconfigure") return keyword::reconfigure;   // lane R
+    if (text == "devoid") return keyword::devoid;             // lane T
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -1315,6 +1316,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "not_escaped") e.condition = effect_condition::not_escaped;
             else if (condition == "sacrificed_matches") e.condition = effect_condition::sacrificed_matches;
             else if (condition == "looked_at_library") e.condition = effect_condition::looked_at_library;   // lane Q
+            else if (condition == "another_target") e.condition = effect_condition::another_target;   // lane T
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
@@ -1346,6 +1348,10 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             if (e.condition_filter.another)
                 throw std::runtime_error("condition_filter can't use 'another'");
         }
+        // Lane T (backup): "If that's another creature": a chosen target, or "it".
+        if (e.condition == effect_condition::another_target && !is_chosen_target_kind(e.target) &&
+            e.target != target_kind::previous_target)
+            throw std::runtime_error("another_target needs a chosen target or 'previous_target'");
         if (row.supplied("mode")) {
             e.mode = row.integer("mode");
             // A modal spell's, or a modal triggered or activated ability's (card_ability_modes).
@@ -1408,6 +1414,16 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             e.copy_for_others = row.flag("copy_for_others");
             if (e.copy_for_others && e.action != effect_action::create_token_copy)
                 throw std::runtime_error("copy_for_others is for create_token_copy");
+        }
+        // Lane T (offspring): "a 1/1 token copy of it".
+        if (row.supplied("copy_power") || row.supplied("copy_toughness")) {
+            if (!row.supplied("copy_power") || !row.supplied("copy_toughness") ||
+                e.action != effect_action::create_token_copy)
+                throw std::runtime_error("copy_power and copy_toughness go together, on create_token_copy");
+            e.copy_power = row.integer("copy_power");
+            e.copy_toughness = row.integer("copy_toughness");
+            if (*e.copy_power < 0 || *e.copy_toughness < 0)
+                throw std::runtime_error("copy_power and copy_toughness can't be negative");
         }
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
@@ -3082,6 +3098,11 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (condition.min_source_x != 0 && (condition.event != trigger_event::enters ||
                                         condition.subject != trigger_subject::self || ability.granted))
         throw std::runtime_error("min_source_x is for a permanent's own enters trigger");
+    // Lane T: "if it was kicked": a spell's own cast trigger or a permanent's own enters trigger.
+    condition.kicked = row.flag("if_kicked");
+    if (condition.kicked && ((condition.event != trigger_event::cast && condition.event != trigger_event::enters) ||
+                             condition.subject != trigger_subject::self || ability.granted))
+        throw std::runtime_error("if_kicked is for a card's own cast or enters trigger");
     return ability;
 }
 

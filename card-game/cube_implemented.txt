@@ -486,3 +486,10 @@ Fractured Identity
 Saheeli, Sublime Artificer
 Vaultborn Tyrant
 Ultron, Artificial Malevolence
+
+# Stage 7 part 6 (lane T): creatures with counters, triggers and small statics
+The Wondrous Wasp
+Headliner Scarlett
+Sowing Mycospawn
+Death-Greeter's Champion
+Thundertrap Trainer

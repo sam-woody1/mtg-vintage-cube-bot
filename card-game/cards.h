@@ -283,7 +283,8 @@ enum class keyword {
     flash_sacrifice,
     // Reconfigure (rule 702.151): an Equipment creature that may attach to another creature. While
     // attached it isn't a creature and has no creature types (702.151b); its abilities are rows.
-    reconfigure
+    reconfigure,
+    devoid           // lane T: "This card has no color" (rule 702.114): its mana cost gives it no colors
 };
 
 enum class card_type {
@@ -460,6 +461,8 @@ enum class effect_condition {
     // Lane Q (Thassa's Oracle): the number of cards the ability's last library look was for (its X,
     // even if the library had fewer) is at least the number of cards in its controller's library.
     looked_at_library,
+    // Lane T (backup): the chosen target isn't the ability's source ("If that's another creature").
+    another_target,
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -594,6 +597,9 @@ struct effect {
     // Lane S (create_token_copy): "Each player other than its controller creates a token that's a
     // copy of it" instead of the ability's controller.
     bool copy_for_others = false;
+    // Lane T (create_token_copy): "except it's 1/1" (offspring): the copy's printed power and toughness.
+    std::optional<int> copy_power{};
+    std::optional<int> copy_toughness{};
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -1049,7 +1055,10 @@ struct target_spec {
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.
 color_mask cost_colors(const mana_cost& cost);
 // A card's colors: its mana cost's and its color indicator's.
-inline color_mask printed_colors(const card& c) { return cost_colors(c.cost) | c.color_indicator; }
+// Lane T: devoid (rule 702.114a): its mana cost gives it no colors.
+inline color_mask printed_colors(const card& c) {
+    return (c.has_keyword(keyword::devoid) ? color_mask{0} : cost_colors(c.cost)) | c.color_indicator;
+}
 
 // Load one card by its exact name. Throws std::runtime_error if the
 // database can't be opened, the card isn't found, or any card's data is invalid.
