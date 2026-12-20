@@ -4062,3 +4062,14 @@ INSERT INTO card_static_abilities (card_id, position, effect, affects, continuou
     (1257, 2, 'grant_keyword', 'self', 'grant_protection', 'instants', NULL, NULL, 'level', 3, 7),
     (1257, 3, 'adjust_stats', 'self', 'set_stats', NULL, 6, 6, 'level', 8, NULL),
     (1257, 4, 'grant_keyword', 'self', 'grant_protection', 'everything', NULL, NULL, 'level', 8, NULL);
+
+-- Kappa Cannoneer: Improvise / Ward {4} / Whenever this creature or another artifact you control
+-- enters, put a +1/+1 counter on this creature. It can't be blocked this turn. (The improvise
+-- keyword is generated.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1089, 1, 'becomes_target', 'self', 'opponent', NULL),
+    (1089, 2, 'enters', 'any', 'any', 'artifact you_control');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays, counter_kind) VALUES
+    (1089, 1, 'triggered', 'counter', 0, 'targeting_object', 1, '{4}', NULL),
+    (1089, 1, 'triggered', 'put_counters', 1, 'self', 2, NULL, '+1/+1'),
+    (1089, 2, 'triggered', 'cant_be_blocked', 0, 'self', 2, NULL, NULL);

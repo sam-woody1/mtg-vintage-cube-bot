@@ -296,7 +296,8 @@ enum class keyword {
     // attached it isn't a creature and has no creature types (702.151b); its abilities are rows.
     reconfigure,
     devoid,          // lane T: "This card has no color" (rule 702.114): its mana cost gives it no colors
-    cascade          // lane U: the loader adds its cast trigger (rule 702.85)
+    cascade,         // lane U: the loader adds its cast trigger (rule 702.85)
+    improvise        // lane U: tap artifacts you control to pay for generic mana (rule 702.126; cost_choice::tap_ids)
 };
 
 enum class card_type {

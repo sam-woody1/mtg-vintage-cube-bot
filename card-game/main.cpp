@@ -424,6 +424,18 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
                 return false;
         }
     }
+    if (spell.has_keyword(keyword::improvise)) {   // lane U
+        std::cout << "Improvise: how many untapped artifacts to tap? > ";
+        int count;
+        if (!read_int(count)) return false;
+        const auto& field = b.players[player].battlefield;
+        for (int i = 0; i < count; ++i) {
+            std::cout << "Battlefield index of an artifact to tap > ";
+            int index;
+            if (!read_int(index)) return false;
+            choice.tap_ids.push_back(index >= 0 && static_cast<std::size_t>(index) < field.size() ? field[index].id : 0);
+        }
+    }
     return true;
 }
 

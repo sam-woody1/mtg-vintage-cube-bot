@@ -542,6 +542,15 @@ INSERT INTO card_types VALUES (1084, 'Creature');
 INSERT INTO card_subtypes VALUES (1084, 'Elemental'), (1084, 'Incarnation');
 INSERT INTO card_keywords VALUES (1084, 'flying'), (1084, 'flash');
 
+-- Kappa Cannoneer (CubeList.txt line 89) https://scryfall.com/card/eoc/74/kappa-cannoneer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1089, 'Kappa Cannoneer', '{5}{U}', 'Improvise (Your artifacts can help cast this spell. Each artifact you tap after you''re done activating mana abilities pays for {1}.)
+Ward {4}
+Whenever this creature or another artifact you control enters, put a +1/+1 counter on this creature. It can''t be blocked this turn.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1089, 'Artifact'), (1089, 'Creature');
+INSERT INTO card_subtypes VALUES (1089, 'Turtle'), (1089, 'Warrior');
+INSERT INTO card_keywords VALUES (1089, 'improvise');
+
 -- Narset, Parter of Veils (CubeList.txt line 90) https://scryfall.com/card/cmm/853/narset-parter-of-veils
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1090, 'Narset, Parter of Veils', '{1}{U}{U}', 'Each opponent can''t draw more than one card each turn.

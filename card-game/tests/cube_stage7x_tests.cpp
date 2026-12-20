@@ -20,7 +20,7 @@
 const std::vector<std::string> cube_stage7x_cards_with_tests = {
     "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew",
     "Bloodbraid Challenger", "Zirda, the Dawnwaker", "Lutri, the Spellchaser", "Lurrus of the Dream-Den",
-    "Hexdrinker"};
+    "Hexdrinker", "Kappa Cannoneer"};
 
 namespace {
 target at(int id) {
@@ -292,6 +292,45 @@ void test_hexdrinker(const std::vector<card>& deck, const std::vector<card>& all
     report(has_protection_from(f.b, object, source_qualities{0, 1, false}), name, "protection from everything");
 }
 
+void test_kappa_cannoneer(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Kappa Cannoneer";
+    fixture f(deck, all);
+    const int stone = f.field(0, "Mind Stone");
+    const int other = f.field(0, "Mind Stone");
+    cost_choice improvise;
+    improvise.tap_ids = {stone, other};
+    report(f.cast_with(name, pool_of(0, 1, 0, 0, 0, 3), improvise), name, "improvise: two artifacts pay {2}");
+    report(f.b.players[0].mana.total() == 0, name, "{3}{U} from the pool");
+    for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i)
+        if (trigger_choice_player(f.b) >= 0) choose_trigger(f.b, trigger_choice_player(f.b), 0);
+    const int kappa = f.first(0, name);
+    report(kappa && f.counters(kappa, "+1/+1") == 1 && f.power(kappa) == 5, name, "it entered: a +1/+1 counter");
+    report(std::any_of(f.b.combat_restrictions.begin(), f.b.combat_restrictions.end(),
+                       [&](const combat_restriction& each) { return !each.cant_block && each.object_id == kappa; }),
+           name, "it can't be blocked this turn");
+    report(f.cast_with("Mind Stone", pool_of(0, 0, 0, 0, 0, 2), {}), name, "another artifact");
+    for (int i = 0; i < 10 && (!f.b.priority.stack.empty() || trigger_choice_player(f.b) >= 0); ++i) {
+        if (trigger_choice_player(f.b) >= 0) choose_trigger(f.b, trigger_choice_player(f.b), 0);
+        else if (!pass_pair(f.b)) break;
+    }
+    report(f.counters(kappa, "+1/+1") == 2, name, "another artifact entering: another counter");
+    // Ward {4}: an opponent's Bolt is countered unless they pay {4}.
+    const int bolt = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
+    f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
+    engine_detail::grant_priority(f.b, 1);
+    report(apply_game_action(f.b, {1, play_action{f.b.players[1].hand[bolt].id, {at(kappa)}}}), name, "Bolt it");
+    for (int i = 0; i < 10 && !f.b.priority.stack.empty(); ++i) {
+        if (const auto payment = mana_payment_for(f.b, 1)) {
+            choose_mana_payment(f.b, 1, payment->request_id, false);
+            continue;
+        }
+        if (!pass_pair(f.b)) break;
+    }
+    report(f.count(0, name) == 1 && f.counters(kappa, "+1/+1") == 2 && f.b.priority.stack.empty() &&
+               f.b.players[1].graveyard.size() == 1 && f.object(kappa)->damage_marked == 0,
+           name, "ward: the Bolt is countered");
+}
+
 void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_batroc(deck, all);
     test_sicarian(deck, all);
@@ -302,4 +341,5 @@ void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<car
     test_lutri(deck, all);
     test_lurrus(deck, all);
     test_hexdrinker(deck, all);
+    test_kappa_cannoneer(deck, all);
 }

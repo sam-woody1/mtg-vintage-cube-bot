@@ -358,6 +358,43 @@ void test_level_up(const std::vector<card>& deck, const std::vector<card>& all) 
     advance_to(f.b, turn_step::begin_combat);
     CHECK(!apply_game_action(f.b, {0, activate_action{squire, 1}}));   // only as a sorcery
 }
+
+void test_improvise(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane U: improvise\n";
+    fixture f(deck, all);
+    const int first = f.field(0, "Scrap Colossus");
+    const int second = f.field(0, "Scrap Colossus");
+    const int stone = f.field(0, "Mind Stone");
+    const int bear = f.field(0, "Grizzly Bear");
+    const auto tapping = [](std::vector<int> ids) {
+        cost_choice choice;
+        choice.tap_ids = std::move(ids);
+        return choice;
+    };
+    const auto& hand = f.b.players[0].hand;
+    // Not an artifact, the same one twice, more than the generic mana, or a spell without improvise.
+    CHECK(!f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 3), tapping({bear})));
+    CHECK(!f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 2), tapping({first, first})));
+    f.b.players[0].hand.clear();
+    CHECK(!f.cast_with("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 0), tapping({first})));
+    f.b.players[0].hand.clear();
+    put_in_hand(f.b, 0, f.get("Scrap Colossus"));
+    f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 1);
+    bool offered = false;
+    for (const auto& action : legal_game_actions(f.b, 0))
+        if (const auto* play = std::get_if<play_action>(&action.payload))
+            offered = offered || play->choice.tap_ids.size() == 3;
+    CHECK(offered);
+    f.b.players[0].hand.clear();
+    // {4}{U}: three artifacts pay for {3}; {1}{U} is paid with mana.
+    CHECK(f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 1), tapping({first, second, stone})));
+    CHECK(f.b.players[0].mana.total() == 0 && hand.empty());
+    CHECK(f.object(first)->tapped && f.object(second)->tapped && f.object(stone)->tapped && !f.object(bear)->tapped);
+    resolve_pending(f.b);
+    CHECK(f.count(0, "Scrap Colossus") == 3);
+    // A tapped artifact can't be tapped again.
+    CHECK(!f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 3), tapping({first})));
+}
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 600", "multikicker of nothing"},
@@ -381,6 +418,8 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET condition = NULL WHERE card_id = 606", "graveyard cast every turn"},
         {"UPDATE card_static_abilities SET spell_filter = 'creature' WHERE card_id = 606", "graveyard cast of a land"},
         {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 607", "reduction of nothing"},
+        {"UPDATE cards SET mana_cost = '{U}' WHERE id = 609", "improvise with no generic mana"},
+        {"INSERT INTO card_keywords VALUES (565, 'improvise')", "improvise on a land"},
         {"UPDATE card_static_abilities SET condition_max = 1 WHERE card_id = 608 AND position = 1", "LEVEL 2-1"},
         {"UPDATE card_static_abilities SET condition_count = 0 WHERE card_id = 608 AND position = 3", "LEVEL 0+"},
         {"UPDATE card_static_abilities SET condition = 'delirium', condition_count = NULL, condition_max = NULL WHERE card_id = 608 AND position = 1", "set_stats without a level"},
@@ -400,5 +439,6 @@ void run_keyword_mechanic_tests(const std::vector<card>& deck, const std::vector
     test_cascade(deck, all);
     test_companion_texts(deck, all);
     test_level_up(deck, all);
+    test_improvise(deck, all);
     test_rejected_rows();
 }

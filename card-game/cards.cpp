@@ -399,6 +399,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "reconfigure") return keyword::reconfigure;   // lane R
     if (text == "devoid") return keyword::devoid;             // lane T
     if (text == "cascade") return keyword::cascade;           // lane U
+    if (text == "improvise") return keyword::improvise;       // lane U
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -4616,6 +4617,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         if (c.has_keyword(keyword::ravenous)) add_ravenous(c);
         if (c.has_keyword(keyword::storm)) add_cast_copy_trigger(c, true);
         if (c.has_keyword(keyword::cascade)) add_cascade(c);   // lane U
+        if (c.has_keyword(keyword::improvise) && (c.has_type(card_type::land) || c.cost.generic_cost + c.cost.x_count == 0))
+            throw std::runtime_error(c.card_name + ": improvise pays for a spell's generic mana");   // lane U
         if (c.has_keyword(keyword::persist)) add_persist(c);
         if (c.has_keyword(keyword::flash_sacrifice)) add_cleanup_sacrifice(c);
         if (std::any_of(c.cost_options.begin(), c.cost_options.end(),

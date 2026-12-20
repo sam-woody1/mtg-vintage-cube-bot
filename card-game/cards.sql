@@ -3522,4 +3522,10 @@ INSERT INTO card_static_abilities (card_id, position, effect, affects, continuou
     (608, 1, 'adjust_stats', 'self', 'set_stats', NULL, 3, 3, 'level', 2, 3),
     (608, 2, 'grant_keyword', 'self', 'grant_protection', 'R', NULL, NULL, 'level', 2, 3),
     (608, 3, 'adjust_stats', 'self', 'set_stats', NULL, 5, 5, 'level', 4, NULL);
+
+-- Lane U: Scrap Colossus: "Improvise" (each artifact tapped while casting it pays for {1}).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (609, 'Scrap Colossus', '{4}{U}', 'Improvise', 5, 5);
+INSERT INTO card_types VALUES (609, 'Artifact'), (609, 'Creature');
+INSERT INTO card_keywords VALUES (609, 'improvise');
 COMMIT;

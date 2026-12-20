@@ -404,6 +404,7 @@ struct lister {
                                              id_subsets(others, discards, discards, retrace ? card_sets : cost_card_sets))
                                         for (const auto& exiled : exiles)
                                         for (const auto& delved : delve_choices(delve, graveyard, exiled, base.generic_cost))
+                                        for (const auto& tapped : improvise_choices(definition, base.generic_cost - static_cast<int>(delved.size())))
                                         for (const int replicated : replicates) {
                                             if (retrace && std::none_of(discarded.begin(), discarded.end(), [&](int id) {
                                                     return std::any_of(state.hand.begin(), state.hand.end(),
@@ -417,6 +418,7 @@ struct lister {
                                             choice.additional_choice = extra ? extra->position : 0;
                                             choice.exile_ids = exiled;
                                             choice.delve_ids = delved;
+                                            choice.tap_ids = tapped;   // lane U: improvise
                                             choice.buyback = bought;
                                             choice.replicate = replicated;
                                             choice.x = x;
@@ -435,6 +437,21 @@ struct lister {
                 }
             }
         }
+        return result;
+    }
+
+    // Lane U: improvise (rule 702.126): none; then untapped artifacts for as much of `generic` as
+    // they can pay, those without mana abilities first.
+    std::vector<std::vector<int>> improvise_choices(const card& definition, int generic) const {
+        std::vector<std::vector<int>> result{{}};
+        if (!definition.has_keyword(keyword::improvise) || generic <= 0) return result;
+        std::vector<int> plain, producing;
+        for (const auto& object : b.players[player].battlefield)
+            if (!object.tapped && current_has_type(b, object, card_type::artifact))
+                (mana_abilities_of(b, object).empty() ? plain : producing).push_back(object.id);
+        plain.insert(plain.end(), producing.begin(), producing.end());
+        const int most = std::min(generic, static_cast<int>(plain.size()));
+        if (most > 0) result.emplace_back(plain.begin(), plain.begin() + most);
         return result;
     }
 

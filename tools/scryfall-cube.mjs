@@ -86,6 +86,7 @@ for (const name of ["backup", "offspring", "wasp's sting", "boast", "monstrosity
 // Stage 7 part 6 (lane U): named keyword mechanics, written by hand.
 // Cascade is an engine keyword (the loader adds its trigger).
 supportedKeywords.set("cascade", "cascade");
+supportedKeywords.set("improvise", "improvise");
 const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah", "companion", "level up"];
 for (const name of laneUKeywords) handWrittenKeywords.add(name);
 

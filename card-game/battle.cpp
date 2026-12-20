@@ -403,6 +403,21 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     const int delved = static_cast<int>(choice.delve_ids.size());
     if (delved > total.generic_cost) return false;
     total.generic_cost -= delved;
+    // Lane U: improvise (rule 702.126a): each untapped artifact the caster taps pays for {1}.
+    if (!choice.tap_ids.empty()) {
+        if (!definition.has_keyword(keyword::improvise) ||
+            static_cast<int>(choice.tap_ids.size()) > total.generic_cost)
+            return false;
+        for (std::size_t i = 0; i < choice.tap_ids.size(); ++i) {
+            const permanent* artifact = find_permanent(b, choice.tap_ids[i]);
+            if (!artifact || artifact->controller != player_index || artifact->tapped ||
+                !current_has_type(b, *artifact, card_type::artifact) ||
+                std::find(choice.tap_ids.begin(), choice.tap_ids.begin() + i, choice.tap_ids[i]) !=
+                    choice.tap_ids.begin() + i)
+                return false;
+        }
+        total.generic_cost -= static_cast<int>(choice.tap_ids.size());
+    }
     const auto payment = plan_spell_payment(p, definition, total, choice, allocation);
     if (!payment) return false;
     const int option_life = (option ? option->life : 0) + extra->life;
@@ -449,6 +464,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.modes = *modes;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
+    for (int id : choice.tap_ids) find_permanent(b, id)->tapped = true;   // lane U: improvise
     if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
     // The costs that move objects are paid together (rule 601.2h).
     std::vector<zone_move> moves;
@@ -506,7 +522,7 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() &&
-               choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback &&
+               choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback && choice.tap_ids.empty() &&
                choice.division.empty() && choice.replicate == 0 && play_land(b, player_index, hand_index);
     const auto& object = p.hand[hand_index];
     return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
