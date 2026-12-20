@@ -268,13 +268,27 @@ int granted_escape_exiles(const Battle& b, int player, const card& c) {
     return fewest;
 }
 
-int ability_cost_reduction(const Battle& b, const permanent& source) {
-    int total = 0;
+int graveyard_cast_source(const Battle& b, int player, const card& c) {
+    if (c.has_type(card_type::land)) return 0;
     for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::ability_cost_reduction &&
-            active.source->controller == source.controller &&
-            matches_filter(active.ability->object_filter, permanent_filter_subject(b, source), source.controller))
+        if (active.ability->effect == static_effect::grant_graveyard_cast && active.source->controller == player &&
+            active.source->graveyard_cast_turn != b.turn_number &&
+            matches_filter(active.ability->spell_filter, card_filter_subject(c, player), player))
+            return active.source->id;
+    return 0;
+}
+
+int ability_cost_reduction(const Battle& b, int player, const permanent* source) {
+    int total = 0;
+    for (const auto& active : active_statics(b)) {
+        if (active.ability->effect != static_effect::ability_cost_reduction || active.source->controller != player)
+            continue;
+        // Lane U (Zirda): no object_filter: every ability its controller activates, from anywhere.
+        if (active.ability->object_filter.empty() ||
+            (source && source->controller == player &&
+             matches_filter(active.ability->object_filter, permanent_filter_subject(b, *source), player)))
             total += active.ability->amount;
+    }
     return total;
 }
 

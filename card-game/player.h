@@ -25,9 +25,11 @@ struct permanent : card_instance {
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     bool dashed = false;   // its spell was cast for its dash cost: it has haste (rule 702.109a)
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
+    bool was_cast = false; // lane U: it entered as its own resolving spell, which was cast ("if you cast it")
     bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)
     int attacked_turn = 0;    // lane T: Battle::turn_number when it was last declared as an attacker (boast)
     int saddled_turn = 0;     // lane T: Battle::turn_number when it became saddled (until end of turn)
+    int graveyard_cast_turn = 0;   // lane U: the turn its grant_graveyard_cast was used (Lurrus)
     // Lane T: "Activate only once each turn" for an activated ability: its index and the turn it was
     // last activated in.
     std::map<int, int> ability_turns{};

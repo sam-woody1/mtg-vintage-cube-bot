@@ -170,6 +170,8 @@ static void show_board(const Battle& b, int acting){
                 if (const int escape = object.identity.owner == i ? granted_escape_exiles(b, i, object.source) : 0;
                     escape > 0)
                     std::cout << " (escape: its mana cost, exile " << escape << " other cards)";
+                if (object.identity.owner == i && graveyard_cast_source(b, i, object.source))   // lane U (Lurrus)
+                    std::cout << " (may be cast from the graveyard this turn)";
                 show_permission_ids(b, acting, object.id);
                 std::cout << '\n';
             }
@@ -737,8 +739,10 @@ static bool do_graveyard_cast(Battle& b, int player) {
     const bool any_card = may_play_from_graveyard(b, player);   // "you may cast spells from your graveyard"
     // Retrace from an emblem (Wrenn and Six) or a static ability (Six): a land card is discarded as
     // well. Lane Q: escape from a static ability (Underworld Breach): other cards are exiled.
-    bool retrace = !definition.cast_from_graveyard && !any_card && has_granted_retrace(b, player, definition);
-    const int granted_escape = !definition.cast_from_graveyard && !any_card
+    // Lane U (Lurrus): once each turn, for its mana cost; used ahead of a granted retrace or escape.
+    const bool lurrus = !definition.cast_from_graveyard && !any_card && graveyard_cast_source(b, player, definition) != 0;
+    bool retrace = !lurrus && !definition.cast_from_graveyard && !any_card && has_granted_retrace(b, player, definition);
+    const int granted_escape = !lurrus && !definition.cast_from_graveyard && !any_card
         ? granted_escape_exiles(b, player, definition) : 0;
     if (retrace && granted_escape > 0) {
         std::cout << "Cast it with: 0 = retrace (discard a land card), 1 = escape (exile " << granted_escape
@@ -747,7 +751,7 @@ static bool do_graveyard_cast(Battle& b, int player) {
         if (!read_int(pick)) return false;
         retrace = pick == 0;
     }
-    if (!definition.cast_from_graveyard && !any_card && !retrace && granted_escape == 0) {
+    if (!definition.cast_from_graveyard && !any_card && !retrace && granted_escape == 0 && !lurrus) {
         std::cout << "That card has no graveyard casting permission.\n";
         return true;
     }

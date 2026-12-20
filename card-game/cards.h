@@ -861,7 +861,10 @@ enum class static_effect {
     // Lane T (Forensic Gadgeteer): activated abilities (not mana abilities) of permanents its
     // controller controls matching object_filter cost {amount} less, generic mana only, never below
     // one mana in all.
-    ability_cost_reduction
+    ability_cost_reduction,
+    // Lane U (Lurrus): once during each of its controller's turns (condition your_turn), they may
+    // cast a card matching spell_filter from their graveyard, for its mana cost.
+    grant_graveyard_cast
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);

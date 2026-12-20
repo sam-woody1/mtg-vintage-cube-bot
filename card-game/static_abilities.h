@@ -72,5 +72,11 @@ bool has_granted_retrace(const Battle& b, int player, const card& c);
 int granted_escape_exiles(const Battle& b, int player, const card& c);
 // Lane Q: "Your opponents can't cast spells during your turn."
 bool cant_cast_spells(const Battle& b, int player);
-// Lane T: how much less an activated ability of this permanent costs (ability_cost_reduction).
-int ability_cost_reduction(const Battle& b, const permanent& source);
+// Lane T: how much less an activated ability `player` activates costs (ability_cost_reduction): of
+// this permanent, or (source null) of a card in hand or a graveyard. Lane U: a reduction without
+// object_filter (Zirda) applies to every ability its controller activates.
+int ability_cost_reduction(const Battle& b, int player, const permanent* source);
+
+// Lane U (Lurrus): a permanent `player` controls whose grant_graveyard_cast lets them cast this card
+// from their graveyard now (during their turn, not used yet this turn): its object id, or 0.
+int graveyard_cast_source(const Battle& b, int player, const card& c);

@@ -10,6 +10,8 @@
 #include "optional_choice.h"
 #include "permanent_choice.h"
 #include "test_support.h"
+#include "spell_copies.h"
+#include "static_abilities.h"
 #include "triggers.h"
 #include "zones.h"
 
@@ -245,6 +247,90 @@ void test_cascade(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
+target spell_at(int id) {
+    target t;
+    t.stack_id = id;
+    return t;
+}
+
+void test_companion_texts(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane U: if you cast it, copy target spell; graveyard casting once a turn; ability costs\n";
+    {   // Echo Familiar cast in response to your Lightning Bolt: the Bolt is copied.
+        fixture f(deck, all);
+        const int bolt = f.cast_with("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {}, {player(1)})
+                             ? f.b.priority.stack.back().id : 0;
+        CHECK(bolt != 0);
+        CHECK(f.cast_with("Echo Familiar", pool_of(0, 1, 0, 0, 0, 1), {}));
+        CHECK(f.until_trigger());
+        CHECK(!apply_game_action(f.b, {0, trigger_action{0, {player(1)}}}));   // a spell, not a player
+        CHECK(apply_game_action(f.b, {0, trigger_action{0, {spell_at(bolt)}}}));
+        for (int i = 0; i < 10 && !copy_targets_for(f.b, 0) && pass_pair(f.b); ++i) {}
+        const auto view = copy_targets_for(f.b, 0);
+        CHECK(view && view->targets.size() == 1);
+        if (view) CHECK(apply_game_action(f.b, {0, copy_action{view->request_id, {target{}}}}));
+        resolve_pending(f.b);
+        for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i) {}
+        CHECK(f.b.players[1].life == 14);
+    }
+    {   // Put onto the battlefield (not cast): no trigger.
+        fixture f(deck, all);
+        CHECK(f.cast_with("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {}, {player(1)}));
+        f.field(0, "Echo Familiar");
+        CHECK(trigger_choice_player(f.b) != 0);
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 17);
+    }
+    {   // An opponent's spell is no legal target.
+        fixture f(deck, all);
+        const int opposing = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
+        (void)opposing;
+        CHECK(f.cast_with("Echo Familiar", pool_of(0, 1, 0, 0, 0, 1), {}));
+        resolve_pending(f.b);
+        CHECK(f.count(0, "Echo Familiar") == 1 && trigger_choice_player(f.b) != 0);
+    }
+    {   // Grave Patron: one creature spell of mana value 2 or less from the graveyard each of your turns.
+        fixture f(deck, all);
+        f.field(0, "Grave Patron");
+        const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+        const int second = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+        const int bolt = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+        bool offered = false;
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 1);
+        for (const auto& action : legal_game_actions(f.b, 0))
+            if (const auto* cast = std::get_if<graveyard_cast_action>(&action.payload))
+                offered = offered || cast->object_id == bear;
+        CHECK(offered);
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{bolt, {player(1)}}}));   // not a creature
+        CHECK(apply_game_action(f.b, {0, graveyard_cast_action{bear}}));
+        resolve_pending(f.b);
+        CHECK(f.count(0, "Grizzly Bear") == 1);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 1);
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{second}}));   // once each turn
+        // Not during the opponent's turn either.
+        f.b.turn_number += 1;
+        f.b.active_player = 1;
+        CHECK(graveyard_cast_source(f.b, 0, f.get("Grizzly Bear")) == 0);
+        f.b.active_player = 0;
+        CHECK(graveyard_cast_source(f.b, 0, f.get("Grizzly Bear")) != 0);   // a new turn of yours
+    }
+    {   // Tinker Savant: abilities you activate cost {1} less, from the battlefield or a graveyard.
+        fixture f(deck, all);
+        f.field(0, "Tinker Savant");
+        const int envoy = f.field(0, "Twinned Envoy");
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
+        CHECK(apply_game_action(f.b, {0, activate_action{envoy, 1}}));   // {3} costs {2}
+        CHECK(f.b.players[0].mana.total() == 0);
+        const int sifter = add_to_graveyard(f.b, 0, f.get("Scrap Sifter"));
+        f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 1);
+        CHECK(apply_game_action(f.b, {0, activate_action{sifter, 1}}));   // {2}{R} costs {1}{R}
+        CHECK(f.b.players[0].mana.total() == 0);
+        // Never below one mana: Grizzly Bear has none to reduce, and an opponent's Savant does nothing.
+        f.b.players[1].battlefield.clear();
+        const auto& savant = f.b.players[0].battlefield.front();
+        CHECK(ability_cost_reduction(f.b, 1, &savant) == 0 && ability_cost_reduction(f.b, 0, nullptr) == 1);
+    }
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 600", "multikicker of nothing"},
@@ -262,6 +348,12 @@ void test_rejected_rows() {
         {"UPDATE card_ability_modes SET max_x = 0 WHERE card_id = 603", "choose_min 0 without max_x"},
         {"UPDATE cards SET mana_cost = '{1}{B}' WHERE id = 603", "up to X without X"},
         {"INSERT INTO card_keywords VALUES (565, 'cascade')", "cascade on a land"},
+        {"UPDATE card_triggers SET event = 'attacks' WHERE card_id = 605", "if_cast on an attack trigger"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 605", "two copies of a target spell"},
+        {"UPDATE card_effects SET target = 'creature' WHERE card_id = 605", "copy_spell of a creature"},
+        {"UPDATE card_static_abilities SET condition = NULL WHERE card_id = 606", "graveyard cast every turn"},
+        {"UPDATE card_static_abilities SET spell_filter = 'creature' WHERE card_id = 606", "graveyard cast of a land"},
+        {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 607", "reduction of nothing"},
     };
     expect_rejected_rows(rows, "lane U rows");
 }
@@ -273,5 +365,6 @@ void run_keyword_mechanic_tests(const std::vector<card>& deck, const std::vector
     test_up_to_x_targets_spell(deck, all);
     test_up_to_x_modes(deck, all);
     test_cascade(deck, all);
+    test_companion_texts(deck, all);
     test_rejected_rows();
 }

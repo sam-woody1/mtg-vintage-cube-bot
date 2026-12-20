@@ -10,6 +10,7 @@
 #include "permanent_choice.h"
 #include "static_abilities.h"
 #include "test_support.h"
+#include "spell_copies.h"
 #include "triggers.h"
 #include "zones.h"
 
@@ -17,7 +18,7 @@
 
 const std::vector<std::string> cube_stage7x_cards_with_tests = {
     "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew",
-    "Bloodbraid Challenger"};
+    "Bloodbraid Challenger", "Zirda, the Dawnwaker", "Lutri, the Spellchaser", "Lurrus of the Dream-Den"};
 
 namespace {
 target at(int id) {
@@ -205,10 +206,69 @@ void test_bloodbraid_challenger(const std::vector<card>& deck, const std::vector
     report(g.count(0, name) == 1 && g.b.players[0].library.size() == 1, name, "the Bear goes back");
 }
 
+void test_zirda(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Zirda, the Dawnwaker";
+    fixture f(deck, all);
+    const int zirda = f.field(0, name);
+    const int envoy = f.field(0, "Twinned Envoy");
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+    report(apply_game_action(f.b, {0, activate_action{envoy, 1}}) && f.b.players[0].mana.total() == 0, name,
+           "a {3} ability costs {1}: never less than one mana");
+    const int bear = f.field(1, "Grizzly Bear");
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+    if (auto* self = find_permanent(f.b, zirda)) self->entered_turn = 0;   // not summoning sick
+    report(apply_game_action(f.b, {0, activate_action{zirda, 1, {at(bear)}}}), name, "{1}, {T}: target creature");
+    resolve_pending(f.b);
+    for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i) {}
+    report(f.b.players[0].mana.total() == 0 && f.object(zirda)->tapped, name, "paid {1} and tapped");
+    report(std::any_of(f.b.combat_restrictions.begin(), f.b.combat_restrictions.end(),
+                       [&](const combat_restriction& each) { return each.cant_block && each.object_id == bear; }),
+           name, "it can't block this turn");
+}
+
+void test_lutri(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Lutri, the Spellchaser";
+    fixture f(deck, all);
+    report(f.cast_with("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {}, {player(1)}), name, "Bolt first");
+    const int bolt = f.b.priority.stack.back().id;
+    report(f.cast_with(name, pool_of(0, 0, 0, 2, 0, 1), {}), name, "flash, in response");
+    report(f.until_trigger(), name, "it enters, cast: the trigger");
+    target spell;
+    spell.stack_id = bolt;
+    report(apply_game_action(f.b, {0, trigger_action{0, {spell}}}), name, "targets your Bolt");
+    for (int i = 0; i < 10 && !copy_targets_for(f.b, 0) && pass_pair(f.b); ++i) {}
+    const auto view = copy_targets_for(f.b, 0);
+    report(view && apply_game_action(f.b, {0, copy_action{view->request_id, {target{}}}}), name, "copies it");
+    for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i) {}
+    report(f.life(1) == 14 && f.count(0, name) == 1, name, "Bolt and its copy deal 6");
+}
+
+void test_lurrus(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Lurrus of the Dream-Den";
+    fixture f(deck, all);
+    const int lurrus = f.field(0, name);
+    report(f.has(lurrus, keyword::lifelink), name, "lifelink");
+    const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    const int bolt = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    const int big = add_to_graveyard(f.b, 0, f.get("Bloodbraid Challenger"));
+    f.b.players[0].mana = pool_of(0, 0, 0, 1, 1, 3);
+    report(!apply_game_action(f.b, {0, graveyard_cast_action{bolt, {player(1)}}}), name, "not an instant");
+    report(!apply_game_action(f.b, {0, graveyard_cast_action{big}}), name, "not mana value 5");
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 1);
+    report(apply_game_action(f.b, {0, graveyard_cast_action{bear}}), name, "a 2-drop from the graveyard");
+    resolve_pending(f.b);
+    report(f.count(0, "Grizzly Bear") == 1, name, "it resolves");
+    add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    report(graveyard_cast_source(f.b, 0, f.get("Grizzly Bear")) == 0, name, "once during each of your turns");
+}
+
 void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_batroc(deck, all);
     test_sicarian(deck, all);
     test_pest_infestation(deck, all);
     test_wrecking_crew(deck, all);
     test_bloodbraid_challenger(deck, all);
+    test_zirda(deck, all);
+    test_lutri(deck, all);
+    test_lurrus(deck, all);
 }

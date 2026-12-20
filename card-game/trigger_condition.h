@@ -83,4 +83,7 @@ struct trigger_condition {
     // Lane T: "if it was kicked": a cast trigger about the spell itself, or an enters trigger about
     // the permanent itself, whose spell was cast with its kicker paid (offspring, Sowing Mycospawn).
     bool kicked = false;
+    // Lane U: "if you cast it": an enters trigger about the permanent itself, which entered as a
+    // spell that was cast (Lutri).
+    bool cast = false;
 };

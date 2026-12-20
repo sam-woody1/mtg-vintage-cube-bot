@@ -459,12 +459,18 @@ CREATE TABLE card_draw_replacements (
 --     alternative 'nonland') in its controller's graveyard have escape: their mana cost plus exiling
 --     N other cards from that graveyard (cost_choice::exile_ids). A card's own flashback or escape
 --     is tried first; this one when the exiles given don't fit it.
+--   grant_graveyard_cast (lane U; affects no permanents; condition 'your_turn'): once during each of
+--     its controller's turns, they may cast a card matching spell_filter (every alternative
+--     'nonland') from their graveyard for its mana cost (graveyard_cast_action with no discard or
+--     exile; Lurrus). Each permanent with it allows one such spell a turn.
 --   cant_cast_spells (lane Q; affects no permanents): the players `player` names can't cast spells
 --     ("Your opponents can't cast spells during your turn": player 'opponent', condition 'your_turn').
 --   ability_cost_reduction (lane T; affects no permanents; amount N > 0; object_filter, no
 --     controller term): activated abilities (not mana abilities) of permanents its controller
 --     controls matching object_filter cost {N} less; generic mana only, and never below one mana
---     in all ("can't reduce the mana in that cost to less than one mana").
+--     in all ("can't reduce the mana in that cost to less than one mana"). Lane U: without
+--     object_filter, every such ability its controller activates, from any zone ("Abilities you
+--     activate that aren't mana abilities cost {2} less to activate", Zirda).
 -- Lane R: adjust_stats with continuous_operation 'adjust_stats_per_count' (affects 'self', 'attached' or
 --   a filter): continuous_power/toughness for each permanent matching object_filter, counted with types
 --   already changed ('artifact you_control|enchantment you_control': "for each artifact and/or
@@ -488,7 +494,7 @@ CREATE TABLE card_static_abilities (
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
         'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
-        'cant_cast_spells', 'ability_cost_reduction')),
+        'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -593,6 +599,9 @@ CREATE TABLE card_triggers (
     -- Lane T: 1, "if it was kicked": a card's own cast trigger (the spell was kicked) or its own
     -- enters trigger (the permanent's spell was kicked; offspring, Sowing Mycospawn).
     if_kicked INTEGER NOT NULL DEFAULT 0 CHECK (if_kicked IN (0, 1)),
+    -- Lane U: 1, "if you cast it": a permanent's own enters trigger, only when it entered as a spell
+    -- that was cast (not put onto the battlefield, and not a copy; Lutri).
+    if_cast INTEGER NOT NULL DEFAULT 0 CHECK (if_cast IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -841,7 +850,10 @@ CREATE TABLE card_triggers (
 --   unless_pays ('{R}{R}') is a cost they may pay first, and only if they do may they copy. The
 --   storm keyword and a replicate cost option add their trigger by themselves. A permanent card's
 --   own cast trigger may copy it too (amount 1 or more): the copy becomes a token as it resolves
---   (rule 608.3f), which is not "created".
+--   (rule 608.3f), which is not "created". Lane U: target 'spell' (a permanent's triggered ability,
+--   amount 1): "copy target instant or sorcery spell you control" (Lutri, with target_filter
+--   'instant you_control|sorcery you_control'); the copy is its controller's, who may choose new
+--   targets. If the target is gone or illegal, nothing is copied.
 --   mode on 'triggered' or 'activated' rows: a modal triggered or activated ability ("choose one
 --   —", with a card_ability_modes row); see card_ability_modes.
 --   condition 'if_you_didnt': the opposite of 'if_you_did' ("If you don't, ...").
@@ -3465,4 +3477,27 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
     (604, 'Cascade Herald', '{2}{R}', 'Cascade', 2, 2);
 INSERT INTO card_types VALUES (604, 'Creature');
 INSERT INTO card_keywords VALUES (604, 'cascade');
+
+-- Lane U: Echo Familiar: "When this creature enters, if you cast it, copy target instant or sorcery
+-- spell you control. You may choose new targets for the copy."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (605, 'Echo Familiar', '{1}{U}', 'When this creature enters, if you cast it, copy target instant or sorcery spell you control.', 1, 1);
+INSERT INTO card_types VALUES (605, 'Creature');
+INSERT INTO card_keywords VALUES (605, 'flash');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_cast) VALUES (605, 1, 'enters', 'self', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (605, 1, 'triggered', 'copy_spell', 1, 'spell', 1, 'instant you_control|sorcery you_control');
+-- Lane U: Grave Patron: "Once during each of your turns, you may cast a creature spell with mana
+-- value 2 or less from your graveyard."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (606, 'Grave Patron', '{1}{B}', 'Once during each of your turns, you may cast a creature spell with mana value 2 or less from your graveyard.', 2, 2);
+INSERT INTO card_types VALUES (606, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, condition)
+    VALUES (606, 1, 'grant_graveyard_cast', 'creature nonland mv<=2', 'your_turn');
+-- Lane U: Tinker Savant: "Abilities you activate that aren't mana abilities cost {1} less to
+-- activate. This effect can't reduce the mana in that cost to less than one mana."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (607, 'Tinker Savant', '{1}{R}', 'Abilities you activate that aren''t mana abilities cost {1} less to activate.', 1, 1);
+INSERT INTO card_types VALUES (607, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect, amount) VALUES (607, 1, 'ability_cost_reduction', 1);
 COMMIT;

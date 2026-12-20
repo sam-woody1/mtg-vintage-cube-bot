@@ -51,8 +51,8 @@ mana_cost activation_mana_cost(const Battle& b, int player, const activated_abil
                                const permanent* source) {
     mana_cost cost = ability.mana;
     // Lane T (Forensic Gadgeteer): "can't reduce the mana in that cost to less than one mana".
-    if (source) {
-        const int reduction = std::min({ability_cost_reduction(b, *source), cost.generic_cost,
+    {   // lane U: abilities activated from hand or a graveyard too (Zirda)
+        const int reduction = std::min({ability_cost_reduction(b, player, source), cost.generic_cost,
                                         std::max(cost.mana_value() - 1, 0)});
         if (reduction > 0) cost.generic_cost -= reduction;
     }

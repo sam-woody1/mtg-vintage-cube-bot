@@ -474,8 +474,6 @@ void test_rejected_rows() {
         {"UPDATE card_triggers SET event = 'draws' WHERE card_id = 588", "once_per_batch on draws"},
         {"UPDATE card_effects SET then_play = NULL WHERE card_id = 589", "your_next_end_step without then_play"},
         {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 590", "ability_cost_reduction of nothing"},
-        {"UPDATE card_static_abilities SET object_filter = NULL WHERE card_id = 590",
-         "ability_cost_reduction without object_filter"},
         {"UPDATE card_static_abilities SET object_filter = 'creature you_control' WHERE card_id = 590",
          "ability_cost_reduction with a controller term"},
         {"UPDATE card_static_abilities SET affects = 'self' WHERE card_id = 590", "ability_cost_reduction on itself"},

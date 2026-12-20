@@ -543,6 +543,16 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
                        targets, allocation, choice, false, form))
             return true;
     }
+    // Lane U (Lurrus): "Once during each of your turns, you may cast a permanent spell with mana value
+    // 2 or less from your graveyard": its mana cost, with no discard or exile to tell it apart.
+    if (choice.discard_ids.empty() && choice.exile_ids.empty())
+        if (const int grant = graveyard_cast_source(b, player_index, spell.source); grant != 0) {
+            if (!cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
+                            false))
+                return false;
+            if (permanent* source = find_permanent(b, grant)) source->graveyard_cast_turn = b.turn_number;
+            return true;
+        }
     // Retrace from an emblem or a static ability (rule 702.81a): its mana cost, and a land card
     // discarded as well. The discard tells it apart from a granted escape's exiles.
     if (!choice.discard_ids.empty() && has_granted_retrace(b, player_index, spell.source)) {

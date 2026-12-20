@@ -105,6 +105,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = event.kind == trigger_event::cast ? nullptr : find_permanent(b, source_id);
         if (event.kind == trigger_event::cast ? !own_spell || !own_spell->kicked : !object || !object->kicked) return;
     }
+    // Lane U: "if you cast it": the permanent itself entered as a spell that was cast.
+    if (ability.condition.cast) {
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || !object->was_cast) return;
+    }
     // "A spell that targets one or more permanents": the ones it targets as it is cast.
     std::vector<int> targeted;
     if (ability.targets_permanent) {

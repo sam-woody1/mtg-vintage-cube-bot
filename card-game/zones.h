@@ -31,6 +31,7 @@ struct zone_destination {
     int colors_spent = 0;     // battlefield: how many colors of mana its spell was cast with (sunburst)
     bool dashed = false;     // battlefield: its spell was cast for its dash cost
     bool kicked = false;     // battlefield (lane T): its spell was cast with its kicker paid
+    bool was_cast = false;   // battlefield (lane U): it is a spell that was cast, resolving (not a copy)
     bool escaped = false;    // battlefield: its spell was cast with escape
     // battlefield: it enters with this many more counters of this kind (persist's -1/-1 counter).
     std::string counter_kind{};

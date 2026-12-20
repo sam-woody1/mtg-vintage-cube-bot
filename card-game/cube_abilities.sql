@@ -4027,3 +4027,26 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 -- (The cascade keyword is generated; the loader adds its cast trigger.)
 INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack, escape_exiles)
     VALUES (1400, '{3}{R}{G}', 0, 3);
+
+-- Companion (rule 702.139) is left out: these games have no sideboard or outside-the-game zone,
+-- so a companion is only its other text (see the plan's lane U section).
+-- Zirda, the Dawnwaker: Abilities you activate that aren't mana abilities cost {2} less to
+-- activate. This effect can't reduce the mana in that cost to less than one mana. / {1}, {T}:
+-- Target creature can't block this turn.
+INSERT INTO card_static_abilities (card_id, position, effect, amount) VALUES (1431, 1, 'ability_cost_reduction', 2);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1431, 1, '{1}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1431, 1, 'activated', 'cant_block', 0, 'creature', 1);
+
+-- Lutri, the Spellchaser: Flash / When Lutri enters, if you cast it, copy target instant or sorcery
+-- spell you control. You may choose new targets for the copy.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_cast) VALUES (1415, 1, 'enters', 'self', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter)
+    VALUES (1415, 1, 'triggered', 'copy_spell', 1, 'spell', 1, 'instant you_control|sorcery you_control');
+
+-- Lurrus of the Dream-Den: Lifelink / Once during each of your turns, you may cast a permanent spell
+-- with mana value 2 or less from your graveyard.
+INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, condition) VALUES
+    (1410, 1, 'grant_graveyard_cast',
+         'artifact nonland mv<=2|creature nonland mv<=2|enchantment nonland mv<=2|planeswalker nonland mv<=2',
+         'your_turn');

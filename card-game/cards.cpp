@@ -2318,6 +2318,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         if (!from_targeting) fail("targeting_object is for counter in a becomes_target trigger");
     }
     if (t == target_kind::spell && e.action != effect_action::counter && e.action != effect_action::return_to_hand &&
+        e.action != effect_action::copy_spell &&   // lane U (Lutri)
         e.action != effect_action::spell_to_library)
         fail("a spell target needs counter, return_to_hand or spell_to_library");
     if (e.action == effect_action::spell_to_library && (t != target_kind::spell || e.amount != 0 || e.optional))
@@ -2562,6 +2563,15 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_spell: {
             // "Copy this spell" (an instant's or sorcery's own instruction) or "copy it" (its own
             // "when you cast this spell" trigger). The copy's controller: you, or "that player".
+            // Lane U (Lutri): "copy target instant or sorcery spell you control": a permanent's
+            // triggered ability, one copy, for its controller.
+            if (t == target_kind::spell) {
+                if (!c.is_permanent() || e.event != effect_event::triggered || e.amount != 1 || counted_copy(e) ||
+                    e.amount_is_storm || e.amount_is_replicate || e.amount_is_x || e.optional || e.target_optional ||
+                    e.condition != effect_condition::none || e.target_group != 0 || e.mode != 0)
+                    fail("copy_spell of a target spell is a permanent's trigger: one copy, amount 1");
+                break;
+            }
             const bool own_cast_trigger = e.event == effect_event::triggered &&
                 std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
                     return ability.ability_index == e.ability_index && ability.condition.event == trigger_event::cast &&
@@ -3249,6 +3259,11 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (condition.kicked && ((condition.event != trigger_event::cast && condition.event != trigger_event::enters) ||
                              condition.subject != trigger_subject::self || ability.granted))
         throw std::runtime_error("if_kicked is for a card's own cast or enters trigger");
+    // Lane U: "if you cast it" (Lutri): a permanent's own enters trigger.
+    if (row.supplied("if_cast")) condition.cast = row.flag("if_cast");
+    if (condition.cast && (condition.event != trigger_event::enters || condition.subject != trigger_subject::self ||
+                           ability.granted))
+        throw std::runtime_error("if_cast is for a permanent's own enters trigger");
     return ability;
 }
 
@@ -3342,6 +3357,7 @@ static static_ability read_static_row(const named_row& row) {
         {"stats_equal_graveyard_types", static_effect::stats_equal_graveyard_types},
         {"extra_mana_when_tapped", static_effect::extra_mana_when_tapped},
         {"grant_retrace", static_effect::grant_retrace}, {"grant_escape", static_effect::grant_escape},   // lane Q
+        {"grant_graveyard_cast", static_effect::grant_graveyard_cast},                                   // lane U
         {"cant_cast_spells", static_effect::cant_cast_spells},
         {"ability_cost_reduction", static_effect::ability_cost_reduction}};   // lane T
     const auto found = std::find_if(std::begin(effects), std::end(effects),
@@ -3404,10 +3420,12 @@ static static_ability read_static_row(const named_row& row) {
                                     ability.effect == static_effect::power_equals_count ||
                                     ability.effect == static_effect::extra_mana_when_tapped ||
                                     ability.effect == static_effect::ability_cost_reduction;   // lane T
-    if (!per_count && row.supplied("object_filter") != uses_object_filter)
+    // Lane U (Zirda): ability_cost_reduction without object_filter is "abilities you activate".
+    const bool filter_optional = ability.effect == static_effect::ability_cost_reduction;
+    if (!per_count && !filter_optional && row.supplied("object_filter") != uses_object_filter)
         fail("object_filter goes with cant_be_blocked_by, power_equals_count and extra_mana_when_tapped, which need "
              "one");
-    if (uses_object_filter || (per_count && row.supplied("object_filter")))
+    if ((uses_object_filter && row.supplied("object_filter")) || (per_count && row.supplied("object_filter")))
         ability.object_filter = parse_target_filter(row.text("object_filter"));
     // Lane P: the additional mana of extra_mana_when_tapped, and only that.
     if (row.supplied("mana") != (ability.effect == static_effect::extra_mana_when_tapped))
@@ -3481,7 +3499,8 @@ static static_ability read_static_row(const named_row& row) {
         fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers, grant_escape and "
              "stats_equal_graveyard_types");
     const bool graveyard_grant =
-        ability.effect == static_effect::grant_retrace || ability.effect == static_effect::grant_escape;
+        ability.effect == static_effect::grant_retrace || ability.effect == static_effect::grant_escape ||
+        ability.effect == static_effect::grant_graveyard_cast;   // lane U
     if (row.supplied("spell_filter")) {
         if (ability.effect != static_effect::cost_increase && !graveyard_grant)
             fail("spell_filter is for cost_increase, grant_retrace and grant_escape");
@@ -3527,8 +3546,12 @@ static static_ability read_static_row(const named_row& row) {
     // Lane Q: "during your turn" goes with the rules that ask it as they are used, not with
     // characteristics (which would change as turns pass without a new timestamp).
     if (ability.condition == static_condition::your_turn && ability.effect != static_effect::grant_retrace &&
-        ability.effect != static_effect::grant_escape && ability.effect != static_effect::cant_cast_spells)
-        fail("condition 'your_turn' is for grant_retrace, grant_escape and cant_cast_spells");
+        ability.effect != static_effect::grant_escape && ability.effect != static_effect::cant_cast_spells &&
+        ability.effect != static_effect::grant_graveyard_cast)
+        fail("condition 'your_turn' is for grant_retrace, grant_escape, grant_graveyard_cast and cant_cast_spells");
+    // Lane U: "Once during each of your turns".
+    if (ability.effect == static_effect::grant_graveyard_cast && ability.condition != static_condition::your_turn)
+        fail("grant_graveyard_cast is once during each of your turns: condition 'your_turn'");
     if (row.supplied("condition_filter") != (ability.condition == static_condition::control))
         fail("condition_filter goes with condition 'control', and only with it");
     if (ability.condition == static_condition::control) {

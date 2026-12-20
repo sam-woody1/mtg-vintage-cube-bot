@@ -1348,6 +1348,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         destination.colors_spent = entry.colors_spent;
         destination.dashed = entry.dashed;
         destination.kicked = entry.kicked;   // lane T
+        destination.was_cast = !entry.copy;   // lane U: "if you cast it"
         destination.escaped = entry.escaped;
         destination.transformed = entry.back_face;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
@@ -1510,6 +1511,7 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         if (instruction.action == effect_action::copy_spell) {
             if (resolve_copy_spell(b, entry, progress, instruction)) return;
+            if (instruction.target == target_kind::spell) ++progress.next_target;   // lane U (Lutri)
             ++progress.next_effect;
             continue;
         }

@@ -2500,6 +2500,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Flashback {1}{B} (You may cast this card from your graveyard for its flashback cost. Then exile it.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1409, 'Sorcery');
 
+-- Lurrus of the Dream-Den (CubeList.txt line 410) https://scryfall.com/card/iko/226/lurrus-of-the-dream-den
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1410, 'Lurrus of the Dream-Den', '{1}{W/B}{W/B}', 'Companion — Each permanent card in your starting deck has mana value 2 or less. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)
+Lifelink
+Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1410, 'Creature');
+INSERT INTO card_supertypes VALUES (1410, 'Legendary');
+INSERT INTO card_subtypes VALUES (1410, 'Cat'), (1410, 'Nightmare');
+INSERT INTO card_keywords VALUES (1410, 'lifelink');
+
 -- Vindicate (CubeList.txt line 411) https://scryfall.com/card/trc/482/vindicate
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1411, 'Vindicate', '{1}{W}{B}', 'Destroy target permanent.', NULL, NULL, NULL);
@@ -2524,6 +2534,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (1414, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1414, 'Legendary');
 INSERT INTO card_subtypes VALUES (1414, 'Dack');
+
+-- Lutri, the Spellchaser (CubeList.txt line 415) https://scryfall.com/card/iko/227/lutri-the-spellchaser
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1415, 'Lutri, the Spellchaser', '{1}{U/R}{U/R}', 'Companion — Each nonland card in your starting deck has a different name. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)
+Flash
+When Lutri enters, if you cast it, copy target instant or sorcery spell you control. You may choose new targets for the copy.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1415, 'Creature');
+INSERT INTO card_supertypes VALUES (1415, 'Legendary');
+INSERT INTO card_subtypes VALUES (1415, 'Elemental'), (1415, 'Otter');
+INSERT INTO card_keywords VALUES (1415, 'flash');
 
 -- Saheeli, Sublime Artificer (CubeList.txt line 417) https://scryfall.com/card/cmm/935/saheeli-sublime-artificer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
@@ -2637,6 +2657,15 @@ When this creature enters, exile target noncreature, nonland card from your grav
 INSERT INTO card_types VALUES (1430, 'Creature');
 INSERT INTO card_subtypes VALUES (1430, 'Dwarf'), (1430, 'Cleric');
 INSERT INTO card_keywords VALUES (1430, 'first_strike');
+
+-- Zirda, the Dawnwaker (CubeList.txt line 431) https://scryfall.com/card/iko/233/zirda-the-dawnwaker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1431, 'Zirda, the Dawnwaker', '{1}{R/W}{R/W}', 'Companion — Each permanent card in your starting deck has an activated ability. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)
+Abilities you activate that aren''t mana abilities cost {2} less to activate. This effect can''t reduce the mana in that cost to less than one mana.
+{1}, {T}: Target creature can''t block this turn.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1431, 'Creature');
+INSERT INTO card_supertypes VALUES (1431, 'Legendary');
+INSERT INTO card_subtypes VALUES (1431, 'Elemental'), (1431, 'Fox');
 
 -- Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar (CubeList.txt line 434) https://scryfall.com/card/mh3/242/tamiyo-inquisitive-student-tamiyo-seasoned-scholar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

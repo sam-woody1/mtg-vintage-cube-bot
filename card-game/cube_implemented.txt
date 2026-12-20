@@ -508,3 +508,6 @@ Sicarian Infiltrator
 Pest Infestation
 The Ruinous Wrecking Crew
 Bloodbraid Challenger
+Zirda, the Dawnwaker
+Lutri, the Spellchaser
+Lurrus of the Dream-Den

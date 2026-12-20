@@ -78,11 +78,12 @@ std::optional<game_action> priority_action(Battle& b, int player) {
             const auto& own = object.source->cast_from_graveyard;
             // Lane Q: escape granted by a static ability (Underworld Breach), when the card has none.
             const int granted = own ? 0 : granted_escape_exiles(b, player, object.source);
-            if (!own && granted == 0 && !object.source->has_type(card_type::land) &&
+            const bool lurrus = !own && graveyard_cast_source(b, player, object.source) != 0;   // lane U
+            if (!own && granted == 0 && !lurrus && !object.source->has_type(card_type::land) &&
                 !may_play_from_graveyard(b, player))
                 continue;
             cost_choice choice;
-            const int exiles = own ? own->escape_exiles : may_play_from_graveyard(b, player) ? 0 : granted;
+            const int exiles = own ? own->escape_exiles : may_play_from_graveyard(b, player) || lurrus ? 0 : granted;
             // escape: the first other cards there are exiled
             for (const auto& other : state.graveyard)
                 if (other.id != object.id && static_cast<int>(choice.exile_ids.size()) < exiles)

@@ -8,7 +8,17 @@
 namespace {
 // What a copy_spell instruction copies: the resolving spell itself ("copy this spell"), or the
 // spell whose casting triggered the ability ("copy it"), as it last existed on the stack.
-std::shared_ptr<const stack_entry> spell_to_copy(const Battle& b, const stack_entry& entry) {
+std::shared_ptr<const stack_entry> spell_to_copy(const Battle& b, const stack_entry& entry,
+                                                const resolution_progress& progress, const effect& instruction) {
+    // Lane U (Lutri): "copy target instant or sorcery spell you control", if it is still a legal target.
+    if (instruction.target == target_kind::spell) {
+        const auto at = progress.next_target;
+        if (at >= entry.targets.size() || at >= progress.legal_targets.size() || !progress.legal_targets[at])
+            return nullptr;
+        if (const auto* live = engine_detail::find_spell(b, entry.targets[at].stack_id))
+            return std::make_shared<const stack_entry>(*live);
+        return nullptr;
+    }
     if (entry.kind == stack_entry_kind::spell) return std::make_shared<const stack_entry>(entry);
     if (const auto* live = engine_detail::find_spell(b, entry.event_object_id))
         return std::make_shared<const stack_entry>(*live);
@@ -115,7 +125,7 @@ bool engine_detail::resolve_copy_spell(Battle& b, const stack_entry& entry, reso
             progress.optional_answer.reset();
             if (!accepted) return finished();
         }
-        progress.copy_of = spell_to_copy(b, entry);
+        progress.copy_of = spell_to_copy(b, entry, progress, instruction);
         if (!progress.copy_of) return finished();
         progress.copies_left = instruction.amount_is_storm       ? progress.copy_of->storm_count
                              : instruction.amount_is_replicate   ? progress.copy_of->replicate
