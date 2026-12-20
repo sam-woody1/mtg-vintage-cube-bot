@@ -940,6 +940,30 @@ worktrees and are merged, tested and mutation-checked together.
   in `tests/legal_actions_tests.cpp`.
 - Mutations: `tools/mutations/stage7k-divided-copies.txt` and `engine/divided-copies.txt`.
 
+### Part 4 (lanes I-L): in progress, paused 2026-12-20
+
+Work moved to another computer mid-wave. State at the pause:
+
+- `main` has part 3 (361 playable). Its build, CTest, a 600-game fuzz run and the four card-row
+  mutation lists were clean. The part 3 engine mutation lists were only about 60% run: rerun
+  `stage7h-subtypes.txt`, `stage7i-combat.txt`, `impulse.txt` and `divided-copies.txt` in
+  `tools/mutations/engine/`. Known open items in `impulse.txt`: survivors "put_into_exile from
+  any zone" and "impulse alternatives always", and "then_play not a follow-up" no longer matches
+  `resolution.cpp`. Two mutants reported "does not compile" on a loaded machine and need a rerun
+  ("source_matches never checked", "loader: min_blockers below 2 accepted").
+- Four lane branches hold part 4, each cut from part 3 and not yet merged or reviewed:
+  - `wave3/lane-i-monarch-blink`: the monarch, linked exile and blink. Committed by its author
+    with a clean tree; its engine mutation run had not finished.
+  - `wave3/lane-k-graveyard-finishers`: escape, persist, infect and the big finishers. Committed
+    with a clean tree; its engine mutation run had not finished.
+  - `wave3/lane-j-mana-rocks`: one WIP commit, stopped before docs and mutation lists were done.
+    Not known to build.
+  - `wave3/lane-l-emblems-planeswalkers`: one WIP commit, stopped early. Not known to build; the
+    `.laneL/` folder holds its author's scratch scripts and should be deleted before merging.
+- Each lane's brief: fixture IDs 360-379 (I), 380-399 (J), 400-419 (K), 420-439 (L); tests in
+  `cube_stage7l/m/n/o_tests.cpp`. The lanes touch the same loader and schema lists, so expect
+  keep-both merge conflicts, and regenerate `cube_cards.sql` and the coverage afterwards.
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
