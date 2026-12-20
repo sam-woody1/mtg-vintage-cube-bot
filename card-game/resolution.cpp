@@ -264,10 +264,26 @@ target_filter army_filter() {
     return filter;
 }
 
+// Lane Q (Balance): the player's cards in hand (a discard) or matching permanents (a sacrifice),
+// minus the fewest any player has.
+int over_fewest(const Battle& b, const effect& instruction, int player) {
+    const auto amount = [&](int who) {
+        if (instruction.action == effect_action::discard) return static_cast<int>(b.players[who].hand.size());
+        int found = 0;
+        for (const auto& object : b.players[who].battlefield)
+            if (object.controller == who &&
+                matches_filter(instruction.card_choice(), permanent_filter_subject(b, object), who))
+                ++found;
+        return found;
+    };
+    const int fewest = std::min(amount(0), amount(1));
+    return amount(player) - fewest;
+}
+
 // Carries on with the current per-player instruction. True if resolution has to wait.
 bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     const effect& instruction = entry.source->effects[progress.order[progress.next_effect - 1]];
-    const int count = instruction.amount_is_x ? entry.x
+    const int count_for_all = instruction.amount_is_x ? entry.x
                     : instruction.amount_is_colors_spent ? entry.colors_spent   // converge
                     : instruction.amount_is_event_amount ? entry.event_amount   // "draw X cards" (lane P)
                     : instruction.amount_is_source_counters
@@ -282,6 +298,9 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         const int player = progress.players_left.front();
         progress.players_left.erase(progress.players_left.begin());
         const auto& filter = instruction.card_choice();
+        // Lane Q (Balance): how many more than the player with the fewest. Earlier players' picks are
+        // only held until every player has chosen, so the numbers don't change between them.
+        const int count = instruction.amount_is_over_fewest ? over_fewest(b, instruction, player) : count_for_all;
         switch (instruction.action) {
             case effect_action::draw:
                 engine_detail::draw_cards(b, player, instruction.amount_is_half_library ? half_library

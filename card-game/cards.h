@@ -541,6 +541,10 @@ struct effect {
     // The amount is the number of `counter_kind` counters on the source (as it last existed, if it
     // has left): "you lose 1 life for each burden counter on this" (amount_from 'source_counters').
     bool amount_is_source_counters = false;
+    // Lane Q, Balance (amount_from 'over_fewest'; a sacrifice or a discard for each player, amount 0):
+    // each player's amount is how many more matching permanents they control (cards in hand, for a
+    // discard) than the player with the fewest.
+    bool amount_is_over_fewest = false;
     // "Untap X target lands": this instruction has X targets, all different, X being the {X} paid
     // for the activated ability (cost_choice::x).
     bool targets_x = false;
@@ -915,6 +919,9 @@ struct card{
         int choose_max = 1;
         bool repeatable = false;
         int escalate_discard = 0;
+        // Lane Q (Tear Asunder): not a choice. Mode 1 if the spell isn't kicked, mode 2 if it is
+        // ("If this spell was kicked, <mode 2> instead").
+        bool kicker_picks = false;
     };
     std::optional<mode_rule> modes{};
     // Modal triggered and activated abilities (card_ability_modes): "When ..., choose one —". The

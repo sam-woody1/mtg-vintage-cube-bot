@@ -343,6 +343,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (!extra) return false;
     if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
     const auto modes = chosen_modes(definition, choice);
+    // Lane Q: "If this spell was kicked, ... instead": the kicker decides the mode.
+    if (modes && definition.modes && definition.modes->kicker_picks &&
+        *modes != std::vector<int>{choice.kicked ? 2 : 1})
+        return false;
     if (!modes || !discards_fit(b, player_index, object.id, definition, static_cast<int>(modes->size()),
                                 extra->discard + (form.retrace ? 1 : 0), choice))
         return false;

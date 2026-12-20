@@ -382,6 +382,10 @@ struct lister {
                 else if (definition.x_life_cost) xs = x_values(state.life);
                 const auto phyrexian = phyrexian_choices(base.phyrexian_count());
                 for (const auto& chosen_modes : modes) {
+                    // Lane Q: a kicker spell's mode follows the kicker (Tear Asunder).
+                    if (definition.modes && definition.modes->kicker_picks &&
+                        chosen_modes != std::vector<int>{kicked ? 2 : 1})
+                        continue;
                     const int discards = discard_cost + (definition.modes ?
                         definition.modes->escalate_discard * std::max(0, static_cast<int>(chosen_modes.size()) - 1) : 0);
                     for (const int x : xs)

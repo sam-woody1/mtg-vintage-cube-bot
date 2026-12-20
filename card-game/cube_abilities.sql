@@ -3472,3 +3472,19 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1141, 2, 'triggered', 'amass', 1, 'you', 1, 3522),
     (1141, 1, 'triggered', 'damage', 1, 'any', 2, NULL),
     (1141, 2, 'triggered', 'amass', 1, 'you', 2, 3522);
+
+-- Balance: Each player chooses a number of lands they control equal to the number of lands
+-- controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards
+-- and sacrifice creatures the same way.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter, amount_from) VALUES
+    (1048, 1, 'cast', 'sacrifice', 0, 'each_player', 'land', 'over_fewest'),
+    (1048, 2, 'cast', 'discard', 0, 'each_player', NULL, 'over_fewest'),
+    (1048, 3, 'cast', 'sacrifice', 0, 'each_player', 'creature', 'over_fewest');
+
+-- Tear Asunder: Kicker {1}{B} / Exile target artifact or enchantment. If this spell was kicked,
+-- exile target nonland permanent instead. (Two modes, the kicker picking one.)
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1299, 1, 'kicker', '{1}{B}');
+INSERT INTO card_modes (card_id, choose_min, choose_max, kicker_picks) VALUES (1299, 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode) VALUES
+    (1299, 1, 'cast', 'exile', 0, 'permanent', 'artifact|enchantment', 1),
+    (1299, 2, 'cast', 'exile', 0, 'permanent', 'nonland', 2);

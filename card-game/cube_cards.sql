@@ -292,6 +292,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1047, 'Prismatic Ending', '{X}{W}', 'Converge — Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1047, 'Sorcery');
 
+-- Balance (CubeList.txt line 48) https://scryfall.com/card/ema/2/balance
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1048, 'Balance', '{1}{W}', 'Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the same way.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1048, 'Sorcery');
+
 -- Exorcise (CubeList.txt line 49) https://scryfall.com/card/dsk/8/exorcise
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1049, 'Exorcise', '{1}{W}', 'Exile target artifact, enchantment, or creature with power 4 or greater.', NULL, NULL, NULL);
@@ -1603,6 +1608,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (1297, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1297, 'Legendary');
 INSERT INTO card_subtypes VALUES (1297, 'Nissa');
+
+-- Tear Asunder (CubeList.txt line 299) https://scryfall.com/card/eoc/109/tear-asunder
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1299, 'Tear Asunder', '{1}{G}', 'Kicker {1}{B} (You may pay an additional {1}{B} as you cast this spell.)
+Exile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1299, 'Instant');
 
 -- Green Sun's Zenith (CubeList.txt line 300) https://scryfall.com/card/2x2/150/green-suns-zenith
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

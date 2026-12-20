@@ -18,7 +18,7 @@
 
 const std::vector<std::string> cube_stage7t_cards_with_tests = {
     "Six", "Underworld Breach", "Voice of Victory", "Descendant of Storms", "Raffine, Scheming Seer",
-    "Orcish Bowmasters"};
+    "Orcish Bowmasters", "Balance", "Tear Asunder"};
 
 namespace {
 target at(int id) {
@@ -300,6 +300,101 @@ void test_orcish_bowmasters(const std::vector<card>& deck, const std::vector<car
         report(trigger_choice_player(f.b) < 0, name, "your own draws don't trigger it");
     }
 }
+// Answers every permanent and hand choice with the first allowed picks.
+void answer_choices(Battle& b) {
+    for (int i = 0; i < 20; ++i) {
+        bool answered = false;
+        for (int who : {0, 1}) {
+            if (const auto view = permanent_choice_for(b, who)) {
+                CHECK(choose_permanents(b, who, view->request_id, default_permanent_choice(*view)));
+                answered = true;
+            } else if (const auto hand = hand_choice_for(b, who)) {
+                std::vector<int> picks;
+                for (const auto& each : hand->cards)
+                    if (static_cast<int>(picks.size()) < hand->count) picks.push_back(each.object_id);
+                CHECK(choose_hand_cards(b, who, hand->request_id, picks));
+                answered = true;
+            }
+        }
+        if (!answered) break;
+    }
+}
+
+void test_balance(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Balance";
+    fixture f(deck, all);
+    for (auto& each : f.b.players) each.battlefield.clear();
+    for (int i = 0; i < 3; ++i) f.field(0, "Forest");
+    f.field(0, "Mountain");
+    f.field(1, "Forest");
+    f.field(1, "Mountain");
+    for (int i = 0; i < 2; ++i) f.field(0, "Grizzly Bear");
+    for (int i = 0; i < 3; ++i) f.field(1, "Grizzly Bear");
+    set_hand(f.b, 0, {f.get("Forest"), f.get("Lightning Bolt"), f.get("Grizzly Bear")});
+    set_hand(f.b, 1, {f.get("Lightning Bolt")});
+    report(f.start(0, name, pool_of(1, 0, 0, 0, 0, 1)) > 0, name, "cast for {1}{W}");
+    for (int i = 0; i < 6 && !f.b.priority.stack.empty(); ++i) {
+        answer_choices(f.b);
+        if (!permanent_choice_for(f.b, 0) && !permanent_choice_for(f.b, 1) && !hand_choice_for(f.b, 0) &&
+            !hand_choice_for(f.b, 1) && !pass_pair(f.b))
+            break;
+    }
+    answer_choices(f.b);
+    const auto lands = [&](int who) {
+        return static_cast<int>(std::count_if(f.b.players[who].battlefield.begin(), f.b.players[who].battlefield.end(),
+                                              [&](const permanent& each) { return each.source->has_type(card_type::land); }));
+    };
+    report(lands(0) == 2 && lands(1) == 2, name, "lands: down to the fewest (two each)");
+    report(f.b.players[0].hand.size() == 1 && f.b.players[1].hand.size() == 1, name,
+           "hands: down to the smallest (one card)");
+    report(f.count(0, "Grizzly Bear") == 2 && f.count(1, "Grizzly Bear") == 2, name,
+           "creatures: down to the fewest (two)");
+}
+
+void test_tear_asunder(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Tear Asunder";
+    const auto cast = [&](fixture& f, bool kicked, std::vector<int> modes, int target_id, const mana_pool& pool) {
+        const int index = put_in_hand(f.b, 0, f.get(name));
+        f.b.players[0].mana = pool;
+        cost_choice choice;
+        choice.kicked = kicked;
+        choice.modes = std::move(modes);
+        return apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {at(target_id)}, choice}});
+    };
+    {
+        fixture f(deck, all);
+        const int ring = f.field(1, "Sol Ring");
+        const int bear = f.field(1, "Grizzly Bear");
+        report(!cast(f, false, {1}, bear, pool_of(0, 0, 0, 0, 1, 1)), name, "unkicked: not a creature");
+        report(!cast(f, false, {2}, bear, pool_of(0, 0, 0, 0, 1, 1)), name, "unkicked: not the kicked mode");
+        f.b.players[0].hand.clear();
+        report(cast(f, false, {1}, ring, pool_of(0, 0, 0, 0, 1, 1)), name, "unkicked: an artifact for {1}{G}");
+        resolve_pending(f.b);
+        report(!f.object(ring) && f.in_zone(f.b.exile, "Sol Ring"), name, "the artifact is exiled");
+        f.b.players[0].hand.clear();
+        report(!cast(f, true, {1}, bear, pool_of(0, 0, 1, 0, 1, 2)), name, "kicked: not the unkicked mode");
+        report(!cast(f, true, {2}, bear, pool_of(0, 0, 0, 0, 1, 1)), name, "kicked: {1}{B} more");
+        f.b.players[0].hand.clear();
+        report(cast(f, true, {2}, bear, pool_of(0, 0, 1, 0, 1, 2)), name, "kicked: a creature for {2}{B}{G}");
+        resolve_pending(f.b);
+        report(!f.object(bear) && f.in_zone(f.b.exile, "Grizzly Bear"), name, "the creature is exiled");
+        bool listed = false;
+        put_in_hand(f.b, 0, f.get(name));
+        f.b.players[0].mana = pool_of(0, 0, 1, 0, 1, 2);
+        const int forest = f.field(1, "Forest");
+        const int other = f.field(1, "Grizzly Bear");
+        for (const auto& action : legal_game_actions(f.b, 0))
+            if (const auto* play = std::get_if<play_action>(&action.payload))
+                if (f.b.players[0].hand.back().id == play->object_id) {
+                    report(play->choice.modes == std::vector<int>{play->choice.kicked ? 2 : 1}, name,
+                           "listed casts follow the kicker");
+                    for (const auto& each : play->targets)
+                        if (each.permanent_id == other) listed = listed || play->choice.kicked;
+                    for (const auto& each : play->targets) CHECK(each.permanent_id != forest);
+                }
+        report(listed, name, "the kicked cast can target a creature");
+    }
+}
 }
 
 void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -309,4 +404,6 @@ void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<car
     test_descendant_of_storms(deck, all);
     test_raffine(deck, all);
     test_orcish_bowmasters(deck, all);
+    test_balance(deck, all);
+    test_tear_asunder(deck, all);
 }

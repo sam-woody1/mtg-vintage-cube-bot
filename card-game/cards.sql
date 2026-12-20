@@ -262,7 +262,10 @@ CREATE TABLE card_modes (
     choose_min INTEGER NOT NULL DEFAULT 1 CHECK (choose_min >= 1),
     choose_max INTEGER NOT NULL DEFAULT 1,
     repeatable INTEGER NOT NULL DEFAULT 0 CHECK (repeatable IN (0, 1)),
-    escalate_discard INTEGER NOT NULL DEFAULT 0 CHECK (escalate_discard >= 0)
+    escalate_discard INTEGER NOT NULL DEFAULT 0 CHECK (escalate_discard >= 0),
+    -- Lane Q: 1 for a kicker spell whose kicker picks between its two modes ("If this spell was
+    -- kicked, <mode 2> instead"): mode 1 unkicked, mode 2 kicked; choose_min and choose_max 1.
+    kicker_picks INTEGER NOT NULL DEFAULT 0 CHECK (kicker_picks IN (0, 1))
 );
 
 -- A modal triggered or activated ability ("When ..., choose one —", rule 700.2): its effect rows
@@ -897,6 +900,9 @@ CREATE TABLE card_triggers (
 --   creature for each nonland card discarded this way" (connive), after a discard of the ability.
 --   then_delayed on create_token: the 'delayed' sacrifice_it rows follow each token it created
 --   (mobilize: "Sacrifice them at the beginning of the next end step").
+--   amount_from 'over_fewest' (Balance; a sacrifice with a choice_filter, or a discard of any cards, for
+--   'each_player', amount 0): each player's amount is how many more matching permanents they
+--   control (cards in hand, for the discard) than the player with the fewest.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -951,7 +957,7 @@ CREATE TABLE card_effects (
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
                                             'source_counters',
-                                            'recipient_hand', 'discarded_nonland')),
+                                            'recipient_hand', 'discarded_nonland', 'over_fewest')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"

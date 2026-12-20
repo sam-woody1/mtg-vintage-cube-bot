@@ -138,6 +138,14 @@ void test_rejected_rows() {
          "counters for each discarded nonland card with a fixed amount"},
         {"UPDATE card_effects SET then_delayed = 1 WHERE card_id = 1032",
          "created tokens followed by no delayed instruction"},
+        {"UPDATE card_effects SET target = 'each_opponent' WHERE card_id = 1048 AND position = 1",
+         "over_fewest for one player"},
+        {"UPDATE card_effects SET choice_filter = NULL WHERE card_id = 1048 AND position = 3",
+         "over_fewest sacrifices of any permanent"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 1048 AND position = 2", "over_fewest with an amount"},
+        {"UPDATE card_effects SET amount_from = 'over_fewest' WHERE card_id = 1226", "over_fewest damage"},
+        {"DELETE FROM card_cost_options WHERE card_id = 1299", "kicker_picks without a kicker"},
+        {"UPDATE card_modes SET choose_max = 2 WHERE card_id = 1299", "kicker_picks with two modes chosen"},
     };
     expect_rejected_rows(rows, "lane Q rows");
 }

@@ -1142,6 +1142,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "storm") e.amount_is_storm = true;
             else if (from == "replicate") e.amount_is_replicate = true;
             else if (from == "source_counters") e.amount_is_source_counters = true;
+            else if (from == "over_fewest") e.amount_is_over_fewest = true;   // lane Q (Balance)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -1776,6 +1777,13 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
         !(e.amount_is_x || e.amount_is_target_mana_value || e.amount_is_target_power || e.amount_is_moved_mana_value ||
           e.amount_is_source_power || e.amount_is_count))
         throw std::runtime_error(c.card_name + ": amount_multiplier needs amount_x or amount_from");
+    // Lane Q (Balance): "the number controlled by the player who controls the fewest".
+    if (e.amount_is_over_fewest &&
+        ((e.action != effect_action::sacrifice && e.action != effect_action::discard) || e.target != target_kind::each_player ||
+         e.optional || (e.action == effect_action::sacrifice && e.card_choice().empty()) ||
+         (e.action == effect_action::discard && !e.card_choice().empty())))
+        throw std::runtime_error(c.card_name + ": amount_from 'over_fewest' is a sacrifice (with a choice_filter) or a "
+                                 "discard (of any cards) for each player");
     if (e.amount_is_source_power && (e.event == effect_event::cast || !c.is_permanent()))
         throw std::runtime_error(c.card_name + ": amount_from 'source_power' needs a permanent's ability");
     const bool x_filter = e.filter.uses_x() || (e.search() && e.search()->filter.uses_x());
@@ -2204,7 +2212,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::discard:
             // Lane Q: "then discard X cards" (connive), X counted with amount_from 'count', for you.
-            if (!reaches_players(t) || !(e.amount_is_count ? e.amount == 0 && t == target_kind::you : positive_or_x(e)))
+            if (!reaches_players(t) || !(e.amount_is_count ? e.amount == 0 && t == target_kind::you
+                                         : e.amount_is_over_fewest ? e.amount == 0 : positive_or_x(e)))
                 fail("discard needs one player and a positive amount or amount_x (or 'you' and amount_from 'count')");
             break;
         case effect_action::discard_chosen:
@@ -2364,7 +2373,7 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::put_from_hand:
         case effect_action::sacrifice:
-            if (!reaches_players(t) || e.amount <= 0 || e.amount_is_x)
+            if (!reaches_players(t) || (e.amount_is_over_fewest ? e.amount != 0 : e.amount <= 0) || e.amount_is_x)
                 fail("put_from_hand and sacrifice need a player recipient and a positive amount");
             break;
         case effect_action::sacrifice_unchosen: {
@@ -3474,6 +3483,12 @@ static void validate_modes(const card& c) {
     if (rule.repeatable && rule.choose_max < 2) fail("repeatable modes need two or more choices");
     if (rule.escalate_discard > 0 && (rule.choose_max < 2 || rule.repeatable))
         fail("escalate pays for each mode after the first, of different modes");
+    if (rule.kicker_picks &&
+        (rule.count != 2 || rule.choose_min != 1 || rule.choose_max != 1 || rule.repeatable ||
+         rule.escalate_discard != 0 ||
+         std::none_of(c.cost_options.begin(), c.cost_options.end(),
+                      [](const cost_option& each) { return each.kind == cost_option_kind::kicker; })))
+        fail("kicker_picks is a kicker spell's choice of one of two modes");
 }
 
 // Modal triggered and activated abilities (card_ability_modes): like a modal spell's, each of
@@ -3918,6 +3933,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             rule.choose_max = row.integer("choose_max");
             rule.repeatable = row.flag("repeatable");
             rule.escalate_discard = row.integer("escalate_discard");
+            rule.kicker_picks = row.flag("kicker_picks");   // lane Q
             c.modes = rule;   // count is set once every effect is loaded
         }
     }

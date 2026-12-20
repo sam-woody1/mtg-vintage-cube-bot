@@ -309,6 +309,14 @@ static bool read_card_picks(const std::vector<card_instance>& cards, int count, 
 static bool read_modes(const Battle& b, int player, const card& spell, cost_choice& choice) {
     if (!spell.modes || spell.is_permanent()) return true;   // a permanent's modes are its trigger's
     const auto& rule = *spell.modes;
+    if (rule.kicker_picks) {   // lane Q: the kicker decides the mode (and its targets)
+        std::cout << "Pay the kicker (mode 2)? 1 = yes, 0 = no > ";
+        int kicked;
+        if (!read_int(kicked)) return false;
+        choice.kicked = kicked == 1;
+        choice.modes = {choice.kicked ? 2 : 1};
+        return true;
+    }
     std::cout << "Choose " << rule.choose_min;
     if (rule.choose_max != rule.choose_min) std::cout << " to " << rule.choose_max;
     std::cout << " of modes 1-" << rule.count << (rule.repeatable ? " (repeats allowed)" : "")
@@ -364,7 +372,8 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
         std::cout << "Times to pay the replicate cost > ";
         if (!read_int(choice.replicate)) return false;
     }
-    if (std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
+    if (!(spell.modes && spell.modes->kicker_picks) &&   // lane Q: asked with the modes
+        std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
                     [](const cost_option& option) { return option.kind == cost_option_kind::kicker; })) {
         std::cout << "Pay the kicker? 1 = yes, 0 = no > ";
         int kicked;
