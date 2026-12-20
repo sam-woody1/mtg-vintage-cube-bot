@@ -47,7 +47,8 @@ eorlingas one token | UPDATE card_effects SET amount_x=NULL, amount=1 WHERE card
 eorlingas no tokens | DELETE FROM card_effects WHERE card_id=1427 AND action='create_token'; UPDATE card_effects SET position=1 WHERE card_id=1427 AND action='grant_trigger'
 eorlingas no trigger | DELETE FROM card_effects WHERE card_id=1427 AND action='grant_trigger'
 eorlingas per creature | UPDATE card_triggers SET once_per_batch=0 WHERE card_id=1427
-eorlingas any creature | UPDATE card_triggers SET filter='creature' WHERE card_id=1427
+# Not listed: the trigger's filter without "you_control". With two players only your creatures
+# deal combat damage to a player on the turn the spell was cast, so it is an equivalent mutant.
 eorlingas free | UPDATE cards SET mana_cost='{X}{R}' WHERE id=1427
 illusion green | UPDATE token_cards SET colors='G' WHERE card_id=3090
 illusion no subtype | DELETE FROM card_subtypes WHERE card_id=3090
@@ -60,7 +61,7 @@ apparition tokens | UPDATE card_effects SET target_filter='nonland opponent_cont
 apparition your own | UPDATE card_effects SET target_filter='nonland nontoken mv<=4' WHERE card_id=1030 AND ability_index=1
 apparition must target | UPDATE card_effects SET target_optional=NULL WHERE card_id=1030 AND ability_index=1
 apparition returns the card | UPDATE card_effects SET link='until_source_leaves' WHERE card_id=1030 AND ability_index=1; DELETE FROM card_effects WHERE card_id=1030 AND ability_index=2; DELETE FROM card_triggers WHERE card_id=1030 AND ability_index=2
-apparition token on death only | UPDATE card_triggers SET event='dies' WHERE card_id=1030 AND ability_index=2
+apparition token on death only | UPDATE card_triggers SET event='put_into_graveyard' WHERE card_id=1030 AND ability_index=2
 apparition power 3 | UPDATE cards SET power=3 WHERE id=1030
 apparition cheaper | UPDATE cards SET mana_cost='{W}{W}' WHERE id=1030
 binding no domain | DELETE FROM card_static_abilities WHERE card_id=1059

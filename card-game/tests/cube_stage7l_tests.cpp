@@ -533,10 +533,28 @@ void test_phelia(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.counters(phelia, "+1/+1") == 0 && f.b.delayed_triggers.empty(), name, "no target, nothing happens");
     }
 }
+
+// One generic mana short of each card's cost isn't enough.
+void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
+    const struct { const char* name; mana_pool short_pool; } cases[] = {
+        {"Palace Jailer", pool_of(2, 0, 0, 0, 0, 1)},
+        {"Emberwilde Captain", pool_of(0, 0, 0, 1, 0, 2)},
+        {"Okoye, Mighty and Adored", pool_of(1, 0, 0, 0, 1, 1)},
+        {"Aragorn, King of Gondor", pool_of(1, 1, 0, 1, 0, 0)},
+        {"Skyclave Apparition", pool_of(2, 0, 0, 0, 0, 0)},
+        {"Displacer Kitten", pool_of(0, 1, 0, 0, 0, 2)},
+        {"Phelia, Exuberant Shepherd", pool_of(1, 0, 0, 0, 0, 0)},
+    };
+    for (const auto& each : cases) {
+        fixture f(deck, all);
+        report(f.start(0, each.name, each.short_pool) == 0, each.name, "one mana short of its cost");
+    }
+}
 }
 
 void run_cube_stage7l_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Cube Stage 7 part 4 (lane I): the monarch, linked exile and blink\n";
+    test_costs(deck, all);
     test_palace_jailer(deck, all);
     test_emberwilde_captain(deck, all);
     test_okoye(deck, all);
