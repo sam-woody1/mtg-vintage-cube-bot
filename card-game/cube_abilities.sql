@@ -3903,3 +3903,13 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1202, 1, 'reflexive', 'put_counters', 1, 'creature', 1, 0, NULL, '+1/+1', 'attacking', NULL, NULL, NULL, NULL),
     (1202, 2, 'reflexive', 'apply_continuous', 0, 'previous_target', 1, 0, NULL, NULL, NULL, 'grant_keyword',
          'trample', NULL, NULL);
+
+-- Forensic Gadgeteer: Whenever you cast an artifact spell, investigate. / Activated abilities of
+-- artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to
+-- less than one mana. (Mana abilities aren't included: see the plan's lane T limits.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1073, 1, 'cast', 'any', 'you', 'artifact');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
+    VALUES (1073, 1, 'triggered', 'create_token', 1, 'you', 1, 3001);
+INSERT INTO card_static_abilities (card_id, position, effect, amount, object_filter)
+    VALUES (1073, 1, 'ability_cost_reduction', 1, 'artifact');

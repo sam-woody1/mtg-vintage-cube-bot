@@ -15,4 +15,6 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
 
 // The ability's mana cost for `player` now: its printed cost, less {1} for each permanent they
 // control matching its cost_reduction_filter (Channel), generic mana only and never below {0}.
-mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability);
+// source: the permanent whose ability it is (null: one activated from hand or a graveyard).
+mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
+                               const permanent* source = nullptr);

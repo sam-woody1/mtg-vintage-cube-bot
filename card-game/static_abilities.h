@@ -72,3 +72,5 @@ bool has_granted_retrace(const Battle& b, int player, const card& c);
 int granted_escape_exiles(const Battle& b, int player, const card& c);
 // Lane Q: "Your opponents can't cast spells during your turn."
 bool cant_cast_spells(const Battle& b, int player);
+// Lane T: how much less an activated ability of this permanent costs (ability_cost_reduction).
+int ability_cost_reduction(const Battle& b, const permanent& source);

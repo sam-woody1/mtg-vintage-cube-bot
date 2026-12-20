@@ -3239,7 +3239,8 @@ static static_ability read_static_row(const named_row& row) {
         {"stats_equal_graveyard_types", static_effect::stats_equal_graveyard_types},
         {"extra_mana_when_tapped", static_effect::extra_mana_when_tapped},
         {"grant_retrace", static_effect::grant_retrace}, {"grant_escape", static_effect::grant_escape},   // lane Q
-        {"cant_cast_spells", static_effect::cant_cast_spells}};
+        {"cant_cast_spells", static_effect::cant_cast_spells},
+        {"ability_cost_reduction", static_effect::ability_cost_reduction}};   // lane T
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -3298,7 +3299,8 @@ static static_ability read_static_row(const named_row& row) {
     if (!per_count && row.supplied("counter_kind")) fail("counter_kind is for adjust_stats_per_count");
     const bool uses_object_filter = ability.effect == static_effect::cant_be_blocked_by ||
                                     ability.effect == static_effect::power_equals_count ||
-                                    ability.effect == static_effect::extra_mana_when_tapped;
+                                    ability.effect == static_effect::extra_mana_when_tapped ||
+                                    ability.effect == static_effect::ability_cost_reduction;   // lane T
     if (!per_count && row.supplied("object_filter") != uses_object_filter)
         fail("object_filter goes with cant_be_blocked_by, power_equals_count and extra_mana_when_tapped, which need "
              "one");
@@ -3357,13 +3359,22 @@ static static_ability read_static_row(const named_row& row) {
     // Lane O: a Lhurgoyf's toughness is "that number plus 1": amount is what toughness adds.
     if (ability.effect == static_effect::stats_equal_graveyard_types && ability.amount < 0)
         fail("stats_equal_graveyard_types adds 0 or more to toughness");
+    if (ability.effect == static_effect::ability_cost_reduction &&
+        (ability.amount <= 0 || ability.affects_self || ability.condition != static_condition::none))
+        fail("ability_cost_reduction needs a positive amount, affects no permanents and has no condition");
+    if (ability.effect == static_effect::ability_cost_reduction)
+        for (const auto& alternative : ability.object_filter.alternatives)
+            if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+                fail("ability_cost_reduction's object_filter names its controller's permanents: no tapped, "
+                     "attacking or controller terms");
     // Lane Q: escape's "exile N other cards from your graveyard".
     if (ability.effect == static_effect::grant_escape && ability.amount <= 0)
         fail("grant_escape needs the number of other cards exiled");
     if (ability.effect != static_effect::extra_land_plays && ability.effect != static_effect::cost_increase &&
         ability.effect != static_effect::crew_bonus && ability.effect != static_effect::draw_limit &&
         ability.effect != static_effect::min_blockers && ability.effect != static_effect::grant_escape &&
-        ability.effect != static_effect::stats_equal_graveyard_types && ability.amount != 0)
+        ability.effect != static_effect::stats_equal_graveyard_types &&
+        ability.effect != static_effect::ability_cost_reduction && ability.amount != 0)
         fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers, grant_escape and "
              "stats_equal_graveyard_types");
     const bool graveyard_grant =

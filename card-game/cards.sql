@@ -443,6 +443,10 @@ CREATE TABLE card_draw_replacements (
 --     is tried first; this one when the exiles given don't fit it.
 --   cant_cast_spells (lane Q; affects no permanents): the players `player` names can't cast spells
 --     ("Your opponents can't cast spells during your turn": player 'opponent', condition 'your_turn').
+--   ability_cost_reduction (lane T; affects no permanents; amount N > 0; object_filter, no
+--     controller term): activated abilities (not mana abilities) of permanents its controller
+--     controls matching object_filter cost {N} less; generic mana only, and never below one mana
+--     in all ("can't reduce the mana in that cost to less than one mana").
 -- Lane R: adjust_stats with continuous_operation 'adjust_stats_per_count' (affects 'self', 'attached' or
 --   a filter): continuous_power/toughness for each permanent matching object_filter, counted with types
 --   already changed ('artifact you_control|enchantment you_control': "for each artifact and/or
@@ -466,7 +470,7 @@ CREATE TABLE card_static_abilities (
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
         'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
-        'cant_cast_spells')),
+        'cant_cast_spells', 'ability_cost_reduction')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -3339,4 +3343,11 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, once_
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_play, then_play_until) VALUES
     (588, 1, 'triggered', 'gain_life', 1, 'you', 1, NULL, NULL),
     (589, 1, 'cast', 'exile_library_top', 1, 'you', 1, 'play', 'your_next_end_step');
+-- Lane T: Tinker's Patron: "Activated abilities of creatures you control cost {2} less to activate.
+-- This effect can't reduce the mana in that cost to less than one mana."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (590, 'Tinker''s Patron', '{2}', 'Activated abilities of creatures you control cost {2} less to activate. This effect can''t reduce the mana in that cost to less than one mana.', NULL, NULL);
+INSERT INTO card_types VALUES (590, 'Artifact');
+INSERT INTO card_static_abilities (card_id, position, effect, amount, object_filter)
+    VALUES (590, 1, 'ability_cost_reduction', 2, 'creature');
 COMMIT;

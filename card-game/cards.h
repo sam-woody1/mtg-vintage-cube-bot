@@ -837,7 +837,11 @@ enum class static_effect {
     grant_retrace,         // cards matching spell_filter in its controller's graveyard have retrace (rule 702.81)
     grant_escape,          // ... have escape: their mana cost plus exiling `amount` other cards from that
                            // graveyard (rule 702.138)
-    cant_cast_spells       // the players `player` names can't cast spells
+    cant_cast_spells,      // the players `player` names can't cast spells
+    // Lane T (Forensic Gadgeteer): activated abilities (not mana abilities) of permanents its
+    // controller controls matching object_filter cost {amount} less, generic mana only, never below
+    // one mana in all.
+    ability_cost_reduction
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);

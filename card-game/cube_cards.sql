@@ -473,6 +473,13 @@ INSERT INTO card_types VALUES (4072, 'Instant');
 INSERT INTO card_subtypes VALUES (4072, 'Adventure');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1072, 4072, 'adventure');
 
+-- Forensic Gadgeteer (CubeList.txt line 73) https://scryfall.com/card/mkm/57/forensic-gadgeteer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1073, 'Forensic Gadgeteer', '{2}{U}', 'Whenever you cast an artifact spell, investigate. (Create a Clue token. It''s an artifact with "{2}, Sacrifice this token: Draw a card.")
+Activated abilities of artifacts you control cost {1} less to activate. This effect can''t reduce the mana in that cost to less than one mana.', 2, 3, NULL);
+INSERT INTO card_types VALUES (1073, 'Creature');
+INSERT INTO card_subtypes VALUES (1073, 'Vedalken'), (1073, 'Artificer'), (1073, 'Detective');
+
 -- Glen Elendra Guardian (CubeList.txt line 74) https://scryfall.com/card/ecl/51/glen-elendra-guardian
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1074, 'Glen Elendra Guardian', '{2}{U}', 'Flash

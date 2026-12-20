@@ -19,7 +19,7 @@
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
     "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw",
-    "Inti, Seneschal of the Sun"};
+    "Inti, Seneschal of the Sun", "Forensic Gadgeteer"};
 
 namespace {
 target at(int id) {
@@ -252,6 +252,23 @@ void test_inti(const std::vector<card>& deck, const std::vector<card>& all) {
     report(g.counters(other, "+1/+1") == 0 && g.b.players[0].hand.size() == 1, name, "declined: nothing");
 }
 
+void test_forensic_gadgeteer(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Forensic Gadgeteer";
+    fixture f(deck, all);
+    f.field(0, name);
+    report(f.cast("Sol Ring", pool_of(0, 0, 0, 0, 0, 1)) && f.count(0, "Clue") == 1, name,
+           "casting an artifact spell: investigate");
+    report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) && f.count(0, "Clue") == 1, name,
+           "not for a creature spell");
+    const int clue = f.first(0, "Clue");
+    const auto hand = f.b.players[0].hand.size();
+    activation_payment payment;
+    report(!f.activate(0, clue, 1, {}, {}, payment), name, "a Clue still costs at least {1}");
+    report(f.activate(0, clue, 1, {}, pool_of(0, 0, 0, 0, 0, 1), payment), name, "a Clue's {2} costs {1}");
+    resolve_pending(f.b);
+    report(f.b.players[0].hand.size() == hand + 1 && f.b.players[0].mana.total() == 0, name, "draws a card");
+}
+
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
     fixture f(deck, all);
@@ -427,4 +444,5 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_broadside_bombardiers(deck, all);
     test_alpha_deathclaw(deck, all);
     test_inti(deck, all);
+    test_forensic_gadgeteer(deck, all);
 }

@@ -268,6 +268,16 @@ int granted_escape_exiles(const Battle& b, int player, const card& c) {
     return fewest;
 }
 
+int ability_cost_reduction(const Battle& b, const permanent& source) {
+    int total = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::ability_cost_reduction &&
+            active.source->controller == source.controller &&
+            matches_filter(active.ability->object_filter, permanent_filter_subject(b, source), source.controller))
+            total += active.ability->amount;
+    return total;
+}
+
 bool cant_cast_spells(const Battle& b, int player) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::cant_cast_spells &&

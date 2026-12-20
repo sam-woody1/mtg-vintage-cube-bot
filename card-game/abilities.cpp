@@ -47,8 +47,15 @@ bool cards_fit(const std::vector<card_instance>& zone_cards, const std::vector<i
 }
 }
 
-mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability) {
+mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
+                               const permanent* source) {
     mana_cost cost = ability.mana;
+    // Lane T (Forensic Gadgeteer): "can't reduce the mana in that cost to less than one mana".
+    if (source) {
+        const int reduction = std::min({ability_cost_reduction(b, *source), cost.generic_cost,
+                                        std::max(cost.mana_value() - 1, 0)});
+        if (reduction > 0) cost.generic_cost -= reduction;
+    }
     if (ability.cost_reduction_filter.empty()) return cost;
     int count = 0;
     for (const auto& object : b.players[player].battlefield)
@@ -161,7 +168,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->loyalty_x) mana_choice.x = 0;
     if (ability->life > state.life) return false;   // rule 119.4
     const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life,
-                                                       activation_mana_cost(b, player, *ability), mana_choice, payment.mana);
+                                                       activation_mana_cost(b, player, *ability, source), mana_choice,
+                                                       payment.mana);
     if (!cost) return false;
 
     stack_entry entry{stack_entry_kind::activated_ability, player, definition,

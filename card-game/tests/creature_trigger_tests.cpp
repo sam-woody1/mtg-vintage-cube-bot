@@ -2,6 +2,7 @@
 // with original fixture cards 580-599 (cards.sql). "If it was kicked" triggers and offspring-style
 // token copies, backup's "if that's another creature", and devoid.
 #include "continuous_effects.h"
+#include "abilities.h"
 #include "casting_permissions.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -277,6 +278,35 @@ void test_discard_batch_and_end_step(const std::vector<card>& deck, const std::v
     }
 }
 
+void test_ability_cost_reduction(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane T: activated abilities cost less\n";
+    fixture f(deck, all);
+    f.field(0, "Tinker's Patron");
+    const int wurm = f.field(0, "Swollen Wurm");    // {1}: Monstrosity 2
+    const int deathclaw = f.field(0, "Alpha Deathclaw");   // {5}{B}{G}: Monstrosity 4
+    const int theirs = f.field(1, "Swollen Wurm");
+    const auto cost_of = [&](int id, int index) {
+        const permanent* object = find_permanent(f.b, id);
+        const auto& abilities = object->source->activated_abilities;
+        const auto ability = std::find_if(abilities.begin(), abilities.end(), [&](const auto& a) { return a.index == index; });
+        return activation_mana_cost(f.b, object->controller, *ability, object);
+    };
+    CHECK(cost_of(wurm, 1).mana_value() == 1);        // not below one mana
+    CHECK(cost_of(deathclaw, 3).generic_cost == 3 && cost_of(deathclaw, 3).mana_value() == 5);
+    CHECK(cost_of(theirs, 1).mana_value() == 1);
+    engine_detail::grant_priority(f.b, 0);
+    f.b.players[0].mana = pool_of(0, 0, 1, 0, 1, 3);
+    CHECK(apply_game_action(f.b, {0, activate_action{deathclaw, 3, {}, {}}}));
+    CHECK(f.b.players[0].mana.total() == 0);
+    // The opponent's permanents aren't helped.
+    fixture g(deck, all);
+    g.field(1, "Tinker's Patron");
+    const int mine = g.field(0, "Alpha Deathclaw");
+    const permanent* object = find_permanent(g.b, mine);
+    const auto& abilities = object->source->activated_abilities;
+    CHECK(activation_mana_cost(g.b, 0, abilities.back(), object).mana_value() == 7);
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_triggers SET event = 'step_begins', subject = 'any', step = 'upkeep' WHERE card_id = 580 AND "
@@ -316,6 +346,12 @@ void test_rejected_rows() {
         {"UPDATE card_triggers SET subject = 'another' WHERE card_id = 587", "becomes_monstrous of another"},
         {"UPDATE card_triggers SET event = 'draws' WHERE card_id = 588", "once_per_batch on draws"},
         {"UPDATE card_effects SET then_play = NULL WHERE card_id = 589", "your_next_end_step without then_play"},
+        {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 590", "ability_cost_reduction of nothing"},
+        {"UPDATE card_static_abilities SET object_filter = NULL WHERE card_id = 590",
+         "ability_cost_reduction without object_filter"},
+        {"UPDATE card_static_abilities SET object_filter = 'creature you_control' WHERE card_id = 590",
+         "ability_cost_reduction with a controller term"},
+        {"UPDATE card_static_abilities SET affects = 'self' WHERE card_id = 590", "ability_cost_reduction on itself"},
     };
     expect_rejected_rows(rows, "lane T rows");
 }
@@ -328,5 +364,6 @@ void run_creature_trigger_tests(const std::vector<card>& deck, const std::vector
     test_energy(deck, all);
     test_boast_monstrosity(deck, all);
     test_discard_batch_and_end_step(deck, all);
+    test_ability_cost_reduction(deck, all);
     test_rejected_rows();
 }
