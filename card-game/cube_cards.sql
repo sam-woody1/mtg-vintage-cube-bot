@@ -1271,6 +1271,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1247, 'Goblin Bombardment', '{1}{R}', 'Sacrifice a creature: This enchantment deals 1 damage to any target.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1247, 'Enchantment');
 
+-- Underworld Breach (CubeList.txt line 248) https://scryfall.com/card/thb/161/underworld-breach
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1248, 'Underworld Breach', '{1}{R}', 'Each nonland card in your graveyard has escape. The escape cost is equal to the card''s mana cost plus exile three other cards from your graveyard. (You may cast cards from your graveyard for their escape cost.)
+At the beginning of the end step, sacrifice this enchantment.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1248, 'Enchantment');
+
 -- Fable of the Mirror-Breaker // Reflection of Kiki-Jiki (CubeList.txt line 249) https://scryfall.com/card/neo/141/fable-of-the-mirror-breaker-reflection-of-kiki-jiki
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1249, 'Fable of the Mirror-Breaker', '{2}{R}', '(As this Saga enters and after your draw step, add a lore counter.)
@@ -1456,6 +1462,16 @@ Whenever this creature enters or attacks, create a Map token. (It''s an artifact
 INSERT INTO card_types VALUES (1279, 'Creature');
 INSERT INTO card_subtypes VALUES (1279, 'Merfolk'), (1279, 'Warrior'), (1279, 'Scout');
 INSERT INTO card_keywords VALUES (1279, 'vigilance');
+
+-- Six (CubeList.txt line 280) https://scryfall.com/card/mh3/169/six
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1280, 'Six', '{2}{G}', 'Reach
+Whenever Six attacks, mill three cards. You may put a land card from among them into your hand.
+During your turn, nonland permanent cards in your graveyard have retrace. (You may cast permanent cards from your graveyard by discarding a land card in addition to paying their other costs.)', 2, 4, NULL);
+INSERT INTO card_types VALUES (1280, 'Creature');
+INSERT INTO card_supertypes VALUES (1280, 'Legendary');
+INSERT INTO card_subtypes VALUES (1280, 'Treefolk');
+INSERT INTO card_keywords VALUES (1280, 'reach');
 
 -- Tireless Tracker (CubeList.txt line 282) https://scryfall.com/card/trc/471/tireless-tracker
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

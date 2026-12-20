@@ -1,6 +1,7 @@
 #include "replay_policy.h"
 #include "continuous_effects.h"
 #include "effects.h"
+#include "static_abilities.h"
 
 #include <algorithm>
 #include <numeric>
@@ -75,12 +76,17 @@ std::optional<game_action> priority_action(Battle& b, int player) {
         // may play from their graveyard (Yawgmoth's Will).
         for (const auto& object : state.graveyard) {
             const auto& own = object.source->cast_from_graveyard;
-            if (!own && !object.source->has_type(card_type::land) && !may_play_from_graveyard(b, player)) continue;
+            // Lane Q: escape granted by a static ability (Underworld Breach), when the card has none.
+            const int granted = own ? 0 : granted_escape_exiles(b, player, object.source);
+            if (!own && granted == 0 && !object.source->has_type(card_type::land) &&
+                !may_play_from_graveyard(b, player))
+                continue;
             cost_choice choice;
-            if (own)   // escape: the first other cards there are exiled
-                for (const auto& other : state.graveyard)
-                    if (other.id != object.id && static_cast<int>(choice.exile_ids.size()) < own->escape_exiles)
-                        choice.exile_ids.push_back(other.id);
+            const int exiles = own ? own->escape_exiles : may_play_from_graveyard(b, player) ? 0 : granted;
+            // escape: the first other cards there are exiled
+            for (const auto& other : state.graveyard)
+                if (other.id != object.id && static_cast<int>(choice.exile_ids.size()) < exiles)
+                    choice.exile_ids.push_back(other.id);
             if (auto picks = choose_targets(b, player, targets_needed(object.source), object.id))
                 if (auto result = attempt(graveyard_cast_action{object.id, std::move(*picks), {}, choice}))
                     return result;

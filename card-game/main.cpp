@@ -7,6 +7,7 @@
 #include "effects.h"
 #include "game_actions.h"
 #include "mana_abilities.h"
+#include "static_abilities.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -155,6 +156,12 @@ static void show_board(const Battle& b, int acting){
                     std::cout << ")";
                     if (!object.source->rules_text.empty()) std::cout << " " << object.source->rules_text;
                 }
+                // Lane Q: retrace or escape from another permanent (Six, Underworld Breach).
+                if (object.identity.owner == i && has_granted_retrace(b, i, object.source))
+                    std::cout << " (retrace)";
+                if (const int escape = object.identity.owner == i ? granted_escape_exiles(b, i, object.source) : 0;
+                    escape > 0)
+                    std::cout << " (escape: its mana cost, exile " << escape << " other cards)";
                 show_permission_ids(b, acting, object.id);
                 std::cout << '\n';
             }
@@ -687,10 +694,19 @@ static bool do_graveyard_cast(Battle& b, int player) {
         return true;
     }
     const bool any_card = may_play_from_graveyard(b, player);   // "you may cast spells from your graveyard"
-    // Retrace from an emblem (Wrenn and Six): a land card is discarded as well.
-    const bool retrace = !definition.cast_from_graveyard && !any_card && b.players[player].graveyard_retrace &&
-                         (definition.has_type(card_type::instant) || definition.has_type(card_type::sorcery));
-    if (!definition.cast_from_graveyard && !any_card && !retrace) {
+    // Retrace from an emblem (Wrenn and Six) or a static ability (Six): a land card is discarded as
+    // well. Lane Q: escape from a static ability (Underworld Breach): other cards are exiled.
+    bool retrace = !definition.cast_from_graveyard && !any_card && has_granted_retrace(b, player, definition);
+    const int granted_escape = !definition.cast_from_graveyard && !any_card
+        ? granted_escape_exiles(b, player, definition) : 0;
+    if (retrace && granted_escape > 0) {
+        std::cout << "Cast it with: 0 = retrace (discard a land card), 1 = escape (exile " << granted_escape
+                  << " other cards) > ";
+        int pick;
+        if (!read_int(pick)) return false;
+        retrace = pick == 0;
+    }
+    if (!definition.cast_from_graveyard && !any_card && !retrace && granted_escape == 0) {
         std::cout << "That card has no graveyard casting permission.\n";
         return true;
     }
@@ -708,6 +724,10 @@ static bool do_graveyard_cast(Battle& b, int player) {
     if (retrace) {
         if (!read_card_picks(b.players[player].hand, 1, "Hand index of a land card to discard (retrace) > ",
                              choice.discard_ids))
+            return false;
+    } else if (granted_escape > 0) {
+        if (!read_card_picks(b.players[player].graveyard, granted_escape,
+                             "Graveyard index of another card to exile (escape) > ", choice.exile_ids))
             return false;
     } else if (printed_cost) {   // the card as printed, as if from hand
         if (definition.cost.x_count > 0 || definition.x_life_cost) {

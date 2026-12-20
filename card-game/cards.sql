@@ -392,6 +392,17 @@ CREATE TABLE card_draw_replacements (
 --     add an additional {G}", a triggered mana ability (rule 605.1b): whenever its controller
 --     activates a mana ability of a permanent matching object_filter (its current characteristics)
 --     with {T} in the cost, `mana` is added as well.
+--   grant_retrace (lane Q; affects no permanents): cards matching spell_filter (every alternative
+--     'nonland') in its controller's graveyard have retrace (rule 702.81): cast for their mana cost
+--     by discarding a land card as well (graveyard_cast_action with the land among discard_ids).
+--   grant_escape (lane Q; affects no permanents; amount N): cards matching spell_filter (every
+--     alternative 'nonland') in its controller's graveyard have escape: their mana cost plus exiling
+--     N other cards from that graveyard (cost_choice::exile_ids). A card's own flashback or escape
+--     is tried first; this one when the exiles given don't fit it.
+--   cant_cast_spells (lane Q; affects no permanents): the players `player` names can't cast spells
+--     ("Your opponents can't cast spells during your turn": player 'opponent', condition 'your_turn').
+-- condition 'your_turn' (lane Q; grant_retrace, grant_escape and cant_cast_spells only): only during
+-- its controller's turn.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
@@ -407,7 +418,8 @@ CREATE TABLE card_static_abilities (
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
-        'stats_equal_graveyard_types', 'extra_mana_when_tapped')),
+        'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
+        'cant_cast_spells')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -417,7 +429,7 @@ CREATE TABLE card_static_abilities (
     amount INTEGER NOT NULL DEFAULT 0,
     spell_filter TEXT,
     player TEXT CHECK (player IN ('you', 'opponent', 'each')),
-    condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most')),
+    condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most', 'your_turn')),
     condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
     condition_count INTEGER,    -- condition 'hand_at_most' (and only it): the most cards in hand
     object_filter TEXT,   -- cant_be_blocked_by: the blockers; power_equals_count: what is counted
@@ -3032,5 +3044,18 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
                           continuous_operation, continuous_argument) VALUES
     (508, 1, 'activated', 'emblem_grant_keyword', 0, 'you', 1, 'artifact', 'grant_keyword', 'hexproof');
+
+-- Stage 7 part 6 (lane Q) fixtures: classic spells and creatures (tests/classic_spell_tests.cpp).
+-- Retrace Totem: graveyard instants and sorceries have retrace. Escape Hatch: graveyard creature
+-- cards have escape (exile two others). Hush Warden: opponents can't cast spells during your turn.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (520, 'Retrace Totem', '{2}', 'Instant and sorcery cards in your graveyard have retrace.', NULL, NULL),
+    (521, 'Escape Hatch', '{1}{B}', 'Each creature card in your graveyard has escape. The escape cost is equal to the card''s mana cost plus exile two other cards from your graveyard.', NULL, NULL),
+    (522, 'Hush Warden', '{1}{W}', 'Your opponents can''t cast spells during your turn.', 2, 2);
+INSERT INTO card_types VALUES (520, 'Artifact'), (521, 'Enchantment'), (522, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, amount, player, condition) VALUES
+    (520, 1, 'grant_retrace', 'instant nonland|sorcery nonland', 0, NULL, NULL),
+    (521, 1, 'grant_escape', 'creature nonland', 2, NULL, NULL),
+    (522, 1, 'cant_cast_spells', NULL, 0, 'opponent', 'your_turn');
 
 COMMIT;

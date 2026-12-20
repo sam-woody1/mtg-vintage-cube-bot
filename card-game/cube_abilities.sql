@@ -3396,3 +3396,24 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
          NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (1297, 2, 'activated', 'search_library', -1, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Land',
          'Forest', 'battlefield', 1);
+
+-- Stage 7 part 6 (lane Q): classic spells and creatures.
+-- Six: Reach / Whenever Six attacks, mill three cards. You may put a land card from among them into
+-- your hand. / During your turn, nonland permanent cards in your graveyard have retrace.
+INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, condition) VALUES
+    (1280, 1, 'grant_retrace', 'artifact nonland|creature nonland|enchantment nonland|planeswalker nonland',
+         'your_turn');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_filter,
+                          look_optional, look_rest)
+    VALUES (1280, 1, 'triggered', 'look_take', 3, 'you', 1, 1, 'land', 1, 'mill');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1280, 1, 'attacks', 'self');
+
+-- Underworld Breach: Each nonland card in your graveyard has escape. The escape cost is equal to the
+-- card's mana cost plus exile three other cards from your graveyard. / At the beginning of the end
+-- step, sacrifice this enchantment.
+INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, amount)
+    VALUES (1248, 1, 'grant_escape', 'nonland', 3);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1248, 1, 'step_begins', 'any', 'any', 'end');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1248, 1, 'triggered', 'sacrifice_source', 0, 'none', 1);

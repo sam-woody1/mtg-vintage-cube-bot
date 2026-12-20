@@ -63,3 +63,12 @@ int token_doublings(const Battle& b, int player);
 // Lane P: the additional mana triggered mana abilities add when `player` taps `tapped` for mana
 // ("Whenever you tap a Forest for mana, add an additional {G}"), one for each such ability.
 mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& tapped);
+// Lane Q: whether a card `player` owns in their graveyard has retrace (rule 702.81) from a static
+// ability ("During your turn, nonland permanent cards in your graveyard have retrace") or an emblem
+// (instants and sorceries).
+bool has_granted_retrace(const Battle& b, int player, const card& c);
+// Lane Q: the escape a static ability grants that card ("Each nonland card in your graveyard has
+// escape": its mana cost plus exiling this many other cards from that graveyard), or 0 for none.
+int granted_escape_exiles(const Battle& b, int player, const card& c);
+// Lane Q: "Your opponents can't cast spells during your turn."
+bool cant_cast_spells(const Battle& b, int player);

@@ -37,6 +37,7 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
         }
         case static_condition::hand_at_most:
             return static_cast<int>(b.players[source.controller].hand.size()) <= ability.condition_count;
+        case static_condition::your_turn: return b.active_player == source.controller;   // lane Q
     }
     return false;
 }
@@ -236,4 +237,41 @@ mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& t
             matches_filter(active.ability->object_filter, permanent_filter_subject(b, tapped), player))
             total += active.ability->mana;
     return total;
+}
+
+namespace {
+// A graveyard grant of `effect` from a permanent `player` controls that names this card (lane Q).
+const static_ability* graveyard_grant(const Battle& b, int player, const card& c, static_effect effect) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == effect && active.source->controller == player &&
+            matches_filter(active.ability->spell_filter, card_filter_subject(c, player), player))
+            return active.ability;
+    return nullptr;
+}
+}
+
+bool has_granted_retrace(const Battle& b, int player, const card& c) {
+    if (c.has_type(card_type::land)) return false;   // a land can't be cast
+    if (b.players[player].graveyard_retrace && (c.has_type(card_type::instant) || c.has_type(card_type::sorcery)))
+        return true;
+    return graveyard_grant(b, player, c, static_effect::grant_retrace) != nullptr;
+}
+
+int granted_escape_exiles(const Battle& b, int player, const card& c) {
+    if (c.has_type(card_type::land)) return 0;
+    // Several grants are the same ability (rule 702.138): the fewest exiles is the one to use.
+    int fewest = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::grant_escape && active.source->controller == player &&
+            matches_filter(active.ability->spell_filter, card_filter_subject(c, player), player))
+            fewest = fewest == 0 ? active.ability->amount : std::min(fewest, active.ability->amount);
+    return fewest;
+}
+
+bool cant_cast_spells(const Battle& b, int player) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::cant_cast_spells &&
+            caster_matches(active.ability->player, active.source->controller, player))
+            return true;
+    return false;
 }

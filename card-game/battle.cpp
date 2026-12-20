@@ -368,7 +368,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     }
 
     // check everything before changing anything
-    if (definition.has_type(card_type::land) ||
+    // Lane Q: "Your opponents can't cast spells during your turn" stops every way of casting.
+    if (definition.has_type(card_type::land) || cant_cast_spells(b, player_index) ||
         (!form.during_resolution && !can_cast_now(b, player_index, definition)))
         return false;
     // "If you cast it any time a sorcery couldn't have been cast" (flash_sacrifice), decided now.
@@ -526,14 +527,23 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
                        targets, allocation, choice, false, form))
             return true;
     }
-    // Retrace from an emblem (rule 702.81a): its mana cost, and a land card discarded as well.
-    if (!b.players[player_index].graveyard_retrace ||
-        (!spell.source->has_type(card_type::instant) && !spell.source->has_type(card_type::sorcery)))
-        return false;
-    cast_form form;
-    form.retrace = true;
-    return cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
-                      false, form);
+    // Retrace from an emblem or a static ability (rule 702.81a): its mana cost, and a land card
+    // discarded as well. The discard tells it apart from a granted escape's exiles.
+    if (!choice.discard_ids.empty() && has_granted_retrace(b, player_index, spell.source)) {
+        cast_form form;
+        form.retrace = true;
+        return cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
+                          false, form);
+    }
+    // Lane Q: escape granted by a static ability (Underworld Breach): its mana cost, and exiling
+    // other cards from the graveyard (rule 702.138a).
+    if (const int exiles = granted_escape_exiles(b, player_index, spell.source); exiles > 0) {
+        cast_form form;
+        form.escape_exiles = exiles;
+        return cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
+                          false, form);
+    }
+    return false;
 }
 
 bool may_play_from_graveyard(const Battle& b, int player) {

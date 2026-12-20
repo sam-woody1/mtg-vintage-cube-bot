@@ -753,12 +753,18 @@ enum class static_effect {
     // Lane P: "Whenever you tap a Forest for mana, add an additional {G}" (a triggered mana ability,
     // rule 605.1b, which doesn't use the stack): when its controller taps a permanent matching
     // object_filter for mana, `mana` is added too.
-    extra_mana_when_tapped
+    extra_mana_when_tapped,
+    // Lane Q (graveyard grants and a casting ban; they affect no permanents):
+    grant_retrace,         // cards matching spell_filter in its controller's graveyard have retrace (rule 702.81)
+    grant_escape,          // ... have escape: their mana cost plus exiling `amount` other cards from that
+                           // graveyard (rule 702.138)
+    cant_cast_spells       // the players `player` names can't cast spells
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
-// hand_at_most: its controller has condition_count or fewer cards in hand.
-enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most };
+// hand_at_most: its controller has condition_count or fewer cards in hand; your_turn (lane Q): it is
+// its controller's turn.
+enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
@@ -767,7 +773,8 @@ struct static_ability {
     target_filter filter{};             // 'you_control' is the source's controller, 'another' leaves it out
     continuous_change change{};         // adjust_stats, grant_keyword, add_subtype
     int amount = 0;                     // extra_land_plays, cost_increase, crew_bonus, draw_limit
-    target_filter spell_filter{};       // cost_increase: which spells (empty: every spell)
+    target_filter spell_filter{};       // cost_increase: which spells (empty: every spell); grant_retrace
+                                        // and grant_escape: which cards in the graveyard
     trigger_player player = trigger_player::any;   // cost_increase: whose spells (any = each player's);
                                                    // draw_limit, sorcery_speed_casting: who is restricted
     static_condition condition = static_condition::none;

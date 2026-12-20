@@ -2925,7 +2925,9 @@ static static_ability read_static_row(const named_row& row) {
         {"domain_cost_reduction", static_effect::domain_cost_reduction},
         {"stats_equal_domain", static_effect::stats_equal_domain},
         {"stats_equal_graveyard_types", static_effect::stats_equal_graveyard_types},
-        {"extra_mana_when_tapped", static_effect::extra_mana_when_tapped}};
+        {"extra_mana_when_tapped", static_effect::extra_mana_when_tapped},
+        {"grant_retrace", static_effect::grant_retrace}, {"grant_escape", static_effect::grant_escape},   // lane Q
+        {"cant_cast_spells", static_effect::cant_cast_spells}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -3023,31 +3025,49 @@ static static_ability read_static_row(const named_row& row) {
     // Lane O: a Lhurgoyf's toughness is "that number plus 1": amount is what toughness adds.
     if (ability.effect == static_effect::stats_equal_graveyard_types && ability.amount < 0)
         fail("stats_equal_graveyard_types adds 0 or more to toughness");
+    // Lane Q: escape's "exile N other cards from your graveyard".
+    if (ability.effect == static_effect::grant_escape && ability.amount <= 0)
+        fail("grant_escape needs the number of other cards exiled");
     if (ability.effect != static_effect::extra_land_plays && ability.effect != static_effect::cost_increase &&
         ability.effect != static_effect::crew_bonus && ability.effect != static_effect::draw_limit &&
-        ability.effect != static_effect::min_blockers &&
+        ability.effect != static_effect::min_blockers && ability.effect != static_effect::grant_escape &&
         ability.effect != static_effect::stats_equal_graveyard_types && ability.amount != 0)
-        fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers and "
+        fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers, grant_escape and "
              "stats_equal_graveyard_types");
+    const bool graveyard_grant =
+        ability.effect == static_effect::grant_retrace || ability.effect == static_effect::grant_escape;
     if (row.supplied("spell_filter")) {
-        if (ability.effect != static_effect::cost_increase) fail("spell_filter is for cost_increase");
+        if (ability.effect != static_effect::cost_increase && !graveyard_grant)
+            fail("spell_filter is for cost_increase, grant_retrace and grant_escape");
         ability.spell_filter = parse_target_filter(row.text("spell_filter"));
         for (const auto& alternative : ability.spell_filter.alternatives)
             if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
                 fail("a spell is never tapped, attacking or controlled by a filter here: use player");
+        if (ability.spell_filter.uses_x() || ability.spell_filter.another) fail("spell_filter has no X or 'another'");
+    }
+    // Lane Q: a land can't be cast, so what a graveyard grant names must be nonland cards.
+    if (graveyard_grant) {
+        const auto& alternatives = ability.spell_filter.alternatives;
+        if (alternatives.empty() ||
+            std::any_of(alternatives.begin(), alternatives.end(), [](const target_alternative& each) {
+                return std::find(each.excluded_types.begin(), each.excluded_types.end(), card_type::land) ==
+                       each.excluded_types.end();
+            }))
+            fail("grant_retrace and grant_escape need a spell_filter whose every alternative says 'nonland'");
     }
     const bool names_players = ability.effect == static_effect::cost_increase ||
                                ability.effect == static_effect::draw_limit ||
-                               ability.effect == static_effect::sorcery_speed_casting;
+                               ability.effect == static_effect::sorcery_speed_casting ||
+                               ability.effect == static_effect::cant_cast_spells;
     if (row.supplied("player")) {
-        if (!names_players) fail("player is for cost_increase, draw_limit and sorcery_speed_casting");
+        if (!names_players) fail("player is for cost_increase, draw_limit, sorcery_speed_casting and cant_cast_spells");
         const std::string player = row.text("player");
         if (player == "you") ability.player = trigger_player::you;
         else if (player == "opponent") ability.player = trigger_player::opponent;
         else if (player == "each") ability.player = trigger_player::any;
         else fail("player is 'you', 'opponent' or 'each'");
     } else if (names_players) {
-        fail("cost_increase, draw_limit and sorcery_speed_casting need a player");
+        fail("cost_increase, draw_limit, sorcery_speed_casting and cant_cast_spells need a player");
     }
     if (row.supplied("condition")) {
         const auto condition = row.text("condition");
@@ -3055,8 +3075,14 @@ static static_ability read_static_row(const named_row& row) {
         else if (condition == "entered_this_turn") ability.condition = static_condition::entered_this_turn;
         else if (condition == "control") ability.condition = static_condition::control;
         else if (condition == "hand_at_most") ability.condition = static_condition::hand_at_most;
+        else if (condition == "your_turn") ability.condition = static_condition::your_turn;   // lane Q
         else fail("unknown static condition: " + condition);
     }
+    // Lane Q: "during your turn" goes with the rules that ask it as they are used, not with
+    // characteristics (which would change as turns pass without a new timestamp).
+    if (ability.condition == static_condition::your_turn && ability.effect != static_effect::grant_retrace &&
+        ability.effect != static_effect::grant_escape && ability.effect != static_effect::cant_cast_spells)
+        fail("condition 'your_turn' is for grant_retrace, grant_escape and cant_cast_spells");
     if (row.supplied("condition_filter") != (ability.condition == static_condition::control))
         fail("condition_filter goes with condition 'control', and only with it");
     if (ability.condition == static_condition::control) {

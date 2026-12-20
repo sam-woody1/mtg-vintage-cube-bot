@@ -644,10 +644,15 @@ struct lister {
                 printed.graveyard_play = own.has_value();
                 spells(object.source, object.id, true, printed, make);
             }
-            // Retrace from an emblem: its mana cost, and a land card discarded as well.
-            if (state.graveyard_retrace && object.identity.owner == player &&
-                (object.source->has_type(card_type::instant) || object.source->has_type(card_type::sorcery)))
+            // Retrace from an emblem or a static ability: its mana cost, and a land card discarded as well.
+            if (object.identity.owner == player && has_granted_retrace(b, player, object.source))
                 spells(object.source, object.id, false, {}, make, nullptr, 0, true);
+            // Lane Q: escape granted by a static ability (Underworld Breach), for its mana cost. A
+            // card's own flashback or escape is tried first, and this one when the exiles don't fit it.
+            if (const int exiles = object.identity.owner == player ? granted_escape_exiles(b, player, object.source)
+                                                                   : 0;
+                exiles > 0)
+                spells(object.source, object.id, false, {}, make, nullptr, exiles);
             for (const auto& ability : object.source->activated_abilities)
                 if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
         }
