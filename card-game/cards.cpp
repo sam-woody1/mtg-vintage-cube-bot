@@ -300,6 +300,10 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"endure", effect_action::endure}, {"amass", effect_action::amass},   // lane Q
     {"spell_to_library", effect_action::spell_to_library},             // lane Q (Subtlety)
     {"sacrifice_put_unless_pays", effect_action::sacrifice_put_unless_pays},   // lane Q (Flash)
+    {"attach_to_source", effect_action::attach_to_source},       // lane R
+    {"return_self_attach", effect_action::return_self_attach},
+    {"gain_ability", effect_action::gain_ability},
+    {"unattach", effect_action::unattach},
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -386,6 +390,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "infect")     return keyword::infect;
     if (text == "cant_be_countered") return keyword::cant_be_countered;
     if (text == "flash_sacrifice") return keyword::flash_sacrifice;
+    if (text == "reconfigure") return keyword::reconfigure;   // lane R
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -786,6 +791,7 @@ static continuous_operation parse_continuous_operation(std::string_view text) {
     if (text == "add_subtype") return continuous_operation::add_subtype;
     if (text == "set_subtypes") return continuous_operation::set_subtypes;
     if (text == "set_creature_types") return continuous_operation::set_creature_types;   // lane P (Oko)
+    if (text == "adjust_stats_per_count") return continuous_operation::adjust_stats_per_count;   // lane R
     throw std::runtime_error("Unknown continuous operation: " + std::string(text));
 }
 
@@ -847,7 +853,8 @@ static continuous_change read_continuous_change(const named_row& row) {
                                 change.operation == continuous_operation::set_subtypes ||
                                 change.operation == continuous_operation::set_creature_types;
     const bool uses_numbers = change.operation == continuous_operation::set_stats ||
-                              change.operation == continuous_operation::adjust_stats;
+                              change.operation == continuous_operation::adjust_stats ||
+                              change.operation == continuous_operation::adjust_stats_per_count;
     if (row.supplied("continuous_argument") != (sets_type || edits_keyword || changes_color || protects ||
                                                 names_subtypes) ||
         row.supplied("continuous_power") != uses_numbers || row.supplied("continuous_toughness") != uses_numbers)
@@ -988,6 +995,14 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
             if (term == "token" || term == "nontoken") {
                 if (alternative.token) throw std::runtime_error("target_filter names token twice");
                 alternative.token = term == "token";
+                continue;
+            }
+            // Lane R: "with mana cost {1}" ('cost={1}'): exactly that printed mana cost, no X.
+            if (term.rfind("cost=", 0) == 0) {
+                if (alternative.exact_cost) throw std::runtime_error("target_filter names a mana cost twice");
+                const auto cost = parse_mana_cost(term.substr(5));
+                if (term.size() == 5 || cost.x_count > 0) throw std::runtime_error("cost= needs a mana cost without {X}");
+                alternative.exact_cost = cost;
                 continue;
             }
             if (term == "tapped" || term == "untapped") {
@@ -1209,11 +1224,22 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         }
         if (e.until_your_next_turn && e.duration != continuous_duration::end_of_turn)
             throw std::runtime_error("until_your_next_turn and duration are two different durations");
+        // Lane R: apply_continuous 'adjust_stats_per_count' counts the permanents matching count_filter
+        // ("it gets +1/+1 for each artifact you control"; "you" is the affected permanent's controller).
+        const bool per_count = e.continuous() &&
+                               e.continuous()->operation == continuous_operation::adjust_stats_per_count;
+        if (per_count != row.supplied("count_filter") && per_count)
+            throw std::runtime_error("apply_continuous 'adjust_stats_per_count' needs a count_filter");
         if (row.supplied("count_filter")) {
-            if (!e.amount_is_count && !e.amount_is_devotion)
+            if (!e.amount_is_count && !e.amount_is_devotion && !per_count)
                 throw std::runtime_error("count_filter belongs to amount_from 'count' (or 'devotion')");
             // 'another': not the ability's own source ("each other attacking Goblin").
             e.count_filter = parse_target_filter(row.text("count_filter"), true);
+            if (per_count) {
+                if (e.count_filter.another || e.count_filter.uses_x() || e.amount_is_count || e.amount_is_devotion)
+                    throw std::runtime_error("an adjust_stats_per_count count_filter has no 'another' or X");
+                e.continuous()->per_count = std::make_shared<const target_filter>(e.count_filter);
+            }
         }
         if (e.amount_is_count && e.count_filter.empty()) throw std::runtime_error("amount_from 'count' needs count_filter");
         // Lane Q: devotion to one color, named by count_filter ('blue'); only a library look's amount.
@@ -1418,6 +1444,8 @@ static activation_condition read_condition(sqlite3_stmt* statement, int kind_col
         condition.kind = activation_condition_kind::exactly_seven_cards_in_hand;
     else if (kind == "your_turn")
         condition.kind = activation_condition_kind::your_turn;
+    else if (kind == "attached")   // lane R (reconfigure's unattach)
+        condition.kind = activation_condition_kind::attached;
     else
         throw std::runtime_error("Unknown activation condition: " + kind);
     if (has_argument) throw std::runtime_error(kind + " takes no condition_argument");
@@ -1533,6 +1561,11 @@ static activated_ability read_activation_row(const named_row& row, const std::st
             if (ability.mana.generic_cost == 0)
                 throw std::runtime_error("cost_reduction_filter reduces generic mana, and the cost has none");
         }
+        // Lane R: an ability the permanent gains from its own gain_ability instruction.
+        ability.gained = row.integer("gained");
+        if (ability.gained < 0 || (ability.gained > 0 && (ability.from_hand || ability.from_graveyard ||
+                                                          ability.loyalty || ability.crew > 0)))
+            throw std::runtime_error("gained is a positive key, on a battlefield ability that isn't loyalty or crew");
         return ability;
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
@@ -1612,6 +1645,9 @@ static mana_ability read_mana_ability_row(const named_row& row, const std::strin
             if (ability.exile_from_hand || ability.multiplier != mana_multiplier::one)
                 throw std::runtime_error("a variable mana ability belongs to a permanent and has no multiplier");
         }
+        ability.gained = row.integer("gained");   // lane R
+        if (ability.gained < 0 || (ability.gained > 0 && ability.exile_from_hand))
+            throw std::runtime_error("gained is a positive key, on a battlefield mana ability");
         return ability;
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": mana ability: " + error.what());
@@ -1806,9 +1842,20 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
     if (e.amount_is_source_power && (e.event == effect_event::cast || !c.is_permanent()))
         throw std::runtime_error(c.card_name + ": amount_from 'source_power' needs a permanent's ability");
     const bool x_filter = e.filter.uses_x() || (e.search() && e.search()->filter.uses_x());
-    if (x_filter && (e.event != effect_event::cast || (c.cost.x_count == 0 && !c.x_life_cost)))
+    // Lane R: a permanent's "if it was kicked" enters trigger (min_source_x) may target "with mana value
+    // X or less", X being its spell's (kicker {X} or {X} in its cost).
+    const bool x_trigger =
+        e.event == effect_event::triggered && c.is_permanent() &&
+        (c.cost.x_count > 0 || std::any_of(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+             return option.kind == cost_option_kind::kicker && option.mana.x_count > 0;
+         })) &&
+        std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+            return ability.ability_index == e.ability_index && ability.condition.min_source_x > 0;
+        });
+    if (x_filter && !x_trigger && (e.event != effect_event::cast || (c.cost.x_count == 0 && !c.x_life_cost)))
         throw std::runtime_error(c.card_name + ": 'mv<=x' needs a spell with X");
-    if (e.filter.uses_x() && e.target != target_kind::each_permanent && e.target != target_kind::each_creature)
+    if (e.filter.uses_x() && e.target != target_kind::each_permanent && e.target != target_kind::each_creature &&
+        !(x_trigger && (e.target == target_kind::creature || e.target == target_kind::permanent)))
         throw std::runtime_error(c.card_name + ": 'mv<=x' can't restrict a chosen target");
     if (e.action == effect_action::shuffle_self_into_library && (e.event != effect_event::cast || c.is_permanent()))
         throw std::runtime_error(c.card_name + ": shuffle_self_into_library belongs to an instant or sorcery");
@@ -1884,7 +1931,10 @@ static void validate_effect_action(const card& c, const effect& e) {
                                   e.action == effect_action::remove_counter_or_sacrifice ||
                                   e.action == effect_action::gain_level ||
                                   e.action == effect_action::return_it_from_graveyard ||
-                                  e.action == effect_action::return_and_attach;
+                                  e.action == effect_action::return_and_attach ||
+                                  // Lane R: these check their target 'none' with their action.
+                                  e.action == effect_action::attach_to_source ||
+                                  e.action == effect_action::return_self_attach || e.action == effect_action::unattach;
     if (!no_target && !amount_no_target && t == target_kind::none)
         fail("effect has no target (use 'you', 'any', ...)");
     if (t == target_kind::each_permanent && e.action != effect_action::destroy && e.action != effect_action::exile &&
@@ -2038,11 +2088,16 @@ static void validate_effect_action(const card& c, const effect& e) {
             (trigger->condition.event == trigger_event::attacks || trigger->condition.event == trigger_event::attacks_alone ||
              trigger->condition.event == trigger_event::deals_combat_damage ||
              trigger->condition.event == trigger_event::enters);
-        if (e.event != effect_event::triggered || !about_a_permanent)
+        // Lane R: in a deals_combat_damage_to_creature trigger, "that creature" is the one dealt damage.
+        const bool damaged = trigger != c.triggers.end() &&
+                             trigger->condition.event == trigger_event::deals_combat_damage_to_creature;
+        if (e.event != effect_event::triggered || (!about_a_permanent && !damaged))
             fail("target 'event_object' is for a trigger about a permanent (enters, attacks, attacks alone, combat damage)");
-        if (e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
-            e.action != effect_action::put_counters)
-            fail("target 'event_object' works with adjust_stats, apply_continuous and put_counters");
+        if (damaged ? e.action != effect_action::exile && e.action != effect_action::destroy
+                    : e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
+                          e.action != effect_action::put_counters)
+            fail("target 'event_object' works with adjust_stats, apply_continuous and put_counters (exile and "
+                 "destroy for the creature dealt combat damage)");
     }
     if (e.amount_is_event_amount && e.event == effect_event::reflexive) {
         // Lane P: "When you do, it deals X damage ..., where X is that creature's power": the power
@@ -2079,9 +2134,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
         e.action != effect_action::put_counters && e.action != effect_action::damage &&
         e.action != effect_action::destroy && e.action != effect_action::double_counters &&
-        e.action != effect_action::grant_trigger && e.action != effect_action::untap)
+        e.action != effect_action::grant_trigger && e.action != effect_action::untap &&
+        e.action != effect_action::attach_to_source)
         fail("target 'previous_target' works with adjust_stats, apply_continuous, put_counters, double_counters, "
-             "damage, destroy, grant_trigger and untap");
+             "damage, destroy, grant_trigger, untap and attach_to_source");
     // "You may remove a counter from it": the counter's kind is chosen as it resolves.
     if (e.counter_kind == "any" && (e.action != effect_action::remove_counters || t != target_kind::self ||
                                     e.amount != 1 || !e.optional))
@@ -2096,7 +2152,7 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::prepare && e.action != effect_action::transform &&
             e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
             e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
-            e.action != effect_action::endure)
+            e.action != effect_action::endure && e.action != effect_action::gain_ability)
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
                  "cant_be_blocked and "
                  "exile_return_transformed");
@@ -2183,7 +2239,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("destroy must target a creature or permanent (creature, each_creature, permanent, each_permanent)");
             break;
         case effect_action::exile:
-            if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::each_permanent) ||
+            if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::each_permanent &&
+                 t != target_kind::event_object) ||
                 e.amount != 0)
                 fail("exile needs a chosen creature or permanent target, or each_permanent, and amount 0");
             break;
@@ -2454,8 +2511,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::attach:
             // "Attach to target creature you control": an Equipment's own ability. Or "you may attach
-            // this Equipment to it": the token its triggered ability just created.
-            if (e.amount != 0 || (t == target_kind::creature ? e.event != effect_event::activated
+            // this Equipment to it": the token its triggered ability just created. Lane R: "When this
+            // Equipment enters, attach it to target creature you control" (a triggered ability).
+            if (e.amount != 0 || (t == target_kind::creature ? e.event != effect_event::activated &&
+                                                                   e.event != effect_event::triggered
                                                              : t != target_kind::created_token ||
                                                                    e.event != effect_event::triggered))
                 fail("attach is an activated ability's instruction with target 'creature', or a triggered "
@@ -2518,6 +2577,47 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 1 || e.token_card_id <= 0 || !c.has_subtype("Equipment") ||
                 (e.event != effect_event::enters && e.event != effect_event::triggered))
                 fail("create_token_attach is an Equipment's enters instruction: target 'you', amount 1, a token_card_id");
+            break;
+        case effect_action::attach_to_source: {
+            // Lane R: "If it's an Equipment, attach it to this creature": the earlier target (gain control of
+            // target artifact), or the card an earlier put_from_hand of one card put onto the battlefield.
+            const bool after_put = std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                return &earlier < &e && earlier.event == e.event && earlier.ability_index == e.ability_index &&
+                       earlier.action == effect_action::put_from_hand && earlier.amount == 1;
+            });
+            if ((t != target_kind::previous_target && !(t == target_kind::none && after_put)) || e.amount != 0 ||
+                e.optional || !c.has_type(card_type::creature) || e.event == effect_event::cast)
+                fail("attach_to_source is a creature's ability: target 'previous_target', or 'none' after a "
+                     "put_from_hand of one card; amount 0");
+            break;
+        }
+        case effect_action::return_self_attach: {
+            // Lane R: an Equipment card's own graveyard trigger about a creature entering.
+            const auto trigger = std::find_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& each) {
+                return each.ability_index == e.ability_index && each.effects == effect_event::triggered;
+            });
+            if (t != target_kind::none || e.amount != 0 || e.event != effect_event::triggered ||
+                !c.has_subtype("Equipment") || trigger == c.triggers.end() || !trigger->from_graveyard)
+                fail("return_self_attach is an Equipment card's from_graveyard trigger, target 'none', amount 0");
+            break;
+        }
+        case effect_action::gain_ability: {
+            // Lane R: "This Saga gains ...": the key names this card's own gained abilities.
+            const int key = e.amount;
+            const bool names_some =
+                std::any_of(c.activated_abilities.begin(), c.activated_abilities.end(),
+                            [key](const activated_ability& each) { return each.gained == key; }) ||
+                std::any_of(c.mana_abilities.begin(), c.mana_abilities.end(),
+                            [key](const mana_ability& each) { return each.gained == key; });
+            if (t != target_kind::self || key <= 0 || !names_some || e.optional || e.event == effect_event::cast)
+                fail("gain_ability needs target 'self' and an amount naming this card's gained abilities");
+            break;
+        }
+        case effect_action::unattach:
+            // Lane R, reconfigure: "unattach this permanent".
+            if (t != target_kind::none || e.amount != 0 || e.event != effect_event::activated ||
+                !c.has_keyword(keyword::reconfigure))
+                fail("unattach is a reconfigure card's activated ability, target 'none', amount 0");
             break;
         case effect_action::sacrifice_it:
         case effect_action::exile_it:
@@ -2822,7 +2922,8 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"put_into_exile", trigger_event::put_into_exile}, {"gains_life", trigger_event::gains_life},
         {"becomes_level", trigger_event::becomes_level},
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
-        {"chapter", trigger_event::lore_counters}};
+        {"chapter", trigger_event::lore_counters},
+        {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -2857,6 +2958,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
     }
     condition.nth_this_turn = row.integer("nth_this_turn");
     condition.min_nth_this_turn = row.integer("min_nth_this_turn");
+    condition.nth_noncreature = row.flag("nth_noncreature");   // lane R
+    if (condition.nth_noncreature && (condition.event != trigger_event::cast || condition.nth_this_turn == 0))
+        throw std::runtime_error("nth_noncreature is for a cast trigger with nth_this_turn");
     // A Saga's chapter ability (rule 714.2): its chapter number, and only it has one.
     condition.chapter = row.integer("chapter");
     // Lane Q: "except the first one they draw in each of their draw steps".
@@ -2910,6 +3014,16 @@ static triggered_ability read_trigger_row(const named_row& row) {
         if (ability.if_controls_filter.another) throw std::runtime_error("if_controls_filter can't use 'another'");
     }
     if (row.supplied("if_source_matches")) ability.if_source_filter = parse_target_filter(row.text("if_source_matches"));
+    // Lane R: a graveyard ability ("return this card from your graveyard"), and "if it was kicked"
+    // for kicker {X} (X at least 1).
+    ability.from_graveyard = row.flag("from_graveyard");
+    if (ability.from_graveyard && (condition.event != trigger_event::enters ||
+                                   condition.subject != trigger_subject::another || ability.granted))
+        throw std::runtime_error("from_graveyard is a card's own enters trigger about another permanent");
+    condition.min_source_x = row.integer("min_source_x");
+    if (condition.min_source_x != 0 && (condition.event != trigger_event::enters ||
+                                        condition.subject != trigger_subject::self || ability.granted))
+        throw std::runtime_error("min_source_x is for a permanent's own enters trigger");
     return ability;
 }
 
@@ -2928,7 +3042,9 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else fail("unknown kind " + kind);
     option.mana = parse_mana_cost(row.text("mana_cost"));
-    if (option.mana.x_count > 0) fail("no {X} in a cost option");
+    // Lane R: kicker {X} (Thieving Skydiver; "X can't be 0", rule 702.33b's X is the spell's).
+    if (option.mana.x_count > 0 && (option.kind != cost_option_kind::kicker || option.mana.x_count != 1))
+        fail("no {X} in a cost option but a kicker's single {X}");
     option.life = row.integer("life");
     option.exile_from_hand = row.integer("exile_from_hand");
     option.return_to_hand = row.integer("return_to_hand");
@@ -3048,13 +3164,21 @@ static static_ability read_static_row(const named_row& row) {
         !ability.affects_self)
         fail("min_blockers, cant_be_blocked_by, power_equals_count, domain_cost_reduction, stats_equal_domain and "
              "stats_equal_graveyard_types affect 'self'");
+    // Lane R: adjust_stats with continuous_operation 'adjust_stats_per_count' counts the permanents
+    // matching object_filter, or the counter_kind counters on this permanent (one of the two).
+    const bool per_count = ability.effect == static_effect::adjust_stats && row.supplied("continuous_operation") &&
+                           row.text("continuous_operation") == "adjust_stats_per_count";
+    if (per_count && row.supplied("object_filter") == row.supplied("counter_kind"))
+        fail("adjust_stats_per_count counts an object_filter or a counter_kind on this permanent, one of the two");
+    if (!per_count && row.supplied("counter_kind")) fail("counter_kind is for adjust_stats_per_count");
     const bool uses_object_filter = ability.effect == static_effect::cant_be_blocked_by ||
                                     ability.effect == static_effect::power_equals_count ||
                                     ability.effect == static_effect::extra_mana_when_tapped;
-    if (row.supplied("object_filter") != uses_object_filter)
+    if (!per_count && row.supplied("object_filter") != uses_object_filter)
         fail("object_filter goes with cant_be_blocked_by, power_equals_count and extra_mana_when_tapped, which need "
              "one");
-    if (uses_object_filter) ability.object_filter = parse_target_filter(row.text("object_filter"));
+    if (uses_object_filter || (per_count && row.supplied("object_filter")))
+        ability.object_filter = parse_target_filter(row.text("object_filter"));
     // Lane P: the additional mana of extra_mana_when_tapped, and only that.
     if (row.supplied("mana") != (ability.effect == static_effect::extra_mana_when_tapped))
         fail("mana goes with extra_mana_when_tapped, which needs it");
@@ -3072,7 +3196,8 @@ static static_ability read_static_row(const named_row& row) {
     if (characteristic) {
         const auto change = read_continuous_change(row);
         const bool fits = (ability.effect == static_effect::adjust_stats &&
-                           change.operation == continuous_operation::adjust_stats) ||
+                           (change.operation == continuous_operation::adjust_stats ||
+                            change.operation == continuous_operation::adjust_stats_per_count)) ||
                           (ability.effect == static_effect::grant_keyword &&
                            change.operation == continuous_operation::grant_keyword) ||
                           (ability.effect == static_effect::add_subtype &&
@@ -3080,6 +3205,17 @@ static static_ability read_static_row(const named_row& row) {
         // Effects whose result depends on order need real timestamps first (see the design doc).
         if (!fits) fail("adjust_stats, grant_keyword and add_subtype take that continuous_operation, and nothing else yet");
         ability.change = change;
+        if (per_count) {
+            for (const auto& alternative : ability.object_filter.alternatives)
+                if (alternative.tapped || alternative.attacking)
+                    fail("tapped and attacking aren't static filter terms");
+            if (ability.object_filter.uses_x() || ability.object_filter.another)
+                fail("an adjust_stats_per_count object_filter has no X or 'another'");
+            if (row.supplied("object_filter"))
+                ability.change.per_count = std::make_shared<const target_filter>(ability.object_filter);
+            else
+                ability.change.per_source_counter = row.text("counter_kind");
+        }
     } else {
         for (const char* column : {"continuous_operation", "continuous_argument", "continuous_power",
                                    "continuous_toughness"})
@@ -3198,7 +3334,14 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                            event == trigger_event::sacrificed ||
                                            event == trigger_event::blocks ||
                                            event == trigger_event::transforms ||
-                                           event == trigger_event::deals_any_combat_damage;
+                                           event == trigger_event::deals_any_combat_damage ||
+                                           event == trigger_event::deals_combat_damage_to_creature;
+        // Lane R: "whenever this creature deals combat damage to a creature" is about itself or the
+        // creature it equips.
+        if (event == trigger_event::deals_combat_damage_to_creature &&
+            ((condition.subject != trigger_subject::self && condition.subject != trigger_subject::attached) ||
+             ability.granted || ability.once_per_batch))
+            fail("deals_combat_damage_to_creature is about the source or the creature it equips");
         // "When this creature transforms into X": the face now up sees it.
         if (event == trigger_event::transforms && (condition.subject != trigger_subject::self || ability.granted ||
                                                    (c.face_of != face_kind::transform && c.face_of != face_kind::modal &&
@@ -3608,6 +3751,11 @@ static void validate_card(const card& c) {
             return option.kind == cost_option_kind::kicker;
         }) > 1)
         throw std::runtime_error(c.card_name + ": one kicker at most");
+    // Lane R: kicker {X} is a permanent spell's whose own cost has no X (its X is the kicker's).
+    if (std::any_of(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+            return option.kind == cost_option_kind::kicker && option.mana.x_count > 0;
+        }) && (c.cost.x_count > 0 || c.x_life_cost || !c.is_permanent()))
+        throw std::runtime_error(c.card_name + ": kicker {X} is a permanent spell's without X in its cost");
     for (const auto kind : {cost_option_kind::delve, cost_option_kind::buyback})
         if (std::count_if(c.cost_options.begin(), c.cost_options.end(),
                           [kind](const cost_option& option) { return option.kind == kind; }) > 1)
@@ -3715,6 +3863,19 @@ static void validate_card(const card& c) {
         throw std::runtime_error(c.card_name + ": an Aura's only 'cast' row is its enchant row");
     if (c.has_keyword(keyword::flash_sacrifice) && (c.has_keyword(keyword::flash) || !c.is_permanent()))
         throw std::runtime_error(c.card_name + ": flash_sacrifice is a permanent spell's, instead of flash");
+    // Lane R: reconfigure is an Equipment creature's (rule 702.151).
+    if (c.has_keyword(keyword::reconfigure) && (!c.has_subtype("Equipment") || !c.has_type(card_type::creature)))
+        throw std::runtime_error(c.card_name + ": reconfigure is an Equipment creature's");
+    // Lane R: a gained ability needs the gain_ability instruction that gives it.
+    const auto gained_somewhere = [&](int key) {
+        return key == 0 || std::any_of(c.effects.begin(), c.effects.end(), [key](const effect& e) {
+                   return e.action == effect_action::gain_ability && e.amount == key;
+               });
+    };
+    for (const auto& ability : c.activated_abilities)
+        if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
+    for (const auto& ability : c.mana_abilities)
+        if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
     for (const auto& ability : c.activated_abilities)
         if (ability.crew > 0 && !c.has_subtype("Vehicle"))
             throw std::runtime_error(c.card_name + ": only a Vehicle has crew");

@@ -39,6 +39,16 @@ projection printed(const permanent& object) {
     if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
     for (const auto& [kind, granted] : keyword_counters)
         if (object.counter_count(kind) > 0 && !result.view.has_keyword(granted)) result.view.keywords.push_back(granted);
+    // Lane R, reconfigure: "attached to a creature, it isn't a creature and has no creature types"
+    // (rule 702.151b), as part of its printed characteristics.
+    if (object.attached_to != 0 && result.view.has_keyword(keyword::reconfigure)) {
+        auto& types = result.view.types;
+        types.erase(std::remove(types.begin(), types.end(), card_type::creature), types.end());
+        auto& subtypes = result.view.subtypes;
+        subtypes.erase(std::remove_if(subtypes.begin(), subtypes.end(),
+                                      [](const std::string& subtype) { return !is_noncreature_subtype(subtype); }),
+                       subtypes.end());
+    }
     return result;
 }
 
@@ -56,7 +66,8 @@ layer operation_layer(continuous_operation operation) {
         case continuous_operation::remove_abilities:
         case continuous_operation::grant_protection: return layer::ability;
         case continuous_operation::set_stats: return layer::base_stats;
-        case continuous_operation::adjust_stats: return layer::stat_adjustments;
+        case continuous_operation::adjust_stats:
+        case continuous_operation::adjust_stats_per_count: return layer::stat_adjustments;
         case continuous_operation::swap_stats: return layer::stat_swap;
     }
     return layer::type;
@@ -72,6 +83,9 @@ struct layered {
     const target_filter* selector = nullptr;   // statics
     int selector_controller = -1;
     int excluded_id = 0;               // 'another': not the source
+    // adjust_stats_per_count (lane R): a static ability's source, whose controller is "you" in the
+    // count and whose counters per_source_counter counts. Null for a timed effect.
+    const permanent* count_source = nullptr;
 };
 
 // The object as the layers have made it so far, as a target filter sees it.
@@ -141,6 +155,7 @@ void apply(const continuous_change& change, projection& object) {
             object.toughness += change.stats.toughness;
             break;
         case continuous_operation::swap_stats: std::swap(object.power, object.toughness); break;
+        case continuous_operation::adjust_stats_per_count: break;   // needs the board: apply_layer
         case continuous_operation::add_subtype:
             for (const auto& subtype : change.subtypes)
                 if (!view.has_subtype(subtype)) view.subtypes.push_back(subtype);
@@ -219,6 +234,21 @@ std::size_t next_effect(const std::vector<const layered*>& pending, layer curren
     return 0;
 }
 
+// adjust_stats_per_count (lane R): how many times the bonus applies to this object. Counters on a
+// static ability's source, or the permanents matching the filter, "you" being the source's
+// controller (a static ability) or the object's (a timed effect: "this creature gets ...").
+std::int64_t per_count(const layered& effect, const projection& object, const std::vector<projection>& board) {
+    const auto& change = *effect.change;
+    if (!change.per_source_counter.empty())
+        return effect.count_source ? effect.count_source->counter_count(change.per_source_counter) : 0;
+    if (!change.per_count) return 0;
+    const int you = effect.count_source ? effect.count_source->controller : object.object->controller;
+    std::int64_t count = 0;
+    for (const auto& other : board)
+        if (matches_filter(*change.per_count, projected_subject(other), you)) ++count;
+    return count;
+}
+
 // Statics come first: their timestamps are when their sources entered, before any timed effect
 // that could matter for the operations statics may use so far (see the design doc).
 void apply_layer(const std::vector<layered>& effects, layer current, std::vector<projection>& board) {
@@ -227,6 +257,18 @@ void apply_layer(const std::vector<layered>& effects, layer current, std::vector
         if (operation_layer(effect.change->operation) == current) pending.push_back(&effect);
 
     const auto apply_to_board = [&](const layered& effect) {
+        if (effect.change->operation == continuous_operation::adjust_stats_per_count) {
+            // Every matching object is counted for before any gets its bonus: the counts read
+            // types (layer 4), which this layer doesn't change.
+            std::vector<std::pair<projection*, std::int64_t>> bonuses;
+            for (auto& object : board)
+                if (matches(effect, object)) bonuses.push_back({&object, per_count(effect, object, board)});
+            for (auto& [object, count] : bonuses) {
+                object->power += count * effect.change->stats.power;
+                object->toughness += count * effect.change->stats.toughness;
+            }
+            return;
+        }
         for (auto& object : board)
             if (matches(effect, object)) apply(*effect.change, object);
     };
@@ -354,6 +396,7 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             ability.effect != static_effect::add_subtype)
             continue;
         layered effect{&ability.change, nullptr};
+        effect.count_source = active.source;
         if (ability.affects_self) {
             effect.target_id = active.source->id;
         } else if (ability.affects_attached) {
@@ -374,7 +417,9 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     // selectors reads its own layer, only the requested permanent is needed.
     // A count reads every permanent, as the earlier layers have made it.
     const bool needs_board = !defining.empty() || std::any_of(effects.begin(), effects.end(), [](const layered& effect) {
-            return reads_layer(effect, operation_layer(effect.change->operation));
+            return reads_layer(effect, operation_layer(effect.change->operation)) ||
+                   (effect.change->operation == continuous_operation::adjust_stats_per_count &&
+                    effect.change->per_count);
         });
     std::vector<projection> board;
     board.reserve(needs_board ? b.players[0].battlefield.size() + b.players[1].battlefield.size() : 1);

@@ -103,7 +103,7 @@ CREATE TABLE card_activated_abilities (
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
-                                        'your_turn')),
+                                        'your_turn', 'attached')),
     condition_argument TEXT,
     from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
     remove_counter_kind TEXT,
@@ -126,6 +126,10 @@ CREATE TABLE card_activated_abilities (
     -- creature'). Target filter terms with no controller or tapped term; generic mana only, never
     -- below {0}. The mana cost must have generic mana.
     cost_reduction_filter TEXT,
+    -- Lane R: 0, or a key N: the permanent has this ability only once a gain_ability instruction of its
+    -- own with amount N has resolved (Urza's Saga: "This Saga gains '{2}, {T}: Create ...'").
+    -- condition 'attached' (lane R): "Activate only if this permanent is attached to a creature".
+    gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -201,6 +205,7 @@ CREATE TABLE card_mana_abilities (
     variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power')),
     exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
     once_per_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_per_turn IN (0, 1)),
+    gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),   -- lane R: as card_activated_abilities.gained
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -237,6 +242,8 @@ CREATE TABLE card_graveyard_casting (
 -- permanents matching sacrifice_filter ("you may sacrifice a Mountain rather than pay this
 -- spell's mana cost"; cost_choice::sacrifice_ids). condition limits when it may be used:
 -- 'not_your_turn', 'your_turn', or 'control' a permanent matching condition_filter.
+-- Lane R: a kicker's mana_cost may be one {X} (Thieving Skydiver: "Kicker {X}. X can't be 0."), on a
+-- permanent spell without X in its own cost: kicked, X is at least 1 and becomes the permanent's X.
 CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
@@ -404,6 +411,11 @@ CREATE TABLE card_draw_replacements (
 --     is tried first; this one when the exiles given don't fit it.
 --   cant_cast_spells (lane Q; affects no permanents): the players `player` names can't cast spells
 --     ("Your opponents can't cast spells during your turn": player 'opponent', condition 'your_turn').
+-- Lane R: adjust_stats with continuous_operation 'adjust_stats_per_count' (affects 'self', 'attached' or
+--   a filter): continuous_power/toughness for each permanent matching object_filter, counted with types
+--   already changed ('artifact you_control|enchantment you_control': "for each artifact and/or
+--   enchantment you control", 'you_control' meaning this permanent's controller), or with counter_kind
+--   instead, for each counter of that kind on this permanent ("for each +1/+1 counter on this Equipment").
 -- condition 'your_turn' (lane Q; grant_retrace, grant_escape and cant_cast_spells only): only during
 -- its controller's turn.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
@@ -437,6 +449,9 @@ CREATE TABLE card_static_abilities (
     condition_count INTEGER,    -- condition 'hand_at_most' (and only it): the most cards in hand
     object_filter TEXT,   -- cant_be_blocked_by: the blockers; power_equals_count: what is counted
     mana TEXT,            -- extra_mana_when_tapped (and only it): the additional mana ('{G}')
+    -- Lane R, adjust_stats with continuous_operation 'adjust_stats_per_count': count the counters of
+    -- this kind on this permanent instead of the permanents matching object_filter.
+    counter_kind TEXT,
     PRIMARY KEY (card_id, position)
 );
 
@@ -447,7 +462,9 @@ CREATE TABLE card_triggers (
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
-        'deals_any_combat_damage', 'chapter')),
+        'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature')),
+    -- deals_combat_damage_to_creature (lane R): subject 'self', or 'attached' (the creature it
+    -- equips); target 'event_object' is the creature dealt the damage.
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -458,6 +475,9 @@ CREATE TABLE card_triggers (
     nth_this_turn INTEGER NOT NULL DEFAULT 0 CHECK (nth_this_turn >= 0),
     -- Only the player's Nth and later this turn (cast, draws, plays_land): 2 is "if it wasn't the first".
     min_nth_this_turn INTEGER NOT NULL DEFAULT 0 CHECK (min_nth_this_turn >= 0),
+    -- Lane R: 1, a cast trigger's nth_this_turn counts only noncreature spells (The Fantasticar:
+    -- "your fourth noncreature spell each turn"; its filter is 'noncreature' too).
+    nth_noncreature INTEGER NOT NULL DEFAULT 0 CHECK (nth_noncreature IN (0, 1)),
     -- 1: not the permanent's own ability; a grant_trigger instruction (amount = this ability_index)
     -- gives it to the controller until end of turn ("Whenever ... this turn, draw a card").
     granted INTEGER NOT NULL DEFAULT 0 CHECK (granted IN (0, 1)),
@@ -506,6 +526,12 @@ CREATE TABLE card_triggers (
     -- Lane Q, event 'draws' only: 1 skips the first card a player draws in their own draw step
     -- ("whenever an opponent draws a card except the first one they draw in each of their draw steps").
     except_first_draw_step INTEGER NOT NULL DEFAULT 0 CHECK (except_first_draw_step IN (0, 1)),
+    -- Lane R: 1, the ability works only while its card is in its owner's graveyard (event enters,
+    -- subject 'another'; Sword of the Meek). Its owner controls it.
+    from_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (from_graveyard IN (0, 1)),
+    -- Lane R: only if the source permanent's X (its spell's) is at least this: "if it was kicked" for
+    -- kicker {X} where X can't be 0 (min_source_x 1). Its targets' 'mv<=x' is that X.
+    min_source_x INTEGER NOT NULL DEFAULT 0 CHECK (min_source_x >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -913,6 +939,27 @@ CREATE TABLE card_triggers (
 --   sacrifice_put_unless_pays (target 'you', amount N >= 0; after a put_from_hand of one card for
 --   'you' in the same ability): "sacrifice it unless you pay its mana cost reduced by {N}" (Flash). The
 --   controller is asked to pay (a mana payment) while the card is still on the battlefield.
+-- Lane R (Equipment and attachments):
+--   attach_to_source (amount 0): "If it's an Equipment, attach it to this creature": target
+--   'previous_target' (the artifact an earlier row gained control of; Thieving Skydiver) or 'none'
+--   (the card an earlier put_from_hand of one card in the same ability put onto the battlefield; The
+--   Invincible Iron Man). Only onto the source, still a creature; not optional.
+--   return_self_attach (target 'none', amount 0; an Equipment card's from_graveyard trigger): its
+--   card goes from its owner's graveyard to the battlefield, then is attached to the creature that
+--   entered if that is still a creature (Sword of the Meek). May be optional.
+--   gain_ability (target 'self', amount N > 0): the permanent has its activated and mana abilities
+--   whose `gained` is N from now on (Urza's Saga). A new object starts without them.
+--   unattach (target 'none', amount 0; a reconfigure card's activated ability): the source becomes
+--   unattached. Its row in card_activated_abilities has condition 'attached'.
+--   destroy and exile may target 'event_object' in a deals_combat_damage_to_creature trigger: the
+--   creature dealt the damage (Kaldra Compleat).
+--   apply_continuous 'adjust_stats_per_count' (continuous_power/toughness per count) counts the
+--   permanents matching count_filter, "you" being the affected permanent's controller (Iron Man
+--   Armor: "This creature gets +1/+1 for each artifact you control").
+--   A filter term 'cost={1}' is an exact printed mana cost without X ('artifact cost={0}|artifact
+--   cost={1}': "with mana cost {0} or {1}"; no mana cost counts as {0}).
+--   A permanent's own enters trigger with min_source_x may target with 'mv<=x' (creature or
+--   permanent): X is the permanent's (its spell's kicker {X}).
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -1078,6 +1125,9 @@ CREATE TABLE card_entering_counters (
 -- it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the
 -- permanent it becomes sacrifices it at the beginning of the next cleanup step." The loader adds
 -- the delayed sacrifice (a data row can't name the cleanup step).
+-- reconfigure (an Equipment creature, rule 702.151; lane R): while attached to a creature it isn't
+-- a creature and has no creature types. Its attach and unattach abilities are rows (an `attach`
+-- with filter 'another you_control', and an `unattach` with condition 'attached').
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -3095,5 +3145,37 @@ INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, amou
     (520, 1, 'grant_retrace', 'instant nonland|sorcery nonland', 0, NULL, NULL),
     (521, 1, 'grant_escape', 'creature nonland', 2, NULL, NULL),
     (522, 1, 'cant_cast_spells', NULL, 0, 'opponent', 'your_turn');
+
+-- Stage 7 part 6 (lane R) fixtures: Equipment and attachments (tests/equipment_extra_tests.cpp).
+-- Tallying Plate: +1/+0 for each creature you control. Grafting Hook: reconfigure. Waking Totem:
+-- gains a mana ability. Tuskbreaker: destroys a creature it deals combat damage to.
+-- Trinket Call: an exact mana cost in a search filter.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (540, 'Tallying Plate', '{2}', 'Equipped creature gets +1/+0 for each creature you control. Equip {1}', NULL, NULL),
+    (541, 'Grafting Hook', '{1}', 'Equipped creature gets +1/+1. Reconfigure {1}', 1, 1),
+    (542, 'Waking Totem', '{1}', '{1}: This artifact gains "{T}: Add {G}."', NULL, NULL),
+    (543, 'Tuskbreaker', '{3}{G}', 'Whenever this creature deals combat damage to a creature, destroy that creature.', 3, 3),
+    (544, 'Trinket Call', '{U}', 'Search your library for an artifact card with mana cost {1}, reveal it, put it into your hand, then shuffle.', NULL, NULL);
+INSERT INTO card_types VALUES (540, 'Artifact'), (541, 'Artifact'), (541, 'Creature'), (542, 'Artifact'),
+    (543, 'Creature'), (544, 'Sorcery');
+INSERT INTO card_subtypes VALUES (540, 'Equipment'), (541, 'Equipment'), (541, 'Insect'), (543, 'Boar');
+INSERT INTO card_keywords VALUES (541, 'reconfigure');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness, object_filter) VALUES
+    (540, 1, 'adjust_stats', 'attached', 'adjust_stats_per_count', 1, 0, 'creature you_control'),
+    (541, 1, 'adjust_stats', 'attached', 'adjust_stats', 1, 1, NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed, condition) VALUES
+    (540, 1, '{1}', 1, NULL), (541, 1, '{1}', 1, NULL), (541, 2, '{1}', 1, 'attached'), (542, 1, '{1}', 0, NULL);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, gained) VALUES (542, 2, '{G}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (543, 1, 'deals_combat_damage_to_creature', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          search_filter, search_destination) VALUES
+    (540, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL, NULL),
+    (541, 1, 'activated', 'attach', 0, 'creature', 1, 'another you_control', NULL, NULL),
+    (541, 1, 'activated', 'unattach', 0, 'none', 2, NULL, NULL, NULL),
+    (542, 1, 'activated', 'gain_ability', 1, 'self', 1, NULL, NULL, NULL),
+    (543, 1, 'triggered', 'destroy', 0, 'event_object', 1, NULL, NULL, NULL),
+    (544, 1, 'cast', 'search_library', 0, 'you', 1, NULL, 'artifact cost={1}', 'hand');
 
 COMMIT;

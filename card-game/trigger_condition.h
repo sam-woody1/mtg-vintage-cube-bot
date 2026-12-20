@@ -29,7 +29,10 @@ enum class trigger_event {
     gains_life,           // a player gains life (`player` gains it; the event's amount is how much)
     becomes_level,        // a Class becomes a level (the object; the event's amount is the level)
     deals_any_combat_damage,   // a creature deals combat damage to anything, once however many it damaged
-    lore_counters         // lore counters are put on a permanent (a Saga's chapter abilities, rule 714.2c)
+    lore_counters,        // lore counters are put on a permanent (a Saga's chapter abilities, rule 714.2c)
+    // Lane R: a creature deals combat damage to a creature (the object is the one dealing it; the
+    // trigger's "that creature", target 'event_object', is the creature dealt damage). Once per creature.
+    deals_combat_damage_to_creature
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),
@@ -55,6 +58,9 @@ struct trigger_condition {
     std::optional<trigger_step> step{};
     int nth_this_turn = 0;   // cast, draws, plays_land: only the player's Nth this turn (0: every one)
     int min_nth_this_turn = 0;   // ... or only their Nth and later ("if it wasn't the first")
+    // Lane R: a cast trigger's nth_this_turn counts only noncreature spells ("your fourth
+    // noncreature spell each turn").
+    bool nth_noncreature = false;
     int min_source_x = 0;    // only if X for the source permanent was at least this (ravenous)
     bool evoked = false;     // only if the source's spell was cast for its evoke cost (rule 702.74a)
     bool or_copy = false;    // cast: also when the player copies a matching spell ("cast or copy", magecraft)

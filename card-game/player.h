@@ -47,6 +47,9 @@ struct permanent : card_instance {
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.
     std::map<std::string, int> counters{};
+    // Lane R: the keys of the gain_ability instructions of its own that have resolved ("This Saga
+    // gains ..."); its abilities with that `gained` key work from then on.
+    std::vector<int> gained_abilities{};
     int counter_count(const std::string& kind) const {
         const auto found = counters.find(kind);
         return found == counters.end() ? 0 : found->second;
@@ -72,6 +75,7 @@ struct Player {
     mana_pool combat_mana{};
     int lands_played_this_turn = 0;
     int spells_cast_this_turn = 0;    // for "your second spell each turn"
+    int noncreature_spells_cast_this_turn = 0;   // lane R: "your fourth noncreature spell each turn"
     int cards_drawn_this_turn = 0;    // for "their second card each turn"
     // Lane Q: Battle::turn_number of the turn in whose draw step this player last drew a card (-1: never).
     int draw_step_draw_turn = -1;

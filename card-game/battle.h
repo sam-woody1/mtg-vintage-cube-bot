@@ -141,6 +141,8 @@ struct Battle {
     std::map<int, std::map<std::string, int>> last_known_counters;
     // What each Equipment or Aura was attached to as it left the battlefield, by its ID there.
     std::map<int, int> last_known_attachment;
+    // Lane R: the X each permanent's spell was cast with, as it left the battlefield, by its ID there.
+    std::map<int, int> last_known_x;
     int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.

@@ -35,7 +35,9 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
         return false;
     if (condition.to && condition.to != event.to) return false;
     if (condition.step && condition.step != event.step) return false;
-    if (condition.nth_this_turn > 0 && condition.nth_this_turn != event.nth_this_turn) return false;
+    if (condition.nth_this_turn > 0 &&
+        condition.nth_this_turn != (condition.nth_noncreature ? event.nth_noncreature_this_turn : event.nth_this_turn))
+        return false;
     if (condition.min_nth_this_turn > 0 && event.nth_this_turn < condition.min_nth_this_turn) return false;
     if (condition.except_first_draw_step && event.first_draw_step_draw) return false;   // lane Q
     // A chapter ability: the lore counters went from fewer than its number to at least it (714.2c).
@@ -128,6 +130,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.source_object_id = source_id;
     entry.event_batch = event.batch;
     entry.event_object_id = event.object_id;
+    // Lane R: "that creature" is the creature dealt damage, not the one dealing it.
+    if (event.kind == trigger_event::deals_combat_damage_to_creature) entry.event_object_id = event.recipient_id;
+    // Lane R: "if it was kicked, ... mana value X or less": X is its source's (kicker {X}).
+    if (ability.condition.min_source_x > 0)
+        if (const permanent* object = find_permanent(b, source_id)) entry.x = object->x;
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;
     entry.event_permanents = std::move(targeted);
@@ -150,7 +157,7 @@ bool has_triggers(const card& source) {
 void trigger_from(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event,
                   bool self_only = false) {
     for (const auto& ability : source->triggers)
-        if (!ability.granted)
+        if (!ability.granted && !ability.from_graveyard)   // lane R: a graveyard ability works only there
             trigger_one(b, source, controller, source_id, event, ability, ability.ability_index, self_only);
     // The older events: one ability per event and ability index, from the effect rows.
     const auto& effects = source->effects;
@@ -216,6 +223,21 @@ void engine_detail::raise_event(Battle& b, const game_event& event) {
             if (has_triggers(source.source) && has_printed_abilities(b, source))
                 trigger_from(b, source.source, source.controller, source.id, event);
         }
+    }
+    // Lane R: abilities that work only while their card is in its owner's graveyard. The cards are
+    // listed first: triggering moves nothing.
+    std::vector<std::pair<card_ref, int>> graveyard_sources;
+    for (int owner = 0; owner < 2; ++owner)
+        for (const auto& object : b.players[owner].graveyard)
+            if (std::any_of(object.source->triggers.begin(), object.source->triggers.end(),
+                            [](const triggered_ability& ability) { return ability.from_graveyard; }))
+                graveyard_sources.push_back({object.source, object.id});
+    for (const auto& [source, id] : graveyard_sources) {
+        const auto location = locate_card(b, id);
+        if (!location || location->area != zone::graveyard) continue;
+        for (const auto& ability : source->triggers)
+            if (ability.from_graveyard)
+                trigger_one(b, source, location->player, id, event, ability, ability.ability_index, false);
     }
     // Granted "this turn" abilities belong to the player, not to an object (a copy: one may be added).
     auto granted = b.turn_triggers;

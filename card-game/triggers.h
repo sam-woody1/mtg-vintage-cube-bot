@@ -14,6 +14,7 @@ struct game_event {
     std::optional<trigger_step> step{};
     std::optional<filter_subject> object{};   // the object's characteristics when it happened
     int nth_this_turn = 0;                    // cast and draws: how many this turn, this one included
+    int nth_noncreature_this_turn = 0;        // lane R, cast: the same, counting only noncreature spells
     int stack_object_id = 0;                  // becomes_target: the spell or ability that targets it
     int batch = 0;                            // leaves_battlefield: the same for objects leaving together
     int targeted_player = -1;                 // you_become_target: the player who became a target
@@ -24,6 +25,8 @@ struct game_event {
     bool copy = false;   // cast: a spell was copied, not cast; only "cast or copy" abilities see it
     // Lane Q, draws: the first card the player drew in their own draw step this turn.
     bool first_draw_step_draw = false;
+    // Lane R, deals_combat_damage_to_creature: the creature dealt damage (the trigger's "that creature").
+    int recipient_id = 0;
 };
 
 // Every triggered ability that can see the event and whose condition matches it triggers: it

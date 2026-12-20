@@ -647,6 +647,44 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             create_tokens(b, entry.controller, card_ref{std::move(sized)}, 1);
             return must_wait();
         }
+        case effect_action::attach_to_source: {
+            // Lane R: "If it's an Equipment, attach it to this creature": the earlier target, or the card
+            // put onto the battlefield. Only onto the same source, still a creature (rule 701.3).
+            const permanent* equipment = instruction.target == target_kind::none ? put_permanent(b, progress)
+                : chosen.player_index >= 0 && chosen.permanent_index >= 0
+                    ? &b.players[chosen.player_index].battlefield[chosen.permanent_index] : nullptr;
+            const permanent* creature = find_permanent(b, entry.source_object_id);
+            if (!equipment || !creature || equipment->id == creature->id ||
+                !current_has_subtype(b, *equipment, "Equipment") ||
+                !current_has_type(b, *creature, card_type::creature))
+                return false;
+            if (permanent* attaching = find_permanent(b, equipment->id)) attaching->attached_to = creature->id;
+            return false;
+        }
+        case effect_action::return_self_attach: {
+            // Lane R (Sword of the Meek): the card from its owner's graveyard onto the battlefield under
+            // its owner's control, then attached to the creature that entered if that is still a creature.
+            const auto location = locate_card(b, entry.source_object_id);
+            if (!location || location->area != zone::graveyard) return false;
+            const auto moved = move_card(b, entry.source_object_id, {zone::battlefield, entry.controller});
+            permanent* equipment = moved ? find_permanent(b, *moved) : nullptr;
+            const permanent* creature = find_permanent(b, entry.event_object_id);
+            if (equipment && creature && current_has_type(b, *creature, card_type::creature) &&
+                current_has_subtype(b, *equipment, "Equipment"))
+                equipment->attached_to = creature->id;
+            return must_wait();
+        }
+        case effect_action::gain_ability:
+            // Lane R (Urza's Saga): the same permanent gains its abilities with this key.
+            if (permanent* source = find_permanent(b, entry.source_object_id);
+                source && std::find(source->gained_abilities.begin(), source->gained_abilities.end(),
+                                    instruction.amount) == source->gained_abilities.end())
+                source->gained_abilities.push_back(instruction.amount);
+            return false;
+        case effect_action::unattach:
+            // Lane R, reconfigure: the same permanent stops being attached (rule 702.151a).
+            if (permanent* source = find_permanent(b, entry.source_object_id)) source->attached_to = 0;
+            return false;
         case effect_action::sacrifice_put_unless_pays: {   // lane Q (Flash): asked in resume_resolution
             const bool paid = progress.put_paid.value_or(true);
             progress.put_paid.reset();

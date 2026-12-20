@@ -465,3 +465,15 @@ Thassa's Oracle
 Subtlety
 Flash
 Atraxa, Grand Unifier
+
+# Stage 7 part 6 (lane R): Equipment and attachments
+Nettlecyst
+Kaldra Compleat
+Sword of the Meek
+Iron Man Armor
+Lion Sash
+Thieving Skydiver
+Tony Stark
+Esika's Chariot
+The Fantasticar
+Urza's Saga

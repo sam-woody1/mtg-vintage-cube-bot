@@ -2,12 +2,14 @@
 
 #include "stats.h"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 enum class card_type;
 enum class keyword;
+struct target_filter;
 
 enum class card_color { white = 1, blue = 2, black = 4, red = 8, green = 16 };
 using color_mask = unsigned;
@@ -41,7 +43,12 @@ enum class continuous_operation {
     set_subtypes,   // layer 4: its subtypes become exactly `subtypes` ("becomes a Kithkin Spirit")
     // Lane P, layer 4: its creature types become exactly `subtypes`; artifact, enchantment, land and
     // planeswalker types stay ("becomes a green Elk creature": a Food becomes a Food Elk, rule 205.1b).
-    set_creature_types
+    set_creature_types,
+    // Lane R, layer 7c: +power/+toughness (`stats`) for each permanent matching `per_count`, counted
+    // with the earlier layers applied ("you" is a static ability's source's controller, otherwise
+    // the affected permanent's), or for each `per_source_counter` counter on a static ability's
+    // source: "+1/+1 for each artifact you control", "+1/+1 for each +1/+1 counter on this Equipment".
+    adjust_stats_per_count
 };
 
 // Whether a subtype is one of the artifact, enchantment or land types (rule 205.3), so not a
@@ -56,6 +63,9 @@ struct continuous_change {
     combat_stats stats{};
     protection shield{};   // grant_protection
     std::vector<std::string> subtypes{};   // add_subtype, set_subtypes
+    // adjust_stats_per_count (lane R): what is counted, or the kind of counter on the source.
+    std::shared_ptr<const target_filter> per_count{};
+    std::string per_source_counter{};
 };
 
 struct continuous_filter {

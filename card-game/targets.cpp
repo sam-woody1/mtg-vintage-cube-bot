@@ -187,6 +187,9 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
                              : !subject.printed || !subject.printed->has_subtype(subtype))
             return false;
     if (alternative.colored && (subject.colors != 0) != *alternative.colored) return false;   // lane P
+    // Lane R: the printed mana cost, exactly (a face's own; a card with none counts as {0}).
+    if (alternative.exact_cost && (!subject.printed || !(subject.printed->cost == *alternative.exact_cost)))
+        return false;
     for (keyword ability : alternative.keywords) {
         const auto& keywords = subject.keywords ? *subject.keywords
                              : subject.printed  ? subject.printed->keywords
@@ -320,6 +323,14 @@ bool permanent_qualifies(const Battle& b, const target_spec& spec, const permane
         return false;
     if (controller >= 0 && controller != object.controller && current_has_keyword(b, object, keyword::hexproof))
         return false;
+    // Lane R: a permanent's ability with "mana value X or less": X is its source's (the X its spell was
+    // cast with, as it last existed if it has left: kicker {X}).
+    if (spec.filter.uses_x() && spec.source_object_id > 0) {
+        const permanent* x_source = find_permanent(b, spec.source_object_id);
+        const auto known = b.last_known_x.find(spec.source_object_id);
+        const int x = x_source ? x_source->x : known != b.last_known_x.end() ? known->second : 0;
+        return kind_allows && passes(spec.filter.with_x(x), permanent_subject(b, object), controller);
+    }
     return kind_allows && passes(spec.filter, permanent_subject(b, object), controller);
 }
 }

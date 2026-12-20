@@ -62,6 +62,15 @@ INSERT INTO card_types VALUES (1011, 'Creature');
 INSERT INTO card_subtypes VALUES (1011, 'Rabbit'), (1011, 'Warrior');
 INSERT INTO card_keywords VALUES (1011, 'ravenous');
 
+-- Lion Sash (CubeList.txt line 12) https://scryfall.com/card/neo/26/lion-sash
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1012, 'Lion Sash', '{1}{W}', '{W}: Exile target card from a graveyard. If it was a permanent card, put a +1/+1 counter on this permanent.
+Equipped creature gets +1/+1 for each +1/+1 counter on this Equipment.
+Reconfigure {2} ({2}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn''t a creature.)', 1, 1, NULL);
+INSERT INTO card_types VALUES (1012, 'Artifact'), (1012, 'Creature');
+INSERT INTO card_subtypes VALUES (1012, 'Equipment'), (1012, 'Cat');
+INSERT INTO card_keywords VALUES (1012, 'reconfigure');
+
 -- Luminarch Aspirant (CubeList.txt line 13) https://scryfall.com/card/ncc/205/luminarch-aspirant
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1013, 'Luminarch Aspirant', '{1}{W}', 'At the beginning of combat on your turn, put a +1/+1 counter on target creature you control.', 1, 1, NULL);
@@ -398,6 +407,32 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1066, 'Thassa''s Oracle', '{U}{U}', 'When this creature enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game. (Each {U} in the mana costs of permanents you control counts toward your devotion to blue.)', 1, 3, NULL);
 INSERT INTO card_types VALUES (1066, 'Creature');
 INSERT INTO card_subtypes VALUES (1066, 'Merfolk'), (1066, 'Wizard');
+
+-- Thieving Skydiver (CubeList.txt line 68) https://scryfall.com/card/otc/118/thieving-skydiver
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1068, 'Thieving Skydiver', '{1}{U}', 'Kicker {X}. X can''t be 0. (You may pay an additional {X} as you cast this spell.)
+Flying
+When this creature enters, if it was kicked, gain control of target artifact with mana value X or less. If that artifact is an Equipment, attach it to this creature.', 2, 1, NULL);
+INSERT INTO card_types VALUES (1068, 'Creature');
+INSERT INTO card_subtypes VALUES (1068, 'Merfolk'), (1068, 'Rogue');
+INSERT INTO card_keywords VALUES (1068, 'flying');
+
+-- Tony Stark // The Invincible Iron Man (CubeList.txt line 70) https://scryfall.com/card/msh/80/tony-stark-the-invincible-iron-man
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1070, 'Tony Stark', '{1}{U}', '{1}, {T}: Look at the top four cards of your library. You may reveal an artifact card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
+{4}{U}{R}: Transform Tony Stark. Activate only as a sorcery.', 1, 3, NULL);
+INSERT INTO card_types VALUES (1070, 'Creature');
+INSERT INTO card_supertypes VALUES (1070, 'Legendary');
+INSERT INTO card_subtypes VALUES (1070, 'Human'), (1070, 'Artificer'), (1070, 'Hero');
+-- Tony Stark // The Invincible Iron Man, face The Invincible Iron Man (CubeList.txt line 70) https://scryfall.com/card/msh/80/tony-stark-the-invincible-iron-man
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4070, 'The Invincible Iron Man', '{4}{U}{R}', 'Flying, haste
+At the beginning of combat on your turn, you may put an artifact card from your hand onto the battlefield. If it''s an Equipment, attach it to The Invincible Iron Man.', 5, 5, NULL, 1);
+INSERT INTO card_types VALUES (4070, 'Artifact'), (4070, 'Creature');
+INSERT INTO card_supertypes VALUES (4070, 'Legendary');
+INSERT INTO card_subtypes VALUES (4070, 'Human'), (4070, 'Hero');
+INSERT INTO card_keywords VALUES (4070, 'flying'), (4070, 'haste');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1070, 4070, 'modal');
 
 -- Brazen Borrower // Petty Theft (CubeList.txt line 72) https://scryfall.com/card/soc/190/brazen-borrower-petty-theft
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1652,6 +1687,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Search your library for a green creature card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1303, 'Sorcery');
 
+-- Esika's Chariot (CubeList.txt line 304) https://scryfall.com/card/khm/169/esikas-chariot
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1304, 'Esika''s Chariot', '{3}{G}', 'When Esika''s Chariot enters, create two 2/2 green Cat creature tokens.
+Whenever Esika''s Chariot attacks, create a token that''s a copy of target token you control.
+Crew 4', 4, 4, NULL);
+INSERT INTO card_types VALUES (1304, 'Artifact');
+INSERT INTO card_supertypes VALUES (1304, 'Legendary');
+INSERT INTO card_subtypes VALUES (1304, 'Vehicle');
+
 -- Fastbond (CubeList.txt line 305) https://scryfall.com/card/vma/209/fastbond
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1305, 'Fastbond', '{G}', 'You may play any number of lands on each of your turns.
@@ -1926,6 +1970,14 @@ INSERT INTO card_types VALUES (1352, 'Artifact');
 INSERT INTO card_subtypes VALUES (1352, 'Vehicle');
 INSERT INTO card_keywords VALUES (1352, 'flying');
 
+-- Sword of the Meek (CubeList.txt line 353) https://scryfall.com/card/2xm/299/sword-of-the-meek
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1353, 'Sword of the Meek', '{2}', 'Equipped creature gets +1/+2.
+Equip {2}
+Whenever a 1/1 creature you control enters, you may return this card from your graveyard to the battlefield, then attach it to that creature.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1353, 'Artifact');
+INSERT INTO card_subtypes VALUES (1353, 'Equipment');
+
 -- Talisman of Conviction (CubeList.txt line 354) https://scryfall.com/card/trc/503/talisman-of-conviction
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1354, 'Talisman of Conviction', '{2}', '{T}: Add {C}.
@@ -1993,6 +2045,33 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1364, 'Crucible of Worlds', '{3}', 'You may play lands from your graveyard.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1364, 'Artifact');
 
+-- Iron Man Armor (CubeList.txt line 365) https://scryfall.com/card/msh/248/iron-man-armor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1365, 'Iron Man Armor', '{3}', 'When this Equipment enters, attach it to target creature you control.
+Equipped creature gets +2/+1 and has flying.
+{2}: If this Equipment isn''t a creature, it becomes a 0/0 Construct Hero artifact creature with flying and "This creature gets +1/+1 for each artifact you control" until end of turn.
+Equip {2}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1365, 'Artifact');
+INSERT INTO card_subtypes VALUES (1365, 'Equipment');
+
+-- Nettlecyst (CubeList.txt line 366) https://scryfall.com/card/mkc/233/nettlecyst
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1366, 'Nettlecyst', '{3}', 'Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)
+Equipped creature gets +1/+1 for each artifact and/or enchantment you control.
+Equip {2}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1366, 'Artifact');
+INSERT INTO card_subtypes VALUES (1366, 'Equipment');
+
+-- The Fantasticar (CubeList.txt line 368) https://scryfall.com/card/msc/104/the-fantasticar
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1368, 'The Fantasticar', '{3}', 'Flying
+Whenever you cast a noncreature spell, you may have The Fantasticar become an artifact creature until end of turn.
+Whenever you cast your fourth noncreature spell each turn, you may sacrifice The Fantasticar. If you do, create four 4/4 colorless Construct artifact creature tokens with flying and haste.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1368, 'Artifact');
+INSERT INTO card_supertypes VALUES (1368, 'Legendary');
+INSERT INTO card_subtypes VALUES (1368, 'Vehicle');
+INSERT INTO card_keywords VALUES (1368, 'flying');
+
 -- The One Ring (CubeList.txt line 369) https://scryfall.com/card/ltr/246/the-one-ring
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1369, 'The One Ring', '{4}', 'Indestructible
@@ -2025,6 +2104,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}: Add three mana of any one color.
 Whenever one or more creatures an opponent controls attack you and aren''t blocked, that player draws three cards and gains control of this artifact. Untap it.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1372, 'Artifact');
+
+-- Kaldra Compleat (CubeList.txt line 373) https://scryfall.com/card/cmm/958/kaldra-compleat
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1373, 'Kaldra Compleat', '{7}', 'Living weapon
+Indestructible
+Equipped creature gets +5/+5 and has first strike, trample, indestructible, haste, and "Whenever this creature deals combat damage to a creature, exile that creature."
+Equip {7}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1373, 'Artifact');
+INSERT INTO card_supertypes VALUES (1373, 'Legendary');
+INSERT INTO card_subtypes VALUES (1373, 'Equipment');
+INSERT INTO card_keywords VALUES (1373, 'indestructible');
 
 -- Portal to Phyrexia (CubeList.txt line 374) https://scryfall.com/card/bro/240/portal-to-phyrexia
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -3047,6 +3137,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1547, 'Urborg, Tomb of Yawgmoth', '', 'Each land is a Swamp in addition to its other land types.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1547, 'Land');
 INSERT INTO card_supertypes VALUES (1547, 'Legendary');
+
+-- Urza's Saga (CubeList.txt line 548) https://scryfall.com/card/mh2/259/urzas-saga
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1548, 'Urza''s Saga', '', '(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)
+I — This Saga gains "{T}: Add {C}."
+II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with ''This token gets +1/+1 for each artifact you control.''"
+III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1548, 'Enchantment'), (1548, 'Land');
+INSERT INTO card_subtypes VALUES (1548, 'Urza''s'), (1548, 'Saga');
 
 -- Verdant Catacombs (CubeList.txt line 549) https://scryfall.com/card/mh2/260/verdant-catacombs
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

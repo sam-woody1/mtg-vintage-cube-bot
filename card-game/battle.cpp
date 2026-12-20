@@ -331,6 +331,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
                                         [](const cost_option& each) { return each.kind == cost_option_kind::kicker; });
         if (found == definition.cost_options.end()) return false;
         kicker = &*found;
+        // Lane R: kicker {X} (Thieving Skydiver): "X can't be 0".
+        if (kicker->mana.x_count > 0 && choice.x < 1) return false;
     }
     const cost_option* buyback = nullptr;
     if (choice.buyback) {
@@ -453,6 +455,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
     cast.object = card_filter_subject(entry.source, player_index, entry.x);
     cast.nth_this_turn = ++p.spells_cast_this_turn;
+    if (!entry.source->has_type(card_type::creature))
+        cast.nth_noncreature_this_turn = ++p.noncreature_spells_cast_this_turn;   // lane R
     cast.amount = cast.object->mana_value;   // "that spell's mana value"
     engine_detail::raise_event(b, cast);
     engine_detail::raise_targeting_events(b, entry);
@@ -633,7 +637,8 @@ static void untap_step(Battle& b){
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;
-    for (Player& each : b.players) each.spells_cast_this_turn = each.cards_drawn_this_turn = 0;
+    for (Player& each : b.players)
+        each.spells_cast_this_turn = each.cards_drawn_this_turn = each.noncreature_spells_cast_this_turn = 0;
     b.had_attackers = false;
     b.ability_resolutions.clear();
 

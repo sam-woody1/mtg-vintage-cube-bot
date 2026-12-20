@@ -3521,3 +3521,182 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1449,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_optional,
                           look_rest, look_one_per_type)
     VALUES (1449, 1, 'triggered', 'look_take', 10, 'you', 1, 7, 1, 'bottom_random', 1);
+
+-- Stage 7 part 6 (lane R): Equipment and attachments.
+-- Tokens (names are unique; the Construct token 3006 is taken): a 0/0 black Phyrexian Germ (living
+-- weapon); Urza's Saga's 0/0 Construct with "This token
+-- gets +1/+1 for each artifact you control"; a 2/2 green Cat; a 4/4 Construct with flying and haste.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
+    (3540, 'Phyrexian Germ', '', 0, 0),
+    (3541, 'Artifact Construct', 'This token gets +1/+1 for each artifact you control.', 0, 0),
+    (3542, 'Cat', '', 2, 2),
+    (3543, 'Flying Construct', 'Flying, haste', 4, 4);
+INSERT INTO card_types (card_id, type) VALUES
+    (3540, 'Creature'), (3541, 'Artifact'), (3541, 'Creature'), (3542, 'Creature'), (3543, 'Artifact'),
+    (3543, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES
+    (3540, 'Phyrexian'), (3540, 'Germ'), (3541, 'Construct'), (3542, 'Cat'), (3543, 'Construct');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3543, 'flying'), (3543, 'haste');
+INSERT INTO token_cards (card_id, colors) VALUES (3540, 'B'), (3541, ''), (3542, 'G'), (3543, '');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness, object_filter)
+    VALUES (3541, 1, 'adjust_stats', 'self', 'adjust_stats_per_count', 1, 1, 'artifact you_control');
+
+-- Nettlecyst: Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature
+-- token, then attach this to it.) / Equipped creature gets +1/+1 for each artifact and/or
+-- enchantment you control. / Equip {2}
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness, object_filter)
+    VALUES (1366, 1, 'adjust_stats', 'attached', 'adjust_stats_per_count', 1, 1,
+            'artifact you_control|enchantment you_control');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1366, 1, '{2}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1366, 2, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          token_card_id) VALUES
+    (1366, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL),
+    (1366, 1, 'triggered', 'create_token_attach', 1, 'you', 2, NULL, 3540);
+
+-- Kaldra Compleat: Living weapon / Indestructible / Equipped creature gets +5/+5 and has first
+-- strike, trample, indestructible, haste, and "Whenever this creature deals combat damage to a
+-- creature, exile that creature." / Equip {7}
+-- (The granted trigger is the Equipment's, about the creature it equips: the same while attached.)
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness) VALUES
+    (1373, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, 5, 5),
+    (1373, 2, 'grant_keyword', 'attached', 'grant_keyword', 'first_strike', NULL, NULL),
+    (1373, 3, 'grant_keyword', 'attached', 'grant_keyword', 'trample', NULL, NULL),
+    (1373, 4, 'grant_keyword', 'attached', 'grant_keyword', 'indestructible', NULL, NULL),
+    (1373, 5, 'grant_keyword', 'attached', 'grant_keyword', 'haste', NULL, NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1373, 1, '{7}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1373, 2, 'enters', 'self'), (1373, 3, 'deals_combat_damage_to_creature', 'attached');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          token_card_id) VALUES
+    (1373, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL),
+    (1373, 1, 'triggered', 'create_token_attach', 1, 'you', 2, NULL, 3540),
+    (1373, 1, 'triggered', 'exile', 0, 'event_object', 3, NULL, NULL);
+
+-- Sword of the Meek: Equipped creature gets +1/+2. / Equip {2} / Whenever a 1/1 creature you control
+-- enters, you may return this card from your graveyard to the battlefield, then attach it to that
+-- creature. (A graveyard ability: it works only while the card is in its owner's graveyard.)
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness)
+    VALUES (1353, 1, 'adjust_stats', 'attached', 'adjust_stats', 1, 2);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1353, 1, '{2}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_graveyard) VALUES
+    (1353, 2, 'enters', 'another', 'creature you_control power>=1 power<=1 toughness>=1 toughness<=1', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, optional)
+    VALUES (1353, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL),
+           (1353, 1, 'triggered', 'return_self_attach', 0, 'none', 2, NULL, 1);
+
+-- Iron Man Armor: When this Equipment enters, attach it to target creature you control. / Equipped
+-- creature gets +2/+1 and has flying. / {2}: If this Equipment isn't a creature, it becomes a 0/0
+-- Construct Hero artifact creature with flying and "This creature gets +1/+1 for each artifact you
+-- control" until end of turn. / Equip {2}
+-- (It becomes a creature last, so each row still sees a noncreature; then it is unattached.)
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness) VALUES
+    (1365, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, 2, 1),
+    (1365, 2, 'grant_keyword', 'attached', 'grant_keyword', 'flying', NULL, NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES
+    (1365, 1, '{2}', 0), (1365, 2, '{2}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1365, 3, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, continuous_power, continuous_toughness,
+                          condition, condition_filter, count_filter) VALUES
+    (1365, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'set_stats', NULL, 0, 0, 'source_matches',
+         'noncreature', NULL),
+    (1365, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'add_subtype', 'Construct Hero', NULL, NULL,
+         'source_matches', 'noncreature', NULL),
+    (1365, 3, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'grant_keyword', 'flying', NULL, NULL,
+         'source_matches', 'noncreature', NULL),
+    (1365, 4, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'adjust_stats_per_count', NULL, 1, 1,
+         'source_matches', 'noncreature', 'artifact you_control'),
+    (1365, 5, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'add_type', 'Creature', NULL, NULL,
+         'source_matches', 'noncreature', NULL),
+    (1365, 1, 'activated', 'attach', 0, 'creature', 2, 'you_control', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1365, 1, 'triggered', 'attach', 0, 'creature', 3, 'you_control', NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Lion Sash: {W}: Exile target card from a graveyard. If it was a permanent card, put a +1/+1 counter
+-- on this permanent. / Equipped creature gets +1/+1 for each +1/+1 counter on this Equipment. /
+-- Reconfigure {2} ({2}: Attach to target creature you control; or unattach from a creature.
+-- Reconfigure only as a sorcery. While attached, this isn't a creature.)
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness, counter_kind)
+    VALUES (1012, 1, 'adjust_stats', 'attached', 'adjust_stats_per_count', 1, 1, '+1/+1');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed, condition) VALUES
+    (1012, 1, '{W}', 0, NULL), (1012, 2, '{2}', 1, NULL), (1012, 3, '{2}', 1, 'attached');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          counter_kind, condition, condition_filter) VALUES
+    (1012, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 1, NULL, NULL, NULL, NULL),
+    (1012, 2, 'activated', 'put_counters', 1, 'self', 1, NULL, '+1/+1', 'target_card_matches',
+         'artifact|creature|enchantment|land|planeswalker'),
+    (1012, 1, 'activated', 'attach', 0, 'creature', 2, 'another you_control', NULL, NULL, NULL),
+    (1012, 1, 'activated', 'unattach', 0, 'none', 3, NULL, NULL, NULL, NULL);
+
+-- Thieving Skydiver: Kicker {X}. X can't be 0. / Flying / When this creature enters, if it was
+-- kicked, gain control of target artifact with mana value X or less. If that artifact is an
+-- Equipment, attach it to this creature. ("If it was kicked": its X is at least 1.)
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1068, 1, 'kicker', '{X}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, min_source_x) VALUES (1068, 1, 'enters', 'self', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1068, 1, 'triggered', 'change_control', 0, 'permanent', 1, 'artifact mv<=x'),
+    (1068, 2, 'triggered', 'attach_to_source', 0, 'previous_target', 1, NULL);
+
+-- Tony Stark: {1}, {T}: Look at the top four cards of your library. You may reveal an artifact card
+-- from among them and put it into your hand. Put the rest on the bottom of your library in a random
+-- order. / {4}{U}{R}: Transform Tony Stark. Activate only as a sorcery.
+-- The Invincible Iron Man: Flying, haste / At the beginning of combat on your turn, you may put an
+-- artifact card from your hand onto the battlefield. If it's an Equipment, attach it to The
+-- Invincible Iron Man.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sorcery_speed) VALUES
+    (1070, 1, '{1}', 1, 0), (1070, 2, '{4}{U}{R}', 0, 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (4070, 1, 'step_begins', 'any', 'you', 'begin_combat');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_filter,
+                          look_optional, look_rest, choice_filter) VALUES
+    (1070, 1, 'activated', 'look_take', 4, 'you', 1, 1, 'artifact', 1, 'bottom_random', NULL),
+    (1070, 1, 'activated', 'transform', 0, 'self', 2, NULL, NULL, NULL, NULL, NULL),
+    (4070, 1, 'triggered', 'put_from_hand', 1, 'you', 1, NULL, NULL, NULL, NULL, 'artifact'),
+    (4070, 2, 'triggered', 'attach_to_source', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL);
+
+-- Esika's Chariot: When this Vehicle enters, create two 2/2 green Cat creature tokens. / Whenever this
+-- Vehicle attacks, create a token that's a copy of target token you control. / Crew 4
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, crew) VALUES (1304, 3, '', 4);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1304, 1, 'enters', 'self'), (1304, 2, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          token_card_id, continuous_operation, continuous_argument) VALUES
+    (1304, 1, 'triggered', 'create_token', 2, 'you', 1, NULL, 3542, NULL, NULL),
+    (1304, 1, 'triggered', 'create_token_copy', 0, 'permanent', 2, 'token you_control', NULL, NULL, NULL),
+    (1304, 1, 'activated', 'apply_continuous', 0, 'self', 3, NULL, NULL, 'add_type', 'Creature');
+
+-- The Fantasticar: Flying / Whenever you cast a noncreature spell, you may have The Fantasticar become
+-- an artifact creature until end of turn. / Whenever you cast your fourth noncreature spell each
+-- turn, you may sacrifice The Fantasticar. If you do, create four 4/4 colorless Construct artifact
+-- creature tokens with flying and haste.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, nth_this_turn, nth_noncreature)
+    VALUES (1368, 1, 'cast', 'any', 'you', 'noncreature', 0, 0),
+           (1368, 2, 'cast', 'any', 'you', 'noncreature', 4, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, condition,
+                          token_card_id, continuous_operation, continuous_argument) VALUES
+    (1368, 1, 'triggered', 'apply_continuous', 0, 'self', 1, 1, NULL, NULL, 'add_type', 'Creature'),
+    (1368, 1, 'triggered', 'sacrifice_source', 0, 'none', 2, 1, NULL, NULL, NULL, NULL),
+    (1368, 2, 'triggered', 'create_token', 4, 'you', 2, NULL, 'if_you_did', 3543, NULL, NULL);
+
+-- Urza's Saga: (As this Saga enters and after your draw step, add a lore counter. Sacrifice after
+-- III.) I — This Saga gains "{T}: Add {C}." II — This Saga gains "{2}, {T}: Create a 0/0 colorless
+-- Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
+-- III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the
+-- battlefield, then shuffle. (Its gained abilities are its own rows with a `gained` key.)
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, gained) VALUES (1548, 4, '{C}', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, gained)
+    VALUES (1548, 5, '{2}', 1, 2);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, chapter) VALUES
+    (1548, 1, 'chapter', 'self', 1), (1548, 2, 'chapter', 'self', 2), (1548, 3, 'chapter', 'self', 3);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          search_filter, search_destination) VALUES
+    (1548, 1, 'triggered', 'gain_ability', 1, 'self', 1, NULL, NULL, NULL),
+    (1548, 1, 'triggered', 'gain_ability', 2, 'self', 2, NULL, NULL, NULL),
+    (1548, 1, 'triggered', 'search_library', 0, 'you', 3, NULL, 'artifact cost={0}|artifact cost={1}', 'battlefield'),
+    (1548, 1, 'activated', 'create_token', 1, 'you', 5, 3541, NULL, NULL);

@@ -70,6 +70,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         b.last_known_power[leaving.id] = current_power(b, leaving);
         b.last_known_counters[leaving.id] = leaving.counters;
         b.last_known_attachment[leaving.id] = leaving.attached_to;
+        if (leaving.x != 0) b.last_known_x[leaving.id] = leaving.x;   // lane R
         b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
         // Off the battlefield it is its whole card again, front face (rule 712.8a).
         if (leaving.transformed) leaving.source = leaving.whole_card;

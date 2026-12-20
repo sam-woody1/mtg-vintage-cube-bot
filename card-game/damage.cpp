@@ -101,6 +101,15 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                 object->damage_marked = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
                                                                 std::int64_t{object->damage_marked} + hit.amount));
             object->hit_by_deathtouch = object->hit_by_deathtouch || hit.deathtouch;
+            // Lane R: "Whenever this creature deals combat damage to a creature".
+            if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
+                engine_detail::game_event event{trigger_event::deals_combat_damage_to_creature, source->id,
+                                                source->controller};
+                event.object = permanent_filter_subject(b, *source);
+                event.amount = hit.amount;
+                event.recipient_id = object->id;
+                engine_detail::raise_event(b, event);
+            }
         }
     }
     // "Whenever equipped creature deals combat damage": once, to however many it dealt damage.

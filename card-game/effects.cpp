@@ -272,6 +272,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::amass:
         case effect_action::spell_to_library:
         case effect_action::sacrifice_put_unless_pays:
+        case effect_action::attach_to_source:   // lane R: resolution attaches
+        case effect_action::return_self_attach:
+        case effect_action::gain_ability:
+        case effect_action::unattach:
         case effect_action::exchange_control:   // lane P: resolution pairs the two targets
         case effect_action::emblem_grant_keyword:   // lane P: resolution adds the lasting effect
             break;

@@ -90,6 +90,8 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
             return count_controlled(b, player, card_type::artifact) >= condition.count;
         case activation_condition_kind::your_turn:
             return b.active_player == player;
+        case activation_condition_kind::attached:   // lane R
+            return source && source->attached_to != 0;
     }
     return false;
 }
@@ -108,6 +110,10 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
     if (!intrinsic.options.empty()) result.push_back(std::move(intrinsic));
     for (const auto& ability : object.source->mana_abilities) {
         if (ability.exile_from_hand) continue;
+        // Lane R: one gained from its own gain_ability instruction works only once gained.
+        if (ability.gained > 0 && std::find(object.gained_abilities.begin(), object.gained_abilities.end(),
+                                            ability.gained) == object.gained_abilities.end())
+            continue;
         result.push_back(ability);
         auto& options = result.back().options;
         if (ability.variable == mana_variable::imprinted_colors) {

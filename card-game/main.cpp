@@ -114,9 +114,15 @@ static void show_battlefield(const Battle& b, const Player& p){
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
-        if (has_printed_abilities(b, perm) && !perm.source->activated_abilities.empty()) {
+        // Lane R: an ability gained from its own instruction ("This Saga gains ...") shows once gained.
+        std::vector<int> shown;
+        for (const auto& ability : perm.source->activated_abilities)
+            if (ability.gained == 0 || std::find(perm.gained_abilities.begin(), perm.gained_abilities.end(),
+                                                 ability.gained) != perm.gained_abilities.end())
+                shown.push_back(ability.index);
+        if (has_printed_abilities(b, perm) && !shown.empty()) {
             std::cout << " (abilities";
-            for (const auto& ability : perm.source->activated_abilities) std::cout << ' ' << ability.index;
+            for (int index : shown) std::cout << ' ' << index;
             std::cout << ')';
         }
         std::cout << "\n";

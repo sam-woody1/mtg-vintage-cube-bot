@@ -96,6 +96,18 @@ std::vector<ability_cost> printed_costs(const card& c) {
             costs.push_back(printed);
             continue;
         }
+        // Lane R: "Reconfigure {N}" is two abilities with that mana cost: attach, and unattach.
+        static const std::regex reconfigure(R"(^Reconfigure ((\{[^}]+\})+)$)");
+        if (std::regex_match(line, match, reconfigure)) {
+            ability_cost printed;
+            printed.mana = mana_in(match[1].str());
+            costs.push_back(printed);
+            costs.push_back(printed);
+            continue;
+        }
+        // Lane R: "This Saga gains \"{T}: Add {C}.\"": the gained ability's cost.
+        static const std::regex gains(R"(gains "(\{[^"]*?: .*)$)");
+        if (std::regex_search(line, match, gains)) line = match[1].str();
         if (std::regex_match(line, match, crew)) {
             ability_cost printed;
             printed.crew = std::stoi(match[1].str());

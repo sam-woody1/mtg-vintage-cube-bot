@@ -197,8 +197,15 @@ enum class effect_action {
                              // counters on an Army you control (rule 701.47)
     spell_to_library,        // "Its owner puts it on their choice of the top or bottom of their library"
                              // (target 'spell'): the owner is asked as it resolves
-    sacrifice_put_unless_pays   // Flash: "sacrifice it unless you pay its mana cost reduced by {amount}",
+    sacrifice_put_unless_pays,  // Flash: "sacrifice it unless you pay its mana cost reduced by {amount}",
                                 // for the card an earlier put_from_hand of the ability put onto the battlefield
+    // Lane R (Equipment and attachments):
+    attach_to_source,        // "If it's an Equipment, attach it to this creature": the earlier target ('previous_target')
+                             // or the card the ability's put_from_hand put onto the battlefield ('none')
+    return_self_attach,      // "return this card from your graveyard to the battlefield, then attach it to that
+                             // creature" (a graveyard trigger about a creature entering)
+    gain_ability,            // "This Saga gains ...": the source has its abilities whose `gained` is `amount`
+    unattach                 // reconfigure: the source becomes unattached (rule 702.151a)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -265,7 +272,10 @@ enum class keyword {
     // "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have
     // been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next
     // cleanup step." The loader adds the delayed sacrifice (Necromancy).
-    flash_sacrifice
+    flash_sacrifice,
+    // Reconfigure (rule 702.151): an Equipment creature that may attach to another creature. While
+    // attached it isn't a creature and has no creature types (702.151b); its abilities are rows.
+    reconfigure
 };
 
 enum class card_type {
@@ -312,6 +322,9 @@ struct target_alternative {
     // now for a permanent ("target creature with trample or haste": 'creature trample|creature haste').
     std::optional<bool> colored = std::nullopt;
     std::vector<keyword> keywords{};
+    // Lane R: the printed mana cost is exactly this ('cost={1}': "with mana cost {0} or {1}" is
+    // 'cost={0}|cost={1}'). No mana cost at all counts as {0}.
+    std::optional<mana_cost> exact_cost{};
 };
 
 struct target_filter {
@@ -613,7 +626,8 @@ enum class activation_condition_kind {
     entered_this_turn_or_control_basic,  // the source entered this turn, or you control a basic land
     exactly_seven_cards_in_hand,
     control_artifacts_at_least,          // you control `count` or more artifacts (metalcraft: 3)
-    your_turn                            // "Activate only during your turn"
+    your_turn,                           // "Activate only during your turn"
+    attached                             // lane R: "Activate only if this permanent is attached to a creature"
 };
 
 struct activation_condition {
@@ -657,6 +671,9 @@ struct activated_ability {
     // "This ability costs {1} less to activate for each <filter> you control" (Channel): generic
     // mana only, never below {0}. Empty: no reduction.
     target_filter cost_reduction_filter{};
+    // Lane R: 0, or the key of a gain_ability instruction: the permanent has this ability only once
+    // that instruction of its own has resolved ("This Saga gains '{2}, {T}: ...'").
+    int gained = 0;
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -705,6 +722,7 @@ struct mana_ability {
     mana_variable variable = mana_variable::none;
     bool exhaust = false;         // activated only once per permanent (permanent::exhausted_mana_abilities)
     bool once_per_turn = false;   // "Activate only once each turn" (permanent::mana_ability_turns)
+    int gained = 0;               // lane R: as activated_ability::gained ("This Saga gains '{T}: Add {C}.'")
 };
 
 // A triggered ability: when its condition matches a game event, the effect rows with event
@@ -740,6 +758,10 @@ struct triggered_ability {
     // attacks you while you're the monarch"). attacked (attacks): the creature attacks a player
     // who is the monarch ("whenever that creature attacks the monarch").
     enum class monarch_rule { none, you_attacked, attacked } monarch = monarch_rule::none;
+    // Lane R: the ability works only while its card is in its owner's graveyard ("Whenever a 1/1
+    // creature you control enters, you may return this card from your graveyard ..."); its owner
+    // controls it. Not while the card is anywhere else.
+    bool from_graveyard = false;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change
@@ -967,6 +989,8 @@ struct card{
     // Static abilities (card_static_abilities; rule 604): active while it is on the battlefield.
     std::vector<static_ability> statics{};
     bool has_characteristic_statics() const {
+        // Lane R: reconfigure changes its types while it is attached (rule 702.151b).
+        if (has_keyword(keyword::reconfigure)) return true;
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
                    each.effect == static_effect::add_subtype ||

@@ -72,6 +72,10 @@ handWrittenKeywords.add("firebending");
 handWrittenStats.add("Territorial Kavu");
 // Stage 7 part 6 (lane Q): mobilize, endure, connive and amass are written by hand.
 for (const name of ["mobilize", "endure", "connive", "amass"]) handWrittenKeywords.add(name);
+// Stage 7 part 6 (lane R): living weapon is an enters trigger written by hand; reconfigure is a
+// keyword with its attach and unattach abilities written by hand.
+handWrittenKeywords.add("living weapon");
+supportedKeywords.set("reconfigure", "reconfigure");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||
@@ -149,7 +153,8 @@ function printedRows(entry) {
   if (!faceLayouts.has(entry.layout)) {
     // A Class (layout "class") is one face: its levels are abilities written by hand.
     // A standalone meld card is printed as an ordinary single-faced card.
-    if (entry.layout !== "normal" && entry.layout !== "class" &&
+    // A Saga (layout "saga", lane R: Urza's Saga) is one face: its chapters are written by hand.
+    if (entry.layout !== "normal" && entry.layout !== "class" && entry.layout !== "saga" &&
         !(entry.layout === "meld" && standaloneMeldCards.has(entry.name)))
       throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
     return printedFace(entry, idOffset + entry.source_line, entry.keywords ?? [], entry);

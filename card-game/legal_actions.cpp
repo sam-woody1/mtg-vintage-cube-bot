@@ -379,6 +379,8 @@ struct lister {
                 if (bought) base += buyback->mana;
                 std::vector<int> xs{0};
                 if (base.x_count > 0) xs = x_values(mana_available(state) / base.x_count);
+                // Lane R: kicker {X} can't have X 0.
+                if (kicked && kicker->mana.x_count > 0) xs.erase(std::remove(xs.begin(), xs.end(), 0), xs.end());
                 else if (definition.x_life_cost) xs = x_values(state.life);
                 const auto phyrexian = phyrexian_choices(base.phyrexian_count());
                 for (const auto& chosen_modes : modes) {

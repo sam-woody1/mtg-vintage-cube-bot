@@ -261,6 +261,8 @@ void run_planeswalker_extra_tests(const std::vector<card>& deck, const std::vect
 void run_cube_stage7s_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_classic_spell_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane Q
 void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_equipment_extra_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane R
+void run_cube_stage7u_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -314,6 +316,7 @@ extern const std::vector<std::string> cube_stage7p_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage7q_cards_with_tests;   // cube_stage7q_tests.cpp
 extern const std::vector<std::string> cube_stage7s_cards_with_tests;   // cube_stage7s_tests.cpp (lane P)
 extern const std::vector<std::string> cube_stage7t_cards_with_tests;   // cube_stage7t_tests.cpp (lane Q)
+extern const std::vector<std::string> cube_stage7u_cards_with_tests;   // cube_stage7u_tests.cpp (lane R)
 
 // A started game in player 0's first main phase with empty mana pools, and the helpers most
 // behaviour tests need. Test files derive from it to add their own.
