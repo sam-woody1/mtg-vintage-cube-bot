@@ -1007,24 +1007,55 @@ worktrees and are merged, tested and mutation-checked together.
 - Known limits: a discard or mill replaced by `shuffle_into_library_instead` raises no discard
   event. Poison counters are only given by infect damage.
 
-### Part 4 (lanes J and L): in progress
+### Part 4 (lane L): spell-count triggers, emblems and planeswalkers (done, 390 playable)
 
-Lanes I and K are merged (above). Checked after the merge: the build, CTest, a 600-game fuzz run
-(seeds 1-600, both policies, no failures), lanes I and K's card-row lists (171 mutations) and
-engine lists (137 mutants), all killed. The part 3 engine lists were finished too: the runner had
-pasted '#' comments that follow a block into its replacement, which is what "does not compile"
-was; it now skips them, and the part 3 survivors are tested or removed as equivalent.
+- Cards: Cosmogrand Zenith, Cori-Steel Cutter, Sage of the Skies, Stormchaser's Talent (spell-count
+  triggers, flurry, a Class); Thor, God of Thunder; Professor Dellian Fel, Chandra, Torch of
+  Defiance, Wrenn and Six, Dack Fayden, Jace, the Mind Sculptor, Elspeth, Storm Slayer, Liliana of
+  the Veil (planeswalkers and their emblems). Tests are in `tests/cube_stage7o_tests.cpp`.
+- Engine: modal triggered abilities (`mode` on `triggered` rows with a `card_modes` row; no mode
+  chooses targets; the modes are picked as the trigger is put on the stack, `trigger_action::modes`).
+  Attach with target `created_token` ("you may attach this Equipment to it"). `amount_from
+  'event_amount'` is a cast spell's mana value or the life gained; trigger event `gains_life`
+  (`engine_detail::player_gains_life` raises it for every life gain). `cast_exiled` ("you may cast
+  that card" as the ability resolves, rule 608.2g): an optional choice naming the card, answered by
+  declining or by `permitted_cast_action` (`cast_during_resolution`); the spell goes under the
+  resolving ability. Condition `if_you_didnt`. `change_control` is loadable ("gain control of target
+  artifact"), and with target `event_targets` in a cast trigger with `targets_permanent` it takes
+  the permanents the spell targeted. `graveyard_retrace` (an emblem: instants and sorceries cast
+  from the graveyard for their mana cost and a discarded land card, `cost_choice::discard_ids`).
+  `top_to_bottom`, `exile_library`, `shuffle_hand_into_library`, and `separate_piles` (a permanent
+  choice with purpose `pile`, then the player's optional choice of pile). Static `double_tokens`.
+  A permanent spell's own cast trigger may copy it (the copy becomes a token, rule 608.3f). Classes
+  (rule 716): `card_activated_abilities.level_up` with a `gain_level` row, trigger event
+  `becomes_level`, and `card_triggers.class_level`; the generator accepts layout `class`. Flurry is
+  written by hand.
+- The CLI prompts for the first pile and for retrace's land card; legal actions list retrace and
+  the cast during resolution; the replay policy declines "you may cast that card" and picks the
+  first modes of a modal trigger.
+- Fixture cards 420-428 and engine tests (with rejected rows) in
+  `tests/emblem_spellcount_tests.cpp`. Cube tokens 3080 (Human Soldier) and 3081 (Otter).
+- Merged with lanes I and K: a graveyard card is cast by its own flashback or escape, or by
+  "cast spells from your graveyard", before retrace is tried; a card put into a library is a new
+  object, so the Jace 0 test compares physical cards.
+- Not yet: mutation lists for this lane (run on request).
 
-Two lane branches remain, each cut from part 3 and not yet merged or reviewed:
+### Part 4 (lane J): in progress
+
+Lanes I and K are merged and lane L is finished (above). Checked after merging I and K: the build,
+CTest, a 600-game fuzz run (seeds 1-600, both policies, no failures), lanes I and K's card-row lists
+(171 mutations) and engine lists (137 mutants), all killed. The part 3 engine lists were finished
+too: the runner had pasted '#' comments that follow a block into its replacement, which is what
+"does not compile" was; it now skips them, and the part 3 survivors are tested or removed as
+equivalent.
+
+One lane branch remains, cut from part 3 and not yet merged or reviewed:
 
 - `wave3/lane-j-mana-rocks`: mana rocks and artifact abilities. One WIP commit, stopped before
   docs and mutation lists were done. Not known to build.
-- `wave3/lane-l-emblems-planeswalkers`: spell-count triggers, emblems and planeswalkers. One WIP
-  commit, stopped early. Not known to build; the `.laneL/` folder holds its author's scratch
-  scripts and should be deleted before merging.
-- Their briefs: fixture IDs 380-399 (J) and 420-439 (L); tests in `cube_stage7m_tests.cpp` and
-  `cube_stage7o_tests.cpp`. Both touch the same loader and schema lists as I and K, so expect
-  keep-both merge conflicts, and regenerate `cube_cards.sql` and the coverage afterwards.
+- Its brief: fixture IDs 380-399; tests in `cube_stage7m_tests.cpp`. It touches the same loader
+  and schema lists as I, K and L, so expect keep-both merge conflicts, and regenerate
+  `cube_cards.sql` and the coverage afterwards.
 
 ## Per-mechanic workflow
 

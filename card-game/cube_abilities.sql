@@ -2748,6 +2748,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1131, 1, 'activated', 'gain_level', 3, 'none', 3, NULL, NULL),
     (1131, 1, 'triggered', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 4, 'instant|sorcery', NULL),
     (1131, 1, 'triggered', 'create_token', 1, 'you', 5, NULL, 3081);
+
 -- Stage 7 part 4 (lane I): the monarch, linked exile and blink.
 
 -- Palace Jailer: When this creature enters, you become the monarch. / When this creature enters,
