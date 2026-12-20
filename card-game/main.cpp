@@ -965,6 +965,8 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::exile_opponents_graveyard_cards: return "exile a card headed to an opponent's graveyard";
         case zone_replacement_kind::exile_spell_on_exit: return "exile the spell as it leaves the stack";
         case zone_replacement_kind::exile_if_dies: return "exile the creature instead of it dying";
+        case zone_replacement_kind::shuffle_into_library_instead: return "shuffle it into its owner's library instead";
+        case zone_replacement_kind::exile_instead_of_graveyard: return "exile it instead of putting it into the graveyard";
     }
     return "";
 }
