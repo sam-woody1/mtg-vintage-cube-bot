@@ -2,6 +2,7 @@
 // tokens and battle cry, and "up to" targets.
 #include "combat.h"
 #include "continuous_effects.h"
+#include "effects.h"
 #include "game_actions.h"
 #include "library_search.h"
 #include "mana_abilities.h"
@@ -125,6 +126,30 @@ void test_generous_plunderer(const std::vector<card>& deck, const std::vector<ca
         const permanent* object = find_permanent(f.b, plunderer);
         report(object && current_has_keyword(f.b, *object, keyword::menace), name, "menace");
     }
+}
+
+// Fuzz seed 427: the opponent had protection from everything (The One Ring) as Generous Plunderer's
+// upkeep trigger triggered. "Target opponent" then has no legal target, so the trigger is removed
+// (rule 603.3d) rather than waiting for a target no one can choose.
+void test_generous_plunderer_protected_opponent(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Generous Plunderer, opponent with protection";
+    fixture f(deck, all);
+    f.field(0, name.substr(0, name.find(',')));
+    set_hand(f.b, 0, {});
+    advance_to(f.b, turn_step::end);
+    advance_to(f.b, turn_step::main1);
+    set_hand(f.b, 1, {});
+    advance_to(f.b, turn_step::end);
+    f.b.players[1].protection_from_everything = true;   // until player 1's next turn
+    const target_spec opponent{target_kind::target_opponent};
+    report(!has_legal_targets(f.b, {opponent}, 0) && has_legal_targets(f.b, {opponent}, 1), name,
+           "a protected opponent is no legal target");
+    report(has_legal_targets(f.b, {target_spec{target_kind::player}}, 0), name,
+           "target player: the unprotected player is still legal");
+    advance_to(f.b, turn_step::upkeep);
+    report(f.b.active_player == 0 && trigger_choice_player(f.b) == -1 && f.b.priority.pending.empty() &&
+           f.b.priority.stack.empty(), name, "the upkeep trigger is removed");
+    report(!legal_game_actions(f.b).empty(), name, "the game goes on");
 }
 
 void test_glen_elendra_guardian(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -354,6 +379,7 @@ void test_agent_bishop(const std::vector<card>& deck, const std::vector<card>& a
 void run_cube_stage3d_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Cube cards: Stage 3 Treasure, counter costs, attacking tokens, up-to targets\n";
     test_generous_plunderer(deck, all);
+    test_generous_plunderer_protected_opponent(deck, all);
     test_glen_elendra_guardian(deck, all);
     test_cryogen_relic(deck, all);
     test_wishclaw_talisman(deck, all);

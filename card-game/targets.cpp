@@ -414,7 +414,17 @@ bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, i
         if (kind == target_kind::exile_card) return finds_exiled_card(b, spec, controller);
         if (kind == target_kind::spell) return finds_spell(b, spec, controller);
         if (kind == target_kind::ability) return finds_ability(b);
-        if (kind != target_kind::creature && kind != target_kind::permanent) return true;
+        // A player is a legal choice unless it has protection from everything (rule 702.16b), as
+        // is_valid_target decides: "target opponent" with that opponent protected has no legal target.
+        const auto player_qualifies = [&](int player) {
+            return !b.players[player].protection_from_everything &&
+                   (kind == target_kind::any || kind == target_kind::player ||
+                    (kind == target_kind::target_opponent && controller >= 0 && player == 1 - controller));
+        };
+        if (kind == target_kind::player || kind == target_kind::target_opponent)
+            return player_qualifies(0) || player_qualifies(1);
+        if (kind == target_kind::any && (player_qualifies(0) || player_qualifies(1))) return true;
+        if (kind != target_kind::creature && kind != target_kind::permanent && kind != target_kind::any) return true;
         const auto matches = [&](const permanent& object) { return permanent_qualifies(b, spec, object, controller); };
         return std::any_of(b.players[0].battlefield.begin(), b.players[0].battlefield.end(), matches) ||
                std::any_of(b.players[1].battlefield.begin(), b.players[1].battlefield.end(), matches);
