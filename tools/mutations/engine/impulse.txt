@@ -142,12 +142,9 @@
 >>>
                    origin == trigger_zone::library) {
 
-=== put_into_exile from any zone
-@ zones.cpp
-<<<
-                   (origin == trigger_zone::library || origin == trigger_zone::graveyard)) {
->>>
-                   true) {
+# Removed as equivalent: "put_into_exile from any zone" in commit_zone_moves. The loader requires a
+# put_into_exile trigger's from_zone to be 'library', 'graveyard' or both, and the trigger matcher
+# checks it, so an event from any other zone matches nothing.
 
 === each exiled card its own batch
 @ zones.cpp
@@ -159,10 +156,10 @@
 === then_play not a follow-up
 @ resolution.cpp
 <<<
-    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
+           !instruction.then_subtypes.empty() ||
            instruction.then_play != impulse_play::none;
 >>>
-    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none;
+           !instruction.then_subtypes.empty();
 
 === impulse lands never playable
 @ resolution.cpp
@@ -184,12 +181,9 @@
             terms.cost_increase = instruction.then_play_cost_increase;
 >>>
 
-=== impulse alternatives always
-@ resolution.cpp
-<<<
-            terms.alternatives = !instruction.then_play_free;
->>>
-            terms.alternatives = true;
+# Removed as equivalent: "impulse alternatives always". A free play has an alternate cost, and
+# casting with a permission uses alternatives only without one; this is the mirror of the
+# "&& !option.alternate_cost" mutant above, so either guard alone is enough.
 
 === impulse alternatives never
 @ resolution.cpp
@@ -239,12 +233,8 @@
                 progress.discarded += static_cast<int>(held.size());   // "then draw that many"
 >>>
 
-=== dash return ignores a permanent that left
-@ resolution.cpp
-<<<
-            if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::hand});
->>>
-            move_card(b, entry.event_object_id, {zone::hand});
+# Removed as equivalent: "dash return ignores a permanent that left". A permanent that leaves gets
+# a new object ID, so move_card finds nothing under the old one and moves nothing.
 
 === dash never returns
 @ resolution.cpp

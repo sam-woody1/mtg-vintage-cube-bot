@@ -13,7 +13,7 @@
 // must be on PATH.
 //
 // Mutant files hold blocks like this; blank lines between blocks and '#' lines outside them are
-// skipped:
+// skipped, as are '#' lines after a blank line at the end of a block (a comment before the next):
 //   === label
 //   @ file.cpp            (relative to card-game)
 //   <<<
@@ -44,7 +44,17 @@ function parse(file) {
   let current = null, section = null;
   const finish = () => {
     if (!current) return;
-    const trim = (lines) => { while (lines.length && !lines.at(-1).trim()) lines.pop(); return lines.join("\n"); };
+    const trim = (lines) => {
+      for (;;) {
+        while (lines.length && !lines.at(-1).trim()) lines.pop();
+        // '#' comment lines after a blank line belong between blocks, not to the replacement.
+        let start = lines.length;
+        while (start > 0 && lines[start - 1].startsWith("#")) --start;
+        if (start === lines.length || start === 0 || lines[start - 1].trim()) break;
+        lines.length = start;
+      }
+      return lines.join("\n");
+    };
     if (!current.file || current.from === undefined || current.to === undefined)
       throw new Error(`${file}: "${current.label}" needs "@ file", "<<<" and ">>>"`);
     mutants.push({ label: current.label, file: current.file, from: trim(current.from), to: trim(current.to) });
@@ -167,8 +177,18 @@ async function attempt(worker, mutant) {
   if (count !== 1) return { kind: "broken", detail: `text found ${count} times in ${mutant.file}` };
   writeFileSync(path, original.replace(from, () => to));
   try {
-    const built = await rebuild(worker);
-    if (built.status !== 0) return { kind: "broken", detail: "does not compile" };
+    let built = await rebuild(worker);
+    // On Windows a freshly linked test binary can stay locked for a moment (virus scanning, a
+    // test process still exiting), which fails the next link under load. Retry once before
+    // calling the mutant broken.
+    if (built.status !== 0) {
+      await new Promise((done) => setTimeout(done, 2000));
+      built = await rebuild(worker);
+    }
+    if (built.status !== 0) {
+      const error = built.output.split(/\r?\n/).find((line) => /error|cannot|denied/i.test(line));
+      return { kind: "broken", detail: `does not compile${error ? `: ${error.trim().slice(0, 200)}` : ""}` };
+    }
     return await runTests(worker);
   } finally {
     writeFileSync(path, original);
