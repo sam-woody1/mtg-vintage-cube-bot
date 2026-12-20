@@ -55,3 +55,6 @@ int min_blockers(const Battle& b, const permanent& attacker);
 bool cant_be_blocked_by(const Battle& b, const permanent& attacker, const permanent& blocker);
 // "Combat damage that would be dealt by creatures you control can't be prevented."
 bool combat_damage_unpreventable(const Battle& b, const permanent& source);
+// How many "if one or more tokens would be created under your control, twice that many of those
+// tokens are created instead" replacements apply to tokens `player` creates.
+int token_doublings(const Battle& b, int player);

@@ -4,6 +4,7 @@
 #include "continuous_effects.h"
 #include "graveyard_effects.h"
 #include "zones.h"
+#include "triggers.h"
 #include <algorithm>
 #include <utility>
 #include <vector>
@@ -68,6 +69,8 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
             result.push_back(target{1 - controller, -1});
             break;
         case target_kind::self:               // resolution finds the source, if it is still there
+        case target_kind::created_token:      // resolution finds the token
+        case target_kind::event_targets:      // resolution finds the permanents
         case target_kind::event_object:       // resolution finds the event's object
         case target_kind::countered_source:   // resolution finds the countered ability's source
             if (chosen.permanent_index >= 0) result.push_back(chosen);
@@ -137,7 +140,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::gain_life:
             for(const target& each : targets)
                 if(each.player_index >= 0 && each.permanent_index == -1)
-                    gain_life(b.players[each.player_index], e.amount);
+                    engine_detail::player_gains_life(b, each.player_index, e.amount);
             break;
         case effect_action::add_mana:
             // Several alternatives need a choice; resolution asks for it before getting here. With
@@ -240,8 +243,32 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::return_it:
         case effect_action::return_it_to_hand:
         case effect_action::exile_library_top:   // resolution moves the cards together
+        case effect_action::exile_library:
         case effect_action::exile_graveyard_random:
+        case effect_action::cast_exiled:         // resolution asks and casts
+        case effect_action::graveyard_retrace:
+        case effect_action::separate_piles:
+        case effect_action::gain_level:
             break;
+        case effect_action::top_to_bottom:   // the same object: a library card doesn't change zones
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                auto& library = b.players[each.player_index].library;
+                if (library.size() > 1) std::rotate(library.begin(), library.end() - 1, library.end());
+            }
+            break;
+        case effect_action::shuffle_hand_into_library: {
+            std::vector<zone_move> moves;
+            std::vector<int> players;
+            for (const auto& each : targets) {
+                if (each.player_index < 0 || each.permanent_index != -1) continue;
+                players.push_back(each.player_index);
+                for (const auto& object : b.players[each.player_index].hand) moves.push_back({object.id, {zone::library}});
+            }
+            if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+            for (int player : players) engine_detail::shuffle_library(b, player);
+            break;
+        }
         case effect_action::cant_block:
         case effect_action::cant_be_blocked:
             for (const auto& each : targets) {

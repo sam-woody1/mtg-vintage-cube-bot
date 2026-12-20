@@ -99,7 +99,9 @@ template <class A> bool io(A& a, bottom_action& x) { return all(a, x.object_ids)
 template <class A> bool io(A&, advance_action&) { return true; }
 template <class A> bool io(A& a, replacement_action& x) { return all(a, x.request_id, x.choice); }
 template <class A> bool io(A& a, search_action& x) { return all(a, x.request_id, x.object_id); }
-template <class A> bool io(A& a, trigger_action& x) { return all(a, x.pending_index, x.targets, x.division); }
+template <class A> bool io(A& a, trigger_action& x) {
+    return all(a, x.pending_index, x.targets, x.division, x.modes);
+}
 template <class A> bool io(A&, pass_action&) { return true; }
 template <class A> bool io(A& a, play_action& x) { return all(a, x.object_id, x.targets, x.choice, x.allocation); }
 template <class A> bool io(A& a, tap_action& x) { return all(a, x.object_id); }

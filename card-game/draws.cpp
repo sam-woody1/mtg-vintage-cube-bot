@@ -1,4 +1,5 @@
 #include "draws.h"
+#include "triggers.h"
 #include "battle.h"
 #include "continuous_effects.h"
 #include "static_abilities.h"
@@ -90,7 +91,7 @@ void apply_replacement(Battle& b, const draw_candidate& candidate) {
     switch (candidate.rule.kind) {
         case draw_rule_kind::skip: break;
         case draw_rule_kind::gain_life:
-            gain_life(b.players[player], candidate.rule.amount);
+            engine_detail::player_gains_life(b, player, candidate.rule.amount);
             break;
         case draw_rule_kind::win_with_empty_library:
             finish_game(b, player);

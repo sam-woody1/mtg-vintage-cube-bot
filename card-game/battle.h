@@ -130,6 +130,8 @@ struct Battle {
     // replacement ends at cleanup.
     std::vector<int> exile_if_dies;
     std::vector<combat_restriction> combat_restrictions;   // this turn's; cleared at cleanup
+    // The tokens the last create_tokens call made ("attach this Equipment to it").
+    std::vector<int> last_created_tokens;
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {

@@ -148,7 +148,15 @@ enum class effect_action {
     exile_library_top,       // each recipient exiles the top `amount` cards of their library (face up, together)
     exile_graveyard_random,  // the recipient exiles `amount` cards at random from their graveyard (together)
     return_it_to_hand,       // dash's delayed instruction: return it to its owner's hand (only the loader writes it)
-    copy_spell               // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    copy_spell,              // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    cast_exiled,             // "You may cast that card": the card this ability's earlier instruction exiled, now
+    graveyard_retrace,       // an emblem: instant and sorcery cards in the controller's graveyard have retrace
+    top_to_bottom,           // put the top card of the player's library on the bottom of it
+    exile_library,           // exile all cards from the player's library
+    shuffle_hand_into_library,   // the player shuffles their hand into their library
+    separate_piles,          // the controller separates the player's permanents into two piles; the player
+                             // sacrifices the pile of their choice
+    gain_level               // a Class becomes level `amount` (rule 716)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -176,8 +184,10 @@ enum class target_kind {
     event_object,      // "that creature": the permanent the trigger's event was about
     previous_target,   // "it": what the previous instruction with a chosen target targeted
     ability,           // "target activated or triggered ability": an ability on the stack
-    countered_source   // "that permanent": the source of the ability an earlier counter instruction
+    countered_source,  // "that permanent": the source of the ability an earlier counter instruction
                        // of this ability countered, if it is still on the battlefield
+    created_token,     // "it": a token this ability's earlier create_token instruction created
+    event_targets      // "those permanents": the permanents the spell that triggered this targets
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -348,6 +358,7 @@ enum class effect_condition {
                                     // of mana spent to cast the spell (Prismatic Ending)
     source_matches,     // the source permanent, as it is now, matches condition_filter ("If this
                         // creature is a Spirit"); nothing happens once it has left the battlefield
+    if_you_didnt,       // the previous "you may" instruction of this ability wasn't done ("If you don't")
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -534,6 +545,9 @@ struct activated_ability {
     // Crew N (rule 702.122): tap untapped creatures you control with total power N or more
     // (cost_choice::tap_ids).
     int crew = 0;
+    // "{cost}: Level N" (rule 716.2a): this Class becomes level N. Only while it is level N-1,
+    // and only as a sorcery. 0: not a level ability.
+    int level_up = 0;
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -589,6 +603,12 @@ struct triggered_ability {
     bool once_per_batch = false;
     // An intervening "if there are N or more cards in your graveyard" (rule 603.4); 0: none.
     int if_graveyard_count = 0;
+    // cast: only a spell that targets one or more permanents ("a spell that targets one or more
+    // permanents"); the ability remembers them (target 'event_targets').
+    bool targets_permanent = false;
+    // A Class's ability (rule 716): with event becomes_level, "when this Class becomes level N";
+    // any other event: the Class has the ability only while its level is N or greater. 0: always.
+    int class_level = 0;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change
@@ -612,8 +632,10 @@ enum class static_effect {
     min_blockers,          // this creature can't be blocked except by `amount` or more creatures
     cant_be_blocked_by,    // this creature can't be blocked by creatures matching object_filter
     combat_damage_unpreventable,   // combat damage the affected creatures would deal can't be prevented
-    power_equals_count     // this creature's power is the number of permanents its controller controls
+    power_equals_count,    // this creature's power is the number of permanents its controller controls
                            // matching object_filter (a characteristic-defining ability, rule 604.3)
+    double_tokens          // "If one or more tokens would be created under your control, twice that many
+                           // of those tokens are created instead"
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);

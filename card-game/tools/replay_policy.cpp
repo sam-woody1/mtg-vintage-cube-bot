@@ -171,9 +171,11 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::color_choice:   // the first color allowed
             action.payload = color_action{color_choice_for(b, player)->request_id, color_bit(card_color::white)};
             break;
-        case decision_kind::optional_choice:   // "you may": always yes
-            action.payload = optional_action{optional_choice_for(b, player)->request_id, true};
+        case decision_kind::optional_choice: {   // "you may": always yes (but "you may cast that card": no)
+            const auto view = optional_choice_for(b, player);
+            action.payload = optional_action{view->request_id, view->cast_object_id == 0};
             break;
+        }
         case decision_kind::mana_payment: {   // pay from the pool if it can
             const auto request = mana_payment_for(b, player);
             action.payload = payment_action{request->request_id, can_pay(b.players[player].mana, request->cost)};
@@ -194,7 +196,11 @@ std::optional<game_action> play_demo_action(Battle& b) {
             auto picks = choose_targets(b, player, targets_needed(entry.source, entry.event, entry.ability_index,
                                                                   entry.source_object_id));
             if (!picks) return std::nullopt;
-            action.payload = trigger_action{0, std::move(*picks)};
+            trigger_action placed{0, std::move(*picks)};
+            // A modal ability: its first modes, as few as it allows.
+            if (engine_detail::is_modal_trigger(entry))
+                for (int mode = 1; mode <= entry.source->modes->choose_min; ++mode) placed.modes.push_back(mode);
+            action.payload = std::move(placed);
             break;
         }
         case decision_kind::priority: return priority_action(b, player);

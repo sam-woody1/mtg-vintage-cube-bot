@@ -118,7 +118,11 @@ std::vector<mana_ability> hand_mana_abilities(const card& definition) {
 }
 
 bool may_activate_mana_abilities(const Battle& b, int player) {
-    return player >= 0 && player <= 1 && (priority_player(b) == player || mana_payment_player(b) == player);
+    if (player < 0 || player > 1) return false;
+    // Also while casting a card as an ability resolves ("You may cast that card").
+    const auto casting = optional_choice_for(b, player);
+    return priority_player(b) == player || mana_payment_player(b) == player ||
+           (casting && casting->cast_object_id != 0);
 }
 
 bool activate_mana_ability(Battle& b, int player, int object_id, int ability_index, int option,

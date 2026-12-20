@@ -179,23 +179,10 @@ static bool cost_moves_fit(const Battle& b, int player, int spell_id, const cost
     return true;
 }
 
-// A modal spell's chosen modes in printed order (rule 700.2), or nothing if the choice isn't
-// allowed. A spell that isn't modal chooses none.
+// A modal spell's chosen modes (a permanent's modes belong to its triggered ability, not the spell).
 static std::optional<std::vector<int>> chosen_modes(const card& definition, const cost_choice& choice) {
-    if (!definition.modes) {
-        if (!choice.modes.empty()) return std::nullopt;
-        return std::vector<int>{};
-    }
-    const auto& rule = *definition.modes;
-    auto modes = choice.modes;
-    const int chosen = static_cast<int>(modes.size());
-    if (chosen < rule.choose_min || chosen > rule.choose_max) return std::nullopt;
-    std::sort(modes.begin(), modes.end());
-    for (std::size_t i = 0; i < modes.size(); ++i) {
-        if (modes[i] < 1 || modes[i] > rule.count) return std::nullopt;
-        if (!rule.repeatable && i > 0 && modes[i] == modes[i - 1]) return std::nullopt;
-    }
-    return modes;
+    if (definition.is_permanent()) return choice.modes.empty() ? std::optional{std::vector<int>{}} : std::nullopt;
+    return chosen_modes(definition, choice.modes);
 }
 
 // The additional costs a cast pays besides its mana (card_additional_costs): the sacrifices (the
@@ -280,6 +267,11 @@ struct cast_form {
     int prepared_id = 0;
     bool back_face = false;   // whole_card is a modal double-faced card cast as its back face
     int cost_increase = 0;    // a permission's "costs {N} more to cast"
+    // Cast while an ability resolves ("You may cast that card"): no timing restriction, and the
+    // spell goes on the stack under the resolving ability, which then carries on (rule 608.2g).
+    bool during_resolution = false;
+    // Retrace (rule 702.81a): discarding a land card is an additional cost.
+    bool retrace = false;
 };
 
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
@@ -320,8 +312,15 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (!extra) return false;
     if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
     const auto modes = chosen_modes(definition, choice);
-    if (!modes ||
-        !discards_fit(b, player_index, object.id, definition, static_cast<int>(modes->size()), extra->discard, choice))
+    if (!modes || !discards_fit(b, player_index, object.id, definition, static_cast<int>(modes->size()),
+                                extra->discard + (form.retrace ? 1 : 0), choice))
+        return false;
+    // Retrace: one of the discarded cards is a land card.
+    if (form.retrace && std::none_of(choice.discard_ids.begin(), choice.discard_ids.end(), [&](int id) {
+            return std::any_of(p.hand.begin(), p.hand.end(), [id](const card_instance& each) {
+                return each.id == id && each.source->has_type(card_type::land);
+            });
+        }))
         return false;
     if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile, choice)) return false;
     mana_cost base = option ? option->mana : cost;
@@ -337,7 +336,9 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     }
 
     // check everything before changing anything
-    if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
+    if (definition.has_type(card_type::land) ||
+        (!form.during_resolution && !can_cast_now(b, player_index, definition)))
+        return false;
     auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes,
                                                       choice.division.size()),
                                     targets, player_index);
@@ -372,7 +373,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     } else if (!engine_detail::move_spell_to_stack(b, from, player_index, std::move(*captured), exile_on_leave_stack)) {
         return false;
     }
-    auto& entry = b.priority.stack.back();
+    // The resolving ability stays on top until it has finished.
+    const bool beneath = form.during_resolution && b.priority.stack.size() >= 2;
+    if (beneath) std::iter_swap(b.priority.stack.end() - 1, b.priority.stack.end() - 2);
+    auto& entry = beneath ? b.priority.stack[b.priority.stack.size() - 2] : b.priority.stack.back();
     if (form.whole_card) {
         entry.adventure = !form.back_face;
         entry.back_face = form.back_face;
@@ -407,9 +411,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
     cast.object = card_filter_subject(entry.source, player_index, entry.x);
     cast.nth_this_turn = ++p.spells_cast_this_turn;
+    cast.amount = cast.object->mana_value;   // "that spell's mana value"
     engine_detail::raise_event(b, cast);
     engine_detail::raise_targeting_events(b, entry);
-    engine_detail::grant_priority(b, player_index);
+    if (!form.during_resolution) engine_detail::grant_priority(b, player_index);
     return true; 
 }
 
@@ -466,9 +471,47 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
                plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, object_id, land);
     }
     const auto& permission = object.source->cast_from_graveyard;
-    if (!permission || object.identity.owner != player_index) return false;
-    return cast_spell(b, player_index, *location, object, permission->cost, permission->exile_on_leave_stack,
-                      targets, allocation, choice);
+    if (object.identity.owner != player_index) return false;
+    // (Copies: the graveyard card is gone once the spell is on the stack.)
+    const card_instance spell = object;
+    if (permission && cast_spell(b, player_index, *location, spell, permission->cost,
+                                 permission->exile_on_leave_stack, targets, allocation, choice))
+        return true;
+    // Retrace from an emblem (rule 702.81a): its mana cost, and a land card discarded as well.
+    if (!b.players[player_index].graveyard_retrace ||
+        (!spell.source->has_type(card_type::instant) && !spell.source->has_type(card_type::sorcery)))
+        return false;
+    cast_form form;
+    form.retrace = true;
+    return cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
+                      false, form);
+}
+
+bool cast_during_resolution(Battle& b, int player, int object_id, const std::vector<target>& targets,
+                            const std::optional<mana_pool>& allocation, int permission_id,
+                            const cost_choice& choice) {
+    const auto* request = engine_detail::pending_resolution_choice<optional_choice_request>(b);
+    if (!request || request->player != player || request->cast_object_id == 0 ||
+        request->cast_object_id != object_id || permission_id < 0)
+        return false;
+    const auto location = engine_detail::locate_card(b, object_id);
+    const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
+    if (!object || choice.adventure || choice.back_face) return false;
+    const card_instance spell = *object;
+    for (const auto& option : temporary_cast_options(b, player, object_id)) {
+        if (permission_id != 0 && permission_id != option.id) continue;
+        const mana_cost& cost = option.alternate_cost ? *option.alternate_cost : spell.source->cost;
+        cast_form form;
+        form.cost_increase = option.terms.cost_increase;
+        form.during_resolution = true;
+        if (!cast_spell(b, player, *location, spell, cost, option.exile_on_leave_stack, targets, allocation, choice,
+                        option.terms.alternatives && !option.alternate_cost, form))
+            continue;
+        b.priority.resolving->optional_answer = true;   // it was cast
+        engine_detail::finish_resolution_choice(b);
+        return true;
+    }
+    return false;
 }
 
 bool cast_with_permission(Battle& b, int player, int object_id, const std::vector<target>& targets,

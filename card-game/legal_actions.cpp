@@ -136,8 +136,9 @@ std::vector<std::vector<int>> sacrifice_choices(const Battle& b, int player, int
 }
 
 // A modal spell's mode choices, in printed order: every allowed count, repeats where allowed.
-std::vector<std::vector<int>> mode_choices(const card& definition) {
-    if (!definition.modes) return {{}};
+// A permanent's modes belong to its triggered ability (`of_trigger`), not to casting it.
+std::vector<std::vector<int>> mode_choices(const card& definition, bool of_trigger = false) {
+    if (!definition.modes || definition.is_permanent() != of_trigger) return {{}};
     const auto& rule = *definition.modes;
     std::vector<std::vector<int>> result;
     for (int k = std::max(rule.choose_min, 0); k <= rule.choose_max && result.size() < cost_variants; ++k) {
@@ -313,8 +314,9 @@ struct lister {
     // `alternatives`: alternative and evoke costs may be used (casting from hand). `paid`: the
     // mana cost this way of casting pays instead of the printed one (a graveyard or permission
     // cost), or null; its X and Phyrexian symbols are the ones chosen.
+    // `retrace`: a land card is discarded as well (rule 702.81a).
     std::vector<cost_choice> spell_costs(const card& definition, int spell_id, bool alternatives,
-                                         const mana_cost* paid) const {
+                                         const mana_cost* paid, bool retrace = false) const {
         const auto& state = b.players[player];
         std::vector<const cost_option*> options{nullptr};
         const cost_option* kicker = nullptr;
@@ -347,7 +349,7 @@ struct lister {
         for (const cost_option* option : options) {
             // The sacrifices, discards and graveyard exiles this way of casting pays (see chosen_extra_costs).
             auto requirements = definition.additional_sacrifices;
-            int discard_cost = 0, exile_cost = 0;
+            int discard_cost = retrace ? 1 : 0, exile_cost = 0;
             const auto add = [&](const additional_cost& cost) {
                 if (cost.kind == additional_cost_kind::sacrifice) requirements.push_back({cost.filter, false});
                 else if (cost.kind == additional_cost_kind::discard) discard_cost += cost.amount;
@@ -393,10 +395,18 @@ struct lister {
                                             if (std::find(pitched.begin(), pitched.end(), id) == pitched.end())
                                                 others.push_back(id);
                                         for (const auto& discarded :
-                                             id_subsets(others, discards, discards, cost_card_sets))
+                                             id_subsets(others, discards, discards, retrace ? card_sets : cost_card_sets))
                                         for (const auto& exiled : exiles)
                                         for (const auto& delved : delve_choices(delve, graveyard, exiled, base.generic_cost))
                                         for (const int replicated : replicates) {
+                                            if (retrace && std::none_of(discarded.begin(), discarded.end(), [&](int id) {
+                                                    return std::any_of(state.hand.begin(), state.hand.end(),
+                                                        [id](const card_instance& each) {
+                                                            return each.id == id &&
+                                                                   each.source->has_type(card_type::land);
+                                                        });
+                                                }))
+                                                continue;
                                             cost_choice choice;
                                             choice.additional_choice = extra ? extra->position : 0;
                                             choice.exile_ids = exiled;
@@ -441,8 +451,8 @@ struct lister {
     // Each way to cast `definition`: `make(targets, choice)` builds the action.
     template <class Make>
     void spells(const card& definition, int spell_id, bool alternatives, cost_choice base, Make make,
-                const mana_cost* paid = nullptr) const {
-        for (auto choice : spell_costs(definition, spell_id, alternatives, paid)) {
+                const mana_cost* paid = nullptr, bool retrace = false) const {
+        for (auto choice : spell_costs(definition, spell_id, alternatives, paid, retrace)) {
             choice.adventure = base.adventure;
             choice.back_face = base.back_face;
             const auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes),
@@ -561,6 +571,22 @@ struct lister {
         for (const auto& object : state.hand) mana_activations(object.id, hand_mana_abilities(object.source));
     }
 
+    // The ways to use one permission to play or cast a card (permission_id 0: any of them).
+    void permitted(const temporary_cast_permission& permission, int only_object = 0) const {
+        if (permission.player != player || (only_object != 0 && permission.object_id != only_object)) return;
+        const auto location = engine_detail::locate_card(b, permission.object_id);
+        const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
+        if (!object) return;
+        if (object->source->has_type(card_type::land)) {   // "you may play that card": a land play
+            probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, {}});
+            return;
+        }
+        spells(object->source, object->id, permission.terms.alternatives && !permission.alternate_cost, {},
+               [&](const std::vector<target>& targets, const cost_choice& choice) {
+            return permitted_cast_action{object->id, permission.id, targets, std::nullopt, choice};
+        }, permission.alternate_cost ? &*permission.alternate_cost : nullptr);
+    }
+
     void priority() const {
         probe(pass_action{});
         const auto& state = b.players[player];
@@ -591,25 +617,17 @@ struct lister {
             // A land played from the graveyard (Crucible of Worlds) goes through cast_from_graveyard.
             if (object.source->has_type(card_type::land) && may_play_lands_from_graveyard(b, player))
                 probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
-            if (!object.source->cast_from_graveyard) continue;
-            spells(object.source, object.id, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
+            const auto cast = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{object.id, targets, std::nullopt, choice};
-            }, &object.source->cast_from_graveyard->cost);
+            };
+            if (object.source->cast_from_graveyard)
+                spells(object.source, object.id, false, {}, cast, &object.source->cast_from_graveyard->cost);
+            // Retrace from an emblem: its mana cost, and a land card discarded as well.
+            if (state.graveyard_retrace && object.identity.owner == player &&
+                (object.source->has_type(card_type::instant) || object.source->has_type(card_type::sorcery)))
+                spells(object.source, object.id, false, {}, cast, nullptr, true);
         }
-        for (const auto& permission : b.cast_permissions) {
-            if (permission.player != player) continue;
-            const auto location = engine_detail::locate_card(b, permission.object_id);
-            const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
-            if (!object) continue;
-            if (object->source->has_type(card_type::land)) {   // "you may play that card": a land play
-                probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, {}});
-                continue;
-            }
-            spells(object->source, object->id, permission.terms.alternatives && !permission.alternate_cost, {},
-                   [&](const std::vector<target>& targets, const cost_choice& choice) {
-                return permitted_cast_action{object->id, permission.id, targets, std::nullopt, choice};
-            }, permission.alternate_cost ? &*permission.alternate_cost : nullptr);
-        }
+        for (const auto& permission : b.cast_permissions) permitted(permission);
         for (const auto& object : state.battlefield) {
             if (object.prepared && object.source->face_card)
                 spells(*object.source->face_card, -1, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
@@ -636,6 +654,13 @@ struct lister {
         for (std::size_t i = 0; i < pending.size(); ++i) {
             const auto& entry = pending[i];
             if (entry.controller != player) continue;
+            if (engine_detail::is_modal_trigger(entry)) {   // "choose one —": each mode choice, then its targets
+                for (const auto& modes : mode_choices(entry.source, true))
+                    for (const auto& targets : target_choices(b, player,
+                             targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id, modes), 0))
+                        probe(trigger_action{i, targets, {}, modes});
+                continue;
+            }
             const auto sets = target_choices(b, player, targets_needed(entry.source, entry.event, entry.ability_index,
                                                                     entry.source_object_id), 0);
             bool accepted = false;
@@ -977,6 +1002,10 @@ struct lister {
         if (!view) return;
         probe(optional_action{view->request_id, true});
         probe(optional_action{view->request_id, false});
+        if (view->cast_object_id == 0) return;
+        // "You may cast that card": no, or each way of casting it now; mana abilities to pay for it.
+        for (const auto& permission : b.cast_permissions) permitted(permission, view->cast_object_id);
+        all_mana_abilities();
     }
 
     void color_choice() const {

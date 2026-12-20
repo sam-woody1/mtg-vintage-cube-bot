@@ -149,13 +149,21 @@ struct dispatch {
         return decision == decision_kind::mana_payment &&
             choose_mana_payment(b, player, action.request_id, action.pay);
     }
+    // "You may cast that card" while an ability resolves: the card it asks about, or 0.
+    int resolution_cast() const {
+        if (decision != decision_kind::optional_choice) return 0;
+        const auto view = optional_choice_for(b, player);
+        return view ? view->cast_object_id : 0;
+    }
+    // Mana abilities may be activated while paying a cost (rule 605.3a).
     bool paying_or_priority() const {
-        return decision == decision_kind::priority || decision == decision_kind::mana_payment;
+        return decision == decision_kind::priority || decision == decision_kind::mana_payment ||
+               resolution_cast() != 0;
     }
     bool operator()(const trigger_action& action) const {
         const auto targets = located(b, action.targets);
         return decision == decision_kind::trigger && targets &&
-            choose_trigger(b, player, action.pending_index, *targets, action.division);
+            choose_trigger(b, player, action.pending_index, *targets, action.division, action.modes);
     }
     bool operator()(const copy_action& action) const {
         const auto targets = located(b, action.targets);
@@ -184,6 +192,9 @@ struct dispatch {
     }
     bool operator()(const permitted_cast_action& action) const {
         const auto targets = located(b, action.targets);
+        if (targets && resolution_cast() != 0)
+            return cast_during_resolution(b, player, action.object_id, *targets, action.allocation,
+                                          action.permission_id, action.choice);
         return decision == decision_kind::priority && targets && cast_with_permission(b, player, action.object_id,
             *targets, action.allocation, action.permission_id, action.choice);
     }

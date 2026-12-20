@@ -31,6 +31,7 @@ struct permanent : card_instance {
     bool transformed = false;
     card_ref whole_card{};  // its controller may cast a copy of its prepare spell (card::face_card)
     int attached_to = 0;   // an Equipment: the object ID of the creature it is attached to (0: none)
+    int class_level = 1;   // a Class: its level (rule 716); a permanent that changes zones starts at 1 again
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.
     std::map<std::string, int> counters{};
@@ -53,6 +54,8 @@ struct Player {
     int cards_drawn_this_turn = 0;    // for "their second card each turn"
     int turns_started = 0;   // turns this player has begun, counting the current one
     bool no_max_hand_size = false;    // an emblem's "You have no maximum hand size"
+    // An emblem's "Instant and sorcery cards in your graveyard have retrace" (rule 702.81).
+    bool graveyard_retrace = false;
     // Battle::turn_number when a permanent last left the battlefield under this player's control
     // (revolt); -1 if none has.
     int permanent_left_turn = -1;

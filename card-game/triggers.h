@@ -17,7 +17,8 @@ struct game_event {
     int stack_object_id = 0;                  // becomes_target: the spell or ability that targets it
     int batch = 0;                            // leaves_battlefield: the same for objects leaving together
     int targeted_player = -1;                 // you_become_target: the player who became a target
-    int amount = 0;                           // deals_combat_damage: how much damage was dealt
+    int amount = 0;                           // deals_combat_damage: how much damage was dealt; cast: the
+                                              // spell's mana value; gains_life: how much; becomes_level: the level
     bool copy = false;   // cast: a spell was copied, not cast; only "cast or copy" abilities see it
 };
 
@@ -30,6 +31,9 @@ struct game_event {
 void raise_event(Battle& b, const game_event& event);
 
 trigger_zone trigger_zone_of(zone area);
+
+// The player gains life (nothing for 0 or less) and a gains_life event is raised.
+void player_gains_life(Battle& b, int player, int amount);
 
 // A step has begun: every delayed trigger waiting for it triggers.
 void fire_delayed_triggers(Battle& b, trigger_step step);

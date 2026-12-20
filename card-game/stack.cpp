@@ -34,7 +34,9 @@ void place_unambiguous_triggers(Battle& b) {
         const auto& first = priority.pending.front();
         const bool order_choice = priority.pending.size() > 1 &&
                                   priority.pending[1].controller == first.controller;
-        if (order_choice || !targets_needed(first.source, first.event, first.ability_index).empty()) return;
+        if (order_choice || !targets_needed(first.source, first.event, first.ability_index).empty() ||
+            engine_detail::is_modal_trigger(first))
+            return;
         place_trigger(b, 0, {});
     }
     priority.holder = std::exchange(priority.recipient, -1);
@@ -42,19 +44,35 @@ void place_unambiguous_triggers(Battle& b) {
 
 }
 
+bool engine_detail::is_modal_trigger(const stack_entry& entry) {
+    const auto& rows = entry.source->effects;
+    return entry.kind == stack_entry_kind::trigger && entry.source->modes &&
+           std::any_of(rows.begin(), rows.end(), [&](const effect& row) {
+               return row.mode > 0 && row.event == entry.event && row.ability_index == entry.ability_index;
+           });
+}
+
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
-                    const std::vector<target>& targets, const std::vector<int>& division) {
+                    const std::vector<target>& targets, const std::vector<int>& division,
+                    const std::vector<int>& modes) {
     if (player < 0 || trigger_choice_player(b) != player) return false;
     auto& pending = b.priority.pending;
     if (pending_index >= pending.size() || pending[pending_index].controller != player) return false;
     auto& entry = pending[pending_index];
+    // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
+    std::optional<std::vector<int>> chosen = std::vector<int>{};
+    if (engine_detail::is_modal_trigger(entry)) chosen = chosen_modes(entry.source, modes);
+    else if (!modes.empty()) return false;
+    if (!chosen) return false;
     auto captured = capture_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                      entry.source_object_id, {}, division.size()),
+                                                      entry.source_object_id, *chosen, division.size()),
                                     targets, entry.controller);
     // A divided amount is divided as the trigger is put on the stack (rule 603.3d).
-    if (!captured || !division_fits(entry.source, entry.event, entry.ability_index, {}, entry.x, division, *captured))
+    if (!captured ||
+        !division_fits(entry.source, entry.event, entry.ability_index, *chosen, entry.x, division, *captured))
         return false;
     entry.division = division;
+    entry.modes = *chosen;
     place_trigger(b, pending_index, std::move(*captured));
     place_unambiguous_triggers(b);
     return true;

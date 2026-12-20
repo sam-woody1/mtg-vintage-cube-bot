@@ -77,6 +77,9 @@ struct stack_entry {
     // A "when you cast this spell" trigger: the spell as it was cast, for copying it after it has
     // left the stack (last known information).
     std::shared_ptr<const stack_entry> cast_spell{};
+    // A cast trigger with targets_permanent: the permanents the spell targeted as it was cast
+    // ("gain control of those permanents").
+    std::vector<int> event_permanents{};
 };
 
 // A copy of a spell being put on the stack (rule 707.10c): its controller may choose new targets.
@@ -140,6 +143,16 @@ struct resolution_progress {
     std::shared_ptr<const stack_entry> copy_of{};
     int copies_left = -1;
     bool copy_paid = false;
+    // The tokens this ability's last create_token instruction created ("attach this to it").
+    std::vector<int> created_tokens;
+    // The cards (their IDs in exile) this ability's last exile_library_top instruction exiled
+    // ("You may cast that card").
+    std::vector<int> exiled_cards;
+    // separate_piles: 0 not started; 1 the controller is separating; 2 the player is choosing a
+    // pile. `pile` is the first pile, `pile_player` whose permanents they are.
+    int pile_stage = 0;
+    int pile_player = -1;
+    std::vector<int> pile;
 };
 
 struct priority_state {
@@ -157,10 +170,14 @@ bool pass_priority(Battle& b, int player);
 
 int trigger_choice_player(const Battle& b);
 // `division`: a divided instruction's amount for each of its targets (cost_choice::division).
+// `modes`: a modal triggered ability's chosen modes ("choose one —", rule 603.3c).
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
-                    const std::vector<target>& targets = {}, const std::vector<int>& division = {});
+                    const std::vector<target>& targets = {}, const std::vector<int>& division = {},
+                    const std::vector<int>& modes = {});
 
 namespace engine_detail {
+// A triggered ability with modes ("choose one —"): its controller chooses them (choose_trigger).
+bool is_modal_trigger(const stack_entry& entry);
 // Puts an ability on the stack; each permanent it targets becomes a target (ward).
 void push_stack(Battle& b, stack_entry entry);
 // Each permanent a spell or ability on the stack targets becomes the target of it, once each

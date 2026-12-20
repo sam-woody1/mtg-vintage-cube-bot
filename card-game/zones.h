@@ -69,6 +69,8 @@ void shuffle_library(Battle& b, int player);
 bool change_control(Battle& b, int permanent_id, int controller);
 // `controller` creates `count` tokens of `definition` (rule 111.2): they enter from no zone, at
 // once, and each raises an enters event. Returns their object IDs.
+// `created` false: a copy of a permanent spell becoming a token as it resolves (rule 608.3f). It
+// isn't "created": nothing doubles it and no creates_tokens event is raised.
 std::vector<int> create_tokens(Battle& b, int controller, const card_ref& definition, int count,
-                               bool tapped = false, bool attacking = false);
+                               bool tapped = false, bool attacking = false, bool created = true);
 }

@@ -34,6 +34,10 @@ std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_c
                                        const target_filter& filter, int excluded_id = 0) {
     std::vector<const permanent*> found;
     for (const auto& object : b.players[chooser].battlefield) {
+        if (purpose == permanent_choice_purpose::pile) {   // every permanent of that player
+            found.push_back(&object);
+            continue;
+        }
         if (purpose == permanent_choice_purpose::untap && !object.tapped) continue;
         if (excluded_id != 0 && object.id == excluded_id) continue;
         if (purpose == permanent_choice_purpose::keep) {   // every nonland permanent; the filter names categories
@@ -72,10 +76,16 @@ std::vector<int> best_keep(const Battle& b, int chooser, const target_filter& fi
     return best;
 }
 
+// Whose permanents the request chooses from.
+int pool_owner(const permanent_choice_request& request) {
+    return request.owner >= 0 ? request.owner : request.chooser;
+}
+
 int minimum(const Battle& b, const permanent_choice_request& request) {
     switch (request.purpose) {
         case permanent_choice_purpose::sacrifice: return request.count;
         case permanent_choice_purpose::untap: return 0;
+        case permanent_choice_purpose::pile: return 0;
         case permanent_choice_purpose::keep:
             return static_cast<int>(
                 best_keep(b, request.chooser, request.filter,
@@ -123,7 +133,7 @@ std::optional<permanent_choice_view> permanent_choice_for(const Battle& b, int v
     const auto* request = pending_choice(b);
     if (!request || request->chooser != viewer) return std::nullopt;
     permanent_choice_view view{request->id, request->purpose, request->count, minimum(b, *request), {}};
-    const auto found = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id);
+    const auto found = eligible(b, pool_owner(*request), request->purpose, request->filter, request->excluded_id);
     for (const auto* object : found) view.options.push_back({object->id, object->source->card_name});
     if (request->purpose == permanent_choice_purpose::keep) {
         for (const auto& alternative : request->filter.alternatives)
@@ -140,10 +150,15 @@ bool choose_permanents(Battle& b, int player, int request_id, const std::vector<
         object_ids.size() < static_cast<std::size_t>(minimum(b, *request)) ||
         std::set<int>(object_ids.begin(), object_ids.end()).size() != object_ids.size())
         return false;
-    const auto allowed = eligible(b, request->chooser, request->purpose, request->filter, request->excluded_id);
+    const auto allowed = eligible(b, pool_owner(*request), request->purpose, request->filter, request->excluded_id);
     for (int id : object_ids)
         if (std::none_of(allowed.begin(), allowed.end(), [id](const permanent* each) { return each->id == id; }))
             return false;
+    if (request->purpose == permanent_choice_purpose::pile) {   // the first pile; the rest is the second
+        b.priority.resolving->pile = object_ids;
+        engine_detail::finish_resolution_choice(b);
+        return true;
+    }
     if (request->purpose == permanent_choice_purpose::keep) {
         // Each kept permanent for a different category, and every other one is sacrificed.
         std::vector<const permanent*> picked;

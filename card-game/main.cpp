@@ -246,8 +246,23 @@ static bool do_trigger_choice(Battle& b, int player) {
     const auto& entry = pending[index];
     std::vector<target> targets;
     std::vector<int> division;
-    if (!read_targets(entry.source, entry.event, targets, entry.ability_index, {}, &division)) return false;
-    if (!choose_trigger(b, player, index, targets, division)) std::cout << "Invalid targets.\n";
+    std::vector<int> modes;
+    if (engine_detail::is_modal_trigger(entry)) {   // "choose one —"
+        const auto& rule = *entry.source->modes;
+        std::cout << "Choose " << rule.choose_min;
+        if (rule.choose_max != rule.choose_min) std::cout << " to " << rule.choose_max;
+        std::cout << " of modes 1-" << rule.count << ". How many > ";
+        int count;
+        if (!read_int(count)) return false;
+        for (int i = 0; i < count; ++i) {
+            std::cout << "Mode > ";
+            int mode;
+            if (!read_int(mode)) return false;
+            modes.push_back(mode);
+        }
+    }
+    if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division)) return false;
+    if (!choose_trigger(b, player, index, targets, division, modes)) std::cout << "Invalid choice.\n";
     return true;
 }
 
@@ -271,7 +286,7 @@ static bool read_card_picks(const std::vector<card_instance>& cards, int count, 
 // A modal spell: which modes, by number (targets then follow in printed mode order), and the
 // cards discarded for escalate. False if input ended.
 static bool read_modes(const Battle& b, int player, const card& spell, cost_choice& choice) {
-    if (!spell.modes) return true;
+    if (!spell.modes || spell.is_permanent()) return true;   // a permanent's modes are its trigger's
     const auto& rule = *spell.modes;
     std::cout << "Choose " << rule.choose_min;
     if (rule.choose_max != rule.choose_min) std::cout << " to " << rule.choose_max;
@@ -481,9 +496,29 @@ static bool read_order(const library_look_view& look, std::vector<int>& group, c
     return true;
 }
 
+static bool do_permitted_cast(Battle& b, int player);
+static std::optional<bool> do_mana_command(Battle& b, int player, const std::string& cmd);
+
 static bool do_optional_choice(Battle& b, int player) {
     const auto choice = optional_choice_for(b, player);
     if (!choice) return false;
+    if (choice->cast_object_id != 0) {   // "You may cast that card": now, as the ability resolves
+        show_board(b, player);
+        std::cout << "Player " << player << ", " << choice->source_name << ": you may " << choice->action
+                  << " (card ID " << choice->cast_object_id << ") now.\n"
+                  << "Commands: cast-permitted <card ID>, decline, tap <battlefield index>, "
+                     "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>\n> ";
+        std::string cmd;
+        if (!(std::cin >> cmd)) return false;
+        if (cmd == "decline") {
+            choose_optional(b, player, choice->request_id, false);
+            return true;
+        }
+        if (cmd == "cast-permitted") return do_permitted_cast(b, player);
+        if (const auto result = do_mana_command(b, player, cmd)) return *result;
+        std::cout << "Unknown command.\n";
+        return true;
+    }
     std::cout << "Player " << player << ", " << choice->source_name << ": do you want to " << choice->action
               << "? (1 = yes, 0 = no): ";
     int answer;
@@ -550,6 +585,9 @@ static bool do_permanent_choice(Battle& b, int player) {
         std::cout << "Player " << player << ", keep one each of:";
         for (const auto& category : choice->categories) std::cout << ' ' << category;
         std::cout << " (" << choice->min << " in all, each for a different one). The rest are sacrificed.\n";
+    } else if (choice->purpose == permanent_choice_purpose::pile) {
+        std::cout << "Player " << player << ", choose the permanents of the first pile (-1 to stop). The rest "
+                     "are the second pile.\n";
     } else
         std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to untap (-1 to stop).\n";
     for (std::size_t i = 0; i < choice->options.size(); ++i) std::cout << i << ": " << choice->options[i].name << '\n';
@@ -612,7 +650,10 @@ static bool do_graveyard_cast(Battle& b, int player) {
             std::cout << "Can't play that land from the graveyard.\n";
         return true;
     }
-    if (!definition.cast_from_graveyard) {
+    // Retrace from an emblem (Wrenn and Six): a land card is discarded as well.
+    const bool retrace = !definition.cast_from_graveyard && b.players[player].graveyard_retrace &&
+                         (definition.has_type(card_type::instant) || definition.has_type(card_type::sorcery));
+    if (!definition.cast_from_graveyard && !retrace) {
         std::cout << "That card has no graveyard casting permission.\n";
         return true;
     }
@@ -620,6 +661,9 @@ static bool do_graveyard_cast(Battle& b, int player) {
     cost_choice choice;
     if (!read_modes(b, player, definition, choice)) return false;
     if (!read_targets(definition, effect_event::cast, targets, 1, choice.modes)) return false;
+    if (retrace && !read_card_picks(b.players[player].hand, 1, "Hand index of a land card to discard (retrace) > ",
+                                    choice.discard_ids))
+        return false;
     if (!cast_from_graveyard(b, player, id, targets, std::nullopt, choice))
         std::cout << "Can't cast that card from the graveyard.\n";
     return true;
@@ -695,7 +739,11 @@ static bool do_permitted_cast(Battle& b, int player) {
     cost_choice choice;
     if (!read_modes(b, player, object->source, choice)) return false;
     if (!read_targets(object->source, effect_event::cast, targets, 1, choice.modes)) return false;
-    if (!cast_with_permission(b, player, id, targets, std::nullopt, permission, choice))
+    // While an ability resolves ("You may cast that card"), it is cast as part of that.
+    const auto asked = optional_choice_for(b, player);
+    if (asked && asked->cast_object_id != 0
+            ? !cast_during_resolution(b, player, id, targets, std::nullopt, permission, choice)
+            : !cast_with_permission(b, player, id, targets, std::nullopt, permission, choice))
         std::cout << "Can't cast that card with this permission.\n";
     return true;
 }

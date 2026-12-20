@@ -103,6 +103,14 @@ INSERT INTO card_types VALUES (1020, 'Creature');
 INSERT INTO card_supertypes VALUES (1020, 'Legendary');
 INSERT INTO card_subtypes VALUES (1020, 'Human'), (1020, 'Soldier');
 
+-- Cosmogrand Zenith (CubeList.txt line 22) https://scryfall.com/card/eoe/9/cosmogrand-zenith
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1022, 'Cosmogrand Zenith', '{2}{W}', 'Whenever you cast your second spell each turn, choose one —
+• Create two 1/1 white Human Soldier creature tokens.
+• Put a +1/+1 counter on each creature you control.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1022, 'Creature');
+INSERT INTO card_subtypes VALUES (1022, 'Human'), (1022, 'Soldier');
+
 -- Elite Spellbinder (CubeList.txt line 23) https://scryfall.com/card/stx/17/elite-spellbinder
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1023, 'Elite Spellbinder', '{2}{W}', 'Flying
@@ -136,6 +144,14 @@ Whenever you cast a noncreature spell, create a 1/1 white Monk creature token wi
 INSERT INTO card_types VALUES (1027, 'Creature');
 INSERT INTO card_subtypes VALUES (1027, 'Human'), (1027, 'Monk');
 INSERT INTO card_keywords VALUES (1027, 'prowess');
+
+-- Sage of the Skies (CubeList.txt line 28) https://scryfall.com/card/tdm/22/sage-of-the-skies
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1028, 'Sage of the Skies', '{2}{W}', 'When you cast this spell, if you''ve cast another spell this turn, copy this spell. (The copy becomes a token.)
+Flying, lifelink', 2, 3, NULL);
+INSERT INTO card_types VALUES (1028, 'Creature');
+INSERT INTO card_subtypes VALUES (1028, 'Human'), (1028, 'Monk');
+INSERT INTO card_keywords VALUES (1028, 'flying'), (1028, 'lifelink');
 
 -- Sanguine Evangelist (CubeList.txt line 29) https://scryfall.com/card/lci/34/sanguine-evangelist
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -188,6 +204,16 @@ As long as The Wandering Emperor entered this turn, you may activate her loyalty
 INSERT INTO card_types VALUES (1038, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1038, 'Legendary');
 INSERT INTO card_keywords VALUES (1038, 'flash');
+
+-- Elspeth, Storm Slayer (CubeList.txt line 39) https://scryfall.com/card/tdm/11/elspeth-storm-slayer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1039, 'Elspeth, Storm Slayer', '{3}{W}{W}', 'If one or more tokens would be created under your control, twice that many of those tokens are created instead.
++1: Create a 1/1 white Soldier creature token.
+0: Put a +1/+1 counter on each creature you control. Those creatures gain flying until your next turn.
+−3: Destroy target creature an opponent controls with mana value 3 or greater.', NULL, NULL, NULL, 5);
+INSERT INTO card_types VALUES (1039, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1039, 'Legendary');
+INSERT INTO card_subtypes VALUES (1039, 'Elspeth');
 
 -- Enlightened Tutor (CubeList.txt line 40) https://scryfall.com/card/dmr/6/enlightened-tutor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -357,6 +383,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (1090, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1090, 'Legendary');
 INSERT INTO card_subtypes VALUES (1090, 'Narset');
+
+-- Jace, the Mind Sculptor (CubeList.txt line 91) https://scryfall.com/card/2xm/56/jace-the-mind-sculptor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1091, 'Jace, the Mind Sculptor', '{2}{U}{U}', '+2: Look at the top card of target player''s library. You may put that card on the bottom of that player''s library.
+0: Draw three cards, then put two cards from your hand on top of your library in any order.
+−1: Return target creature to its owner''s hand.
+−12: Exile all cards from target player''s library, then that player shuffles their hand into their library.', NULL, NULL, NULL, 3);
+INSERT INTO card_types VALUES (1091, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1091, 'Legendary');
+INSERT INTO card_subtypes VALUES (1091, 'Jace');
 
 -- Jace, Wielder of Mysteries (CubeList.txt line 92) https://scryfall.com/card/war/54/jace-wielder-of-mysteries
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
@@ -571,6 +607,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {1}{U}, Sacrifice this artifact: Put a stun counter on up to one target tapped creature. (If a permanent with a stun counter would become untapped, remove one from it instead.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1130, 'Artifact');
 
+-- Stormchaser's Talent (CubeList.txt line 131) https://scryfall.com/card/blb/75/stormchasers-talent
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1131, 'Stormchaser''s Talent', '{U}', '(Gain the next level as a sorcery to add its ability.)
+When this Class enters, create a 1/1 blue and red Otter creature token with prowess.
+{3}{U}: Level 2
+When this Class becomes level 2, return target instant or sorcery card from your graveyard to your hand.
+{5}{U}: Level 3
+Whenever you cast an instant or sorcery spell, create a 1/1 blue and red Otter creature token with prowess.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1131, 'Enchantment');
+INSERT INTO card_subtypes VALUES (1131, 'Class');
+
 -- Concealing Curtains // Revealing Eye (CubeList.txt line 133) https://scryfall.com/card/vow/101/concealing-curtains-revealing-eye
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1133, 'Concealing Curtains', '{B}', 'Defender
@@ -670,6 +717,15 @@ INSERT INTO card_types VALUES (1151, 'Creature');
 INSERT INTO card_supertypes VALUES (1151, 'Legendary');
 INSERT INTO card_subtypes VALUES (1151, 'Demon');
 INSERT INTO card_keywords VALUES (1151, 'flying'), (1151, 'lifelink');
+
+-- Liliana of the Veil (CubeList.txt line 152) https://scryfall.com/card/inr/475/liliana-of-the-veil
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1152, 'Liliana of the Veil', '{1}{B}{B}', '+1: Each player discards a card.
+−2: Target player sacrifices a creature.
+−6: Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice.', NULL, NULL, NULL, 3);
+INSERT INTO card_types VALUES (1152, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1152, 'Legendary');
+INSERT INTO card_subtypes VALUES (1152, 'Liliana');
 
 -- Cut Down (CubeList.txt line 153) https://scryfall.com/card/dmu/89/cut-down
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -971,6 +1027,16 @@ INSERT INTO card_types VALUES (1221, 'Creature');
 INSERT INTO card_subtypes VALUES (1221, 'Elemental'), (1221, 'Incarnation');
 INSERT INTO card_keywords VALUES (1221, 'double_strike');
 
+-- Thor, God of Thunder (CubeList.txt line 222) https://scryfall.com/card/msh/156/thor-god-of-thunder
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1222, 'Thor, God of Thunder', '{3}{R}{R}', 'Flying
+When Thor enters, exile target Equipment, instant, or sorcery card from your graveyard. Until the end of your next turn, you may play that card.
+Whenever you cast a noncreature spell, Thor deals damage equal to that spell''s mana value to any target.', 5, 5, NULL);
+INSERT INTO card_types VALUES (1222, 'Creature');
+INSERT INTO card_supertypes VALUES (1222, 'Legendary');
+INSERT INTO card_subtypes VALUES (1222, 'God'), (1222, 'Warrior'), (1222, 'Hero');
+INSERT INTO card_keywords VALUES (1222, 'flying');
+
 -- Oliphaunt (CubeList.txt line 223) https://scryfall.com/card/hoc/199/oliphaunt
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1223, 'Oliphaunt', '{5}{R}', 'Trample
@@ -979,6 +1045,16 @@ Mountaincycling {1} ({1}, Discard this card: Search your library for a Mountain 
 INSERT INTO card_types VALUES (1223, 'Creature');
 INSERT INTO card_subtypes VALUES (1223, 'Elephant');
 INSERT INTO card_keywords VALUES (1223, 'trample');
+
+-- Chandra, Torch of Defiance (CubeList.txt line 225) https://scryfall.com/card/fra/244/chandra-torch-of-defiance
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1225, 'Chandra, Torch of Defiance', '{2}{R}{R}', '+1: Exile the top card of your library. You may cast that card. If you don''t, Chandra deals 2 damage to each opponent.
++1: Add {R}{R}.
+−3: Chandra deals 4 damage to target creature.
+−7: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."', NULL, NULL, NULL, 4);
+INSERT INTO card_types VALUES (1225, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1225, 'Legendary');
+INSERT INTO card_subtypes VALUES (1225, 'Chandra');
 
 -- Burst Lightning (CubeList.txt line 226) https://scryfall.com/card/fdn/192/burst-lightning
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1075,6 +1151,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1244, 'Pyrite Spellbomb', '{1}', '{R}, Sacrifice this artifact: It deals 2 damage to any target.
 {1}, Sacrifice this artifact: Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1244, 'Artifact');
+
+-- Cori-Steel Cutter (CubeList.txt line 245) https://scryfall.com/card/tdm/103/cori-steel-cutter
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1245, 'Cori-Steel Cutter', '{1}{R}', 'Equipped creature gets +1/+1 and has trample and haste.
+Flurry — Whenever you cast your second spell each turn, create a 1/1 white Monk creature token with prowess. You may attach this Equipment to it. (Whenever you cast a noncreature spell, the token gets +1/+1 until end of turn.)
+Equip {1}{R}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1245, 'Artifact');
+INSERT INTO card_subtypes VALUES (1245, 'Equipment');
 
 -- Legion Extruder (CubeList.txt line 246) https://scryfall.com/card/big/12/legion-extruder
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1706,6 +1790,15 @@ INSERT INTO card_types VALUES (1395, 'Creature');
 INSERT INTO card_subtypes VALUES (1395, 'Tyranid');
 INSERT INTO card_keywords VALUES (1395, 'ravenous');
 
+-- Wrenn and Six (CubeList.txt line 397) https://scryfall.com/card/2x2/296/wrenn-and-six
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1397, 'Wrenn and Six', '{R}{G}', '+1: Return up to one target land card from your graveyard to your hand.
+−1: Wrenn and Six deals 1 damage to any target.
+−7: You get an emblem with "Instant and sorcery cards in your graveyard have retrace." (You may cast instant and sorcery cards from your graveyard by discarding a land card in addition to paying their other costs.)', NULL, NULL, NULL, 3);
+INSERT INTO card_types VALUES (1397, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1397, 'Legendary');
+INSERT INTO card_subtypes VALUES (1397, 'Wrenn');
+
 -- Figure of Fable (CubeList.txt line 401) https://scryfall.com/card/ecl/224/figure-of-fable
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1401, 'Figure of Fable', '{G/W}', '{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.
@@ -1767,6 +1860,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1413, 'Traumatic Critique', '{X}{U}{R}', 'Traumatic Critique deals X damage to any target. Draw two cards, then discard a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1413, 'Instant');
 
+-- Dack Fayden (CubeList.txt line 414) https://scryfall.com/card/ema/199/dack-fayden
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1414, 'Dack Fayden', '{1}{U}{R}', '+1: Target player draws two cards, then discards two cards.
+−2: Gain control of target artifact.
+−6: You get an emblem with "Whenever you cast a spell that targets one or more permanents, gain control of those permanents."', NULL, NULL, NULL, 3);
+INSERT INTO card_types VALUES (1414, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1414, 'Legendary');
+INSERT INTO card_subtypes VALUES (1414, 'Dack');
+
 -- Deathrite Shaman (CubeList.txt line 420) https://scryfall.com/card/rvr/175/deathrite-shaman
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1420, 'Deathrite Shaman', '{B/G}', '{T}: Exile target land card from a graveyard. Add one mana of any color. (Activate only as an instant.)
@@ -1780,6 +1882,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1422, 'Witherbloom Apprentice', '{B}{G}', 'Magecraft — Whenever you cast or copy an instant or sorcery spell, each opponent loses 1 life and you gain 1 life.', 2, 2, NULL);
 INSERT INTO card_types VALUES (1422, 'Creature');
 INSERT INTO card_subtypes VALUES (1422, 'Human'), (1422, 'Druid');
+
+-- Professor Dellian Fel (CubeList.txt line 423) https://scryfall.com/card/sos/214/professor-dellian-fel
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1423, 'Professor Dellian Fel', '{2}{B}{G}', '+2: You gain 3 life.
+0: You draw a card and lose 1 life.
+−3: Destroy target creature.
+−6: You get an emblem with "Whenever you gain life, target opponent loses that much life."', NULL, NULL, NULL, 5);
+INSERT INTO card_types VALUES (1423, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1423, 'Legendary');
+INSERT INTO card_subtypes VALUES (1423, 'Dellian');
 
 -- Vicious Rivalry (CubeList.txt line 424) https://scryfall.com/card/sos/241/vicious-rivalry
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

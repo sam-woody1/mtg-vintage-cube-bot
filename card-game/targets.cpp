@@ -21,6 +21,23 @@ bool engine_detail::is_chosen_target(target_kind kind) {
            kind == target_kind::ability;
 }
 
+std::optional<std::vector<int>> chosen_modes(const card& definition, const std::vector<int>& picked) {
+    if (!definition.modes) {
+        if (!picked.empty()) return std::nullopt;
+        return std::vector<int>{};
+    }
+    const auto& rule = *definition.modes;
+    auto modes = picked;
+    const int chosen = static_cast<int>(modes.size());
+    if (chosen < rule.choose_min || chosen > rule.choose_max) return std::nullopt;
+    std::sort(modes.begin(), modes.end());
+    for (std::size_t i = 0; i < modes.size(); ++i) {
+        if (modes[i] < 1 || modes[i] > rule.count) return std::nullopt;
+        if (!rule.repeatable && i > 0 && modes[i] == modes[i - 1]) return std::nullopt;
+    }
+    return modes;
+}
+
 std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,
                                            const std::vector<int>& modes) {
     std::vector<std::size_t> order;

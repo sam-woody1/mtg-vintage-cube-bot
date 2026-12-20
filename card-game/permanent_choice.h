@@ -16,7 +16,10 @@ enum class permanent_choice_purpose {
     // permanents they control, then sacrifices the rest": one kept permanent for each of the
     // filter's alternatives, each kept for a different one, as many as possible; every other
     // nonland permanent is sacrificed.
-    keep
+    keep,
+    // "Separate all permanents target player controls into two piles": the chooser picks any
+    // number of `owner`'s permanents for the first pile; the rest are the second.
+    pile
 };
 
 // A paused choice of permanents the chooser controls, while a spell or ability resolves.
@@ -27,6 +30,7 @@ struct permanent_choice_request {
     int count;
     target_filter filter;   // empty: any permanent
     int excluded_id = 0;    // "another": the resolving ability's source, which can't be chosen
+    int owner = -1;         // pile: whose permanents are chosen from (-1: the chooser's)
 };
 
 struct permanent_choice_option {

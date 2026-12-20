@@ -9,6 +9,7 @@
 #include "damage.h"
 #include "rng.h"
 #include "spell_copies.h"
+#include "triggers.h"
 
 #include <algorithm>
 #include <utility>
@@ -39,6 +40,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
         case effect_condition::target_mv_at_most_colors_spent: return true;   // resolution checks the target
         case effect_condition::source_matches: return true;       // resolution checks the source
+        case effect_condition::if_you_didnt: return true;         // resolution tracks it
     }
     return false;
 }
@@ -103,6 +105,7 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
                         instruction.action == effect_action::exile_hand ||
                         instruction.action == effect_action::exile_graveyard_card ||
                         instruction.action == effect_action::exile_library_top ||
+                        instruction.action == effect_action::exile_library ||
                         instruction.action == effect_action::exile_graveyard_random;
     for (int card : std::exchange(progress.follow_up_cards, {})) {
         int object_id = 0;
@@ -366,12 +369,14 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             apply_follow_ups(b, entry, progress);
             return must_wait();
         }
+        case effect_action::exile_library:         // every card of it
         case effect_action::exile_library_top: {   // the cards move together, face up
             std::vector<zone_move> moves;
             std::vector<int> cards;
             for (int player : recipients(b, entry, instruction, chosen)) {
                 const auto& library = b.players[player].library;
-                int count = instruction.amount;
+                int count = instruction.action == effect_action::exile_library ? static_cast<int>(library.size())
+                                                                               : instruction.amount;
                 for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count) {
                     moves.push_back({it->id, {zone::exile}});
                     cards.push_back(it->identity.id);
@@ -379,9 +384,46 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             }
             if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);
             if (!moves.empty()) move_cards_simultaneously(b, moves);
+            // "That card", for a later cast_exiled: where the move put it, if that is exile.
+            progress.exiled_cards.clear();
+            for (int card : cards)
+                for (const auto& each : b.exile)
+                    if (each.identity.id == card) progress.exiled_cards.push_back(each.id);
             apply_follow_ups(b, entry, progress);
             return must_wait();
         }
+        case effect_action::graveyard_retrace:   // an emblem: it lasts the game
+            b.players[entry.controller].graveyard_retrace = true;
+            return false;
+        case effect_action::gain_level: {
+            // Rule 716.2a: only a Class at the level below becomes this level; the same object only.
+            permanent* source = find_permanent(b, entry.source_object_id);
+            if (!source || source->class_level != instruction.amount - 1) return false;
+            source->class_level = instruction.amount;
+            game_event levelled{trigger_event::becomes_level, source->id, source->controller};
+            levelled.object = permanent_filter_subject(b, *source);
+            levelled.amount = instruction.amount;
+            raise_event(b, levelled);
+            return false;
+        }
+        case effect_action::separate_piles:
+            // The controller separates the player's permanents; continue_piles carries on from there.
+            if (chosen.player_index < 0 || chosen.permanent_index != -1 ||
+                b.players[chosen.player_index].battlefield.empty())
+                return false;
+            progress.pile_player = chosen.player_index;
+            progress.pile_stage = 1;
+            progress.pile.clear();
+            progress.choice = permanent_choice_request{
+                b.priority.next_search_id++, entry.controller, permanent_choice_purpose::pile,
+                static_cast<int>(b.players[chosen.player_index].battlefield.size()), {}, 0, chosen.player_index};
+            return true;
+        case effect_action::change_control:
+            if (instruction.target != target_kind::event_targets) break;
+            // "Gain control of those permanents": the ones the spell targeted as it was cast.
+            for (int id : entry.event_permanents)
+                if (find_permanent(b, id)) change_control(b, id, entry.controller);
+            return must_wait();
         case effect_action::return_it:
             // The ID is the exiled card's: one that has left exile since is a new object.
             if (locate_card(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::battlefield});
@@ -611,8 +653,65 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     } else {
         apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source->card_name);
     }
+    if (instruction.action == effect_action::create_token) progress.created_tokens = b.last_created_tokens;
     apply_follow_ups(b, entry, progress);
     return must_wait();
+}
+
+// "You may cast that card": the card this ability's last exile_library_top instruction exiled, cast
+// now, as part of the resolution (rule 608.2g). True if resolution has to wait for the answer.
+bool resolve_cast_exiled(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    const int id = progress.exiled_cards.empty() ? 0 : progress.exiled_cards.front();
+    if (progress.optional_answer) {   // cast (cast_during_resolution), or declined
+        progress.did_optional = *progress.optional_answer;
+        progress.optional_answer.reset();
+        engine_detail::revoke_cast_permissions(b, id);
+        return false;
+    }
+    progress.did_optional = false;
+    const auto location = id > 0 ? engine_detail::locate_card(b, id) : std::nullopt;
+    // A land can't be cast, and a card that didn't reach exile isn't "that card" any more.
+    if (!location || location->area != zone::exile ||
+        engine_detail::definition_at(b, *location).has_type(card_type::land))
+        return false;
+    play_permission_terms terms;
+    terms.alternatives = true;
+    if (!grant_temporary_cast_permission(b, entry.controller, id, std::nullopt, false, false, terms)) return false;
+    optional_choice_request request{b.priority.next_search_id++, entry.controller, entry.source->card_name,
+                                    "cast " + engine_detail::definition_at(b, *location).card_name};
+    request.cast_object_id = id;
+    progress.choice = std::move(request);
+    return true;
+}
+
+// separate_piles after the controller has separated them: the player chooses a pile and sacrifices
+// every permanent in it. True if resolution has to wait.
+bool continue_piles(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    const int player = progress.pile_player;
+    const auto& field = b.players[player].battlefield;
+    if (progress.pile_stage == 1) {
+        std::string first;
+        for (int id : progress.pile)
+            if (const permanent* object = find_permanent(b, id))
+                first += (first.empty() ? "" : ", ") + object->source->card_name;
+        progress.pile_stage = 2;
+        progress.choice = optional_choice_request{
+            b.priority.next_search_id++, player, entry.source->card_name,
+            "sacrifice the first pile (" + (first.empty() ? std::string("no permanents") : first) +
+                ") rather than the other"};
+        return true;
+    }
+    const bool first_pile = progress.optional_answer.value_or(true);
+    progress.optional_answer.reset();
+    progress.pile_stage = 0;
+    std::vector<zone_move> moves;
+    for (const auto& object : field) {
+        const bool in_first = std::find(progress.pile.begin(), progress.pile.end(), object.id) != progress.pile.end();
+        if (in_first == first_pile) moves.push_back({object.id, engine_detail::sacrifice_destination()});
+    }
+    progress.pile.clear();
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+    return b.step == turn_step::game_over || engine_detail::pending_game_event(b);
 }
 
 // `resolved`: false if it didn't resolve (every target illegal): an adventure then goes to the
@@ -636,7 +735,15 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         destination.transformed = entry.back_face;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
         // A copy ceases to exist instead (rule 707.10a: start_moves removes it).
-        if (entry.adventure && !to_library && !to_exile && resolved) {
+        if (entry.copy && entry.source->is_permanent() && resolved) {
+            // A copy of a permanent spell becomes a token as it resolves (rule 608.3f): a token with
+            // the spell's characteristics, which enters without being "created".
+            card as_token = entry.source;
+            as_token.token = true;
+            const int controller = entry.controller;
+            engine_detail::move_card(b, entry.id, destination);
+            engine_detail::create_tokens(b, controller, card_ref{std::move(as_token)}, 1, false, false, false);
+        } else if (entry.adventure && !to_library && !to_exile && resolved) {
             // Exiled instead; its caster may cast the creature while it stays there (rule 715.4).
             const int caster = entry.controller;
             const auto id = engine_detail::move_card(b, entry.id, zone_destination{zone::exile});
@@ -740,6 +847,7 @@ void engine_detail::resume_resolution(Battle& b) {
     if ((!progress.players_left.empty() || !progress.held_objects.empty()) &&
         continue_per_player(b, entry, progress))
         return;
+    if (progress.pile_stage != 0 && continue_piles(b, entry, progress)) return;
     while (progress.next_effect < progress.order.size()) {
         const effect& instruction = entry.source->effects[progress.order[progress.next_effect]];
         if (instruction.divided) {
@@ -764,6 +872,16 @@ void engine_detail::resume_resolution(Battle& b) {
             ++progress.next_effect;
             continue;
         }
+        if (instruction.action == effect_action::cast_exiled) {
+            if (resolve_cast_exiled(b, entry, progress)) return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        // "The token": the first one this ability's last create_token made that is still there.
+        int created_token = 0;
+        for (int id : progress.created_tokens)
+            if (created_token == 0 && find_permanent(b, id)) created_token = id;
         const bool chosen_target = is_chosen_target(instruction.target);
         const bool target_legal = !chosen_target || progress.legal_targets[progress.next_target];
         // "You may": ask as the instruction resolves. An instruction whose target became illegal
@@ -802,8 +920,12 @@ void engine_detail::resume_resolution(Battle& b) {
         // "Its controller may": the earlier target's controller decides. With no such player
         // (the target was illegal) nothing is asked and nothing happens.
         const bool for_target_controller = instruction.target == target_kind::target_controller;
-        const int decider = for_target_controller ? progress.target_controller : entry.controller;
-        if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice) {
+        // ("You may put that card on the bottom of that player's library" is still your choice.)
+        const int decider = for_target_controller && instruction.action != effect_action::top_to_bottom
+                                ? progress.target_controller : entry.controller;
+        const bool nothing_to_do = instruction.target == target_kind::created_token && created_token == 0;
+        if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice &&
+            !nothing_to_do) {
             if (!progress.optional_answer) {
                 progress.choice = optional_choice_request{b.priority.next_search_id++, decider,
                                                           entry.source->card_name, describe_action(instruction)};
@@ -813,8 +935,10 @@ void engine_detail::resume_resolution(Battle& b) {
             progress.optional_answer.reset();
         }
         // An up-to choice sets it once a card is chosen.
-        if (instruction.optional) progress.did_optional = target_legal && decider >= 0 && !declined && !choose_up_to;
-        if (instruction.condition == effect_condition::if_you_did && !progress.did_optional) {
+        if (instruction.optional)
+            progress.did_optional = target_legal && decider >= 0 && !declined && !choose_up_to && !nothing_to_do;
+        if (instruction.condition == effect_condition::if_you_did ? !progress.did_optional
+                : instruction.condition == effect_condition::if_you_didnt && progress.did_optional) {
             if (chosen_target) ++progress.next_target;
             ++progress.next_effect;
             continue;
@@ -920,9 +1044,12 @@ void engine_detail::resume_resolution(Battle& b) {
                     for (std::size_t i = 0; i < field.size(); ++i)
                         if (field[i].id == source->id) chosen = target{player, static_cast<int>(i)};
                 }
-        } else if (instruction.target == target_kind::self || instruction.target == target_kind::event_object) {
+        } else if (instruction.target == target_kind::self || instruction.target == target_kind::event_object ||
+                   instruction.target == target_kind::created_token) {
             // The same object only: one that left and came back is new (rule 400.7).
-            const int wanted = instruction.target == target_kind::self ? entry.source_object_id : entry.event_object_id;
+            const int wanted = instruction.target == target_kind::self ? entry.source_object_id
+                             : instruction.target == target_kind::created_token ? created_token
+                                                                                 : entry.event_object_id;
             for (int player = 0; player < 2; ++player) {
                 const auto& field = b.players[player].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i)

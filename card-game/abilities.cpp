@@ -73,6 +73,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                                                          ability->remove_counter_count))
         return false;
     if (ability->sorcery_speed && !engine_detail::sorcery_timing(b, player)) return false;
+    // "Level N" (rule 716.2a): only while the Class is level N-1.
+    if (ability->level_up > 0 && (!source || source->class_level != ability->level_up - 1)) return false;
     // Loyalty abilities (rule 606.3): once per turn per permanent, at sorcery speed unless a static
     // allows more; the cost can't remove more loyalty counters than it has (606.4).
     int loyalty_removed = 0;

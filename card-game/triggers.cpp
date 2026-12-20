@@ -65,6 +65,23 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
                                        ? engine_detail::find_spell(b, source_id)
                                        : nullptr;
     if (ability.condition.replicated && (!own_spell || own_spell->replicate == 0)) return;
+    // "A spell that targets one or more permanents": the ones it targets as it is cast.
+    std::vector<int> targeted;
+    if (ability.targets_permanent) {
+        if (const stack_entry* spell = event.copy ? nullptr : engine_detail::find_spell(b, event.object_id))
+            for (const auto& each : spell->targets)
+                if (each.permanent_id > 0 &&
+                    std::find(targeted.begin(), targeted.end(), each.permanent_id) == targeted.end())
+                    targeted.push_back(each.permanent_id);
+        if (targeted.empty()) return;
+    }
+    // A Class (rule 716): "when this Class becomes level N", or an ability it has from level N on.
+    if (ability.class_level > 0) {
+        const permanent* object = find_permanent(b, source_id);
+        if (ability.condition.event == trigger_event::becomes_level ? event.amount != ability.class_level
+                                                                    : !object || object->class_level < ability.class_level)
+            return;
+    }
     // "One or more": once for the batch, so not if this ability already triggered for it.
     if (ability.once_per_batch &&
         std::any_of(b.priority.pending.begin(), b.priority.pending.end(), [&](const stack_entry& waiting) {
@@ -78,6 +95,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.event_object_id = event.object_id;
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;
+    entry.event_permanents = std::move(targeted);
     // "When you cast this spell": the spell as cast, for copying it once it has left the stack.
     if (own_spell) entry.cast_spell = std::make_shared<const stack_entry>(*own_spell);
     b.priority.pending.push_back(std::move(entry));
@@ -127,6 +145,14 @@ void engine_detail::fire_delayed_triggers(Battle& b, trigger_step step) {
         entry.x = delayed.amount;
         b.priority.pending.push_back(std::move(entry));
     }
+}
+
+void engine_detail::player_gains_life(Battle& b, int player, int amount) {
+    if (player < 0 || player > 1 || amount <= 0) return;
+    gain_life(b.players[player], amount);
+    game_event gained{trigger_event::gains_life, 0, player};
+    gained.amount = amount;
+    raise_event(b, gained);
 }
 
 trigger_zone engine_detail::trigger_zone_of(zone area) {

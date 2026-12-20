@@ -196,6 +196,13 @@ bool cant_be_blocked_by(const Battle& b, const permanent& attacker, const perman
     return false;
 }
 
+int token_doublings(const Battle& b, int player) {
+    int count = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::double_tokens && active.source->controller == player) ++count;
+    return count;
+}
+
 bool combat_damage_unpreventable(const Battle& b, const permanent& source) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::combat_damage_unpreventable && static_affects(b, active, source))

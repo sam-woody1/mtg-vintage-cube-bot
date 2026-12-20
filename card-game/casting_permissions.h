@@ -43,6 +43,13 @@ bool cast_with_permission(Battle& b, int player, int object_id,
                           const std::optional<mana_pool>& allocation = std::nullopt,
                           int permission_id = 0, const cost_choice& choice = {});
 
+// Answers a "you may cast that card" (optional_choice_request::cast_object_id) by casting it as
+// part of the resolving ability (rule 608.2g): no timing restriction applies, the spell goes on
+// the stack and the ability carries on. While it is asked the player may activate mana abilities.
+bool cast_during_resolution(Battle& b, int player, int object_id, const std::vector<target>& targets = {},
+                            const std::optional<mana_pool>& allocation = std::nullopt, int permission_id = 0,
+                            const cost_choice& choice = {});
+
 namespace engine_detail {
 void revoke_cast_permissions(Battle& b, int object_id);
 void expire_cast_permissions(Battle& b);

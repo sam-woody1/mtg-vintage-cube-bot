@@ -44,6 +44,7 @@ struct trigger_action {
     std::size_t pending_index;
     std::vector<target> targets;
     std::vector<int> division{};   // a divided instruction's amount for each of its targets
+    std::vector<int> modes{};      // a modal triggered ability's chosen modes
 };
 // The targets of a copy of a spell: one per target, an unchosen one keeping the original's.
 struct copy_action { int request_id; std::vector<target> targets{}; };

@@ -2,6 +2,7 @@
 #include "rng.h"
 #include "battle.h"
 #include "casting_permissions.h"
+#include "static_abilities.h"
 #include "triggers.h"
 
 #include <algorithm>
@@ -372,13 +373,18 @@ void engine_detail::return_linked_exiles(Battle& b, int source_object_id, bool l
 }
 
 std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const card_ref& definition, int count,
-                                             bool tapped, bool attacking) {
+                                             bool tapped, bool attacking, bool created) {
     // Attacking only in a combat its controller is attacking in, before combat damage is over.
     const bool in_combat = b.had_attackers && controller == b.active_player &&
                            (b.step == turn_step::declare_attackers || b.step == turn_step::declare_blockers ||
                             b.step == turn_step::combat_damage);
     std::vector<int> ids;
+    b.last_created_tokens.clear();
     if (b.step == turn_step::game_over || !valid_player(controller) || !definition->token) return ids;
+    // "Twice that many of those tokens are created instead": once for each such replacement.
+    if (created)
+        for (int doubling = token_doublings(b, controller); doubling > 0 && count > 0 && count < 100000; --doubling)
+            count *= 2;
     // Entering replacements see the battlefield as it was before any of these tokens arrived.
     const bool enters_tapped = tapped || token_enters_tapped(b, definition, controller);
     for (int i = 0; i < count; ++i) {
@@ -398,8 +404,9 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
         event.object = permanent_filter_subject(b, entered);
         raise_event(b, event);
     }
+    b.last_created_tokens = ids;
     // "Whenever you create one or more tokens": once for the whole batch.
-    if (const auto first = ids.empty() ? std::nullopt : locate_card(b, ids.front())) {
+    if (const auto first = ids.empty() || !created ? std::nullopt : locate_card(b, ids.front())) {
         game_event event{trigger_event::creates_tokens, ids.front(), controller};
         event.object = permanent_filter_subject(b, b.players[first->player].battlefield[first->index]);
         raise_event(b, event);

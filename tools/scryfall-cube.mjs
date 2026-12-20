@@ -45,6 +45,8 @@ const handWrittenStats = new Set(["Adeline, Resplendent Cathar"]);
 // Storm is a keyword the engine knows; replicate is a hand-written cost option (Stage 7 part 3, lane H).
 supportedKeywords.set("storm", "storm");
 handWrittenKeywords.add("replicate");
+// Flurry is an ability word (Stage 7 part 4, lane L): its trigger is written by hand.
+handWrittenKeywords.add("flurry");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||
@@ -120,7 +122,8 @@ const faceOffset = 4000;
 
 function printedRows(entry) {
   if (!faceLayouts.has(entry.layout)) {
-    if (entry.layout !== "normal") throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
+    // A Class (layout "class") is one face: its levels are abilities written by hand.
+    if (entry.layout !== "normal" && entry.layout !== "class") throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
     return printedFace(entry, idOffset + entry.source_line, entry.keywords ?? [], entry);
   }
   const [front, face] = entry.card_faces ?? [];

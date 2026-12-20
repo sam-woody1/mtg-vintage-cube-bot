@@ -19,6 +19,9 @@ const effect* divided_instruction(const card& c, effect_event event, int ability
 // division must be empty.
 bool division_fits(const card& c, effect_event event, int ability_index, const std::vector<int>& modes, int x,
                    const std::vector<int>& division, const std::vector<stack_target>& captured);
+// A modal spell's or ability's chosen modes in printed order (rule 700.2), or nothing if the
+// choice isn't allowed. A card that isn't modal chooses none.
+std::optional<std::vector<int>> chosen_modes(const card& definition, const std::vector<int>& picked);
 // The indexes of c's effects an ability or spell carries out, in order. A modal spell's chosen
 // modes (in printed order, a repeated mode once each time) replace its modal effects.
 std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,

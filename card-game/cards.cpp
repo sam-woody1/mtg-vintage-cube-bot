@@ -265,6 +265,14 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_library_top", effect_action::exile_library_top},
     {"exile_graveyard_random", effect_action::exile_graveyard_random},
     {"copy_spell", effect_action::copy_spell},
+    {"change_control", effect_action::change_control},
+    {"cast_exiled", effect_action::cast_exiled},
+    {"graveyard_retrace", effect_action::graveyard_retrace},
+    {"top_to_bottom", effect_action::top_to_bottom},
+    {"exile_library", effect_action::exile_library},
+    {"shuffle_hand_into_library", effect_action::shuffle_hand_into_library},
+    {"separate_piles", effect_action::separate_piles},
+    {"gain_level", effect_action::gain_level},
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -288,7 +296,6 @@ std::string describe_action(const effect& e) {
         if (e.action == action) return name;
     switch (e.action) {   // built by the engine only, never loaded
         case effect_action::exile_return: return "exile_return";
-        case effect_action::change_control: return "change_control";
         default: return "unknown";
     }
 }
@@ -321,6 +328,8 @@ static target_kind parse_target(std::string_view text) {
     if (text == "self") return target_kind::self;
     if (text == "event_object") return target_kind::event_object;
     if (text == "previous_target") return target_kind::previous_target;
+    if (text == "created_token") return target_kind::created_token;
+    if (text == "event_targets") return target_kind::event_targets;
 
     throw std::runtime_error("Unknown effect target: " + std::string(text));
 }
@@ -1144,6 +1153,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "target_mv_at_most_colors_spent")
                 e.condition = effect_condition::target_mv_at_most_colors_spent;
             else if (condition == "source_matches") e.condition = effect_condition::source_matches;
+            else if (condition == "if_you_didnt") e.condition = effect_condition::if_you_didnt;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
@@ -1174,9 +1184,10 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         }
         if (row.supplied("mode")) {
             e.mode = row.integer("mode");
-            if (e.mode < 1 || e.event != effect_event::cast)
-                throw std::runtime_error("mode belongs to a spell's own effects");
-            if (e.condition == effect_condition::if_you_did || e.target == target_kind::target_controller ||
+            if (e.mode < 1 || (e.event != effect_event::cast && e.event != effect_event::triggered))
+                throw std::runtime_error("mode belongs to a spell's own effects or a permanent's triggered ability");
+            if (e.condition == effect_condition::if_you_did || e.condition == effect_condition::if_you_didnt ||
+                e.target == target_kind::target_controller ||
                 e.target == target_kind::previous_target)
                 throw std::runtime_error("a modal instruction can't depend on an earlier instruction");
         }
@@ -1340,6 +1351,13 @@ static activated_ability read_activation_row(const named_row& row, const std::st
                                 ability.condition.kind != activation_condition_kind::none))
             throw std::runtime_error("a loyalty ability has no cost but its loyalty and no condition");
         ability.crew = row.integer("crew");
+        ability.level_up = row.integer("level_up");
+        // "{cost}: Level N" (rule 716.2a): mana only, as a sorcery.
+        if (ability.level_up != 0 && (ability.level_up < 2 || !ability.sorcery_speed || ability.tap_source ||
+                                      ability.sacrifice_source || !ability.sacrifices.empty() || ability.loyalty ||
+                                      ability.from_hand || ability.crew > 0 || ability.life > 0 ||
+                                      ability.condition.kind != activation_condition_kind::none))
+            throw std::runtime_error("level_up is 2 or more, on a sorcery-speed ability that costs only mana");
         // Crew is the whole cost (rule 702.122a).
         if (ability.crew > 0 && (!ability.mana.is_free() || ability.tap_source || ability.sacrifice_source ||
                                  !ability.sacrifices.empty() || ability.return_source_to_hand ||
@@ -1478,6 +1496,7 @@ static bool reaches_creatures(target_kind kind) {
            kind == target_kind::event_object || kind == target_kind::previous_target;
 }
 static bool positive_or_x(const effect& e) { return e.amount_is_x ? e.amount == 0 : e.amount > 0; }
+static bool counted_copy(const effect& e) { return e.amount_is_storm || e.amount_is_replicate; }
 
 // What kinds of card may carry which abilities.
 static void validate_card_shape(const card& c, bool is_spell, bool is_land) {
@@ -1629,7 +1648,8 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
-                                  e.action == effect_action::remove_counter_or_sacrifice;
+                                  e.action == effect_action::remove_counter_or_sacrifice ||
+                                  e.action == effect_action::gain_level;
     if (!no_target && !amount_no_target && t == target_kind::none)
         fail("effect has no target (use 'you', 'any', ...)");
     if (t == target_kind::each_permanent && e.action != effect_action::destroy && e.action != effect_action::exile &&
@@ -1652,9 +1672,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::put_counters && e.action != effect_action::remove_counters &&
         e.action != effect_action::into_library && e.action != effect_action::damage &&
         e.action != effect_action::return_to_hand && e.action != effect_action::tap &&
-        e.action != effect_action::untap && e.action != effect_action::tap_or_untap)
+        e.action != effect_action::untap && e.action != effect_action::tap_or_untap &&
+        e.action != effect_action::change_control)
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
-             "return_to_hand, tap, untap and tap_or_untap");
+             "return_to_hand, tap, untap, tap_or_untap and change_control");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token)
         fail("token_card_id, token_tapped and token_attacking are for create_token");
     if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
@@ -1662,11 +1683,29 @@ static void validate_effect_action(const card& c, const effect& e) {
         (e.action != effect_action::damage || e.amount != 0 ||
          (t != target_kind::opponent && t != target_kind::target_opponent && t != target_kind::player)))
         fail("amount_from 'recipient_artifacts' is for damage to a player, with amount 0");
-    if (e.condition == effect_condition::if_you_did &&
+    if ((e.condition == effect_condition::if_you_did || e.condition == effect_condition::if_you_didnt) &&
         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
             return &earlier < &e && earlier.optional && earlier.event == e.event && earlier.ability_index == e.ability_index;
         }))
-        fail("if_you_did needs an earlier 'you may' instruction in the same ability");
+        fail("if_you_did and if_you_didnt need an earlier 'you may' instruction in the same ability");
+    if (t == target_kind::created_token) {
+        // "Attach this Equipment to it": the token an earlier instruction of the ability created.
+        if (e.action != effect_action::attach ||
+            std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                return &earlier < &e && earlier.action == effect_action::create_token && earlier.event == e.event &&
+                       earlier.ability_index == e.ability_index;
+            }))
+            fail("target 'created_token' is for attach after a create_token in the same ability");
+    }
+    if (t == target_kind::event_targets) {
+        // "Gain control of those permanents": the ones the trigger's spell targeted.
+        const bool from_targets = e.event == effect_event::triggered &&
+            std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                return ability.ability_index == e.ability_index && ability.targets_permanent;
+            });
+        if (!from_targets || e.action != effect_action::change_control)
+            fail("target 'event_targets' is for change_control in a trigger with targets_permanent");
+    }
     if ((e.target_optional || e.target_group != 0) && !is_chosen_target_kind(t))
         fail("target_optional and target_group need a chosen target");
     if (e.target_group < 0) fail("target_group is positive");
@@ -1701,9 +1740,15 @@ static void validate_effect_action(const card& c, const effect& e) {
         const auto trigger = std::find_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
             return ability.ability_index == e.ability_index;
         });
-        if (e.event != effect_event::triggered || trigger == c.triggers.end() ||
-            trigger->condition.event != trigger_event::deals_combat_damage || e.action != effect_action::damage)
-            fail("amount_from 'event_amount' is damage in a deals_combat_damage trigger");
+        // Or "that much" life a gains_life event gained, or a cast spell's mana value.
+        const bool amount_event = trigger != c.triggers.end() &&
+            (trigger->condition.event == trigger_event::deals_combat_damage ||
+             trigger->condition.event == trigger_event::cast || trigger->condition.event == trigger_event::gains_life);
+        if (e.event != effect_event::triggered || !amount_event || e.amount != 0 ||
+            (e.action != effect_action::damage &&
+             (e.action != effect_action::lose_life || trigger->condition.event == trigger_event::deals_combat_damage)))
+            fail("amount_from 'event_amount' is damage in a deals_combat_damage trigger, or damage or lose_life in a "
+                 "cast or gains_life trigger, with amount 0");
     }
     if (t == target_kind::previous_target &&
         e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
@@ -1778,7 +1823,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("amount_from 'half_library' is a draw for you with amount 0");
             if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_half_library && !e.amount_is_discarded &&
                 !e.amount_is_target_mana_value && !e.amount_is_target_power &&
-                !e.amount_is_moved_mana_value && !e.amount_is_colors_spent)
+                !e.amount_is_moved_mana_value && !e.amount_is_colors_spent && !e.amount_is_event_amount)
                 fail("effect needs an amount greater than 0");
             if (!reaches_players(t)) fail("draw and life effects require a player recipient");
             break;
@@ -1939,11 +1984,14 @@ static void validate_effect_action(const card& c, const effect& e) {
                            ability.condition.subject == trigger_subject::self;
                 });
             const bool counted = e.amount_is_storm || e.amount_is_replicate;
+            // (A permanent spell's copy becomes a token as it resolves; only its own cast trigger copies it.)
+            const bool spell_card = c.has_type(card_type::instant) || c.has_type(card_type::sorcery);
             if ((t != target_kind::you && t != target_kind::target_controller) ||
-                !(c.has_type(card_type::instant) || c.has_type(card_type::sorcery)) ||
+                !(spell_card || (c.is_permanent() && own_cast_trigger && !counted_copy(e))) ||
                 (e.event != effect_event::cast && !own_cast_trigger) || (counted ? e.amount != 0 : e.amount <= 0) ||
                 (counted && e.event == effect_event::cast) || e.amount_is_x || e.condition != effect_condition::none)
-                fail("copy_spell copies an instant or sorcery (its own instruction or its own cast trigger) for you "
+                fail("copy_spell copies an instant or sorcery (its own instruction or its own cast trigger) or a "
+                     "permanent spell (its own cast trigger) for you "
                      "or target_controller, a positive amount or amount_from 'storm'/'replicate'");
             break;
         }
@@ -2003,9 +2051,13 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (c.face != face_kind::prepare) fail("only a card with a prepare spell becomes prepared");
             break;
         case effect_action::attach:
-            // "Attach to target creature you control": an Equipment's own ability.
-            if (t != target_kind::creature || e.amount != 0 || e.event != effect_event::activated)
-                fail("attach is an activated ability's instruction with target 'creature' and amount 0");
+            // "Attach to target creature you control": an Equipment's own ability. Or "you may attach
+            // this Equipment to it": the token its triggered ability just created.
+            if (e.amount != 0 || (t == target_kind::creature ? e.event != effect_event::activated
+                                                             : t != target_kind::created_token ||
+                                                                   e.event != effect_event::triggered))
+                fail("attach is an activated ability's instruction with target 'creature', or a triggered "
+                     "ability's with target 'created_token', and amount 0");
             if (!c.has_subtype("Equipment")) fail("only an Equipment attaches");
             break;
         case effect_action::sacrifice_it:
@@ -2071,8 +2123,48 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (e.action == effect_action::tap_or_untap && !e.optional) fail("tap_or_untap is a 'you may' (optional 1)");
             break;
         case effect_action::exile_return:
-        case effect_action::change_control:
             fail("this action can't be loaded from card data");
+            break;
+        case effect_action::change_control:
+            // "Gain control of target artifact", for good; or of the permanents a spell targeted.
+            if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::event_targets) ||
+                e.amount != 0)
+                fail("change_control needs a chosen creature or permanent target, or 'event_targets', and amount 0");
+            break;
+        case effect_action::cast_exiled:
+            // "Exile the top card of your library. You may cast that card."
+            if (t != target_kind::you || e.amount != 0 || !e.optional ||
+                (e.event != effect_event::activated && e.event != effect_event::triggered) ||
+                std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                    return &earlier < &e && earlier.action == effect_action::exile_library_top &&
+                           earlier.target == target_kind::you && earlier.amount == 1 && earlier.event == e.event &&
+                           earlier.ability_index == e.ability_index;
+                }))
+                fail("cast_exiled is an ability's 'you may' (optional 1, target 'you', amount 0) after its "
+                     "exile_library_top of one card of yours");
+            break;
+        case effect_action::graveyard_retrace:   // an emblem: instants and sorceries in your graveyard have retrace
+            if (t != target_kind::you || e.amount != 0 || e.event != effect_event::activated ||
+                !c.has_type(card_type::planeswalker))
+                fail("graveyard_retrace is a planeswalker's emblem with target 'you' and amount 0");
+            break;
+        case effect_action::top_to_bottom:
+        case effect_action::exile_library:
+        case effect_action::shuffle_hand_into_library:
+            if (!one_player(t) || e.amount != 0)
+                fail("top_to_bottom, exile_library and shuffle_hand_into_library need one player and amount 0");
+            break;
+        case effect_action::separate_piles:
+            if (t != target_kind::player || e.amount != 0) fail("separate_piles needs target 'player' and amount 0");
+            break;
+        case effect_action::gain_level:
+            // A Class's "{cost}: Level N" (rule 716.2a): the only instruction of that ability.
+            if (t != target_kind::none || e.event != effect_event::activated ||
+                std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(),
+                             [&](const activated_ability& ability) {
+                                 return ability.index == e.ability_index && ability.level_up == e.amount;
+                             }))
+                fail("gain_level is the instruction of an activated ability with the same level_up, target 'none'");
             break;
         case effect_action::explore:
             // "Target creature you control explores" (rule 701.44).
@@ -2189,7 +2281,8 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"blocks", trigger_event::blocks}, {"transforms", trigger_event::transforms},
         {"you_become_target", trigger_event::you_become_target},
         {"player_attacks", trigger_event::player_attacks}, {"attackers_unblocked", trigger_event::attackers_unblocked},
-        {"put_into_exile", trigger_event::put_into_exile}};
+        {"put_into_exile", trigger_event::put_into_exile}, {"gains_life", trigger_event::gains_life},
+        {"becomes_level", trigger_event::becomes_level}};
     const auto found = std::find_if(std::begin(events), std::end(events),
                                     [&](const auto& each) { return event == each.first; });
     if (found == std::end(events)) throw std::runtime_error("unknown trigger event: " + event);
@@ -2227,6 +2320,17 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (row.supplied("granted")) ability.granted = row.flag("granted");
     ability.once_per_batch = row.flag("once_per_batch");
     if (row.supplied("or_copy")) condition.or_copy = row.flag("or_copy");
+    ability.targets_permanent = row.flag("targets_permanent");
+    ability.class_level = row.integer("class_level");
+    if (ability.targets_permanent && (condition.event != trigger_event::cast || condition.subject == trigger_subject::self))
+        throw std::runtime_error("targets_permanent is for cast triggers about other spells");
+    if (ability.class_level != 0 && (ability.class_level < 2 || ability.granted))
+        throw std::runtime_error("class_level is 2 or more, on a Class's own trigger");
+    if ((condition.event == trigger_event::becomes_level) &&
+        (ability.class_level == 0 || condition.subject != trigger_subject::self))
+        throw std::runtime_error("becomes_level is about the Class itself and needs its class_level");
+    if (condition.event == trigger_event::gains_life && condition.subject != trigger_subject::any)
+        throw std::runtime_error("gains_life has subject 'any': it is about a player");
     if (condition.or_copy && (condition.event != trigger_event::cast || condition.subject == trigger_subject::self))
         throw std::runtime_error("or_copy is for cast triggers about other spells (\"whenever you cast or copy\")");
     if (ability.once_per_batch && condition.event != trigger_event::leaves_battlefield &&
@@ -2322,7 +2426,8 @@ static static_ability read_static_row(const named_row& row) {
         {"add_subtype", static_effect::add_subtype},
         {"min_blockers", static_effect::min_blockers}, {"cant_be_blocked_by", static_effect::cant_be_blocked_by},
         {"combat_damage_unpreventable", static_effect::combat_damage_unpreventable},
-        {"power_equals_count", static_effect::power_equals_count}};
+        {"power_equals_count", static_effect::power_equals_count},
+        {"double_tokens", static_effect::double_tokens}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -2462,7 +2567,9 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                   event == trigger_event::draws || event == trigger_event::discards ||
                                   event == trigger_event::plays_land || event == trigger_event::creates_tokens ||
                                   event == trigger_event::you_become_target ||
-                                  event == trigger_event::player_attacks || event == trigger_event::attackers_unblocked;
+                                  event == trigger_event::player_attacks || event == trigger_event::attackers_unblocked ||
+                                  event == trigger_event::gains_life;
+        if (ability.class_level > 0 && !c.has_subtype("Class")) fail("class_level belongs to a Class");
         const bool on_battlefield_object = event == trigger_event::enters ||
                                            event == trigger_event::leaves_battlefield ||
                                            event == trigger_event::attacks ||
@@ -2718,6 +2825,27 @@ static void validate_modes(const card& c) {
     }
     const auto fail = [&](const std::string& why) { throw std::runtime_error(c.card_name + ": " + why); };
     const auto& rule = *c.modes;
+    // A permanent's modes are those of one triggered ability ("choose one —", rule 603.3c).
+    const bool of_trigger = c.is_permanent();
+    int modal_ability = 0;
+    for (const effect& e : c.effects) {
+        if (e.mode == 0) continue;
+        if ((e.event == effect_event::triggered) != of_trigger)
+            fail("a spell's modes are on its 'cast' rows, a permanent's on one triggered ability's rows");
+        if (!of_trigger) continue;
+        if (modal_ability != 0 && modal_ability != e.ability_index) fail("one modal triggered ability per card");
+        modal_ability = e.ability_index;
+        if (is_chosen_target_kind(e.target) || e.divided) fail("a modal trigger's instructions choose no targets");
+    }
+    if (of_trigger) {
+        for (const effect& e : c.effects)
+            if (e.event == effect_event::triggered && e.ability_index == modal_ability && e.mode == 0)
+                fail("every instruction of a modal ability belongs to a mode");
+        if (std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                return ability.ability_index == modal_ability && ability.granted;
+            }) || rule.repeatable || rule.escalate_discard > 0)
+            fail("a modal trigger is the permanent's own, with different modes and no escalate");
+    }
     if (rule.count < 2) fail("a modal spell has two or more modes");
     for (int mode = 1; mode <= rule.count; ++mode)
         if (std::none_of(c.effects.begin(), c.effects.end(), [mode](const effect& e) { return e.mode == mode; }))
@@ -2797,6 +2925,15 @@ static void validate_card(const card& c) {
     for (const auto& ability : c.activated_abilities)
         if (ability.loyalty && !c.has_type(card_type::planeswalker))
             throw std::runtime_error(c.card_name + ": loyalty abilities belong to planeswalkers");
+    for (const auto& ability : c.activated_abilities)
+        if (ability.level_up > 0 &&
+            (!c.has_subtype("Class") || std::count_if(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+                 return e.event == effect_event::activated && e.ability_index == ability.index;
+             }) != 1 || std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+                 return e.event == effect_event::activated && e.ability_index == ability.index &&
+                        e.action == effect_action::gain_level && e.amount == ability.level_up;
+             })))
+            throw std::runtime_error(c.card_name + ": level_up is a Class's ability with one gain_level row of that level");
     if (!c.statics.empty() && !c.is_permanent() && !is_land)
         throw std::runtime_error(c.card_name + ": static abilities belong to permanents");
     for (const auto& ability : c.statics)

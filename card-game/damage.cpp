@@ -56,7 +56,7 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
     for (const auto& hit : hits) {
         if (hit.amount <= 0) continue;
         if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer))
-            gain_life(b.players[gainer], hit.amount);
+            engine_detail::player_gains_life(b, gainer, hit.amount);
         if (hit.recipient.permanent_id == 0) {
             if (!valid_player(hit.recipient.player)) continue;
             lose_life(b.players[hit.recipient.player], hit.amount);
