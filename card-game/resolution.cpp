@@ -13,6 +13,7 @@
 #include "monarch.h"
 
 #include <algorithm>
+#include <map>
 #include <utility>
 
 namespace {
@@ -256,6 +257,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::keep, 0, filter))
                     return true;
                 break;
+            case effect_action::vote_exile:   // lane O: one vote each, for a permanent you don't control
+                if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::vote, 1, filter, 0,
+                                                          entry.controller))
+                    return true;
+                break;
             case effect_action::hand_to_library_top:
                 if (engine_detail::start_hand_to_library(b, player, count)) return true;
                 break;
@@ -297,6 +303,16 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             case effect_action::exile_chosen:
                 for (int id : held) moves.push_back({id, {zone::exile}});
                 break;
+            case effect_action::vote_exile: {
+                // "Exile each permanent with the most votes or tied for most votes", together.
+                std::map<int, int> votes;
+                for (int id : held) ++votes[id];
+                int most = 0;
+                for (const auto& [id, count] : votes) most = std::max(most, count);
+                for (const auto& [id, count] : votes)
+                    if (count == most && find_permanent(b, id)) moves.push_back({id, {zone::exile}});
+                break;
+            }
             case effect_action::untap_chosen:
                 for (int id : held)
                     if (auto* object = find_permanent(b, id)) engine_detail::untap_permanent(*object);
@@ -673,10 +689,29 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             deal_damage(b, {hit(*fighter, other), hit(other, *fighter)});
             return must_wait();
         }
+        case effect_action::event_object_damage: {
+            // Lane O: "that creature deals damage equal to its power to any target". It deals the
+            // damage itself (deathtouch, lifelink); one that has left uses its last known power.
+            const auto recipient = capture_damage_recipient(b, chosen);
+            if (!recipient) return false;
+            if (const permanent* object = find_permanent(b, entry.event_object_id)) {
+                deal_damage(b, {{*recipient, std::max(current_power(b, *object), 0), object->id,
+                                 object->source->card_name, current_has_keyword(b, *object, keyword::deathtouch)}});
+            } else {
+                deal_damage(b, {{*recipient, source_power(b, entry.event_object_id), entry.id,
+                                 entry.source->card_name}});
+            }
+            return must_wait();
+        }
+        case effect_action::vote_exile:
+            // Lane O: will of the council. Starting with you, each player votes (rule 701.38).
+            progress.players_left = {entry.controller, 1 - entry.controller};
+            return continue_per_player(b, entry, progress);
         case effect_action::library_look:
             return instruction.look() &&
                 start_library_look(b, entry.controller, *instruction.look(),
                                    instruction.amount_is_x ? entry.x
+                                   : instruction.amount_is_event_amount ? entry.event_amount   // "mill that many"
                                    : instruction.amount_is_count
                                        ? count_controlled(b, entry.controller, instruction.count_filter,
                                                           entry.source_object_id)

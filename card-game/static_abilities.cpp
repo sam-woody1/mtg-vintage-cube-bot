@@ -77,16 +77,30 @@ bool static_affects(const Battle& b, const active_static& active, const permanen
     return matches_filter(active.ability->filter, permanent_filter_subject(b, object), active.source->controller);
 }
 
+namespace {
+constexpr card_type every_card_type[] = {card_type::creature, card_type::instant, card_type::sorcery,
+                                         card_type::land, card_type::artifact, card_type::enchantment,
+                                         card_type::planeswalker};
+
+bool graveyard_has_type(const Battle& b, int player, card_type kind) {
+    const auto& graveyard = b.players[player].graveyard;
+    return std::any_of(graveyard.begin(), graveyard.end(),
+                       [kind](const card_instance& each) { return each.source->has_type(kind); });
+}
+}
+
 bool has_delirium(const Battle& b, int player) {
-    static constexpr card_type kinds[] = {card_type::creature, card_type::instant, card_type::sorcery,
-                                          card_type::land, card_type::artifact, card_type::enchantment,
-                                          card_type::planeswalker};
     int found = 0;
-    for (const auto kind : kinds)
-        if (std::any_of(b.players[player].graveyard.begin(), b.players[player].graveyard.end(),
-                        [kind](const card_instance& each) { return each.source->has_type(kind); }))
-            ++found;
+    for (const auto kind : every_card_type)
+        if (graveyard_has_type(b, player, kind)) ++found;
     return found >= 4;
+}
+
+int graveyard_card_types(const Battle& b) {
+    int found = 0;
+    for (const auto kind : every_card_type)
+        if (graveyard_has_type(b, 0, kind) || graveyard_has_type(b, 1, kind)) ++found;
+    return found;
 }
 
 int land_plays_allowed(const Battle& b, int player) {

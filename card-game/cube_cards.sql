@@ -284,6 +284,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1049, 'Exorcise', '{1}{W}', 'Exile target artifact, enchantment, or creature with power 4 or greater.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1049, 'Sorcery');
 
+-- Council's Judgment (CubeList.txt line 51) https://scryfall.com/card/otc/79/councils-judgment
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1051, 'Council''s Judgment', '{1}{W}{W}', 'Will of the council — Starting with you, each player votes for a nonland permanent you don''t control. Exile each permanent with the most votes or tied for most votes.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1051, 'Sorcery');
+
 -- Portable Hole (CubeList.txt line 53) https://scryfall.com/card/afr/33/portable-hole
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1053, 'Portable Hole', '{W}', 'When this artifact enters, exile target nonland permanent an opponent controls with mana value 2 or less until this artifact leaves the battlefield.', NULL, NULL, NULL);
@@ -694,6 +699,15 @@ INSERT INTO card_supertypes VALUES (1142, 'Legendary');
 INSERT INTO card_subtypes VALUES (1142, 'Mutant'), (1142, 'Ninja'), (1142, 'Human');
 INSERT INTO card_keywords VALUES (1142, 'menace');
 
+-- Barrowgoyf (CubeList.txt line 143) https://scryfall.com/card/plst/M3C-102/barrowgoyf
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1143, 'Barrowgoyf', '{2}{B}', 'Deathtouch, lifelink
+Barrowgoyf''s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.
+Whenever this creature deals combat damage to a player, you may mill that many cards. If you do, you may put a creature card from among them into your hand.', 0, 1, NULL);
+INSERT INTO card_types VALUES (1143, 'Creature');
+INSERT INTO card_subtypes VALUES (1143, 'Lhurgoyf');
+INSERT INTO card_keywords VALUES (1143, 'lifelink'), (1143, 'deathtouch');
+
 -- Sedgemoor Witch (CubeList.txt line 144) https://scryfall.com/card/stx/86/sedgemoor-witch
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1144, 'Sedgemoor Witch', '{2}{B}', 'Menace
@@ -1074,6 +1088,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1218, 'Flametongue Kavu', '{3}{R}', 'When this creature enters, it deals 4 damage to target creature.', 4, 2, NULL);
 INSERT INTO card_types VALUES (1218, 'Creature');
 INSERT INTO card_subtypes VALUES (1218, 'Kavu');
+
+-- Pyrogoyf (CubeList.txt line 220) https://scryfall.com/card/aa2/12/pyrogoyf
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1220, 'Pyrogoyf', '{3}{R}', 'Pyrogoyf''s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.
+Whenever this creature or another Lhurgoyf creature you control enters, that creature deals damage equal to its power to any target.', 0, 1, NULL);
+INSERT INTO card_types VALUES (1220, 'Creature');
+INSERT INTO card_subtypes VALUES (1220, 'Lhurgoyf');
 
 -- Fury (CubeList.txt line 221) https://scryfall.com/card/ecc/50/fury
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2710,6 +2731,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1523, 'Bloodstained Mire', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1523, 'Land');
 
+-- Boseiju, Who Endures (CubeList.txt line 524) https://scryfall.com/card/neo/266/boseiju-who-endures
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1524, 'Boseiju, Who Endures', '', '{T}: Add {G}.
+Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1524, 'Land');
+INSERT INTO card_supertypes VALUES (1524, 'Legendary');
+
 -- Castle Doom (CubeList.txt line 525) https://scryfall.com/card/msh/263/castle-doom
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1525, 'Castle Doom', '', '{T}: Add {C}.
@@ -2772,6 +2800,13 @@ INSERT INTO card_types VALUES (1535, 'Land');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1536, 'Misty Rainforest', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1536, 'Land');
+
+-- Otawara, Soaring City (CubeList.txt line 538) https://scryfall.com/card/neo/271/otawara-soaring-city
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1538, 'Otawara, Soaring City', '', '{T}: Add {U}.
+Channel — {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner''s hand. This ability costs {1} less to activate for each legendary creature you control.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1538, 'Land');
+INSERT INTO card_supertypes VALUES (1538, 'Legendary');
 
 -- Polluted Delta (CubeList.txt line 539) https://scryfall.com/card/mh3/224/polluted-delta
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

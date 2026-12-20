@@ -19,7 +19,10 @@ enum class permanent_choice_purpose {
     keep,
     // "Separate all permanents target player controls into two piles": the chooser picks any
     // number of `owner`'s permanents for the first pile; the rest are the second.
-    pile
+    pile,
+    // Lane O, will of the council: one vote (exactly one pick) for a permanent matching the filter that
+    // the spell's controller (vote_controller) doesn't control, on either battlefield.
+    vote
 };
 
 // A paused choice of permanents the chooser controls, while a spell or ability resolves.
@@ -31,6 +34,7 @@ struct permanent_choice_request {
     target_filter filter;   // empty: any permanent
     int excluded_id = 0;    // "another": the resolving ability's source, which can't be chosen
     int owner = -1;         // pile: whose permanents are chosen from (-1: the chooser's)
+    int vote_controller = -1;   // vote: the player whose permanents can't be voted for
 };
 
 struct permanent_choice_option {
@@ -63,5 +67,5 @@ namespace engine_detail {
 // resolution_progress::held_objects. True only if it paused for the choice.
 // `excluded_id`: a permanent that can't be chosen ("sacrifice another creature": the source).
 bool start_permanent_choice(Battle& b, int chooser, permanent_choice_purpose purpose, int count,
-                            const target_filter& filter, int excluded_id = 0);
+                            const target_filter& filter, int excluded_id = 0, int vote_controller = -1);
 }

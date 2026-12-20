@@ -315,7 +315,8 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     for (const auto& active : active_statics(b)) {
         const auto& ability = *active.ability;
         if (ability.effect == static_effect::power_equals_count ||
-            ability.effect == static_effect::stats_equal_domain)
+            ability.effect == static_effect::stats_equal_domain ||
+            ability.effect == static_effect::stats_equal_graveyard_types)
             defining.push_back(active);
         if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&
             ability.effect != static_effect::add_subtype)
@@ -371,11 +372,16 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     // Layer 7a: "power is equal to the number of ...", counted with types and abilities applied.
     // Domain: "power and toughness are each equal to the number of basic land types among lands
     // you control", with the land types the type layer has given them.
-    struct definition { std::size_t at; std::int64_t count; bool toughness; };
+    // Lhurgoyfs: card types among cards in all graveyards, toughness that number plus `amount`.
+    struct definition { std::size_t at; std::int64_t count; bool toughness; int toughness_bonus = 0; };
     std::vector<definition> defined;
     for (const auto& active : defining)
         for (std::size_t i = 0; i < board.size(); ++i) {
             if (board[i].object->id != active.source->id) continue;
+            if (active.ability->effect == static_effect::stats_equal_graveyard_types) {
+                defined.push_back({i, graveyard_card_types(b), true, active.ability->amount});
+                continue;
+            }
             std::int64_t count = 0;
             if (active.ability->effect == static_effect::stats_equal_domain) {
                 for (const char* type : {"Plains", "Island", "Swamp", "Mountain", "Forest"})
@@ -394,7 +400,7 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         }
     for (const auto& each : defined) {
         board[each.at].power = each.count;
-        if (each.toughness) board[each.at].toughness = each.count;
+        if (each.toughness) board[each.at].toughness = each.count + each.toughness_bonus;
     }
     apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
     apply_layer(effects, layer::base_stats, board);

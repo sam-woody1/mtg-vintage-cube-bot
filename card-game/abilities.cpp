@@ -47,6 +47,16 @@ bool cards_fit(const std::vector<card_instance>& zone_cards, const std::vector<i
 }
 }
 
+mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability) {
+    mana_cost cost = ability.mana;
+    if (ability.cost_reduction_filter.empty()) return cost;
+    int count = 0;
+    for (const auto& object : b.players[player].battlefield)
+        if (matches_filter(ability.cost_reduction_filter, permanent_filter_subject(b, object), player)) ++count;
+    cost.generic_cost = std::max(0, cost.generic_cost - count);
+    return cost;
+}
+
 bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                       const std::vector<target>& targets, const activation_payment& payment) {
     if (player < 0 || player > 1 || priority_player(b) != player || ability_index <= 0) return false;
@@ -137,8 +147,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     cost_choice mana_choice = payment.choice;
     if (ability->loyalty_x) mana_choice.x = 0;
     if (ability->life > state.life) return false;   // rule 119.4
-    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, ability->mana, mana_choice,
-                                                       payment.mana);
+    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life,
+                                                       activation_mana_cost(b, player, *ability), mana_choice, payment.mana);
     if (!cost) return false;
 
     stack_entry entry{stack_entry_kind::activated_ability, player, definition,
