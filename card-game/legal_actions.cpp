@@ -478,14 +478,17 @@ struct lister {
     // other than the source with power above 0. First the strongest ones until there is enough
     // power; then each set with enough power that needs every member, fewest members first, at most
     // cost_card_sets in all (after looking at crew_subsets_scanned sets). Empty if they can't crew.
-    std::vector<std::vector<int>> crew_choices(int needed, int source_id) const {
+    std::vector<std::vector<int>> crew_choices(int needed, int source_id, bool saddle = false) const {
         std::vector<int> ids, power;
-        for (const auto& object : b.players[player].battlefield)
+        for (const auto& object : b.players[player].battlefield) {
+            // Lane T: saddle counts power, without crew bonuses.
+            const int each = saddle ? current_power(b, object) : crew_power(b, object);
             if (object.id != source_id && !object.tapped && current_has_type(b, object, card_type::creature) &&
-                crew_power(b, object) > 0) {
+                each > 0) {
                 ids.push_back(object.id);
-                power.push_back(crew_power(b, object));
+                power.push_back(each);
             }
+        }
         std::vector<std::size_t> strongest(ids.size());
         for (std::size_t i = 0; i < strongest.size(); ++i) strongest[i] = i;
         std::stable_sort(strongest.begin(), strongest.end(), [&](std::size_t x, std::size_t y) { return power[x] > power[y]; });
@@ -536,7 +539,7 @@ struct lister {
         const auto exiles = id_subsets(graveyard, ability.exile_graveyard_cost, ability.exile_graveyard_cost,
                                        cost_card_sets);
         std::vector<std::vector<int>> crews{{}};
-        if (ability.crew > 0) crews = crew_choices(ability.crew, source_id);
+        if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
         const bool x_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [&](const effect& e) {
             return e.targets_x && e.event == effect_event::activated && e.ability_index == ability.index;
         });

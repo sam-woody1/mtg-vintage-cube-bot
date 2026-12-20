@@ -807,6 +807,13 @@ INSERT INTO card_subtypes VALUES (4133, 'Eye'), (4133, 'Horror');
 INSERT INTO card_keywords VALUES (4133, 'menace');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1133, 4133, 'transform', 'B');
 
+-- Caustic Bronco (CubeList.txt line 136) https://scryfall.com/card/otj/82/caustic-bronco
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1136, 'Caustic Bronco', '{1}{B}', 'Whenever this creature attacks, reveal the top card of your library and put it into your hand. You lose life equal to that card''s mana value if this creature isn''t saddled. Otherwise, each opponent loses that much life.
+Saddle 3 (Tap any number of other creatures you control with total power 3 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)', 2, 2, NULL);
+INSERT INTO card_types VALUES (1136, 'Creature');
+INSERT INTO card_subtypes VALUES (1136, 'Snake'), (1136, 'Horse'), (1136, 'Mount');
+
 -- Dark Confidant (CubeList.txt line 137) https://scryfall.com/card/fin/94/dark-confidant
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1137, 'Dark Confidant', '{1}{B}', 'At the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.', 2, 1, NULL);

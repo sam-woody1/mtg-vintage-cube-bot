@@ -3954,3 +3954,14 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1213,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, amount_from)
     VALUES (1213, 1, 'triggered', 'damage', 0, 'any', 1, 'another', 'event_amount'),
            (1213, 2, 'triggered', 'no_life_gain', 0, 'previous_target', 1, NULL, NULL);
+
+-- Caustic Bronco: Whenever this creature attacks, reveal the top card of your library and put it into
+-- your hand. You lose life equal to that card's mana value if this creature isn't saddled.
+-- Otherwise, each opponent loses that much life. / Saddle 3
+INSERT INTO card_activated_abilities (card_id, ability_index, crew, saddle) VALUES (1136, 2, 3, 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1136, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, condition)
+    VALUES (1136, 1, 'triggered', 'top_to_hand', 1, 'you', 1, NULL, NULL),
+           (1136, 2, 'triggered', 'lose_life', 0, 'you', 1, 'moved_mana_value', 'source_not_saddled'),
+           (1136, 3, 'triggered', 'lose_life', 0, 'opponent', 1, 'moved_mana_value', 'source_saddled'),
+           (1136, 1, 'activated', 'become_saddled', 0, 'self', 2, NULL, NULL);

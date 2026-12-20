@@ -362,6 +362,46 @@ void test_dealt_damage(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(triggers == 1 && g.b.players[0].life == 16);
 }
 
+void test_saddle(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane T: saddle\n";
+    fixture f(deck, all);
+    const int mule = f.field(0, "Trail Mule");
+    const int bear = f.field(0, "Grizzly Bear");
+    const int pilot = f.field(0, "Pilot");   // 1/1 that crews as though 3: saddle doesn't count that
+    f.b.players[0].life = 20;
+    const auto saddle = [&](std::vector<int> tapped) {
+        activation_payment payment;
+        payment.choice.tap_ids = std::move(tapped);
+        engine_detail::grant_priority(f.b, 0);
+        return apply_game_action(f.b, {0, activate_action{mule, 2, {}, payment}});
+    };
+    CHECK(!saddle({mule}));    // not itself
+    CHECK(!saddle({pilot}));   // power 1 is short of 2
+    advance_to(f.b, turn_step::begin_combat);
+    CHECK(!saddle({bear}));    // only as a sorcery
+    fixture g(deck, all);
+    const int other_mule = g.field(0, "Trail Mule");
+    const int other_bear = g.field(0, "Grizzly Bear");
+    g.b.players[0].life = 20;
+    activation_payment payment;
+    payment.choice.tap_ids = {other_bear};
+    engine_detail::grant_priority(g.b, 0);
+    CHECK(apply_game_action(g.b, {0, activate_action{other_mule, 2, {}, payment}}));
+    resolve_pending(g.b);
+    CHECK(find_permanent(g.b, other_bear)->tapped && !find_permanent(g.b, other_mule)->tapped);
+    advance_to(g.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(g.b, {g.index_of(0, other_mule)}, {}));
+    resolve_pending(g.b);
+    CHECK(g.b.players[0].life == 22);
+    // Next turn it is no longer saddled.
+    g.next_upkeep_of(0);
+    advance_to(g.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(g.b, {g.index_of(0, other_mule)}, {}));
+    resolve_pending(g.b);
+    CHECK(g.b.players[0].life == 22);
+    (void)bear;
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_triggers SET event = 'step_begins', subject = 'any', step = 'upkeep' WHERE card_id = 580 AND "
@@ -408,6 +448,12 @@ void test_rejected_rows() {
          "ability_cost_reduction with a controller term"},
         {"UPDATE card_static_abilities SET affects = 'self' WHERE card_id = 590", "ability_cost_reduction on itself"},
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 592", "no_life_gain for you"},
+        {"UPDATE card_activated_abilities SET crew = 0 WHERE card_id = 593", "saddle without its power"},
+        {"DELETE FROM card_subtypes WHERE card_id = 593", "saddle on a creature that is not a Mount"},
+        {"UPDATE card_activated_abilities SET sorcery_speed = 1 WHERE card_id = 593", "saddle with sorcery_speed"},
+        {"UPDATE card_activated_abilities SET saddle = 0 WHERE card_id = 593", "become_saddled on a crew ability"},
+        {"UPDATE card_effects SET target = 'creature' WHERE card_id = 593 AND event = 'activated'",
+         "become_saddled on a target"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 592", "no_life_gain with an amount"},
         {"UPDATE card_effects SET amount = 2 WHERE card_id = 591", "event_amount damage with an amount"},
         {"UPDATE card_effects SET action = 'draw', target = 'you' WHERE card_id = 591",
@@ -426,5 +472,6 @@ void run_creature_trigger_tests(const std::vector<card>& deck, const std::vector
     test_discard_batch_and_end_step(deck, all);
     test_ability_cost_reduction(deck, all);
     test_dealt_damage(deck, all);
+    test_saddle(deck, all);
     test_rejected_rows();
 }

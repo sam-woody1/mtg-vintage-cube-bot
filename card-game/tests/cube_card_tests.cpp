@@ -89,7 +89,7 @@ std::vector<ability_cost> printed_costs(const card& c) {
         }
         // Keyword costs: "Equip {N}" is that mana; "Crew N" taps creatures.
         static const std::regex equip(R"(^Equip ((\{[^}]+\})+)$)");
-        static const std::regex crew(R"(^Crew (\d+)$)");
+        static const std::regex crew(R"(^(?:Crew|Saddle) (\d+)$)");   // lane T: saddle is crew-like
         if (std::regex_match(line, match, equip)) {
             ability_cost printed;
             printed.mana = mana_in(match[1].str());

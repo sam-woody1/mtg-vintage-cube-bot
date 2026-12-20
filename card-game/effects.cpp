@@ -309,6 +309,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             for (int player : players) engine_detail::shuffle_library(b, player);
             break;
         }
+        case effect_action::become_saddled:   // lane T: until end of turn (or until it leaves)
+            for (int id : permanent_ids(b, targets))
+                if (permanent* object = find_permanent(b, id)) object->saddled_turn = b.turn_number;
+            break;
         case effect_action::cant_block:
         case effect_action::cant_be_blocked:
             for (const auto& each : targets) {

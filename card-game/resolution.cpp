@@ -40,6 +40,12 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
         case effect_condition::library_empty: return b.players[entry.controller].library.empty();
         case effect_condition::another_target: return true;   // lane T: resolution checks the target
+        case effect_condition::source_saddled:       // lane T
+        case effect_condition::source_not_saddled: {
+            const permanent* source = find_permanent(b, entry.source_object_id);
+            const bool saddled = source && source->saddled_turn == b.turn_number && b.turn_number > 0;
+            return saddled == (instruction.condition == effect_condition::source_saddled);
+        }
         case effect_condition::looked_at_library:   // lane Q (Thassa's Oracle)
             return progress.looked_amount >= static_cast<int>(b.players[entry.controller].library.size());
         case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count;

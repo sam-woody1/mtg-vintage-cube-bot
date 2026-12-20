@@ -304,6 +304,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"get_energy", effect_action::get_energy}, {"pay_energy", effect_action::pay_energy},   // lane T
     {"monstrosity", effect_action::monstrosity},                                            // lane T
     {"no_life_gain", effect_action::no_life_gain},                                          // lane T
+    {"become_saddled", effect_action::become_saddled},                                      // lane T
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1323,6 +1324,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "sacrificed_matches") e.condition = effect_condition::sacrificed_matches;
             else if (condition == "looked_at_library") e.condition = effect_condition::looked_at_library;   // lane Q
             else if (condition == "another_target") e.condition = effect_condition::another_target;   // lane T
+            else if (condition == "source_saddled") e.condition = effect_condition::source_saddled;   // lane T
+            else if (condition == "source_not_saddled") e.condition = effect_condition::source_not_saddled;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
@@ -1585,6 +1588,9 @@ static activated_ability read_activation_row(const named_row& row, const std::st
                                 ability.condition.kind != activation_condition_kind::none))
             throw std::runtime_error("a loyalty ability has no cost but its loyalty and no condition");
         ability.crew = row.integer("crew");
+        ability.saddle = row.flag("saddle");   // lane T
+        if (ability.saddle && (ability.crew <= 0 || ability.sorcery_speed))
+            throw std::runtime_error("saddle needs crew N (its power) and is a sorcery by itself (sorcery_speed 0)");
         ability.level_up = row.integer("level_up");
         // "{cost}: Level N" (rule 716.2a): mana only, as a sorcery.
         if (ability.level_up != 0 && (ability.level_up < 2 || !ability.sorcery_speed || ability.tap_source ||
@@ -2218,7 +2224,7 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::prepare && e.action != effect_action::transform &&
             e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
             e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
-            e.action != effect_action::monstrosity &&   // lane T
+            e.action != effect_action::monstrosity && e.action != effect_action::become_saddled &&   // lane T
             e.action != effect_action::endure && e.action != effect_action::gain_ability &&
             e.action != effect_action::create_token_copy)   // lane S: "a copy of it" (Vaultborn Tyrant)
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
@@ -2763,6 +2769,14 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::flip_coin:   // "Flip a coin": 'won_flip' and 'lost_flip' rows follow it
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
+            break;
+        case effect_action::become_saddled:   // lane T: a saddle ability's only instruction
+            if (t != target_kind::self || e.amount != 0 || e.event != effect_event::activated || e.optional ||
+                std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(),
+                             [&](const activated_ability& ability) {
+                                 return ability.index == e.ability_index && ability.saddle;
+                             }))
+                fail("become_saddled is a saddle ability's instruction with target 'self' and amount 0");
             break;
         case effect_action::no_life_gain:   // lane T: "they can't gain life for the rest of the game"
             if ((t != target_kind::previous_target && t != target_kind::player && t != target_kind::target_opponent &&
@@ -4035,8 +4049,11 @@ static void validate_card(const card& c) {
     for (const auto& ability : c.mana_abilities)
         if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
     for (const auto& ability : c.activated_abilities)
-        if (ability.crew > 0 && !c.has_subtype("Vehicle"))
+        if (ability.crew > 0 && !ability.saddle && !c.has_subtype("Vehicle"))
             throw std::runtime_error(c.card_name + ": only a Vehicle has crew");
+    for (const auto& ability : c.activated_abilities)   // lane T (rule 702.171)
+        if (ability.saddle && !c.has_subtype("Mount"))
+            throw std::runtime_error(c.card_name + ": only a Mount has saddle");
     bool has_cast_effect = false;
     for (const effect& e : c.effects) {
         has_cast_effect |= e.event == effect_event::cast;

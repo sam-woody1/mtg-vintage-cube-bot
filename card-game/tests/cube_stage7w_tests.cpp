@@ -19,7 +19,7 @@
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
     "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw",
-    "Inti, Seneschal of the Sun", "Forensic Gadgeteer", "Does Machines", "Screaming Nemesis"};
+    "Inti, Seneschal of the Sun", "Forensic Gadgeteer", "Does Machines", "Screaming Nemesis", "Caustic Bronco"};
 
 namespace {
 target at(int id) {
@@ -355,6 +355,41 @@ void test_screaming_nemesis(const std::vector<card>& deck, const std::vector<car
            "3 damage to a creature; no player is barred from gaining life");
 }
 
+void test_caustic_bronco(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Caustic Bronco";
+    {   // Not saddled: you lose life equal to the card's mana value.
+        fixture f(deck, all);
+        const int bronco = f.field(0, name);
+        put_on_library_top(f.b, 0, f.get("Grizzly Bear"));   // mana value 2
+        f.b.players[0].life = 20;
+        f.b.players[1].life = 20;
+        f.attack({bronco});
+        resolve_pending(f.b);
+        report(f.in_zone(f.b.players[0].hand, "Grizzly Bear") != 0 && f.life(0) == 18 && f.life(1) == 20, name,
+               "attacks: the top card to hand; not saddled, you lose 2");
+    }
+    {   // Saddled (other creatures with power 3): each opponent loses that much instead.
+        fixture f(deck, all);
+        const int bronco = f.field(0, name);
+        const int bear = f.field(0, "Grizzly Bear");
+        const int other = f.field(0, "Grizzly Bear");
+        put_on_library_top(f.b, 0, f.get("Sol Ring"));   // mana value 1
+        f.b.players[0].life = 20;
+        f.b.players[1].life = 20;
+        activation_payment one;
+        one.choice.tap_ids = {bear};
+        report(!f.activate(0, bronco, 2, {}, {}, one), name, "saddle 3: power 2 isn't enough");
+        activation_payment two;
+        two.choice.tap_ids = {bear, other};
+        report(f.activate(0, bronco, 2, {}, {}, two), name, "saddle 3 with two bears");
+        resolve_pending(f.b);
+        f.attack({bronco});
+        resolve_pending(f.b);
+        report(f.in_zone(f.b.players[0].hand, "Sol Ring") != 0 && f.life(0) == 20 && f.life(1) == 19, name,
+               "saddled: each opponent loses 1");
+    }
+}
+
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
     fixture f(deck, all);
@@ -534,4 +569,5 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_forensic_gadgeteer(deck, all);
     test_does_machines(deck, all);
     test_screaming_nemesis(deck, all);
+    test_caustic_bronco(deck, all);
 }

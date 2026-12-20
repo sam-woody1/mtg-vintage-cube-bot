@@ -134,6 +134,11 @@ CREATE TABLE card_activated_abilities (
     -- Lane T: boast is condition 'attacked_this_turn' ("only if this creature attacked this turn") and
     -- once_each_turn 1 ("and only once each turn"); a permanent's ability only.
     once_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_each_turn IN (0, 1)),
+    -- Lane T: Saddle N (rule 702.171): crew N and saddle 1. Tap other untapped creatures you control
+    -- with total power N or more (crew bonuses don't count), only as a sorcery (sorcery_speed stays
+    -- 0); its one instruction is 'become_saddled' (target 'self'): saddled until end of turn. Effect
+    -- conditions 'source_saddled' and 'source_not_saddled' ask about the source as they resolve.
+    saddle INTEGER NOT NULL DEFAULT 0 CHECK (saddle IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -1050,7 +1055,8 @@ CREATE TABLE card_effects (
                                         'if_you_didnt',
                                         'lost_flip', 'won_flip', 'no_target_chosen',
                                         'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches',
-                                        'looked_at_library', 'another_target')),
+                                        'looked_at_library', 'another_target', 'source_saddled',
+                                        'source_not_saddled')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -3371,4 +3377,16 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter) VALUE
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from) VALUES
     (591, 1, 'triggered', 'damage', 0, 'target_opponent', 1, 'event_amount'),
     (592, 1, 'triggered', 'no_life_gain', 0, 'target_opponent', 1, NULL);
+-- Lane T: Trail Mule: "Whenever this creature attacks while saddled, you gain 2 life. Saddle 2"
+-- (checked as the trigger resolves).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (593, 'Trail Mule', '{1}{G}', 'Whenever this creature attacks while saddled, you gain 2 life.
+Saddle 2', 2, 2);
+INSERT INTO card_types VALUES (593, 'Creature');
+INSERT INTO card_subtypes VALUES (593, 'Mount');
+INSERT INTO card_activated_abilities (card_id, ability_index, crew, saddle) VALUES (593, 2, 2, 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (593, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition) VALUES
+    (593, 1, 'triggered', 'gain_life', 2, 'you', 1, 'source_saddled'),
+    (593, 1, 'activated', 'become_saddled', 0, 'self', 2, NULL);
 COMMIT;

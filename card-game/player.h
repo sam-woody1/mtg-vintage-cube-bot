@@ -27,6 +27,7 @@ struct permanent : card_instance {
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
     bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)
     int attacked_turn = 0;    // lane T: Battle::turn_number when it was last declared as an attacker (boast)
+    int saddled_turn = 0;     // lane T: Battle::turn_number when it became saddled (until end of turn)
     // Lane T: "Activate only once each turn" for an activated ability: its index and the turn it was
     // last activated in.
     std::map<int, int> ability_turns{};

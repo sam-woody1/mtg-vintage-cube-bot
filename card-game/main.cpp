@@ -493,7 +493,7 @@ static bool do_activation(Battle& b, int player) {
         if (!read_int(payment.choice.x)) return false;
     }
     if (ability->crew > 0) {
-        std::cout << "Crew " << ability->crew << ": how many creatures tap? ";
+        std::cout << (ability->saddle ? "Saddle " : "Crew ") << ability->crew << ": how many creatures tap? ";
         int count;
         if (!read_int(count)) return false;
         for (int i = 0; i < count; ++i) {

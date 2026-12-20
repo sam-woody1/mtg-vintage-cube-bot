@@ -138,9 +138,12 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
             if (!crew || crew->controller != player || crew->tapped || !current_has_type(b, *crew, card_type::creature) ||
                 std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)
                 return false;
-            power += crew_power(b, *crew);
+            // Lane T: saddle taps other creatures, by their power (crew bonuses are for crewing).
+            if (ability->saddle && ids[i] == source_id) return false;
+            power += ability->saddle ? std::max(current_power(b, *crew), 0) : crew_power(b, *crew);
         }
         if (power < ability->crew) return false;
+        if (ability->saddle && !engine_detail::sorcery_timing(b, player)) return false;
     }
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     const auto& instructions = definition.effects;

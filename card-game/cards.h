@@ -214,7 +214,8 @@ enum class effect_action {
     get_energy,              // "you get {E}{E}": the controller gets `amount` energy counters
     pay_energy,              // "you may pay {E}{E}{E}" (amount N), or "you may pay any amount of {E}" (amount 0)
     monstrosity,             // lane T: "Monstrosity N" (rule 701.37): N +1/+1 counters if it isn't monstrous
-    no_life_gain             // lane T: the player can't gain life for the rest of the game
+    no_life_gain,            // lane T: the player can't gain life for the rest of the game
+    become_saddled           // lane T: saddle's "This Mount becomes saddled until end of turn"
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -469,6 +470,9 @@ enum class effect_condition {
     looked_at_library,
     // Lane T (backup): the chosen target isn't the ability's source ("If that's another creature").
     another_target,
+    // Lane T (saddle, rule 702.171): the source is (or isn't) saddled as the instruction resolves.
+    source_saddled,
+    source_not_saddled,
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -702,6 +706,9 @@ struct activated_ability {
     bool exhaust = false;
     // Lane T: "Activate only once each turn" (permanent::ability_turns).
     bool once_each_turn = false;
+    // Lane T: Saddle N (rule 702.171): `crew` holds N; the tapped creatures are other than this one,
+    // counted by their power, and it is activated only as a sorcery.
+    bool saddle = false;
     // "This ability costs {1} less to activate for each <filter> you control" (Channel): generic
     // mana only, never below {0}. Empty: no reduction.
     target_filter cost_reduction_filter{};
