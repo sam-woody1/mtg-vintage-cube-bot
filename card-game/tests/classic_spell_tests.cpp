@@ -121,6 +121,23 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET player = NULL WHERE card_id = 522", "a casting ban on nobody"},
         {"UPDATE card_static_abilities SET condition = 'your_turn' WHERE card_id = 170 AND position = 1", "your_turn on a stat change"},
         {"UPDATE card_static_abilities SET affects = 'self' WHERE card_id = 522", "a casting ban on a permanent"},
+        {"UPDATE card_effects SET amount = 0 WHERE card_id = 1002 AND action = 'endure'", "endure 0"},
+        {"UPDATE card_effects SET token_card_id = NULL WHERE card_id = 1002 AND action = 'endure'",
+         "endure with no Spirit token"},
+        {"UPDATE card_effects SET target = 'you' WHERE card_id = 1002 AND action = 'endure'", "endure on a player"},
+        {"UPDATE card_effects SET token_card_id = NULL WHERE card_id = 1141 AND action = 'amass' AND ability_index = 1",
+         "amass with no Army token"},
+        {"UPDATE card_effects SET amount = 0 WHERE card_id = 1141 AND action = 'amass' AND ability_index = 1", "amass 0"},
+        {"UPDATE card_triggers SET except_first_draw_step = 1 WHERE card_id = 1141 AND ability_index = 1",
+         "the draw-step exception on an enters trigger"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 1440 AND action = 'draw'",
+         "a counted draw with a fixed amount too"},
+        {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 1440 AND action = 'discard'",
+         "a counted discard for an opponent"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 1440 AND action = 'put_counters'",
+         "counters for each discarded nonland card with a fixed amount"},
+        {"UPDATE card_effects SET then_delayed = 1 WHERE card_id = 1032",
+         "created tokens followed by no delayed instruction"},
     };
     expect_rejected_rows(rows, "lane Q rows");
 }

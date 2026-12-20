@@ -192,6 +192,8 @@ struct resolution_progress {
     // Lane P: the one creature this ability's last sacrifice instruction sacrificed, for the
     // reflexive ability it then sets up ("When you do").
     std::optional<sacrificed_snapshot> sacrificed;
+    // Lane Q, endure: the controller's answer to "put the counters on it" (no: create the Spirit token).
+    std::optional<bool> endure_counters;
 };
 
 struct priority_state {

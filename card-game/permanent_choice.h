@@ -22,7 +22,9 @@ enum class permanent_choice_purpose {
     pile,
     // Lane O, will of the council: one vote (exactly one pick) for a permanent matching the filter that
     // the spell's controller (vote_controller) doesn't control, on either battlefield.
-    vote
+    vote,
+    // Lane Q, amass: exactly `count` (one) Army creature the chooser controls, to put counters on.
+    counters
 };
 
 // A paused choice of permanents the chooser controls, while a spell or ability resolves.

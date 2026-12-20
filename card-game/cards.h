@@ -189,8 +189,12 @@ enum class effect_action {
     // Lane P (planeswalkers):
     exchange_control,        // two rows of one ability, each with a chosen target: their controllers
                              // exchange control of the two permanents (rule 701.12b)
-    emblem_grant_keyword     // an emblem with "<Type>s you control have <keyword>" (target 'you';
+    emblem_grant_keyword,    // an emblem with "<Type>s you control have <keyword>" (target 'you';
                              // target_filter one card type; grant_keyword): a lasting global effect
+    // Lane Q (classic spells and creatures):
+    endure,                  // "it endures N": N +1/+1 counters on the source, or an N/N Spirit token
+    amass                    // "amass <type> N": an 0/0 Army token if you have none, then N +1/+1
+                             // counters on an Army you control (rule 701.47)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

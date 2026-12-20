@@ -70,6 +70,8 @@ for (const name of ["enchant", "for mirrodin!"]) handWrittenKeywords.add(name);
 // "*" stats are its stats_equal_domain static ability.
 handWrittenKeywords.add("firebending");
 handWrittenStats.add("Territorial Kavu");
+// Stage 7 part 6 (lane Q): mobilize, endure, connive and amass are written by hand.
+for (const name of ["mobilize", "endure", "connive", "amass"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

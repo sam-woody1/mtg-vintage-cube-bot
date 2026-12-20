@@ -73,6 +73,8 @@ struct Player {
     int lands_played_this_turn = 0;
     int spells_cast_this_turn = 0;    // for "your second spell each turn"
     int cards_drawn_this_turn = 0;    // for "their second card each turn"
+    // Lane Q: Battle::turn_number of the turn in whose draw step this player last drew a card (-1: never).
+    int draw_step_draw_turn = -1;
     int turns_started = 0;   // turns this player has begun, counting the current one
     bool no_max_hand_size = false;    // an emblem's "You have no maximum hand size"
     // An emblem's "Instant and sorcery cards in your graveyard have retrace" (rule 702.81).

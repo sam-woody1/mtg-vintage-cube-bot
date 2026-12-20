@@ -254,6 +254,16 @@ int target_power(const Battle& b, const stack_target& stored) {
     return object ? current_power(b, *object) : -1;
 }
 
+// Lane Q, amass: "an Army creature you control".
+target_filter army_filter() {
+    target_alternative army;
+    army.types = {card_type::creature};
+    army.subtypes = {"Army"};
+    target_filter filter;
+    filter.alternatives.push_back(army);
+    return filter;
+}
+
 // Carries on with the current per-player instruction. True if resolution has to wait.
 bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     const effect& instruction = entry.source->effects[progress.order[progress.next_effect - 1]];
@@ -262,6 +272,9 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                     : instruction.amount_is_event_amount ? entry.event_amount   // "draw X cards" (lane P)
                     : instruction.amount_is_source_counters
                         ? source_counters(b, entry.source_object_id, instruction.counter_kind)
+                    // Lane Q: "connives X, where X is the number of attacking creatures".
+                    : instruction.amount_is_count
+                        ? count_controlled(b, entry.controller, instruction.count_filter, entry.source_object_id)
                         : instruction.amount;
     // "Half the number of cards in your library, rounded up", counted as the draws begin.
     const int half_library = static_cast<int>((b.players[entry.controller].library.size() + 1) / 2);
@@ -298,6 +311,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 break;
             case effect_action::hand_to_library_top:
                 if (engine_detail::start_hand_to_library(b, player, count)) return true;
+                break;
+            case effect_action::amass:   // lane Q: one Army to put the counters on
+                if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::counters, 1,
+                                                          army_filter()))
+                    return true;
                 break;
             default: {
                 const int chooser = instruction.action == effect_action::discard ? player : entry.controller;
@@ -357,6 +375,12 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             case effect_action::untap_chosen:
                 for (int id : held)
                     if (auto* object = find_permanent(b, id)) engine_detail::untap_permanent(*object);
+                break;
+            case effect_action::amass:
+                // Lane Q: the counters. (An Army that isn't already of the amassed type would become
+                // one too, rule 701.47a; the only Armies in the cube are the Orc Army tokens.)
+                for (int id : held)
+                    if (permanent* army = find_permanent(b, id)) army->counters["+1/+1"] += instruction.amount;
                 break;
             case effect_action::hand_to_library_top:
                 // Held top card first; each goes on top in turn, so the first ends on top.
@@ -554,6 +578,33 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::become_monarch:
             become_monarch(b, entry.controller);
             return must_wait();
+        case effect_action::endure: {
+            // Lane Q (rule 701.63): the counters if the controller chose them and the permanent is still
+            // there; otherwise an N/N white Spirit token.
+            const bool counters = progress.endure_counters.value_or(false);
+            progress.endure_counters.reset();
+            if (permanent* it = find_permanent(b, entry.source_object_id); it && counters) {
+                it->counters["+1/+1"] += instruction.amount;
+                return false;
+            }
+            if (!instruction.token) return false;
+            card sized = *instruction.token;   // its printed power and toughness are N
+            sized.power = instruction.amount;
+            sized.toughness = instruction.amount;
+            create_tokens(b, entry.controller, card_ref{std::move(sized)}, 1);
+            return must_wait();
+        }
+        case effect_action::amass: {
+            // Lane Q (rule 701.47a): an Army token if the controller has no Army, then the counters
+            // on an Army they choose (continue_per_player).
+            if (!instruction.token) return false;
+            if (count_controlled(b, entry.controller, army_filter(), 0) == 0) {
+                create_tokens(b, entry.controller, instruction.token, 1);
+                if (must_wait()) return true;
+            }
+            progress.players_left = {entry.controller};
+            return continue_per_player(b, entry, progress);
+        }
         case effect_action::create_linked_token: {
             // "The exiled card's owner creates an X/X token, where X is the mana value of the exiled
             // card": for the cards exiled with the source that are still in exile. Each owner gets
@@ -878,7 +929,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     // "If that creature would die this turn, exile it instead" (Suplex): set up as it resolves.
     if (instruction.exile_if_dies && chosen.player_index >= 0 && chosen.permanent_index >= 0)
         b.exile_if_dies.push_back(b.players[chosen.player_index].battlefield[chosen.permanent_index].id);
-    if (has_follow_ups(instruction)) {
+    if (has_follow_ups(instruction) && instruction.action != effect_action::create_token) {
         const int moved = chosen.graveyard_id > 0 ? chosen.graveyard_id
             : chosen.player_index >= 0 && chosen.permanent_index >= 0 &&
                     static_cast<std::size_t>(chosen.permanent_index) < b.players[chosen.player_index].battlefield.size()
@@ -938,7 +989,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     } else {
         apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source->card_name);
     }
-    if (instruction.action == effect_action::create_token) progress.created_tokens = b.last_created_tokens;
+    if (instruction.action == effect_action::create_token) {
+        progress.created_tokens = b.last_created_tokens;
+        // Lane Q (mobilize): "Sacrifice them at the beginning of the next end step".
+        if (has_follow_ups(instruction)) {
+            std::vector<int> cards;
+            for (int id : b.last_created_tokens) cards.push_back(identity_of(b, id));
+            track(progress, progress.next_effect - 1, cards);
+        }
+    }
     apply_follow_ups(b, entry, progress);
     return must_wait();
 }
@@ -1280,6 +1339,24 @@ void engine_detail::resume_resolution(Battle& b) {
             if (chosen_target) ++progress.next_target;
             ++progress.next_effect;
             continue;
+        }
+        // Lane Q, endure: "put N +1/+1 counters on it or create an N/N Spirit token" (rule 701.63),
+        // asked while the permanent is still there; once it has left, the token is the only choice.
+        if (instruction.action == effect_action::endure && !progress.endure_counters &&
+            condition_holds(b, entry, progress, instruction)) {
+            if (find_permanent(b, entry.source_object_id)) {
+                if (!progress.optional_answer) {
+                    const std::string n = std::to_string(instruction.amount);
+                    progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                        entry.source->card_name,
+                        "put " + n + " +1/+1 counter(s) on it (no: create a " + n + "/" + n + " Spirit token)"};
+                    return;
+                }
+                progress.endure_counters = *progress.optional_answer;
+                progress.optional_answer.reset();
+            } else {
+                progress.endure_counters = false;
+            }
         }
         // What a counter instruction counters: its target, or (ward) what targeted its source.
         const int countered_id = instruction.target == target_kind::targeting_object ? entry.event_stack_id

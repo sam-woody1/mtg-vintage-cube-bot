@@ -500,6 +500,9 @@ CREATE TABLE card_triggers (
     -- begins, and is sacrificed once it has at least its final chapter's number of them and none
     -- of its chapter abilities is waiting or on the stack (rules 714.3-714.4).
     chapter INTEGER NOT NULL DEFAULT 0 CHECK (chapter >= 0),
+    -- Lane Q, event 'draws' only: 1 skips the first card a player draws in their own draw step
+    -- ("whenever an opponent draws a card except the first one they draw in each of their draw steps").
+    except_first_draw_step INTEGER NOT NULL DEFAULT 0 CHECK (except_first_draw_step IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -879,6 +882,21 @@ CREATE TABLE card_triggers (
 --   return_and_attach): "that creature's controller sacrifices it".
 --   create_token_attach (an Equipment's enters instruction, target 'you', amount 1,
 --   token_card_id): "For Mirrodin!" and living weapon: create the token, then attach this to it.
+--   Lane Q (classic spells and creatures):
+--   endure (target 'self', amount N, token_card_id of a white Spirit; a permanent's ability; rule
+--   701.63): "it endures N". While the permanent is on the battlefield its controller is asked
+--   (an optional choice) whether to put N +1/+1 counters on it; otherwise, or on no, they create
+--   the token as an N/N.
+--   amass (target 'you', amount N, token_card_id of the 0/0 Army token; rule 701.47): if the
+--   controller controls no Army creature they create the token; then they choose an Army creature
+--   they control (a permanent choice of purpose 'counters' when there are several) and put N
+--   +1/+1 counters on it. It becomes the token's other creature types too if it isn't already.
+--   amount_from 'count' on a draw or a discard (target 'you', amount 0): "draw X cards, then
+--   discard X cards, where X is the number of attacking creatures" (connive, with count_filter).
+--   amount_from 'discarded_nonland' on put_counters (amount 0): "put a +1/+1 counter on that
+--   creature for each nonland card discarded this way" (connive), after a discard of the ability.
+--   then_delayed on create_token: the 'delayed' sacrifice_it rows follow each token it created
+--   (mobilize: "Sacrifice them at the beginning of the next end step").
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,

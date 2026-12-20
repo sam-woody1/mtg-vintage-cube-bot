@@ -17,7 +17,8 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage7t_cards_with_tests = {
-    "Six", "Underworld Breach"};
+    "Six", "Underworld Breach", "Voice of Victory", "Descendant of Storms", "Raffine, Scheming Seer",
+    "Orcish Bowmasters"};
 
 namespace {
 target at(int id) {
@@ -156,9 +157,156 @@ void test_underworld_breach(const std::vector<card>& deck, const std::vector<car
         report(!f.object(breach) && f.in_zone(f.b.players[0].graveyard, name), name, "sacrificed at the end step");
     }
 }
+void test_voice_of_victory(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Voice of Victory";
+    {   // Mobilize 2: two tapped and attacking Warriors, sacrificed at the next end step.
+        fixture f(deck, all);
+        const int voice = f.field(0, name);
+        f.attack({voice});
+        resolve_pending(f.b);
+        int warriors = 0;
+        bool tapped_attacking = true;
+        for (const auto& each : f.b.players[0].battlefield)
+            if (each.source->card_name == "Warrior") {
+                ++warriors;
+                tapped_attacking = tapped_attacking && each.tapped && each.attacking &&
+                                   current_power(f.b, each) == 1 && current_toughness(f.b, each) == 1;
+            }
+        report(warriors == 2 && tapped_attacking, name, "two tapped and attacking 1/1 Warriors");
+        advance_to(f.b, turn_step::main2);
+        report(f.life(1) == 17, name, "the Warriors deal damage with it");
+        advance_to(f.b, turn_step::end);
+        resolve_pending(f.b);
+        report(f.count(0, "Warrior") == 0 && f.object(voice), name, "the Warriors are sacrificed at the end step");
+    }
+    {   // Opponents can't cast spells during your turn.
+        fixture f(deck, all);
+        f.field(0, name);
+        report(cant_cast_spells(f.b, 1) && !cant_cast_spells(f.b, 0), name, "opponents can't cast on your turn");
+        engine_detail::grant_priority(f.b, 1);
+        report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) == 0, name, "the Bolt is refused");
+        f.next_upkeep_of(1);
+        report(!cant_cast_spells(f.b, 1), name, "on their own turn they can");
+    }
+}
+
+void test_descendant_of_storms(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Descendant of Storms";
+    for (const int answer : {0, 1, 2}) {   // 0: don't pay; 1: pay, counters; 2: pay, token
+        fixture f(deck, all);
+        const int descendant = f.field(0, name);
+        f.attack({descendant});
+        f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 1);
+        for (int i = 0; i < 6 && !mana_payment_for(f.b, 0); ++i) {
+            const int chooser = trigger_choice_player(f.b);
+            if (chooser >= 0) CHECK(choose_trigger(f.b, chooser, 0));
+            else if (!pass_pair(f.b)) break;
+        }
+        const auto pay = mana_payment_for(f.b, 0);
+        report(static_cast<bool>(pay), name, "the attack trigger asks for {1}{W}");
+        if (!pay) continue;
+        CHECK(choose_mana_payment(f.b, 0, pay->request_id, answer != 0));
+        const auto ask = optional_choice_for(f.b, 0);
+        report(static_cast<bool>(ask) == (answer != 0), name, "endure asks counters or a token only if paid");
+        if (ask) CHECK(choose_optional(f.b, 0, ask->request_id, answer == 1));
+        resolve_pending(f.b);
+        const int spirit = f.first(0, "Spirit (endure)");
+        if (answer == 0)
+            report(f.counters(descendant, "+1/+1") == 0 && spirit == 0, name, "not paid: nothing");
+        else if (answer == 1)
+            report(f.counters(descendant, "+1/+1") == 1 && spirit == 0, name, "a +1/+1 counter");
+        else
+            report(f.counters(descendant, "+1/+1") == 0 && spirit != 0 && f.power(spirit) == 1 &&
+                       f.toughness(spirit) == 1 && !f.object(spirit)->attacking,
+                   name, "a 1/1 Spirit token, not attacking");
+    }
+}
+
+void test_raffine(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Raffine, Scheming Seer";
+    {   // Whenever you attack, target attacking creature connives X (the number of attackers).
+        fixture f(deck, all);
+        const int raffine = f.field(0, name);
+        const int bear = f.field(0, "Grizzly Bear");
+        report(current_has_keyword(f.b, *f.object(raffine), keyword::flying), name, "flying");
+        set_hand(f.b, 0, {f.get("Forest")});
+        put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+        put_on_library_top(f.b, 0, f.get("Mountain"));
+        f.attack({raffine, bear});
+        report(trigger_choice_player(f.b) == 0, name, "the attack trigger");
+        report(apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}), name, "it targets the attacking Bear");
+        std::optional<hand_choice_view> discard;
+        for (int i = 0; i < 4 && !(discard = hand_choice_for(f.b, 0)); ++i)
+            if (!pass_pair(f.b)) break;
+        report(discard && discard->count == 2 && discard->cards.size() == 3, name, "drew two, discards two");
+        if (!discard) return;
+        std::vector<int> picks;
+        for (const auto& each : discard->cards)
+            if (each.name != "Forest") picks.push_back(each.object_id);   // the Mountain and the Bolt
+        CHECK(choose_hand_cards(f.b, 0, discard->request_id, picks));
+        resolve_pending(f.b);
+        report(f.counters(bear, "+1/+1") == 1 && f.counters(raffine, "+1/+1") == 0 &&
+                   f.b.players[0].hand.size() == 1,
+               name, "one nonland card discarded: one +1/+1 counter on the target");
+    }
+    {   // Ward {1}.
+        fixture f(deck, all);
+        const int raffine = f.field(0, name);
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(raffine)}) > 0);
+        std::optional<mana_payment_view> ask;
+        for (int i = 0; i < 6 && !(ask = mana_payment_for(f.b, 1)); ++i) {
+            const int chooser = trigger_choice_player(f.b);
+            if (chooser >= 0) CHECK(choose_trigger(f.b, chooser, 0));
+            else if (!pass_pair(f.b)) break;
+        }
+        report(static_cast<bool>(ask), name, "ward: the opponent may pay {1}");
+        if (ask) CHECK(choose_mana_payment(f.b, 1, ask->request_id, false));
+        resolve_pending(f.b);
+        report(f.object(raffine) != nullptr, name, "not paid: the Bolt is countered");
+    }
+}
+
+void test_orcish_bowmasters(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Orcish Bowmasters";
+    {   // Flash; it enters: 1 damage, then amass Orcs 1.
+        fixture f(deck, all);
+        advance_to(f.b, turn_step::upkeep);
+        f.next_upkeep_of(1);
+        engine_detail::grant_priority(f.b, 0);
+        report(f.start(0, name, pool_of(0, 0, 1, 0, 0, 1)) > 0, name, "cast with flash on the opponent's turn");
+        for (int i = 0; i < 6 && trigger_choice_player(f.b) < 0; ++i)
+            if (!pass_pair(f.b)) break;
+        report(trigger_choice_player(f.b) == 0, name, "the enters trigger");
+        CHECK(choose_trigger(f.b, 0, 0, {player(1)}));
+        resolve_pending(f.b);
+        const int army = f.first(0, "Orc Army");
+        report(f.life(1) == 19 && army != 0 && f.power(army) == 1 && f.toughness(army) == 1, name,
+               "1 damage and a 0/0 Orc Army with a +1/+1 counter");
+        // The opponent's first draw in their draw step doesn't trigger it; another draw does.
+        const int life = f.life(1);
+        advance_to(f.b, turn_step::main1);
+        resolve_pending(f.b);
+        report(f.life(1) == life, name, "not the first draw of the draw step");
+        engine_detail::draw_cards(f.b, 1, 1);
+        engine_detail::grant_priority(f.b, 1);
+        report(trigger_choice_player(f.b) == 0, name, "an extra draw triggers it");
+        CHECK(choose_trigger(f.b, 0, 0, {player(1)}));
+        resolve_pending(f.b);
+        report(f.life(1) == life - 1 && f.count(0, "Orc Army") == 1 && f.power(army) == 2, name,
+               "1 damage; the same Army gets the next counter");
+        engine_detail::draw_cards(f.b, 0, 1);
+        engine_detail::grant_priority(f.b, 1);
+        report(trigger_choice_player(f.b) < 0, name, "your own draws don't trigger it");
+    }
+}
 }
 
 void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_six(deck, all);
     test_underworld_breach(deck, all);
+    test_voice_of_victory(deck, all);
+    test_descendant_of_storms(deck, all);
+    test_raffine(deck, all);
+    test_orcish_bowmasters(deck, all);
 }

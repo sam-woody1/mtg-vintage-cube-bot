@@ -362,6 +362,12 @@ bool engine_detail::draw_card(Battle& b, int player) {
     game_event drew{trigger_event::draws, id, player, trigger_zone::library, trigger_zone::hand};
     drew.object = card_filter_subject(b.players[player].hand.back().source, player);
     drew.nth_this_turn = ++b.players[player].cards_drawn_this_turn;
+    // Lane Q: the first card drawn in the player's own draw step (Orcish Bowmasters' exception).
+    if (b.step == turn_step::draw && b.active_player == player &&
+        b.players[player].draw_step_draw_turn != b.turn_number) {
+        drew.first_draw_step_draw = true;
+        b.players[player].draw_step_draw_turn = b.turn_number;
+    }
     raise_event(b, drew);
     return true;
 }

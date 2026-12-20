@@ -67,4 +67,7 @@ struct trigger_condition {
     // lore_counters: a Saga's chapter ability (rule 714.2c). It triggers when the number of lore
     // counters on its source goes from less than `chapter` to at least `chapter`.
     int chapter = 0;
+    // Lane Q, draws: not the first card the player draws in their own draw step ("except the first
+    // one they draw in each of their draw steps").
+    bool except_first_draw_step = false;
 };

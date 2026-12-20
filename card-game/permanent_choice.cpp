@@ -92,6 +92,7 @@ int pool_owner(const permanent_choice_request& request) {
 int minimum(const Battle& b, const permanent_choice_request& request) {
     switch (request.purpose) {
         case permanent_choice_purpose::sacrifice:
+        case permanent_choice_purpose::counters:
         case permanent_choice_purpose::vote: return request.count;
         case permanent_choice_purpose::untap: return 0;
         case permanent_choice_purpose::pile: return 0;

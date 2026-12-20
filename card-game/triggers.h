@@ -22,6 +22,8 @@ struct game_event {
                                               // lore_counters: how many lore counters it has now
     int amount_before = 0;                    // lore_counters: how many it had before
     bool copy = false;   // cast: a spell was copied, not cast; only "cast or copy" abilities see it
+    // Lane Q, draws: the first card the player drew in their own draw step this turn.
+    bool first_draw_step_draw = false;
 };
 
 // Every triggered ability that can see the event and whose condition matches it triggers: it

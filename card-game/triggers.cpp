@@ -37,6 +37,7 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
     if (condition.step && condition.step != event.step) return false;
     if (condition.nth_this_turn > 0 && condition.nth_this_turn != event.nth_this_turn) return false;
     if (condition.min_nth_this_turn > 0 && event.nth_this_turn < condition.min_nth_this_turn) return false;
+    if (condition.except_first_draw_step && event.first_draw_step_draw) return false;   // lane Q
     // A chapter ability: the lore counters went from fewer than its number to at least it (714.2c).
     if (condition.chapter > 0 && (event.amount_before >= condition.chapter || event.amount < condition.chapter))
         return false;

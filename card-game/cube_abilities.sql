@@ -3417,3 +3417,58 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
     VALUES (1248, 1, 'step_begins', 'any', 'any', 'end');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1248, 1, 'triggered', 'sacrifice_source', 0, 'none', 1);
+
+-- Lane Q tokens: a white Spirit (endure makes it N/N), a red Warrior (mobilize) and a black Orc
+-- Army (amass Orcs).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
+    (3520, 'Spirit (endure)', '', 1, 1),
+    (3521, 'Warrior', '', 1, 1),
+    (3522, 'Orc Army', '', 0, 0);
+INSERT INTO card_types (card_id, type) VALUES (3520, 'Creature'), (3521, 'Creature'), (3522, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3520, 'Spirit'), (3521, 'Warrior'), (3522, 'Orc'),
+    (3522, 'Army');
+INSERT INTO token_cards (card_id, colors) VALUES (3520, 'W'), (3521, 'R'), (3522, 'B');
+
+-- Voice of Victory: Mobilize 2 (Whenever this creature attacks, create two tapped and attacking 1/1
+-- red Warrior creature tokens. Sacrifice them at the beginning of the next end step.) / Your
+-- opponents can't cast spells during your turn.
+INSERT INTO card_static_abilities (card_id, position, effect, player, condition)
+    VALUES (1018, 1, 'cant_cast_spells', 'opponent', 'your_turn');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1018, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          token_tapped, token_attacking, then_delayed) VALUES
+    (1018, 1, 'triggered', 'create_token', 2, 'you', 1, 3521, 1, 1, 1),
+    (1018, 1, 'delayed', 'sacrifice_it', 0, 'none', 1, NULL, NULL, NULL, NULL);
+
+-- Descendant of Storms: Whenever this creature attacks, you may pay {1}{W}. If you do, it endures 1.
+-- (Put a +1/+1 counter on it or create a 1/1 white Spirit creature token.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1002, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mana, condition,
+                          token_card_id) VALUES
+    (1002, 1, 'triggered', 'pay_mana', 0, 'you', 1, '{1}{W}', NULL, NULL),
+    (1002, 2, 'triggered', 'endure', 1, 'self', 1, NULL, 'if_you_did', 3520);
+
+-- Raffine, Scheming Seer: Flying, ward {1} / Whenever you attack, target attacking creature connives
+-- X, where X is the number of attacking creatures. (Draw X cards, then discard X cards. Put a +1/+1
+-- counter on that creature for each nonland card discarded this way.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES
+    (1440, 1, 'becomes_target', 'self', 'opponent'),
+    (1440, 2, 'player_attacks', 'any', 'you');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays,
+                          amount_from, count_filter, target_filter, counter_kind) VALUES
+    (1440, 1, 'triggered', 'counter', 0, 'targeting_object', 1, '{1}', NULL, NULL, NULL, NULL),
+    (1440, 1, 'triggered', 'draw', 0, 'you', 2, NULL, 'count', 'attacking creature', NULL, NULL),
+    (1440, 2, 'triggered', 'discard', 0, 'you', 2, NULL, 'count', 'attacking creature', NULL, NULL),
+    (1440, 3, 'triggered', 'put_counters', 0, 'creature', 2, NULL, 'discarded_nonland', NULL, 'attacking', '+1/+1');
+
+-- Orcish Bowmasters: Flash / When this creature enters and whenever an opponent draws a card except
+-- the first one they draw in each of their draw steps, this creature deals 1 damage to any target.
+-- Then amass Orcs 1.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, except_first_draw_step) VALUES
+    (1141, 1, 'enters', 'self', 'any', 0),
+    (1141, 2, 'draws', 'any', 'opponent', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id) VALUES
+    (1141, 1, 'triggered', 'damage', 1, 'any', 1, NULL),
+    (1141, 2, 'triggered', 'amass', 1, 'you', 1, 3522),
+    (1141, 1, 'triggered', 'damage', 1, 'any', 2, NULL),
+    (1141, 2, 'triggered', 'amass', 1, 'you', 2, 3522);

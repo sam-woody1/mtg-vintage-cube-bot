@@ -4,6 +4,12 @@
 -- Snapshot: https://api.scryfall.com/cards/collection (2026-12-11T16:21:35.459Z)
 BEGIN TRANSACTION;
 
+-- Descendant of Storms (CubeList.txt line 2) https://scryfall.com/card/tdm/8/descendant-of-storms
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1002, 'Descendant of Storms', '{W}', 'Whenever this creature attacks, you may pay {1}{W}. If you do, it endures 1. (Put a +1/+1 counter on it or create a 1/1 white Spirit creature token.)', 2, 1, NULL);
+INSERT INTO card_types VALUES (1002, 'Creature');
+INSERT INTO card_subtypes VALUES (1002, 'Human'), (1002, 'Soldier');
+
 -- Giver of Runes (CubeList.txt line 3) https://scryfall.com/card/mh1/13/giver-of-runes
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1003, 'Giver of Runes', '{W}', '{T}: Another target creature you control gains protection from colorless or from the color of your choice until end of turn.', 1, 2, NULL);
@@ -94,6 +100,13 @@ INSERT INTO card_types VALUES (1017, 'Creature');
 INSERT INTO card_supertypes VALUES (1017, 'Legendary');
 INSERT INTO card_subtypes VALUES (1017, 'Human'), (1017, 'Soldier');
 INSERT INTO card_keywords VALUES (1017, 'first_strike');
+
+-- Voice of Victory (CubeList.txt line 18) https://scryfall.com/card/tdm/33/voice-of-victory
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1018, 'Voice of Victory', '{1}{W}', 'Mobilize 2 (Whenever this creature attacks, create two tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)
+Your opponents can''t cast spells during your turn.', 1, 3, NULL);
+INSERT INTO card_types VALUES (1018, 'Creature');
+INSERT INTO card_subtypes VALUES (1018, 'Human'), (1018, 'Bard');
 
 -- Adeline, Resplendent Cathar (CubeList.txt line 19) https://scryfall.com/card/tdc/108/adeline-resplendent-cathar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -697,6 +710,14 @@ When this creature enters, look at target opponent''s hand. You may exile a nonl
 INSERT INTO card_types VALUES (1139, 'Creature');
 INSERT INTO card_subtypes VALUES (1139, 'Bat');
 INSERT INTO card_keywords VALUES (1139, 'flying'), (1139, 'lifelink');
+
+-- Orcish Bowmasters (CubeList.txt line 141) https://scryfall.com/card/ltr/103/orcish-bowmasters
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1141, 'Orcish Bowmasters', '{1}{B}', 'Flash
+When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1141, 'Creature');
+INSERT INTO card_subtypes VALUES (1141, 'Orc'), (1141, 'Archer');
+INSERT INTO card_keywords VALUES (1141, 'flash');
 
 -- Super Shredder (CubeList.txt line 142) https://scryfall.com/card/tmt/83/super-shredder
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2325,6 +2346,15 @@ INSERT INTO card_subtypes VALUES (1437, 'Elder'), (1437, 'Giant');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1439, 'Thopter Foundry', '{W/B}{U}', '{1}, Sacrifice a nontoken artifact: Create a 1/1 blue Thopter artifact creature token with flying. You gain 1 life.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1439, 'Artifact');
+
+-- Raffine, Scheming Seer (CubeList.txt line 440) https://scryfall.com/card/snc/213/raffine-scheming-seer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1440, 'Raffine, Scheming Seer', '{W}{U}{B}', 'Flying, ward {1}
+Whenever you attack, target attacking creature connives X, where X is the number of attacking creatures. (Draw X cards, then discard X cards. Put a +1/+1 counter on that creature for each nonland card discarded this way.)', 1, 4, NULL);
+INSERT INTO card_types VALUES (1440, 'Creature');
+INSERT INTO card_supertypes VALUES (1440, 'Legendary');
+INSERT INTO card_subtypes VALUES (1440, 'Sphinx'), (1440, 'Demon');
+INSERT INTO card_keywords VALUES (1440, 'flying');
 
 -- Relic of Sauron (CubeList.txt line 442) https://scryfall.com/card/ltc/79/relic-of-sauron
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

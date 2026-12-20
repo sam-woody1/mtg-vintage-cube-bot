@@ -296,6 +296,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"create_token_copy", effect_action::create_token_copy},
     {"exchange_control", effect_action::exchange_control},   // lane P (Oko)
     {"emblem_grant_keyword", effect_action::emblem_grant_keyword},   // lane P (Nissa)
+    {"endure", effect_action::endure}, {"amass", effect_action::amass},   // lane Q
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -1885,7 +1886,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
              "return_to_hand, tap, untap, tap_or_untap, change_control, exile_return and create_token_copy");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token &&
-        ((e.action != effect_action::create_linked_token && e.action != effect_action::create_token_attach) ||
+        ((e.action != effect_action::create_linked_token && e.action != effect_action::create_token_attach &&
+          e.action != effect_action::endure && e.action != effect_action::amass) ||
          e.token_tapped || e.token_attacking))
         fail("token_card_id, token_tapped and token_attacking are for create_token");
     if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
@@ -2058,7 +2060,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::remove_counters &&
             e.action != effect_action::prepare && e.action != effect_action::transform &&
             e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
-            e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana)
+            e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
+            e.action != effect_action::endure)
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
                  "cant_be_blocked and "
                  "exile_return_transformed");
@@ -2114,8 +2117,11 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_half_library && !e.amount_is_discarded &&
                 !e.amount_is_target_mana_value && !e.amount_is_target_power &&
                 !e.amount_is_moved_mana_value && !e.amount_is_colors_spent && !e.amount_is_event_amount &&
-                !e.amount_is_source_counters)
+                !e.amount_is_source_counters && !(e.amount_is_count && e.action == effect_action::draw))
                 fail("effect needs an amount greater than 0");
+            // Lane Q: "draw X cards, where X is the number of attacking creatures" (connive).
+            if (e.amount_is_count && (e.action != effect_action::draw || e.amount != 0 || t != target_kind::you))
+                fail("amount_from 'count' on a draw is for you, with amount 0");
             if (!reaches_players(t)) fail("draw and life effects require a player recipient");
             break;
         case effect_action::skip_next_draw:
@@ -2197,8 +2203,9 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (e.amount <= 0 && !e.amount_is_x) fail("discard_random needs an amount or amount_x");
             break;
         case effect_action::discard:
-            if (!reaches_players(t) || !positive_or_x(e))
-                fail("discard needs one player and a positive amount or amount_x");
+            // Lane Q: "then discard X cards" (connive), X counted with amount_from 'count', for you.
+            if (!reaches_players(t) || !(e.amount_is_count ? e.amount == 0 && t == target_kind::you : positive_or_x(e)))
+                fail("discard needs one player and a positive amount or amount_x (or 'you' and amount_from 'count')");
             break;
         case effect_action::discard_chosen:
             // With target 'you' and optional: "discard up to N cards".
@@ -2447,6 +2454,17 @@ static void validate_effect_action(const card& c, const effect& e) {
                 }))
                 fail("sacrifice_returned is the card's own leaves_battlefield trigger, after a return_and_attach");
             break;
+        case effect_action::endure:
+            // Lane Q: "it endures N" (rule 701.63): a permanent's own triggered or activated ability.
+            if (t != target_kind::self || e.amount <= 0 || e.token_card_id <= 0 || !c.is_permanent() ||
+                e.event == effect_event::cast || e.optional || e.amount_is_x)
+                fail("endure is a permanent's ability with target 'self', a positive amount and a Spirit token_card_id");
+            break;
+        case effect_action::amass:
+            // Lane Q: "amass Orcs N" (rule 701.47): the Army token to create, and N.
+            if (t != target_kind::you || e.amount <= 0 || e.token_card_id <= 0 || e.optional || e.amount_is_x)
+                fail("amass needs target 'you', a positive amount and the Army token_card_id");
+            break;
         case effect_action::create_token_attach:
             // Living weapon and "For Mirrodin!": an Equipment's own enters trigger.
             if (t != target_kind::you || e.amount != 1 || e.token_card_id <= 0 || !c.has_subtype("Equipment") ||
@@ -2481,7 +2499,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             const bool recipient = t == target_kind::creature || t == target_kind::permanent ||
                                    t == target_kind::self || t == target_kind::each_creature ||
                                    t == target_kind::event_object || t == target_kind::previous_target;
-            const bool from_object = e.amount_is_source_power || e.amount_is_count;
+            // Lane Q: "a +1/+1 counter on that creature for each nonland card discarded this way".
+            const bool from_object = e.amount_is_source_power || e.amount_is_count || e.amount_is_discarded_nonland;
             const bool amount_ok = e.action == effect_action::put_counters && !from_object ? e.amount > 0 : e.amount == 0;
             if (!recipient || !amount_ok || e.amount_is_x || e.counter_kind.empty())
                 fail("put_counters needs a permanent recipient, a counter_kind and a positive amount; "
@@ -2792,6 +2811,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
     condition.min_nth_this_turn = row.integer("min_nth_this_turn");
     // A Saga's chapter ability (rule 714.2): its chapter number, and only it has one.
     condition.chapter = row.integer("chapter");
+    // Lane Q: "except the first one they draw in each of their draw steps".
+    condition.except_first_draw_step = row.flag("except_first_draw_step");
+    if (condition.except_first_draw_step && condition.event != trigger_event::draws)
+        throw std::runtime_error("except_first_draw_step is for draws");
     if ((condition.chapter > 0) != (condition.event == trigger_event::lore_counters))
         throw std::runtime_error("event 'chapter' needs a positive chapter number, and only it has one");
     if (row.supplied("granted")) ability.granted = row.flag("granted");
@@ -3270,8 +3293,11 @@ static void validate_follow_ups(const card& c) {
                                   e.duration == continuous_duration::while_source;
         if (about_source && ((!c.is_permanent() && !c.has_type(card_type::land)) || e.event == effect_event::cast))
             fail("source_matches and duration 'while_source' need a permanent's activated or triggered ability");
-        if (e.then_delayed && !to_battlefield && !to_exile)
-            fail("then_delayed needs an instruction that puts a card onto the battlefield or exiles a permanent");
+        // Lane Q: mobilize's "Sacrifice them at the beginning of the next end step" follows created tokens.
+        const bool creates = e.action == effect_action::create_token;
+        if (e.then_delayed && !to_battlefield && !to_exile && !creates)
+            fail("then_delayed needs an instruction that puts a card onto the battlefield, exiles a permanent or "
+                 "creates tokens");
         if (e.action == effect_action::return_it_to_hand) continue;   // dash's, added by the loader
         // flash_sacrifice's, added by the loader (a data row can't name the cleanup step).
         if (e.action == effect_action::sacrifice_it && e.delay_step == trigger_step::cleanup) continue;
@@ -3323,12 +3349,13 @@ static void validate_follow_ups(const card& c) {
             fail("amount_from 'discarded' is a draw with amount 0 after a discard of the same ability");
         // "For each nonland card discarded this way": tokens, after a discard of the same ability.
         if (e.amount_is_discarded_nonland &&
-            (e.action != effect_action::create_token ||
+            ((e.action != effect_action::create_token && e.action != effect_action::put_counters) ||
              std::none_of(c.effects.begin(), c.effects.end(), [&e](const effect& earlier) {
                  return &earlier < &e && earlier.event == e.event && earlier.ability_index == e.ability_index &&
                         (earlier.action == effect_action::discard || earlier.action == effect_action::discard_chosen);
              })))
-            fail("amount_from 'discarded_nonland' is a create_token with amount 0 after a discard of the same ability");
+            fail("amount_from 'discarded_nonland' is a create_token or put_counters with amount 0 after a discard of the "
+                 "same ability");
         if (e.then_play == impulse_play::none &&
             (e.then_play_until != impulse_duration::end_of_turn || e.then_play_free ||
              e.then_play_cost_increase != 0 || e.then_play_by_owner))
@@ -3735,7 +3762,8 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
         card copy = cards[found->second];
         for (effect& e : copy.effects)
             if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
-                e.action == effect_action::create_token_attach)
+                e.action == effect_action::create_token_attach ||
+                e.action == effect_action::endure || e.action == effect_action::amass)
                 e.token = definition(copy, e.token_card_id);
         building.pop_back();
         return built[id] = std::make_shared<const card>(std::move(copy));
@@ -3743,7 +3771,8 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
     for (card& c : cards)
         for (effect& e : c.effects)
             if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
-                e.action == effect_action::create_token_attach)
+                e.action == effect_action::create_token_attach ||
+                e.action == effect_action::endure || e.action == effect_action::amass)
                 e.token = definition(c, e.token_card_id);
 }
 

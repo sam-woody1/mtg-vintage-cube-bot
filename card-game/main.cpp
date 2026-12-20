@@ -627,6 +627,8 @@ static bool do_permanent_choice(Battle& b, int player) {
                      "are the second pile.\n";
     } else if (choice->purpose == permanent_choice_purpose::vote) {   // lane O: will of the council
         std::cout << "Player " << player << ", vote for one permanent. Each with the most votes is exiled.\n";
+    } else if (choice->purpose == permanent_choice_purpose::counters) {   // lane Q: amass
+        std::cout << "Player " << player << ", choose " << choice->count << " permanent(s) to put the counters on.\n";
     } else
         std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to untap (-1 to stop).\n";
     for (std::size_t i = 0; i < choice->options.size(); ++i) std::cout << i << ": " << choice->options[i].name << '\n';
