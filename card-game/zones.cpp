@@ -72,12 +72,17 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         b.last_known_attachment[leaving.id] = leaving.attached_to;
         if (leaving.x != 0) b.last_known_x[leaving.id] = leaving.x;   // lane R
         b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
+        b.last_known_copiable[leaving.id] = {leaving.source, leaving.controller};   // lane S
+        // Copy effects end as it leaves (rule 400.7): it is its own card again.
+        if (leaving.copied) leaving.source = leaving.uncopied;
         // Off the battlefield it is its whole card again, front face (rule 712.8a).
         if (leaving.transformed) leaving.source = leaving.whole_card;
     }
     card_instance object = remove_card(b, from);
     engine_detail::revoke_cast_permissions(b, object.id);
     const int new_id = b.next_object_id++;
+    // Lane S: a dies trigger knows its source by the card's new ID ("a copy of it": as it last existed).
+    if (from.area == zone::battlefield) b.last_known_copiable[new_id] = b.last_known_copiable[object.id];
     object.id = new_id;
     object.face_down = to.area == zone::exile && to.face_down;
     auto& owner = b.players[object.identity.owner];
@@ -98,6 +103,11 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 incoming.whole_card = incoming.source;
                 incoming.source = card_ref{incoming.source->face_card};
                 incoming.transformed = true;
+            }
+            if (to.copy_of) {   // lane S: "enter as a copy of" (rule 707.2); its entering counters too
+                incoming.uncopied = incoming.source;
+                incoming.source = card_ref{to.copy_of};
+                incoming.copied = true;
             }
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.x = std::max(to.x, 0);
@@ -251,6 +261,16 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         if (destination == zone::battlefield) {
             game_event event{trigger_event::enters, id, -1, origin, trigger_zone::battlefield};
             arrivals.push_back(event);
+            // Lane S: "... enter as a copy of any creature card in a graveyard ... When you do, exile
+            // that card": a reflexive trigger (rule 603.12) of the card's own, about that card.
+            if (const permanent* entered = find_permanent(b, id);
+                entered && entered->copied && plan.move.destination.exile_copied_card > 0) {
+                stack_entry reflexive{stack_entry_kind::trigger, entered->controller, entered->uncopied,
+                                      effect_event::reflexive, {}, copy_exile_ability_index};
+                reflexive.source_object_id = id;
+                reflexive.event_object_id = plan.move.destination.exile_copied_card;
+                b.priority.pending.push_back(std::move(reflexive));
+            }
         } else if (destination == zone::graveyard) {
             const auto owner = locate_card(b, id);
             const int player = owner ? owner->player : -1;
@@ -289,9 +309,57 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     return ids;
 }
 
+card engine_detail::copiable_values(const card& values, bool token) {
+    card copy = values;
+    copy.token = token;
+    copy.is_face = false;
+    copy.face = face_kind::none;
+    copy.face_card_id = 0;
+    copy.face_card.reset();
+    copy.face_of = face_kind::none;
+    copy.enters_prepared = false;
+    copy.front_mana_value = -1;
+    // "Enter as a copy" has done its work: a copy of a copy doesn't ask again.
+    copy.enters_as_copy.reset();
+    copy.zone_replacements.erase(std::remove_if(copy.zone_replacements.begin(), copy.zone_replacements.end(),
+                                                [](const zone_replacement_rule& rule) {
+                                                    return rule.kind == zone_replacement_kind::enter_as_copy;
+                                                }),
+                                 copy.zone_replacements.end());
+    return copy;
+}
+
+bool engine_detail::become_copy(Battle& b, int object_id, const card_ref& values, bool until_end_of_turn) {
+    permanent* object = find_permanent(b, object_id);
+    if (!object) return false;
+    if (until_end_of_turn && !object->copy_until_end_of_turn) {
+        object->copy_until_end_of_turn = true;
+        object->copy_turn_base = object->source;
+        object->copy_turn_base_copied = object->copied;
+    }
+    if (!object->copied) object->uncopied = object->source;
+    object->copied = true;
+    object->source = card_ref{copiable_values(values, object->source->token)};
+    return true;
+}
+
+void engine_detail::end_turn_copies(Battle& b) {
+    for (auto& player : b.players)
+        for (auto& object : player.battlefield) {
+            if (!object.copy_until_end_of_turn) continue;
+            object.source = object.copy_turn_base;
+            object.copied = object.copy_turn_base_copied;
+            if (!object.copied) object.uncopied = card_ref{};
+            object.copy_until_end_of_turn = false;
+            object.copy_turn_base = card_ref{};
+        }
+}
+
 bool engine_detail::transform_permanent(Battle& b, int object_id) {
     permanent* object = find_permanent(b, object_id);
     if (!object || b.step == turn_step::game_over) return false;
+    // Lane S: a copy has only the copied face's values; it can't transform (rule 701.28c).
+    if (object->copied) return false;
     if (object->transformed) {
         object->source = object->whole_card;
         object->whole_card = card_ref{};

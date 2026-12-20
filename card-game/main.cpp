@@ -1093,6 +1093,8 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::exile_if_dies: return "exile the creature instead of it dying";
         case zone_replacement_kind::shuffle_into_library_instead: return "shuffle it into its owner's library instead";
         case zone_replacement_kind::exile_instead_of_graveyard: return "exile it instead of putting it into the graveyard";
+        case zone_replacement_kind::enter_as_copy: return "enter as a copy";
+        case zone_replacement_kind::enter_tapped_unless_control_subtype: return "enter tapped";
     }
     return "";
 }
@@ -1108,6 +1110,11 @@ static bool do_zone_choice(Battle& b, int player) {
         for (std::size_t i = 0; i < choice->options.size(); ++i)
             std::cout << i + 1 << ". Discard " << choice->options[i].source_name << " [" << choice->options[i].source_id
                       << "]\n";
+    } else if (choice->kind == zone_choice_kind::copy) {   // lane S
+        std::cout << "0. Enter as itself\n";
+        for (std::size_t i = 0; i < choice->options.size(); ++i)
+            std::cout << i + 1 << ". Enter as a copy of " << choice->options[i].source_name << " ["
+                      << choice->options[i].source_id << "]\n";
     } else {
         for (std::size_t i = 0; i < choice->options.size(); ++i) {
             const auto& option = choice->options[i];

@@ -35,6 +35,10 @@ struct zone_destination {
     std::string counter_kind{};
     int counters = 0;
     bool shuffle = false;    // library: its owner's library is shuffled once it is there
+    // Lane S, battlefield: it enters as a copy with these copiable values (rule 707.2; "enter as a
+    // copy of"), and then "when you do, exile that card": this graveyard card (object ID, 0: none).
+    std::shared_ptr<const card> copy_of{};
+    int exile_copied_card = 0;
 };
 
 struct zone_move {
@@ -79,4 +83,13 @@ bool change_control(Battle& b, int permanent_id, int controller);
 // isn't "created": nothing doubles it and no creates_tokens event is raised.
 std::vector<int> create_tokens(Battle& b, int controller, const card_ref& definition, int count,
                                bool tapped = false, bool attacking = false, bool created = true);
+// Lane S, copies (rule 707): the copiable values of `values` (a permanent's source or a card) as a
+// copy gets them: its face up only (707.8), not prepared, mana value from its own cost; `token`
+// is the copy's own (707.2: being a token isn't copied).
+card copiable_values(const card& values, bool token);
+// `object_id` becomes a copy with `values` (rule 707.2); until end of turn, or for as long as it
+// stays on the battlefield. Returns false if it isn't on the battlefield.
+bool become_copy(Battle& b, int object_id, const card_ref& values, bool until_end_of_turn);
+// At cleanup: "until end of turn" copy effects end (rule 514.2).
+void end_turn_copies(Battle& b);
 }

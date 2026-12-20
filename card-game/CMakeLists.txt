@@ -79,7 +79,8 @@ if(BUILD_TESTING)
         tests/saga_modal_trigger_tests.cpp tests/cube_stage7q_tests.cpp
         tests/planeswalker_extra_tests.cpp tests/cube_stage7s_tests.cpp
         tests/classic_spell_tests.cpp tests/cube_stage7t_tests.cpp
-        tests/equipment_extra_tests.cpp tests/cube_stage7u_tests.cpp)
+        tests/equipment_extra_tests.cpp tests/cube_stage7u_tests.cpp
+        tests/copy_token_tests.cpp tests/cube_stage7v_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)

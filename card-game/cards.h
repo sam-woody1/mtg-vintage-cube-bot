@@ -205,7 +205,11 @@ enum class effect_action {
     return_self_attach,      // "return this card from your graveyard to the battlefield, then attach it to that
                              // creature" (a graveyard trigger about a creature entering)
     gain_ability,            // "This Saga gains ...": the source has its abilities whose `gained` is `amount`
-    unattach                 // reconfigure: the source becomes unattached (rule 702.151a)
+    unattach,                // reconfigure: the source becomes unattached (rule 702.151a)
+    // Lane S (copies):
+    become_copy              // "becomes a copy of <target> until end of turn" (rule 707.2): one row (the
+                             // source becomes a copy of the chosen permanent or graveyard card) or two
+                             // rows of one ability (the first target becomes a copy of the second)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -221,6 +225,10 @@ enum class exile_link {
     until_opponent_monarch // "until an opponent becomes the monarch": it returns when an opponent of
                            // the ability's controller becomes the monarch, whatever happens to the source
 };
+
+// Lane S: the ability_index of the 'reflexive' exile_it row the loader adds for "enter as a copy of
+// ... card in a graveyard ... When you do, exile that card".
+constexpr int copy_exile_ability_index = 900;
 
 struct card;
 enum class target_kind {
@@ -580,6 +588,12 @@ struct effect {
     // add_mana: "This mana lasts until end of combat" (firebending): it stays in the pool through
     // the combat phase's steps instead of emptying as each one ends.
     bool mana_until_end_of_combat = false;
+    // Lane S, copies (create_token_copy, become_copy): "except it's an artifact in addition to its
+    // other types", part of the copiable values (rule 707.9b).
+    std::optional<card_type> copy_add_type{};
+    // Lane S (create_token_copy): "Each player other than its controller creates a token that's a
+    // copy of it" instead of the ability's controller.
+    bool copy_for_others = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -627,7 +641,8 @@ enum class activation_condition_kind {
     exactly_seven_cards_in_hand,
     control_artifacts_at_least,          // you control `count` or more artifacts (metalcraft: 3)
     your_turn,                           // "Activate only during your turn"
-    attached                             // lane R: "Activate only if this permanent is attached to a creature"
+    attached,                            // lane R: "Activate only if this permanent is attached to a creature"
+    delirium                             // lane S: four or more card types among cards in your graveyard
 };
 
 struct activation_condition {
@@ -984,6 +999,18 @@ struct card{
     // Sunburst (rule 702.44): a counter of this kind for each color of mana spent to cast it.
     std::vector<std::string> entering_counters_per_color{};
     std::vector<zone_replacement_rule> zone_replacements{};
+    // Lane S (card_copy_entries; rule 707.2): "You may have this enter as a copy of <filter> on the
+    // battlefield / card in a graveyard, except ...". The loader adds its enter_as_copy replacement.
+    struct copy_entry_rule {
+        bool from_graveyard = false;           // a card in a graveyard instead of a permanent
+        target_filter filter{};                // what may be copied
+        std::optional<card_type> add_type{};   // "except it's an artifact in addition to its other types"
+        bool keep_name = false;                // "except his name is <this card's>"
+        bool keep_stats = false;               // "... and he's a 4/4" (this card's printed power and toughness)
+        bool add_own_subtypes = false;         // "... Spider Human Hero in addition to his other types"
+        bool exile_copied = false;             // "When you do, exile that card" (a reflexive trigger)
+    };
+    std::optional<copy_entry_rule> enters_as_copy{};   // its exile_copied row: copy_exile_ability_index
     std::vector<draw_rule> draw_replacements{};
     bool doesnt_untap = false;   // "doesn't untap during your untap step"
     // Static abilities (card_static_abilities; rule 604): active while it is on the battlefield.

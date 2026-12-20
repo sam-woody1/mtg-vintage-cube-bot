@@ -296,6 +296,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"create_token_attach", effect_action::create_token_attach},
     {"create_token_copy", effect_action::create_token_copy},
     {"exchange_control", effect_action::exchange_control},   // lane P (Oko)
+    {"become_copy", effect_action::become_copy},             // lane S
     {"emblem_grant_keyword", effect_action::emblem_grant_keyword},   // lane P (Nissa)
     {"endure", effect_action::endure}, {"amass", effect_action::amass},   // lane Q
     {"spell_to_library", effect_action::spell_to_library},             // lane Q (Subtlety)
@@ -1338,8 +1339,9 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             throw std::runtime_error("nth_resolution and not_nth_resolution are for activated and triggered abilities");
         if (counts) e.condition_filter = parse_target_filter(row.text("condition_filter"), true);   // "other than this"
         if (e.condition == effect_condition::target_matches) {
-            if (!is_chosen_target_kind(e.target))
-                throw std::runtime_error("target_matches needs a chosen target");
+            // Lane S: or "the token" a create_token_copy made ("If the token isn't a creature").
+            if (!is_chosen_target_kind(e.target) && e.target != target_kind::created_token)
+                throw std::runtime_error("target_matches needs a chosen target or 'created_token'");
             e.condition_filter = parse_target_filter(row.text("condition_filter"));
             if (e.condition_filter.another)
                 throw std::runtime_error("condition_filter can't use 'another'");
@@ -1396,6 +1398,17 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                 (e.action != effect_action::add_mana || e.mana().size() != 1 || e.amount_is_x))
                 throw std::runtime_error("mana_until_end_of_combat is for add_mana with one fixed output");
         }
+        // Lane S, copies: "except it's an artifact in addition to its other types".
+        if (row.supplied("copy_add_type")) {
+            e.copy_add_type = parse_card_type(row.text("copy_add_type"));
+            if (e.action != effect_action::create_token_copy && e.action != effect_action::become_copy)
+                throw std::runtime_error("copy_add_type is for create_token_copy and become_copy");
+        }
+        if (row.supplied("copy_for_others")) {
+            e.copy_for_others = row.flag("copy_for_others");
+            if (e.copy_for_others && e.action != effect_action::create_token_copy)
+                throw std::runtime_error("copy_for_others is for create_token_copy");
+        }
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
     }
@@ -1446,6 +1459,8 @@ static activation_condition read_condition(sqlite3_stmt* statement, int kind_col
         condition.kind = activation_condition_kind::your_turn;
     else if (kind == "attached")   // lane R (reconfigure's unattach)
         condition.kind = activation_condition_kind::attached;
+    else if (kind == "delirium")   // lane S
+        condition.kind = activation_condition_kind::delirium;
     else
         throw std::runtime_error("Unknown activation condition: " + kind);
     if (has_argument) throw std::runtime_error(kind + " takes no condition_argument");
@@ -1695,8 +1710,9 @@ static void validate_graveyard_effect(const card& c, const effect& e, bool hits_
     const bool grants_cast = e.action == effect_action::grant_temporary_cast;
     // An Aura's "enchant creature card in a graveyard", and Necromancy's return (checked with their action).
     const bool aura = e.action == effect_action::enchant || e.action == effect_action::return_and_attach;
+    const bool copied = e.action == effect_action::become_copy;   // lane S: "a copy of target ... card in your graveyard"
     if ((card_move && !takes_graveyard_target) ||
-        (takes_graveyard_target && !card_move && !grants_cast && !aura))
+        (takes_graveyard_target && !card_move && !grants_cast && !aura && !copied))
         throw std::runtime_error(c.card_name + ": graveyard card moves require a graveyard card target");
     if ((grants_cast && ((!takes_graveyard_target && e.target != target_kind::exile_card) || e.amount != 0)) ||
         (e.target == target_kind::exile_card && !grants_cast))
@@ -1909,7 +1925,11 @@ static void validate_effect_action(const card& c, const effect& e) {
     }
     const bool delayed_action = e.action == effect_action::sacrifice_it || e.action == effect_action::exile_it ||
                                 e.action == effect_action::return_it || e.action == effect_action::return_it_to_hand;
-    if (delayed_action && e.event != effect_event::delayed)
+    // Lane S: and the loader's own enter-as-copy "When you do, exile that card" row.
+    const bool copy_exile = e.action == effect_action::exile_it && e.event == effect_event::reflexive &&
+                            e.ability_index == copy_exile_ability_index && c.enters_as_copy &&
+                            c.enters_as_copy->exile_copied;
+    if (delayed_action && e.event != effect_event::delayed && !copy_exile)
         fail("sacrifice_it, exile_it and return_it are only valid in 'delayed' rows");
     if (e.event == effect_event::delayed && is_chosen_target_kind(t))
         fail("'delayed' rows can't choose targets");
@@ -1959,9 +1979,11 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::return_to_hand && e.action != effect_action::tap &&
         e.action != effect_action::untap && e.action != effect_action::tap_or_untap &&
         e.action != effect_action::change_control && e.action != effect_action::exile_return &&
-        e.action != effect_action::create_token_copy && e.action != effect_action::exchange_control)
+        e.action != effect_action::create_token_copy && e.action != effect_action::exchange_control &&
+        e.action != effect_action::become_copy)
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
-             "return_to_hand, tap, untap, tap_or_untap, change_control, exile_return and create_token_copy");
+             "return_to_hand, tap, untap, tap_or_untap, change_control, exile_return, create_token_copy and "
+             "become_copy");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token &&
         ((e.action != effect_action::create_linked_token && e.action != effect_action::create_token_attach &&
           e.action != effect_action::endure && e.action != effect_action::amass) ||
@@ -2014,12 +2036,17 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("sacrificed_matches is a 'reflexive' row set up after a sacrifice in the same ability");
     if (t == target_kind::created_token) {
         // "Attach this Equipment to it": the token an earlier instruction of the ability created.
-        if (e.action != effect_action::attach ||
+        // Lane S: "If the token isn't a creature, it becomes ...": apply_continuous after a
+        // create_token_copy.
+        const effect_action maker =
+            e.action == effect_action::attach ? effect_action::create_token : effect_action::create_token_copy;
+        if ((e.action != effect_action::attach && e.action != effect_action::apply_continuous) ||
             std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
-                return &earlier < &e && earlier.action == effect_action::create_token && earlier.event == e.event &&
+                return &earlier < &e && earlier.action == maker && earlier.event == e.event &&
                        earlier.ability_index == e.ability_index;
             }))
-            fail("target 'created_token' is for attach after a create_token in the same ability");
+            fail("target 'created_token' is for attach after a create_token, or apply_continuous after a "
+                 "create_token_copy, in the same ability");
     }
     if (t == target_kind::event_targets) {
         // "Gain control of those permanents": the ones the trigger's spell targeted.
@@ -2095,7 +2122,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             fail("target 'event_object' is for a trigger about a permanent (enters, attacks, attacks alone, combat damage)");
         if (damaged ? e.action != effect_action::exile && e.action != effect_action::destroy
                     : e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
-                          e.action != effect_action::put_counters)
+                          e.action != effect_action::put_counters &&
+                          e.action != effect_action::create_token_copy)   // lane S (Ultron)
             fail("target 'event_object' works with adjust_stats, apply_continuous and put_counters (exile and "
                  "destroy for the creature dealt combat damage)");
     }
@@ -2135,7 +2163,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::put_counters && e.action != effect_action::damage &&
         e.action != effect_action::destroy && e.action != effect_action::double_counters &&
         e.action != effect_action::grant_trigger && e.action != effect_action::untap &&
-        e.action != effect_action::attach_to_source)
+        e.action != effect_action::attach_to_source &&
+        e.action != effect_action::create_token_copy)   // lane S: "a copy of it", as it last existed
         fail("target 'previous_target' works with adjust_stats, apply_continuous, put_counters, double_counters, "
              "damage, destroy, grant_trigger, untap and attach_to_source");
     // "You may remove a counter from it": the counter's kind is chosen as it resolves.
@@ -2152,7 +2181,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::prepare && e.action != effect_action::transform &&
             e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
             e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
-            e.action != effect_action::endure && e.action != effect_action::gain_ability)
+            e.action != effect_action::endure && e.action != effect_action::gain_ability &&
+            e.action != effect_action::create_token_copy)   // lane S: "a copy of it" (Vaultborn Tyrant)
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
                  "cant_be_blocked and "
                  "exile_return_transformed");
@@ -2264,7 +2294,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("adjust_stats requires a creature and a nonzero amount, or amount 0 with amount_x or amount_from");
             break;
         case effect_action::apply_continuous:
-            if ((!reaches_creatures(t) && t != target_kind::permanent && t != target_kind::countered_source) ||
+            if ((!reaches_creatures(t) && t != target_kind::permanent && t != target_kind::countered_source &&
+                 t != target_kind::created_token) ||   // lane S: "the token" a create_token_copy made
                 e.amount != 0)
                 fail("continuous changes require a battlefield recipient and amount 0");
             if (!e.continuous()) fail("apply_continuous needs its continuous_operation");
@@ -2723,11 +2754,38 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::create_token_copy:
             // "Create a token that's a copy of target creature, except it has haste": the keyword is
             // part of the copy (rule 707.9b), so it lasts.
-            if ((t != target_kind::creature && t != target_kind::permanent) || e.amount != 0 || e.optional ||
-                e.then_gains_until_end_of_turn || !e.then_subtypes.empty())
-                fail("create_token_copy needs a chosen creature or permanent target and amount 0; its then_gains "
-                     "is part of the copy");
+            // Lane S: or "a copy of it": 'self' (a permanent's own trigger, as it last existed),
+            // 'event_object' (a trigger about a permanent) or 'previous_target' (after an exile).
+            if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::self &&
+                 t != target_kind::event_object && t != target_kind::previous_target) ||
+                e.amount != 0 || e.optional || e.then_gains_until_end_of_turn || !e.then_subtypes.empty())
+                fail("create_token_copy needs a creature, permanent, self, event_object or previous_target target and "
+                     "amount 0; its then_gains is part of the copy");
+            if ((t == target_kind::self || t == target_kind::event_object) && !c.is_permanent() &&
+                !c.has_type(card_type::land))
+                fail("create_token_copy of 'self' or 'event_object' is a permanent's ability");
             break;
+        case effect_action::become_copy: {
+            // Lane S: one row (the source becomes a copy of a permanent or a card in a graveyard) or
+            // two rows of one ability, the first (amount 1) naming the permanent that becomes the copy.
+            const auto same_ability = [&](const effect& other) {
+                return other.action == effect_action::become_copy && other.event == e.event &&
+                       other.ability_index == e.ability_index && other.mode == e.mode;
+            };
+            const auto rows = std::count_if(c.effects.begin(), c.effects.end(), same_ability);
+            const bool first_row = &e == &*std::find_if(c.effects.begin(), c.effects.end(), same_ability);
+            const bool copied_kind = t == target_kind::creature || t == target_kind::permanent ||
+                                     (!(rows == 2 && first_row) && (t == target_kind::own_graveyard_permanent ||
+                                                                    t == target_kind::graveyard_permanent));
+            const int wanted_amount = rows == 2 && first_row ? 1 : 0;
+            if (!copied_kind || e.amount != wanted_amount || rows > 2 || e.optional || e.target_optional ||
+                (rows == 1 && !c.is_permanent() && !c.has_type(card_type::land)) ||
+                (rows == 2 && first_row && e.copy_add_type))
+                fail("become_copy is one row of a permanent's ability (the source becomes a copy of the target) or "
+                     "two rows, the first with amount 1; targets are creatures, permanents or permanent cards in a "
+                     "graveyard, not optional");
+            break;
+        }
         case effect_action::change_control:
             // "Gain control of target artifact", for good; or of the permanents a spell targeted.
             if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::event_targets) ||
@@ -3451,7 +3509,10 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             }))
             fail("chapter " + std::to_string(chapter) + " has no ability");
     for (const auto& e : c.effects) {
-        if (e.event == effect_event::reflexive &&
+        // Lane S: the loader's own "When you do, exile that card" row of an enter-as-copy card.
+        const bool copy_exile = e.ability_index == copy_exile_ability_index && c.enters_as_copy &&
+                                c.enters_as_copy->exile_copied;
+        if (e.event == effect_event::reflexive && !copy_exile &&
             std::count_if(c.effects.begin(), c.effects.end(), [&](const effect& other) {
                 return other.action == effect_action::reflexive_trigger && other.amount == e.ability_index;
             }) != 1)
@@ -4159,11 +4220,13 @@ std::vector<card> load_all_cards(const std::string& database_path) {
 
     if (require_table(db.get(), "card_zone_replacements")) {
         auto rows = prepare(db.get(),
-            "SELECT card_id, kind, life FROM card_zone_replacements ORDER BY card_id, position;");
+            "SELECT card_id, kind, life, subtype FROM card_zone_replacements ORDER BY card_id, position;");
         while (next_row(db.get(), rows.get())) {
             auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 0), "card_zone_replacements");
             const auto kind = column_string(rows.get(), 1);
             const int life = read_int_value(rows.get(), 2, "replacement life");
+            const bool has_subtype = sqlite3_column_type(rows.get(), 3) != SQLITE_NULL;
+            const std::string subtype = has_subtype ? column_string(rows.get(), 3) : std::string{};
             const auto parse = [&]() {
                 if (kind == "enter_tapped") return zone_replacement_kind::enter_tapped;
                 if (kind == "enter_tapped_unless_two_or_fewer_other_lands")
@@ -4179,12 +4242,56 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                     return zone_replacement_kind::exile_opponents_graveyard_cards;
                 if (kind == "discard_land_or_graveyard") return zone_replacement_kind::discard_land_or_graveyard;
                 if (kind == "shuffle_into_library_instead") return zone_replacement_kind::shuffle_into_library_instead;
+                if (kind == "enter_tapped_unless_control_subtype")   // lane S
+                    return zone_replacement_kind::enter_tapped_unless_control_subtype;
                 throw std::runtime_error(c.card_name + ": unknown zone replacement " + kind);
             };
             const auto replacement = parse();
             if (replacement == zone_replacement_kind::pay_life_or_enter_tapped ? life <= 0 : life != 0)
                 throw std::runtime_error(c.card_name + ": invalid life for zone replacement");
-            c.zone_replacements.push_back({replacement, life});
+            const bool needs_subtype = replacement == zone_replacement_kind::enter_tapped_unless_control_subtype;
+            if (needs_subtype != has_subtype || (needs_subtype && (subtype.empty() || subtype.find(' ') != std::string::npos ||
+                                                                   subtype.front() == '|' || subtype.back() == '|' ||
+                                                                   subtype.find("||") != std::string::npos)))
+                throw std::runtime_error(c.card_name + ": enter_tapped_unless_control_subtype (and only it) needs a "
+                                         "subtype such as 'Forest' or 'Island|Swamp'");
+            c.zone_replacements.push_back({replacement, life, subtype});
+        }
+    }
+    // Lane S: "You may have this enter as a copy of ..." (rule 707.2).
+    if (require_table(db.get(), "card_copy_entries")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_copy_entries ORDER BY card_id;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")),
+                                  "card_copy_entries");
+            try {
+                card::copy_entry_rule rule;
+                const auto from = row.text("copy_from");
+                if (from == "graveyard") rule.from_graveyard = true;
+                else if (from != "battlefield") throw std::runtime_error("copy_from is 'battlefield' or 'graveyard'");
+                rule.filter = parse_target_filter(row.text("filter"), true);
+                if (rule.filter.empty() || rule.filter.another)
+                    throw std::runtime_error("an enter-as-copy filter names what may be copied, without 'another'");
+                if (row.supplied("add_type")) rule.add_type = parse_card_type(row.text("add_type"));
+                rule.keep_name = row.flag("keep_name");
+                rule.keep_stats = row.flag("keep_stats");
+                rule.add_own_subtypes = row.flag("add_own_subtypes");
+                rule.exile_copied = row.flag("exile_copied");
+                if (rule.exile_copied && !rule.from_graveyard)
+                    throw std::runtime_error("exile_copied exiles a copied card from a graveyard");
+                if (rule.keep_stats && (!c.power || !c.toughness))
+                    throw std::runtime_error("keep_stats needs printed power and toughness");
+                if (!c.is_permanent() || c.token)
+                    throw std::runtime_error("only a permanent card may enter as a copy");
+                c.enters_as_copy = rule;
+                c.zone_replacements.push_back({zone_replacement_kind::enter_as_copy});
+                if (rule.exile_copied)   // "When you do, exile that card" (rule 603.12)
+                    c.effects.push_back(effect(effect_event::reflexive, effect_action::exile_it, 0, target_kind::none,
+                                               copy_exile_ability_index));
+            } catch (const std::runtime_error& error) {
+                throw std::runtime_error(c.card_name + ": " + error.what());
+            }
         }
     }
     if (require_table(db.get(), "card_draw_replacements")) {

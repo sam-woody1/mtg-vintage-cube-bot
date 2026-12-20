@@ -652,6 +652,7 @@ static void draw_step(Battle& b) {
 void engine_detail::complete_cleanup(Battle& b){
     engine_detail::expire_cast_permissions(b);
     expire_continuous_effects(b);
+    engine_detail::end_turn_copies(b);   // lane S
     b.combat_restrictions.clear();
     b.damage_prevention.clear();
     b.timed_draw_rules.clear();

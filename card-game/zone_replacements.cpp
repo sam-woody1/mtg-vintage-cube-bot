@@ -1,6 +1,7 @@
 #include "zone_replacements.h"
 #include "battle.h"
 #include "continuous_effects.h"
+#include "effects.h"
 
 #include <algorithm>
 #include <utility>
@@ -20,9 +21,26 @@ int life_available(const Battle& b, int player) {
 }
 
 // Whether an "enters tapped unless ..." condition fails, so the permanent enters tapped.
-bool condition_requires_tapped(const Battle& b, zone_replacement_kind kind, int controller) {
+bool condition_requires_tapped(const Battle& b, const zone_replacement_rule& rule, int controller) {
     const auto& player = b.players[controller];
-    switch (kind) {
+    switch (rule.kind) {
+        case zone_replacement_kind::enter_tapped_unless_control_subtype: {
+            // Lane S: "unless you control a Forest" (current subtypes; alternatives split by '|').
+            target_filter wanted;
+            std::size_t start = 0;
+            while (start <= rule.subtype.size()) {
+                const auto bar = rule.subtype.find('|', start);
+                target_alternative alternative;
+                alternative.subtypes.push_back(
+                    rule.subtype.substr(start, bar == std::string::npos ? std::string::npos : bar - start));
+                wanted.alternatives.push_back(alternative);
+                if (bar == std::string::npos) break;
+                start = bar + 1;
+            }
+            return std::none_of(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+                return matches_filter(wanted, permanent_filter_subject(b, object), controller);
+            });
+        }
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
             return std::count_if(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
                 return current_has_type(b, object, card_type::land);
@@ -50,6 +68,56 @@ std::vector<int> discardable_lands(const Battle& b, int player) {
     }
     return ids;
 }
+// Lane S, "enter as a copy of": the moving card's rule, if it has one.
+const card::copy_entry_rule* copy_rule(const Battle& b, const planned_zone_move& plan) {
+    const auto from = engine_detail::locate_card(b, plan.move.object_id);
+    if (!from) return nullptr;
+    const auto& rule = engine_detail::definition_at(b, *from).enters_as_copy;
+    return rule ? &*rule : nullptr;
+}
+
+// What it may enter as a copy of: permanents on the battlefield, or cards in graveyards, matching
+// the rule's filter (as they are now; "you" is the player it enters under). Object IDs.
+std::vector<int> copy_candidates(const Battle& b, const planned_zone_move& plan) {
+    std::vector<int> ids;
+    const auto* rule = copy_rule(b, plan);
+    if (!rule) return ids;
+    const int controller = entry_controller(plan);
+    for (const auto& player : b.players) {
+        if (rule->from_graveyard) {
+            for (const auto& each : player.graveyard)
+                if (each.id != plan.move.object_id &&
+                    matches_filter(rule->filter, card_filter_subject(*each.source, each.identity.owner), controller))
+                    ids.push_back(each.id);
+        } else {
+            for (const auto& each : player.battlefield)
+                if (each.id != plan.move.object_id &&
+                    matches_filter(rule->filter, permanent_filter_subject(b, each), controller))
+                    ids.push_back(each.id);
+        }
+    }
+    return ids;
+}
+
+// The copiable values it enters with as a copy of `object_id`, with the rule's exceptions
+// (rule 707.9b: they are part of the copy).
+std::shared_ptr<const card> copy_values(const Battle& b, const card& own, const card::copy_entry_rule& rule,
+                                        int object_id) {
+    const auto at = engine_detail::locate_card(b, object_id);
+    if (!at) return nullptr;
+    card copy = engine_detail::copiable_values(engine_detail::definition_at(b, *at), own.token);
+    if (rule.add_type && !copy.has_type(*rule.add_type)) copy.types.push_back(*rule.add_type);
+    if (rule.keep_name) copy.card_name = own.card_name;
+    if (rule.keep_stats) {
+        copy.power = own.power;
+        copy.toughness = own.toughness;
+    }
+    if (rule.add_own_subtypes)
+        for (const auto& subtype : own.subtypes)
+            if (!copy.has_subtype(subtype)) copy.subtypes.push_back(subtype);
+    return std::make_shared<const card>(std::move(copy));
+}
+
 // The rule index of a player's turn-long replacement (no card's own rule has it).
 constexpr std::size_t turn_rule_index = 1000;
 
@@ -75,12 +143,14 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
             const auto rule = card.zone_replacements[i];
             if (rule.kind == zone_replacement_kind::enter_tapped ||
                 rule.kind == zone_replacement_kind::pay_life_or_enter_tapped ||
-                rule.kind == zone_replacement_kind::discard_land_or_graveyard) {
+                rule.kind == zone_replacement_kind::discard_land_or_graveyard ||
+                rule.kind == zone_replacement_kind::enter_as_copy) {
                 add({object_id, i + 1, rule});
             } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns ||
-                        rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic) &&
-                       condition_requires_tapped(b, rule.kind, object.controller)) {
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic ||
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_control_subtype) &&
+                       condition_requires_tapped(b, rule, object.controller)) {
                 add({object_id, i + 1, rule});
             }
         }
@@ -166,8 +236,14 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
         case zone_replacement_kind::enter_tapped_unless_control_basic:
+        case zone_replacement_kind::enter_tapped_unless_control_subtype:
         case zone_replacement_kind::permanents_enter_tapped:
             plan.move.destination.enters_tapped = true;
+            break;
+        case zone_replacement_kind::enter_as_copy:
+            // Lane S: asked of its controller (prepare), unless there is nothing it could copy.
+            if (plan.move.destination.area == zone::battlefield && !copy_candidates(b, plan).empty())
+                plan.payment = source;
             break;
         case zone_replacement_kind::pay_life_or_enter_tapped:
             if (life_available(b, entry_controller(plan)) >= source.rule.life) plan.payment = source;
@@ -215,7 +291,13 @@ std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
         return std::nullopt;
     }
     while (true) {
-        if (plan.payment && plan.payment->rule.kind == zone_replacement_kind::discard_land_or_graveyard) {
+        if (plan.payment && plan.payment->rule.kind == zone_replacement_kind::enter_as_copy) {
+            // Lane S: "you may have it enter as a copy of ...": another move in this batch may
+            // have taken the last thing it could copy.
+            if (!copy_candidates(b, plan).empty())
+                return unanswered_choice{index, entry_controller(plan), zone_choice_kind::copy, {*plan.payment}};
+            plan.payment.reset();
+        } else if (plan.payment && plan.payment->rule.kind == zone_replacement_kind::discard_land_or_graveyard) {
             const int player = entry_controller(plan);
             // Another card entering in this batch may have taken the last land card.
             if (!discardable_lands(b, player).empty())
@@ -254,7 +336,8 @@ bool engine_detail::token_enters_tapped(const Battle& b, const card_ref& definit
     bool tapped = false;
     const permanent object{{definition, 0, {0, controller}}, controller};
     entering_replacements(b, object, false, 0, [&](const replacement_source& source) {
-        if (source.rule.kind != zone_replacement_kind::discard_land_or_graveyard) tapped = true;
+        if (source.rule.kind != zone_replacement_kind::discard_land_or_graveyard &&
+            source.rule.kind != zone_replacement_kind::enter_as_copy) tapped = true;
     });
     return tapped;
 }
@@ -286,6 +369,12 @@ bool engine_detail::plan_zone_moves(Battle& b) {
             view.options.push_back({zone_replacement_kind::discard_land_or_graveyard, id,
                                     definition_at(b, *locate_card(b, id)).card_name});
     }
+    if (next->kind == zone_choice_kind::copy) {   // lane S: what it may enter as a copy of
+        view.options.clear();
+        for (int id : copy_candidates(b, batch.moves[batch.chosen_move]))
+            view.options.push_back({zone_replacement_kind::enter_as_copy, id,
+                                    definition_at(b, *locate_card(b, id)).card_name});
+    }
     batch.choice = std::move(view);
     return false;
 }
@@ -310,6 +399,18 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
         if (selection > 1 || (selection == 1 && life_available(b, player) < amount)) return false;
         if (selection == 1) batch.life_reserved[player] += amount;
         else plan.move.destination.enters_tapped = true;
+        plan.payment.reset();
+    } else if (batch.choice->kind == zone_choice_kind::copy) {
+        // Lane S: 0 enters as itself; N as a copy of the Nth listed object.
+        const auto& options = batch.choice->options;
+        if (static_cast<std::size_t>(selection) > options.size()) return false;
+        const auto* rule = copy_rule(b, plan);
+        if (selection > 0 && rule) {
+            const int copied = options[static_cast<std::size_t>(selection) - 1].source_id;
+            const auto from = engine_detail::locate_card(b, plan.move.object_id);
+            plan.move.destination.copy_of = copy_values(b, engine_detail::definition_at(b, *from), *rule, copied);
+            if (rule->exile_copied) plan.move.destination.exile_copied_card = copied;
+        }
         plan.payment.reset();
     } else if (batch.choice->kind == zone_choice_kind::discard_land) {
         const auto& lands = batch.choice->options;

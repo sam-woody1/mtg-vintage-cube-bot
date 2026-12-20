@@ -485,6 +485,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1081, 'Creature');
 INSERT INTO card_subtypes VALUES (1081, 'Cat'), (1081, 'Beast');
 
+-- Phyrexian Metamorph (CubeList.txt line 83) https://scryfall.com/card/eoc/75/phyrexian-metamorph
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1083, 'Phyrexian Metamorph', '{3}{U/P}', '({U/P} can be paid with either {U} or 2 life.)
+You may have this creature enter as a copy of any artifact or creature on the battlefield, except it''s an artifact in addition to its other types.', 0, 0, NULL);
+INSERT INTO card_types VALUES (1083, 'Artifact'), (1083, 'Creature');
+INSERT INTO card_subtypes VALUES (1083, 'Phyrexian'), (1083, 'Shapeshifter');
+
 -- Subtlety (CubeList.txt line 84) https://scryfall.com/card/mh2/67/subtlety
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1084, 'Subtlety', '{2}{U}{U}', 'Flash
@@ -1638,6 +1645,15 @@ INSERT INTO card_types VALUES (1293, 'Creature');
 INSERT INTO card_subtypes VALUES (1293, 'Treefolk');
 INSERT INTO card_keywords VALUES (1293, 'reach');
 
+-- Vaultborn Tyrant (CubeList.txt line 294) https://scryfall.com/card/big/20/vaultborn-tyrant
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1294, 'Vaultborn Tyrant', '{5}{G}{G}', 'Trample
+Whenever this creature or another creature you control with power 4 or greater enters, you gain 3 life and draw a card.
+When this creature dies, if it''s not a token, create a token that''s a copy of it, except it''s an artifact in addition to its other types.', 6, 6, NULL);
+INSERT INTO card_types VALUES (1294, 'Creature');
+INSERT INTO card_subtypes VALUES (1294, 'Dinosaur');
+INSERT INTO card_keywords VALUES (1294, 'trample');
+
 -- Woodfall Primus (CubeList.txt line 295) https://scryfall.com/card/ncc/322/woodfall-primus
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1295, 'Woodfall Primus', '{5}{G}{G}{G}', 'Trample
@@ -1709,6 +1725,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Remove a +1/+1 counter from this creature: It deals 1 damage to any target.', 0, 0, NULL);
 INSERT INTO card_types VALUES (1307, 'Artifact'), (1307, 'Creature');
 INSERT INTO card_subtypes VALUES (1307, 'Construct');
+
+-- Ultron, Artificial Malevolence (CubeList.txt line 309) https://scryfall.com/card/msh/252/ultron-artificial-malevolence
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1309, 'Ultron, Artificial Malevolence', '{3}', 'Whenever another nontoken artifact you control enters, you may pay {2}. If you do, create a token that''s a copy of it. If the token isn''t a creature, it becomes a 2/2 Robot Villain creature in addition to its other types.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1309, 'Artifact'), (1309, 'Creature');
+INSERT INTO card_supertypes VALUES (1309, 'Legendary');
+INSERT INTO card_subtypes VALUES (1309, 'Robot'), (1309, 'Villain');
 
 -- Cogwork Librarian (CubeList.txt line 310) https://scryfall.com/card/cns/58/cogwork-librarian
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2157,6 +2180,11 @@ INSERT INTO card_types VALUES (1379, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1379, 'Legendary');
 INSERT INTO card_subtypes VALUES (1379, 'Teferi');
 
+-- Fractured Identity (CubeList.txt line 380) https://scryfall.com/card/trc/475/fractured-identity
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1380, 'Fractured Identity', '{3}{W}{U}', 'Exile target nonland permanent. Each player other than its controller creates a token that''s a copy of it.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1380, 'Sorcery');
+
 -- Teferi, Hero of Dominaria (CubeList.txt line 381) https://scryfall.com/card/dom/207/teferi-hero-of-dominaria
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1381, 'Teferi, Hero of Dominaria', '{3}{W}{U}', '+1: Draw a card. At the beginning of the next end step, untap up to two lands.
@@ -2181,6 +2209,13 @@ Discard a card: Put a +1/+1 counter on this creature.
 Exile three cards from your graveyard: This creature gains flying until end of turn.', 1, 2, NULL);
 INSERT INTO card_types VALUES (1383, 'Creature');
 INSERT INTO card_subtypes VALUES (1383, 'Frog');
+
+-- Superior Spider-Man (CubeList.txt line 386) https://scryfall.com/card/spm/155/superior-spider-man
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1386, 'Superior Spider-Man', '{2}{U}{B}', 'Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior Spider-Man and he''s a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1386, 'Creature');
+INSERT INTO card_supertypes VALUES (1386, 'Legendary');
+INSERT INTO card_subtypes VALUES (1386, 'Spider'), (1386, 'Human'), (1386, 'Hero');
 
 -- Bloodtithe Harvester (CubeList.txt line 388) https://scryfall.com/card/inr/427/bloodtithe-harvester
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2330,6 +2365,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (1414, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1414, 'Legendary');
 INSERT INTO card_subtypes VALUES (1414, 'Dack');
+
+-- Saheeli, Sublime Artificer (CubeList.txt line 417) https://scryfall.com/card/cmm/935/saheeli-sublime-artificer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1417, 'Saheeli, Sublime Artificer', '{1}{U/R}{U/R}', 'Whenever you cast a noncreature spell, create a 1/1 colorless Servo artifact creature token.
+−2: Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except it''s an artifact in addition to its other types.', NULL, NULL, NULL, 5);
+INSERT INTO card_types VALUES (1417, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1417, 'Legendary');
+INSERT INTO card_subtypes VALUES (1417, 'Saheeli');
 
 -- Vivi Ornitier (CubeList.txt line 418) https://scryfall.com/card/fin/248/vivi-ornitier
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -3111,6 +3154,13 @@ INSERT INTO card_types VALUES (1540, 'Land');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1541, 'Scalding Tarn', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1541, 'Land');
+
+-- Shifting Woodland (CubeList.txt line 543) https://scryfall.com/card/mh3/228/shifting-woodland
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1543, 'Shifting Woodland', '', 'This land enters tapped unless you control a Forest.
+{T}: Add {G}.
+Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1543, 'Land');
 
 -- Starting Town (CubeList.txt line 544) https://scryfall.com/card/fin/289/starting-town
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

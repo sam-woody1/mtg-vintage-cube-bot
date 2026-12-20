@@ -883,9 +883,11 @@ struct lister {
     void replacement() const {
         const auto choice = zone_choice_for(b, player);
         if (!choice) return;
-        // discard_land: 0 declines, N discards the Nth listed land card.
+        // discard_land: 0 declines, N discards the Nth listed land card; copy (lane S): 0 enters as
+        // itself, N as a copy of the Nth listed object.
+        const bool declinable = choice->kind == zone_choice_kind::discard_land || choice->kind == zone_choice_kind::copy;
         const int count = choice->kind == zone_choice_kind::pay_life ? 2
-                        : static_cast<int>(choice->options.size()) + (choice->kind == zone_choice_kind::discard_land);
+                        : static_cast<int>(choice->options.size()) + (declinable ? 1 : 0);
         for (int selection = 0; selection < count; ++selection) probe(replacement_action{choice->id, selection});
     }
 

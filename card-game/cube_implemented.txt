@@ -477,3 +477,12 @@ Tony Stark
 Esika's Chariot
 The Fantasticar
 Urza's Saga
+
+# Stage 7 part 6 (lane S): copy effects and token makers
+Phyrexian Metamorph
+Superior Spider-Man
+Shifting Woodland
+Fractured Identity
+Saheeli, Sublime Artificer
+Vaultborn Tyrant
+Ultron, Artificial Malevolence

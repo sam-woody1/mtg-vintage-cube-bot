@@ -189,6 +189,8 @@ struct resolution_progress {
     int returned_card = 0;
     // Lane P: exchange_control's first permanent (0: its target was illegal), until the second row.
     std::optional<int> exchange_first;
+    // Lane S: become_copy's first permanent (0: its target was illegal), until the second row.
+    std::optional<int> copy_first;
     // Lane P: the one creature this ability's last sacrifice instruction sacrificed, for the
     // reflexive ability it then sets up ("When you do").
     std::optional<sacrificed_snapshot> sacrificed;

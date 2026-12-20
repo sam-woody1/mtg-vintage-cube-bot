@@ -76,6 +76,9 @@ for (const name of ["mobilize", "endure", "connive", "amass"]) handWrittenKeywor
 // keyword with its attach and unattach abilities written by hand.
 handWrittenKeywords.add("living weapon");
 supportedKeywords.set("reconfigure", "reconfigure");
+// Stage 7 part 6 (lane S): Superior Spider-Man's named "enter as a copy" ability is a
+// card_copy_entries row written by hand.
+handWrittenKeywords.add("mind swap");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

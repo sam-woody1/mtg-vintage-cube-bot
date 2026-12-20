@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "6b37a86092cc4822fa090f0cade3ddb4f7ccb9676a9feb85fc8f146bfb5fba58",
-      "entries": 92
+      "sha256": "60114cd225901d8cb2b69e1a11b334f192cf0a0f66ace4c920f93370abb19135",
+      "entries": 93
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "a77aab9d5d177b2ea9f1624cffae94e88dd9391700eaabfe0de909d8ca4f16ac",
-      "entries": 454
+      "sha256": "bc692468dce98d5ddbe359f6a8d105012b0b001070fe9a12cbdad478f9392eb0",
+      "entries": 461
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 441,
-      "registered_without_gameplay": 111
+      "implemented_with_behaviour_test": 448,
+      "registered_without_gameplay": 104
     },
     "tags": {
       "activated_ability": 216,
@@ -3582,7 +3582,7 @@
         "complex_mana_cost",
         "copy"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 84,
@@ -11481,7 +11481,7 @@
         "copy",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 295,
@@ -12052,7 +12052,7 @@
         "copy",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 310,
@@ -14709,7 +14709,7 @@
         "copy",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 381,
@@ -14968,7 +14968,7 @@
         "copy",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 387,
@@ -16225,7 +16225,7 @@
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 418,
@@ -20706,7 +20706,7 @@
         "copy",
         "keyword_gap"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 544,

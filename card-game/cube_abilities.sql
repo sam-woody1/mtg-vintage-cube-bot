@@ -3700,3 +3700,85 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1548, 1, 'triggered', 'gain_ability', 2, 'self', 2, NULL, NULL, NULL),
     (1548, 1, 'triggered', 'search_library', 0, 'you', 3, NULL, 'artifact cost={0}|artifact cost={1}', 'battlefield'),
     (1548, 1, 'activated', 'create_token', 1, 'you', 5, 3541, NULL, NULL);
+
+-- ---------------------------------------------------------------------------
+-- Stage 7 part 6 (lane S): copy effects and token makers (tests/cube_stage7v_tests.cpp)
+-- ---------------------------------------------------------------------------
+
+-- Phyrexian Metamorph: ({U/P} can be paid with either {U} or 2 life.) You may have this creature
+-- enter as a copy of any artifact or creature on the battlefield, except it's an artifact in
+-- addition to its other types.
+INSERT INTO card_copy_entries (card_id, copy_from, filter, add_type)
+    VALUES (1083, 'battlefield', 'artifact|creature', 'Artifact');
+
+-- Superior Spider-Man (Kavaero, Mind-Bitten in the list): Mind Swap — You may have Superior
+-- Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior
+-- Spider-Man and he's a 4/4 Spider Human Hero in addition to his other types. When you do, exile
+-- that card. (The loader adds the reflexive exile.)
+INSERT INTO card_copy_entries (card_id, copy_from, filter, keep_name, keep_stats, add_own_subtypes, exile_copied)
+    VALUES (1386, 'graveyard', 'creature', 1, 1, 1, 1);
+
+-- Fractured Identity: Exile target nonland permanent. Each player other than its controller
+-- creates a token that's a copy of it.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          copy_for_others) VALUES
+    (1380, 1, 'cast', 'exile', 0, 'permanent', 1, 'nonland', NULL),
+    (1380, 2, 'cast', 'create_token_copy', 0, 'previous_target', 1, NULL, 1);
+
+-- Saheeli, Sublime Artificer: Whenever you cast a noncreature spell, create a 1/1 colorless Servo
+-- artifact creature token. / −2: Target artifact you control becomes a copy of another target
+-- artifact or creature you control until end of turn, except it's an artifact in addition to its
+-- other types.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1417, 1, 'cast', 'any', 'you', 'noncreature');
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES (1417, 2, -2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_group, token_card_id, copy_add_type) VALUES
+    (1417, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, 3004, NULL),
+    (1417, 1, 'activated', 'become_copy', 1, 'permanent', 2, 'artifact you_control', 1, NULL, NULL),
+    (1417, 2, 'activated', 'become_copy', 0, 'permanent', 2, 'artifact you_control|creature you_control', 1,
+         NULL, 'Artifact');
+
+-- Vaultborn Tyrant: Trample / Whenever this creature or another creature you control with power 4 or
+-- greater enters, you gain 3 life and draw a card. / When this creature dies, if it's not a token,
+-- create a token that's a copy of it, except it's an artifact in addition to its other types.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_zone) VALUES
+    (1294, 1, 'enters', 'self', NULL, NULL),
+    (1294, 2, 'enters', 'another', 'creature you_control power>=4', NULL),
+    (1294, 3, 'put_into_graveyard', 'self', 'nontoken', 'battlefield');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, copy_add_type) VALUES
+    (1294, 1, 'triggered', 'gain_life', 3, 'you', 1, NULL),
+    (1294, 2, 'triggered', 'draw', 1, 'you', 1, NULL),
+    (1294, 1, 'triggered', 'gain_life', 3, 'you', 2, NULL),
+    (1294, 2, 'triggered', 'draw', 1, 'you', 2, NULL),
+    (1294, 1, 'triggered', 'create_token_copy', 0, 'self', 3, 'Artifact');
+
+-- Ultron, Artificial Malevolence: Whenever another nontoken artifact you control enters, you may
+-- pay {2}. If you do, create a token that's a copy of it. If the token isn't a creature, it
+-- becomes a 2/2 Robot Villain creature in addition to its other types. (Each "becomes" row checks
+-- that it isn't a creature; the row that makes it one is last.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter) VALUES
+    (1309, 1, 'enters', 'another', 'artifact nontoken you_control');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mana, condition,
+                          condition_filter, continuous_operation, continuous_argument, continuous_power,
+                          continuous_toughness, duration) VALUES
+    (1309, 1, 'triggered', 'pay_mana', 0, 'you', 1, '{2}', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1309, 2, 'triggered', 'create_token_copy', 0, 'event_object', 1, NULL, 'if_you_did', NULL, NULL, NULL,
+         NULL, NULL, NULL),
+    (1309, 3, 'triggered', 'apply_continuous', 0, 'created_token', 1, NULL, 'target_matches', 'noncreature',
+         'set_stats', NULL, 2, 2, 'indefinite'),
+    (1309, 4, 'triggered', 'apply_continuous', 0, 'created_token', 1, NULL, 'target_matches', 'noncreature',
+         'add_subtype', 'Robot Villain', NULL, NULL, 'indefinite'),
+    (1309, 5, 'triggered', 'apply_continuous', 0, 'created_token', 1, NULL, 'target_matches', 'noncreature',
+         'add_type', 'Creature', NULL, NULL, 'indefinite');
+
+-- Shifting Woodland: This land enters tapped unless you control a Forest. / {T}: Add {G}. /
+-- Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until
+-- end of turn. Activate only if there are four or more card types among cards in your graveyard.
+INSERT INTO card_zone_replacements (card_id, position, kind, subtype)
+    VALUES (1543, 1, 'enter_tapped_unless_control_subtype', 'Forest');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1543, 1, '{G}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, condition)
+    VALUES (1543, 2, '{2}{G}{G}', 'delirium');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1543, 1, 'activated', 'become_copy', 0, 'own_graveyard_permanent', 2);

@@ -1369,6 +1369,53 @@ worktrees and are merged, tested and mutation-checked together.
   creature when unattached, and a landfall payment that depends on what it is attached to).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane S): copy effects and token copies (done, 448 playable)
+
+- Cards: Phyrexian Metamorph; Superior Spider-Man (the cube's "Kavaero, Mind-Bitten"); Fractured
+  Identity; Saheeli, Sublime Artificer; Vaultborn Tyrant; Ultron, Artificial Malevolence; Shifting
+  Woodland. Tests are in `tests/cube_stage7v_tests.cpp`. No new cube tokens (Saheeli's Servo is
+  3004).
+- Engine, copiable values (rule 707): a copy swaps the permanent's `source` for the copied card's
+  copiable values (`engine_detail::copiable_values`: face fields cleared, its own "enter as a copy"
+  dropped), keeping its own card in `permanent::uncopied`. It is its own card again as it leaves
+  the battlefield (rule 400.7), and an until-end-of-turn copy ends in cleanup
+  (`engine_detail::end_turn_copies`), going back to what it was copying before. A copied permanent
+  can't transform. `Battle::last_known_copiable` keeps each permanent's copiable values and
+  controller as it leaves, under its old and new object IDs, for "a copy of it" after it has gone.
+- Engine, entering as a copy: the new table `card_copy_entries` (`copy_from` battlefield or
+  graveyard, a `filter`, `add_type`, and the exceptions `keep_name`, `keep_stats`,
+  `add_own_subtypes`, `exile_copied`) becomes a zone replacement `enter_as_copy`, so it applies
+  however the card enters. Its controller chooses (new `zone_choice_kind::copy`: 0 enters as
+  itself, N as a copy of the Nth listed object); with nothing to copy, nothing is asked.
+  `exile_copied` ("When you do, exile that card") is a reflexive trigger the loader adds (ability
+  `copy_exile_ability_index`, `exile_it` on the event object, which may be in a graveyard).
+- Engine, becoming a copy: the new action `become_copy`. One row: the source becomes a copy of
+  the target until end of turn (a permanent, or a graveyard card for `own_graveyard_permanent`).
+  Two rows in one target group: the first (amount 1) is the copier, the second what it copies,
+  with `copy_add_type` an added card type (Saheeli's "except it's an artifact in addition").
+- Engine, token copies: `create_token_copy` may now copy `self`, `event_object` or
+  `previous_target` (on the battlefield, or as it last existed), with `copy_add_type`, and
+  `copy_for_others` (the token is the other player's: "each player other than its controller").
+  `created_token` rows after it (`apply_continuous`, with `target_matches`) change the token made.
+- Engine, other: zone replacement `enter_tapped_unless_control_subtype` with `subtype` (`A|B`
+  alternatives); activation condition `delirium`.
+- Decisions: the copy choice is declinable in the legal actions; the CLI lists "Enter as itself"
+  and each object; the replay policy copies the first listed object.
+- Fixture cards 560-565 (Mirror Mimic, Grave Mimic, Copy Lantern, Swap Image, Echo Beast, Glade
+  Gate) and engine tests, with rejected rows, in `tests/copy_token_tests.cpp`.
+- Known limits: a copy keeps its own counters and continuous effects but its gained abilities
+  (`permanent::gained_abilities`) aren't copied. Copy effects are copiable (a copy of a copy is
+  what that one copies), but a later copy effect on an until-end-of-turn copy replaces it rather
+  than layering on it.
+- Not yet: Mister Fantastic (copying triggered abilities); Ocelot Pride (the city's blessing, and
+  copying tokens that entered this turn); Lutri (companion); Hullbreacher (a draw replacement
+  counting draws per step); Magda (a becomes-tapped trigger); Wan Shi Tong (a library trigger and
+  block restrictions); Currency Converter (discard-then-choose tokens); Pinnacle Emissary (warp);
+  Iron Man, Titan of Innovation; Pest Infestation (up to X targets); Occult Epiphany (tokens by
+  card types among discarded cards); The Ooze; Otharri (experience counters); Summon: Good King Mog
+  XII (a creature Saga).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

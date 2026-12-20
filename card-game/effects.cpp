@@ -240,6 +240,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::become_monarch:
         case effect_action::create_linked_token:
         case effect_action::create_token_copy:
+        case effect_action::become_copy:   // lane S
         case effect_action::return_linked:
         case effect_action::schedule:
         case effect_action::source_to_library_top:

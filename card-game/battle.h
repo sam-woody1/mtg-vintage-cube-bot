@@ -143,6 +143,13 @@ struct Battle {
     std::map<int, int> last_known_attachment;
     // Lane R: the X each permanent's spell was cast with, as it left the battlefield, by its ID there.
     std::map<int, int> last_known_x;
+    // Lane S: each permanent's copiable values and controller as it left the battlefield, by its
+    // ID there ("create a token that's a copy of it" after it has left, rule 707.4 / 608.2h).
+    struct known_copiable {
+        card_ref values;
+        int controller = -1;
+    };
+    std::map<int, known_copiable> last_known_copiable;
     int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.

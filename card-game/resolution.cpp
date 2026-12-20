@@ -527,7 +527,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 move_card(b, entry.event_object_id, sacrifice_destination());
             return must_wait();
         case effect_action::exile_it:
-            if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::exile});
+            // Lane S: or the graveyard card a copy entered as ("When you do, exile that card").
+            if (const auto location = locate_card(b, entry.event_object_id);
+                location && (location->area == zone::battlefield || location->area == zone::graveyard))
+                move_card(b, entry.event_object_id, {zone::exile});
             return must_wait();
         case effect_action::return_it_to_hand:   // dash: a permanent that left since is a new object
             if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::hand});
@@ -614,6 +617,32 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             change_control(b, first, second_controller);
             change_control(b, id, first_controller);
             return must_wait();
+        }
+        case effect_action::become_copy: {
+            // Lane S (rule 707.2): "<it> becomes a copy of <target> until end of turn". A first row
+            // (amount 1) names the permanent that becomes the copy; otherwise it is the source.
+            int id = 0;
+            if (chosen.player_index >= 0 && chosen.permanent_index >= 0)
+                id = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+            if (instruction.amount == 1) {
+                progress.copy_first = id;
+                return false;
+            }
+            const int copier = progress.copy_first ? *std::exchange(progress.copy_first, std::nullopt)
+                                                   : entry.source_object_id;
+            const card* values = nullptr;
+            if (id > 0) {
+                values = &*find_permanent(b, id)->source;
+            } else if (chosen.graveyard_id > 0) {
+                if (const auto location = locate_card(b, chosen.graveyard_id); location && location->area == zone::graveyard)
+                    values = &definition_at(b, *location);
+            }
+            if (!values || copier <= 0 || copier == id || !find_permanent(b, copier)) return false;
+            card copy = engine_detail::copiable_values(*values, false);
+            if (instruction.copy_add_type && !copy.has_type(*instruction.copy_add_type))
+                copy.types.push_back(*instruction.copy_add_type);
+            engine_detail::become_copy(b, copier, card_ref{std::move(copy)}, true);
+            return false;
         }
         case effect_action::change_control:
             if (instruction.target != target_kind::event_targets) break;
@@ -747,20 +776,45 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // "Create a token that's a copy of target creature, except it has haste": the copiable
             // values are the permanent's card as it is now, its face up (rules 707.2, 707.8); the
             // exception is part of them (707.9b). It isn't a double-faced card, nor prepared.
-            if (chosen.player_index < 0 || chosen.permanent_index < 0) return false;
-            const permanent& original = b.players[chosen.player_index].battlefield[chosen.permanent_index];
-            card copy = *original.source;
-            copy.token = true;
-            copy.is_face = false;
-            copy.face = face_kind::none;
-            copy.face_card_id = 0;
-            copy.face_card.reset();
-            copy.face_of = face_kind::none;
-            copy.enters_prepared = false;
-            copy.front_mana_value = -1;
+            // Lane S: a permanent that has left ("When this creature dies, ... a copy of it"; "Exile
+            // target permanent. ... a token that's a copy of it") is copied as it last existed (rule
+            // 707.4 / 608.2h).
+            const card* values = nullptr;
+            int original_controller = -1;
+            // "It" (self, the event's object, or a 'previous_target' row, which arrives here as its
+            // target's kind): by object ID, on the battlefield or as it last existed there.
+            const bool by_id = instruction.target == target_kind::self ||
+                               instruction.target == target_kind::event_object || progress.previous_target;
+            if (!by_id && chosen.player_index >= 0 && chosen.permanent_index >= 0) {
+                const permanent& original = b.players[chosen.player_index].battlefield[chosen.permanent_index];
+                values = &*original.source;
+                original_controller = original.controller;
+            } else if (by_id) {
+                const int id = instruction.target == target_kind::self         ? entry.source_object_id
+                             : instruction.target == target_kind::event_object ? entry.event_object_id
+                                                                               : progress.previous_target->permanent_id;
+                if (const permanent* still = id > 0 ? find_permanent(b, id) : nullptr) {
+                    values = &*still->source;
+                    original_controller = still->controller;
+                } else {
+                    const auto known = b.last_known_copiable.find(id);
+                    if (id <= 0 || known == b.last_known_copiable.end()) return false;
+                    values = &known->second.values.get();
+                    original_controller = known->second.controller;
+                }
+            } else {
+                return false;
+            }
+            card copy = engine_detail::copiable_values(*values, true);
             if (instruction.then_gains && !copy.has_keyword(*instruction.then_gains))
                 copy.keywords.push_back(*instruction.then_gains);
-            const auto ids = create_tokens(b, entry.controller, card_ref{std::move(copy)}, 1);
+            if (instruction.copy_add_type && !copy.has_type(*instruction.copy_add_type))
+                copy.types.push_back(*instruction.copy_add_type);
+            // "Each player other than its controller creates ...": two players, so its controller's opponent.
+            const int creator = instruction.copy_for_others ? 1 - original_controller : entry.controller;
+            if (creator < 0 || creator > 1) return false;
+            const auto ids = create_tokens(b, creator, card_ref{std::move(copy)}, 1);
+            progress.created_tokens = ids;   // lane S: "If the token isn't a creature, it becomes ..."
             std::vector<int> cards;
             for (int id : ids) cards.push_back(identity_of(b, id));
             if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);

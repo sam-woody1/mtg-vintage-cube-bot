@@ -19,6 +19,7 @@ DROP TABLE IF EXISTS card_modes;
 DROP TABLE IF EXISTS card_ability_modes;
 DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
+DROP TABLE IF EXISTS card_copy_entries;
 DROP TABLE IF EXISTS card_draw_replacements;
 DROP TABLE IF EXISTS card_subtypes;
 DROP TABLE IF EXISTS card_supertypes;
@@ -103,7 +104,7 @@ CREATE TABLE card_activated_abilities (
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
-                                        'your_turn', 'attached')),
+                                        'your_turn', 'attached', 'delirium')),
     condition_argument TEXT,
     from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
     remove_counter_kind TEXT,
@@ -306,11 +307,39 @@ CREATE TABLE card_zone_replacements (
         'enter_tapped_unless_two_or_fewer_other_lands', 'enter_tapped_unless_first_three_turns',
         'enter_tapped_unless_control_basic',
         'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards',
-        'discard_land_or_graveyard', 'shuffle_into_library_instead')),
+        'discard_land_or_graveyard', 'shuffle_into_library_instead',
+        'enter_tapped_unless_control_subtype')),
     life INTEGER NOT NULL DEFAULT 0 CHECK (
         (kind = 'pay_life_or_enter_tapped' AND life > 0) OR
         (kind <> 'pay_life_or_enter_tapped' AND life = 0)),
+    -- Lane S, enter_tapped_unless_control_subtype only: "This land enters tapped unless you control
+    -- a Forest": 'Forest' (alternatives separated by '|'), read from current subtypes.
+    subtype TEXT CHECK ((kind = 'enter_tapped_unless_control_subtype') = (subtype IS NOT NULL)),
     PRIMARY KEY (card_id, position)
+);
+
+-- Lane S: "You may have this enter as a copy of ..." (rule 707.2; a replacement effect, 614.1c).
+-- As the permanent card would enter the battlefield (cast or put there), its controller chooses
+-- one of the objects listed (zone_choice_kind::copy) or none; it enters with that object's
+-- copiable values (its face up; not a token's tokenness), with these exceptions (rule 707.9b):
+--   copy_from: 'battlefield' (a permanent, as it is now) or 'graveyard' (a card in any graveyard).
+--   filter   : target filter terms for what may be copied ('artifact|creature'); 'you_control'
+--              is the player it enters under.
+--   add_type : "except it's an artifact in addition to its other types" ('Artifact').
+--   keep_name, keep_stats, add_own_subtypes: "except his name is <this card's>, and he's a 4/4
+--              <this card's subtypes> in addition to his other types".
+--   exile_copied (copy_from 'graveyard'): "When you do, exile that card", a reflexive trigger the
+--              loader adds (rule 603.12).
+-- The copy lasts while it stays on the battlefield; it leaves as its own card.
+CREATE TABLE card_copy_entries (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    copy_from TEXT NOT NULL CHECK (copy_from IN ('battlefield', 'graveyard')),
+    filter TEXT NOT NULL,
+    add_type TEXT,
+    keep_name INTEGER NOT NULL DEFAULT 0 CHECK (keep_name IN (0, 1)),
+    keep_stats INTEGER NOT NULL DEFAULT 0 CHECK (keep_stats IN (0, 1)),
+    add_own_subtypes INTEGER NOT NULL DEFAULT 0 CHECK (add_own_subtypes IN (0, 1)),
+    exile_copied INTEGER NOT NULL DEFAULT 0 CHECK (exile_copied IN (0, 1))
 );
 
 CREATE TABLE card_draw_replacements (
@@ -1066,6 +1095,12 @@ CREATE TABLE card_effects (
     -- add_mana with one fixed output (firebending): "This mana lasts until end of combat." It stays
     -- in its controller's pool, if unspent, as each combat step ends, until combat ends.
     mana_until_end_of_combat INTEGER CHECK (mana_until_end_of_combat IN (0, 1)),
+    -- Lane S (create_token_copy, become_copy): "except it's an artifact in addition to its other
+    -- types" ('Artifact'), part of the copiable values.
+    copy_add_type TEXT,
+    -- Lane S (create_token_copy): "each player other than its controller creates a token that's a
+    -- copy of it" instead of the ability's controller.
+    copy_for_others INTEGER CHECK (copy_for_others IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -3178,4 +3213,35 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (543, 1, 'triggered', 'destroy', 0, 'event_object', 1, NULL, NULL, NULL),
     (544, 1, 'cast', 'search_library', 0, 'you', 1, NULL, 'artifact cost={1}', 'hand');
 
+-- Stage 7 part 6 (lane S) fixtures: copy effects (tests/copy_token_tests.cpp).
+-- Mirror Mimic: enters as a copy of a creature. Grave Mimic: as a copy of a creature card in a
+-- graveyard, keeping its name, stats and subtypes, and exiles that card. Copy Lantern: becomes a
+-- copy of a creature until end of turn. Swap Image: one creature becomes a copy of another. Echo
+-- Beast: a token copy of itself, an artifact too, as it dies. Glade Gate: enters tapped unless you
+-- control a Forest or an Island.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (560, 'Mirror Mimic', '{2}{U}', 'You may have this creature enter as a copy of any creature on the battlefield.', 0, 0),
+    (561, 'Grave Mimic', '{3}{B}', 'You may have this creature enter as a copy of a creature card in your graveyard, except its name is Grave Mimic and it''s a 3/3 Zombie in addition to its other types. When you do, exile that card.', 3, 3),
+    (562, 'Copy Lantern', '{2}', '{1}: This artifact becomes a copy of target creature until end of turn.', NULL, NULL),
+    (563, 'Swap Image', '{1}{U}', 'Target creature you control becomes a copy of another target creature until end of turn.', NULL, NULL),
+    (564, 'Echo Beast', '{3}{G}', 'When this creature dies, if it''s not a token, create a token that''s a copy of it, except it''s an artifact in addition to its other types.', 3, 3),
+    (565, 'Glade Gate', '', 'This land enters tapped unless you control a Forest or an Island. {T}: Add {G}.', NULL, NULL);
+INSERT INTO card_types VALUES (560, 'Creature'), (561, 'Creature'), (562, 'Artifact'), (563, 'Instant'),
+    (564, 'Creature'), (565, 'Land');
+INSERT INTO card_subtypes VALUES (560, 'Shapeshifter'), (561, 'Zombie'), (564, 'Beast');
+INSERT INTO card_copy_entries (card_id, copy_from, filter, keep_name, keep_stats, add_own_subtypes, exile_copied) VALUES
+    (560, 'battlefield', 'creature', 0, 0, 0, 0),
+    (561, 'graveyard', 'creature you_control', 1, 1, 1, 1);
+INSERT INTO card_zone_replacements (card_id, position, kind, subtype)
+    VALUES (565, 1, 'enter_tapped_unless_control_subtype', 'Forest|Island');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (565, 1, '{G}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (562, 1, '{1}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_zone) VALUES
+    (564, 1, 'put_into_graveyard', 'self', 'nontoken', 'battlefield');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_group, copy_add_type) VALUES
+    (562, 1, 'activated', 'become_copy', 0, 'creature', 1, NULL, NULL, NULL),
+    (563, 1, 'cast', 'become_copy', 1, 'creature', 1, 'you_control', 1, NULL),
+    (563, 2, 'cast', 'become_copy', 0, 'creature', 1, NULL, 1, NULL),
+    (564, 1, 'triggered', 'create_token_copy', 0, 'self', 1, NULL, NULL, 'Artifact');
 COMMIT;

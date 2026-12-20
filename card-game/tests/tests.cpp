@@ -707,6 +707,7 @@ int main() {
         run_planeswalker_extra_tests(deck, all);   // lane P
         run_classic_spell_tests(deck, all);   // lane Q
         run_equipment_extra_tests(deck, all);   // lane R
+        run_copy_token_tests(deck, all);   // lane S
       }
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
@@ -759,6 +760,7 @@ int main() {
         run_cube_stage7s_tests(deck, all);   // lane P
         run_cube_stage7t_tests(deck, all);   // lane Q
         run_cube_stage7u_tests(deck, all);   // lane R
+        run_cube_stage7v_tests(deck, all);   // lane S
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";
