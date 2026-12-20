@@ -908,6 +908,8 @@ CREATE TABLE card_triggers (
 --   cards stay on top of the library and the rest go on the bottom in a random order. condition
 --   'looked_at_library' (after a library look of the same ability): the look was for at least as many
 --   cards as the controller's library now has ("If X is greater than or equal to ...").
+--   spell_to_library (target 'spell', amount 0): "its owner puts it on their choice of the top or
+--   bottom of their library" (Subtlety). The owner is asked (an optional choice: yes is the top).
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,

@@ -152,6 +152,9 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET amount_from = 'devotion', count_filter = 'blue' WHERE card_id = 1226",
          "devotion damage"},
         {"UPDATE card_effects SET condition = 'looked_at_library' WHERE card_id = 1226", "looked_at_library with no look"},
+        {"UPDATE card_effects SET target = 'creature', target_filter = NULL WHERE card_id = 1084",
+         "spell_to_library for a creature"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 1084", "spell_to_library with an amount"},
     };
     expect_rejected_rows(rows, "lane Q rows");
 }

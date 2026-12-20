@@ -298,6 +298,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exchange_control", effect_action::exchange_control},   // lane P (Oko)
     {"emblem_grant_keyword", effect_action::emblem_grant_keyword},   // lane P (Nissa)
     {"endure", effect_action::endure}, {"amass", effect_action::amass},   // lane Q
+    {"spell_to_library", effect_action::spell_to_library},             // lane Q (Subtlety)
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -2116,8 +2117,11 @@ static void validate_effect_action(const card& c, const effect& e) {
             });
         if (!from_targeting) fail("targeting_object is for counter in a becomes_target trigger");
     }
-    if (t == target_kind::spell && e.action != effect_action::counter && e.action != effect_action::return_to_hand)
-        fail("a spell target needs counter or return_to_hand");
+    if (t == target_kind::spell && e.action != effect_action::counter && e.action != effect_action::return_to_hand &&
+        e.action != effect_action::spell_to_library)
+        fail("a spell target needs counter, return_to_hand or spell_to_library");
+    if (e.action == effect_action::spell_to_library && (t != target_kind::spell || e.amount != 0 || e.optional))
+        fail("spell_to_library needs a spell target and amount 0");
     validate_graveyard_effect(c, e, reaches_players(t));
 
     switch (e.action) {

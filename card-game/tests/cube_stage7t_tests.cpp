@@ -19,7 +19,7 @@
 const std::vector<std::string> cube_stage7t_cards_with_tests = {
     "Six", "Underworld Breach", "Voice of Victory", "Descendant of Storms", "Raffine, Scheming Seer",
     "Orcish Bowmasters", "Balance", "Tear Asunder",
-    "Thassa's Oracle"};
+    "Thassa's Oracle", "Subtlety"};
 
 namespace {
 target at(int id) {
@@ -453,6 +453,38 @@ void test_thassas_oracle(const std::vector<card>& deck, const std::vector<card>&
         report(f.b.step == turn_step::game_over && f.b.winner == 0, name, "devotion 2, two cards: you win");
     }
 }
+void test_subtlety(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Subtlety";
+    for (const bool top : {true, false}) {
+        fixture f(deck, all);
+        f.next_upkeep_of(1);
+        advance_to(f.b, turn_step::main1);
+        engine_detail::grant_priority(f.b, 1);
+        const int bear_spell = f.start(1, "Grizzly Bear", pool_of(0, 0, 0, 0, 2, 0));
+        report(bear_spell > 0, name, "the opponent casts a creature spell");
+        engine_detail::grant_priority(f.b, 0);
+        report(f.start(0, name, pool_of(0, 2, 0, 0, 0, 2)) > 0, name, "cast with flash for {2}{U}{U}");
+        target spell;
+        spell.stack_id = bear_spell;
+        std::optional<optional_choice_view> ask;
+        for (int i = 0; i < 6 && !(ask = optional_choice_for(f.b, 1)); ++i) {
+            const int chooser = trigger_choice_player(f.b);
+            if (chooser >= 0) CHECK(apply_game_action(f.b, {chooser, trigger_action{0, {spell}}}));
+            else if (!pass_pair(f.b)) break;
+        }
+        report(static_cast<bool>(ask) && !optional_choice_for(f.b, 0), name, "the spell's owner chooses");
+        if (!ask) continue;
+        CHECK(choose_optional(f.b, 1, ask->request_id, top));
+        resolve_pending(f.b);
+        const auto& library = f.b.players[1].library;
+        const int subtlety = f.first(0, name);
+        report(subtlety != 0 && current_has_keyword(f.b, *f.object(subtlety), keyword::flying), name,
+               "a flier on the battlefield");
+        report(f.first(1, "Grizzly Bear") == 0 && f.b.priority.stack.empty() &&
+                   (top ? library.back() : library.front()).source->card_name == "Grizzly Bear",
+               name, top ? "the Bear goes on top of its owner's library" : "the Bear goes on the bottom");
+    }
+}
 }
 
 void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -465,4 +497,5 @@ void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<car
     test_balance(deck, all);
     test_tear_asunder(deck, all);
     test_thassas_oracle(deck, all);
+    test_subtlety(deck, all);
 }

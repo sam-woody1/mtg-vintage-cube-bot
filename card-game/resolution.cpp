@@ -636,6 +636,16 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             create_tokens(b, entry.controller, card_ref{std::move(sized)}, 1);
             return must_wait();
         }
+        case effect_action::spell_to_library: {
+            // Lane Q (Subtlety): the owner's choice, asked in resume_resolution.
+            const bool top = progress.spell_to_top.value_or(true);
+            progress.spell_to_top.reset();
+            if (chosen.stack_id <= 0 || !find_spell(b, chosen.stack_id)) return false;
+            zone_destination destination{zone::library};
+            destination.library_bottom = !top;
+            move_card(b, chosen.stack_id, destination);
+            return must_wait();
+        }
         case effect_action::amass: {
             // Lane Q (rule 701.47a): an Army token if the controller has no Army, then the counters
             // on an Army they choose (continue_per_player).
@@ -1401,6 +1411,23 @@ void engine_detail::resume_resolution(Battle& b) {
                 progress.optional_answer.reset();
             } else {
                 progress.endure_counters = false;
+            }
+        }
+        // Lane Q (Subtlety): the targeted spell's owner chooses the top or the bottom of their library.
+        if (instruction.action == effect_action::spell_to_library && chosen_target && target_legal &&
+            !progress.spell_to_top) {
+            const int spell_id = entry.targets[progress.next_target].stack_id;
+            const auto* spell = find_stack_entry(b, spell_id);
+            const auto location = engine_detail::locate_card(b, spell_id);
+            if (spell && location) {
+                if (!progress.optional_answer) {
+                    progress.choice = optional_choice_request{b.priority.next_search_id++,
+                        engine_detail::identity_at(b, *location).owner, entry.source->card_name,
+                        "put " + spell->source->card_name + " on top of your library (no: on the bottom)"};
+                    return;
+                }
+                progress.spell_to_top = *progress.optional_answer;
+                progress.optional_answer.reset();
             }
         }
         // What a counter instruction counters: its target, or (ward) what targeted its source.

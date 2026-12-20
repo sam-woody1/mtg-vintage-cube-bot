@@ -193,8 +193,10 @@ enum class effect_action {
                              // target_filter one card type; grant_keyword): a lasting global effect
     // Lane Q (classic spells and creatures):
     endure,                  // "it endures N": N +1/+1 counters on the source, or an N/N Spirit token
-    amass                    // "amass <type> N": an 0/0 Army token if you have none, then N +1/+1
+    amass,                   // "amass <type> N": an 0/0 Army token if you have none, then N +1/+1
                              // counters on an Army you control (rule 701.47)
+    spell_to_library         // "Its owner puts it on their choice of the top or bottom of their library"
+                             // (target 'spell'): the owner is asked as it resolves
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

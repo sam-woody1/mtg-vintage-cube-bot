@@ -450,6 +450,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1081, 'Creature');
 INSERT INTO card_subtypes VALUES (1081, 'Cat'), (1081, 'Beast');
 
+-- Subtlety (CubeList.txt line 84) https://scryfall.com/card/mh2/67/subtlety
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1084, 'Subtlety', '{2}{U}{U}', 'Flash
+Flying
+When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library.
+Evoke—Exile a blue card from your hand.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1084, 'Creature');
+INSERT INTO card_subtypes VALUES (1084, 'Elemental'), (1084, 'Incarnation');
+INSERT INTO card_keywords VALUES (1084, 'flying'), (1084, 'flash');
+
 -- Narset, Parter of Veils (CubeList.txt line 90) https://scryfall.com/card/cmm/853/narset-parter-of-veils
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1090, 'Narset, Parter of Veils', '{1}{U}{U}', 'Each opponent can''t draw more than one card each turn.

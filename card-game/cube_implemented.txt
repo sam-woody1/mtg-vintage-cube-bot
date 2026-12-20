@@ -462,3 +462,4 @@ Orcish Bowmasters
 Balance
 Tear Asunder
 Thassa's Oracle
+Subtlety

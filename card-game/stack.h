@@ -196,6 +196,8 @@ struct resolution_progress {
     std::optional<bool> endure_counters;
     // Lane Q: how many cards the last library look was for (its X; condition looked_at_library).
     int looked_amount = -1;
+    // Lane Q, spell_to_library: the spell's owner's answer (true: the top of their library).
+    std::optional<bool> spell_to_top;
 };
 
 struct priority_state {

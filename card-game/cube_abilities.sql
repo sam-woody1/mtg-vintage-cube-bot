@@ -3498,3 +3498,11 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           look_take, look_optional, look_rest, condition) VALUES
     (1066, 1, 'triggered', 'look_take', 0, 'you', 1, 'devotion', 'blue', 1, 1, 'keep_top', NULL),
     (1066, 2, 'triggered', 'win_game', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, 'looked_at_library');
+
+-- Subtlety: Flash / Flying / When this creature enters, choose up to one target creature spell or
+-- planeswalker spell. Its owner puts it on their choice of the top or bottom of their library. /
+-- Evoke—Exile a blue card from your hand.
+INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter)
+    VALUES (1084, 1, 'evoke', 1, 'blue');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, target_optional)
+    VALUES (1084, 1, 'enters', 'spell_to_library', 0, 'spell', 'creature|planeswalker', 1);
