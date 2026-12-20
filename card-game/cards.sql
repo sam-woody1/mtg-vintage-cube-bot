@@ -284,6 +284,10 @@ CREATE TABLE card_draw_replacements (
 --   adjust_stats, grant_keyword: change the affected permanents' characteristics, using
 --     continuous_operation (the same name) with continuous_power/toughness or
 --     continuous_argument (the keyword).
+--   add_subtype: the affected permanents have the subtypes in continuous_argument (separated by
+--     spaces) in addition to their others, with continuous_operation 'add_subtype' ("Each land
+--     is a Swamp in addition to its other land types": filter 'land'). A land that gains a basic
+--     land type gains its mana ability (rule 305.6).
 --   attacks_each_combat: the affected creatures attack each combat if able.
 --   doesnt_untap (affects 'self'): this permanent doesn't untap during its controller's untap step.
 --   extra_land_plays: amount more land plays each turn for its controller (-1: any number).
@@ -308,7 +312,8 @@ CREATE TABLE card_static_abilities (
     position INTEGER NOT NULL CHECK (position > 0),
     effect TEXT NOT NULL CHECK (effect IN ('adjust_stats', 'grant_keyword', 'extra_land_plays', 'cost_increase',
         'attacks_each_combat', 'doesnt_untap', 'instant_speed_loyalty', 'crew_bonus', 'blocks_only_flying',
-        'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting')),
+        'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
+        'add_subtype')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -544,6 +549,20 @@ CREATE TABLE card_triggers (
 --   the spell, for an instant's or sorcery's own damage, draw, gain_life or lose_life.
 --   condition 'target_mv_at_most_colors_spent' (converge): only if the chosen creature or
 --   permanent's mana value is at most the number of colors of mana spent to cast the spell.
+--   WUBRG color string as continuous_argument when the operation needs one. add_subtype and
+--   set_subtypes take subtypes separated by spaces: add_subtype adds them ("becomes a 4/4
+--   Elemental creature" with add_type 'Creature'), set_subtypes replaces every subtype ("becomes
+--   a Kithkin Spirit"; only for permanents whose subtypes are all creature types).
+--   grant_protection takes 'everything', 'colorless', color letters, 'chosen_color',
+--   'chosen_color_or_colorless' or 'opponents' ("protection from each of your opponents").
+--   Keyword 'unblockable' is "can't be blocked" ("It can't be blocked this turn").
+--   Target 'ability' (counter only): "target activated or triggered ability" on the stack.
+--   Target 'countered_source' (apply_continuous, after a counter of target 'ability' in the same
+--   ability): "that permanent", the countered ability's source, if it is still on the
+--   battlefield and matches target_filter ("If an ability of an artifact, creature, or
+--   planeswalker is countered this way, that permanent loses all abilities").
+--   condition 'source_matches' with condition_filter: only if the ability's source permanent,
+--   as it is now, matches ("If this creature is a Spirit", 'Spirit').
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -569,11 +588,13 @@ CREATE TABLE card_effects (
                                         'target_matches', 'delirium', 'no_delirium', 'alternative_paid',
                                         'no_source_counters', 'controls_at_least', 'graveyard_at_least',
                                         'target_card_matches', 'revolt', 'library_empty', 'nth_resolution',
-                                        'not_nth_resolution', 'target_mv_at_most_colors_spent')),
+                                        'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
                              -- ('another': other than the source)
+                             -- source_matches: what the source permanent must be as it resolves
+                             -- ("If this creature is a Spirit": 'Spirit')
     condition_count INTEGER NOT NULL DEFAULT 0,   -- controls_at_least, graveyard_at_least: how many;
                                                   -- (not_)nth_resolution: which time
     mode INTEGER CHECK (mode > 0),   -- a modal spell's mode (card_modes); NULL: not modal
@@ -613,6 +634,15 @@ CREATE TABLE card_effects (
     -- 1: "If that creature would die this turn, exile it instead", for the target creature of a
     -- damage or fight instruction, set up as the instruction resolves.
     exile_if_dies INTEGER CHECK (exile_if_dies IN (0, 1)),
+    -- apply_continuous: 'indefinite' lasts as long as the object stays on the battlefield ("it
+    -- becomes a Kithkin Spirit"); 'while_source' only while the ability's source permanent
+    -- stays there too ("for as long as this creature remains on the battlefield"). NULL: until
+    -- end of turn (or until_your_next_turn).
+    duration TEXT CHECK (duration IN ('indefinite', 'while_source')),
+    -- Subtypes, separated by spaces, that each object this instruction puts onto the battlefield
+    -- has in addition to its others for as long as it stays there ("It's a Phyrexian in addition
+    -- to its other types").
+    then_subtype TEXT,
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -1972,5 +2002,69 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (265, 1, 'triggered', 'gain_life', 1, 'you', 1, NULL),
     (266, 1, 'cast', 'lose_life', 1, 'player', 1, NULL),
     (266, 2, 'cast', 'lose_life', 1, 'player', 1, NULL);
+-- Fixture cards 280-287, Stage 7 part 3 (lane E): subtypes in layer 4, lasting durations,
+-- creature-land animation, "can't be blocked" and source_matches.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces) VALUES
+    (280, 'Mirefield Shrine', '', 'Each land is a Swamp in addition to its other land types.', NULL, NULL, NULL),
+    (281, 'Drifting Bastion', '',
+         '{T}: Add {C}. {2}: Until end of turn, this land becomes a 2/2 blue Elemental creature that can''t be blocked. It''s still a land.',
+         NULL, NULL, '{C}'),
+    (282, 'Ascendant Squire', '{W}',
+         '{W}: This creature becomes a Kithkin Knight with base power and toughness 2/2. {2}{W}: If this creature is a Knight, it becomes a Kithkin Knight Paragon with base power and toughness 4/4 and protection from each of your opponents.',
+         1, 1, NULL),
+    (283, 'Binding Warden', '{1}{U}',
+         'When this creature enters, target creature an opponent controls loses all abilities for as long as this creature remains on the battlefield.',
+         2, 2, NULL),
+    (284, 'Grave Summons', '{2}{B}',
+         'Put target creature card from a graveyard onto the battlefield under your control. It''s a Zombie in addition to its other types.',
+         NULL, NULL, NULL),
+    (285, 'Bog Hex', '{B}', 'Destroy target Swamp.', NULL, NULL, NULL),
+    (286, 'Mire Well', '', '{T}: Add {B}. Activate only if you control a Swamp.', NULL, NULL, NULL),
+    (287, 'Fenward Idol', '{2}', 'Each Swamp is a Forest in addition to its other land types.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (280, 'Land'), (281, 'Land'), (282, 'Creature'), (283, 'Creature'), (284, 'Sorcery'),
+    (285, 'Instant'), (286, 'Land'), (287, 'Artifact');
+INSERT INTO card_subtypes VALUES (282, 'Kithkin'), (283, 'Human'), (283, 'Wizard');
+INSERT INTO card_static_abilities (card_id, position, effect, filter, continuous_operation, continuous_argument) VALUES
+    (280, 1, 'add_subtype', 'land', 'add_subtype', 'Swamp'),
+    (287, 1, 'add_subtype', 'Swamp', 'add_subtype', 'Forest');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, condition, condition_argument)
+    VALUES (286, 1, '{B}', 'control_subtype', 'Swamp');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES
+    (281, 1, '{2}'), (282, 1, '{W}'), (282, 2, '{2}{W}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (283, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, continuous_power, continuous_toughness,
+                          duration, condition, condition_filter, then_subtype) VALUES
+    (281, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'add_type', 'Creature', NULL, NULL, NULL, NULL, NULL, NULL),
+    (281, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'add_subtype', 'Elemental', NULL, NULL, NULL, NULL, NULL, NULL),
+    (281, 3, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'set_colors', 'U', NULL, NULL, NULL, NULL, NULL, NULL),
+    (281, 4, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'set_stats', NULL, 2, 2, NULL, NULL, NULL, NULL),
+    (281, 5, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'grant_keyword', 'unblockable', NULL, NULL, NULL, NULL, NULL, NULL),
+    (282, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'set_subtypes', 'Kithkin Knight', NULL, NULL, 'indefinite', NULL, NULL, NULL),
+    (282, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, 'set_stats', NULL, 2, 2, 'indefinite', NULL, NULL, NULL),
+    (282, 3, 'activated', 'apply_continuous', 0, 'self', 2, NULL, 'set_subtypes', 'Kithkin Knight Paragon', NULL, NULL, 'indefinite', 'source_matches', 'Knight', NULL),
+    (282, 4, 'activated', 'apply_continuous', 0, 'self', 2, NULL, 'set_stats', NULL, 4, 4, 'indefinite', 'source_matches', 'Knight', NULL),
+    (282, 5, 'activated', 'apply_continuous', 0, 'self', 2, NULL, 'grant_protection', 'opponents', NULL, NULL, 'indefinite', 'source_matches', 'Knight', NULL),
+    (283, 1, 'triggered', 'apply_continuous', 0, 'creature', 1, 'opponent_controls', 'remove_abilities', NULL, NULL, NULL, 'while_source', NULL, NULL, NULL),
+    (284, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'graveyard_creature', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Zombie'),
+    (285, 1, 'cast', 'destroy', 0, 'permanent', 1, 'Swamp', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Fixture cards 288-289: targeting activated and triggered abilities on the stack, and "that
+-- permanent" (target 'countered_source').
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (288, 'Hushing Adept', '{1}{U}',
+         'Flash. When this creature enters, counter up to one target activated or triggered ability. If an ability of an artifact or creature is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield.',
+         1, 2),
+    (289, 'Quell the Rite', '{U}', 'Counter target activated or triggered ability.', NULL, NULL);
+INSERT INTO card_types VALUES (288, 'Creature'), (289, 'Instant');
+INSERT INTO card_subtypes VALUES (288, 'Merfolk');
+INSERT INTO card_keywords VALUES (288, 'flash');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (288, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, continuous_operation, duration) VALUES
+    (288, 1, 'triggered', 'counter', 0, 'ability', 1, NULL, 1, NULL, NULL),
+    (288, 2, 'triggered', 'apply_continuous', 0, 'countered_source', 1, 'artifact|creature', NULL, 'remove_abilities',
+         'while_source'),
+    (289, 1, 'cast', 'counter', 0, 'ability', 1, NULL, NULL, NULL, NULL);
 
 COMMIT;

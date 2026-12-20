@@ -36,6 +36,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::nth_resolution: return progress.resolution_number == instruction.condition_count;
         case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
         case effect_condition::target_mv_at_most_colors_spent: return true;   // resolution checks the target
+        case effect_condition::source_matches: return true;       // resolution checks the source
     }
     return false;
 }
@@ -72,7 +73,8 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
 }
 
 bool has_follow_ups(const effect& instruction) {
-    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none;
+    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
+           !instruction.then_subtypes.empty();
 }
 
 // The physical card of an object, or 0 if it can't be found.
@@ -114,6 +116,14 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
             gains.change.ability = *instruction.then_gains;
             gains.expires_at_cleanup = instruction.then_gains_until_end_of_turn;
             add_continuous_effect(b, gains);
+        }
+        if (!instruction.then_subtypes.empty()) {   // "It's a Phyrexian in addition to its other types"
+            continuous_effect named;
+            named.target_id = object_id;
+            named.change.operation = continuous_operation::add_subtype;
+            named.change.subtypes = instruction.then_subtypes;
+            named.expires_at_cleanup = false;
+            add_continuous_effect(b, named);
         }
         if (instruction.then_delayed)
             b.delayed_triggers.push_back({entry.source, entry.controller, entry.ability_index, entry.source_object_id,
@@ -761,6 +771,23 @@ void engine_detail::resume_resolution(Battle& b) {
             adjusted.details = change;
             progress.chosen_color.reset();
         }
+        if (instruction.action == effect_action::apply_continuous) {
+            // "Protection from each of your opponents"; "for as long as this ... remains".
+            if (instruction.continuous()->shield.from_opponents) {
+                auto change = *adjusted.continuous();
+                change.shield.from_opponents = false;
+                change.shield.player = 1 - entry.controller;
+                adjusted.details = change;
+            }
+            if (instruction.duration == continuous_duration::while_source)
+                adjusted.while_source_id = entry.source_object_id;
+        }
+        if (instruction.action == effect_action::counter && instruction.target == target_kind::ability) {
+            // "If an ability of ... is countered this way, that permanent ...": its source.
+            const auto* countered = countered_id > 0 && !declined ? find_stack_entry(b, countered_id) : nullptr;
+            progress.countered_source =
+                countered && countered->kind != stack_entry_kind::spell ? countered->source_object_id : 0;
+        }
         ++progress.next_effect;
         target chosen{};
         if (chosen_target) {
@@ -784,6 +811,16 @@ void engine_detail::resume_resolution(Battle& b) {
             chosen.permanent_id = entry.source_object_id;   // "each other ...": not the source
         } else if (instruction.target == target_kind::targeting_object) {
             chosen.stack_id = entry.event_stack_id;
+        } else if (instruction.target == target_kind::countered_source) {
+            const permanent* source = progress.countered_source > 0 ? find_permanent(b, progress.countered_source)
+                                                                    : nullptr;
+            if (source && (instruction.filter.empty() ||
+                           matches_filter(instruction.filter, permanent_filter_subject(b, *source), entry.controller)))
+                for (int player = 0; player < 2; ++player) {
+                    const auto& field = b.players[player].battlefield;
+                    for (std::size_t i = 0; i < field.size(); ++i)
+                        if (field[i].id == source->id) chosen = target{player, static_cast<int>(i)};
+                }
         } else if (instruction.target == target_kind::self || instruction.target == target_kind::event_object) {
             // The same object only: one that left and came back is new (rule 400.7).
             const int wanted = instruction.target == target_kind::self ? entry.source_object_id : entry.event_object_id;
@@ -806,6 +843,12 @@ void engine_detail::resume_resolution(Battle& b) {
             controlled_matching(b, entry.controller, instruction.condition_filter, entry.source_object_id) <
                 instruction.condition_count)
             continue;
+        if (instruction.condition == effect_condition::source_matches) {
+            const permanent* source = find_permanent(b, entry.source_object_id);
+            if (!source || !matches_filter(instruction.condition_filter, permanent_filter_subject(b, *source),
+                                           entry.controller))
+                continue;
+        }
         if (instruction.condition == effect_condition::target_card_matches &&
             (!progress.target_card ||
              !matches_filter(instruction.condition_filter, card_filter_subject(*progress.target_card, entry.controller),

@@ -116,6 +116,8 @@ struct resolution_progress {
     // "You may remove a counter from it": the kind of counter being offered next, by position
     // among the kinds it has (remove_counters with counter_kind 'any').
     std::size_t counter_offer = 0;
+    // The source permanent of the ability the last counter instruction countered (0: none).
+    int countered_source = 0;
 };
 
 struct priority_state {

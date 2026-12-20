@@ -1,0 +1,252 @@
+# Stage 7 part 3 (lane E): subtypes in layer 4, basic land types from effects, lasting durations,
+# 'unblockable', protection from each opponent, source_matches and then_subtype.
+
+=== unblockable ignored
+@ combat.cpp
+<<<
+    if (current_has_keyword(b, attacker, keyword::unblockable)) return false;
+>>>
+
+=== printed subtypes dropped
+@ continuous_effects.cpp
+<<<
+    return {&object, {object.source->types, object.source->subtypes, printed_colors(object.source),
+>>>
+    return {&object, {object.source->types, {}, printed_colors(object.source),
+
+=== add_subtype in the ability layer
+@ continuous_effects.cpp
+<<<
+        case continuous_operation::set_type:
+        case continuous_operation::add_subtype:
+        case continuous_operation::set_subtypes: return layer::type;
+>>>
+        case continuous_operation::set_type:
+        case continuous_operation::set_subtypes: return layer::type;
+        case continuous_operation::add_subtype: return layer::ability;
+
+=== selectors see printed subtypes
+@ continuous_effects.cpp
+<<<
+    subject.subtypes = object.view.subtypes;
+>>>
+
+=== add_subtype repeats a subtype
+@ continuous_effects.cpp
+<<<
+                if (!view.has_subtype(subtype)) view.subtypes.push_back(subtype);
+>>>
+                view.subtypes.push_back(subtype);
+
+=== set_subtypes adds
+@ continuous_effects.cpp
+<<<
+        case continuous_operation::set_subtypes: view.subtypes = change.subtypes; break;
+>>>
+        case continuous_operation::set_subtypes:
+            view.subtypes.insert(view.subtypes.end(), change.subtypes.begin(), change.subtypes.end());
+            break;
+
+=== subtype filters don't wait for dependencies
+@ continuous_effects.cpp
+<<<
+            if (current == layer::type && (!alternative.types.empty() || !alternative.excluded_types.empty() ||
+                                           !alternative.subtypes.empty()))
+>>>
+            if (current == layer::type && (!alternative.types.empty() || !alternative.excluded_types.empty()))
+
+=== while_source effects never cleaned up
+@ continuous_effects.cpp
+<<<
+        return effect.expires_at_cleanup || (effect.target_id != 0 && !find_permanent(b, effect.target_id)) ||
+               (effect.while_source_id != 0 && !find_permanent(b, effect.while_source_id));
+>>>
+        return effect.expires_at_cleanup || (effect.target_id != 0 && !find_permanent(b, effect.target_id));
+
+=== static add_subtype not layered
+@ continuous_effects.cpp
+<<<
+        if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&
+            ability.effect != static_effect::add_subtype)
+            continue;
+>>>
+        if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword) continue;
+
+=== while_source applies after its source left
+@ continuous_effects.cpp
+<<<
+        if (timed.while_source_id == 0 || find_permanent(b, timed.while_source_id))
+            effects.push_back({&timed.change, &timed.filter, timed.target_id});
+>>>
+        effects.push_back({&timed.change, &timed.filter, timed.target_id});
+
+=== current_has_subtype reads the printed card
+@ continuous_effects.cpp
+<<<
+    return no_continuous_effects(b) ? object.source->has_subtype(subtype) :
+        current_characteristics(b, object).has_subtype(subtype);
+>>>
+    return object.source->has_subtype(subtype);
+
+=== lasting changes end at cleanup
+@ effects.cpp
+<<<
+        continuous_effect lasting{id, {}, change, false};
+>>>
+        continuous_effect lasting{id, {}, change, true};
+
+=== while_source never tied to its source
+@ effects.cpp
+<<<
+        if (e.duration == continuous_duration::while_source) lasting.while_source_id = e.while_source_id;
+>>>
+
+=== duration ignored
+@ effects.cpp
+<<<
+    if (e.duration == continuous_duration::end_of_turn) {
+>>>
+    if (true) {
+
+=== control_subtype reads printed subtypes
+@ mana_abilities.cpp
+<<<
+            return current_has_subtype(b, object, subtype);
+>>>
+            return object.source->has_subtype(subtype);
+
+=== gained land types give no mana
+@ mana_abilities.cpp
+<<<
+            if (current_has_subtype(b, object, basic.subtype)) add_option(intrinsic.options, basic.mana);
+>>>
+            if (object.source->has_subtype(basic.subtype)) add_option(intrinsic.options, basic.mana);
+
+=== then_subtype not followed
+@ resolution.cpp
+<<<
+    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
+           !instruction.then_subtypes.empty();
+>>>
+    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none;
+
+=== then_subtype ends at cleanup
+@ resolution.cpp
+<<<
+            named.expires_at_cleanup = false;
+>>>
+
+=== protection from opponents protects from nobody
+@ resolution.cpp
+<<<
+                change.shield.player = 1 - entry.controller;
+>>>
+
+=== protection from opponents protects from you
+@ resolution.cpp
+<<<
+                change.shield.player = 1 - entry.controller;
+>>>
+                change.shield.player = entry.controller;
+
+=== while_source id not filled in
+@ resolution.cpp
+<<<
+                adjusted.while_source_id = entry.source_object_id;
+>>>
+                adjusted.while_source_id = 0;
+
+=== source_matches never checked
+@ resolution.cpp
+<<<
+            if (!source || !matches_filter(instruction.condition_filter, permanent_filter_subject(b, *source),
+                                           entry.controller))
+                continue;
+>>>
+
+# Removed as equivalent: "source_matches holds once the source has left". Every source_matches
+# row (the Figures, Ascendant Squire) changes the source itself, so with the source gone the
+# instruction reaches nothing either way.
+
+=== target filters read printed subtypes
+@ targets.cpp
+<<<
+        if (subject.subtypes ? !contains(*subject.subtypes, subtype)
+>>>
+        if (false ? !contains(*subject.subtypes, subtype)
+
+=== permanents give no current subtypes
+@ targets.cpp
+<<<
+    subject.subtypes = current.subtypes;
+>>>
+
+=== lowercase subtypes accepted
+@ cards.cpp
+<<<
+        if (subtype.empty() || !std::isupper(static_cast<unsigned char>(subtype.front())) ||
+>>>
+        if (subtype.empty() ||
+
+=== empty subtypes accepted
+@ cards.cpp
+<<<
+        if (subtype.empty() || !std::isupper(static_cast<unsigned char>(subtype.front())) ||
+>>>
+        if ((!subtype.empty() && !std::isupper(static_cast<unsigned char>(subtype.front()))) ||
+
+=== repeated subtypes accepted
+@ cards.cpp
+<<<
+            std::find(subtypes.begin(), subtypes.end(), subtype) != subtypes.end())
+>>>
+            false)
+
+=== static add_subtype takes any operation
+@ cards.cpp
+<<<
+                          (ability.effect == static_effect::add_subtype &&
+                           change.operation == continuous_operation::add_subtype);
+>>>
+                          ability.effect == static_effect::add_subtype;
+
+=== duration on any action
+@ cards.cpp
+<<<
+            if (e.action != effect_action::apply_continuous) throw std::runtime_error("duration is for apply_continuous");
+>>>
+
+=== two durations accepted
+@ cards.cpp
+<<<
+        if (e.until_your_next_turn && e.duration != continuous_duration::end_of_turn)
+>>>
+        if (false)
+
+=== then_subtype on any instruction
+@ cards.cpp
+<<<
+        if (!e.then_subtypes.empty() && !to_battlefield)
+>>>
+        if (false)
+
+=== source conditions on spells
+@ cards.cpp
+<<<
+        if (about_source && ((!c.is_permanent() && !c.has_type(card_type::land)) || e.event == effect_event::cast))
+>>>
+        if (false)
+
+=== unknown durations accepted
+@ cards.cpp
+<<<
+            else throw std::runtime_error("unknown duration: " + duration);
+>>>
+
+=== static add_subtype is no characteristic
+@ cards.h
+<<<
+            return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
+                   each.effect == static_effect::add_subtype;
+>>>
+            return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword;

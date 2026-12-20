@@ -821,6 +821,38 @@ worktrees and are merged, tested and mutation-checked together.
   be played from a graveyard yet (no MDFC land faces exist).
 - Mutations: `tools/mutations/stage7g-player-rules.txt` and `tools/mutations/engine/stage7g.txt`.
 
+### Part 3 (lane E): subtypes and lasting continuous effects
+
+- Layer 4 now has subtypes: `permanent_characteristics::subtypes`, `current_has_subtype`, and
+  continuous operations `add_subtype` and `set_subtypes` (arguments are subtypes separated by
+  spaces). Target filters, `control_subtype` conditions and the dependency order read current
+  subtypes (a subtype term reads layer 4).
+- Static effect `add_subtype` ("Each land is a Swamp in addition to its other land types"). A land
+  that gains a basic land type gains its intrinsic mana ability (rule 305.6).
+- `card_effects.duration`: `indefinite` (as long as the object stays, "becomes a Kithkin Spirit")
+  or `while_source` ("for as long as this creature remains on the battlefield"; the effect stops
+  applying when the source leaves and is cleaned up at the next cleanup).
+- `card_effects.then_subtype`: each object an instruction puts onto the battlefield has these
+  subtypes for as long as it stays ("It's a Phyrexian in addition to its other types").
+- Effect condition `source_matches` with `condition_filter` ("If this creature is a Spirit"),
+  checked per row as it resolves, so a row that changes the subtype comes last.
+- Keyword `unblockable` ("It can't be blocked this turn", granted until end of turn).
+- `grant_protection` argument `opponents` ("protection from each of your opponents").
+- Creature lands animate with `apply_continuous` rows on 'self' (add_type, add_subtype,
+  set_colors, set_stats, keywords). Lands may now use target 'self' and 'another' filters.
+- Target `ability` ("counter target activated or triggered ability": a non-spell stack entry;
+  `legal_game_actions` offers each one) and `countered_source` ("that permanent": the source of
+  the ability an earlier counter instruction of the same ability countered, if it is still on the
+  battlefield and matches the target filter).
+- Engine tests are in `tests/subtype_effect_tests.cpp` (fixture cards 280-289, 21 rejected rows)
+  and `tests/legal_actions_tests.cpp`.
+- Playable: Celestial Colonnade, Restless Vinestalk, Creeping Tar Pit, Urborg, Tomb of Yawgmoth,
+  Yavimaya, Cradle of Growth, Figure of Destiny, Figure of Fable, Portal to Phyrexia and Tishana's
+  Tidebinder. Tests are in `tests/cube_stage7h_tests.cpp`.
+- Not yet: Badgermole Cub (earthbend's granted "when it dies or is exiled, return it" trigger and
+  the triggered mana ability "whenever you tap a creature for mana, add an additional {G}").
+- Mutations: `tools/mutations/stage7h-lane-e.txt` and `tools/mutations/engine/stage7h-subtypes.txt`.
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

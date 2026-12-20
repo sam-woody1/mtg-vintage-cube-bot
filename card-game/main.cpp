@@ -169,8 +169,8 @@ static bool read_targets(const card& c, effect_event event, std::vector<target>&
                          const std::vector<int>& modes = {}){
     for(const target_spec& spec : targets_needed(c, event, ability_index, 0, modes)){
         const target_kind kind = spec.kind;
-        if (kind == target_kind::spell) {
-            std::cout << "Target spell ID: ";
+        if (kind == target_kind::spell || kind == target_kind::ability) {
+            std::cout << (kind == target_kind::spell ? "Target spell ID: " : "Target ability ID: ");
             int id;
             if (!read_int(id)) return false;
             targets.push_back({-1, -1, id});

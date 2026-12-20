@@ -52,9 +52,13 @@ bool controls(const Battle& b, int player, bool (*matches)(const permanent&, con
     });
 }
 
-bool has_listed_subtype(const permanent& object, const activation_condition& condition) {
-    return std::any_of(condition.subtypes.begin(), condition.subtypes.end(), [&](const std::string& subtype) {
-        return object.source->has_subtype(subtype);
+// Its current subtypes: "Each land is a Swamp" counts (rule 305.6).
+bool has_listed_subtype(const Battle& b, int player, const activation_condition& condition) {
+    const auto& field = b.players[player].battlefield;
+    return std::any_of(field.begin(), field.end(), [&](const permanent& object) {
+        return std::any_of(condition.subtypes.begin(), condition.subtypes.end(), [&](const std::string& subtype) {
+            return current_has_subtype(b, object, subtype);
+        });
     });
 }
 
@@ -76,7 +80,7 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
         case activation_condition_kind::none:
             return true;
         case activation_condition_kind::control_subtype:
-            return controls(b, player, has_listed_subtype, condition);
+            return has_listed_subtype(b, player, condition);
         case activation_condition_kind::entered_this_turn_or_control_basic:
             return (source && source->entered_turn == b.turn_number) || controls(b, player, is_basic_land, condition);
         case activation_condition_kind::exactly_seven_cards_in_hand:
@@ -95,10 +99,11 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
     mana_ability intrinsic;
     intrinsic.index = 0;
     if (object.source->produces.mana_value() > 0) add_option(intrinsic.options, object.source->produces);
-    // Options from basic land types come in WUBRG order.
+    // Options from basic land types come in WUBRG order. A land type gained from an effect
+    // brings its mana ability (rule 305.6).
     if (current_has_type(b, object, card_type::land))
         for (const auto& basic : basic_land_types())
-            if (object.source->has_subtype(basic.subtype)) add_option(intrinsic.options, basic.mana);
+            if (current_has_subtype(b, object, basic.subtype)) add_option(intrinsic.options, basic.mana);
     if (!intrinsic.options.empty()) result.push_back(std::move(intrinsic));
     for (const auto& ability : object.source->mana_abilities)
         if (!ability.exile_from_hand) result.push_back(ability);

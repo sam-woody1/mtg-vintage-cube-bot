@@ -17,7 +17,8 @@ bool engine_detail::no_target(const stack_target& stored) {
 bool engine_detail::is_chosen_target(target_kind kind) {
     return kind == target_kind::any || kind == target_kind::creature ||
            kind == target_kind::player || kind == target_kind::spell || kind == target_kind::permanent ||
-           kind == target_kind::exile_card || kind == target_kind::target_opponent || is_graveyard_card_target(kind);
+           kind == target_kind::exile_card || kind == target_kind::target_opponent || is_graveyard_card_target(kind) ||
+           kind == target_kind::ability;
 }
 
 std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,
@@ -87,7 +88,9 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
     if (alternative.token && (!subject.printed || subject.printed->token != *alternative.token)) return false;
     if (alternative.attacking && subject.attacking != alternative.attacking) return false;
     for (const auto& subtype : alternative.subtypes)
-        if (!subject.printed || !subject.printed->has_subtype(subtype)) return false;
+        if (subject.subtypes ? !contains(*subject.subtypes, subtype)
+                             : !subject.printed || !subject.printed->has_subtype(subtype))
+            return false;
     return true;
 }
 
@@ -112,6 +115,7 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     filter_subject subject;
     subject.types = current.types;
     subject.printed = &object.source.get();
+    subject.subtypes = current.subtypes;
     subject.colors = current.colors;
     subject.mana_value = object.source->mana_value();
     if (current.has_type(card_type::creature)) {
@@ -182,6 +186,13 @@ bool finds_spell(const Battle& b, const target_spec& spec, int controller, int r
     });
 }
 
+// An activated or triggered ability on the stack (mana abilities never are).
+bool finds_ability(const Battle& b, int required_id = 0) {
+    return std::any_of(b.priority.stack.begin(), b.priority.stack.end(), [&](const stack_entry& entry) {
+        return entry.id > 0 && entry.kind != stack_entry_kind::spell && (required_id == 0 || entry.id == required_id);
+    });
+}
+
 bool finds_exiled_card(const Battle& b, const target_spec& spec, int controller, int required_id = 0) {
     return std::any_of(b.exile.begin(), b.exile.end(), [&](const card_instance& object) {
         return object.id > 0 && (required_id == 0 || object.id == required_id) &&
@@ -227,6 +238,8 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
                t.permanent_index == -1 && finds_exiled_card(b, spec, controller, t.exile_id);
     }
     if (t.exile_id != 0) return false;
+    if (kind == target_kind::ability)
+        return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 && finds_ability(b, t.stack_id);
     if (kind == target_kind::spell) {
         return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
                finds_spell(b, spec, controller, t.stack_id);
@@ -283,6 +296,7 @@ bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, i
         if (is_graveyard_card_target(kind)) return finds_graveyard_card(b, spec, controller);
         if (kind == target_kind::exile_card) return finds_exiled_card(b, spec, controller);
         if (kind == target_kind::spell) return finds_spell(b, spec, controller);
+        if (kind == target_kind::ability) return finds_ability(b);
         if (kind != target_kind::creature && kind != target_kind::permanent) return true;
         const auto matches = [&](const permanent& object) { return permanent_qualifies(b, spec, object, controller); };
         return std::any_of(b.players[0].battlefield.begin(), b.players[0].battlefield.end(), matches) ||

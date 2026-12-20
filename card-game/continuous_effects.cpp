@@ -32,7 +32,8 @@ bool has_keyword_counter(const permanent& object, keyword ability) {
 }
 
 projection printed(const permanent& object) {
-    projection result{&object, {object.source->types, printed_colors(object.source), object.source->keywords, {}},
+    projection result{&object, {object.source->types, object.source->subtypes, printed_colors(object.source),
+                                object.source->keywords, {}},
                       object.source->power.value_or(0), object.source->toughness.value_or(0)};
     for (const auto& [kind, granted] : keyword_counters)
         if (object.counter_count(kind) > 0 && !result.view.has_keyword(granted)) result.view.keywords.push_back(granted);
@@ -43,7 +44,9 @@ layer operation_layer(continuous_operation operation) {
     switch (operation) {
         case continuous_operation::add_type:
         case continuous_operation::remove_type:
-        case continuous_operation::set_type: return layer::type;
+        case continuous_operation::set_type:
+        case continuous_operation::add_subtype:
+        case continuous_operation::set_subtypes: return layer::type;
         case continuous_operation::set_colors: return layer::color;
         case continuous_operation::grant_keyword:
         case continuous_operation::remove_keyword:
@@ -73,6 +76,7 @@ filter_subject projected_subject(const projection& object) {
     filter_subject subject;
     subject.types = object.view.types;
     subject.printed = &object.object->source.get();
+    subject.subtypes = object.view.subtypes;
     subject.colors = object.view.colors;
     subject.mana_value = object.object->source->mana_value();
     if (object.view.has_type(card_type::creature)) {
@@ -133,13 +137,19 @@ void apply(const continuous_change& change, projection& object) {
             object.toughness += change.stats.toughness;
             break;
         case continuous_operation::swap_stats: std::swap(object.power, object.toughness); break;
+        case continuous_operation::add_subtype:
+            for (const auto& subtype : change.subtypes)
+                if (!view.has_subtype(subtype)) view.subtypes.push_back(subtype);
+            break;
+        case continuous_operation::set_subtypes: view.subtypes = change.subtypes; break;
     }
 }
 
 bool reads_layer(const layered& effect, layer current) {
     if (effect.selector) {
         for (const auto& alternative : effect.selector->alternatives) {
-            if (current == layer::type && (!alternative.types.empty() || !alternative.excluded_types.empty()))
+            if (current == layer::type && (!alternative.types.empty() || !alternative.excluded_types.empty() ||
+                                           !alternative.subtypes.empty()))
                 return true;
             if (current == layer::color && (alternative.colors != 0 || alternative.excluded_colors != 0)) return true;
         }
@@ -247,6 +257,10 @@ bool permanent_characteristics::has_type(card_type type) const {
     return std::find(types.begin(), types.end(), type) != types.end();
 }
 
+bool permanent_characteristics::has_subtype(const std::string& subtype) const {
+    return std::find(subtypes.begin(), subtypes.end(), subtype) != subtypes.end();
+}
+
 bool permanent_characteristics::has_keyword(keyword ability) const {
     return std::find(keywords.begin(), keywords.end(), ability) != keywords.end();
 }
@@ -276,7 +290,8 @@ void expire_until_turn_of(Battle& b, int player) {
 void expire_continuous_effects(Battle& b) {
     auto& effects = b.continuous_effects;
     const auto expired = [&](const continuous_effect& effect) {
-        return effect.expires_at_cleanup || (effect.target_id != 0 && !find_permanent(b, effect.target_id));
+        return effect.expires_at_cleanup || (effect.target_id != 0 && !find_permanent(b, effect.target_id)) ||
+               (effect.while_source_id != 0 && !find_permanent(b, effect.while_source_id));
     };
     effects.erase(std::remove_if(effects.begin(), effects.end(), expired), effects.end());
 }
@@ -295,7 +310,9 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     std::vector<layered> effects;
     for (const auto& active : active_statics(b)) {
         const auto& ability = *active.ability;
-        if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword) continue;
+        if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&
+            ability.effect != static_effect::add_subtype)
+            continue;
         layered effect{&ability.change, nullptr};
         if (ability.affects_self) {
             effect.target_id = active.source->id;
@@ -309,7 +326,9 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         }
         effects.push_back(effect);
     }
-    for (const auto& timed : b.continuous_effects) effects.push_back({&timed.change, &timed.filter, timed.target_id});
+    for (const auto& timed : b.continuous_effects)
+        if (timed.while_source_id == 0 || find_permanent(b, timed.while_source_id))
+            effects.push_back({&timed.change, &timed.filter, timed.target_id});
 
     // Dependency order can depend on other permanents. When none of the
     // selectors reads its own layer, only the requested permanent is needed.
@@ -366,6 +385,11 @@ permanent_characteristics entering_characteristics(const Battle& b, const perman
 bool current_has_type(const Battle& b, const permanent& object, card_type type) {
     return no_continuous_effects(b) ? object.source->has_type(type) :
         current_characteristics(b, object).has_type(type);
+}
+
+bool current_has_subtype(const Battle& b, const permanent& object, const std::string& subtype) {
+    return no_continuous_effects(b) ? object.source->has_subtype(subtype) :
+        current_characteristics(b, object).has_subtype(subtype);
 }
 
 bool current_has_keyword(const Battle& b, const permanent& object, keyword ability) {

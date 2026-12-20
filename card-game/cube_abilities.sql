@@ -2283,3 +2283,126 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, playe
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional) VALUES
     (1445, 1, 'triggered', 'draw', 1, 'you', 1, 1),
     (1445, 2, 'triggered', 'draw', 1, 'you', 2, 1);
+-- Stage 7 part 3 (lane E)
+-- Creature lands. Celestial Colonnade: This land enters tapped. / {T}: Add {W} or {U}. /
+-- {3}{W}{U}: Until end of turn, this land becomes a 4/4 white and blue Elemental creature with
+-- flying and vigilance. It's still a land.
+-- Creeping Tar Pit: This land enters tapped. / {T}: Add {U} or {B}. / {1}{U}{B}: Until end of
+-- turn, this land becomes a 3/2 blue and black Elemental creature. It's still a land. It can't
+-- be blocked this turn.
+-- Restless Vinestalk: This land enters tapped. / {T}: Add {G} or {U}. / {3}{G}{U}: Until end of
+-- turn, this land becomes a 5/5 green and blue Plant creature with trample. It's still a land. /
+-- Whenever this land attacks, up to one other target creature has base power and toughness 3/3
+-- until end of turn.
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES
+    (1450, 1, 'enter_tapped', 0),
+    (1456, 1, 'enter_tapped', 0),
+    (1506, 1, 'enter_tapped', 0);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES
+    (1450, 1, '{W}|{U}'),
+    (1456, 1, '{U}|{B}'),
+    (1506, 1, '{G}|{U}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES
+    (1450, 1, '{3}{W}{U}'),
+    (1456, 1, '{1}{U}{B}'),
+    (1506, 1, '{3}{G}{U}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1506, 2, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, continuous_operation, continuous_argument, continuous_power,
+                          continuous_toughness) VALUES
+    (1450, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_type', 'Creature', NULL, NULL),
+    (1450, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_subtype', 'Elemental', NULL, NULL),
+    (1450, 3, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_colors', 'WU', NULL, NULL),
+    (1450, 4, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_stats', NULL, 4, 4),
+    (1450, 5, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'grant_keyword', 'flying', NULL, NULL),
+    (1450, 6, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'grant_keyword', 'vigilance', NULL, NULL),
+    (1456, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_type', 'Creature', NULL, NULL),
+    (1456, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_subtype', 'Elemental', NULL, NULL),
+    (1456, 3, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_colors', 'UB', NULL, NULL),
+    (1456, 4, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_stats', NULL, 3, 2),
+    (1456, 5, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'grant_keyword', 'unblockable', NULL, NULL),
+    (1506, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_type', 'Creature', NULL, NULL),
+    (1506, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_subtype', 'Plant', NULL, NULL),
+    (1506, 3, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_colors', 'GU', NULL, NULL),
+    (1506, 4, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_stats', NULL, 5, 5),
+    (1506, 5, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'grant_keyword', 'trample', NULL, NULL),
+    (1506, 1, 'triggered', 'apply_continuous', 0, 'creature', 2, 'another', 1, 'set_stats', NULL, 3, 3);
+
+-- Urborg, Tomb of Yawgmoth: Each land is a Swamp in addition to its other land types.
+-- Yavimaya, Cradle of Growth: Each land is a Forest in addition to its other land types.
+INSERT INTO card_static_abilities (card_id, position, effect, filter, continuous_operation, continuous_argument) VALUES
+    (1547, 1, 'add_subtype', 'land', 'add_subtype', 'Swamp'),
+    (1553, 1, 'add_subtype', 'land', 'add_subtype', 'Forest');
+
+-- Figure of Destiny: {R/W}: This creature becomes a Kithkin Spirit with base power and toughness
+-- 2/2. / {R/W}{R/W}{R/W}: If this creature is a Spirit, it becomes a Kithkin Spirit Warrior with
+-- base power and toughness 4/4. / {R/W}{R/W}{R/W}{R/W}{R/W}{R/W}: If this creature is a Warrior,
+-- it becomes a Kithkin Spirit Warrior Avatar with base power and toughness 8/8, flying, and first
+-- strike.
+-- Figure of Fable: {G/W}: This creature becomes a Kithkin Scout with base power and toughness
+-- 2/3. / {1}{G/W}{G/W}: If this creature is a Scout, it becomes a Kithkin Soldier with base power
+-- and toughness 4/5. / {3}{G/W}{G/W}{G/W}: If this creature is a Soldier, it becomes a Kithkin
+-- Avatar with base power and toughness 7/8 and protection from each of your opponents.
+-- (No duration: the changes last as long as it stays on the battlefield.) Each row checks
+-- source_matches as it resolves, so the subtype change comes last: a Scout that becomes a Soldier
+-- is no longer a Scout for the rows after it.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES
+    (1060, 1, '{R/W}'),
+    (1060, 2, '{R/W}{R/W}{R/W}'),
+    (1060, 3, '{R/W}{R/W}{R/W}{R/W}{R/W}{R/W}'),
+    (1401, 1, '{G/W}'),
+    (1401, 2, '{1}{G/W}{G/W}'),
+    (1401, 3, '{3}{G/W}{G/W}{G/W}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, continuous_operation,
+                          continuous_argument, continuous_power, continuous_toughness, duration, condition,
+                          condition_filter) VALUES
+    (1060, 1, 'activated', 'apply_continuous', 0, 'self', 1, 'set_stats', NULL, 2, 2, 'indefinite', NULL, NULL),
+    (1060, 2, 'activated', 'apply_continuous', 0, 'self', 1, 'set_subtypes', 'Kithkin Spirit', NULL, NULL,
+         'indefinite', NULL, NULL),
+    (1060, 3, 'activated', 'apply_continuous', 0, 'self', 2, 'set_stats', NULL, 4, 4, 'indefinite', 'source_matches',
+         'Spirit'),
+    (1060, 4, 'activated', 'apply_continuous', 0, 'self', 2, 'set_subtypes', 'Kithkin Spirit Warrior', NULL, NULL,
+         'indefinite', 'source_matches', 'Spirit'),
+    (1060, 5, 'activated', 'apply_continuous', 0, 'self', 3, 'set_stats', NULL, 8, 8, 'indefinite', 'source_matches',
+         'Warrior'),
+    (1060, 6, 'activated', 'apply_continuous', 0, 'self', 3, 'grant_keyword', 'flying', NULL, NULL, 'indefinite',
+         'source_matches', 'Warrior'),
+    (1060, 7, 'activated', 'apply_continuous', 0, 'self', 3, 'grant_keyword', 'first_strike', NULL, NULL,
+         'indefinite', 'source_matches', 'Warrior'),
+    (1060, 8, 'activated', 'apply_continuous', 0, 'self', 3, 'set_subtypes', 'Kithkin Spirit Warrior Avatar', NULL,
+         NULL, 'indefinite', 'source_matches', 'Warrior'),
+    (1401, 1, 'activated', 'apply_continuous', 0, 'self', 1, 'set_stats', NULL, 2, 3, 'indefinite', NULL, NULL),
+    (1401, 2, 'activated', 'apply_continuous', 0, 'self', 1, 'set_subtypes', 'Kithkin Scout', NULL, NULL,
+         'indefinite', NULL, NULL),
+    (1401, 3, 'activated', 'apply_continuous', 0, 'self', 2, 'set_stats', NULL, 4, 5, 'indefinite', 'source_matches',
+         'Scout'),
+    (1401, 4, 'activated', 'apply_continuous', 0, 'self', 2, 'set_subtypes', 'Kithkin Soldier', NULL, NULL,
+         'indefinite', 'source_matches', 'Scout'),
+    (1401, 5, 'activated', 'apply_continuous', 0, 'self', 3, 'set_stats', NULL, 7, 8, 'indefinite', 'source_matches',
+         'Soldier'),
+    (1401, 6, 'activated', 'apply_continuous', 0, 'self', 3, 'grant_protection', 'opponents', NULL, NULL,
+         'indefinite', 'source_matches', 'Soldier'),
+    (1401, 7, 'activated', 'apply_continuous', 0, 'self', 3, 'set_subtypes', 'Kithkin Avatar', NULL, NULL,
+         'indefinite', 'source_matches', 'Soldier');
+
+-- Portal to Phyrexia: When this artifact enters, each opponent sacrifices three creatures of their
+-- choice. / At the beginning of your upkeep, put target creature card from a graveyard onto the
+-- battlefield under your control. It's a Phyrexian in addition to its other types.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
+    (1374, 1, 'enters', 'self', 'any', NULL),
+    (1374, 2, 'step_begins', 'any', 'you', 'upkeep');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter,
+                          then_subtype) VALUES
+    (1374, 1, 'triggered', 'sacrifice', 3, 'each_opponent', 1, 'creature', NULL),
+    (1374, 2, 'triggered', 'return_graveyard_to_battlefield', 0, 'graveyard_creature', 2, NULL, 'Phyrexian');
+
+-- Tishana's Tidebinder: Flash / When this creature enters, counter up to one target activated or
+-- triggered ability. If an ability of an artifact, creature, or planeswalker is countered this
+-- way, that permanent loses all abilities for as long as this creature remains on the
+-- battlefield. (Mana abilities can't be targeted.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1078, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, continuous_operation, duration) VALUES
+    (1078, 1, 'triggered', 'counter', 0, 'ability', 1, NULL, 1, NULL, NULL),
+    (1078, 2, 'triggered', 'apply_continuous', 0, 'countered_source', 1, 'artifact|creature|planeswalker', NULL,
+         'remove_abilities', 'while_source');

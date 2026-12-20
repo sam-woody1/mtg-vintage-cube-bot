@@ -1,0 +1,131 @@
+colonnade untapped | DELETE FROM card_zone_replacements WHERE card_id=1450
+colonnade no blue | UPDATE card_mana_abilities SET produces='{W}' WHERE card_id=1450
+colonnade free | UPDATE card_activated_abilities SET mana_cost='{3}{W}' WHERE card_id=1450
+colonnade not a creature | DELETE FROM card_effects WHERE card_id=1450 AND position=1
+colonnade no elemental | DELETE FROM card_effects WHERE card_id=1450 AND position=2
+colonnade spirit | UPDATE card_effects SET continuous_argument='Spirit' WHERE card_id=1450 AND position=2
+colonnade colorless | DELETE FROM card_effects WHERE card_id=1450 AND position=3
+colonnade only white | UPDATE card_effects SET continuous_argument='W' WHERE card_id=1450 AND position=3
+colonnade 0/0 | DELETE FROM card_effects WHERE card_id=1450 AND position=4
+colonnade 4/3 | UPDATE card_effects SET continuous_toughness=3 WHERE card_id=1450 AND position=4
+colonnade no flying | DELETE FROM card_effects WHERE card_id=1450 AND position=5
+colonnade no vigilance | DELETE FROM card_effects WHERE card_id=1450 AND position=6
+colonnade lasts | UPDATE card_effects SET duration='indefinite' WHERE card_id=1450 AND position=1
+colonnade subtype lasts | UPDATE card_effects SET duration='indefinite' WHERE card_id=1450 AND position=2
+tar pit untapped | DELETE FROM card_zone_replacements WHERE card_id=1456
+tar pit no black | UPDATE card_mana_abilities SET produces='{U}' WHERE card_id=1456
+tar pit cheaper | UPDATE card_activated_abilities SET mana_cost='{1}{U}' WHERE card_id=1456
+tar pit not a creature | DELETE FROM card_effects WHERE card_id=1456 AND position=1
+tar pit no elemental | DELETE FROM card_effects WHERE card_id=1456 AND position=2
+tar pit blue only | UPDATE card_effects SET continuous_argument='U' WHERE card_id=1456 AND position=3
+tar pit 3/3 | UPDATE card_effects SET continuous_toughness=3 WHERE card_id=1456 AND position=4
+tar pit blockable | DELETE FROM card_effects WHERE card_id=1456 AND position=5
+tar pit menace | UPDATE card_effects SET continuous_argument='menace' WHERE card_id=1456 AND position=5
+tar pit unblockable lasts | UPDATE card_effects SET duration='indefinite' WHERE card_id=1456 AND position=5
+vinestalk untapped | DELETE FROM card_zone_replacements WHERE card_id=1506
+vinestalk no green | UPDATE card_mana_abilities SET produces='{U}' WHERE card_id=1506
+vinestalk cheaper | UPDATE card_activated_abilities SET mana_cost='{3}{G}' WHERE card_id=1506
+vinestalk not a creature | DELETE FROM card_effects WHERE card_id=1506 AND event='activated' AND position=1
+vinestalk no plant | DELETE FROM card_effects WHERE card_id=1506 AND event='activated' AND position=2
+vinestalk green only | UPDATE card_effects SET continuous_argument='G' WHERE card_id=1506 AND event='activated' AND position=3
+vinestalk 5/4 | UPDATE card_effects SET continuous_toughness=4 WHERE card_id=1506 AND event='activated' AND position=4
+vinestalk no trample | DELETE FROM card_effects WHERE card_id=1506 AND event='activated' AND position=5
+vinestalk no attack trigger | DELETE FROM card_triggers WHERE card_id=1506
+vinestalk trigger on block | UPDATE card_triggers SET event='blocks' WHERE card_id=1506
+vinestalk targets itself | UPDATE card_effects SET target_filter=NULL WHERE card_id=1506 AND event='triggered'
+vinestalk must target | UPDATE card_effects SET target_optional=NULL WHERE card_id=1506 AND event='triggered'
+vinestalk 3/2 | UPDATE card_effects SET continuous_toughness=2 WHERE card_id=1506 AND event='triggered'
+vinestalk +3/+3 | UPDATE card_effects SET continuous_operation='adjust_stats' WHERE card_id=1506 AND event='triggered'
+vinestalk 3/3 lasts | UPDATE card_effects SET duration='indefinite' WHERE card_id=1506 AND event='triggered'
+urborg nothing | DELETE FROM card_static_abilities WHERE card_id=1547
+urborg island | UPDATE card_static_abilities SET continuous_argument='Island' WHERE card_id=1547
+urborg your lands | UPDATE card_static_abilities SET filter='land you_control' WHERE card_id=1547
+urborg creatures | UPDATE card_static_abilities SET filter='creature' WHERE card_id=1547
+urborg other lands | UPDATE card_static_abilities SET filter='another land' WHERE card_id=1547
+yavimaya nothing | DELETE FROM card_static_abilities WHERE card_id=1553
+yavimaya swamp | UPDATE card_static_abilities SET continuous_argument='Swamp' WHERE card_id=1553
+yavimaya your lands | UPDATE card_static_abilities SET filter='land you_control' WHERE card_id=1553
+yavimaya basic lands | UPDATE card_static_abilities SET filter='basic land' WHERE card_id=1553
+yavimaya other lands | UPDATE card_static_abilities SET filter='another land' WHERE card_id=1553
+destiny level 1 free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1060 AND ability_index=1
+destiny level 1 green | UPDATE card_activated_abilities SET mana_cost='{G/W}' WHERE card_id=1060 AND ability_index=1
+destiny level 2 cheaper | UPDATE card_activated_abilities SET mana_cost='{R/W}{R/W}' WHERE card_id=1060 AND ability_index=2
+destiny level 3 cheaper | UPDATE card_activated_abilities SET mana_cost='{R/W}{R/W}{R/W}{R/W}{R/W}' WHERE card_id=1060 AND ability_index=3
+destiny level 1 no stats | DELETE FROM card_effects WHERE card_id=1060 AND position=1
+destiny level 1 3/2 | UPDATE card_effects SET continuous_power=3 WHERE card_id=1060 AND position=1
+destiny level 1 until end of turn | UPDATE card_effects SET duration=NULL WHERE card_id=1060 AND position=1
+destiny level 1 not a spirit | DELETE FROM card_effects WHERE card_id=1060 AND position=2
+destiny level 1 spirit warrior | UPDATE card_effects SET continuous_argument='Kithkin Spirit Warrior' WHERE card_id=1060 AND position=2
+destiny level 1 loses kithkin | UPDATE card_effects SET continuous_argument='Spirit' WHERE card_id=1060 AND position=2
+destiny level 1 adds spirit | UPDATE card_effects SET continuous_operation='add_subtype', continuous_argument='Spirit' WHERE card_id=1060 AND position=2
+destiny level 1 subtype ends | UPDATE card_effects SET duration=NULL WHERE card_id=1060 AND position=2
+destiny level 2 unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1060 AND position=3
+destiny level 2 checks warrior | UPDATE card_effects SET condition_filter='Warrior' WHERE card_id=1060 AND position=3
+destiny level 2 5/4 | UPDATE card_effects SET continuous_power=5 WHERE card_id=1060 AND position=3
+destiny level 2 ends | UPDATE card_effects SET duration=NULL WHERE card_id=1060 AND position=3
+destiny level 2 no warrior | DELETE FROM card_effects WHERE card_id=1060 AND position=4
+destiny level 2 unconditional subtype | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1060 AND position=4
+destiny level 2 drops spirit | UPDATE card_effects SET continuous_argument='Kithkin Warrior' WHERE card_id=1060 AND position=4
+destiny level 2 subtype ends | UPDATE card_effects SET duration=NULL WHERE card_id=1060 AND position=4
+destiny level 3 unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1060 AND position=5
+destiny level 3 checks spirit | UPDATE card_effects SET condition_filter='Spirit' WHERE card_id=1060 AND position=5
+destiny level 3 8/7 | UPDATE card_effects SET continuous_toughness=7 WHERE card_id=1060 AND position=5
+destiny level 3 ends | UPDATE card_effects SET duration=NULL WHERE card_id=1060 AND position=5
+destiny no flying | DELETE FROM card_effects WHERE card_id=1060 AND position=6
+destiny flying unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1060 AND position=6
+destiny flying ends | UPDATE card_effects SET duration=NULL WHERE card_id=1060 AND position=6
+destiny no first strike | DELETE FROM card_effects WHERE card_id=1060 AND position=7
+destiny first strike unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1060 AND position=7
+destiny double strike | UPDATE card_effects SET continuous_argument='double_strike' WHERE card_id=1060 AND position=7
+destiny no avatar | DELETE FROM card_effects WHERE card_id=1060 AND position=8
+destiny avatar unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1060 AND position=8
+destiny avatar drops warrior | UPDATE card_effects SET continuous_argument='Kithkin Spirit Avatar' WHERE card_id=1060 AND position=8
+fable level 1 free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1401 AND ability_index=1
+fable level 2 cheaper | UPDATE card_activated_abilities SET mana_cost='{G/W}{G/W}' WHERE card_id=1401 AND ability_index=2
+fable level 3 cheaper | UPDATE card_activated_abilities SET mana_cost='{G/W}{G/W}{G/W}' WHERE card_id=1401 AND ability_index=3
+fable level 1 no stats | DELETE FROM card_effects WHERE card_id=1401 AND position=1
+fable level 1 2/2 | UPDATE card_effects SET continuous_toughness=2 WHERE card_id=1401 AND position=1
+fable level 1 ends | UPDATE card_effects SET duration=NULL WHERE card_id=1401 AND position=1
+fable level 1 no scout | DELETE FROM card_effects WHERE card_id=1401 AND position=2
+fable level 1 soldier | UPDATE card_effects SET continuous_argument='Kithkin Soldier' WHERE card_id=1401 AND position=2
+fable level 1 scout ends | UPDATE card_effects SET duration=NULL WHERE card_id=1401 AND position=2
+fable level 2 unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1401 AND position=3
+fable level 2 4/4 | UPDATE card_effects SET continuous_toughness=4 WHERE card_id=1401 AND position=3
+fable level 2 ends | UPDATE card_effects SET duration=NULL WHERE card_id=1401 AND position=3
+fable level 2 no soldier | DELETE FROM card_effects WHERE card_id=1401 AND position=4
+fable level 2 keeps scout | UPDATE card_effects SET continuous_operation='add_subtype', continuous_argument='Soldier' WHERE card_id=1401 AND position=4
+fable level 2 unconditional subtype | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1401 AND position=4
+fable level 3 unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1401 AND position=5
+fable level 3 checks scout | UPDATE card_effects SET condition_filter='Scout' WHERE card_id=1401 AND position=5
+fable level 3 7/7 | UPDATE card_effects SET continuous_toughness=7 WHERE card_id=1401 AND position=5
+fable level 3 ends | UPDATE card_effects SET duration=NULL WHERE card_id=1401 AND position=5
+fable no protection | DELETE FROM card_effects WHERE card_id=1401 AND position=6
+fable protection from everything | UPDATE card_effects SET continuous_argument='everything' WHERE card_id=1401 AND position=6
+fable protection unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1401 AND position=6
+fable protection ends | UPDATE card_effects SET duration=NULL WHERE card_id=1401 AND position=6
+fable no avatar | DELETE FROM card_effects WHERE card_id=1401 AND position=7
+fable avatar keeps soldier | UPDATE card_effects SET continuous_operation='add_subtype', continuous_argument='Avatar' WHERE card_id=1401 AND position=7
+fable avatar unconditional | UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1401 AND position=7
+portal no enters trigger | DELETE FROM card_triggers WHERE card_id=1374 AND ability_index=1
+portal sacrifices two | UPDATE card_effects SET amount=2 WHERE card_id=1374 AND ability_index=1
+portal sacrifices permanents | UPDATE card_effects SET choice_filter=NULL WHERE card_id=1374 AND ability_index=1
+portal you sacrifice | UPDATE card_effects SET target='you' WHERE card_id=1374 AND ability_index=1
+portal no upkeep trigger | DELETE FROM card_triggers WHERE card_id=1374 AND ability_index=2
+portal each upkeep | UPDATE card_triggers SET player='any' WHERE card_id=1374 AND ability_index=2
+portal end step | UPDATE card_triggers SET step='end' WHERE card_id=1374 AND ability_index=2
+portal own graveyard only | UPDATE card_effects SET target='own_graveyard_creature' WHERE card_id=1374 AND ability_index=2
+portal owner gets it | UPDATE card_effects SET action='return_graveyard_to_owner_battlefield' WHERE card_id=1374 AND ability_index=2
+portal to hand | UPDATE card_effects SET action='return_graveyard_to_hand', then_subtype=NULL WHERE card_id=1374 AND ability_index=2
+portal not phyrexian | UPDATE card_effects SET then_subtype=NULL WHERE card_id=1374 AND ability_index=2
+portal zombie | UPDATE card_effects SET then_subtype='Zombie' WHERE card_id=1374 AND ability_index=2
+portal tapped | UPDATE card_effects SET amount=1 WHERE card_id=1374 AND ability_index=2
+tidebinder no flash | DELETE FROM card_keywords WHERE card_id=1078 AND keyword='flash'
+tidebinder no trigger | DELETE FROM card_triggers WHERE card_id=1078
+tidebinder counters nothing | DELETE FROM card_effects WHERE card_id=1078 AND position=1
+tidebinder must target | UPDATE card_effects SET target_optional=NULL WHERE card_id=1078 AND position=1
+tidebinder no ability loss | DELETE FROM card_effects WHERE card_id=1078 AND position=2
+tidebinder loss until end of turn | UPDATE card_effects SET duration=NULL WHERE card_id=1078 AND position=2
+tidebinder loss forever | UPDATE card_effects SET duration='indefinite' WHERE card_id=1078 AND position=2
+tidebinder lands lose too | UPDATE card_effects SET target_filter='artifact|creature|planeswalker|land' WHERE card_id=1078 AND position=2
+tidebinder only creatures | UPDATE card_effects SET target_filter='creature' WHERE card_id=1078 AND position=2
+tidebinder only flying lost | UPDATE card_effects SET continuous_operation='remove_keyword', continuous_argument='flying' WHERE card_id=1078 AND position=2

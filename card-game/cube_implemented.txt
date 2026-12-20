@@ -356,3 +356,13 @@ Icetill Explorer
 Narset, Parter of Veils
 Teferi, Time Raveler
 Leovold, Emissary of Trest
+# Stage 7 part 3 (lane E)
+Celestial Colonnade
+Restless Vinestalk
+Creeping Tar Pit
+Urborg, Tomb of Yawgmoth
+Yavimaya, Cradle of Growth
+Figure of Destiny
+Figure of Fable
+Portal to Phyrexia
+Tishana's Tidebinder

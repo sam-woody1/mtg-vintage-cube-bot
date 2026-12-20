@@ -24,6 +24,20 @@ static void apply_timed_change(Battle& b, const std::vector<target>& targets,
         add_continuous_effect(b, {id, {}, change, until_turn_of < 0, until_turn_of});
 }
 
+// An apply_continuous instruction's change, for as long as its duration says.
+static void apply_lasting_change(Battle& b, int controller, const effect& e, const std::vector<target>& targets,
+                                 const continuous_change& change) {
+    if (e.duration == continuous_duration::end_of_turn) {
+        apply_timed_change(b, targets, change, e.until_your_next_turn ? controller : -1);
+        return;
+    }
+    for (int id : permanent_ids(b, targets)) {
+        continuous_effect lasting{id, {}, change, false};
+        if (e.duration == continuous_duration::while_source) lasting.while_source_id = e.while_source_id;
+        add_continuous_effect(b, lasting);
+    }
+}
+
 // Everything an effect with this target kind affects.
 bool engine_detail::untap_permanent(permanent& object) {
     if (!object.tapped) return false;
@@ -55,6 +69,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
             break;
         case target_kind::self:               // resolution finds the source, if it is still there
         case target_kind::event_object:       // resolution finds the event's object
+        case target_kind::countered_source:   // resolution finds the countered ability's source
             if (chosen.permanent_index >= 0) result.push_back(chosen);
             break;
         case target_kind::targeting_object:   // resolution fills in the spell or ability's ID
@@ -323,9 +338,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (e.amount_is_count) {   // "+1/+0 for each ...": the change once per counted object
                     continuous_change scaled = *change;
                     scaled.stats = {change->stats.power * e.amount, change->stats.toughness * e.amount};
-                    if (e.amount != 0) apply_timed_change(b, targets, scaled, e.until_your_next_turn ? controller : -1);
+                    if (e.amount != 0) apply_lasting_change(b, controller, e, targets, scaled);
                 } else {
-                    apply_timed_change(b, targets, *change, e.until_your_next_turn ? controller : -1);
+                    apply_lasting_change(b, controller, e, targets, *change);
                 }
             }
             break;

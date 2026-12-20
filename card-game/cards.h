@@ -163,7 +163,10 @@ enum class target_kind {
     target_controller, // "its controller": who controlled the previous instruction's target
     target_opponent,   // "target opponent": a chosen player who is an opponent
     event_object,      // "that creature": the permanent the trigger's event was about
-    previous_target    // "it": what the previous instruction with a chosen target targeted
+    previous_target,   // "it": what the previous instruction with a chosen target targeted
+    ability,           // "target activated or triggered ability": an ability on the stack
+    countered_source   // "that permanent": the source of the ability an earlier counter instruction
+                       // of this ability countered, if it is still on the battlefield
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -186,7 +189,8 @@ enum class keyword {
     battle_cry,      // the loader adds its attack trigger
     prowess,         // whenever you cast a noncreature spell, it gets +1/+1 until end of turn
     exalted,         // whenever a creature you control attacks alone, it gets +1/+1 until end of turn
-    ravenous         // enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters
+    ravenous,        // enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters
+    unblockable      // "can't be blocked" (granted by effects, as in "It can't be blocked this turn")
 };
 
 enum class card_type {
@@ -329,6 +333,15 @@ enum class effect_condition {
     not_nth_resolution, // ... any other time
     target_mv_at_most_colors_spent, // converge: the target's mana value is at most the number of colors
                                     // of mana spent to cast the spell (Prismatic Ending)
+    source_matches,     // the source permanent, as it is now, matches condition_filter ("If this
+                        // creature is a Spirit"); nothing happens once it has left the battlefield
+};
+
+// How long an apply_continuous change lasts (until_your_next_turn aside).
+enum class continuous_duration {
+    end_of_turn,
+    indefinite,     // as long as the object is on the battlefield ("becomes a Kithkin Spirit")
+    while_source    // "for as long as <the source> remains on the battlefield"
 };
 
 // add_mana: the alternatives the effect can add. With several, the controller chooses one as the
@@ -408,6 +421,11 @@ struct effect {
     // "If that creature would die this turn, exile it instead": a replacement for the chosen
     // creature, set up as this instruction resolves (damage, fight).
     bool exile_if_dies = false;
+    continuous_duration duration = continuous_duration::end_of_turn;   // apply_continuous
+    int while_source_id = 0;   // while_source: the source permanent, filled in as it resolves
+    // "It's a Phyrexian in addition to its other types": each object this instruction puts onto
+    // the battlefield has these subtypes for as long as it stays there.
+    std::vector<std::string> then_subtypes{};
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -557,7 +575,8 @@ enum class static_effect {
     prevent_damage_to_self, // prevent all damage that would be dealt to this permanent
     play_lands_from_graveyard, // its controller may play lands from their graveyard (Crucible of Worlds)
     draw_limit,            // the players `player` names can't draw more than `amount` cards each turn
-    sorcery_speed_casting  // the players `player` names cast spells only any time they could cast a sorcery
+    sorcery_speed_casting, // the players `player` names cast spells only any time they could cast a sorcery
+    add_subtype            // affected permanents have these subtypes in addition ("Each land is a Swamp")
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -569,7 +588,7 @@ struct static_ability {
     bool affects_self = false;          // "this creature"; otherwise `filter`, from the source's view
     bool affects_attached = false;      // "equipped creature": the permanent the source is attached to
     target_filter filter{};             // 'you_control' is the source's controller, 'another' leaves it out
-    continuous_change change{};         // adjust_stats, grant_keyword
+    continuous_change change{};         // adjust_stats, grant_keyword, add_subtype
     int amount = 0;                     // extra_land_plays, cost_increase, crew_bonus, draw_limit
     target_filter spell_filter{};       // cost_increase: which spells (empty: every spell)
     trigger_player player = trigger_player::any;   // cost_increase: whose spells (any = each player's);
@@ -717,7 +736,8 @@ struct card{
     std::vector<static_ability> statics{};
     bool has_characteristic_statics() const {
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
-            return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword;
+            return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
+                   each.effect == static_effect::add_subtype;
         });
     }
 

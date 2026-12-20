@@ -9,6 +9,7 @@ struct permanent;
 
 struct permanent_characteristics {
     std::vector<card_type> types;
+    std::vector<std::string> subtypes;
     color_mask colors = 0;
     std::vector<keyword> keywords;
     std::vector<protection> protections;
@@ -16,6 +17,7 @@ struct permanent_characteristics {
     combat_stats stats{};
 
     bool has_type(card_type type) const;
+    bool has_subtype(const std::string& subtype) const;
     bool has_keyword(keyword ability) const;
 };
 
@@ -28,5 +30,6 @@ bool no_continuous_effects(const Battle& b);
 permanent_characteristics current_characteristics(const Battle& b, const permanent& object);
 permanent_characteristics entering_characteristics(const Battle& b, const permanent& object);
 bool current_has_type(const Battle& b, const permanent& object, card_type type);
+bool current_has_subtype(const Battle& b, const permanent& object, const std::string& subtype);
 bool current_has_keyword(const Battle& b, const permanent& object, keyword ability);
 bool has_printed_abilities(const Battle& b, const permanent& object);

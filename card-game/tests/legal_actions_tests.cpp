@@ -779,6 +779,32 @@ void test_stage7_costs(const std::vector<card>& deck, const std::vector<card>& a
     }
 }
 
+// "Counter target activated or triggered ability": the listing offers each ability on the stack,
+// never a spell, and "up to one" adds no target.
+void test_ability_targets(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "legal actions: abilities on the stack as targets\n";
+    fixture f(deck, all);
+    const int squire = f.b.players[0].battlefield[put_on_battlefield(f.b, 0, f.get("Ascendant Squire"))].id;
+    f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 0);
+    engine_detail::grant_priority(f.b, 0);
+    CHECK(apply_game_action(f.b, {0, activate_action{squire, 1, {}, {}}}));
+    const int ability = f.b.priority.stack.back().id;
+    f.ready(1, {"Quell the Rite", "Hushing Adept"}, pool_of(0, 2, 0, 0, 0, 1));
+    const auto actions = check_listing(f.b, decision_kind::priority, "ability targets");
+    const int quell = f.hand_id(1, "Quell the Rite");
+    CHECK(count_if_of<play_action>(actions, [&](const play_action& play) {
+        return play.object_id == quell && play.targets.size() == 1 && play.targets[0].stack_id == ability;
+    }) == 1);
+    CHECK(count_if_of<play_action>(actions, [&](const play_action& play) { return play.object_id == quell; }) == 1);
+    CHECK(f.take<play_action>([&](const play_action& play) { return play.object_id == f.hand_id(1, "Hushing Adept"); }));
+    CHECK(pass_pair(f.b));   // the Adept resolves; its trigger needs its targets
+    const auto choices = check_listing(f.b, decision_kind::trigger, "up to one ability");
+    CHECK(count_of<trigger_action>(choices) == 2);   // the Squire's ability, or none
+    CHECK(f.take<trigger_action>([&](const trigger_action& choice) {
+        return choice.targets.size() == 1 && choice.targets[0].stack_id == ability;
+    }));
+}
+
 void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_opening_hand_and_advance(deck);
     test_priority(deck, all);
@@ -798,4 +824,5 @@ void run_legal_actions_tests(const std::vector<card>& deck, const std::vector<ca
     test_large_scry(deck, all);
     test_stage7_costs(deck, all);
     test_take_look_rest_to_graveyard(deck, all);
+    test_ability_targets(deck, all);
 }

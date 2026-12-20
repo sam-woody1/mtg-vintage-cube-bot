@@ -1,0 +1,57 @@
+# Stage 7 part 3 (lane E): "target activated or triggered ability" and "that permanent"
+# (target 'countered_source').
+
+=== ability targets include spells
+@ targets.cpp
+<<<
+        return entry.id > 0 && entry.kind != stack_entry_kind::spell && (required_id == 0 || entry.id == required_id);
+>>>
+        return entry.id > 0 && (required_id == 0 || entry.id == required_id);
+
+=== ability targets not chosen
+@ targets.cpp
+<<<
+           kind == target_kind::exile_card || kind == target_kind::target_opponent || is_graveyard_card_target(kind) ||
+           kind == target_kind::ability;
+>>>
+           kind == target_kind::exile_card || kind == target_kind::target_opponent || is_graveyard_card_target(kind);
+
+=== countered source never recorded
+@ resolution.cpp
+<<<
+                countered && countered->kind != stack_entry_kind::spell ? countered->source_object_id : 0;
+>>>
+                0;
+
+=== countered source ignores its filter
+@ resolution.cpp
+<<<
+            if (source && (instruction.filter.empty() ||
+>>>
+            if (source && (true ||
+
+=== countered source reaches nothing
+@ effects.cpp
+<<<
+        case target_kind::countered_source:   // resolution finds the countered ability's source
+>>>
+
+=== target 'ability' on any action
+@ cards.cpp
+<<<
+    if (t == target_kind::ability && e.action != effect_action::counter) fail("target 'ability' is for counter");
+>>>
+
+=== countered_source before its counter
+@ cards.cpp
+<<<
+            return &earlier < &e && earlier.action == effect_action::counter && earlier.target == target_kind::ability &&
+>>>
+            return earlier.action == effect_action::counter && earlier.target == target_kind::ability &&
+
+=== countered_source with any action
+@ cards.cpp
+<<<
+        if (!after_counter || e.action != effect_action::apply_continuous)
+>>>
+        if (!after_counter)

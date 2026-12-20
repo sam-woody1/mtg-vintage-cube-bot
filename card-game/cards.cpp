@@ -1,6 +1,7 @@
 #include "cards.h"
 #include "sqlite3.h"
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <functional>
 #include <limits>
@@ -298,6 +299,8 @@ static target_kind parse_target(std::string_view text) {
     if (text == "each_permanent") return target_kind::each_permanent;
     if (text == "each_opponent") return target_kind::each_opponent;
     if (text == "spell") return target_kind::spell;
+    if (text == "ability") return target_kind::ability;
+    if (text == "countered_source") return target_kind::countered_source;
     if (text == "graveyard_card") return target_kind::graveyard_card;
     if (text == "own_graveyard_card") return target_kind::own_graveyard_card;
     if (text == "graveyard_creature") return target_kind::graveyard_creature;
@@ -337,6 +340,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "prowess")    return keyword::prowess;
     if (text == "exalted")    return keyword::exalted;
     if (text == "ravenous")   return keyword::ravenous;
+    if (text == "unblockable") return keyword::unblockable;
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -664,6 +668,8 @@ static continuous_operation parse_continuous_operation(std::string_view text) {
     if (text == "set_stats") return continuous_operation::set_stats;
     if (text == "adjust_stats") return continuous_operation::adjust_stats;
     if (text == "swap_stats") return continuous_operation::swap_stats;
+    if (text == "add_subtype") return continuous_operation::add_subtype;
+    if (text == "set_subtypes") return continuous_operation::set_subtypes;
     throw std::runtime_error("Unknown continuous operation: " + std::string(text));
 }
 
@@ -682,6 +688,22 @@ static color_mask parse_colors(std::string_view symbols) {
         result |= static_cast<color_mask>(color);
     }
     return result;
+}
+
+// Capitalised subtypes separated by single spaces ("Kithkin Spirit"), each named once.
+static std::vector<std::string> read_subtype_list(const std::string& text) {
+    std::vector<std::string> subtypes;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const auto end = std::min(text.find(' ', start), text.size());
+        const std::string subtype = text.substr(start, end - start);
+        if (subtype.empty() || !std::isupper(static_cast<unsigned char>(subtype.front())) ||
+            std::find(subtypes.begin(), subtypes.end(), subtype) != subtypes.end())
+            throw std::runtime_error("subtypes are capitalised words separated by single spaces, each once");
+        subtypes.push_back(subtype);
+        start = end + 1;
+    }
+    return subtypes;
 }
 
 static continuous_change read_continuous_change(const named_row& row);
@@ -705,9 +727,12 @@ static continuous_change read_continuous_change(const named_row& row) {
                                change.operation == continuous_operation::remove_keyword;
     const bool changes_color = change.operation == continuous_operation::set_colors;
     const bool protects = change.operation == continuous_operation::grant_protection;
+    const bool names_subtypes = change.operation == continuous_operation::add_subtype ||
+                                change.operation == continuous_operation::set_subtypes;
     const bool uses_numbers = change.operation == continuous_operation::set_stats ||
                               change.operation == continuous_operation::adjust_stats;
-    if (row.supplied("continuous_argument") != (sets_type || edits_keyword || changes_color || protects) ||
+    if (row.supplied("continuous_argument") != (sets_type || edits_keyword || changes_color || protects ||
+                                                names_subtypes) ||
         row.supplied("continuous_power") != uses_numbers || row.supplied("continuous_toughness") != uses_numbers)
         throw std::runtime_error("Continuous operation received the wrong arguments");
     if (sets_type) {
@@ -724,8 +749,10 @@ static continuous_change read_continuous_change(const named_row& row) {
         else if (from == "colorless") change.shield.colorless = true;
         else if (from == "chosen_color") change.shield.choose_color = true;
         else if (from == "chosen_color_or_colorless") change.shield.choose_color = change.shield.choice_allows_colorless = true;
+        else if (from == "opponents") change.shield.from_opponents = true;
         else change.shield.colors = parse_colors(from);
     }
+    if (names_subtypes) change.subtypes = read_subtype_list(row.text("continuous_argument"));
     if (uses_numbers) change.stats = {row.integer("continuous_power"),
                                       row.integer("continuous_toughness")};
     return change;
@@ -965,6 +992,16 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
+        if (row.supplied("then_subtype")) {
+            e.then_subtypes = read_subtype_list(row.text("then_subtype"));
+        }
+        if (row.supplied("duration")) {
+            const auto duration = row.text("duration");
+            if (duration == "indefinite") e.duration = continuous_duration::indefinite;
+            else if (duration == "while_source") e.duration = continuous_duration::while_source;
+            else throw std::runtime_error("unknown duration: " + duration);
+            if (e.action != effect_action::apply_continuous) throw std::runtime_error("duration is for apply_continuous");
+        }
         if (row.supplied("counter_kind")) e.counter_kind = parse_counter_kind(row.text("counter_kind"));
         if (row.supplied("token_card_id")) e.token_card_id = row.integer("token_card_id");
         if (row.supplied("token_tapped")) e.token_tapped = row.flag("token_tapped");
@@ -983,6 +1020,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                 throw std::runtime_error("until_your_next_turn is for apply_continuous, adjust_stats, grant_trigger "
                                          "and sorceries_as_flash");
         }
+        if (e.until_your_next_turn && e.duration != continuous_duration::end_of_turn)
+            throw std::runtime_error("until_your_next_turn and duration are two different durations");
         if (row.supplied("count_filter")) {
             if (!e.amount_is_count) throw std::runtime_error("count_filter belongs to amount_from 'count'");
             // 'another': not the ability's own source ("each other attacking Goblin").
@@ -1045,13 +1084,16 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "not_nth_resolution") e.condition = effect_condition::not_nth_resolution;
             else if (condition == "target_mv_at_most_colors_spent")
                 e.condition = effect_condition::target_mv_at_most_colors_spent;
+            else if (condition == "source_matches") e.condition = effect_condition::source_matches;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
-        const bool card_matches = e.condition == effect_condition::target_card_matches;
+        const bool card_matches = e.condition == effect_condition::target_card_matches ||
+                                  e.condition == effect_condition::source_matches;
         if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches || counts || card_matches))
             throw std::runtime_error(
-                "condition_filter belongs to (and is needed by) target_matches, target_card_matches and controls_at_least");
+                "condition_filter belongs to (and is needed by) target_matches, target_card_matches, source_matches "
+                "and controls_at_least");
         if (card_matches) e.condition_filter = parse_target_filter(row.text("condition_filter"));
         e.condition_count = row.integer("condition_count");
         const bool nth = e.condition == effect_condition::nth_resolution ||
@@ -1359,7 +1401,7 @@ static void validate_graveyard_effect(const card& c, const effect& e, bool hits_
 static bool is_chosen_target_kind(target_kind kind) {
     return kind == target_kind::any || kind == target_kind::creature || kind == target_kind::player ||
            kind == target_kind::spell || kind == target_kind::permanent || kind == target_kind::exile_card ||
-           kind == target_kind::target_opponent || is_graveyard_card_target(kind);
+           kind == target_kind::target_opponent || is_graveyard_card_target(kind) || kind == target_kind::ability;
 }
 static bool one_player(target_kind kind) {
     return kind == target_kind::player || kind == target_kind::you || kind == target_kind::opponent ||
@@ -1469,11 +1511,13 @@ static void validate_target_filter(const card& c, const effect& e) {
     // On "it" (previous_target) a filter is a check as it resolves: "Destroy it if ...".
     const bool on_battlefield = e.target == target_kind::creature || e.target == target_kind::permanent ||
                                 e.target == target_kind::each_creature || e.target == target_kind::each_permanent ||
-                                e.target == target_kind::previous_target;
+                                e.target == target_kind::previous_target ||
+                                e.target == target_kind::countered_source;
     if (!on_battlefield && e.target != target_kind::spell && e.target != target_kind::exile_card &&
         !is_graveyard_card_target(e.target))
         throw std::runtime_error(c.card_name + ": target_filter needs a chosen card, spell or permanent target");
-    if (e.filter.another && (!on_battlefield || !c.is_permanent() || e.event == effect_event::cast))
+    if (e.filter.another && (!on_battlefield || (!c.is_permanent() && !c.has_type(card_type::land)) ||
+                             e.event == effect_event::cast))
         throw std::runtime_error(c.card_name + ": 'another' needs a permanent's ability with a creature or permanent target");
     for (const auto& alternative : e.filter.alternatives) {
         if (alternative.tapped && !on_battlefield)
@@ -1581,7 +1625,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("counter_kind 'any' is for an optional remove_counters of one counter from 'self'");
     if (t == target_kind::self) {
         // A permanent's own ability; a spell or a card elsewhere has no "this permanent".
-        if (!c.is_permanent() || e.event == effect_event::cast)
+        if ((!c.is_permanent() && !c.has_type(card_type::land)) || e.event == effect_event::cast)
             fail("target 'self' is for a permanent's own abilities");
         if (e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
             e.action != effect_action::put_counters && e.action != effect_action::double_counters &&
@@ -1590,11 +1634,22 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::exile_return_transformed)
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform and "
                  "exile_return_transformed");
-        if (c.has_type(card_type::land) || (!c.has_type(card_type::creature) && e.action == effect_action::adjust_stats))
+        if (!c.has_type(card_type::creature) && e.action == effect_action::adjust_stats)
             fail("adjust_stats on 'self' needs a creature");
     }
-    if (e.action == effect_action::counter && t != target_kind::spell && t != target_kind::targeting_object)
-        fail("counter requires a spell target, or targeting_object");
+    if (e.action == effect_action::counter && t != target_kind::spell && t != target_kind::targeting_object &&
+        t != target_kind::ability)
+        fail("counter requires a spell or ability target, or targeting_object");
+    if (t == target_kind::ability && e.action != effect_action::counter) fail("target 'ability' is for counter");
+    if (t == target_kind::countered_source) {
+        // "that permanent": an earlier counter instruction of the same ability targets an ability.
+        const bool after_counter = std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+            return &earlier < &e && earlier.action == effect_action::counter && earlier.target == target_kind::ability &&
+                   earlier.event == e.event && earlier.ability_index == e.ability_index;
+        });
+        if (!after_counter || e.action != effect_action::apply_continuous)
+            fail("target 'countered_source' is for apply_continuous after a counter of target 'ability'");
+    }
     if (t == target_kind::targeting_object) {
         // Only a "becomes the target" trigger knows what targeted its source.
         const bool from_targeting = e.action == effect_action::counter && e.event == effect_event::triggered &&
@@ -1667,7 +1722,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("adjust_stats requires a creature and a nonzero amount, or amount 0 with amount_x or amount_from");
             break;
         case effect_action::apply_continuous:
-            if ((!reaches_creatures(t) && t != target_kind::permanent) || e.amount != 0)
+            if ((!reaches_creatures(t) && t != target_kind::permanent && t != target_kind::countered_source) ||
+                e.amount != 0)
                 fail("continuous changes require a battlefield recipient and amount 0");
             if (!e.continuous()) fail("apply_continuous needs its continuous_operation");
             // "+1/+0 for each ...": only a stat change can be counted.
@@ -2116,14 +2172,16 @@ static static_ability read_static_row(const named_row& row) {
         {"blocks_only_flying", static_effect::blocks_only_flying},
         {"prevent_damage_to_self", static_effect::prevent_damage_to_self},
         {"play_lands_from_graveyard", static_effect::play_lands_from_graveyard},
-        {"draw_limit", static_effect::draw_limit}, {"sorcery_speed_casting", static_effect::sorcery_speed_casting}};
+        {"draw_limit", static_effect::draw_limit}, {"sorcery_speed_casting", static_effect::sorcery_speed_casting},
+        {"add_subtype", static_effect::add_subtype}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
     ability.effect = found->second;
     const auto fail = [](const std::string& why) { throw std::runtime_error("static ability: " + why); };
     const bool characteristic = ability.effect == static_effect::adjust_stats ||
-                                ability.effect == static_effect::grant_keyword;
+                                ability.effect == static_effect::grant_keyword ||
+                                ability.effect == static_effect::add_subtype;
     const bool affects_permanents = characteristic || ability.effect == static_effect::attacks_each_combat ||
                                     ability.effect == static_effect::doesnt_untap ||
                                     ability.effect == static_effect::instant_speed_loyalty ||
@@ -2158,14 +2216,16 @@ static static_ability read_static_row(const named_row& row) {
         const bool fits = (ability.effect == static_effect::adjust_stats &&
                            change.operation == continuous_operation::adjust_stats) ||
                           (ability.effect == static_effect::grant_keyword &&
-                           change.operation == continuous_operation::grant_keyword);
+                           change.operation == continuous_operation::grant_keyword) ||
+                          (ability.effect == static_effect::add_subtype &&
+                           change.operation == continuous_operation::add_subtype);
         // Effects whose result depends on order need real timestamps first (see the design doc).
-        if (!fits) fail("adjust_stats and grant_keyword take that continuous_operation, and nothing else yet");
+        if (!fits) fail("adjust_stats, grant_keyword and add_subtype take that continuous_operation, and nothing else yet");
         ability.change = change;
     } else {
         for (const char* column : {"continuous_operation", "continuous_argument", "continuous_power",
                                    "continuous_toughness"})
-            if (row.supplied(column)) fail("continuous columns are for adjust_stats and grant_keyword");
+            if (row.supplied(column)) fail("continuous columns are for adjust_stats, grant_keyword and add_subtype");
     }
     ability.amount = row.integer("amount");
     if (ability.effect == static_effect::extra_land_plays && ability.amount == 0) fail("extra_land_plays needs an amount");
@@ -2336,6 +2396,13 @@ static void validate_follow_ups(const card& c) {
                                     e.action == effect_action::return_top_graveyard_creature;
         const bool to_exile = e.action == effect_action::exile && e.target == target_kind::permanent;
         if (e.then_gains && !to_battlefield) fail("then_gains needs an instruction that puts a card onto the battlefield");
+        if (!e.then_subtypes.empty() && !to_battlefield)
+            fail("then_subtype needs an instruction that puts a card onto the battlefield");
+        // "If this creature is ..." and "for as long as this ... remains": a permanent's own ability.
+        const bool about_source = e.condition == effect_condition::source_matches ||
+                                  e.duration == continuous_duration::while_source;
+        if (about_source && ((!c.is_permanent() && !c.has_type(card_type::land)) || e.event == effect_event::cast))
+            fail("source_matches and duration 'while_source' need a permanent's activated or triggered ability");
         if (e.then_delayed && !to_battlefield && !to_exile)
             fail("then_delayed needs an instruction that puts a card onto the battlefield or exiles a permanent");
         if (e.event == effect_event::delayed) {

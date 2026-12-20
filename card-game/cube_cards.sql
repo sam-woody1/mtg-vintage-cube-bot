@@ -236,6 +236,14 @@ Remove a fade counter from this enchantment: Exile target creature.
 When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own exiled with it.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1058, 'Enchantment');
 
+-- Figure of Destiny (CubeList.txt line 60) https://scryfall.com/card/2x2/213/figure-of-destiny
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1060, 'Figure of Destiny', '{R/W}', '{R/W}: This creature becomes a Kithkin Spirit with base power and toughness 2/2.
+{R/W}{R/W}{R/W}: If this creature is a Spirit, it becomes a Kithkin Spirit Warrior with base power and toughness 4/4.
+{R/W}{R/W}{R/W}{R/W}{R/W}{R/W}: If this creature is a Warrior, it becomes a Kithkin Spirit Warrior Avatar with base power and toughness 8/8, flying, and first strike.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1060, 'Creature');
+INSERT INTO card_subtypes VALUES (1060, 'Kithkin');
+
 -- Flitterwing Nuisance (CubeList.txt line 61) https://scryfall.com/card/ecl/48/flitterwing-nuisance
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1061, 'Flitterwing Nuisance', '{U}', 'Flying
@@ -309,6 +317,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1077, 'Spellseeker', '{2}{U}', 'When this creature enters, you may search your library for an instant or sorcery card with mana value 2 or less, reveal it, put it into your hand, then shuffle.', 1, 1, NULL);
 INSERT INTO card_types VALUES (1077, 'Creature');
 INSERT INTO card_subtypes VALUES (1077, 'Human'), (1077, 'Wizard');
+
+-- Tishana's Tidebinder (CubeList.txt line 78) https://scryfall.com/card/lci/81/tishanas-tidebinder
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1078, 'Tishana''s Tidebinder', '{2}{U}', 'Flash
+When this creature enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield. (Mana abilities can''t be targeted.)', 3, 2, NULL);
+INSERT INTO card_types VALUES (1078, 'Creature');
+INSERT INTO card_subtypes VALUES (1078, 'Merfolk'), (1078, 'Wizard');
+INSERT INTO card_keywords VALUES (1078, 'flash');
 
 -- Trinket Mage (CubeList.txt line 79) https://scryfall.com/card/ddu/41/trinket-mage
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1457,6 +1473,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1370, 'Memory Jar', '{5}', '{T}, Sacrifice this artifact: Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1370, 'Artifact');
 
+-- Portal to Phyrexia (CubeList.txt line 374) https://scryfall.com/card/bro/240/portal-to-phyrexia
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1374, 'Portal to Phyrexia', '{9}', 'When this artifact enters, each opponent sacrifices three creatures of their choice.
+At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control. It''s a Phyrexian in addition to its other types.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1374, 'Artifact');
+
 -- No More Lies (CubeList.txt line 375) https://scryfall.com/card/mkm/221/no-more-lies
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1375, 'No More Lies', '{W}{U}', 'Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner''s graveyard.', NULL, NULL, NULL);
@@ -1569,6 +1591,13 @@ When this creature enters, you may search your library for up to two artifact, c
 INSERT INTO card_types VALUES (1404, 'Artifact'), (1404, 'Creature');
 INSERT INTO card_subtypes VALUES (1404, 'Construct');
 INSERT INTO card_keywords VALUES (1404, 'first_strike'), (1404, 'trample');
+-- Figure of Fable (CubeList.txt line 401) https://scryfall.com/card/ecl/224/figure-of-fable
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1401, 'Figure of Fable', '{G/W}', '{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.
+{1}{G/W}{G/W}: If this creature is a Scout, it becomes a Kithkin Soldier with base power and toughness 4/5.
+{3}{G/W}{G/W}{G/W}: If this creature is a Soldier, it becomes a Kithkin Avatar with base power and toughness 7/8 and protection from each of your opponents.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1401, 'Creature');
+INSERT INTO card_subtypes VALUES (1401, 'Kithkin');
 
 -- Torsten, Founder of Benalia (CubeList.txt line 406) https://scryfall.com/card/dmc/47/torsten-founder-of-benalia
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1707,6 +1736,12 @@ Landfall — Whenever a land you control enters, you gain 4 life if this is the 
 INSERT INTO card_types VALUES (1448, 'Creature');
 INSERT INTO card_supertypes VALUES (1448, 'Legendary');
 INSERT INTO card_subtypes VALUES (1448, 'Elemental');
+-- Celestial Colonnade (CubeList.txt line 450) https://scryfall.com/card/uma/238/celestial-colonnade
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1450, 'Celestial Colonnade', '', 'This land enters tapped.
+{T}: Add {W} or {U}.
+{3}{W}{U}: Until end of turn, this land becomes a 4/4 white and blue Elemental creature with flying and vigilance. It''s still a land.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1450, 'Land');
 
 -- Gleaming Bastion (CubeList.txt line 451) https://scryfall.com/card/msh/267/gleaming-bastion
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1740,6 +1775,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1455, 'Tundra', '', '({T}: Add {W} or {U}.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1455, 'Land');
 INSERT INTO card_subtypes VALUES (1455, 'Plains'), (1455, 'Island');
+
+-- Creeping Tar Pit (CubeList.txt line 456) https://scryfall.com/card/clb/888/creeping-tar-pit
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1456, 'Creeping Tar Pit', '', 'This land enters tapped.
+{T}: Add {U} or {B}.
+{1}{U}{B}: Until end of turn, this land becomes a 3/2 blue and black Elemental creature. It''s still a land. It can''t be blocked this turn.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1456, 'Land');
 
 -- Darkslick Shores (CubeList.txt line 457) https://scryfall.com/card/otc/281/darkslick-shores
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2062,6 +2104,14 @@ When this land enters, surveil 1. (Look at the top card of your library. You may
 INSERT INTO card_types VALUES (1505, 'Land');
 INSERT INTO card_subtypes VALUES (1505, 'Forest'), (1505, 'Island');
 
+-- Restless Vinestalk (CubeList.txt line 506) https://scryfall.com/card/woe/261/restless-vinestalk
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1506, 'Restless Vinestalk', '', 'This land enters tapped.
+{T}: Add {G} or {U}.
+{3}{G}{U}: Until end of turn, this land becomes a 5/5 green and blue Plant creature with trample. It''s still a land.
+Whenever this land attacks, up to one other target creature has base power and toughness 3/3 until end of turn.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1506, 'Land');
+
 -- Tropical Island (CubeList.txt line 507) https://scryfall.com/card/vma/321/tropical-island
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1507, 'Tropical Island', '', '({T}: Add {G} or {U}.)', NULL, NULL, NULL);
@@ -2268,6 +2318,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1546, 'Land');
 INSERT INTO card_supertypes VALUES (1546, 'Legendary');
 
+-- Urborg, Tomb of Yawgmoth (CubeList.txt line 547) https://scryfall.com/card/tsr/287/urborg-tomb-of-yawgmoth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1547, 'Urborg, Tomb of Yawgmoth', '', 'Each land is a Swamp in addition to its other land types.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1547, 'Land');
+INSERT INTO card_supertypes VALUES (1547, 'Legendary');
+
 -- Verdant Catacombs (CubeList.txt line 549) https://scryfall.com/card/mh2/260/verdant-catacombs
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1549, 'Verdant Catacombs', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
@@ -2288,5 +2344,11 @@ INSERT INTO card_types VALUES (1551, 'Land');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1552, 'Wooded Foothills', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1552, 'Land');
+
+-- Yavimaya, Cradle of Growth (CubeList.txt line 553) https://scryfall.com/card/mh2/261/yavimaya-cradle-of-growth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1553, 'Yavimaya, Cradle of Growth', '', 'Each land is a Forest in addition to its other land types.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1553, 'Land');
+INSERT INTO card_supertypes VALUES (1553, 'Legendary');
 
 COMMIT;
