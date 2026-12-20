@@ -96,6 +96,14 @@ std::vector<ability_cost> printed_costs(const card& c) {
             costs.push_back(printed);
             continue;
         }
+        // Lane T: "Eternalize {2}{G}{G}" is an ability activated from the graveyard for that mana.
+        static const std::regex eternalize(R"(^(?:Eternalize|Embalm) ((\{[^}]+\})+)$)");
+        if (std::regex_match(line, match, eternalize)) {
+            ability_cost printed;
+            printed.mana = mana_in(match[1].str());
+            costs.push_back(printed);
+            continue;
+        }
         // Lane R: "Reconfigure {N}" is two abilities with that mana cost: attach, and unattach.
         static const std::regex reconfigure(R"(^Reconfigure ((\{[^}]+\})+)$)");
         if (std::regex_match(line, match, reconfigure)) {

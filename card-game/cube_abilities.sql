@@ -3965,3 +3965,16 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
            (1136, 2, 'triggered', 'lose_life', 0, 'you', 1, 'moved_mana_value', 'source_not_saddled'),
            (1136, 3, 'triggered', 'lose_life', 0, 'opponent', 1, 'moved_mana_value', 'source_saddled'),
            (1136, 1, 'activated', 'become_saddled', 0, 'self', 2, NULL, NULL);
+
+-- Fanatic of Rhonas: {T}: Add {G}. / Ferocious — {T}: Add {G}{G}{G}{G}. Activate only if you control
+-- a creature with power 4 or greater. / Eternalize {2}{G}{G} ({2}{G}{G}, Exile this card from your
+-- graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Snake Druid with no
+-- mana cost. Eternalize only as a sorcery.)
+UPDATE cards SET produces = '{G}' WHERE id = 1266;
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, condition, condition_argument)
+    VALUES (1266, 1, '{G}{G}{G}{G}', 'control_matching', 'creature power>=4');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed, from_graveyard)
+    VALUES (1266, 2, '{2}{G}{G}', 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, copy_power,
+                          copy_toughness, copy_no_mana_cost, copy_colors, copy_subtype)
+    VALUES (1266, 1, 'activated', 'create_token_copy', 0, 'self', 2, 4, 4, 1, 'B', 'Zombie');

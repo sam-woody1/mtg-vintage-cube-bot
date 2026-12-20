@@ -1,6 +1,7 @@
 #include "mana_abilities.h"
 #include "continuous_effects.h"
 #include "damage.h"
+#include "effects.h"
 #include "sacrifice_costs.h"
 #include "static_abilities.h"
 #include "zones.h"
@@ -96,6 +97,11 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
             return has_delirium(b, player);
         case activation_condition_kind::attacked_this_turn:   // lane T
             return source && source->attacked_turn == b.turn_number && b.turn_number > 0;
+        case activation_condition_kind::control_matching:   // lane T (ferocious)
+            return std::any_of(b.players[player].battlefield.begin(), b.players[player].battlefield.end(),
+                               [&](const permanent& object) {
+                                   return matches_filter(condition.filter, permanent_filter_subject(b, object), player);
+                               });
     }
     return false;
 }

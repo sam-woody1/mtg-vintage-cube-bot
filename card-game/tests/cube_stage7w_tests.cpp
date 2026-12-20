@@ -19,7 +19,8 @@
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
     "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw",
-    "Inti, Seneschal of the Sun", "Forensic Gadgeteer", "Does Machines", "Screaming Nemesis", "Caustic Bronco"};
+    "Inti, Seneschal of the Sun", "Forensic Gadgeteer", "Does Machines", "Screaming Nemesis", "Caustic Bronco",
+    "Fanatic of Rhonas"};
 
 namespace {
 target at(int id) {
@@ -390,6 +391,35 @@ void test_caustic_bronco(const std::vector<card>& deck, const std::vector<card>&
     }
 }
 
+void test_fanatic_of_rhonas(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Fanatic of Rhonas";
+    fixture f(deck, all);
+    const int fanatic = f.field(0, name);
+    find_permanent(f.b, fanatic)->summoning_sick = false;
+    engine_detail::grant_priority(f.b, 0);
+    report(!apply_game_action(f.b, {0, mana_action{fanatic, 1}}), name, "ferocious: not without power 4");
+    report(apply_game_action(f.b, {0, mana_action{fanatic, 0}}) && f.b.players[0].mana.green == 1, name, "{T}: Add {G}");
+    fixture g(deck, all);
+    const int other = g.field(0, name);
+    find_permanent(g.b, other)->summoning_sick = false;
+    g.field(0, "Alpha Deathclaw");   // a 6/6
+    engine_detail::grant_priority(g.b, 0);
+    report(apply_game_action(g.b, {0, mana_action{other, 1}}) && g.b.players[0].mana.green == 4, name,
+           "ferocious: {G}{G}{G}{G} with a 6/6");
+    // Eternalize.
+    fixture h(deck, all);
+    const int dead = add_to_graveyard(h.b, 0, h.get(name));
+    report(h.activate(0, dead, 2, {}, pool_of(0, 0, 0, 0, 2, 2)), name, "eternalize {2}{G}{G}");
+    resolve_pending(h.b);
+    const int token = h.first(0, name);
+    const permanent* copy = h.object(token);
+    report(copy && copy->source->token && h.power(token) == 4 && h.toughness(token) == 4 &&
+               printed_colors(*copy->source) == color_bit(card_color::black) && copy->source->has_subtype("Zombie") &&
+               copy->source->has_subtype("Snake") && copy->source->cost.mana_value() == 0 &&
+               h.in_zone(h.b.exile, name) != 0,
+           name, "a 4/4 black Zombie Snake Druid token copy with no mana cost; the card is exiled");
+}
+
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
     fixture f(deck, all);
@@ -570,4 +600,5 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_does_machines(deck, all);
     test_screaming_nemesis(deck, all);
     test_caustic_bronco(deck, all);
+    test_fanatic_of_rhonas(deck, all);
 }

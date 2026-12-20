@@ -1440,6 +1440,15 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             if (*e.copy_power < 0 || *e.copy_toughness < 0)
                 throw std::runtime_error("copy_power and copy_toughness can't be negative");
         }
+        // Lane T (eternalize): "a 4/4 black Zombie ... with no mana cost".
+        if (row.supplied("copy_no_mana_cost")) e.copy_no_mana_cost = row.flag("copy_no_mana_cost");
+        if (row.supplied("copy_colors")) e.copy_colors = parse_colors(row.text("copy_colors"));
+        if (row.supplied("copy_subtype")) e.copy_subtypes = read_subtype_list(row.text("copy_subtype"));
+        if ((e.copy_no_mana_cost || e.copy_colors || !e.copy_subtypes.empty()) &&
+            e.action != effect_action::create_token_copy)
+            throw std::runtime_error("copy_no_mana_cost, copy_colors and copy_subtype are for create_token_copy");
+        if (e.copy_colors && !e.copy_no_mana_cost)
+            throw std::runtime_error("copy_colors needs copy_no_mana_cost (its mana cost would color it too)");
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
     }
@@ -1494,6 +1503,17 @@ static activation_condition read_condition(sqlite3_stmt* statement, int kind_col
         condition.kind = activation_condition_kind::delirium;
     else if (kind == "attacked_this_turn")   // lane T (boast)
         condition.kind = activation_condition_kind::attacked_this_turn;
+    else if (kind == "control_matching") {   // lane T (ferocious): "if you control a creature with power 4 or greater"
+        if (!has_argument) throw std::runtime_error("control_matching needs a target filter in condition_argument");
+        condition.kind = activation_condition_kind::control_matching;
+        condition.filter = parse_target_filter(column_string(statement, argument_column));
+        for (const auto& alternative : condition.filter.alternatives)
+            if (alternative.controller != filter_controller::any || alternative.attacking)
+                throw std::runtime_error("control_matching names what you control: no controller or attacking terms");
+        if (condition.filter.uses_x() || condition.filter.another)
+            throw std::runtime_error("control_matching has no X or 'another'");
+        return condition;
+    }
     else
         throw std::runtime_error("Unknown activation condition: " + kind);
     if (has_argument) throw std::runtime_error(kind + " takes no condition_argument");

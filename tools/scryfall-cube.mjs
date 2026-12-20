@@ -82,7 +82,7 @@ handWrittenKeywords.add("mind swap");
 // Stage 7 part 6 (lane T): devoid is an engine keyword; backup, offspring and The Wondrous Wasp's
 // named ability are written by hand.
 supportedKeywords.set("devoid", "devoid");
-for (const name of ["backup", "offspring", "wasp's sting", "boast", "monstrosity", "saddle"]) handWrittenKeywords.add(name);
+for (const name of ["backup", "offspring", "wasp's sting", "boast", "monstrosity", "saddle", "ferocious", "eternalize"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

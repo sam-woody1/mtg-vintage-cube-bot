@@ -810,6 +810,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 const permanent& original = b.players[chosen.player_index].battlefield[chosen.permanent_index];
                 values = &*original.source;
                 original_controller = original.controller;
+            } else if (instruction.target == target_kind::self && entry.source_object_id == 0 &&
+                       entry.kind == stack_entry_kind::activated_ability) {
+                // Lane T (eternalize): an ability activated from a graveyard copies its card, which
+                // its cost exiled.
+                values = &entry.source.get();
+                original_controller = entry.controller;
             } else if (by_id) {
                 const int id = instruction.target == target_kind::self         ? entry.source_object_id
                              : instruction.target == target_kind::event_object ? entry.event_object_id
@@ -835,6 +841,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 copy.power = *instruction.copy_power;
                 copy.toughness = *instruction.copy_toughness;
             }
+            if (instruction.copy_no_mana_cost) copy.cost = mana_cost{};   // lane T (eternalize)
+            if (instruction.copy_colors) copy.color_indicator = *instruction.copy_colors;
+            for (const auto& subtype : instruction.copy_subtypes)
+                if (!copy.has_subtype(subtype)) copy.subtypes.push_back(subtype);
             // "Each player other than its controller creates ...": two players, so its controller's opponent.
             const int creator = instruction.copy_for_others ? 1 - original_controller : entry.controller;
             if (creator < 0 || creator > 1) return false;

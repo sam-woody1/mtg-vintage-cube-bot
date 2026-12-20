@@ -1576,6 +1576,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1265, 'Creature');
 INSERT INTO card_subtypes VALUES (1265, 'Human'), (1265, 'Druid');
 
+-- Fanatic of Rhonas (CubeList.txt line 266) https://scryfall.com/card/mh3/152/fanatic-of-rhonas
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1266, 'Fanatic of Rhonas', '{1}{G}', '{T}: Add {G}.
+Ferocious — {T}: Add {G}{G}{G}{G}. Activate only if you control a creature with power 4 or greater.
+Eternalize {2}{G}{G} ({2}{G}{G}, Exile this card from your graveyard: Create a token that''s a copy of it, except it''s a 4/4 black Zombie Snake Druid with no mana cost. Eternalize only as a sorcery.)', 1, 4, NULL);
+INSERT INTO card_types VALUES (1266, 'Creature');
+INSERT INTO card_subtypes VALUES (1266, 'Snake'), (1266, 'Druid');
+
 -- Lotus Cobra (CubeList.txt line 268) https://scryfall.com/card/trc/466/lotus-cobra
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1268, 'Lotus Cobra', '{1}{G}', 'Landfall — Whenever a land you control enters, add one mana of any color.', 2, 1, NULL);

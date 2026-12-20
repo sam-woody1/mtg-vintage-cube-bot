@@ -610,6 +610,11 @@ struct effect {
     // Lane T (create_token_copy): "except it's 1/1" (offspring): the copy's printed power and toughness.
     std::optional<int> copy_power{};
     std::optional<int> copy_toughness{};
+    // Lane T (eternalize, embalm): "except it's a 4/4 black Zombie ... with no mana cost": the copy
+    // has no mana cost, these colors (with copy_no_mana_cost only) and these subtypes as well.
+    bool copy_no_mana_cost = false;
+    std::optional<color_mask> copy_colors{};
+    std::vector<std::string> copy_subtypes{};
     // Lane T: the amount is the energy this ability's earlier pay_energy paid ("deals that much damage").
     bool amount_is_energy_paid = false;
     // Lane T (boast): the amount plus the mana value of what the activation cost sacrificed.
@@ -663,13 +668,15 @@ enum class activation_condition_kind {
     your_turn,                           // "Activate only during your turn"
     attached,                            // lane R: "Activate only if this permanent is attached to a creature"
     delirium,                            // lane S: four or more card types among cards in your graveyard
-    attacked_this_turn                   // lane T (boast): the source was declared as an attacker this turn
+    attacked_this_turn,                  // lane T (boast): the source was declared as an attacker this turn
+    control_matching                     // lane T (ferocious): you control a permanent matching `filter`
 };
 
 struct activation_condition {
     activation_condition_kind kind = activation_condition_kind::none;
     std::vector<std::string> subtypes{};
     int count = 0;
+    target_filter filter{};   // lane T: control_matching
 };
 
 struct activated_ability {

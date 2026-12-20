@@ -74,7 +74,9 @@ CREATE TABLE card_subtypes (
 --   life: life paid as part of the cost (rule 119.4: only if the player has that much).
 --   condition: "Activate only if ..." -- control_subtype (condition_argument lists subtypes
 --   separated by '|'), entered_this_turn_or_control_basic, exactly_seven_cards_in_hand,
---   control_artifacts_at_least (condition_argument is the count, e.g. '3' for metalcraft).
+--   control_artifacts_at_least (condition_argument is the count, e.g. '3' for metalcraft),
+--   control_matching (lane T; condition_argument a target filter of what you control, no controller
+--   term: ferocious's 'creature power>=4'; mana abilities take it too).
 --   from_hand: activated from its owner's hand by discarding the card as part of the cost
 --   (cycling). It can't also tap, sacrifice or have a condition.
 --   from_graveyard: activated from its owner's graveyard by exiling the card as part of the cost
@@ -104,7 +106,8 @@ CREATE TABLE card_activated_abilities (
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
-                                        'your_turn', 'attached', 'delirium', 'attacked_this_turn')),
+                                        'your_turn', 'attached', 'delirium', 'attacked_this_turn',
+                                        'control_matching')),
     condition_argument TEXT,
     from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
     remove_counter_kind TEXT,
@@ -200,7 +203,7 @@ CREATE TABLE card_mana_abilities (
     produces TEXT NOT NULL,
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
-                                        'your_turn')),
+                                        'your_turn', 'control_matching')),
     condition_argument TEXT,
     discard_hand INTEGER NOT NULL DEFAULT 0 CHECK (discard_hand IN (0, 1)),
     multiplier TEXT NOT NULL DEFAULT 'one'
@@ -1147,6 +1150,13 @@ CREATE TABLE card_effects (
     -- toughness, both or neither.
     copy_power INTEGER,
     copy_toughness INTEGER,
+    -- Lane T (create_token_copy; eternalize, embalm): copy_no_mana_cost 1, "with no mana cost";
+    -- copy_colors (WUBRG letters, with copy_no_mana_cost only), "it's black"; copy_subtype (space
+    -- separated), "it's a Zombie" in addition to its other subtypes. With target 'self' on an ability
+    -- activated from a graveyard, the copy is of that card (its cost exiled it).
+    copy_no_mana_cost INTEGER CHECK (copy_no_mana_cost IN (0, 1)),
+    copy_colors TEXT,
+    copy_subtype TEXT,
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -3389,4 +3399,19 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (593, 
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition) VALUES
     (593, 1, 'triggered', 'gain_life', 2, 'you', 1, 'source_saddled'),
     (593, 1, 'activated', 'become_saddled', 0, 'self', 2, NULL);
+-- Lane T: Embalmed Herald: "{T}: Add {W}{W}. Activate only if you control an artifact creature.
+-- Embalm {1}{W} ({1}{W}, Exile this card from your graveyard: Create a token that's a copy of it,
+-- except it's a white Zombie with no mana cost.)"
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (594, 'Embalmed Herald', '{2}{G}', '{T}: Add {W}{W}. Activate only if you control an artifact creature.
+Embalm {1}{W}', 2, 3);
+INSERT INTO card_types VALUES (594, 'Creature');
+INSERT INTO card_subtypes VALUES (594, 'Human');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, condition, condition_argument)
+    VALUES (594, 1, '{W}{W}', 'control_matching', 'artifact creature');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed, from_graveyard)
+    VALUES (594, 2, '{1}{W}', 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, copy_no_mana_cost,
+                          copy_colors, copy_subtype)
+    VALUES (594, 1, 'activated', 'create_token_copy', 0, 'self', 2, 1, 'W', 'Zombie');
 COMMIT;

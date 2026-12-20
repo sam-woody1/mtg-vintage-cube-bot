@@ -402,6 +402,38 @@ void test_saddle(const std::vector<card>& deck, const std::vector<card>& all) {
     (void)bear;
 }
 
+void test_embalm_and_control_matching(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane T: control_matching and embalm copies\n";
+    fixture f(deck, all);
+    const int herald = f.field(0, "Embalmed Herald");
+    engine_detail::grant_priority(f.b, 0);
+    find_permanent(f.b, herald)->summoning_sick = false;
+    CHECK(!apply_game_action(f.b, {0, mana_action{herald, 1}}));   // no artifact creature
+    f.field(0, "Thopter");
+    CHECK(apply_game_action(f.b, {0, mana_action{herald, 1}}));
+    CHECK(f.b.players[0].mana.white == 2);
+    // Embalm from the graveyard: a white Zombie copy with no mana cost; the card is exiled.
+    fixture g(deck, all);
+    const int card_id = add_to_graveyard(g.b, 0, g.get("Embalmed Herald"));
+    engine_detail::grant_priority(g.b, 0);
+    g.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 1);
+    CHECK(apply_game_action(g.b, {0, activate_action{card_id, 2, {}, {}}}));
+    CHECK(g.b.players[0].graveyard.empty());
+    resolve_pending(g.b);
+    const int token = g.first(0, "Embalmed Herald");
+    const permanent* copy = find_permanent(g.b, token);
+    CHECK(copy && copy->source->token && copy->source->cost.mana_value() == 0 &&
+          printed_colors(*copy->source) == color_bit(card_color::white) && copy->source->has_subtype("Zombie") &&
+          copy->source->has_subtype("Human") && current_power(g.b, *copy) == 2);
+    // Only as a sorcery.
+    fixture h(deck, all);
+    const int other = add_to_graveyard(h.b, 0, h.get("Embalmed Herald"));
+    advance_to(h.b, turn_step::begin_combat);
+    engine_detail::grant_priority(h.b, 0);
+    h.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 1);
+    CHECK(!apply_game_action(h.b, {0, activate_action{other, 2, {}, {}}}));
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_triggers SET event = 'step_begins', subject = 'any', step = 'upkeep' WHERE card_id = 580 AND "
@@ -449,6 +481,12 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET affects = 'self' WHERE card_id = 590", "ability_cost_reduction on itself"},
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 592", "no_life_gain for you"},
         {"UPDATE card_activated_abilities SET crew = 0 WHERE card_id = 593", "saddle without its power"},
+        {"UPDATE card_mana_abilities SET condition_argument = NULL WHERE card_id = 594", "control_matching unnamed"},
+        {"UPDATE card_mana_abilities SET condition_argument = 'creature you_control' WHERE card_id = 594",
+         "control_matching with a controller term"},
+        {"UPDATE card_effects SET copy_no_mana_cost = NULL WHERE card_id = 594", "copy_colors with a mana cost"},
+        {"UPDATE card_effects SET action = 'put_counters', counter_kind = '+1/+1', amount = 1 WHERE card_id = 594",
+         "copy columns on put_counters"},
         {"DELETE FROM card_subtypes WHERE card_id = 593", "saddle on a creature that is not a Mount"},
         {"UPDATE card_activated_abilities SET sorcery_speed = 1 WHERE card_id = 593", "saddle with sorcery_speed"},
         {"UPDATE card_activated_abilities SET saddle = 0 WHERE card_id = 593", "become_saddled on a crew ability"},
@@ -473,5 +511,6 @@ void run_creature_trigger_tests(const std::vector<card>& deck, const std::vector
     test_ability_cost_reduction(deck, all);
     test_dealt_damage(deck, all);
     test_saddle(deck, all);
+    test_embalm_and_control_matching(deck, all);
     test_rejected_rows();
 }
