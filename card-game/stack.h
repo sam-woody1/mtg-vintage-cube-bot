@@ -198,6 +198,10 @@ struct resolution_progress {
     int looked_amount = -1;
     // Lane Q, spell_to_library: the spell's owner's answer (true: the top of their library).
     std::optional<bool> spell_to_top;
+    // Lane Q (Flash): the card the last put_from_hand of one card put onto the battlefield (its
+    // physical card), and whether its controller paid for sacrifice_put_unless_pays.
+    int put_card = 0;
+    std::optional<bool> put_paid;
 };
 
 struct priority_state {

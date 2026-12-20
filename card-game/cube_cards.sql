@@ -536,6 +536,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Counter target spell unless its controller pays {1}.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1102, 'Instant');
 
+-- Flash (CubeList.txt line 103) https://scryfall.com/card/a25/57/flash
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1103, 'Flash', '{1}{U}', 'You may put a creature card from your hand onto the battlefield. If you do, sacrifice it unless you pay its mana cost reduced by {2}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1103, 'Instant');
+
 -- Lose Focus (CubeList.txt line 104) https://scryfall.com/card/mh2/49/lose-focus
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1104, 'Lose Focus', '{1}{U}', 'Replicate {U} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)

@@ -19,7 +19,7 @@
 const std::vector<std::string> cube_stage7t_cards_with_tests = {
     "Six", "Underworld Breach", "Voice of Victory", "Descendant of Storms", "Raffine, Scheming Seer",
     "Orcish Bowmasters", "Balance", "Tear Asunder",
-    "Thassa's Oracle", "Subtlety"};
+    "Thassa's Oracle", "Subtlety", "Flash"};
 
 namespace {
 target at(int id) {
@@ -485,6 +485,40 @@ void test_subtlety(const std::vector<card>& deck, const std::vector<card>& all) 
                name, top ? "the Bear goes on top of its owner's library" : "the Bear goes on the bottom");
     }
 }
+void test_flash(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Flash";
+    for (const int answer : {0, 1, 2}) {   // 0: put nothing; 1: put the Bear and pay {G}; 2: don't pay
+        fixture f(deck, all);
+        set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Lightning Bolt")});
+        report(f.start(0, name, pool_of(0, 1, 0, 0, 0, 1)) > 0, name, "cast for {1}{U}");
+        std::optional<hand_choice_view> put;
+        for (int i = 0; i < 4 && !(put = hand_choice_for(f.b, 0)); ++i)
+            if (!pass_pair(f.b)) break;
+        report(put && put->put_onto_battlefield && put->min == 0 && put->count == 1, name,
+               "you may put a creature card onto the battlefield");
+        if (!put) continue;
+        std::vector<int> picks;
+        for (const auto& each : put->cards)
+            if (each.name == "Grizzly Bear" && answer != 0) picks.push_back(each.object_id);
+            else if (each.name == "Lightning Bolt") report(!each.eligible, name, "not a noncreature card");
+        CHECK(choose_hand_cards(f.b, 0, put->request_id, picks));
+        const auto pay = mana_payment_for(f.b, 0);
+        report(static_cast<bool>(pay) == (answer != 0), name, "asked to pay only if a creature was put");
+        if (pay) {
+            report(pay->cost.g_cost == 1 && pay->cost.generic_cost == 0 && pay->cost.mana_value() == 1, name,
+                   "its mana cost reduced by {2}: {G}");
+            f.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 0);
+            CHECK(choose_mana_payment(f.b, 0, pay->request_id, answer == 1));
+        }
+        resolve_pending(f.b);
+        const bool bear = f.first(0, "Grizzly Bear") != 0;
+        if (answer == 0) report(!bear && f.in_zone(f.b.players[0].hand, "Grizzly Bear"), name, "nothing put");
+        else if (answer == 1)
+            report(bear && f.b.players[0].mana.total() == 0, name, "paid {G}: the Bear stays");
+        else
+            report(!bear && f.in_zone(f.b.players[0].graveyard, "Grizzly Bear"), name, "not paid: sacrificed");
+    }
+}
 }
 
 void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -498,4 +532,5 @@ void run_cube_stage7t_tests(const std::vector<card>& deck, const std::vector<car
     test_tear_asunder(deck, all);
     test_thassas_oracle(deck, all);
     test_subtlety(deck, all);
+    test_flash(deck, all);
 }

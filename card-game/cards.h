@@ -195,8 +195,10 @@ enum class effect_action {
     endure,                  // "it endures N": N +1/+1 counters on the source, or an N/N Spirit token
     amass,                   // "amass <type> N": an 0/0 Army token if you have none, then N +1/+1
                              // counters on an Army you control (rule 701.47)
-    spell_to_library         // "Its owner puts it on their choice of the top or bottom of their library"
+    spell_to_library,        // "Its owner puts it on their choice of the top or bottom of their library"
                              // (target 'spell'): the owner is asked as it resolves
+    sacrifice_put_unless_pays   // Flash: "sacrifice it unless you pay its mana cost reduced by {amount}",
+                                // for the card an earlier put_from_hand of the ability put onto the battlefield
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

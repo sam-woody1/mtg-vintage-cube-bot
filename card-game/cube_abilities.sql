@@ -3506,3 +3506,9 @@ INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_f
     VALUES (1084, 1, 'evoke', 1, 'blue');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, target_optional)
     VALUES (1084, 1, 'enters', 'spell_to_library', 0, 'spell', 'creature|planeswalker', 1);
+
+-- Flash: You may put a creature card from your hand onto the battlefield. If you do, sacrifice it
+-- unless you pay its mana cost reduced by {2}.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter) VALUES
+    (1103, 1, 'cast', 'put_from_hand', 1, 'you', 'creature'),
+    (1103, 2, 'cast', 'sacrifice_put_unless_pays', 2, 'you', NULL);

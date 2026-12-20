@@ -287,6 +287,16 @@ int devotion(const Battle& b, int player, color_mask color) {
     return total;
 }
 
+// Lane Q (Flash): the permanent the last put_from_hand of one card put onto the battlefield, if
+// it is still there.
+const permanent* put_permanent(const Battle& b, const resolution_progress& progress) {
+    if (progress.put_card == 0) return nullptr;
+    for (const auto& player : b.players)
+        for (const auto& each : player.battlefield)
+            if (each.identity.id == progress.put_card) return &each;
+    return nullptr;
+}
+
 // Lane Q (Balance): the player's cards in hand (a discard) or matching permanents (a sacrifice),
 // minus the fewest any player has.
 int over_fewest(const Battle& b, const effect& instruction, int player) {
@@ -396,6 +406,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         switch (instruction.action) {
             case effect_action::put_from_hand:
                 for (int id : held) moves.push_back({id, {zone::battlefield}});
+                if (held.size() == 1) progress.put_card = identity_of(b, held.front());   // lane Q (Flash)
                 break;
             case effect_action::sacrifice:
             case effect_action::sacrifice_unchosen:
@@ -634,6 +645,14 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             sized.power = instruction.amount;
             sized.toughness = instruction.amount;
             create_tokens(b, entry.controller, card_ref{std::move(sized)}, 1);
+            return must_wait();
+        }
+        case effect_action::sacrifice_put_unless_pays: {   // lane Q (Flash): asked in resume_resolution
+            const bool paid = progress.put_paid.value_or(true);
+            progress.put_paid.reset();
+            const permanent* put = put_permanent(b, progress);
+            if (paid || !put) return false;
+            move_card(b, put->id, sacrifice_destination());
             return must_wait();
         }
         case effect_action::spell_to_library: {
@@ -1318,6 +1337,25 @@ void engine_detail::resume_resolution(Battle& b) {
                              entry.source->card_name);
             }
             continue;
+        }
+        // Lane Q (Flash): "sacrifice it unless you pay its mana cost reduced by {2}".
+        if (instruction.action == effect_action::sacrifice_put_unless_pays && !progress.put_paid) {
+            if (const permanent* put = put_permanent(b, progress)) {
+                mana_cost cost = put->source->cost;
+                cost.generic_cost = std::max(0, cost.generic_cost - instruction.amount);
+                if (cost.is_free()) {
+                    progress.put_paid = true;
+                } else if (!progress.payment_answer) {
+                    progress.choice = mana_payment_request{b.priority.next_search_id++, entry.controller,
+                                                           entry.source->card_name, {}, cost};
+                    return;
+                } else {
+                    progress.put_paid = *progress.payment_answer;
+                    progress.payment_answer.reset();
+                }
+            } else {
+                progress.put_paid = true;
+            }
         }
         if (instruction.action == effect_action::pay_mana) {
             // "You may pay {4}": the controller pays from their mana pool or declines. "If you do"

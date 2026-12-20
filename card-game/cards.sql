@@ -910,6 +910,9 @@ CREATE TABLE card_triggers (
 --   cards as the controller's library now has ("If X is greater than or equal to ...").
 --   spell_to_library (target 'spell', amount 0): "its owner puts it on their choice of the top or
 --   bottom of their library" (Subtlety). The owner is asked (an optional choice: yes is the top).
+--   sacrifice_put_unless_pays (target 'you', amount N >= 0; after a put_from_hand of one card for
+--   'you' in the same ability): "sacrifice it unless you pay its mana cost reduced by {N}" (Flash). The
+--   controller is asked to pay (a mana payment) while the card is still on the battlefield.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,

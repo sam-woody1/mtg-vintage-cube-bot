@@ -299,6 +299,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"emblem_grant_keyword", effect_action::emblem_grant_keyword},   // lane P (Nissa)
     {"endure", effect_action::endure}, {"amass", effect_action::amass},   // lane Q
     {"spell_to_library", effect_action::spell_to_library},             // lane Q (Subtlety)
+    {"sacrifice_put_unless_pays", effect_action::sacrifice_put_unless_pays},   // lane Q (Flash)
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -2122,6 +2123,15 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("a spell target needs counter, return_to_hand or spell_to_library");
     if (e.action == effect_action::spell_to_library && (t != target_kind::spell || e.amount != 0 || e.optional))
         fail("spell_to_library needs a spell target and amount 0");
+    // Lane Q (Flash): after a put_from_hand of one card for 'you' in the same ability.
+    if (e.action == effect_action::sacrifice_put_unless_pays &&
+        (t != target_kind::you || e.amount < 0 || e.optional || e.amount_is_x || e.condition != effect_condition::none ||
+         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+             return &earlier < &e && earlier.action == effect_action::put_from_hand && earlier.amount == 1 &&
+                    earlier.target == target_kind::you && earlier.event == e.event &&
+                    earlier.ability_index == e.ability_index;
+         })))
+        fail("sacrifice_put_unless_pays follows a put_from_hand of one card for 'you', with the reduction as amount");
     validate_graveyard_effect(c, e, reaches_players(t));
 
     switch (e.action) {

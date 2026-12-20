@@ -463,3 +463,4 @@ Balance
 Tear Asunder
 Thassa's Oracle
 Subtlety
+Flash

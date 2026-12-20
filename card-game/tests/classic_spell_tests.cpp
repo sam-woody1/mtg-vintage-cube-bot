@@ -155,6 +155,11 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET target = 'creature', target_filter = NULL WHERE card_id = 1084",
          "spell_to_library for a creature"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 1084", "spell_to_library with an amount"},
+        {"DELETE FROM card_effects WHERE card_id = 1103 AND position = 1", "sacrifice_put_unless_pays with nothing put"},
+        {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 1103 AND position = 2",
+         "sacrifice_put_unless_pays for an opponent"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 1103 AND position = 1",
+         "sacrifice_put_unless_pays after a put of two cards"},
     };
     expect_rejected_rows(rows, "lane Q rows");
 }
