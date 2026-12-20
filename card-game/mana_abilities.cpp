@@ -94,6 +94,8 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
             return source && source->attached_to != 0;
         case activation_condition_kind::delirium:   // lane S
             return has_delirium(b, player);
+        case activation_condition_kind::attacked_this_turn:   // lane T
+            return source && source->attacked_turn == b.turn_number && b.turn_number > 0;
     }
     return false;
 }

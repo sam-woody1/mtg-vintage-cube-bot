@@ -3867,3 +3867,21 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (1227, 1, 'cast', 'get_energy', 3, 'you', NULL, NULL),
     (1227, 2, 'cast', 'pay_energy', 0, 'you', NULL, NULL),
     (1227, 3, 'cast', 'damage', 0, 'permanent', 'creature|planeswalker', 'energy_paid');
+
+-- Broadside Bombardiers: Menace, haste / Boast — Sacrifice another creature or artifact: This
+-- creature deals damage equal to 2 plus the sacrificed permanent's mana value to any target.
+-- (Activate only if this creature attacked this turn and only once each turn.)
+INSERT INTO card_activated_abilities (card_id, ability_index, sacrifice, sacrifice_filter, condition, once_each_turn)
+    VALUES (1207, 1, 'another', 'creature|artifact', 'attacked_this_turn', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from)
+    VALUES (1207, 1, 'activated', 'damage', 2, 'any', 1, 'plus_sacrificed');
+
+-- Alpha Deathclaw: Menace, trample / When this creature enters or becomes monstrous, destroy target
+-- permanent. / {5}{B}{G}: Monstrosity 4.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1425, 1, 'enters', 'self'), (1425, 2, 'becomes_monstrous', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1425, 3, '{5}{B}{G}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1425, 1, 'triggered', 'destroy', 0, 'permanent', 1),
+    (1425, 2, 'triggered', 'destroy', 0, 'permanent', 2),
+    (1425, 1, 'activated', 'monstrosity', 4, 'self', 3);

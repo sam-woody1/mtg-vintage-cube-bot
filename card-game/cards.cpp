@@ -302,6 +302,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"spell_to_library", effect_action::spell_to_library},             // lane Q (Subtlety)
     {"sacrifice_put_unless_pays", effect_action::sacrifice_put_unless_pays},   // lane Q (Flash)
     {"get_energy", effect_action::get_energy}, {"pay_energy", effect_action::pay_energy},   // lane T
+    {"monstrosity", effect_action::monstrosity},                                            // lane T
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1174,6 +1175,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "over_fewest") e.amount_is_over_fewest = true;   // lane Q (Balance)
             else if (from == "devotion") e.amount_is_devotion = true;         // lane Q (Thassa's Oracle)
             else if (from == "energy_paid") e.amount_is_energy_paid = true;   // lane T (Galvanic Discharge)
+            else if (from == "plus_sacrificed") e.amount_plus_sacrificed = true;   // lane T (boast)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -1479,6 +1481,8 @@ static activation_condition read_condition(sqlite3_stmt* statement, int kind_col
         condition.kind = activation_condition_kind::attached;
     else if (kind == "delirium")   // lane S
         condition.kind = activation_condition_kind::delirium;
+    else if (kind == "attacked_this_turn")   // lane T (boast)
+        condition.kind = activation_condition_kind::attacked_this_turn;
     else
         throw std::runtime_error("Unknown activation condition: " + kind);
     if (has_argument) throw std::runtime_error(kind + " takes no condition_argument");
@@ -1541,6 +1545,9 @@ static activated_ability read_activation_row(const named_row& row, const std::st
         if (ability.mana.x_count > 0 && ability.from_hand)
             throw std::runtime_error("{X} in an activation cost needs a battlefield source");
         ability.exhaust = row.flag("exhaust");
+        ability.once_each_turn = row.flag("once_each_turn");   // lane T
+        if (ability.once_each_turn && (ability.from_hand || ability.from_graveyard || ability.loyalty))
+            throw std::runtime_error("once_each_turn is for a permanent's activated ability");
         if (ability.from_hand && (ability.tap_source || ability.sacrifice_source || !ability.sacrifices.empty() ||
                                   ability.remove_counter_count > 0 || ability.discard_cost > 0 ||
                                   ability.exile_graveyard_cost > 0 || ability.return_source_to_hand ||
@@ -2199,6 +2206,7 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::prepare && e.action != effect_action::transform &&
             e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
             e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
+            e.action != effect_action::monstrosity &&   // lane T
             e.action != effect_action::endure && e.action != effect_action::gain_ability &&
             e.action != effect_action::create_token_copy)   // lane S: "a copy of it" (Vaultborn Tyrant)
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
@@ -2242,6 +2250,14 @@ static void validate_effect_action(const card& c, const effect& e) {
                     earlier.event == e.event && earlier.ability_index == e.ability_index;
          })))
         fail("amount_from 'energy_paid' is damage with amount 0 after a pay_energy of any amount");
+    // Lane T (boast): "2 plus the sacrificed permanent's mana value": damage of an activated ability
+    // whose cost sacrifices a permanent.
+    if (e.amount_plus_sacrificed &&
+        (e.action != effect_action::damage || e.event != effect_event::activated ||
+         std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&](const activated_ability& ability) {
+             return ability.index == e.ability_index && !ability.sacrifices.empty();
+         })))
+        fail("amount_from 'plus_sacrificed' is damage from an activated ability that sacrifices a permanent");
     // Lane Q (Flash): after a put_from_hand of one card for 'you' in the same ability.
     if (e.action == effect_action::sacrifice_put_unless_pays &&
         (t != target_kind::you || e.amount < 0 || e.optional || e.amount_is_x || e.condition != effect_condition::none ||
@@ -2736,6 +2752,11 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
             break;
+        case effect_action::monstrosity:   // lane T: "Monstrosity N"
+            if (t != target_kind::self || e.amount <= 0 || e.event != effect_event::activated || e.optional ||
+                e.condition != effect_condition::none)
+                fail("monstrosity is an activated ability's instruction with target 'self' and amount N > 0");
+            break;
         case effect_action::get_energy:   // lane T: "you get {E}{E}"
             if (t != target_kind::you || e.amount <= 0 || e.optional || e.condition == effect_condition::if_you_didnt)
                 fail("get_energy has target 'you' and a positive amount");
@@ -3014,6 +3035,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"player_attacks", trigger_event::player_attacks}, {"attackers_unblocked", trigger_event::attackers_unblocked},
         {"put_into_exile", trigger_event::put_into_exile}, {"gains_life", trigger_event::gains_life},
         {"becomes_level", trigger_event::becomes_level},
+        {"becomes_monstrous", trigger_event::becomes_monstrous},   // lane T
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
         {"chapter", trigger_event::lore_counters},
         {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
@@ -3071,6 +3093,8 @@ static triggered_ability read_trigger_row(const named_row& row) {
         throw std::runtime_error("targets_permanent is for cast triggers about other spells");
     if (ability.class_level != 0 && (ability.class_level < 2 || ability.granted))
         throw std::runtime_error("class_level is 2 or more, on a Class's own trigger");
+    if (condition.event == trigger_event::becomes_monstrous && condition.subject != trigger_subject::self)
+        throw std::runtime_error("becomes_monstrous is about the creature itself: subject 'self'");
     if ((condition.event == trigger_event::becomes_level) &&
         (ability.class_level == 0 || condition.subject != trigger_subject::self))
         throw std::runtime_error("becomes_level is about the Class itself and needs its class_level");

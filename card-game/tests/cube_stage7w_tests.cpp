@@ -18,7 +18,7 @@
 
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
-    "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge"};
+    "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw"};
 
 namespace {
 target at(int id) {
@@ -145,6 +145,65 @@ void test_galvanic_discharge(const std::vector<card>& deck, const std::vector<ca
     resolve_pending(f.b);
     report(!f.object(other) && f.b.players[0].energy == 0, name, "4 damage");
     report(f.start(0, name, pool_of(0, 0, 0, 1, 0, 0), {player(1)}) == 0, name, "can't target a player");
+}
+
+void test_broadside_bombardiers(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Broadside Bombardiers";
+    fixture f(deck, all);
+    const int bombardiers = f.field(0, name);
+    const int ring = f.field(0, "Sol Ring");          // an artifact, mana value 1
+    const int bear = f.field(0, "Grizzly Bear");
+    const int target_bear = f.field(1, "Grizzly Bear");
+    f.b.players[1].life = 20;
+    report(f.has(bombardiers, keyword::menace) && f.has(bombardiers, keyword::haste), name, "menace and haste");
+    activation_payment ring_payment;
+    ring_payment.choice.sacrifice_ids = {ring};
+    report(!f.activate(0, bombardiers, 1, {player(1)}, {}, ring_payment), name, "boast: not before it attacked");
+    f.attack({bombardiers});
+    resolve_pending(f.b);
+    report(f.activate(0, bombardiers, 1, {player(1)}, {}, ring_payment), name, "after attacking: sacrifice an artifact");
+    resolve_pending(f.b);
+    report(f.life(1) == 17 && !f.object(ring), name, "2 plus the artifact's mana value 1: 3 damage");
+    activation_payment bear_payment;
+    bear_payment.choice.sacrifice_ids = {bear};
+    report(!f.activate(0, bombardiers, 1, {at(target_bear)}, {}, bear_payment), name, "only once each turn");
+    fixture g(deck, all);
+    const int other = g.field(0, name);
+    const int fodder = g.field(0, "Grizzly Bear");
+    const int victim = g.field(1, "Grizzly Bear");
+    g.attack({other});
+    resolve_pending(g.b);
+    activation_payment self;
+    self.choice.sacrifice_ids = {other};
+    report(!g.activate(0, other, 1, {at(victim)}, {}, self), name, "can't sacrifice itself");
+    activation_payment creature;
+    creature.choice.sacrifice_ids = {fodder};
+    report(g.activate(0, other, 1, {at(victim)}, {}, creature), name, "sacrifice another creature");
+    resolve_pending(g.b);
+    report(!g.object(victim), name, "4 damage to a creature");
+}
+
+void test_alpha_deathclaw(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Alpha Deathclaw";
+    fixture f(deck, all);
+    const int ring = f.field(1, "Sol Ring");
+    const int bear = f.field(1, "Grizzly Bear");
+    report(f.start(0, name, pool_of(0, 0, 1, 0, 1, 4)) > 0, name, "casts for {4}{B}{G}");
+    report(f.until_trigger(), name, "enters trigger");
+    report(apply_game_action(f.b, {0, trigger_action{0, {at(ring)}}}), name, "targets any permanent");
+    resolve_pending(f.b);
+    const int deathclaw = f.first(0, name);
+    report(!f.object(ring) && f.has(deathclaw, keyword::menace) && f.has(deathclaw, keyword::trample), name,
+           "destroys the artifact; menace and trample");
+    report(f.activate(0, deathclaw, 3, {}, pool_of(0, 0, 1, 0, 1, 5)), name, "monstrosity 4 for {5}{B}{G}");
+    report(f.until_trigger(), name, "becomes monstrous: the trigger");
+    CHECK(apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}));
+    resolve_pending(f.b);
+    report(!f.object(bear) && f.power(deathclaw) == 10 && f.object(deathclaw)->monstrous, name,
+           "four +1/+1 counters; destroys the target");
+    report(f.activate(0, deathclaw, 3, {}, pool_of(0, 0, 1, 0, 1, 5)), name, "activates again");
+    resolve_pending(f.b);
+    report(f.power(deathclaw) == 10 && trigger_choice_player(f.b) < 0, name, "already monstrous: nothing happens");
 }
 
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -319,4 +378,6 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_thundertrap_trainer(deck, all);
     test_guide_of_souls(deck, all);
     test_galvanic_discharge(deck, all);
+    test_broadside_bombardiers(deck, all);
+    test_alpha_deathclaw(deck, all);
 }

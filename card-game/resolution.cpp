@@ -589,6 +589,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             raise_event(b, levelled);
             return false;
         }
+        case effect_action::monstrosity: {
+            // Lane T (rule 701.37): "If this creature isn't monstrous, put N +1/+1 counters on it and it
+            // becomes monstrous." Only the same object: one that left and came back isn't the source.
+            permanent* source = find_permanent(b, entry.source_object_id);
+            if (!source || source->monstrous) return false;
+            source->counters["+1/+1"] += instruction.amount;
+            source->monstrous = true;
+            game_event monstrous{trigger_event::becomes_monstrous, source->id, source->controller};
+            monstrous.object = permanent_filter_subject(b, *source);
+            raise_event(b, monstrous);
+            return false;
+        }
         case effect_action::separate_piles:
             // The controller separates the player's permanents; continue_piles carries on from there.
             if (chosen.player_index < 0 || chosen.permanent_index != -1 ||
@@ -1123,6 +1135,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         if (recipient >= 0)
             for (const auto& object : b.players[recipient].battlefield)
                 if (current_has_type(b, object, card_type::artifact)) ++with_amount.amount;
+        apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_plus_sacrificed) {   // lane T (boast): "2 plus the sacrificed permanent's mana value"
+        effect with_amount = instruction;
+        with_amount.amount = instruction.amount + entry.cost_sacrificed_mana_value;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_energy_paid) {   // lane T: "deals that much damage"
         effect with_amount = instruction;

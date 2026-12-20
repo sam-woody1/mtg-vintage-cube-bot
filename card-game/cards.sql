@@ -104,7 +104,7 @@ CREATE TABLE card_activated_abilities (
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
-                                        'your_turn', 'attached', 'delirium')),
+                                        'your_turn', 'attached', 'delirium', 'attacked_this_turn')),
     condition_argument TEXT,
     from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
     remove_counter_kind TEXT,
@@ -131,6 +131,9 @@ CREATE TABLE card_activated_abilities (
     -- own with amount N has resolved (Urza's Saga: "This Saga gains '{2}, {T}: Create ...'").
     -- condition 'attached' (lane R): "Activate only if this permanent is attached to a creature".
     gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),
+    -- Lane T: boast is condition 'attacked_this_turn' ("only if this creature attacked this turn") and
+    -- once_each_turn 1 ("and only once each turn"); a permanent's ability only.
+    once_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_each_turn IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -491,7 +494,8 @@ CREATE TABLE card_triggers (
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
-        'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature')),
+        'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous')),
+    -- becomes_monstrous (lane T): subject 'self'; its monstrosity instruction made it monstrous.
     -- deals_combat_damage_to_creature (lane R): subject 'self', or 'attached' (the creature it
     -- equips); target 'event_object' is the creature dealt the damage.
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
@@ -999,6 +1003,10 @@ CREATE TABLE card_triggers (
 --   "you may pay any amount of {E}", one question for each {E} until the answer is no. Rows with
 --   condition 'if_you_did' follow a payment of at least one {E}. amount_from 'energy_paid' (damage,
 --   amount 0, after a pay_energy of any amount in the same ability): "deals that much damage".
+--   monstrosity (target 'self', amount N > 0, an activated ability's only instruction): "Monstrosity
+--   N" (rule 701.37): if the source isn't monstrous, N +1/+1 counters and it becomes monstrous,
+--   which triggers 'becomes_monstrous'. amount_from 'plus_sacrificed' (damage of an activated ability
+--   that sacrifices a permanent as a cost): the amount plus the sacrificed permanent's mana value.
 --   condition 'another_target' (a chosen target or 'previous_target'): backup's "If that's another
 --   creature": the target isn't the ability's source.
 CREATE TABLE card_effects (
@@ -1060,7 +1068,7 @@ CREATE TABLE card_effects (
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
                                             'source_counters',
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
-                                            'energy_paid')),
+                                            'energy_paid', 'plus_sacrificed')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -3301,4 +3309,20 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (584, 3, 'cast', 'damage', 0, 'any', 1, NULL, 'energy_paid'),
     (585, 1, 'cast', 'pay_energy', 2, 'you', 1, NULL, NULL),
     (585, 2, 'cast', 'draw', 1, 'you', 1, 'if_you_did', NULL);
+-- Boast and monstrosity (lane T). Boasting Brute: "Boast — Sacrifice another creature: This creature
+-- deals damage equal to 1 plus the sacrificed creature's mana value to any target." Swollen Wurm:
+-- "{1}: Monstrosity 2. When this creature becomes monstrous, you gain 3 life."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (586, 'Boasting Brute', '{1}{R}', 'Boast — Sacrifice another creature: This creature deals damage equal to 1 plus the sacrificed creature''s mana value to any target. (Activate only if this creature attacked this turn and only once each turn.)', 2, 2),
+    (587, 'Swollen Wurm', '{G}', '{1}: Monstrosity 2. When this creature becomes monstrous, you gain 3 life.', 1, 1);
+INSERT INTO card_types VALUES (586, 'Creature'), (587, 'Creature');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice, sacrifice_filter, condition,
+                                      once_each_turn) VALUES
+    (586, 1, '', 'another', 'creature', 'attacked_this_turn', 1),
+    (587, 1, '{1}', 'none', NULL, NULL, 0);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (587, 2, 'becomes_monstrous', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from) VALUES
+    (586, 1, 'activated', 'damage', 1, 'any', 1, 'plus_sacrificed'),
+    (587, 1, 'activated', 'monstrosity', 2, 'self', 1, NULL),
+    (587, 1, 'triggered', 'gain_life', 3, 'you', 2, NULL);
 COMMIT;

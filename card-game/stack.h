@@ -109,6 +109,8 @@ struct stack_entry {
     // Lane P, a reflexive ability: the one creature the ability that set it up sacrificed (its
     // event_amount is that creature's power).
     std::optional<sacrificed_snapshot> sacrificed{};
+    // Lane T: an activated ability: the total mana value of what its cost sacrificed.
+    int cost_sacrificed_mana_value = 0;
 };
 
 // A copy of a spell being put on the stack (rule 707.10c): its controller may choose new targets.

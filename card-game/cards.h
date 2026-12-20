@@ -212,7 +212,8 @@ enum class effect_action {
                              // rows of one ability (the first target becomes a copy of the second)
     // Lane T (energy, rule 122.1g):
     get_energy,              // "you get {E}{E}": the controller gets `amount` energy counters
-    pay_energy               // "you may pay {E}{E}{E}" (amount N), or "you may pay any amount of {E}" (amount 0)
+    pay_energy,              // "you may pay {E}{E}{E}" (amount N), or "you may pay any amount of {E}" (amount 0)
+    monstrosity              // lane T: "Monstrosity N" (rule 701.37): N +1/+1 counters if it isn't monstrous
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -605,6 +606,8 @@ struct effect {
     std::optional<int> copy_toughness{};
     // Lane T: the amount is the energy this ability's earlier pay_energy paid ("deals that much damage").
     bool amount_is_energy_paid = false;
+    // Lane T (boast): the amount plus the mana value of what the activation cost sacrificed.
+    bool amount_plus_sacrificed = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -653,7 +656,8 @@ enum class activation_condition_kind {
     control_artifacts_at_least,          // you control `count` or more artifacts (metalcraft: 3)
     your_turn,                           // "Activate only during your turn"
     attached,                            // lane R: "Activate only if this permanent is attached to a creature"
-    delirium                             // lane S: four or more card types among cards in your graveyard
+    delirium,                            // lane S: four or more card types among cards in your graveyard
+    attacked_this_turn                   // lane T (boast): the source was declared as an attacker this turn
 };
 
 struct activation_condition {
@@ -694,6 +698,8 @@ struct activated_ability {
     // Exhaust (rule 702.177): it can be activated only once for as long as the permanent stays the
     // same object (permanent::exhausted_abilities).
     bool exhaust = false;
+    // Lane T: "Activate only once each turn" (permanent::ability_turns).
+    bool once_each_turn = false;
     // "This ability costs {1} less to activate for each <filter> you control" (Channel): generic
     // mana only, never below {0}. Empty: no reduction.
     target_filter cost_reduction_filter{};

@@ -25,6 +25,11 @@ struct permanent : card_instance {
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     bool dashed = false;   // its spell was cast for its dash cost: it has haste (rule 702.109a)
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
+    bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)
+    int attacked_turn = 0;    // lane T: Battle::turn_number when it was last declared as an attacker (boast)
+    // Lane T: "Activate only once each turn" for an activated ability: its index and the turn it was
+    // last activated in.
+    std::map<int, int> ability_turns{};
     int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
     int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)
     bool prepared = false;

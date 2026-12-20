@@ -98,6 +98,11 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->exhaust && std::count(source->exhausted_abilities.begin(), source->exhausted_abilities.end(),
                                        ability_index) > 0)
         return false;
+    // Lane T: "Activate only once each turn".
+    if (ability->once_each_turn && source) {
+        const auto used = source->ability_turns.find(ability_index);
+        if (used != source->ability_turns.end() && used->second == b.turn_number) return false;
+    }
     // "{X}, {T}: Untap X target lands": the ability has X targets.
     const bool cost_x = ability->mana.x_count > 0;
     if (cost_x && payment.choice.x < 0) return false;
@@ -163,11 +168,14 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                       effect_event::activated, std::move(*captured), ability_index};
     entry.source_object_id = source ? source_id : 0;
     entry.modes = *modes;
+    for (int id : *sacrifices)   // lane T (boast): "the sacrificed permanent's mana value"
+        if (const permanent* gone = find_permanent(b, id)) entry.cost_sacrificed_mana_value += gone->source->cost.mana_value();
     if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
     engine_detail::push_stack(b, std::move(entry));
     state.mana = cost->mana;
     state.restricted_mana = cost->restricted;
     if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
+    if (ability->once_each_turn && source) source->ability_turns[ability_index] = b.turn_number;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) source->tapped = true;
     for (const int id : payment.choice.tap_ids) find_permanent(b, id)->tapped = true;

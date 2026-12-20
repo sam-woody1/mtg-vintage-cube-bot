@@ -1162,6 +1162,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1205, 'Artifact'), (1205, 'Creature');
 INSERT INTO card_subtypes VALUES (1205, 'Robot');
 
+-- Broadside Bombardiers (CubeList.txt line 207) https://scryfall.com/card/lcc/86/broadside-bombardiers
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1207, 'Broadside Bombardiers', '{2}{R}', 'Menace, haste
+Boast — Sacrifice another creature or artifact: This creature deals damage equal to 2 plus the sacrificed permanent''s mana value to any target. (Activate only if this creature attacked this turn and only once each turn.)', 2, 2, NULL);
+INSERT INTO card_types VALUES (1207, 'Creature');
+INSERT INTO card_subtypes VALUES (1207, 'Goblin'), (1207, 'Pirate');
+INSERT INTO card_keywords VALUES (1207, 'haste'), (1207, 'menace');
+
 -- Death-Greeter's Champion (CubeList.txt line 208) https://scryfall.com/card/moc/30/death-greeters-champion
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1208, 'Death-Greeter''s Champion', '{2}{R}', 'Dash {3}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it''s returned from the battlefield to its owner''s hand at the beginning of the next end step.)
@@ -2469,6 +2477,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1424, 'Vicious Rivalry', '{2}{B}{G}', 'As an additional cost to cast this spell, pay X life.
 Destroy all artifacts and creatures with mana value X or less.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1424, 'Sorcery');
+
+-- Alpha Deathclaw (CubeList.txt line 425) https://scryfall.com/card/pip/336/alpha-deathclaw
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1425, 'Alpha Deathclaw', '{4}{B}{G}', 'Menace, trample
+When this creature enters or becomes monstrous, destroy target permanent.
+{5}{B}{G}: Monstrosity 4. (If this creature isn''t monstrous, put four +1/+1 counters on it and it becomes monstrous.)', 6, 6, NULL);
+INSERT INTO card_types VALUES (1425, 'Creature');
+INSERT INTO card_subtypes VALUES (1425, 'Lizard'), (1425, 'Mutant');
+INSERT INTO card_keywords VALUES (1425, 'trample'), (1425, 'menace');
 
 -- Ajani, Nacatl Pariah // Ajani, Nacatl Avenger (CubeList.txt line 426) https://scryfall.com/card/mh3/237/ajani-nacatl-pariah-ajani-nacatl-avenger
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

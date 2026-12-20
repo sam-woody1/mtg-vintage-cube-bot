@@ -178,6 +178,57 @@ void test_energy(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
+void test_boast_monstrosity(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane T: boast and monstrosity\n";
+    {
+        fixture f(deck, all);
+        const int brute = f.field(0, "Boasting Brute");
+        const int bear = f.field(0, "Grizzly Bear");    // mana value 2
+        const int other = f.field(0, "Grizzly Bear");
+        f.b.players[1].life = 20;
+        target opponent;
+        opponent.player_index = 1;
+        activation_payment payment;
+        payment.choice.sacrifice_ids = {bear};
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(!apply_game_action(f.b, {0, activate_action{brute, 1, {opponent}, payment}}));   // hasn't attacked
+        advance_to(f.b, turn_step::declare_attackers);
+        CHECK(declare_attackers(f.b, {f.index_of(0, brute)}, {}));
+        resolve_pending(f.b);
+        engine_detail::grant_priority(f.b, 0);
+        activation_payment itself;
+        itself.choice.sacrifice_ids = {brute};
+        CHECK(!apply_game_action(f.b, {0, activate_action{brute, 1, {opponent}, itself}}));   // another creature
+        CHECK(apply_game_action(f.b, {0, activate_action{brute, 1, {opponent}, payment}}));
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 17 && !find_permanent(f.b, bear));
+        payment.choice.sacrifice_ids = {other};
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(!apply_game_action(f.b, {0, activate_action{brute, 1, {opponent}, payment}}));   // once each turn
+        // The next turn it hasn't attacked.
+        f.next_upkeep_of(0);
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(!apply_game_action(f.b, {0, activate_action{brute, 1, {opponent}, payment}}));
+    }
+    {
+        fixture f(deck, all);
+        const int wurm = f.field(0, "Swollen Wurm");
+        f.b.players[0].life = 20;
+        engine_detail::grant_priority(f.b, 0);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+        CHECK(apply_game_action(f.b, {0, activate_action{wurm, 1, {}, {}}}));
+        resolve_pending(f.b);
+        const permanent* object = find_permanent(f.b, wurm);
+        CHECK(object && object->monstrous && object->counter_count("+1/+1") == 2 && f.b.players[0].life == 23);
+        // Already monstrous: nothing more.
+        engine_detail::grant_priority(f.b, 0);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+        CHECK(apply_game_action(f.b, {0, activate_action{wurm, 1, {}, {}}}));
+        resolve_pending(f.b);
+        CHECK(find_permanent(f.b, wurm)->counter_count("+1/+1") == 2 && f.b.players[0].life == 23);
+    }
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_triggers SET event = 'step_begins', subject = 'any', step = 'upkeep' WHERE card_id = 580 AND "
@@ -202,6 +253,19 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET action = 'draw', target = 'you' WHERE card_id = 584 AND position = 3",
          "energy_paid on a draw"},
         {"DELETE FROM card_effects WHERE card_id = 585 AND position = 1", "if_you_did with no payment"},
+        {"UPDATE card_activated_abilities SET sacrifice = 'none', sacrifice_filter = NULL WHERE card_id = 586",
+         "plus_sacrificed with no sacrifice"},
+        {"UPDATE card_effects SET action = 'gain_life', target = 'you' WHERE card_id = 586",
+         "plus_sacrificed on gain_life"},
+        {"UPDATE card_activated_abilities SET condition_argument = 'Goblin' WHERE card_id = 586",
+         "attacked_this_turn with an argument"},
+        {"UPDATE card_activated_abilities SET once_each_turn = 1, from_hand = 1, sacrifice = 'none', "
+         "sacrifice_filter = NULL, condition = NULL WHERE card_id = 586",
+         "once_each_turn from hand"},
+        {"UPDATE card_effects SET target = 'creature' WHERE card_id = 587 AND event = 'activated'",
+         "monstrosity of a target"},
+        {"UPDATE card_effects SET amount = 0 WHERE card_id = 587 AND event = 'activated'", "monstrosity 0"},
+        {"UPDATE card_triggers SET subject = 'another' WHERE card_id = 587", "becomes_monstrous of another"},
     };
     expect_rejected_rows(rows, "lane T rows");
 }
@@ -212,5 +276,6 @@ void run_creature_trigger_tests(const std::vector<card>& deck, const std::vector
     test_backup(deck, all);
     test_devoid(all);
     test_energy(deck, all);
+    test_boast_monstrosity(deck, all);
     test_rejected_rows();
 }

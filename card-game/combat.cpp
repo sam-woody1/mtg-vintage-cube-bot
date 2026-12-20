@@ -51,6 +51,7 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
     for (std::size_t i = 0; i < attacker_indexes.size(); ++i) {
         permanent& perm = p.battlefield[attacker_indexes[i]];
         perm.attacking = true;
+        perm.attacked_turn = b.turn_number;   // lane T (boast)
         perm.attacking_planeswalker = planeswalker_ids.empty() ? 0 : planeswalker_ids[i];
         if(!current_has_keyword(b, perm, keyword::vigilance)) perm.tapped = true;
     }
