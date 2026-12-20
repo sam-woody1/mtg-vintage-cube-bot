@@ -1,6 +1,7 @@
 // Behaviour tests for the Stage 7 part 6 (lane P) cube cards: the remaining planeswalkers.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
+#include "event_choice.h"
 #include "game_actions.h"
 #include "hand_choice.h"
 #include "library_search.h"
@@ -13,7 +14,8 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage7s_cards_with_tests = {
-    "Oko, Thief of Crowns", "Tezzeret, Cruel Captain", "Ugin, Eye of the Storms"};
+    "Oko, Thief of Crowns", "Tezzeret, Cruel Captain", "Ugin, Eye of the Storms",
+    "Minsc & Boo, Timeless Heroes"};
 
 namespace {
 target at(int id) {
@@ -299,6 +301,103 @@ void test_ugin(const std::vector<card>& deck, const std::vector<card>& all) {
         report(temporary_cast_options(f.b, 0, mox_exiled).empty(), name, "only until end of turn");
     }
 }
+
+void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Minsc & Boo, Timeless Heroes";
+    const auto yes = [](fixture& f) {
+        const auto ask = optional_choice_for(f.b, 0);
+        return ask && choose_optional(f.b, 0, ask->request_id, true);
+    };
+    {   // Enters: you may create Boo.
+        fixture f(deck, all);
+        report(f.start(0, name, pool_of(0, 0, 0, 1, 1, 2)) > 0 && pass_pair(f.b), name, "cast");
+        resolve_pending(f.b);
+        report(yes(f), name, "you may create Boo");
+        resolve_pending(f.b);
+        const int boo = f.first(0, "Boo");
+        const auto now = boo ? f.now(boo) : permanent_characteristics{};
+        report(boo != 0 && f.object(boo)->source->token && f.object(boo)->source->has_supertype(card_supertype::legendary) &&
+                   now.has_subtype("Hamster") && f.power(boo) == 1 && f.object(boo)->source->has_keyword(keyword::trample) &&
+                   f.object(boo)->source->has_keyword(keyword::haste) && f.loyalty(f.first(0, name)) == 3,
+               name, "a legendary 1/1 red Hamster with trample and haste");
+        // At the beginning of your upkeep: another Boo; the legend rule keeps one.
+        f.next_upkeep_of(1);
+        f.b.players[0].hand.clear();
+        advance_to(f.b, turn_step::cleanup);
+        advance_to(f.b, turn_step::upkeep);
+        resolve_pending(f.b);
+        report(f.b.active_player == 0 && yes(f), name, "your upkeep: you may create Boo");
+        resolve_pending(f.b);
+        const auto legend = event_choice_for(f.b, 0);
+        report(f.count(0, "Boo") == 2 && legend && legend->kind == event_choice_kind::legend_rule &&
+                   choose_game_event(f.b, 0, legend->id, 0) && f.count(0, "Boo") == 1,
+               name, "the legend rule: only one Boo stays");
+    }
+    {   // Declined: no token.
+        fixture f(deck, all);
+        report(f.start(0, name, pool_of(0, 0, 0, 1, 1, 2)) > 0 && pass_pair(f.b), name, "cast again");
+        resolve_pending(f.b);
+        const auto ask = optional_choice_for(f.b, 0);
+        report(ask && choose_optional(f.b, 0, ask->request_id, false), name, "decline");
+        resolve_pending(f.b);
+        report(f.first(0, "Boo") == 0, name, "no Boo");
+    }
+    {   // +1: three +1/+1 counters on up to one target creature with trample or haste.
+        fixture f(deck, all);
+        const int minsc = f.walker(name, 3);
+        const int bear = f.field(0, "Grizzly Bear");
+        const int charger = f.field(0, "Tusked Charger");
+        report(!f.activate(minsc, 1, {at(bear)}), name, "not a creature without trample or haste");
+        report(f.activate(minsc, 1, {at(charger)}), name, "+1 at a trampler");
+        resolve_pending(f.b);
+        report(f.counters(charger, "+1/+1") == 3 && f.loyalty(minsc) == 4, name, "three counters");
+        f.next_upkeep_of(0);
+        const auto ask = optional_choice_for(f.b, 0);   // the upkeep trigger: no Boo this time
+        report(ask && choose_optional(f.b, 0, ask->request_id, false), name, "upkeep: decline Boo");
+        resolve_pending(f.b);
+        advance_to(f.b, turn_step::main1);
+        report(f.activate(minsc, 1, {target{}}), name, "+1 with no target");
+        resolve_pending(f.b);
+        report(f.loyalty(minsc) == 5, name, "just the loyalty");
+    }
+    {   // −2: sacrifice a creature; X damage to any target; a Hamster draws X.
+        fixture f(deck, all);
+        const int minsc = f.walker(name, 3);
+        const int charger = f.field(0, "Tusked Charger");
+        const int bear = f.field(0, "Grizzly Bear");
+        find_permanent(f.b, charger)->counters["+1/+1"] = 1;   // a 6/5
+        const auto hand = f.b.players[0].hand.size();
+        report(f.activate(minsc, 2) && pass_pair(f.b), name, "−2");
+        const auto choice = permanent_choice_for(f.b, 0);
+        report(choice && choose_permanents(f.b, 0, choice->request_id, {charger}), name, "sacrifice the Charger");
+        report(trigger_choice_player(f.b) == 0 && f.place({player(1)}), name, "when you do: any target");
+        resolve_pending(f.b);
+        report(f.life(1) == 14 && f.b.players[0].hand.size() == hand && find_permanent(f.b, bear) &&
+                   f.loyalty(minsc) == 1,
+               name, "6 damage (its last power); not a Hamster: no cards");
+    }
+    {
+        fixture f(deck, all);
+        const int minsc = f.walker(name, 3);
+        const int boo = f.token(0, "Boo");
+        find_permanent(f.b, boo)->counters["+1/+1"] = 3;   // a 4/4
+        const int charger = f.field(1, "Tusked Charger");   // 5/4
+        const auto hand = f.b.players[0].hand.size();
+        // Boo is the only creature you control: it is sacrificed without a choice.
+        report(f.activate(minsc, 2) && pass_pair(f.b) && !find_permanent(f.b, boo), name, "−2 sacrifices Boo");
+        report(f.place({at(charger)}), name, "at a creature");
+        resolve_pending(f.b);
+        report(!find_permanent(f.b, charger) && f.b.players[0].hand.size() == hand + 4, name,
+               "4 damage kills the Charger and, a Hamster, 4 cards");
+    }
+    {   // No creature to sacrifice: no reflexive trigger.
+        fixture f(deck, all);
+        const int minsc = f.walker(name, 3);
+        report(f.activate(minsc, 2), name, "−2 with no creature");
+        resolve_pending(f.b);
+        report(f.b.priority.pending.empty() && f.b.priority.stack.empty() && f.life(1) == 20, name, "nothing happens");
+    }
+}
 }
 
 void run_cube_stage7s_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -306,4 +405,5 @@ void run_cube_stage7s_tests(const std::vector<card>& deck, const std::vector<car
     test_oko(deck, all);
     test_tezzeret(deck, all);
     test_ugin(deck, all);
+    test_minsc(deck, all);
 }

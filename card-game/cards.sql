@@ -564,7 +564,11 @@ CREATE TABLE card_triggers (
 --   reflexive_trigger (target 'none', amount N): "When you do, ...": as it resolves, the rows
 --   with event 'reflexive' and ability_index N trigger (rule 603.12) and choose their targets as
 --   they go on the stack. Its condition, if any, is the reflexive ability's intervening "if"
---   (the 'reflexive' rows check it again).
+--   (the 'reflexive' rows check it again). Lane P: after a sacrifice of the same ability (which,
+--   optional or not, counts as done for if_you_did only if something was sacrificed), the
+--   reflexive rows see the one sacrificed creature as it last existed: amount_from 'event_amount'
+--   (damage, draw or gain_life, amount 0) is its power, and condition 'sacrificed_matches' with
+--   condition_filter checks it ("If the sacrificed creature was a Hamster": 'Hamster').
 --   schedule (target 'none', amount 0): the rows with event 'delayed' and the same ability_index
 --   trigger at the beginning of the next `delay_step` ('end', the default, 'upkeep', or
 --   'your_next_main': the controller's next main phase); they choose no targets ("Draw a card at
@@ -870,7 +874,7 @@ CREATE TABLE card_effects (
                                         'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches',
                                         'if_you_didnt',
                                         'lost_flip', 'won_flip', 'no_target_chosen',
-                                        'monarch', 'it_returned_to_you', 'not_escaped')),
+                                        'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -2985,5 +2989,16 @@ INSERT INTO card_types VALUES (505, 'Sorcery');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_destination,
                           then_play) VALUES
     (505, 1, 'cast', 'search_library', -1, 'you', 'Artifact', 'exile', 'cast');
+-- Offering Pyre: a mandatory sacrifice, then "When you do" reading the sacrificed creature.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (506, 'Offering Pyre', '{2}', '{1}: Sacrifice a creature. When you do, Offering Pyre deals X damage to any target, where X is that creature''s power. If the sacrificed creature was a Warrior, you gain X life.', NULL, NULL);
+INSERT INTO card_types VALUES (506, 'Artifact');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (506, 1, '{1}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter, condition,
+                          condition_filter, amount_from) VALUES
+    (506, 1, 'activated', 'sacrifice', 1, 'you', 1, 'creature', NULL, NULL, NULL),
+    (506, 2, 'activated', 'reflexive_trigger', 1, 'none', 1, NULL, 'if_you_did', NULL, NULL),
+    (506, 1, 'reflexive', 'damage', 0, 'any', 1, NULL, NULL, NULL, 'event_amount'),
+    (506, 2, 'reflexive', 'gain_life', 0, 'you', 1, NULL, 'sacrificed_matches', 'Warrior', 'event_amount');
 
 COMMIT;

@@ -417,6 +417,9 @@ enum class effect_condition {
     it_returned_to_you, // a 'delayed' row after return_it: the card returned to the battlefield under
                         // the ability's controller's control ("If it entered under your control")
     not_escaped,        // the source permanent didn't escape ("sacrifice it unless it escaped", rule 702.138)
+    // Lane P, a 'reflexive' row: the creature sacrificed by the ability that set up this reflexive
+    // ability matched condition_filter as it was sacrificed ("If the sacrificed creature was a Hamster").
+    sacrificed_matches,
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).

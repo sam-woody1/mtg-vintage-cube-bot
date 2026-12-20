@@ -1265,14 +1265,17 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "monarch") e.condition = effect_condition::monarch;
             else if (condition == "it_returned_to_you") e.condition = effect_condition::it_returned_to_you;
             else if (condition == "not_escaped") e.condition = effect_condition::not_escaped;
+            else if (condition == "sacrificed_matches") e.condition = effect_condition::sacrificed_matches;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
         const bool card_matches = e.condition == effect_condition::target_card_matches ||
-                                  e.condition == effect_condition::source_matches;
+                                  e.condition == effect_condition::source_matches ||
+                                  e.condition == effect_condition::sacrificed_matches;
         if (row.supplied("condition_filter") != (e.condition == effect_condition::target_matches || counts || card_matches))
             throw std::runtime_error(
-                "condition_filter belongs to (and is needed by) target_matches, target_card_matches, source_matches "
+                "condition_filter belongs to (and is needed by) target_matches, target_card_matches, source_matches, "
+                "sacrificed_matches "
                 "and controls_at_least");
         if (card_matches) e.condition_filter = parse_target_filter(row.text("condition_filter"));
         e.condition_count = row.integer("condition_count");
@@ -1902,10 +1905,24 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("it_returned_to_you follows return_it in the same 'delayed' rows");
     if ((e.condition == effect_condition::if_you_did || e.condition == effect_condition::if_you_didnt) &&
         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
-            return &earlier < &e && (earlier.optional || earlier.action == effect_action::pay_mana) &&
+            return &earlier < &e &&
+                   (earlier.optional || earlier.action == effect_action::pay_mana ||
+                    earlier.action == effect_action::sacrifice) &&
                    earlier.event == e.event && earlier.ability_index == e.ability_index;
         }))
-        fail("if_you_did and if_you_didnt need an earlier 'you may' instruction in the same ability");
+        fail("if_you_did and if_you_didnt need an earlier 'you may' instruction or sacrifice in the same ability");
+    // "If the sacrificed creature was a Hamster": a reflexive row, set up by a reflexive_trigger
+    // that follows a sacrifice in the same ability.
+    if (e.condition == effect_condition::sacrificed_matches &&
+        (e.event != effect_event::reflexive ||
+         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& setup) {
+             return setup.action == effect_action::reflexive_trigger && setup.amount == e.ability_index &&
+                    std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& sacrifice) {
+                        return &sacrifice < &setup && sacrifice.action == effect_action::sacrifice &&
+                               sacrifice.event == setup.event && sacrifice.ability_index == setup.ability_index;
+                    });
+         })))
+        fail("sacrificed_matches is a 'reflexive' row set up after a sacrifice in the same ability");
     if (t == target_kind::created_token) {
         // "Attach this Equipment to it": the token an earlier instruction of the ability created.
         if (e.action != effect_action::attach ||
@@ -1988,7 +2005,22 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::put_counters)
             fail("target 'event_object' works with adjust_stats, apply_continuous and put_counters");
     }
-    if (e.amount_is_event_amount) {
+    if (e.amount_is_event_amount && e.event == effect_event::reflexive) {
+        // Lane P: "When you do, it deals X damage ..., where X is that creature's power": the power
+        // of the creature sacrificed before the reflexive_trigger that sets this ability up.
+        const bool after_sacrifice = std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& setup) {
+            return setup.action == effect_action::reflexive_trigger && setup.amount == e.ability_index &&
+                   std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& sacrifice) {
+                       return &sacrifice < &setup && sacrifice.action == effect_action::sacrifice &&
+                              sacrifice.event == setup.event && sacrifice.ability_index == setup.ability_index;
+                   });
+        });
+        if (!after_sacrifice || e.amount != 0 ||
+            (e.action != effect_action::damage && e.action != effect_action::draw &&
+             e.action != effect_action::gain_life))
+            fail("amount_from 'event_amount' in a 'reflexive' row is damage, draw or gain_life with amount 0, set "
+                 "up after a sacrifice");
+    } else if (e.amount_is_event_amount) {
         // "It deals that much damage": the damage its deals_combat_damage event dealt.
         const auto trigger = std::find_if(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
             return ability.ability_index == e.ability_index;

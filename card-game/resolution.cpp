@@ -59,8 +59,37 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
                    });
         }
         case effect_condition::not_escaped: return true;          // resolution checks the source
+        case effect_condition::sacrificed_matches: {
+            if (!entry.sacrificed) return false;
+            const auto& gone = *entry.sacrificed;
+            filter_subject subject;
+            subject.types = gone.types;
+            subject.colors = gone.colors;
+            subject.mana_value = gone.mana_value;
+            subject.power = gone.power;
+            subject.toughness = gone.toughness;
+            subject.controller = gone.controller;
+            subject.subtypes = gone.subtypes;
+            subject.keywords = gone.keywords;
+            return matches_filter(instruction.condition_filter, subject, entry.controller);
+        }
     }
     return false;
+}
+
+// A permanent about to be sacrificed, as it last existed on the battlefield (rule 608.2h).
+sacrificed_snapshot snapshot_of(const Battle& b, const permanent& object) {
+    const filter_subject now = permanent_filter_subject(b, object);
+    sacrificed_snapshot snapshot;
+    snapshot.types = now.types;
+    snapshot.colors = now.colors;
+    snapshot.mana_value = now.mana_value;
+    snapshot.power = now.power.value_or(0);
+    snapshot.toughness = now.toughness.value_or(0);
+    snapshot.controller = object.controller;
+    snapshot.subtypes = now.subtypes.value_or(std::vector<std::string>{});
+    snapshot.keywords = now.keywords.value_or(std::vector<keyword>{});
+    return snapshot;
 }
 
 // "If it's blue": whether the chosen target, as it is now, matches the instruction's condition_filter.
@@ -230,6 +259,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
     const effect& instruction = entry.source->effects[progress.order[progress.next_effect - 1]];
     const int count = instruction.amount_is_x ? entry.x
                     : instruction.amount_is_colors_spent ? entry.colors_spent   // converge
+                    : instruction.amount_is_event_amount ? entry.event_amount   // "draw X cards" (lane P)
                     : instruction.amount_is_source_counters
                         ? source_counters(b, entry.source_object_id, instruction.counter_kind)
                         : instruction.amount;
@@ -281,10 +311,17 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         }
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
     }
-    // "You may sacrifice / discard ... If you do": only if something was (rule 608.2c).
-    if (instruction.optional &&
-        (instruction.action == effect_action::sacrifice || instruction.action == effect_action::discard))
+    // "You may sacrifice / discard ... If you do": only if something was (rule 608.2c). Lane P: a
+    // sacrifice that isn't optional too ("Sacrifice a creature. When you do, ...").
+    if ((instruction.optional && instruction.action == effect_action::discard) ||
+        instruction.action == effect_action::sacrifice)
         progress.did_optional = !progress.held_objects.empty();
+    if (instruction.action == effect_action::sacrifice) {
+        progress.sacrificed.reset();
+        if (progress.held_objects.size() == 1)
+            if (const permanent* gone = find_permanent(b, progress.held_objects.front()))
+                progress.sacrificed = snapshot_of(b, *gone);
+    }
     if (!progress.held_objects.empty()) {
         // Every player's picks happen at the same time.
         const auto held = std::exchange(progress.held_objects, {});
@@ -608,6 +645,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             stack_entry reflexive{stack_entry_kind::trigger, entry.controller, entry.source, effect_event::reflexive,
                                   {}, instruction.amount};
             reflexive.source_object_id = entry.source_object_id;
+            // "X is that creature's power": the creature the ability sacrificed.
+            reflexive.sacrificed = progress.sacrificed;
+            if (progress.sacrificed) reflexive.event_amount = std::max(progress.sacrificed->power, 0);
             b.priority.pending.push_back(std::move(reflexive));
             return false;
         }

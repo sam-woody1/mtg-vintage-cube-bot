@@ -3334,3 +3334,33 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1316, 2, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (1316, 1, 'activated', 'add_mana', 0, 'you', 2, NULL, NULL, '{C}{C}{C}', NULL, NULL, NULL, NULL),
     (1316, 1, 'activated', 'search_library', -1, 'you', 3, NULL, NULL, NULL, 'colorless nonland', 'exile', 'cast', 1);
+
+-- Minsc & Boo, Timeless Heroes: When Minsc & Boo enters and at the beginning of your upkeep, you
+-- may create Boo, a legendary 1/1 red Hamster creature token with trample and haste. / +1: Put
+-- three +1/+1 counters on up to one target creature with trample or haste. / −2: Sacrifice a
+-- creature. When you do, Minsc & Boo deals X damage to any target, where X is that creature's
+-- power. If the sacrificed creature was a Hamster, draw X cards. / (Can be your commander:
+-- nothing in a two-player game.) X is the sacrificed creature's power as it last existed.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3500, 'Boo', 'Trample, haste', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3500, 'Creature');
+INSERT INTO card_supertypes (card_id, supertype) VALUES (3500, 'Legendary');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3500, 'Hamster');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3500, 'trample'), (3500, 'haste');
+INSERT INTO token_cards (card_id, colors) VALUES (3500, 'R');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
+    (1398, 1, 'enters', 'self', 'any', NULL), (1398, 2, 'step_begins', 'any', 'you', 'upkeep');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (1398, 1, '', 1), (1398, 2, '', -2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, token_card_id,
+                          target_filter, target_optional, counter_kind, choice_filter, condition, condition_filter,
+                          amount_from) VALUES
+    (1398, 1, 'triggered', 'create_token', 1, 'you', 1, 1, 3500, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1398, 1, 'triggered', 'create_token', 1, 'you', 2, 1, 3500, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1398, 1, 'activated', 'put_counters', 3, 'creature', 1, NULL, NULL, 'trample|haste', 1, '+1/+1', NULL, NULL, NULL,
+         NULL),
+    (1398, 1, 'activated', 'sacrifice', 1, 'you', 2, NULL, NULL, NULL, NULL, NULL, 'creature', NULL, NULL, NULL),
+    (1398, 2, 'activated', 'reflexive_trigger', 1, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, 'if_you_did', NULL,
+         NULL),
+    (1398, 1, 'reflexive', 'damage', 0, 'any', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'event_amount'),
+    (1398, 2, 'reflexive', 'draw', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, 'sacrificed_matches', 'Hamster',
+         'event_amount');

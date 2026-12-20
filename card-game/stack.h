@@ -35,6 +35,20 @@ struct stack_target {
 
 enum class stack_entry_kind { spell, trigger, activated_ability };
 
+// Lane P: a sacrificed creature as it last existed on the battlefield (rule 608.2h), for "When you
+// do, ... X is that creature's power. If the sacrificed creature was a Hamster, ...".
+struct sacrificed_snapshot {
+    std::vector<card_type> types;
+    color_mask colors = 0;
+    int mana_value = 0;
+    int power = 0;
+    int toughness = 0;
+    int controller = -1;
+    std::vector<std::string> subtypes;
+    std::vector<keyword> keywords;
+};
+
+
 struct stack_entry {
     stack_entry_kind kind;
     int controller;
@@ -92,6 +106,9 @@ struct stack_entry {
     // A cast trigger with targets_permanent: the permanents the spell targeted as it was cast
     // ("gain control of those permanents").
     std::vector<int> event_permanents{};
+    // Lane P, a reflexive ability: the one creature the ability that set it up sacrificed (its
+    // event_amount is that creature's power).
+    std::optional<sacrificed_snapshot> sacrificed{};
 };
 
 // A copy of a spell being put on the stack (rule 707.10c): its controller may choose new targets.
@@ -172,6 +189,9 @@ struct resolution_progress {
     int returned_card = 0;
     // Lane P: exchange_control's first permanent (0: its target was illegal), until the second row.
     std::optional<int> exchange_first;
+    // Lane P: the one creature this ability's last sacrifice instruction sacrificed, for the
+    // reflexive ability it then sets up ("When you do").
+    std::optional<sacrificed_snapshot> sacrificed;
 };
 
 struct priority_state {

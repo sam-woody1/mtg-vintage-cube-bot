@@ -5,6 +5,7 @@
 #include "effects.h"
 #include "game_actions.h"
 #include "library_search.h"
+#include "permanent_choice.h"
 #include "stack.h"
 #include "test_support.h"
 #include "zones.h"
@@ -15,6 +16,12 @@ namespace {
 target at(int id) {
     target t;
     t.permanent_id = id;
+    return t;
+}
+
+target player(int index) {
+    target t;
+    t.player_index = index;
     return t;
 }
 
@@ -150,6 +157,44 @@ void test_search_into_exile(const std::vector<card>& deck, const std::vector<car
     CHECK(f.first(0, "Sol Ring") != 0);
 }
 
+void test_sacrifice_reflexive(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "remaining planeswalkers: \"Sacrifice a creature. When you do\"\n";
+    const auto use = [](fixture& f, int pyre) {
+        engine_detail::grant_priority(f.b, 0);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+        return apply_game_action(f.b, {0, activate_action{pyre, 1, {}, {}}}) && pass_pair(f.b);
+    };
+    {   // A Warrior (Choosing Raider, 2/2) pumped to 4/4: 4 damage, 4 life, from its last power.
+        fixture f(deck, all);
+        const int pyre = f.field(0, "Offering Pyre");
+        const int raider = f.field(0, "Choosing Raider");
+        const int bear = f.field(0, "Grizzly Bear");
+        find_permanent(f.b, raider)->counters["+1/+1"] = 2;
+        CHECK(use(f, pyre));
+        const auto choice = permanent_choice_for(f.b, 0);
+        CHECK(choice && choice->options.size() == 2 && choose_permanents(f.b, 0, choice->request_id, {raider}));
+        CHECK(trigger_choice_player(f.b) == 0);
+        CHECK(choose_trigger(f.b, 0, 0, {player(1)}));
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 16 && f.b.players[0].life == 24 && find_permanent(f.b, bear));
+    }
+    {   // Not a Warrior: damage only.
+        fixture f(deck, all);
+        const int pyre = f.field(0, "Offering Pyre");
+        f.field(0, "Grizzly Bear");
+        CHECK(use(f, pyre));   // the only creature: sacrificed without a choice
+        CHECK(choose_trigger(f.b, 0, 0, {player(1)}));
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 18 && f.b.players[0].life == 20);
+    }
+    {   // Nothing sacrificed: no "when you do".
+        fixture f(deck, all);
+        const int pyre = f.field(0, "Offering Pyre");
+        CHECK(use(f, pyre));
+        CHECK(f.b.priority.pending.empty() && f.b.priority.stack.empty() && f.b.players[1].life == 20);
+    }
+}
+
 void test_rejected_rows() {
     std::cout << "remaining planeswalkers: rows the loader refuses\n";
     const bad_row rows[] = {
@@ -172,6 +217,18 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET search_destination = 'library_top' WHERE card_id = 505",
          "any number of cards on top of the library"},
         {"UPDATE card_effects SET search_enters_tapped = 1 WHERE card_id = 505", "a tapped card in exile"},
+        {"DELETE FROM card_effects WHERE card_id = 506 AND event = 'activated' AND position = 1",
+         "a reflexive power with no sacrifice"},
+        {"UPDATE card_effects SET condition_filter = NULL WHERE card_id = 506 AND position = 2 AND event = 'reflexive'",
+         "sacrificed_matches without a filter"},
+        {"UPDATE card_effects SET event = 'activated', ability_index = 2, position = 3 "
+         "WHERE card_id = 506 AND position = 2 AND event = 'reflexive'",
+         "sacrificed_matches outside a reflexive ability"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 506 AND position = 1 AND event = 'reflexive'",
+         "a reflexive power with an amount"},
+        {"UPDATE card_effects SET action = 'lose_life', target = 'opponent' WHERE card_id = 506 AND position = 1 "
+         "AND event = 'reflexive'",
+         "a reflexive power for an unsupported action"},
     };
     expect_rejected_rows(rows, "lane P rows");
 }
@@ -182,5 +239,6 @@ void run_planeswalker_extra_tests(const std::vector<card>& deck, const std::vect
     test_creature_types(deck, all);
     test_filter_terms(deck, all);
     test_search_into_exile(deck, all);
+    test_sacrifice_reflexive(deck, all);
     test_rejected_rows();
 }

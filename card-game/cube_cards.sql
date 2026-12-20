@@ -2075,6 +2075,16 @@ INSERT INTO card_types VALUES (1397, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1397, 'Legendary');
 INSERT INTO card_subtypes VALUES (1397, 'Wrenn');
 
+-- Minsc & Boo, Timeless Heroes (CubeList.txt line 398) https://scryfall.com/card/clb/285/minsc-&-boo-timeless-heroes
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1398, 'Minsc & Boo, Timeless Heroes', '{2}{R}{G}', 'When Minsc & Boo enters and at the beginning of your upkeep, you may create Boo, a legendary 1/1 red Hamster creature token with trample and haste.
++1: Put three +1/+1 counters on up to one target creature with trample or haste.
+−2: Sacrifice a creature. When you do, Minsc & Boo deals X damage to any target, where X is that creature''s power. If the sacrificed creature was a Hamster, draw X cards.
+Minsc & Boo, Timeless Heroes can be your commander.', NULL, NULL, NULL, 3);
+INSERT INTO card_types VALUES (1398, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1398, 'Legendary');
+INSERT INTO card_subtypes VALUES (1398, 'Minsc');
+
 -- Figure of Fable (CubeList.txt line 401) https://scryfall.com/card/ecl/224/figure-of-fable
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1401, 'Figure of Fable', '{G/W}', '{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.
