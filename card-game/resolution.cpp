@@ -1241,6 +1241,62 @@ bool resolve_cast_exiled(Battle& b, const stack_entry& entry, resolution_progres
     return true;
 }
 
+// Lane U: cascade's last step: the cards it exiled that are still in exile go on the bottom of
+// their owner's library in a random order.
+void cascade_to_bottom(Battle& b, resolution_progress& progress) {
+    std::vector<int> still;
+    for (int id : progress.exiled_cards)
+        if (const auto location = engine_detail::locate_card(b, id); location && location->area == zone::exile)
+            still.push_back(id);
+    progress.exiled_cards.clear();
+    engine_rng::shuffle(still, b.rng);
+    for (int id : still) {
+        zone_destination bottom{zone::library};
+        bottom.library_bottom = true;
+        engine_detail::move_card(b, id, bottom);
+    }
+}
+
+// Lane U: cascade (rule 702.85a): exile cards from the top of the controller's library until a
+// nonland card with lesser mana value than the source is exiled; they may cast it without paying
+// its mana cost, as part of the resolution (cast_during_resolution); then the rest go on the bottom
+// in a random order. True if resolution has to wait for the answer.
+bool resolve_cascade(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    if (progress.optional_answer) {   // cast, or declined
+        progress.did_optional = *progress.optional_answer;
+        progress.optional_answer.reset();
+        if (!progress.exiled_cards.empty()) engine_detail::revoke_cast_permissions(b, progress.exiled_cards.back());
+        cascade_to_bottom(b, progress);
+        return false;
+    }
+    const int player = entry.controller;
+    const int limit = entry.source->mana_value();
+    auto& library = b.players[player].library;
+    progress.exiled_cards.clear();
+    int hit = 0;
+    while (!library.empty()) {
+        const card& top = library.back().source;
+        const bool found = !top.has_type(card_type::land) && top.mana_value() < limit;
+        const auto moved = engine_detail::move_card(b, library.back().id, zone_destination{zone::exile});
+        if (!moved) break;
+        progress.exiled_cards.push_back(*moved);
+        if (found) {
+            hit = *moved;
+            break;
+        }
+    }
+    if (hit > 0 && grant_temporary_cast_permission(b, player, hit, mana_cost{}, false, false, {})) {
+        optional_choice_request request{b.priority.next_search_id++, player, entry.source->card_name,
+                                        "cast " + engine_detail::definition_at(b, *engine_detail::locate_card(b, hit)).card_name +
+                                            " without paying its mana cost"};
+        request.cast_object_id = hit;
+        progress.choice = std::move(request);
+        return true;
+    }
+    cascade_to_bottom(b, progress);
+    return false;
+}
+
 // separate_piles after the controller has separated them: the player chooses a pile and sacrifices
 // every permanent in it. True if resolution has to wait.
 bool continue_piles(Battle& b, const stack_entry& entry, resolution_progress& progress) {
@@ -1455,6 +1511,12 @@ void engine_detail::resume_resolution(Battle& b) {
         if (instruction.action == effect_action::copy_spell) {
             if (resolve_copy_spell(b, entry, progress, instruction)) return;
             ++progress.next_effect;
+            continue;
+        }
+        if (instruction.action == effect_action::cascade) {   // lane U
+            if (resolve_cascade(b, entry, progress)) return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
         if (instruction.action == effect_action::cast_exiled) {

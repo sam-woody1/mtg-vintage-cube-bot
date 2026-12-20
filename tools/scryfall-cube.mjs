@@ -84,6 +84,8 @@ handWrittenKeywords.add("mind swap");
 supportedKeywords.set("devoid", "devoid");
 for (const name of ["backup", "offspring", "wasp's sting", "boast", "monstrosity", "saddle", "ferocious", "eternalize"]) handWrittenKeywords.add(name);
 // Stage 7 part 6 (lane U): named keyword mechanics, written by hand.
+// Cascade is an engine keyword (the loader adds its trigger).
+supportedKeywords.set("cascade", "cascade");
 const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah"];
 for (const name of laneUKeywords) handWrittenKeywords.add(name);
 

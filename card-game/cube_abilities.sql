@@ -4022,3 +4022,8 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1389, 3, 'triggered', 'lose_life', 2, 'target_opponent', 1, NULL, NULL, 2),
     (1389, 4, 'triggered', 'destroy', 0, 'permanent', 1, 'token', NULL, 3),
     (1389, 5, 'triggered', 'sacrifice', 1, 'each_player', 1, NULL, 'creature', 4);
+
+-- Bloodbraid Challenger: Cascade / Haste / Escape—{3}{R}{G}, Exile three other cards from your graveyard.
+-- (The cascade keyword is generated; the loader adds its cast trigger.)
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack, escape_exiles)
+    VALUES (1400, '{3}{R}{G}', 0, 3);

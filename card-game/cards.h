@@ -215,7 +215,11 @@ enum class effect_action {
     pay_energy,              // "you may pay {E}{E}{E}" (amount N), or "you may pay any amount of {E}" (amount 0)
     monstrosity,             // lane T: "Monstrosity N" (rule 701.37): N +1/+1 counters if it isn't monstrous
     no_life_gain,            // lane T: the player can't gain life for the rest of the game
-    become_saddled           // lane T: saddle's "This Mount becomes saddled until end of turn"
+    become_saddled,          // lane T: saddle's "This Mount becomes saddled until end of turn"
+    // Lane U: cascade (rule 702.85a; the loader adds the cast trigger): exile cards from the top of
+    // the controller's library until a nonland card with lesser mana value than the source; they
+    // may cast it without paying its mana cost; the rest go on the bottom in a random order.
+    cascade
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -291,7 +295,8 @@ enum class keyword {
     // Reconfigure (rule 702.151): an Equipment creature that may attach to another creature. While
     // attached it isn't a creature and has no creature types (702.151b); its abilities are rows.
     reconfigure,
-    devoid           // lane T: "This card has no color" (rule 702.114): its mana cost gives it no colors
+    devoid,          // lane T: "This card has no color" (rule 702.114): its mana cost gives it no colors
+    cascade          // lane U: the loader adds its cast trigger (rule 702.85)
 };
 
 enum class card_type {

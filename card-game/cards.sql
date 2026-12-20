@@ -3460,4 +3460,9 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (602, 1, 'cast', 'destroy', 0, 'permanent', 1, 'artifact', 1, 1, NULL, NULL),
     (603, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, NULL, NULL, 1),
     (603, 2, 'triggered', 'lose_life', 2, 'target_opponent', 1, NULL, NULL, NULL, NULL, 2);
+-- Lane U: Cascade Herald: "Cascade" (the loader adds its cast trigger).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (604, 'Cascade Herald', '{2}{R}', 'Cascade', 2, 2);
+INSERT INTO card_types VALUES (604, 'Creature');
+INSERT INTO card_keywords VALUES (604, 'cascade');
 COMMIT;

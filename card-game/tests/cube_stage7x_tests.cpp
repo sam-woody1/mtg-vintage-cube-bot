@@ -16,7 +16,8 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage7x_cards_with_tests = {
-    "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew"};
+    "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew",
+    "Bloodbraid Challenger"};
 
 namespace {
 target at(int id) {
@@ -165,9 +166,49 @@ void test_wrecking_crew(const std::vector<card>& deck, const std::vector<card>& 
 }
 }
 
+void test_bloodbraid_challenger(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Bloodbraid Challenger";
+    fixture f(deck, all);
+    f.b.players[0].library.clear();
+    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    put_on_library_top(f.b, 0, f.get("Mountain"));
+    report(f.cast_with(name, pool_of(0, 0, 0, 1, 1, 3), {}), name, "cast for {3}{R}{G}");
+    resolve_pending(f.b);
+    const auto choice = optional_choice_for(f.b, 0);
+    int bolt = 0;
+    for (const auto& each : f.b.exile)
+        if (each.source->card_name == "Lightning Bolt") bolt = each.id;
+    report(choice && bolt && choice->cast_object_id == bolt, name, "cascade: exiles until Lightning Bolt");
+    report(apply_game_action(f.b, {0, permitted_cast_action{bolt, 0, {player(1)}, std::nullopt, {}}}), name,
+           "casts it without paying its mana cost");
+    resolve_pending(f.b);
+    const int challenger = f.first(0, name);
+    report(f.life(1) == 17 && challenger && f.has(challenger, keyword::haste), name, "Bolt resolves; it has haste");
+    report(f.b.players[0].library.size() == 1 && f.b.players[0].library.front().source->card_name == "Mountain",
+           name, "the land goes to the bottom");
+    // Escape: from the graveyard, exiling three other cards, and it cascades again.
+    fixture g(deck, all);
+    g.b.players[0].library.clear();
+    put_on_library_top(g.b, 0, g.get("Grizzly Bear"));
+    const int card = add_to_graveyard(g.b, 0, g.get(name));
+    std::vector<int> others;
+    for (int i = 0; i < 3; ++i) others.push_back(add_to_graveyard(g.b, 0, g.get("Mountain")));
+    g.b.players[0].mana = pool_of(0, 0, 0, 1, 1, 3);
+    cost_choice escape;
+    escape.exile_ids = others;
+    report(apply_game_action(g.b, {0, graveyard_cast_action{card, {}, std::nullopt, escape}}), name, "escapes");
+    resolve_pending(g.b);
+    const auto again = optional_choice_for(g.b, 0);
+    report(again && again->cast_object_id != 0, name, "an escaped Challenger cascades too");
+    report(again && choose_optional(g.b, 0, again->request_id, false), name, "declined");
+    resolve_pending(g.b);
+    report(g.count(0, name) == 1 && g.b.players[0].library.size() == 1, name, "the Bear goes back");
+}
+
 void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_batroc(deck, all);
     test_sicarian(deck, all);
     test_pest_infestation(deck, all);
     test_wrecking_crew(deck, all);
+    test_bloodbraid_challenger(deck, all);
 }

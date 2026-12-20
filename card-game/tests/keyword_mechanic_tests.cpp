@@ -183,6 +183,68 @@ void test_up_to_x_modes(const std::vector<card>& deck, const std::vector<card>& 
     CHECK(h.b.players[1].life == 20);
 }
 
+// Player 0's library from bottom to top; returns the IDs.
+std::vector<int> stack_library(fixture& f, const std::vector<std::string>& bottom_to_top) {
+    f.b.players[0].library.clear();
+    std::vector<int> ids;
+    for (const auto& name : bottom_to_top) ids.push_back(put_on_library_top(f.b, 0, f.get(name)));
+    return ids;
+}
+
+int exiled_named(const Battle& b, const std::string& name) {
+    for (const auto& each : b.exile)
+        if (each.source->card_name == name) return each.id;
+    return 0;
+}
+
+void test_cascade(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane U: cascade\n";
+    {   // A land and a card with mana value 3 are passed over; Lightning Bolt is cast for free.
+        fixture f(deck, all);
+        stack_library(f, {"Grizzly Bear", "Lightning Bolt", "Cascade Herald", "Mountain"});
+        CHECK(f.cast_with("Cascade Herald", pool_of(0, 0, 0, 1, 0, 2), {}));
+        resolve_pending(f.b);
+        const auto choice = optional_choice_for(f.b, 0);
+        CHECK(choice && choice->cast_object_id != 0);
+        const int bolt = exiled_named(f.b, "Lightning Bolt");
+        CHECK(bolt != 0 && choice && choice->cast_object_id == bolt);
+        CHECK(f.b.players[0].library.size() == 1);
+        bool offered = false;
+        for (const auto& action : legal_game_actions(f.b, 0))
+            if (const auto* cast = std::get_if<permitted_cast_action>(&action.payload))
+                offered = offered || cast->object_id == bolt;
+        CHECK(offered);
+        CHECK(apply_game_action(f.b, {0, permitted_cast_action{bolt, 0, {player(1)}, std::nullopt, {}}}));
+        CHECK(f.b.players[0].mana.total() == 0);   // without paying its mana cost
+        // The other exiled cards are on the bottom; the Bear never left the top.
+        const auto& library = f.b.players[0].library;
+        CHECK(library.size() == 3 && library.back().source->card_name == "Grizzly Bear");
+        CHECK(exiled_named(f.b, "Mountain") == 0 && exiled_named(f.b, "Cascade Herald") == 0);
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 17 && f.count(0, "Cascade Herald") == 1);
+    }
+    {   // Declined: every exiled card goes to the bottom.
+        fixture f(deck, all);
+        stack_library(f, {"Grizzly Bear", "Lightning Bolt", "Mountain"});
+        CHECK(f.cast_with("Cascade Herald", pool_of(0, 0, 0, 1, 0, 2), {}));
+        resolve_pending(f.b);
+        const auto choice = optional_choice_for(f.b, 0);
+        CHECK(choice && choose_optional(f.b, 0, choice->request_id, false));
+        resolve_pending(f.b);
+        const auto& library = f.b.players[0].library;
+        CHECK(library.size() == 3 && library.back().source->card_name == "Grizzly Bear");
+        CHECK(f.b.exile.empty() && f.b.players[1].life == 20);
+    }
+    {   // No hit: every card is exiled and put back on the bottom.
+        fixture f(deck, all);
+        stack_library(f, {"Mountain", "Cascade Herald"});
+        CHECK(f.cast_with("Cascade Herald", pool_of(0, 0, 0, 1, 0, 2), {}));
+        resolve_pending(f.b);
+        CHECK(!optional_choice_for(f.b, 0) && f.b.players[0].library.size() == 2 && f.b.exile.empty());
+        CHECK(f.count(0, "Cascade Herald") == 1);
+    }
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 600", "multikicker of nothing"},
@@ -199,6 +261,7 @@ void test_rejected_rows() {
         {"UPDATE card_ability_modes SET choose_max = 1 WHERE card_id = 603", "up to X of fewer modes"},
         {"UPDATE card_ability_modes SET max_x = 0 WHERE card_id = 603", "choose_min 0 without max_x"},
         {"UPDATE cards SET mana_cost = '{1}{B}' WHERE id = 603", "up to X without X"},
+        {"INSERT INTO card_keywords VALUES (565, 'cascade')", "cascade on a land"},
     };
     expect_rejected_rows(rows, "lane U rows");
 }
@@ -209,5 +272,6 @@ void run_keyword_mechanic_tests(const std::vector<card>& deck, const std::vector
     test_squad(deck, all);
     test_up_to_x_targets_spell(deck, all);
     test_up_to_x_modes(deck, all);
+    test_cascade(deck, all);
     test_rejected_rows();
 }

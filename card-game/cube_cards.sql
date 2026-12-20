@@ -2438,6 +2438,15 @@ INSERT INTO card_types VALUES (1398, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1398, 'Legendary');
 INSERT INTO card_subtypes VALUES (1398, 'Minsc');
 
+-- Bloodbraid Challenger (CubeList.txt line 400) https://scryfall.com/card/m3c/70/bloodbraid-challenger
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1400, 'Bloodbraid Challenger', '{3}{R}{G}', 'Cascade
+Haste
+Escape—{3}{R}{G}, Exile three other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)', 4, 3, NULL);
+INSERT INTO card_types VALUES (1400, 'Creature');
+INSERT INTO card_subtypes VALUES (1400, 'Elf'), (1400, 'Berserker');
+INSERT INTO card_keywords VALUES (1400, 'haste'), (1400, 'cascade');
+
 -- Figure of Fable (CubeList.txt line 401) https://scryfall.com/card/ecl/224/figure-of-fable
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1401, 'Figure of Fable', '{G/W}', '{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.

@@ -305,6 +305,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"monstrosity", effect_action::monstrosity},                                            // lane T
     {"no_life_gain", effect_action::no_life_gain},                                          // lane T
     {"become_saddled", effect_action::become_saddled},                                      // lane T
+    {"cascade", effect_action::cascade},                                                    // lane U
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -397,6 +398,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "flash_sacrifice") return keyword::flash_sacrifice;
     if (text == "reconfigure") return keyword::reconfigure;   // lane R
     if (text == "devoid") return keyword::devoid;             // lane T
+    if (text == "cascade") return keyword::cascade;           // lane U
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -623,6 +625,24 @@ static void add_cast_copy_trigger(card& c, bool storm) {
     effect copy(effect_event::triggered, effect_action::copy_spell, 0, target_kind::you, index);
     (storm ? copy.amount_is_storm : copy.amount_is_replicate) = true;
     c.effects.push_back(copy);
+}
+
+// Lane U: cascade (rule 702.85a): "When you cast this spell, exile cards from the top of your library
+// until you exile a nonland card whose mana value is less than this spell's. You may cast it without
+// paying its mana cost. Put the exiled cards on the bottom of your library in a random order."
+static void add_cascade(card& c) {
+    if (c.has_type(card_type::land)) throw std::runtime_error(c.card_name + ": cascade belongs to a spell");
+    int index = 0;
+    for (const auto& ability : c.triggers) index = std::max(index, ability.ability_index);
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::triggered) index = std::max(index, e.ability_index);
+    ++index;
+    triggered_ability cascade;
+    cascade.condition.event = trigger_event::cast;
+    cascade.condition.subject = trigger_subject::self;
+    cascade.ability_index = index;
+    c.triggers.push_back(cascade);
+    c.effects.push_back(effect(effect_event::triggered, effect_action::cascade, 0, target_kind::you, index));
 }
 
 // Persist (rule 702.79a): "When this permanent is put into a graveyard from the battlefield, if it
@@ -2812,6 +2832,11 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
             break;
+        case effect_action::cascade:   // lane U: only the loader writes it (keyword cascade)
+            if (t != target_kind::you || e.amount != 0 || e.event != effect_event::triggered || e.optional ||
+                !c.has_keyword(keyword::cascade))
+                fail("cascade comes from the cascade keyword");
+            break;
         case effect_action::become_saddled:   // lane T: a saddle ability's only instruction
             if (t != target_kind::self || e.amount != 0 || e.event != effect_event::activated || e.optional ||
                 std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(),
@@ -4541,6 +4566,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             if (each == keyword::exalted) add_exalted(c);
         if (c.has_keyword(keyword::ravenous)) add_ravenous(c);
         if (c.has_keyword(keyword::storm)) add_cast_copy_trigger(c, true);
+        if (c.has_keyword(keyword::cascade)) add_cascade(c);   // lane U
         if (c.has_keyword(keyword::persist)) add_persist(c);
         if (c.has_keyword(keyword::flash_sacrifice)) add_cleanup_sacrifice(c);
         if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
