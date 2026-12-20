@@ -149,6 +149,7 @@ static void show_board(const Battle& b, int acting){
         std::cout << "Player " << i << " (life " << b.players[i].life << ", "
                   << (b.players[i].poison > 0 ? std::to_string(b.players[i].poison) + " poison, " : std::string{})
                   << (b.players[i].energy > 0 ? std::to_string(b.players[i].energy) + " energy, " : std::string{})
+                  << (b.players[i].cant_gain_life ? "can't gain life, " : "")
                   << b.players[i].library.size() << " cards in library"
                   << (b.monarch == i ? ", the monarch" : "") << "):\n";
         show_battlefield(b, b.players[i]);

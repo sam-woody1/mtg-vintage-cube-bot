@@ -303,6 +303,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"sacrifice_put_unless_pays", effect_action::sacrifice_put_unless_pays},   // lane Q (Flash)
     {"get_energy", effect_action::get_energy}, {"pay_energy", effect_action::pay_energy},   // lane T
     {"monstrosity", effect_action::monstrosity},                                            // lane T
+    {"no_life_gain", effect_action::no_life_gain},                                          // lane T
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1401,8 +1402,12 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                 throw std::runtime_error("an optional counter can't have unless_pays");
             set_details(std::move(spec));
         }
-        if (row.supplied("target_filter"))
+        if (row.supplied("target_filter")) {
             e.filter = parse_target_filter(row.text("target_filter"), true);
+            // Lane T: "any other target": on 'any' only the term 'another' (not this permanent).
+            if (e.target == target_kind::any && row.text("target_filter") != "another")
+                throw std::runtime_error("target 'any' takes only target_filter 'another' (\"any other target\")");
+        }
         if (row.supplied("exile_if_dies")) e.exile_if_dies = row.flag("exile_if_dies");
         if (row.supplied("mana_until_end_of_combat")) {
             e.mana_until_end_of_combat = row.flag("mana_until_end_of_combat");
@@ -1916,9 +1921,9 @@ static void validate_target_filter(const card& c, const effect& e) {
                                 e.target == target_kind::previous_target ||
                                 e.target == target_kind::countered_source;
     if (!on_battlefield && e.target != target_kind::spell && e.target != target_kind::exile_card &&
-        !is_graveyard_card_target(e.target))
+        !is_graveyard_card_target(e.target) && e.target != target_kind::any)   // lane T: 'another' only
         throw std::runtime_error(c.card_name + ": target_filter needs a chosen card, spell or permanent target");
-    if (e.filter.another && (!on_battlefield || (!c.is_permanent() && !c.has_type(card_type::land)) ||
+    if (e.filter.another && ((!on_battlefield && e.target != target_kind::any) || (!c.is_permanent() && !c.has_type(card_type::land)) ||
                              e.event == effect_event::cast))
         throw std::runtime_error(c.card_name + ": 'another' needs a permanent's ability with a creature or permanent target");
     for (const auto& alternative : e.filter.alternatives) {
@@ -2178,8 +2183,11 @@ static void validate_effect_action(const card& c, const effect& e) {
         // Or "that much" life a gains_life event gained, or a cast spell's mana value. Lane O: "you may
         // mill that many cards" (deals_combat_damage) is a library look (look_rest 'mill').
         const bool combat = trigger != c.triggers.end() && trigger->condition.event == trigger_event::deals_combat_damage;
+        // Lane T: "it deals that much damage" after a dealt_damage event (Screaming Nemesis).
+        const bool dealt = trigger != c.triggers.end() && trigger->condition.event == trigger_event::dealt_damage;
         const bool amount_event = trigger != c.triggers.end() &&
-            (combat || trigger->condition.event == trigger_event::cast || trigger->condition.event == trigger_event::gains_life);
+            (combat || dealt || trigger->condition.event == trigger_event::cast ||
+             trigger->condition.event == trigger_event::gains_life);
         const bool mills = e.action == effect_action::library_look && e.look() && e.look()->mill_first;
         if (e.event != effect_event::triggered || !amount_event || e.amount != 0 ||
             (e.action != effect_action::damage && !(e.action == effect_action::lose_life && !combat) && !(mills && combat)))
@@ -2192,6 +2200,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::destroy && e.action != effect_action::double_counters &&
         e.action != effect_action::grant_trigger && e.action != effect_action::untap &&
         e.action != effect_action::attach_to_source &&
+        e.action != effect_action::no_life_gain &&      // lane T: "If a player is dealt damage this way"
         e.action != effect_action::create_token_copy)   // lane S: "a copy of it", as it last existed
         fail("target 'previous_target' works with adjust_stats, apply_continuous, put_counters, double_counters, "
              "damage, destroy, grant_trigger, untap and attach_to_source");
@@ -2755,6 +2764,13 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
             break;
+        case effect_action::no_life_gain:   // lane T: "they can't gain life for the rest of the game"
+            if ((t != target_kind::previous_target && t != target_kind::player && t != target_kind::target_opponent &&
+                 t != target_kind::opponent) ||
+                e.amount != 0 || e.optional)
+                fail("no_life_gain has amount 0 and target 'previous_target' (if it is a player), 'player', "
+                     "'target_opponent' or 'opponent'");
+            break;
         case effect_action::monstrosity:   // lane T: "Monstrosity N"
             if (t != target_kind::self || e.amount <= 0 || e.event != effect_event::activated || e.optional ||
                 e.condition != effect_condition::none)
@@ -3039,6 +3055,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"put_into_exile", trigger_event::put_into_exile}, {"gains_life", trigger_event::gains_life},
         {"becomes_level", trigger_event::becomes_level},
         {"becomes_monstrous", trigger_event::becomes_monstrous},   // lane T
+        {"dealt_damage", trigger_event::dealt_damage},             // lane T
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
         {"chapter", trigger_event::lore_counters},
         {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
@@ -4045,7 +4062,8 @@ static void validate_card(const card& c) {
             // Damage may follow any target; the other actions need a permanent ("it" can't be a player).
             const bool permanent_target = earlier && (earlier->target == target_kind::creature ||
                                                       earlier->target == target_kind::permanent);
-            if (!permanent_target && !(earlier && earlier->target == target_kind::any && e.action == effect_action::damage))
+            if (!permanent_target && !(earlier && earlier->target == target_kind::any && (e.action == effect_action::damage ||
+                                                                                    e.action == effect_action::no_life_gain)))
                 throw std::runtime_error(c.card_name + ": previous_target needs an earlier creature or permanent "
                                                        "target (or any target, for damage) in the same ability");
         }

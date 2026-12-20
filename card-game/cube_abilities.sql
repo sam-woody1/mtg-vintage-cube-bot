@@ -3947,3 +3947,10 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
          'Robot', NULL, NULL, 'indefinite', 'target_matches', 'noncreature'),
     (1132, 9, 'triggered', 'apply_continuous', 0, 'previous_target', 5, NULL, NULL, NULL, NULL, 'add_type',
          'Creature', NULL, NULL, 'indefinite', 'target_matches', 'noncreature');
+
+-- Screaming Nemesis: Haste / Whenever this creature is dealt damage, it deals that much damage to any
+-- other target. If a player is dealt damage this way, they can't gain life for the rest of the game.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1213, 1, 'dealt_damage', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, amount_from)
+    VALUES (1213, 1, 'triggered', 'damage', 0, 'any', 1, 'another', 'event_amount'),
+           (1213, 2, 'triggered', 'no_life_gain', 0, 'previous_target', 1, NULL, NULL);

@@ -8,6 +8,7 @@
 #include "hand_choice.h"
 #include "optional_choice.h"
 #include "test_support.h"
+#include "triggers.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -307,6 +308,60 @@ void test_ability_cost_reduction(const std::vector<card>& deck, const std::vecto
     CHECK(activation_mana_cost(g.b, 0, abilities.back(), object).mana_value() == 7);
 }
 
+void test_dealt_damage(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane T: \"whenever this is dealt damage\" and \"can't gain life\"\n";
+    fixture f(deck, all);
+    const int sponge = f.field(0, "Pain Sponge");
+    f.field(0, "Spiteful Imp");
+    f.b.players[1].life = 20;
+    target t;
+    t.permanent_id = sponge;
+    CHECK(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {t}) > 0);
+    CHECK(pass_pair(f.b));
+    // Both trigger: the sponge's damage and the imp's "can't gain life".
+    target opponent;
+    opponent.player_index = 1;
+    for (int i = 0; i < 2 && trigger_choice_player(f.b) == 0; ++i)
+        CHECK(apply_game_action(f.b, {0, trigger_action{0, {opponent}}}));
+    resolve_pending(f.b);
+    CHECK(f.b.players[1].life == 17 && find_permanent(f.b, sponge)->damage_marked == 3);
+    CHECK(f.b.players[1].cant_gain_life);
+    engine_detail::player_gains_life(f.b, 1, 5);
+    CHECK(f.b.players[1].life == 17);
+    engine_detail::player_gains_life(f.b, 0, 5);
+    CHECK(!f.b.players[0].cant_gain_life);
+    // Combat damage from two blockers at once: one trigger, all of it.
+    fixture g(deck, all);
+    const int attacker = g.field(1, "Pain Sponge");
+    const int first_bear = g.field(0, "Grizzly Bear");
+    const int second_bear = g.field(0, "Grizzly Bear");
+    g.b.players[0].life = 20;
+    g.next_upkeep_of(1);
+    advance_to(g.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(g.b, {g.index_of(1, attacker)}, {}));
+    resolve_pending(g.b);
+    advance_to(g.b, turn_step::declare_blockers);
+    CHECK(declare_blockers(g.b, {{g.index_of(0, first_bear), attacker}, {g.index_of(0, second_bear), attacker}}));
+    resolve_pending(g.b);
+    for (int i = 0; i < 10 && g.b.step != turn_step::combat_damage; ++i)
+        if (!pass_pair(g.b)) break;
+    assign_default_damage(g.b);
+    int triggers = 0;
+    for (int i = 0; i < 10; ++i) {
+        if (trigger_choice_player(g.b) == 1) {
+            ++triggers;
+            target me;
+            me.player_index = 0;
+            CHECK(apply_game_action(g.b, {1, trigger_action{0, {me}}}));
+        } else if (trigger_choice_player(g.b) >= 0) {
+            CHECK(choose_trigger(g.b, trigger_choice_player(g.b), 0));
+        } else if (g.b.priority.stack.empty() || !pass_pair(g.b)) {
+            break;
+        }
+    }
+    CHECK(triggers == 1 && g.b.players[0].life == 16);
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_triggers SET event = 'step_begins', subject = 'any', step = 'upkeep' WHERE card_id = 580 AND "
@@ -352,6 +407,11 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET object_filter = 'creature you_control' WHERE card_id = 590",
          "ability_cost_reduction with a controller term"},
         {"UPDATE card_static_abilities SET affects = 'self' WHERE card_id = 590", "ability_cost_reduction on itself"},
+        {"UPDATE card_effects SET target = 'you' WHERE card_id = 592", "no_life_gain for you"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 592", "no_life_gain with an amount"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 591", "event_amount damage with an amount"},
+        {"UPDATE card_effects SET action = 'draw', target = 'you' WHERE card_id = 591",
+         "event_amount draw after dealt_damage"},
     };
     expect_rejected_rows(rows, "lane T rows");
 }
@@ -365,5 +425,6 @@ void run_creature_trigger_tests(const std::vector<card>& deck, const std::vector
     test_boast_monstrosity(deck, all);
     test_discard_batch_and_end_step(deck, all);
     test_ability_cost_reduction(deck, all);
+    test_dealt_damage(deck, all);
     test_rejected_rows();
 }

@@ -19,7 +19,7 @@
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
     "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge", "Broadside Bombardiers", "Alpha Deathclaw",
-    "Inti, Seneschal of the Sun", "Forensic Gadgeteer", "Does Machines"};
+    "Inti, Seneschal of the Sun", "Forensic Gadgeteer", "Does Machines", "Screaming Nemesis"};
 
 namespace {
 target at(int id) {
@@ -320,6 +320,41 @@ void test_does_machines(const std::vector<card>& deck, const std::vector<card>& 
     report(f.power(ring) == 6 && f.toughness(ring) == 6, name, "an artifact creature just gets the counters");
 }
 
+void test_screaming_nemesis(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Screaming Nemesis";
+    fixture f(deck, all);
+    const int nemesis = f.field(0, name);
+    const int bear = f.field(1, "Grizzly Bear");
+    f.b.players[1].life = 20;
+    report(f.has(nemesis, keyword::haste), name, "haste");
+    // The opponent bolts it: it deals 3 to any other target.
+    engine_detail::grant_priority(f.b, 1);
+    const int bolt = f.b.players[1].hand[put_in_hand(f.b, 1, f.get("Lightning Bolt"))].id;
+    f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
+    report(apply_game_action(f.b, {1, play_action{bolt, {at(nemesis)}}}), name, "the opponent bolts it");
+    CHECK(pass_pair(f.b));
+    report(f.until_trigger(), name, "dealt damage: the trigger");
+    report(!apply_game_action(f.b, {0, trigger_action{0, {at(nemesis)}}}), name, "not itself (any other target)");
+    report(apply_game_action(f.b, {0, trigger_action{0, {player(1)}}}), name, "targets the opponent");
+    resolve_pending(f.b);
+    report(f.life(1) == 17 && f.b.players[1].cant_gain_life, name,
+           "3 damage; that player can't gain life for the rest of the game");
+    // At a creature: no life-gain ban for anyone.
+    fixture g(deck, all);
+    const int other = g.field(0, name);
+    const int victim = g.field(1, "Grizzly Bear");
+    engine_detail::grant_priority(g.b, 1);
+    const int shock = g.b.players[1].hand[put_in_hand(g.b, 1, g.get("Lightning Bolt"))].id;
+    g.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
+    CHECK(apply_game_action(g.b, {1, play_action{shock, {at(other)}}}));
+    CHECK(pass_pair(g.b));
+    report(g.until_trigger(), name, "dealt 3 damage");
+    CHECK(apply_game_action(g.b, {0, trigger_action{0, {at(victim)}}}));
+    resolve_pending(g.b);
+    report(!g.object(victim) && !g.b.players[0].cant_gain_life && !g.b.players[1].cant_gain_life, name,
+           "3 damage to a creature; no player is barred from gaining life");
+}
+
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
     fixture f(deck, all);
@@ -352,7 +387,8 @@ void test_headliner_scarlett(const std::vector<card>& deck, const std::vector<ca
     f.attack({scarlett});
     resolve_pending(f.b);
     advance_to(f.b, turn_step::declare_blockers);
-    report(!declare_blockers(f.b, {{f.index_of(1, blocker), 0}}), name, "the opponent's creatures can't block");
+    report(!declare_blockers(f.b, {{f.index_of(1, blocker), scarlett}}) && declare_blockers(f.b, {}), name,
+           "the opponent's creatures can't block");
     // Upkeep: exile the top card; it may be played this turn.
     fixture g(deck, all);
     g.field(0, name);
@@ -497,4 +533,5 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_inti(deck, all);
     test_forensic_gadgeteer(deck, all);
     test_does_machines(deck, all);
+    test_screaming_nemesis(deck, all);
 }

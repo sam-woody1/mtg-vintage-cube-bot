@@ -213,7 +213,8 @@ enum class effect_action {
     // Lane T (energy, rule 122.1g):
     get_energy,              // "you get {E}{E}": the controller gets `amount` energy counters
     pay_energy,              // "you may pay {E}{E}{E}" (amount N), or "you may pay any amount of {E}" (amount 0)
-    monstrosity              // lane T: "Monstrosity N" (rule 701.37): N +1/+1 counters if it isn't monstrous
+    monstrosity,             // lane T: "Monstrosity N" (rule 701.37): N +1/+1 counters if it isn't monstrous
+    no_life_gain             // lane T: the player can't gain life for the rest of the game
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

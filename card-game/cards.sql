@@ -498,8 +498,11 @@ CREATE TABLE card_triggers (
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
-        'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous')),
+        'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
+        'dealt_damage')),
     -- becomes_monstrous (lane T): subject 'self'; its monstrosity instruction made it monstrous.
+    -- dealt_damage (lane T): a permanent is dealt damage; once for all the damage it is dealt at the
+    -- same time. damage with amount_from 'event_amount' deals "that much damage".
     -- deals_combat_damage_to_creature (lane R): subject 'self', or 'attached' (the creature it
     -- equips); target 'event_object' is the creature dealt the damage.
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
@@ -1007,6 +1010,11 @@ CREATE TABLE card_triggers (
 --   "you may pay any amount of {E}", one question for each {E} until the answer is no. Rows with
 --   condition 'if_you_did' follow a payment of at least one {E}. amount_from 'energy_paid' (damage,
 --   amount 0, after a pay_energy of any amount in the same ability): "deals that much damage".
+--   target 'any' with target_filter 'another' (and no other term; lane T): "any other target", not
+--   the ability's source.
+--   no_life_gain (amount 0; target 'previous_target', 'player', 'target_opponent' or 'opponent'):
+--   the player can't gain life for the rest of the game (Player::cant_gain_life); a 'previous_target'
+--   that was a permanent does nothing ("If a player is dealt damage this way, ...").
 --   monstrosity (target 'self', amount N > 0, an activated ability's only instruction): "Monstrosity
 --   N" (rule 701.37): if the source isn't monstrous, N +1/+1 counters and it becomes monstrous,
 --   which triggers 'becomes_monstrous'. amount_from 'plus_sacrificed' (damage of an activated ability
@@ -3350,4 +3358,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
 INSERT INTO card_types VALUES (590, 'Artifact');
 INSERT INTO card_static_abilities (card_id, position, effect, amount, object_filter)
     VALUES (590, 1, 'ability_cost_reduction', 2, 'creature');
+-- Lane T: Pain Sponge: "Whenever this creature is dealt damage, it deals that much damage to target
+-- opponent." Spiteful Imp: "Whenever another creature you control is dealt damage, target opponent can't gain
+-- life for the rest of the game."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (591, 'Pain Sponge', '{1}{G}', 'Whenever this creature is dealt damage, it deals that much damage to target opponent.', 1, 5),
+    (592, 'Spiteful Imp', '{B}', 'Whenever another creature you control is dealt damage, target opponent can''t gain life for the rest of the game.', 1, 1);
+INSERT INTO card_types VALUES (591, 'Creature'), (592, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter) VALUES
+    (591, 1, 'dealt_damage', 'self', NULL),
+    (592, 1, 'dealt_damage', 'another', 'creature you_control');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from) VALUES
+    (591, 1, 'triggered', 'damage', 0, 'target_opponent', 1, 'event_amount'),
+    (592, 1, 'triggered', 'no_life_gain', 0, 'target_opponent', 1, NULL);
 COMMIT;

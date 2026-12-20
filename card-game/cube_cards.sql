@@ -1231,6 +1231,14 @@ INSERT INTO card_supertypes VALUES (1211, 'Legendary');
 INSERT INTO card_subtypes VALUES (1211, 'Spirit'), (1211, 'Warrior');
 INSERT INTO card_keywords VALUES (1211, 'haste');
 
+-- Screaming Nemesis (CubeList.txt line 213) https://scryfall.com/card/dsk/157/screaming-nemesis
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1213, 'Screaming Nemesis', '{2}{R}', 'Haste
+Whenever this creature is dealt damage, it deals that much damage to any other target. If a player is dealt damage this way, they can''t gain life for the rest of the game.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1213, 'Creature');
+INSERT INTO card_subtypes VALUES (1213, 'Spirit');
+INSERT INTO card_keywords VALUES (1213, 'haste');
+
 -- Seasoned Pyromancer (CubeList.txt line 214) https://scryfall.com/card/2x2/123/seasoned-pyromancer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1214, 'Seasoned Pyromancer', '{1}{R}{R}', 'When this creature enters, discard two cards, then draw two cards. For each nonland card discarded this way, create a 1/1 red Elemental creature token.

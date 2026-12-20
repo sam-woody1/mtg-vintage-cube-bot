@@ -33,7 +33,10 @@ enum class trigger_event {
     // Lane R: a creature deals combat damage to a creature (the object is the one dealing it; the
     // trigger's "that creature", target 'event_object', is the creature dealt damage). Once per creature.
     deals_combat_damage_to_creature,
-    becomes_monstrous     // lane T: the permanent becomes monstrous (rule 701.37b)
+    becomes_monstrous,    // lane T: the permanent becomes monstrous (rule 701.37b)
+    // Lane T: a permanent is dealt damage (the event's amount is how much: all of it dealt at the
+    // same time, once per permanent).
+    dealt_damage
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

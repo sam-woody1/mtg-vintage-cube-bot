@@ -201,6 +201,7 @@ void engine_detail::fire_delayed_triggers(Battle& b, trigger_step step) {
 
 void engine_detail::player_gains_life(Battle& b, int player, int amount) {
     if (player < 0 || player > 1 || amount <= 0) return;
+    if (b.players[player].cant_gain_life) return;   // lane T (Screaming Nemesis)
     gain_life(b.players[player], amount);
     game_event gained{trigger_event::gains_life, 0, player};
     gained.amount = amount;

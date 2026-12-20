@@ -282,6 +282,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::pay_energy:   // lane T: resolution asks and pays
         case effect_action::monstrosity:  // lane T: resolution knows its source
             break;
+        case effect_action::no_life_gain:   // lane T: only a player target; a creature "it" does nothing
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].cant_gain_life = true;
+            break;
         case effect_action::get_energy:   // lane T: "you get {E}{E}"
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].energy += e.amount;

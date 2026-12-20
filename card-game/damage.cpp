@@ -60,6 +60,14 @@ int lifelink_player(const Battle& b, int source_id) {
 
 void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
     std::vector<int> combat_dealers;   // each creature that deals combat damage here, once
+    // Lane T: each permanent dealt damage here, and how much in all ("whenever this is dealt damage").
+    std::vector<std::pair<int, int>> damaged;
+    const auto note_damaged = [&damaged](int id, int amount) {
+        const auto found = std::find_if(damaged.begin(), damaged.end(), [id](const auto& each) { return each.first == id; });
+        if (found == damaged.end()) damaged.push_back({id, amount});
+        else found->second = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
+                                                                       std::int64_t{found->second} + amount));
+    };
     int combat_batch = 0;   // combat damage dealt to players at the same time ("one or more creatures")
     for (const auto& hit : hits) {
         if (hit.amount <= 0) continue;
@@ -90,6 +98,7 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
             // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); one that
             // is also a creature is dealt damage as a creature too.
+            note_damaged(object->id, hit.amount);
             if (current_has_type(b, *object, card_type::planeswalker)) {
                 const int removed = std::min(object->counter_count("loyalty"), hit.amount);
                 if (removed > 0 && (object->counters["loyalty"] -= removed) == 0) object->counters.erase("loyalty");
@@ -111,6 +120,14 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                 engine_detail::raise_event(b, event);
             }
         }
+    }
+    for (const auto& [id, amount] : damaged) {
+        const permanent* object = find_permanent(b, id);
+        if (!object) continue;
+        engine_detail::game_event event{trigger_event::dealt_damage, id, object->controller};
+        event.object = permanent_filter_subject(b, *object);
+        event.amount = amount;
+        engine_detail::raise_event(b, event);
     }
     // "Whenever equipped creature deals combat damage": once, to however many it dealt damage.
     for (int id : combat_dealers) {
