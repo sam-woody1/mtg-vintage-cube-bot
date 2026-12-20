@@ -95,7 +95,8 @@ void test_channel_cost_reduction(const std::vector<card>& deck, const std::vecto
         report(!f.activate_from_hand(0, shrine, pool_of(0, 0, 0, 0, 2, 0)), name,
                "nonlegendary, land and opponent's legends don't reduce it");
         f.field(0, "Elder Warden");
-        const auto* ability = &f.get("Mossgate Shrine").activated_abilities.front();
+        const card shrine_card = f.get("Mossgate Shrine");   // get() returns a copy: keep it alive
+        const auto* ability = &shrine_card.activated_abilities.front();
         report(activation_mana_cost(f.b, 0, *ability).generic_cost == 1, name, "{1} less for one legendary creature");
         report(activation_mana_cost(f.b, 1, *ability).generic_cost == 1, name, "counted for the player who activates it");
         report(!f.activate_from_hand(0, shrine, pool_of(0, 0, 0, 0, 1, 0)), name, "{G} isn't enough with one");
@@ -105,7 +106,8 @@ void test_channel_cost_reduction(const std::vector<card>& deck, const std::vecto
     {   // Never below {0} generic, and colored mana is never reduced.
         fixture f(deck, all);
         for (int i = 0; i < 3; ++i) f.field(0, "Elder Warden");
-        const auto& ability = f.get("Mossgate Shrine").activated_abilities.front();
+        const card shrine_card = f.get("Mossgate Shrine");
+        const auto& ability = shrine_card.activated_abilities.front();
         const auto cost = activation_mana_cost(f.b, 0, ability);
         report(cost.generic_cost == 0 && cost.g_cost == 1, name, "three legends: {G}");
         const int shrine = f.in_hand(0, "Mossgate Shrine");
