@@ -1416,6 +1416,69 @@ worktrees and are merged, tested and mutation-checked together.
   XII (a creature Saga).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane T): creatures with counters, triggers and small statics (done, 463 playable)
+
+- Cards: The Wondrous Wasp, Headliner Scarlett, Sowing Mycospawn, Death-Greeter's Champion,
+  Thundertrap Trainer, Guide of Souls, Galvanic Discharge, Broadside Bombardiers, Alpha Deathclaw,
+  Inti, Seneschal of the Sun, Forensic Gadgeteer, Does Machines, Screaming Nemesis, Caustic Bronco,
+  Fanatic of Rhonas. Tests are in `tests/cube_stage7w_tests.cpp`. No new cube tokens (Forensic
+  Gadgeteer's Clue is 3001).
+- Engine, kicked triggers and offspring: `card_triggers.if_kicked` ("if it was kicked") on a card's
+  own cast or enters trigger; the permanent remembers its spell's kicker (`permanent::kicked`).
+  Offspring is kicker plus an `if_kicked` enters trigger doing `create_token_copy` of `self` with
+  the new `copy_power`/`copy_toughness` (both or neither): "a 1/1 token copy". Keyword `devoid`:
+  no colors from the mana cost.
+- Engine, backup: effect condition `another_target` ("if that's another creature"), on a chosen
+  target or `previous_target`.
+- Engine, energy (rule 122.1g): `Player::energy`; actions `get_energy` and `pay_energy` (target
+  `you`, a "may" by itself). A fixed amount is one question, asked only if the player has that
+  much; amount 0, "any amount of {E}", asks once per {E}. `if_you_did` rows follow a payment, and
+  amount_from `energy_paid` (damage, amount 0) is "that much damage". The CLI shows energy.
+- Engine, boast and monstrosity: activation condition `attacked_this_turn`
+  (`permanent::attacked_turn`) and `once_each_turn` (`permanent::ability_turns`) on
+  `card_activated_abilities`; amount_from `plus_sacrificed` (the amount plus the mana value of
+  what the activation's cost sacrificed, `stack_entry::cost_sacrificed_mana_value`). Action
+  `monstrosity` (target `self`) sets `permanent::monstrous` and raises the new trigger event
+  `becomes_monstrous`.
+- Engine, discards: a `discards` trigger may be `once_per_batch` (the cards one move discarded
+  together); impulse `then_play_until` `your_next_end_step` (a permission granted during its
+  player's turn before the end step ends that turn; otherwise in their next turn).
+- Engine, statics: `ability_cost_reduction` (amount N, `object_filter`): activated abilities of
+  matching permanents you control cost {N} less, generic only, never below one mana.
+- Engine, other: `target_matches` may be on `previous_target` ("if it isn't a creature"); trigger
+  event `dealt_damage` (once per permanent for damage dealt at the same time; `event_amount` is
+  how much); action `no_life_gain` (`Player::cant_gain_life`, checked by every life gain); target
+  `any` with target_filter `another`; saddle (`crew` N with `saddle` 1 on a Mount: other
+  creatures, by power, as a sorcery) with action `become_saddled` and conditions
+  `source_saddled`/`source_not_saddled`; activation condition `control_matching` (a target filter
+  of what you control; mana abilities too); `create_token_copy` of `self` from an ability
+  activated in a graveyard copies that card, with `copy_no_mana_cost`, `copy_colors` (needs
+  `copy_no_mana_cost`) and `copy_subtype` (eternalize, embalm).
+- Decisions: energy payments are optional choices, already handled by the legal actions, the CLI
+  and the replay policy. Saddle uses crew's tap choices: the legal actions count power (no crew
+  bonuses) and leave the source out, and the CLI says "Saddle".
+- Fixture cards 580-594 (Brood Kicker, Backup Squire, Void Sprite, Charge Cell, Arc Release,
+  Energy Tap, Boasting Brute, Swollen Wurm, Discard Muse, Delayed Spark, Tinker's Patron, Pain
+  Sponge, Spiteful Imp, Trail Mule, Embalmed Herald) and engine tests, with rejected rows, in
+  `tests/creature_trigger_tests.cpp`.
+- Known limits: Headliner Scarlett's card is exiled face up. `ability_cost_reduction` leaves mana
+  abilities alone. "If a player is dealt damage this way" doesn't check for prevented damage. A
+  saddled source that has left the battlefield counts as not saddled (no last known information).
+- Not yet: Kappa Cannoneer (improvise); Black Widow (cast the exiled card with any mana); Emperor
+  of Bones (adapt, "counters are put on" triggers and linked exile); Metamorphosis Fanatic
+  (miracle); Batroc (multikicker and up to X targets); Dauthi Voidwalker (void counters on exiled
+  cards and a graveyard replacement); Malcolm (chorus counters and casting a discarded card free);
+  Hexing Squelcher (granted ward with a life cost; "spells you control can't be countered");
+  Badgermole Cub (earthbend, and extra mana when tapping creatures); Quantum Riddler (warp and a
+  draw replacement); Leader, Super-Genius (connive and a connive replacement); Cloak and Dagger
+  (exile from hand or battlefield, linked); Emeritus of Ideation (becoming prepared again); Abhorrent
+  Oculus (manifest dread); Anointed Peacekeeper (naming a card); Moonshadow ("one or more permanent
+  cards put into your graveyard from anywhere" as one batch); Plagon (toughness-greater-than-power
+  counts and assigning combat damage by toughness); Wolverine (a damage replacement that heals);
+  Hexdrinker (level up); Keen-Eyed Curator (card types among cards exiled with it); Bloodbraid
+  Challenger (cascade).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
