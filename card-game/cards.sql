@@ -748,6 +748,22 @@ CREATE TABLE card_triggers (
 --   change_control (a chosen 'creature' or 'permanent', amount 0): "gain control of target
 --   artifact", for as long as it stays on the battlefield. With target 'event_targets' in a
 --   trigger with targets_permanent: "gain control of those permanents".
+--   Lane P: exchange_control is exactly two rows of one ability (and mode), each with a chosen
+--   'creature' or 'permanent' target, amount 0, no option or condition: their controllers
+--   exchange control of the two (rule 701.12b). Nothing happens if either target is illegal as
+--   it resolves or both have the same controller.
+--   Lane P: continuous_operation 'set_creature_types' (continuous_argument: creature types
+--   separated by spaces) replaces the permanent's creature types and keeps its artifact,
+--   enchantment and land types (and a planeswalker card's own subtypes): "becomes a green Elk
+--   creature" makes a Food a Food Elk. Target 'previous_target' also works with untap.
+--   Lane P: target filter terms 'colored' ("one or more colors") and 'colorless', and keyword
+--   terms (flying, haste, trample, vigilance, deathtouch, lifelink, reach, menace,
+--   indestructible, hexproof, first_strike, double_strike; a permanent's current keywords):
+--   'creature trample|creature haste'.
+--   Lane P: emblem_grant_keyword (a planeswalker's loyalty ability, target 'you', amount 0,
+--   target_filter one card type and nothing else, continuous_operation 'grant_keyword'): an
+--   emblem with "Lands you control have indestructible", a lasting effect on every permanent of
+--   that type its controller controls, now and later.
 --   attach with target 'created_token' in a triggered ability, after its create_token: "attach
 --   this Equipment to it" (optional 1: "you may"; not asked if no token was created).
 --   amount_from 'event_amount' (damage or lose_life, amount 0) in a cast trigger is the spell's

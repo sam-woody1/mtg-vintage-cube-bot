@@ -1215,6 +1215,56 @@ worktrees and are merged, tested and mutation-checked together.
   modal trigger is still refused. Candelabra's X targets and modal activated abilities share one
   listing loop.
 
+### Part 6 (lane P): the remaining planeswalkers (done, 419 playable)
+
+- Cards: Oko, Thief of Crowns; Tezzeret, Cruel Captain; Ugin, Eye of the Storms; Minsc & Boo,
+  Timeless Heroes; Nissa, Who Shakes the World. Tests are in `tests/cube_stage7s_tests.cpp`. Cube
+  token 3500 (Boo, a legendary 1/1 red Hamster with trample and haste).
+- Engine, control and types: `exchange_control`, two rows of one ability, each with a chosen
+  creature or permanent target. The first row remembers its permanent
+  (`resolution_progress::exchange_first`); the second swaps the two controllers. Nothing happens
+  if either target is illegal or both now have the same controller (rule 701.12b). Continuous
+  operation `set_creature_types` (layer 4) replaces creature types and keeps artifact,
+  enchantment and land types (`is_noncreature_subtype`), and a planeswalker's own subtypes. Oko's
+  Food becomes a Food Elk. Target `previous_target` also works with `untap`.
+- Engine, filters: the terms `colored` and `colorless`, and keyword terms (`flying`, `haste`,
+  `trample`, `vigilance`, `deathtouch`, `lifelink`, `reach`, `menace`, `indestructible`,
+  `hexproof`, `first_strike`, `double_strike`). Keywords are read from a permanent's current
+  characteristics, so a granted haste counts. `filter_subject::keywords` carries them, and the
+  continuous-effect dependency check reads them in the color and ability layers.
+- Engine, searches: `search_library` with amount -1 searches for any number of cards; the
+  searcher stops by answering with no card. `search_destination 'exile'`: with `then_play`, the
+  cards it exiles may be played as an impulse would allow. `library_search.cpp` hands the moved
+  cards to the instruction's follow-ups (Ugin's −11).
+- Engine, sacrifices: a sacrifice (optional or not) counts as done for `if_you_did` only if
+  something was sacrificed. A reflexive ability set up after a sacrifice of one creature carries
+  that creature as it last existed (`sacrificed_snapshot`, on `stack_entry::sacrificed`).
+  `amount_from 'event_amount'` in a `reflexive` row (damage, draw or gain_life) is its power, and
+  condition `sacrificed_matches` with `condition_filter` checks it ("If the sacrificed creature was
+  a Hamster").
+- Engine, mana and emblems: static `extra_mana_when_tapped` (`object_filter`, and the new column
+  `card_static_abilities.mana`). It is a triggered mana ability (rule 605.1b): when its
+  controller taps a matching permanent for mana, the mana is added at once, unrestricted
+  (`mana_abilities.cpp`). `emblem_grant_keyword` (a planeswalker's emblem, target `you`,
+  `target_filter` one card type, `grant_keyword`) adds a lasting global continuous effect on that
+  type for its controller ("Lands you control have indestructible").
+- No new decisions: the CLI, legal actions and the replay policy already handle every choice
+  these cards ask for (trigger targets, up-to targets, any-number searches, sacrifices).
+- Fixture cards 500-508 and engine tests, with rejected rows, in
+  `tests/planeswalker_extra_tests.cpp`.
+- Known limits: Nissa's extra mana looks at the permanent as it is after the ability is paid, so
+  a Forest sacrificed for its own mana adds none. Only a mana ability with {T} in its cost
+  triggers it, not an ability that taps the Forest some other way. An emblem's static effect lives as a continuous effect, not in
+  `Battle::emblems`, so the CLI doesn't list it as an emblem. Tezzeret's "If it's not a creature"
+  is a `previous_target` filter checked row by row, with the 0/0 and Robot rows before the row
+  that makes it a creature.
+- Not yet: Karn, Scion of Urza (counters on cards in exile, an opponent choosing among revealed
+  cards, a choice among exiled cards, and a "+1/+1 for each artifact" token). Kaito, Bane of
+  Nightmares (ninjutsu, a planeswalker that is a creature during your turn, "for each opponent
+  who lost life this turn"). Saheeli, Sublime Artificer (layer 1 "becomes a copy" until end of
+  turn). Tamiyo, Collector of Tales (naming a card, and "can't cause you to discard or sacrifice").
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

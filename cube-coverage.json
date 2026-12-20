@@ -8,13 +8,13 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "7c4a661e3a338112aee72e04a4a3c77cf5ff94e992ed9f7c4d46a0466eaff207",
-      "entries": 86
+      "sha256": "b39f187d2cf8e0cdbbb1c041609a23c43068d3265011e2e51bd0d679864a36ca",
+      "entries": 90
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "e1b7326d8036ecfa258c2461725c01df1764ed4676778ff0fc074272aa901f5f",
-      "entries": 426
+      "sha256": "8e9a85a3660aa64a04d81e48f1a1d3423826023e3a955ba878466fbbd922323a",
+      "entries": 431
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
@@ -34,8 +34,8 @@
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 414,
-      "registered_without_gameplay": 138
+      "implemented_with_behaviour_test": 419,
+      "registered_without_gameplay": 133
     },
     "tags": {
       "activated_ability": 216,
@@ -11611,7 +11611,7 @@
         "special_permanent_type",
         "tap_or_untap_effect"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 298,
@@ -12265,7 +12265,7 @@
         "special_permanent_type",
         "tap_or_untap_effect"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 315,
@@ -12356,7 +12356,7 @@
         "alternative_or_additional_cost",
         "special_permanent_type"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 317,
@@ -15471,7 +15471,7 @@
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 399,
@@ -17117,7 +17117,7 @@
         "special_permanent_type",
         "tokens"
       ],
-      "implementation": "registered_without_gameplay"
+      "implementation": "implemented_with_behaviour_test"
     },
     {
       "line": 437,
