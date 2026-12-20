@@ -33,6 +33,10 @@ struct permanent : card_instance {
     int attached_to = 0;   // an Equipment: the object ID of the creature it is attached to (0: none)
     // Counters by kind: "+1/+1", "-1/-1" or a name such as "wish" (rule 122). A permanent that
     // changes zones is a new object without them.
+    std::vector<int> exhausted_abilities{};        // exhaust: activated abilities (by index) already used
+    std::vector<int> exhausted_mana_abilities{};   // ... and mana abilities
+    // "Activate only once each turn": a mana ability's index and the turn it was last activated in.
+    std::map<int, int> mana_ability_turns{};
     std::map<std::string, int> counters{};
     int counter_count(const std::string& kind) const {
         const auto found = counters.find(kind);
@@ -71,6 +75,9 @@ struct Player {
     // "Until your next turn, you may cast sorcery spells as though they had flash": ends as this
     // player's next turn begins (expire_until_turn_of).
     bool sorceries_as_flash = false;
+    // "You gain protection from everything until your next turn" (rule 702.16): no spell or ability
+    // can target this player and all damage to them is prevented. Ends with expire_until_turn_of.
+    bool protection_from_everything = false;
 };
 
 void lose_life (Player& player, int amount);

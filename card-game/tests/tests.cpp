@@ -696,6 +696,7 @@ int main() {
         run_subtype_effect_tests(deck, all);
         run_combat_restriction_tests(deck, all);
         run_impulse_tests(deck, all);
+        run_artifact_mana_tests(deck, all);
         run_divided_copy_tests(deck, all);
       }
         run_cube_card_tests(deck, all);
@@ -739,6 +740,7 @@ int main() {
         run_cube_stage7i_tests(deck, all);
         run_cube_stage7j_tests(deck, all);
         run_cube_stage7k_tests(deck, all);
+        run_cube_stage7m_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

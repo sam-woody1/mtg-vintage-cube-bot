@@ -10,7 +10,10 @@ enum class zone_replacement_kind {
     exile_uncast_creature,
     exile_opponents_graveyard_cards,
     exile_spell_on_exit,
-    exile_if_dies       // a creature that would die this turn is exiled instead (Battle::exile_if_dies)
+    exile_if_dies,      // a creature that would die this turn is exiled instead (Battle::exile_if_dies)
+    // "If this would enter, you may discard a land card instead. If you do, put it onto the
+    // battlefield. If you don't, put it into its owner's graveyard."
+    discard_land_or_graveyard
 };
 
 struct zone_replacement_rule {

@@ -39,6 +39,18 @@ bool condition_requires_tapped(const Battle& b, zone_replacement_kind kind, int 
     }
 }
 
+// The land cards `player` could discard for "you may discard a land card instead": those in their
+// hand that aren't already moving in this batch (another card's discard included).
+std::vector<int> discardable_lands(const Battle& b, int player) {
+    std::vector<int> ids;
+    for (const auto& each : b.players[player].hand) {
+        const bool moving = std::any_of(b.zone_moves->moves.begin(), b.zone_moves->moves.end(),
+                                        [&](const planned_zone_move& plan) { return plan.move.object_id == each.id; });
+        if (each.source->has_type(card_type::land) && !moving) ids.push_back(each.id);
+    }
+    return ids;
+}
+
 bool already_applied(const planned_zone_move& plan, const replacement_source& source) {
     return std::any_of(plan.applied.begin(), plan.applied.end(), [&](const auto& item) {
         return item.object_id == source.object_id && item.rule_index == source.rule_index;
@@ -60,7 +72,8 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
         for (std::size_t i = 0; i < card.zone_replacements.size(); ++i) {
             const auto rule = card.zone_replacements[i];
             if (rule.kind == zone_replacement_kind::enter_tapped ||
-                rule.kind == zone_replacement_kind::pay_life_or_enter_tapped) {
+                rule.kind == zone_replacement_kind::pay_life_or_enter_tapped ||
+                rule.kind == zone_replacement_kind::discard_land_or_graveyard) {
                 add({object_id, i + 1, rule});
             } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns ||
@@ -146,6 +159,11 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
         case zone_replacement_kind::exile_if_dies:
             plan.move.destination = {zone::exile};
             break;
+        case zone_replacement_kind::discard_land_or_graveyard:
+            // With no land card to discard it goes to its owner's graveyard instead of entering.
+            if (!discardable_lands(b, entry_controller(plan)).empty()) plan.payment = source;
+            else plan.move.destination = {zone::graveyard};
+            break;
     }
 }
 
@@ -165,7 +183,14 @@ std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
         return std::nullopt;
     }
     while (true) {
-        if (plan.payment) {
+        if (plan.payment && plan.payment->rule.kind == zone_replacement_kind::discard_land_or_graveyard) {
+            const int player = entry_controller(plan);
+            // Another card entering in this batch may have taken the last land card.
+            if (!discardable_lands(b, player).empty())
+                return unanswered_choice{index, player, zone_choice_kind::discard_land, {*plan.payment}};
+            plan.payment.reset();
+            plan.move.destination = {zone::graveyard};
+        } else if (plan.payment) {
             const int player = entry_controller(plan);
             // Another move in this batch may have reserved some of this life.
             if (life_available(b, player) >= plan.payment->rule.life)
@@ -196,7 +221,9 @@ bool engine_detail::token_enters_tapped(const Battle& b, const card_ref& definit
     // can't pay life as it's created: the loader refuses pay_life_or_enter_tapped on one.
     bool tapped = false;
     const permanent object{{definition, 0, {0, controller}}, controller};
-    entering_replacements(b, object, false, 0, [&](const replacement_source&) { tapped = true; });
+    entering_replacements(b, object, false, 0, [&](const replacement_source& source) {
+        if (source.rule.kind != zone_replacement_kind::discard_land_or_graveyard) tapped = true;
+    });
     return tapped;
 }
 
@@ -221,6 +248,12 @@ bool engine_detail::plan_zone_moves(Battle& b) {
                                  definition_at(b, *moving).card_name, {}};
     for (const auto& option : batch.choices) view.options.push_back(describe(b, option));
     if (next->kind == zone_choice_kind::pay_life) view.life_cost = batch.choices.front().rule.life;
+    if (next->kind == zone_choice_kind::discard_land) {   // the land cards that may be discarded
+        view.options.clear();
+        for (int id : discardable_lands(b, next->player))
+            view.options.push_back({zone_replacement_kind::discard_land_or_graveyard, id,
+                                    definition_at(b, *locate_card(b, id)).card_name});
+    }
     batch.choice = std::move(view);
     return false;
 }
@@ -246,6 +279,17 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
         if (selection == 1) batch.life_reserved[player] += amount;
         else plan.move.destination.enters_tapped = true;
         plan.payment.reset();
+    } else if (batch.choice->kind == zone_choice_kind::discard_land) {
+        const auto& lands = batch.choice->options;
+        if (static_cast<std::size_t>(selection) > lands.size()) return false;
+        plan.payment.reset();
+        if (selection == 0) {
+            plan.move.destination = {zone::graveyard};   // "If you don't, put it into its owner's graveyard"
+        } else {
+            // The discard happens with the move it replaces part of (`plan` is no longer valid after this).
+            const int land = lands[static_cast<std::size_t>(selection) - 1].source_id;
+            batch.moves.push_back({zone_move{land, {zone::graveyard}, true}, player, player, false, {}, {}});
+        }
     } else {
         if (static_cast<std::size_t>(selection) >= batch.choices.size()) return false;
         apply(b, plan, batch.choices[selection]);

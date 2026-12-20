@@ -45,6 +45,12 @@ const handWrittenStats = new Set(["Adeline, Resplendent Cathar"]);
 // Storm is a keyword the engine knows; replicate is a hand-written cost option (Stage 7 part 3, lane H).
 supportedKeywords.set("storm", "storm");
 handWrittenKeywords.add("replicate");
+// Stage 7 part 4 (lane J): imprint and exhaust are written by hand (an enters trigger with a linked
+// exile; the exhaust flag on the abilities).
+for (const name of ["imprint", "exhaust"]) handWrittenKeywords.add(name);
+// Meld cards whose own text is complete without melding: "(Melds with ...)" is reminder text, and
+// the card that melds them isn't in the cube. Printed as an ordinary single-faced card.
+const standaloneMeldCards = new Set(["The Mightstone and Weakstone"]);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||
@@ -120,7 +126,8 @@ const faceOffset = 4000;
 
 function printedRows(entry) {
   if (!faceLayouts.has(entry.layout)) {
-    if (entry.layout !== "normal") throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
+    if (entry.layout !== "normal" && !(entry.layout === "meld" && standaloneMeldCards.has(entry.name)))
+      throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
     return printedFace(entry, idOffset + entry.source_line, entry.keywords ?? [], entry);
   }
   const [front, face] = entry.card_faces ?? [];

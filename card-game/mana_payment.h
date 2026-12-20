@@ -14,7 +14,8 @@ struct mana_payment_request {
     int id;
     int player;
     std::string source_name;   // the card asking for payment
-    std::string spell_name;    // the spell that is countered if they don't pay
+    std::string spell_name;    // the spell that is countered if they don't pay; empty for the
+                               // source's own "you may pay {4}. If you do, ..." (pay_mana)
     mana_cost cost;
 };
 

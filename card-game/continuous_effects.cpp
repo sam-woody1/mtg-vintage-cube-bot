@@ -279,6 +279,7 @@ bool add_continuous_effect(Battle& b, const continuous_effect& effect) {
 
 void expire_until_turn_of(Battle& b, int player) {
     b.players[player].sorceries_as_flash = false;
+    b.players[player].protection_from_everything = false;
     auto& effects = b.continuous_effects;
     effects.erase(std::remove_if(effects.begin(), effects.end(),
                                  [&](const continuous_effect& effect) { return effect.until_turn_of == player; }),

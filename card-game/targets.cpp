@@ -41,6 +41,12 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
         if (!engine_detail::is_chosen_target(e.target)) continue;
         target_spec spec{e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
                          printed_colors(c), e.target_optional, e.target_group};
+        if (e.targets_x) {
+            // "X target lands": X of them (`divided_targets` carries X), all different.
+            spec.group = divided_target_group;
+            for (std::size_t n = 0; n < divided_targets; ++n) specs.push_back(spec);
+            continue;
+        }
         if (e.divided) {
             // Different objects, each named once (rule 115.3); none is a legal choice ("any number").
             spec.group = divided_target_group;
@@ -51,6 +57,14 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
         specs.push_back(spec);
     }
     return specs;
+}
+
+std::size_t engine_detail::counted_targets(const stack_entry& entry) {
+    if (entry.kind == stack_entry_kind::activated_ability)
+        for (const effect& e : entry.source->effects)
+            if (e.targets_x && e.event == entry.event && e.ability_index == entry.ability_index)
+                return static_cast<std::size_t>(std::max(entry.x, 0));
+    return entry.division.size();
 }
 
 const effect* divided_instruction(const card& c, effect_event when, int ability_index, const std::vector<int>& modes) {
@@ -283,6 +297,8 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
                finds_spell(b, spec, controller, t.stack_id);
     }
     if (t.stack_id != 0 || t.player_index < 0 || t.player_index > 1) return false;
+    // A player with protection from everything can't be targeted (rule 702.16b).
+    if (t.permanent_index == -1 && b.players[t.player_index].protection_from_everything) return false;
     if (t.permanent_index == -1)
         return kind == target_kind::any || kind == target_kind::player ||
                (kind == target_kind::target_opponent && controller >= 0 && t.player_index == 1 - controller);

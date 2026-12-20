@@ -140,6 +140,7 @@ struct resolution_progress {
     std::shared_ptr<const stack_entry> copy_of{};
     int copies_left = -1;
     bool copy_paid = false;
+    std::optional<bool> flip_won;   // this ability's last coin flip (flip_coin), if it has flipped
 };
 
 struct priority_state {

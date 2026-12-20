@@ -56,6 +56,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
     if (ability.if_graveyard_count > 0 &&
         static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
+    if (!ability.if_source_filter.empty()) {   // "if this artifact is tapped"
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || !matches_filter(ability.if_source_filter, permanent_filter_subject(b, *object), controller))
+            return;
+    }
     if (ability.condition.evoked) {
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;

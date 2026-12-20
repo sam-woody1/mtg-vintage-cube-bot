@@ -42,6 +42,7 @@ struct legend_rule_choice {
 struct mana_choice {
     int player;
     std::vector<mana_cost> options;
+    int more = 0;   // how many more times the player picks after this one ("for each counter removed")
 };
 
 bool pending_game_event(const Battle& b);
@@ -49,6 +50,7 @@ bool pending_game_event(const Battle& b);
 // more legendary permanents with the same name. Returns false if nobody does.
 bool start_legend_rule_choice(Battle& b);
 // Pauses resolution while `player` picks one of `options` to add to their mana pool.
-void start_mana_choice(Battle& b, int player, const std::vector<mana_cost>& options);
+// `times`: the player picks that many times, one mana each ("one mana of any color for each").
+void start_mana_choice(Battle& b, int player, const std::vector<mana_cost>& options, int times = 1);
 void continue_after_game_event(Battle& b);
 }

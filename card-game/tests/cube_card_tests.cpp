@@ -61,6 +61,7 @@ std::vector<ability_cost> printed_costs(const card& c) {
         return parse_mana_cost(symbols);
     };
     std::vector<ability_cost> costs;
+    std::optional<ability_cost> modal_cost;
     std::istringstream lines(std::regex_replace(c.rules_text, reminder, ""));
     for (std::string line; std::getline(lines, line);) {
         while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
@@ -68,6 +69,13 @@ std::vector<ability_cost> printed_costs(const card& c) {
         // An ability word ("Metalcraft — {T}: ...") isn't part of the cost.
         const auto dash = line.find(" \xE2\x80\x94 ");
         if (dash != std::string::npos && line.find_first_of("{:") > dash) line = line.substr(dash + 5);
+        // A modal activated ability ("cost: Choose one —" and a bullet for each mode) is written as
+        // one ability for each mode, all with that cost (Umezawa's Jitte).
+        if (line.rfind("\xE2\x80\xA2", 0) == 0) {
+            if (modal_cost) costs.push_back(*modal_cost);
+            continue;
+        }
+        modal_cost.reset();
         std::smatch match;
         // Loyalty abilities: "+N:", "0:", "−N:" or "−X:" (a Unicode minus sign).
         static const std::regex loyalty_cost("^(\\+|\xE2\x88\x92)?(\\d+|X): ");
@@ -112,7 +120,8 @@ std::vector<ability_cost> printed_costs(const card& c) {
         printed.sacrifices = static_cast<int>(std::distance(
             std::sregex_iterator(cost.begin(), cost.end(), sacrifice_other), std::sregex_iterator()));
         printed.return_to_hand = cost.find("Return this") != std::string::npos;
-        costs.push_back(printed);
+        if (line.find(": Choose one") != std::string::npos) modal_cost = printed;   // its bullets follow
+        else costs.push_back(printed);
     }
     // "As an additional cost to cast this spell, sacrifice a ...": one entry for the spell itself.
     static const std::regex additional(R"(As an additional cost to cast this spell, sacrifice (a|an) )");

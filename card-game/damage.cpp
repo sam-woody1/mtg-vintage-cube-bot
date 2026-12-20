@@ -53,8 +53,14 @@ int lifelink_player(const Battle& b, int source_id) {
 }
 
 void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
+    std::vector<int> combat_dealers;   // each creature that deals combat damage here, once
     for (const auto& hit : hits) {
         if (hit.amount <= 0) continue;
+        const bool dealt = hit.recipient.permanent_id == 0 ? valid_player(hit.recipient.player)
+                                                           : find_permanent(b, hit.recipient.permanent_id) != nullptr;
+        if (dealt && hit.combat &&
+            std::find(combat_dealers.begin(), combat_dealers.end(), hit.source_id) == combat_dealers.end())
+            combat_dealers.push_back(hit.source_id);
         if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer))
             gain_life(b.players[gainer], hit.amount);
         if (hit.recipient.permanent_id == 0) {
@@ -78,6 +84,14 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                                                             std::int64_t{object->damage_marked} + hit.amount));
             object->hit_by_deathtouch = object->hit_by_deathtouch || hit.deathtouch;
         }
+    }
+    // "Whenever equipped creature deals combat damage": once, to however many it dealt damage.
+    for (int id : combat_dealers) {
+        const permanent* source = find_permanent(b, id);
+        if (!source) continue;
+        engine_detail::game_event event{trigger_event::deals_any_combat_damage, source->id, source->controller};
+        event.object = permanent_filter_subject(b, *source);
+        engine_detail::raise_event(b, event);
     }
 }
 
@@ -176,6 +190,10 @@ void engine_detail::deal_damage(Battle& b, std::vector<damage_hit> hits) {
                 hit.preventable = false;
     // Protection prevents damage from sources with its quality (rule 702.16e).
     for (auto& hit : hits) {
+        // A player with protection from everything: all damage to them is prevented.
+        if (hit.preventable && hit.recipient.permanent_id == 0 && valid_player(hit.recipient.player) &&
+            b.players[hit.recipient.player].protection_from_everything)
+            hit.amount = 0;
         if (hit.amount <= 0 || !hit.preventable || hit.recipient.permanent_id <= 0) continue;
         const permanent* object = find_permanent(b, hit.recipient.permanent_id);
         const auto source = describe_source(b, hit.source_id);

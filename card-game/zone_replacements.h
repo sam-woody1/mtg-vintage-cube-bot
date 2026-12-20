@@ -5,7 +5,9 @@
 #include <array>
 #include <string>
 
-enum class zone_choice_kind { order, pay_life };
+// discard_land: "you may discard a land card instead" (Mox Diamond). The options are the land
+// cards in the player's hand (source_id: the card's object ID).
+enum class zone_choice_kind { order, pay_life, discard_land };
 
 struct zone_replacement_option {
     zone_replacement_kind kind;
@@ -25,7 +27,8 @@ struct zone_replacement_choice {
 int zone_choice_player(const Battle& b);
 std::optional<zone_replacement_choice> zone_choice_for(const Battle& b, int viewer);
 // Order choices use a zero-based option index. Payment choices use 0 to
-// decline and 1 to pay. A stale choice ID is rejected.
+// decline and 1 to pay. A discard_land choice uses 0 to decline (the card goes to its owner's
+// graveyard) and N to discard the Nth listed land card. A stale choice ID is rejected.
 bool choose_zone_replacement(Battle& b, int player, int request_id, int selection);
 
 namespace engine_detail {

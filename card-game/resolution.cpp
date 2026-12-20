@@ -39,6 +39,11 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::not_nth_resolution: return progress.resolution_number != instruction.condition_count;
         case effect_condition::target_mv_at_most_colors_spent: return true;   // resolution checks the target
         case effect_condition::source_matches: return true;       // resolution checks the source
+        case effect_condition::lost_flip: return progress.flip_won && !*progress.flip_won;
+        case effect_condition::won_flip: return progress.flip_won && *progress.flip_won;
+        case effect_condition::no_target_chosen:
+            return std::all_of(entry.targets.begin(), entry.targets.end(),
+                               [](const stack_target& each) { return engine_detail::no_target(each); });
     }
     return false;
 }
@@ -167,6 +172,15 @@ int source_power(const Battle& b, int source_object_id) {
     return known == b.last_known_power.end() ? 0 : std::max(known->second, 0);
 }
 
+// How many `kind` counters the source has, or had as it last existed on the battlefield.
+int source_counters(const Battle& b, int source_object_id, const std::string& kind) {
+    if (const permanent* object = find_permanent(b, source_object_id)) return object->counter_count(kind);
+    const auto known = b.last_known_counters.find(source_object_id);
+    if (known == b.last_known_counters.end()) return 0;
+    const auto found = known->second.find(kind);
+    return found == known->second.end() ? 0 : found->second;
+}
+
 // How many permanents `player` controls that match `filter`.
 int count_controlled(const Battle& b, int player, const target_filter& filter, int source_id) {
     int count = 0;
@@ -195,7 +209,9 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
     const effect& instruction = entry.source->effects[progress.order[progress.next_effect - 1]];
     const int count = instruction.amount_is_x ? entry.x
                     : instruction.amount_is_colors_spent ? entry.colors_spent   // converge
-                                                         : instruction.amount;
+                    : instruction.amount_is_source_counters
+                        ? source_counters(b, entry.source_object_id, instruction.counter_kind)
+                        : instruction.amount;
     // "Half the number of cards in your library, rounded up", counted as the draws begin.
     const int half_library = static_cast<int>((b.players[entry.controller].library.size() + 1) / 2);
     while (!progress.players_left.empty()) {
@@ -229,8 +245,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 break;
             default: {
                 const int chooser = instruction.action == effect_action::discard ? player : entry.controller;
-                // discard_chosen's "you may choose" is an up-to choice, not a yes or no first.
-                const bool up_to = instruction.action == effect_action::discard_chosen && instruction.optional;
+                // "You may choose" (and imprint's "you may exile a card from your hand") is an up-to
+                // choice, not a yes or no first.
+                const bool up_to = instruction.optional &&
+                    (instruction.action == effect_action::discard_chosen ||
+                     (instruction.action == effect_action::exile_chosen && instruction.target == target_kind::you));
                 if (engine_detail::start_hand_discard(b, chooser, player, count, filter, up_to)) return true;
             }
         }
@@ -558,6 +577,25 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 return true;
             }
             break;
+        case effect_action::flip_coin:   // the game's seeded generator: a replay flips the same way
+            progress.flip_won = engine_rng::below(b.rng, 2) == 0;
+            return false;
+        case effect_action::player_protection:   // ends as the controller's next turn begins
+            b.players[entry.controller].protection_from_everything = true;
+            return false;
+        case effect_action::remove_counters_for_mana: {
+            // Every counter of the kind comes off; each one removed adds one mana, chosen one at a time.
+            permanent* source = find_permanent(b, entry.source_object_id);
+            const int removed = source ? source->counter_count(instruction.counter_kind) : 0;
+            if (removed <= 0) return false;
+            source->counters.erase(instruction.counter_kind);
+            if (instruction.mana().size() > 1) {
+                start_mana_choice(b, entry.controller, instruction.mana(), removed);
+                return true;
+            }
+            for (int i = 0; i < removed; ++i) add_mana(b.players[entry.controller].mana, instruction.mana().front());
+            return false;
+        }
         default:
             break;
     }
@@ -575,6 +613,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     if (instruction.amount_kicked > 0 && entry.kicked) {   // "it deals 4 damage instead"
         effect with_amount = instruction;
         with_amount.amount = instruction.amount_kicked;
+        apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_source_counters) {   // "for each burden counter on this"
+        effect with_amount = instruction;
+        with_amount.amount = source_counters(b, entry.source_object_id, instruction.counter_kind);
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_recipient_artifacts) {
         effect with_amount = instruction;
@@ -672,7 +714,7 @@ void engine_detail::resolve_top(Battle& b) {
     }
 
     const auto specs = targets_needed(entry.source, entry.event, entry.ability_index, entry.source_object_id,
-                                      entry.modes, entry.division.size());
+                                      entry.modes, engine_detail::counted_targets(entry));
     if (specs.size() != entry.targets.size()) {
         finish_resolution(b, entry, true);
         return;
@@ -764,12 +806,38 @@ void engine_detail::resume_resolution(Battle& b) {
             ++progress.next_effect;
             continue;
         }
+        if (instruction.targets_x) {
+            // "Untap X target lands": each one that is still a legal target (rule 608.2b).
+            ++progress.next_effect;
+            for (int n = 0; n < entry.x; ++n) {
+                const auto at = progress.next_target++;
+                if (!progress.legal_targets[at]) continue;
+                apply_effect(b, entry.controller, instruction, locate_target(b, entry.targets[at]), entry.id,
+                             entry.source->card_name);
+            }
+            continue;
+        }
+        if (instruction.action == effect_action::pay_mana) {
+            // "You may pay {4}": the controller pays from their mana pool or declines. "If you do"
+            // rows follow a payment.
+            if (!progress.payment_answer) {
+                progress.choice = mana_payment_request{b.priority.next_search_id++, entry.controller,
+                                                       entry.source->card_name, {}, instruction.mana().front()};
+                return;
+            }
+            progress.did_optional = *progress.payment_answer;
+            progress.payment_answer.reset();
+            ++progress.next_effect;
+            continue;
+        }
         const bool chosen_target = is_chosen_target(instruction.target);
         const bool target_legal = !chosen_target || progress.legal_targets[progress.next_target];
         // "You may": ask as the instruction resolves. An instruction whose target became illegal
         // does nothing, so there is nothing to ask.
         bool declined = false;
-        const bool choose_up_to = instruction.action == effect_action::discard_chosen;
+        const bool choose_up_to = instruction.action == effect_action::discard_chosen ||
+                                  (instruction.action == effect_action::exile_chosen &&
+                                   instruction.target == target_kind::you);
         // "You may remove a counter from it": one question for each kind of counter it has, in
         // turn; the first yes removes one of that kind, and no yes at all is declining.
         const bool counter_of_choice =
@@ -920,9 +988,16 @@ void engine_detail::resume_resolution(Battle& b) {
                     for (std::size_t i = 0; i < field.size(); ++i)
                         if (field[i].id == source->id) chosen = target{player, static_cast<int>(i)};
                 }
-        } else if (instruction.target == target_kind::self || instruction.target == target_kind::event_object) {
-            // The same object only: one that left and came back is new (rule 400.7).
-            const int wanted = instruction.target == target_kind::self ? entry.source_object_id : entry.event_object_id;
+        } else if (instruction.target == target_kind::self || instruction.target == target_kind::event_object ||
+                   instruction.target == target_kind::attached) {
+            // The same object only: one that left and came back is new (rule 400.7). "Equipped
+            // creature": what the source is attached to now, or was as it left the battlefield.
+            int wanted = instruction.target == target_kind::self ? entry.source_object_id : entry.event_object_id;
+            if (instruction.target == target_kind::attached) {
+                const permanent* source = find_permanent(b, entry.source_object_id);
+                const auto known = b.last_known_attachment.find(entry.source_object_id);
+                wanted = source ? source->attached_to : known != b.last_known_attachment.end() ? known->second : 0;
+            }
             for (int player = 0; player < 2; ++player) {
                 const auto& field = b.players[player].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i)

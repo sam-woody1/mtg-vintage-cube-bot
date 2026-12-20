@@ -37,10 +37,17 @@ static bool play_land_object(Battle& b, int player_index, int object_id, card_re
     if (!is_main_phase_of(b, player_index) || !b.priority.stack.empty()) return false;
     if (p.lands_played_this_turn >= land_plays_allowed(b, player_index)) return false;
 
+    const auto from = engine_detail::locate_card(b, object_id);
+    const int card_id = from ? engine_detail::identity_at(b, *from).id : 0;
     if (!engine_detail::request_card_move(b, object_id, {zone::battlefield, player_index}))
         return false;
     p.lands_played_this_turn++;
-    engine_detail::game_event played{trigger_event::plays_land, 0, player_index};
+    // The land played ("When you play another land"): the permanent it became, or the card where
+    // it still is while its move waits for a replacement choice.
+    int played_id = object_id;
+    for (const permanent& each : p.battlefield)
+        if (each.identity.id == card_id) played_id = each.id;
+    engine_detail::game_event played{trigger_event::plays_land, played_id, player_index};
     played.nth_this_turn = p.lands_played_this_turn;
     played.object = card_filter_subject(land, player_index);
     engine_detail::raise_event(b, played);
@@ -64,11 +71,14 @@ static bool plain_land_play(const std::vector<target>& targets, const std::optio
 }
 
 namespace {
-bool may_spend_on(mana_restriction restriction, const card& spell) {
+// `spell`: the spell the mana pays for; null for a cost that isn't a spell's.
+bool may_spend_on(mana_restriction restriction, const card* spell) {
     switch (restriction) {
         case mana_restriction::none: return true;
-        case mana_restriction::artifact_spells: return spell.has_type(card_type::artifact);
-        case mana_restriction::legendary_spells_uncounterable: return spell.has_supertype(card_supertype::legendary);
+        case mana_restriction::artifact_spells: return spell && spell->has_type(card_type::artifact);
+        case mana_restriction::legendary_spells_uncounterable:
+            return spell && spell->has_supertype(card_supertype::legendary);
+        case mana_restriction::not_nonartifact_spells: return !spell || spell->has_type(card_type::artifact);
     }
     return false;
 }
@@ -87,32 +97,24 @@ struct spell_payment {
     int colors = 0;   // how many colors of mana it spends (converge, sunburst)
 };
 
-// Restricted mana the spell may use is spent before unrestricted mana of the same color,
-// since it is good for nothing else.
-std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spell, const mana_cost& cost,
-                                                const cost_choice& choice,
-                                                const std::optional<mana_pool>& allocation) {
+// Restricted mana the spell (or, with no spell, the other cost) may use is spent before
+// unrestricted mana of the same color, since it is good for less. `life`: what the player has
+// left for Phyrexian symbols.
+std::optional<spell_payment> plan_payment(const Player& p, const card* spell, int life, const mana_cost& cost,
+                                          const cost_choice& mana_choice,
+                                          const std::optional<mana_pool>& allocation) {
     mana_pool combined = p.mana;
     for (const auto& extra : p.restricted_mana)
         if (may_spend_on(extra.restriction, spell)) {
             mana_pool copy = extra.mana;
             for (int i = 0; i < 6; ++i) *pool_slots(combined, i) += *pool_slots(copy, i);
         }
-    // "Pay X life": X is chosen as the spell is cast and paid with the other costs; a player can
-    // pay only as much life as they have (rule 119.4).
-    cost_choice mana_choice = choice;
-    int x_life = 0;
-    if (spell.x_life_cost) {
-        if (choice.x < 0) return std::nullopt;   // paying more life than you have fails below
-        x_life = choice.x;
-        mana_choice.x = 0;
-    }
-    const auto chosen = choose_payment(combined, p.life - x_life, cost, mana_choice, allocation);
+    const auto chosen = choose_payment(combined, life, cost, mana_choice, allocation);
     if (!chosen) return std::nullopt;
     mana_pool after = combined;
     if (!(allocation ? pay(after, chosen->mana, *allocation) : pay(after, chosen->mana))) return std::nullopt;
 
-    spell_payment result{p.mana, p.restricted_mana, chosen->life + x_life};
+    spell_payment result{p.mana, p.restricted_mana, chosen->life};
     for (int i = 0; i < 6; ++i) {
         int used = *pool_slots(combined, i) - *pool_slots(after, i);
         if (i < 5 && used > 0) ++result.colors;   // WUBRG; colorless mana has no color
@@ -133,6 +135,31 @@ std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spe
                             result.restricted.end());
     return result;
 }
+
+std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spell, const mana_cost& cost,
+                                                const cost_choice& choice,
+                                                const std::optional<mana_pool>& allocation) {
+    // "Pay X life": X is chosen as the spell is cast and paid with the other costs; a player can
+    // pay only as much life as they have (rule 119.4).
+    cost_choice mana_choice = choice;
+    int x_life = 0;
+    if (spell.x_life_cost) {
+        if (choice.x < 0) return std::nullopt;   // paying more life than you have fails below
+        x_life = choice.x;
+        mana_choice.x = 0;
+    }
+    auto result = plan_payment(p, &spell, p.life - x_life, cost, mana_choice, allocation);
+    if (result) result->life += x_life;
+    return result;
+}
+}
+
+std::optional<engine_detail::cost_payment> engine_detail::plan_cost_payment(
+    const Player& p, int life, const mana_cost& cost, const cost_choice& choice,
+    const std::optional<mana_pool>& allocation) {
+    auto planned = plan_payment(p, nullptr, life, cost, choice, allocation);
+    if (!planned) return std::nullopt;
+    return cost_payment{planned->mana, std::move(planned->restricted), planned->life};
 }
 
 // Whether an alternative cost's condition lets the player use it now.

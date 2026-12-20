@@ -1,0 +1,156 @@
+key untaps anything | UPDATE card_effects SET target_filter='another' WHERE card_id=1341 AND ability_index=1
+key untaps itself | UPDATE card_effects SET target_filter='artifact' WHERE card_id=1341 AND ability_index=1
+key untaps only yours | UPDATE card_effects SET target_filter='another artifact you_control' WHERE card_id=1341 AND ability_index=1
+key untap free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1341 AND ability_index=1
+key untap no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1341 AND ability_index=1
+key taps instead | UPDATE card_effects SET action='tap' WHERE card_id=1341 AND ability_index=1
+key evasion for two | UPDATE card_activated_abilities SET mana_cost='{2}' WHERE card_id=1341 AND ability_index=2
+key evasion no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1341 AND ability_index=2
+key evasion is cant block | UPDATE card_effects SET action='cant_block' WHERE card_id=1341 AND ability_index=2
+key no evasion | DELETE FROM card_effects WHERE card_id=1341 AND ability_index=2; DELETE FROM card_activated_abilities WHERE card_id=1341 AND ability_index=2
+city one mana | UPDATE cards SET produces='{C}' WHERE id=1526
+city three mana | UPDATE cards SET produces='{C}{C}{C}' WHERE id=1526
+city any land play | UPDATE card_triggers SET subject='any' WHERE card_id=1526
+city any player | UPDATE card_triggers SET player='any' WHERE card_id=1526
+city opponent | UPDATE card_triggers SET player='opponent' WHERE card_id=1526
+city no trigger | DELETE FROM card_triggers WHERE card_id=1526; DELETE FROM card_effects WHERE card_id=1526
+crypt one mana | UPDATE cards SET produces='{C}' WHERE id=1323
+crypt three mana | UPDATE cards SET produces='{C}{C}{C}' WHERE id=1323
+crypt 2 damage | UPDATE card_effects SET amount=2 WHERE card_id=1323 AND position=2
+crypt damage on a win | UPDATE card_effects SET condition='won_flip' WHERE card_id=1323 AND position=2
+crypt damage always | UPDATE card_effects SET condition=NULL WHERE card_id=1323 AND position=2
+crypt damage to opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1323 AND position=2
+crypt loses life | UPDATE card_effects SET action='lose_life' WHERE card_id=1323 AND position=2
+crypt every upkeep | UPDATE card_triggers SET player='any' WHERE card_id=1323
+crypt opponent upkeep | UPDATE card_triggers SET player='opponent' WHERE card_id=1323
+crypt draw step | UPDATE card_triggers SET step='draw' WHERE card_id=1323
+crypt no trigger | DELETE FROM card_triggers WHERE card_id=1323; DELETE FROM card_effects WHERE card_id=1323
+vault two mana | UPDATE cards SET produces='{C}{C}' WHERE id=1340
+vault untaps | DELETE FROM card_static_abilities WHERE card_id=1340
+vault pay three | UPDATE card_effects SET mana='{3}' WHERE card_id=1340 AND action='pay_mana'
+vault pay five | UPDATE card_effects SET mana='{5}' WHERE card_id=1340 AND action='pay_mana'
+vault untap when declined | UPDATE card_effects SET condition=NULL WHERE card_id=1340 AND action='untap_source'
+vault upkeep any player | UPDATE card_triggers SET player='any' WHERE card_id=1340 AND ability_index=1
+vault no upkeep trigger | DELETE FROM card_triggers WHERE card_id=1340 AND ability_index=1; DELETE FROM card_effects WHERE card_id=1340 AND ability_index=1
+vault damage 2 | UPDATE card_effects SET amount=2 WHERE card_id=1340 AND ability_index=2
+vault damage when untapped | UPDATE card_triggers SET if_source_matches=NULL WHERE card_id=1340 AND ability_index=2; UPDATE card_effects SET condition=NULL, condition_filter=NULL WHERE card_id=1340 AND ability_index=2
+vault damage if untapped | UPDATE card_triggers SET if_source_matches='untapped' WHERE card_id=1340 AND ability_index=2; UPDATE card_effects SET condition_filter='untapped' WHERE card_id=1340 AND ability_index=2
+vault damage to opponent | UPDATE card_effects SET target='opponent' WHERE card_id=1340 AND ability_index=2
+vault damage at upkeep | UPDATE card_triggers SET step='upkeep' WHERE card_id=1340 AND ability_index=2
+vault damage every draw step | UPDATE card_triggers SET player='any' WHERE card_id=1340 AND ability_index=2
+vault no damage | DELETE FROM card_triggers WHERE card_id=1340 AND ability_index=2; DELETE FROM card_effects WHERE card_id=1340 AND ability_index=2
+ring protection without casting | UPDATE card_triggers SET from_zone=NULL WHERE card_id=1369 AND ability_index=1
+ring protection from hand | UPDATE card_triggers SET from_zone='hand' WHERE card_id=1369 AND ability_index=1
+ring no protection | DELETE FROM card_triggers WHERE card_id=1369 AND ability_index=1; DELETE FROM card_effects WHERE card_id=1369 AND event='triggered' AND ability_index=1
+ring not indestructible | DELETE FROM card_keywords WHERE card_id=1369
+ring upkeep any player | UPDATE card_triggers SET player='any' WHERE card_id=1369 AND ability_index=2
+ring upkeep gains | UPDATE card_effects SET action='gain_life' WHERE card_id=1369 AND action='lose_life'
+ring upkeep opponent loses | UPDATE card_effects SET target='opponent' WHERE card_id=1369 AND action='lose_life'
+ring upkeep counts charge | UPDATE card_effects SET counter_kind='charge' WHERE card_id=1369 AND action='lose_life'
+ring upkeep fixed 1 | UPDATE card_effects SET amount=1, amount_from=NULL, counter_kind=NULL WHERE card_id=1369 AND action='lose_life'
+ring no upkeep | DELETE FROM card_triggers WHERE card_id=1369 AND ability_index=2; DELETE FROM card_effects WHERE card_id=1369 AND event='triggered' AND ability_index=2
+ring no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1369
+ring costs mana | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1369
+ring two counters | UPDATE card_effects SET amount=2 WHERE card_id=1369 AND action='put_counters'
+ring charge counters | UPDATE card_effects SET counter_kind='charge' WHERE card_id=1369 AND action='put_counters'
+ring no counter | DELETE FROM card_effects WHERE card_id=1369 AND action='put_counters'
+ring draws one | UPDATE card_effects SET amount=1, amount_from=NULL, counter_kind=NULL WHERE card_id=1369 AND action='draw'
+ring draws first | UPDATE card_effects SET position=3 WHERE card_id=1369 AND action='put_counters'
+ring opponent draws | UPDATE card_effects SET target='opponent' WHERE card_id=1369 AND action='draw'
+relic mana four colors | UPDATE card_mana_abilities SET produces='{W}|{U}|{B}|{R}' WHERE card_id=1363
+relic mana colorless | UPDATE card_mana_abilities SET produces='{C}' WHERE card_id=1363
+relic mana no tap | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1363
+relic charge no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1363
+relic charge two | UPDATE card_effects SET amount=2 WHERE card_id=1363 AND action='put_counters'
+relic charge wrong kind | UPDATE card_effects SET counter_kind='burden' WHERE card_id=1363 AND action='put_counters'
+relic mana at upkeep | UPDATE card_triggers SET step='upkeep' WHERE card_id=1363
+relic mana at main2 | UPDATE card_triggers SET step='main2' WHERE card_id=1363
+relic mana any player | UPDATE card_triggers SET player='any' WHERE card_id=1363
+relic mana one color | UPDATE card_effects SET mana='{W}' WHERE card_id=1363 AND action='remove_counters_for_mana'
+relic mana four colors each | UPDATE card_effects SET mana='{W}|{U}|{B}|{R}' WHERE card_id=1363 AND action='remove_counters_for_mana'
+relic removes burden | UPDATE card_effects SET counter_kind='burden' WHERE card_id=1363 AND action='remove_counters_for_mana'
+relic no trigger | DELETE FROM card_triggers WHERE card_id=1363; DELETE FROM card_effects WHERE card_id=1363 AND event='triggered'
+stones -4/-5 | UPDATE card_effects SET continuous_power=-4 WHERE card_id=1371 AND position=1
+stones -5/-3 | UPDATE card_effects SET continuous_toughness=-3 WHERE card_id=1371 AND position=1
+stones target required | UPDATE card_effects SET target_optional=NULL WHERE card_id=1371 AND position=1; UPDATE card_effects SET condition=NULL WHERE card_id=1371 AND position=2
+stones draw always | UPDATE card_effects SET target_optional=1, condition=NULL WHERE card_id=1371
+stones draw one | UPDATE card_effects SET amount=1 WHERE card_id=1371 AND position=2
+stones draw three | UPDATE card_effects SET amount=3 WHERE card_id=1371 AND position=2
+stones opponent draws | UPDATE card_effects SET target='opponent' WHERE card_id=1371 AND position=2
+stones no trigger | DELETE FROM card_triggers WHERE card_id=1371; DELETE FROM card_effects WHERE card_id=1371
+stones one mana | UPDATE card_mana_abilities SET produces='{C}' WHERE card_id=1371
+stones unrestricted | UPDATE card_mana_abilities SET spend_restriction='none' WHERE card_id=1371
+stones artifact spells only | UPDATE card_mana_abilities SET spend_restriction='artifact_spells' WHERE card_id=1371
+stones no tap | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1371
+jitte one counter | UPDATE card_effects SET amount=1 WHERE card_id=1361 AND event='triggered'
+jitte three counters | UPDATE card_effects SET amount=3 WHERE card_id=1361 AND event='triggered'
+jitte burden counters | UPDATE card_effects SET counter_kind='burden' WHERE card_id=1361 AND event='triggered'
+jitte player damage only | UPDATE card_triggers SET event='deals_combat_damage' WHERE card_id=1361
+jitte no trigger | DELETE FROM card_triggers WHERE card_id=1361; DELETE FROM card_effects WHERE card_id=1361 AND event='triggered'
+jitte pump free | UPDATE card_activated_abilities SET remove_counter_kind=NULL, remove_counter_count=0 WHERE card_id=1361 AND ability_index=2
+jitte pump costs two | UPDATE card_activated_abilities SET remove_counter_count=2 WHERE card_id=1361 AND ability_index=2
+jitte pump +1/+2 | UPDATE card_effects SET continuous_power=1 WHERE card_id=1361 AND ability_index=2
+jitte pump +2/+1 | UPDATE card_effects SET continuous_toughness=1 WHERE card_id=1361 AND ability_index=2
+jitte shrink free | UPDATE card_activated_abilities SET remove_counter_kind=NULL, remove_counter_count=0 WHERE card_id=1361 AND ability_index=3
+jitte shrink -2/-1 | UPDATE card_effects SET continuous_power=-2 WHERE card_id=1361 AND ability_index=3
+jitte shrink -1/-2 | UPDATE card_effects SET continuous_toughness=-2 WHERE card_id=1361 AND ability_index=3
+jitte shrink yours only | UPDATE card_effects SET target_filter='you_control' WHERE card_id=1361 AND ability_index=3
+jitte life free | UPDATE card_activated_abilities SET remove_counter_kind=NULL, remove_counter_count=0 WHERE card_id=1361 AND ability_index=4
+jitte life 3 | UPDATE card_effects SET amount=3 WHERE card_id=1361 AND ability_index=4
+jitte life 1 | UPDATE card_effects SET amount=1 WHERE card_id=1361 AND ability_index=4
+jitte opponent gains | UPDATE card_effects SET target='opponent' WHERE card_id=1361 AND ability_index=4
+jitte equip 1 | UPDATE card_activated_abilities SET mana_cost='{1}' WHERE card_id=1361 AND ability_index=5
+jitte equip 3 | UPDATE card_activated_abilities SET mana_cost='{3}' WHERE card_id=1361 AND ability_index=5
+vivi mana costs 1 | UPDATE card_mana_abilities SET mana_cost='{1}' WHERE card_id=1418
+vivi mana taps | UPDATE card_mana_abilities SET tap_source=1 WHERE card_id=1418
+vivi mana any turn | UPDATE card_mana_abilities SET condition=NULL WHERE card_id=1418
+vivi mana many times | UPDATE card_mana_abilities SET once_per_turn=0 WHERE card_id=1418
+vivi mana swapped | UPDATE card_mana_abilities SET produces='{R}|{U}' WHERE card_id=1418
+vivi mana green | UPDATE card_mana_abilities SET produces='{U}|{G}' WHERE card_id=1418
+vivi mana fixed | UPDATE card_mana_abilities SET variable=NULL WHERE card_id=1418
+vivi any spell | UPDATE card_triggers SET filter=NULL WHERE card_id=1418
+vivi creature spells | UPDATE card_triggers SET filter='creature' WHERE card_id=1418
+vivi any caster | UPDATE card_triggers SET player='any' WHERE card_id=1418
+vivi opponent casts | UPDATE card_triggers SET player='opponent' WHERE card_id=1418
+vivi two counters | UPDATE card_effects SET amount=2 WHERE card_id=1418 AND position=1
+vivi no counter | DELETE FROM card_effects WHERE card_id=1418 AND position=1
+vivi 2 damage | UPDATE card_effects SET amount=2 WHERE card_id=1418 AND position=2
+vivi damages you | UPDATE card_effects SET target='you' WHERE card_id=1418 AND position=2
+vivi no damage | DELETE FROM card_effects WHERE card_id=1418 AND position=2
+vivi power 1 | UPDATE cards SET power=1 WHERE id=1418
+loot mana free | UPDATE card_mana_abilities SET mana_cost='' WHERE card_id=1443
+loot mana no tap | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1443
+loot mana not exhaust | UPDATE card_mana_abilities SET exhaust=0 WHERE card_id=1443
+loot mana two | UPDATE card_mana_abilities SET produces='{W}{W}|{U}{U}|{B}{B}|{R}{R}|{G}{G}' WHERE card_id=1443
+loot mana costs blue | UPDATE card_mana_abilities SET mana_cost='{U}' WHERE card_id=1443
+loot draw free | UPDATE card_activated_abilities SET mana_cost='' WHERE card_id=1443 AND ability_index=2
+loot draw costs red | UPDATE card_activated_abilities SET mana_cost='{R}' WHERE card_id=1443 AND ability_index=2
+loot draw no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1443 AND ability_index=2
+loot draw not exhaust | UPDATE card_activated_abilities SET exhaust=0 WHERE card_id=1443 AND ability_index=2
+loot draws two | UPDATE card_effects SET amount=2 WHERE card_id=1443 AND ability_index=2
+loot damage costs blue | UPDATE card_activated_abilities SET mana_cost='{U}' WHERE card_id=1443 AND ability_index=3
+loot damage no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1443 AND ability_index=3
+loot damage not exhaust | UPDATE card_activated_abilities SET exhaust=0 WHERE card_id=1443 AND ability_index=3
+loot 2 damage | UPDATE card_effects SET amount=2 WHERE card_id=1443 AND ability_index=3
+loot damage creatures only | UPDATE card_effects SET target='creature' WHERE card_id=1443 AND ability_index=3
+loot no haste | DELETE FROM card_keywords WHERE card_id=1443 AND keyword='haste'
+loot no vigilance | DELETE FROM card_keywords WHERE card_id=1443 AND keyword='vigilance'
+loot no double strike | DELETE FROM card_keywords WHERE card_id=1443 AND keyword='double_strike'
+chrome any card | UPDATE card_effects SET look_filter=NULL WHERE card_id=1319
+chrome lands too | UPDATE card_effects SET look_filter='nonartifact' WHERE card_id=1319
+chrome artifacts too | UPDATE card_effects SET look_filter='nonland' WHERE card_id=1319
+chrome two cards | UPDATE card_effects SET amount=2 WHERE card_id=1319
+chrome any color | UPDATE card_mana_abilities SET variable=NULL WHERE card_id=1319; UPDATE card_effects SET link=NULL WHERE card_id=1319
+chrome no red | UPDATE card_mana_abilities SET produces='{W}|{U}|{B}|{G}' WHERE card_id=1319
+chrome no tap | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1319
+chrome opponent's hand | UPDATE card_effects SET target='opponent', optional=NULL WHERE card_id=1319
+diamond no discard | DELETE FROM card_zone_replacements WHERE card_id=1325
+diamond enters tapped instead | UPDATE card_zone_replacements SET kind='enter_tapped' WHERE card_id=1325
+diamond four colors | UPDATE card_mana_abilities SET produces='{W}|{U}|{B}|{G}' WHERE card_id=1325
+diamond no tap | UPDATE card_mana_abilities SET tap_source=0 WHERE card_id=1325
+candelabra any permanent | UPDATE card_effects SET target_filter=NULL WHERE card_id=1334
+candelabra your lands | UPDATE card_effects SET target_filter='land you_control' WHERE card_id=1334
+candelabra taps | UPDATE card_effects SET action='tap' WHERE card_id=1334
+candelabra no tap | UPDATE card_activated_abilities SET tap_source=0 WHERE card_id=1334
+candelabra double X | UPDATE card_activated_abilities SET mana_cost='{X}{X}' WHERE card_id=1334
+candelabra X plus one | UPDATE card_activated_abilities SET mana_cost='{X}{1}' WHERE card_id=1334

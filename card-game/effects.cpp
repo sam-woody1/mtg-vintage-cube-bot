@@ -70,6 +70,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
         case target_kind::self:               // resolution finds the source, if it is still there
         case target_kind::event_object:       // resolution finds the event's object
         case target_kind::countered_source:   // resolution finds the countered ability's source
+        case target_kind::attached:           // resolution finds the equipped creature
             if (chosen.permanent_index >= 0) result.push_back(chosen);
             break;
         case target_kind::targeting_object:   // resolution fills in the spell or ability's ID
@@ -224,6 +225,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::remove_counter_or_sacrifice:
         case effect_action::sorceries_as_flash:
         case effect_action::copy_spell:   // resolution makes the copies (spell_copies.cpp)
+        case effect_action::flip_coin:    // resolution flips, pays and gives protection itself
+        case effect_action::pay_mana:
+        case effect_action::remove_counters_for_mana:
+        case effect_action::player_protection:
         case effect_action::return_linked:
         case effect_action::schedule:
         case effect_action::source_to_library_top:

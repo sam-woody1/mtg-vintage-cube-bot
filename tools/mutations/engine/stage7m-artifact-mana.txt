@@ -1,0 +1,567 @@
+# Stage 7 part 4 (lane J): mana rocks and artifact abilities.
+
+=== coin flip always won
+@ resolution.cpp
+<<<
+            progress.flip_won = engine_rng::below(b.rng, 2) == 0;
+>>>
+            progress.flip_won = true;
+
+=== coin flip always lost
+@ resolution.cpp
+<<<
+            progress.flip_won = engine_rng::below(b.rng, 2) == 0;
+>>>
+            progress.flip_won = false;
+
+=== coin flip doesn't use the game's generator
+@ resolution.cpp
+<<<
+            progress.flip_won = engine_rng::below(b.rng, 2) == 0;
+>>>
+            progress.flip_won = b.turn_number % 2 == 0;
+
+=== lost_flip is true on a win
+@ resolution.cpp
+<<<
+        case effect_condition::lost_flip: return progress.flip_won && !*progress.flip_won;
+>>>
+        case effect_condition::lost_flip: return progress.flip_won.has_value();
+
+=== won_flip is true on a loss
+@ resolution.cpp
+<<<
+        case effect_condition::won_flip: return progress.flip_won && *progress.flip_won;
+>>>
+        case effect_condition::won_flip: return progress.flip_won.has_value();
+
+=== no_target_chosen always holds
+@ resolution.cpp
+<<<
+            return std::all_of(entry.targets.begin(), entry.targets.end(),
+                               [](const stack_target& each) { return engine_detail::no_target(each); });
+>>>
+            return true;
+
+=== no_target_chosen never holds
+@ resolution.cpp
+<<<
+            return std::all_of(entry.targets.begin(), entry.targets.end(),
+                               [](const stack_target& each) { return engine_detail::no_target(each); });
+>>>
+            return false;
+
+=== source counters ignore the last known ones
+@ resolution.cpp
+<<<
+    if (known == b.last_known_counters.end()) return 0;
+    const auto found = known->second.find(kind);
+    return found == known->second.end() ? 0 : found->second;
+>>>
+    return 0;
+
+=== source counters count every kind once it left
+@ resolution.cpp
+<<<
+    const auto found = known->second.find(kind);
+    return found == known->second.end() ? 0 : found->second;
+>>>
+    int total = 0;
+    for (const auto& each : known->second) total += each.second;
+    return total;
+
+=== last known counters aren't recorded
+@ zones.cpp
+<<<
+        b.last_known_counters[leaving.id] = leaving.counters;
+>>>
+
+=== last known attachment isn't recorded
+@ zones.cpp
+<<<
+        b.last_known_attachment[leaving.id] = leaving.attached_to;
+>>>
+
+=== draw ignores source counters
+@ resolution.cpp
+<<<
+                    : instruction.amount_is_source_counters
+                        ? source_counters(b, entry.source_object_id, instruction.counter_kind)
+                        : instruction.amount;
+>>>
+                        : instruction.amount;
+
+=== lose_life ignores source counters
+@ resolution.cpp
+<<<
+        with_amount.amount = source_counters(b, entry.source_object_id, instruction.counter_kind);
+>>>
+        with_amount.amount = 1;
+
+=== player protection goes to the opponent
+@ resolution.cpp
+<<<
+            b.players[entry.controller].protection_from_everything = true;
+>>>
+            b.players[1 - entry.controller].protection_from_everything = true;
+
+=== player protection never ends
+@ continuous_effects.cpp
+<<<
+    b.players[player].protection_from_everything = false;
+>>>
+
+=== player protection doesn't stop targeting
+@ targets.cpp
+<<<
+    if (t.permanent_index == -1 && b.players[t.player_index].protection_from_everything) return false;
+>>>
+
+=== player protection stops targeting their permanents
+@ targets.cpp
+<<<
+    if (t.permanent_index == -1 && b.players[t.player_index].protection_from_everything) return false;
+>>>
+    if (b.players[t.player_index].protection_from_everything) return false;
+
+=== player protection doesn't prevent damage
+@ damage.cpp
+<<<
+            b.players[hit.recipient.player].protection_from_everything)
+            hit.amount = 0;
+>>>
+            b.players[hit.recipient.player].protection_from_everything)
+            hit.amount += 0;
+
+=== player protection prevents damage to their permanents
+@ damage.cpp
+<<<
+        if (hit.preventable && hit.recipient.permanent_id == 0 && valid_player(hit.recipient.player) &&
+>>>
+        if (hit.preventable && valid_player(hit.recipient.player) &&
+
+=== player protection prevents unpreventable damage
+@ damage.cpp
+<<<
+        if (hit.preventable && hit.recipient.permanent_id == 0 && valid_player(hit.recipient.player) &&
+>>>
+        if (hit.recipient.permanent_id == 0 && valid_player(hit.recipient.player) &&
+
+=== counters for mana leave the counters on
+@ resolution.cpp
+<<<
+            source->counters.erase(instruction.counter_kind);
+            if (instruction.mana().size() > 1) {
+>>>
+            if (instruction.mana().size() > 1) {
+
+=== counters for mana give one mana
+@ resolution.cpp
+<<<
+                start_mana_choice(b, entry.controller, instruction.mana(), removed);
+>>>
+                start_mana_choice(b, entry.controller, instruction.mana());
+
+=== counters for mana give one fixed mana
+@ resolution.cpp
+<<<
+            for (int i = 0; i < removed; ++i) add_mana(b.players[entry.controller].mana, instruction.mana().front());
+>>>
+            add_mana(b.players[entry.controller].mana, instruction.mana().front());
+
+=== counters for mana with no counters still ask
+@ resolution.cpp
+<<<
+            if (removed <= 0) return false;
+            source->counters.erase(instruction.counter_kind);
+>>>
+            if (removed < 0) return false;
+            source->counters.erase(instruction.counter_kind);
+
+=== repeated mana choice stops after one
+@ event_choice.cpp
+<<<
+            if (choice.more > 0) {   // the next mana is a choice of its own
+>>>
+            if (false) {   // the next mana is a choice of its own
+
+=== repeated mana choice runs one too many
+@ event_choice.cpp
+<<<
+    b.pending_mana_choice = mana_choice{player, options, times - 1};
+>>>
+    b.pending_mana_choice = mana_choice{player, options, times};
+
+=== pay_mana untaps even when declined
+@ resolution.cpp
+<<<
+            progress.did_optional = *progress.payment_answer;
+>>>
+            progress.did_optional = true;
+
+=== pay_mana never counts as paid
+@ resolution.cpp
+<<<
+            progress.did_optional = *progress.payment_answer;
+>>>
+            progress.did_optional = false;
+
+=== pay_mana asks the opponent
+@ resolution.cpp
+<<<
+                progress.choice = mana_payment_request{b.priority.next_search_id++, entry.controller,
+                                                       entry.source->card_name, {}, instruction.mana().front()};
+>>>
+                progress.choice = mana_payment_request{b.priority.next_search_id++, 1 - entry.controller,
+                                                       entry.source->card_name, {}, instruction.mana().front()};
+
+=== a payment is free
+@ mana_payment.cpp
+<<<
+        if (!planned) return false;
+        state.mana = planned->mana;
+>>>
+        if (!planned) return true;
+        state.mana = planned->mana;
+
+=== a payment leaves the restricted mana
+@ mana_payment.cpp
+<<<
+        state.restricted_mana = planned->restricted;
+>>>
+
+=== an intervening source filter isn't checked
+@ triggers.cpp
+<<<
+        if (!object || !matches_filter(ability.if_source_filter, permanent_filter_subject(b, *object), controller))
+            return;
+>>>
+
+=== the land played isn't named
+@ battle.cpp
+<<<
+    engine_detail::game_event played{trigger_event::plays_land, played_id, player_index};
+>>>
+    engine_detail::game_event played{trigger_event::plays_land, 0, player_index};
+
+=== the land played keeps its hand ID
+@ battle.cpp
+<<<
+        if (each.identity.id == card_id) played_id = each.id;
+>>>
+        if (each.identity.id == card_id) played_id = object_id;
+
+=== restricted mana pays for nonartifact spells
+@ battle.cpp
+<<<
+        case mana_restriction::not_nonartifact_spells: return !spell || spell->has_type(card_type::artifact);
+>>>
+        case mana_restriction::not_nonartifact_spells: return true;
+
+=== restricted mana pays only for artifact spells
+@ battle.cpp
+<<<
+        case mana_restriction::not_nonartifact_spells: return !spell || spell->has_type(card_type::artifact);
+>>>
+        case mana_restriction::not_nonartifact_spells: return spell && spell->has_type(card_type::artifact);
+
+=== restricted mana pays only for abilities
+@ battle.cpp
+<<<
+        case mana_restriction::not_nonartifact_spells: return !spell || spell->has_type(card_type::artifact);
+>>>
+        case mana_restriction::not_nonartifact_spells: return !spell;
+
+=== artifact-spell mana pays for abilities
+@ battle.cpp
+<<<
+        case mana_restriction::artifact_spells: return spell && spell->has_type(card_type::artifact);
+>>>
+        case mana_restriction::artifact_spells: return !spell || spell->has_type(card_type::artifact);
+
+=== legendary-spell mana pays for abilities
+@ battle.cpp
+<<<
+            return spell && spell->has_supertype(card_supertype::legendary);
+>>>
+            return !spell || spell->has_supertype(card_supertype::legendary);
+
+=== an ability keeps the restricted mana it spent
+@ abilities.cpp
+<<<
+    state.restricted_mana = cost->restricted;
+    if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
+>>>
+    if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
+
+=== a mana ability keeps the restricted mana it spent
+@ mana_abilities.cpp
+<<<
+    state.restricted_mana = cost->restricted;
+    if (ability->tap_source) source->tapped = true;
+>>>
+    if (ability->tap_source) source->tapped = true;
+
+=== exhaust isn't recorded for an activated ability
+@ abilities.cpp
+<<<
+    if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
+>>>
+
+=== exhaust blocks every activated ability
+@ abilities.cpp
+<<<
+    if (ability->exhaust && std::count(source->exhausted_abilities.begin(), source->exhausted_abilities.end(),
+                                       ability_index) > 0)
+>>>
+    if (ability->exhaust && !source->exhausted_abilities.empty())
+
+=== exhaust isn't recorded for a mana ability
+@ mana_abilities.cpp
+<<<
+    if (ability->exhaust) source->exhausted_mana_abilities.push_back(ability_index);
+>>>
+
+=== exhaust is shared between mana and activated abilities
+@ mana_abilities.cpp
+<<<
+    if (ability->exhaust) source->exhausted_mana_abilities.push_back(ability_index);
+>>>
+    if (ability->exhaust) {
+        source->exhausted_mana_abilities.push_back(ability_index);
+        source->exhausted_abilities.push_back(ability_index + 1);
+    }
+
+=== once per turn isn't recorded
+@ mana_abilities.cpp
+<<<
+    if (ability->once_per_turn) source->mana_ability_turns[ability_index] = b.turn_number;
+>>>
+
+=== once per turn is once ever
+@ mana_abilities.cpp
+<<<
+        if (last != source->mana_ability_turns.end() && last->second == b.turn_number) return false;
+>>>
+        if (last != source->mana_ability_turns.end()) return false;
+
+=== source power mana gives one option
+@ mana_abilities.cpp
+<<<
+            for (int k = 0; power > 0 && k <= power; ++k) {
+>>>
+            for (int k = 0; power > 0 && k <= 0; ++k) {
+
+=== source power mana misses the all-second split
+@ mana_abilities.cpp
+<<<
+            for (int k = 0; power > 0 && k <= power; ++k) {
+>>>
+            for (int k = 0; power > 0 && k < power; ++k) {
+
+=== source power mana at power 0
+@ mana_abilities.cpp
+<<<
+            for (int k = 0; power > 0 && k <= power; ++k) {
+>>>
+            for (int k = 0; k <= power; ++k) {
+
+=== source power mana splits backwards
+@ mana_abilities.cpp
+<<<
+                for (int i = 0; i < power; ++i) add_mana(mix, i < power - k ? first : second);
+>>>
+                for (int i = 0; i < power; ++i) add_mana(mix, i < k ? first : second);
+
+=== imprinted colors read every link
+@ mana_abilities.cpp
+<<<
+                if (link.source_object_id == object.id)
+                    for (const auto& exiled : b.exile)
+>>>
+                if (link.source_object_id > 0)
+                    for (const auto& exiled : b.exile)
+
+=== imprinted colors read every exiled card
+@ mana_abilities.cpp
+<<<
+                        if (exiled.identity.id == link.card) colors |= printed_colors(*exiled.source);
+>>>
+                        colors |= printed_colors(*exiled.source);
+
+=== imprinted colors keep every option
+@ mana_abilities.cpp
+<<<
+                return (cost_colors(option) & colors) == 0;
+>>>
+                return false;
+
+=== imprint asks yes or no first
+@ resolution.cpp
+<<<
+        const bool choose_up_to = instruction.action == effect_action::discard_chosen ||
+                                  (instruction.action == effect_action::exile_chosen &&
+                                   instruction.target == target_kind::you);
+>>>
+        const bool choose_up_to = instruction.action == effect_action::discard_chosen;
+
+=== imprint must exile a card
+@ resolution.cpp
+<<<
+                     (instruction.action == effect_action::exile_chosen && instruction.target == target_kind::you));
+>>>
+                     (instruction.action == effect_action::exile_chosen && instruction.target == target_kind::opponent));
+
+=== combat damage event for every hit
+@ damage.cpp
+<<<
+        if (dealt && hit.combat &&
+            std::find(combat_dealers.begin(), combat_dealers.end(), hit.source_id) == combat_dealers.end())
+>>>
+        if (dealt && hit.combat)
+
+=== combat damage event for any damage
+@ damage.cpp
+<<<
+        if (dealt && hit.combat &&
+            std::find(combat_dealers.begin(), combat_dealers.end(), hit.source_id) == combat_dealers.end())
+>>>
+        if (dealt &&
+            std::find(combat_dealers.begin(), combat_dealers.end(), hit.source_id) == combat_dealers.end())
+
+=== combat damage event never raised
+@ damage.cpp
+<<<
+        engine_detail::game_event event{trigger_event::deals_any_combat_damage, source->id, source->controller};
+        event.object = permanent_filter_subject(b, *source);
+        engine_detail::raise_event(b, event);
+>>>
+        (void)source;
+
+=== equipped creature is the source itself
+@ resolution.cpp
+<<<
+                wanted = source ? source->attached_to : known != b.last_known_attachment.end() ? known->second : 0;
+>>>
+                wanted = entry.source_object_id;
+
+=== equipped creature forgotten once the Equipment left
+@ resolution.cpp
+<<<
+                wanted = source ? source->attached_to : known != b.last_known_attachment.end() ? known->second : 0;
+>>>
+                wanted = source ? source->attached_to : 0;
+
+=== discard choice never offered
+@ zone_replacements.cpp
+<<<
+            if (!discardable_lands(b, entry_controller(plan)).empty()) plan.payment = source;
+            else plan.move.destination = {zone::graveyard};
+>>>
+            plan.move.destination = {zone::graveyard};
+
+=== no land card and it still enters
+@ zone_replacements.cpp
+<<<
+            if (!discardable_lands(b, entry_controller(plan)).empty()) plan.payment = source;
+            else plan.move.destination = {zone::graveyard};
+>>>
+            if (!discardable_lands(b, entry_controller(plan)).empty()) plan.payment = source;
+
+=== declining the discard lets it enter
+@ zone_replacements.cpp
+<<<
+            plan.move.destination = {zone::graveyard};   // "If you don't, put it into its owner's graveyard"
+>>>
+
+=== the discard isn't carried out
+@ zone_replacements.cpp
+<<<
+            batch.moves.push_back({zone_move{land, {zone::graveyard}, true}, player, player, false, {}, {}});
+>>>
+            (void)land;
+
+=== the discard picks the land before
+@ zone_replacements.cpp
+<<<
+            const int land = lands[static_cast<std::size_t>(selection) - 1].source_id;
+>>>
+            const int land = lands[0].source_id;
+
+=== a land already moving can be discarded again
+@ zone_replacements.cpp
+<<<
+        if (each.source->has_type(card_type::land) && !moving) ids.push_back(each.id);
+>>>
+        if (each.source->has_type(card_type::land)) ids.push_back(each.id);
+
+=== any card can be discarded for the land
+@ zone_replacements.cpp
+<<<
+        if (each.source->has_type(card_type::land) && !moving) ids.push_back(each.id);
+>>>
+        if (!moving) ids.push_back(each.id);
+
+=== discard choice accepts a land that isn't listed
+@ zone_replacements.cpp
+<<<
+        if (static_cast<std::size_t>(selection) > lands.size()) return false;
+>>>
+        if (static_cast<std::size_t>(selection) > lands.size() + 1) return false;
+
+=== discard choice isn't a legal action for each land
+@ legal_actions.cpp
+<<<
+                        : static_cast<int>(choice->options.size()) + (choice->kind == zone_choice_kind::discard_land);
+>>>
+                        : static_cast<int>(choice->options.size());
+
+=== X of an activation cost isn't kept
+@ abilities.cpp
+<<<
+    if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
+>>>
+    if (ability->loyalty_x) entry.x = payment.choice.x;
+
+=== X targets not required
+@ abilities.cpp
+<<<
+                                                      x_targets ? static_cast<std::size_t>(payment.choice.x) : 0),
+>>>
+                                                      0),
+
+=== X targets needn't differ
+@ targets.cpp
+<<<
+            // "X target lands": X of them (`divided_targets` carries X), all different.
+            spec.group = divided_target_group;
+>>>
+            // "X target lands": X of them (`divided_targets` carries X), all different.
+
+=== X targets: only the first is affected
+@ resolution.cpp
+<<<
+            for (int n = 0; n < entry.x; ++n) {
+                const auto at = progress.next_target++;
+                if (!progress.legal_targets[at]) continue;
+                apply_effect(b, entry.controller, instruction, locate_target(b, entry.targets[at]), entry.id,
+>>>
+            for (int n = 0; n < entry.x; ++n) {
+                const auto at = progress.next_target++;
+                if (!progress.legal_targets[at] || n > 0) continue;
+                apply_effect(b, entry.controller, instruction, locate_target(b, entry.targets[at]), entry.id,
+
+=== X targets: illegal ones are affected
+@ resolution.cpp
+<<<
+                if (!progress.legal_targets[at]) continue;
+                apply_effect(b, entry.controller, instruction, locate_target(b, entry.targets[at]), entry.id,
+>>>
+                apply_effect(b, entry.controller, instruction, locate_target(b, entry.targets[at]), entry.id,
+
+=== legal actions list X activations without their targets
+@ legal_actions.cpp
+<<<
+                                                                    x_targets ? static_cast<std::size_t>(x) : 0), 0);
+>>>
+                                                                    0), 0);

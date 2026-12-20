@@ -940,6 +940,45 @@ worktrees and are merged, tested and mutation-checked together.
   in `tests/legal_actions_tests.cpp`.
 - Mutations: `tools/mutations/stage7k-divided-copies.txt` and `engine/divided-copies.txt`.
 
+### Part 4 (lane J): mana rocks and artifact abilities
+
+- Cards: Manifold Key, City of Traitors, Mana Crypt, Mana Vault, The One Ring, Coalition Relic,
+  The Mightstone and Weakstone, Umezawa's Jitte, Vivi Ornitier, Loot, the Pathfinder, Chrome Mox,
+  Mox Diamond, Candelabra of Tawnos. Tests are in `tests/cube_stage7m_tests.cpp`.
+- Engine, effect rows: `flip_coin` (the game's seeded generator) with conditions `lost_flip` and
+  `won_flip`; `pay_mana` ("you may pay {4}": a mana payment decision for the controller, followed
+  by `if_you_did` rows); `remove_counters_for_mana` (every counter of a kind comes off the source
+  and each adds one mana, chosen one at a time); `player_protection` ("you gain protection from
+  everything until your next turn": the player can't be targeted and all preventable damage to
+  them is prevented); `amount_from 'source_counters'` (draw, lose_life, gain_life: one per counter
+  of `counter_kind` on the source, as it last existed if it has left); target `attached`
+  ("equipped creature", as the row resolves); condition `no_target_chosen` (the untargeted mode of
+  "choose one - draw two cards; or target creature gets -5/-5", written as an "up to one target"
+  row and a row for when no target was chosen); `targets_x` ("untap X target lands").
+- Engine, abilities: `{X}` in a permanent's activation cost (`cost_choice::x`, read by `amount_x`
+  and `targets_x`); `exhaust` on activated and mana abilities (once per permanent object);
+  mana abilities with `once_per_turn`, `variable 'source_power'` ("X mana in any combination of
+  {U} and/or {R}": one option for each split) and `variable 'imprinted_colors'` (the colors of the
+  card exiled with it by an optional `exile_chosen` from your own hand, link
+  `exiled_with_source`); spend restriction `not_nonartifact_spells`, which also pays for costs
+  that aren't spells (activated and mana abilities, "unless you pay", `pay_mana`), all of which
+  now spend such restricted mana first.
+- Engine, triggers and replacements: trigger event `deals_any_combat_damage` (a creature deals
+  combat damage to anything, once for each batch of damage); `plays_land` with subject `another`
+  (the event now names the land played); `card_triggers.if_source_matches` (an intervening "if
+  this artifact is tapped", checked again by `source_matches` rows); zone replacement
+  `discard_land_or_graveyard` with the zone choice kind `discard_land` (0 declines and the card
+  goes to its owner's graveyard, N discards the Nth land card in hand).
+- No new decision kind: the new choices reuse mana payment, game event (mana), hand choice and
+  zone replacement decisions, and are listed by `legal_game_actions`, the CLI and the replay policy.
+- Notes: The One Ring's "if you cast it" is entering from the stack. Umezawa's Jitte's modal
+  ability is three abilities with the same cost. The Mightstone and Weakstone's meld line is
+  reminder text (Urza, Lord Protector isn't in the cube); the generator prints it as an ordinary
+  card. A mana ability with a variable output that would add nothing (no imprinted card, power 0)
+  can't be activated.
+- Fixture cards 380-393 and engine tests in `tests/artifact_mana_tests.cpp`.
+- Mutations: `tools/mutations/stage7m-lane-j.txt` and `engine/stage7m-artifact-mana.txt`.
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

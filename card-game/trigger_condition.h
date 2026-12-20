@@ -25,7 +25,8 @@ enum class trigger_event {
     player_attacks,       // a player attacks with one or more creatures, once per combat ("whenever you attack")
     attackers_unblocked,  // one or more creatures attacking a player aren't blocked, once per combat
                           // (`player` attacks)
-    put_into_exile        // a card is put into exile from a library or a graveyard (`player` owns it)
+    put_into_exile,       // a card is put into exile from a library or a graveyard (`player` owns it)
+    deals_any_combat_damage   // a creature deals combat damage to anything, once however many it damaged
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

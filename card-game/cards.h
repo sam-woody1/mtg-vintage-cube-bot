@@ -148,7 +148,11 @@ enum class effect_action {
     exile_library_top,       // each recipient exiles the top `amount` cards of their library (face up, together)
     exile_graveyard_random,  // the recipient exiles `amount` cards at random from their graveyard (together)
     return_it_to_hand,       // dash's delayed instruction: return it to its owner's hand (only the loader writes it)
-    copy_spell               // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    copy_spell,              // copy a spell (this spell, or the spell whose casting triggered this) `amount` times
+    flip_coin,               // the controller flips a coin (the game's seeded rng); 'won_flip' / 'lost_flip' rows read it
+    pay_mana,                // "you may pay {N}": the controller pays `mana` or declines; "if you do" follows a payment
+    remove_counters_for_mana,   // remove every `counter_kind` counter from the source; add one of `mana` for each
+    player_protection        // the controller gains protection from everything until their next turn
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -176,8 +180,9 @@ enum class target_kind {
     event_object,      // "that creature": the permanent the trigger's event was about
     previous_target,   // "it": what the previous instruction with a chosen target targeted
     ability,           // "target activated or triggered ability": an ability on the stack
-    countered_source   // "that permanent": the source of the ability an earlier counter instruction
+    countered_source,  // "that permanent": the source of the ability an earlier counter instruction
                        // of this ability countered, if it is still on the battlefield
+    attached           // "equipped creature": the permanent the source Equipment is attached to as it resolves
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -348,6 +353,10 @@ enum class effect_condition {
                                     // of mana spent to cast the spell (Prismatic Ending)
     source_matches,     // the source permanent, as it is now, matches condition_filter ("If this
                         // creature is a Spirit"); nothing happens once it has left the battlefield
+    lost_flip,          // the controller lost this ability's earlier coin flip ("If you lose the flip")
+    won_flip,           // ... or won it
+    no_target_chosen    // every "up to" target of this ability was left unchosen: the other mode of
+                        // "choose one - <this>; or <something with a target>"
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -456,6 +465,12 @@ struct effect {
     // "It's a Phyrexian in addition to its other types": each object this instruction puts onto
     // the battlefield has these subtypes for as long as it stays there.
     std::vector<std::string> then_subtypes{};
+    // The amount is the number of `counter_kind` counters on the source (as it last existed, if it
+    // has left): "you lose 1 life for each burden counter on this" (amount_from 'source_counters').
+    bool amount_is_source_counters = false;
+    // "Untap X target lands": this instruction has X targets, all different, X being the {X} paid
+    // for the activated ability (cost_choice::x).
+    bool targets_x = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -534,6 +549,9 @@ struct activated_ability {
     // Crew N (rule 702.122): tap untapped creatures you control with total power N or more
     // (cost_choice::tap_ids).
     int crew = 0;
+    // Exhaust (rule 702.177): it can be activated only once for as long as the permanent stays the
+    // same object (permanent::exhausted_abilities).
+    bool exhaust = false;
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -544,6 +562,17 @@ enum class mana_restriction {
     none,
     artifact_spells,                  // spend only to cast artifact spells
     legendary_spells_uncounterable,   // only legendary spells, which then can't be countered
+    not_nonartifact_spells,           // "can't be spent to cast nonartifact spells": artifact spells, and
+                                      // anything that isn't casting a spell (ability costs, "unless you pay")
+};
+
+// A mana ability whose output isn't fixed by its `options` alone.
+enum class mana_variable {
+    none,
+    imprinted_colors,   // "one mana of any of the exiled card's colors": the options that are a color of a
+                        // card exiled with the source (link 'exiled_with_source'); no mana if there is none
+    source_power        // "X mana in any combination of {U} and/or {R}, where X is its power": its two
+                        // options, X in all, option k being X-k of the first and k of the second
 };
 
 // A mana ability resolves immediately and adds exactly one of `options` to the pool.
@@ -568,6 +597,9 @@ struct mana_ability {
     int remove_counter_count = 0;
     // "If there are no <kind> counters on this permanent, sacrifice it": after the mana is added.
     bool sacrifice_if_no_counters = false;
+    mana_variable variable = mana_variable::none;
+    bool exhaust = false;         // activated only once per permanent (permanent::exhausted_mana_abilities)
+    bool once_per_turn = false;   // "Activate only once each turn" (permanent::mana_ability_turns)
 };
 
 // A triggered ability: when its condition matches a game event, the effect rows with event
@@ -589,6 +621,9 @@ struct triggered_ability {
     bool once_per_batch = false;
     // An intervening "if there are N or more cards in your graveyard" (rule 603.4); 0: none.
     int if_graveyard_count = 0;
+    // An intervening "if this artifact is tapped" (rule 603.4): the source permanent must match as
+    // the event happens; its rows check it again with 'source_matches'. Empty: none.
+    target_filter if_source_filter{};
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change
