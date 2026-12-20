@@ -1558,6 +1558,15 @@ INSERT INTO card_types VALUES (1296, 'Creature');
 INSERT INTO card_subtypes VALUES (1296, 'Wurm');
 INSERT INTO card_keywords VALUES (1296, 'trample');
 
+-- Nissa, Who Shakes the World (CubeList.txt line 297) https://scryfall.com/card/war/169/nissa-who-shakes-the-world
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1297, 'Nissa, Who Shakes the World', '{3}{G}{G}', 'Whenever you tap a Forest for mana, add an additional {G}.
++1: Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental creature with vigilance and haste that''s still a land.
+−8: You get an emblem with "Lands you control have indestructible." Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle.', NULL, NULL, NULL, 5);
+INSERT INTO card_types VALUES (1297, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1297, 'Legendary');
+INSERT INTO card_subtypes VALUES (1297, 'Nissa');
+
 -- Green Sun's Zenith (CubeList.txt line 300) https://scryfall.com/card/2x2/150/green-suns-zenith
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1300, 'Green Sun''s Zenith', '{X}{G}', 'Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun''s Zenith into its owner''s library.', NULL, NULL, NULL);

@@ -187,8 +187,10 @@ enum class effect_action {
                              // return_and_attach put onto the battlefield (its leaves-the-battlefield trigger)
     create_token_attach,     // create a token and attach the source Equipment to it (living weapon, For Mirrodin!)
     // Lane P (planeswalkers):
-    exchange_control         // two rows of one ability, each with a chosen target: their controllers
+    exchange_control,        // two rows of one ability, each with a chosen target: their controllers
                              // exchange control of the two permanents (rule 701.12b)
+    emblem_grant_keyword     // an emblem with "<Type>s you control have <keyword>" (target 'you';
+                             // target_filter one card type; grant_keyword): a lasting global effect
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -747,7 +749,11 @@ enum class static_effect {
                            // among lands its controller controls (characteristic-defining, rule 604.3)
     // Lane O (Lhurgoyfs): power is the number of card types among cards in all graveyards, and
     // toughness that number plus `amount` (characteristic-defining, rule 604.3).
-    stats_equal_graveyard_types
+    stats_equal_graveyard_types,
+    // Lane P: "Whenever you tap a Forest for mana, add an additional {G}" (a triggered mana ability,
+    // rule 605.1b, which doesn't use the stack): when its controller taps a permanent matching
+    // object_filter for mana, `mana` is added too.
+    extra_mana_when_tapped
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -769,6 +775,8 @@ struct static_ability {
     int condition_count = 0;            // hand_at_most: the most cards in hand
     int position = 0;
     target_filter object_filter{};      // cant_be_blocked_by: the blockers; power_equals_count: what is counted
+                                        // extra_mana_when_tapped: what is tapped for mana
+    mana_cost mana{};                   // extra_mana_when_tapped: the additional mana
 };
 
 // The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,

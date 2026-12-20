@@ -3364,3 +3364,35 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1398, 1, 'reflexive', 'damage', 0, 'any', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'event_amount'),
     (1398, 2, 'reflexive', 'draw', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, 'sacrificed_matches', 'Hamster',
          'event_amount');
+
+-- Nissa, Who Shakes the World: Whenever you tap a Forest for mana, add an additional {G}. / +1:
+-- Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes
+-- a 0/0 Elemental creature with vigilance and haste that's still a land. / −8: You get an emblem
+-- with "Lands you control have indestructible." Search your library for any number of Forest
+-- cards, put them onto the battlefield tapped, then shuffle.
+INSERT INTO card_static_abilities (card_id, position, effect, object_filter, mana) VALUES
+    (1297, 1, 'extra_mana_when_tapped', 'Forest', '{G}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (1297, 1, '', 1), (1297, 2, '', -8);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, counter_kind, continuous_operation, continuous_argument, continuous_power,
+                          continuous_toughness, duration, search_type, search_subtype, search_destination,
+                          search_enters_tapped) VALUES
+    (1297, 1, 'activated', 'put_counters', 3, 'permanent', 1, 'noncreature land you_control', 1, '+1/+1', NULL, NULL,
+         NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1297, 2, 'activated', 'untap', 0, 'previous_target', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+         NULL, NULL, NULL),
+    (1297, 3, 'activated', 'apply_continuous', 0, 'previous_target', 1, NULL, NULL, NULL, 'add_type', 'Creature', NULL,
+         NULL, 'indefinite', NULL, NULL, NULL, NULL),
+    (1297, 4, 'activated', 'apply_continuous', 0, 'previous_target', 1, NULL, NULL, NULL, 'set_stats', NULL, 0, 0,
+         'indefinite', NULL, NULL, NULL, NULL),
+    (1297, 5, 'activated', 'apply_continuous', 0, 'previous_target', 1, NULL, NULL, NULL, 'add_subtype', 'Elemental',
+         NULL, NULL, 'indefinite', NULL, NULL, NULL, NULL),
+    (1297, 6, 'activated', 'apply_continuous', 0, 'previous_target', 1, NULL, NULL, NULL, 'grant_keyword', 'vigilance',
+         NULL, NULL, 'indefinite', NULL, NULL, NULL, NULL),
+    (1297, 7, 'activated', 'apply_continuous', 0, 'previous_target', 1, NULL, NULL, NULL, 'grant_keyword', 'haste',
+         NULL, NULL, 'indefinite', NULL, NULL, NULL, NULL),
+    (1297, 1, 'activated', 'emblem_grant_keyword', 0, 'you', 2, 'land', NULL, NULL, 'grant_keyword', 'indestructible',
+         NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1297, 2, 'activated', 'search_library', -1, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Land',
+         'Forest', 'battlefield', 1);

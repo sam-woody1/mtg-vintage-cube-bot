@@ -295,6 +295,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"create_token_attach", effect_action::create_token_attach},
     {"create_token_copy", effect_action::create_token_copy},
     {"exchange_control", effect_action::exchange_control},   // lane P (Oko)
+    {"emblem_grant_keyword", effect_action::emblem_grant_keyword},   // lane P (Nissa)
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -819,7 +820,7 @@ static std::vector<std::string> read_subtype_list(const std::string& text) {
 
 static continuous_change read_continuous_change(const named_row& row);
 static std::optional<continuous_change> read_continuous(const named_row& row, effect_action action) {
-    if (action != effect_action::apply_continuous) {
+    if (action != effect_action::apply_continuous && action != effect_action::emblem_grant_keyword) {
         for (const char* column : {"continuous_operation", "continuous_argument", "continuous_power",
                                     "continuous_toughness"})
             if (row.supplied(column)) throw std::runtime_error("Continuous options require apply_continuous");
@@ -1788,7 +1789,8 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
 }
 
 static void validate_target_filter(const card& c, const effect& e) {
-    if (e.filter.empty()) return;
+    // Lane P: emblem_grant_keyword's filter names the affected card type (its own validation).
+    if (e.filter.empty() || e.action == effect_action::emblem_grant_keyword) return;
     // On "it" (previous_target) a filter is a check as it resolves: "Destroy it if ...".
     const bool on_battlefield = e.target == target_kind::creature || e.target == target_kind::permanent ||
                                 e.target == target_kind::each_creature || e.target == target_kind::each_permanent ||
@@ -2256,6 +2258,25 @@ static void validate_effect_action(const card& c, const effect& e) {
                 }))
                 fail("create_emblem's amount names a granted card_triggers row");
             break;
+        case effect_action::emblem_grant_keyword: {
+            // Lane P: an emblem with "Lands you control have indestructible": target 'you',
+            // target_filter one card type and nothing else, continuous_operation grant_keyword.
+            const auto only_a_type = [](const target_alternative& a) {
+                return a.types.size() == 1 && a.excluded_types.empty() && a.supertypes.empty() &&
+                       a.excluded_supertypes.empty() && a.colors == 0 && a.excluded_colors == 0 && a.bounds.empty() &&
+                       a.controller == filter_controller::any && !a.tapped && !a.token && !a.attacking &&
+                       a.subtypes.empty() && !a.colored && a.keywords.empty();
+            };
+            const bool one_type = e.filter.alternatives.size() == 1 && !e.filter.another &&
+                                  only_a_type(e.filter.alternatives.front());
+            if (t != target_kind::you || e.amount != 0 || e.event != effect_event::activated ||
+                !c.has_type(card_type::planeswalker) || !one_type || !e.continuous() ||
+                e.continuous()->operation != continuous_operation::grant_keyword || e.optional ||
+                e.condition != effect_condition::none)
+                fail("emblem_grant_keyword is a planeswalker's emblem with target 'you', amount 0, a target_filter of "
+                     "one card type and continuous_operation grant_keyword");
+            break;
+        }
         case effect_action::no_maximum_hand_size:   // an emblem with "You have no maximum hand size"
             if (t != target_kind::you || e.amount != 0 || e.event != effect_event::activated || !c.has_type(card_type::planeswalker))
                 fail("no_maximum_hand_size is a planeswalker's emblem with target 'you' and amount 0");
@@ -2903,7 +2924,8 @@ static static_ability read_static_row(const named_row& row) {
         {"double_tokens", static_effect::double_tokens},
         {"domain_cost_reduction", static_effect::domain_cost_reduction},
         {"stats_equal_domain", static_effect::stats_equal_domain},
-        {"stats_equal_graveyard_types", static_effect::stats_equal_graveyard_types}};
+        {"stats_equal_graveyard_types", static_effect::stats_equal_graveyard_types},
+        {"extra_mana_when_tapped", static_effect::extra_mana_when_tapped}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -2954,10 +2976,23 @@ static static_ability read_static_row(const named_row& row) {
         fail("min_blockers, cant_be_blocked_by, power_equals_count, domain_cost_reduction, stats_equal_domain and "
              "stats_equal_graveyard_types affect 'self'");
     const bool uses_object_filter = ability.effect == static_effect::cant_be_blocked_by ||
-                                    ability.effect == static_effect::power_equals_count;
+                                    ability.effect == static_effect::power_equals_count ||
+                                    ability.effect == static_effect::extra_mana_when_tapped;
     if (row.supplied("object_filter") != uses_object_filter)
-        fail("object_filter goes with cant_be_blocked_by and power_equals_count, which need one");
+        fail("object_filter goes with cant_be_blocked_by, power_equals_count and extra_mana_when_tapped, which need "
+             "one");
     if (uses_object_filter) ability.object_filter = parse_target_filter(row.text("object_filter"));
+    // Lane P: the additional mana of extra_mana_when_tapped, and only that.
+    if (row.supplied("mana") != (ability.effect == static_effect::extra_mana_when_tapped))
+        fail("mana goes with extra_mana_when_tapped, which needs it");
+    if (ability.effect == static_effect::extra_mana_when_tapped) {
+        ability.mana = parse_mana_cost(row.text("mana"));
+        if (ability.mana.mana_value() <= 0 || !ability.mana.is_plain())
+            fail("extra_mana_when_tapped adds plain mana such as {G}");
+        for (const auto& alternative : ability.object_filter.alternatives)
+            if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+                fail("what is tapped for mana is its controller's: no tapped, attacking or controller terms");
+    }
     for (const auto& alternative : ability.filter.alternatives)
         if (alternative.tapped || alternative.attacking)
             fail("tapped and attacking aren't static filter terms");   // checked only at fixed points

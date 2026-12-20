@@ -60,3 +60,6 @@ bool combat_damage_unpreventable(const Battle& b, const permanent& source);
 // How many "if one or more tokens would be created under your control, twice that many of those
 // tokens are created instead" replacements apply to tokens `player` creates.
 int token_doublings(const Battle& b, int player);
+// Lane P: the additional mana triggered mana abilities add when `player` taps `tapped` for mana
+// ("Whenever you tap a Forest for mana, add an additional {G}"), one for each such ability.
+mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& tapped);

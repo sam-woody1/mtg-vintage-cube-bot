@@ -2,6 +2,7 @@
 #include "continuous_effects.h"
 #include "damage.h"
 #include "sacrifice_costs.h"
+#include "static_abilities.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -237,6 +238,12 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
         times = engine_detail::count_controlled(b, player, card_type::artifact);
     mana_pool produced;
     for (int i = 0; i < times; ++i) add_mana(produced, ability->options[static_cast<std::size_t>(option)]);
+    // Lane P: "Whenever you tap a Forest for mana, add an additional {G}" (rule 605.1b: a
+    // triggered mana ability resolves at once, and its mana has no restriction). The permanent is
+    // looked at as it is now, unless the ability sacrificed it.
+    if (ability->tap_source)
+        if (const permanent* tapped = find_permanent(b, object_id))
+            add_mana(state.mana, extra_mana_when_tapped(b, player, *tapped));
     if (ability->restriction == mana_restriction::none) {
         add_mana(state.mana, to_cost(produced));
     } else if (produced.total() > 0) {

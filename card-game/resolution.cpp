@@ -654,6 +654,17 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::create_emblem:
             b.emblems.push_back({entry.source, entry.controller, instruction.amount, -1});
             return false;
+        case effect_action::emblem_grant_keyword: {
+            // "You get an emblem with 'Lands you control have indestructible'": a lasting effect on
+            // every permanent of that type the player controls, now and later (rule 114.4).
+            continuous_effect emblem;
+            emblem.filter.type = instruction.filter.alternatives.front().types.front();
+            emblem.filter.controller = entry.controller;
+            emblem.change = *instruction.continuous();
+            emblem.expires_at_cleanup = false;
+            add_continuous_effect(b, emblem);
+            return false;
+        }
         case effect_action::no_maximum_hand_size:
             b.players[entry.controller].no_max_hand_size = true;
             return false;

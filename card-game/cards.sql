@@ -388,6 +388,10 @@ CREATE TABLE card_draw_replacements (
 --     characteristic-defining ability (Lhurgoyfs): its power is the number of card types among
 --     cards in all graveyards and its toughness that number plus amount (1: "that number plus 1").
 --     It works only on the battlefield; elsewhere the printed stats ("*" is 0, "1+*" is 1) apply.
+--   extra_mana_when_tapped (lane P; affects no permanents): "Whenever you tap a Forest for mana,
+--     add an additional {G}", a triggered mana ability (rule 605.1b): whenever its controller
+--     activates a mana ability of a permanent matching object_filter (its current characteristics)
+--     with {T} in the cost, `mana` is added as well.
 -- affects 'self' is this permanent; otherwise filter names the affected permanents, seen from
 -- this permanent ('you_control' is its controller, 'another' leaves it out). condition
 -- 'delirium': only while its controller's graveyard has four or more card types.
@@ -403,7 +407,7 @@ CREATE TABLE card_static_abilities (
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
-        'stats_equal_graveyard_types')),
+        'stats_equal_graveyard_types', 'extra_mana_when_tapped')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -417,6 +421,7 @@ CREATE TABLE card_static_abilities (
     condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
     condition_count INTEGER,    -- condition 'hand_at_most' (and only it): the most cards in hand
     object_filter TEXT,   -- cant_be_blocked_by: the blockers; power_equals_count: what is counted
+    mana TEXT,            -- extra_mana_when_tapped (and only it): the additional mana ('{G}')
     PRIMARY KEY (card_id, position)
 );
 
@@ -3000,5 +3005,16 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (506, 2, 'activated', 'reflexive_trigger', 1, 'none', 1, NULL, 'if_you_did', NULL, NULL),
     (506, 1, 'reflexive', 'damage', 0, 'any', 1, NULL, NULL, NULL, 'event_amount'),
     (506, 2, 'reflexive', 'gain_life', 0, 'you', 1, NULL, 'sacrificed_matches', 'Warrior', 'event_amount');
+-- Ember Chanter: a triggered mana ability. Ward Sage: a planeswalker whose emblem gives a keyword.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, loyalty) VALUES
+    (507, 'Ember Chanter', '{1}{R}', 'Whenever you tap a Mountain for mana, add an additional {R}{R}.', NULL, NULL, NULL),
+    (508, 'Ward Sage', '{2}{U}', '−1: You get an emblem with "Artifacts you control have hexproof."', NULL, NULL, 3);
+INSERT INTO card_types VALUES (507, 'Enchantment'), (508, 'Planeswalker');
+INSERT INTO card_static_abilities (card_id, position, effect, object_filter, mana) VALUES
+    (507, 1, 'extra_mana_when_tapped', 'Mountain', '{R}{R}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES (508, 1, '', -1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument) VALUES
+    (508, 1, 'activated', 'emblem_grant_keyword', 0, 'you', 1, 'artifact', 'grant_keyword', 'hexproof');
 
 COMMIT;

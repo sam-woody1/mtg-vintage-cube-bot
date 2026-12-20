@@ -269,6 +269,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::sacrifice_returned:
         case effect_action::create_token_attach:
         case effect_action::exchange_control:   // lane P: resolution pairs the two targets
+        case effect_action::emblem_grant_keyword:   // lane P: resolution adds the lasting effect
             break;
         case effect_action::top_to_bottom:   // the same object: a library card doesn't change zones
             for (const auto& each : targets) {

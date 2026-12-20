@@ -228,3 +228,12 @@ bool combat_damage_unpreventable(const Battle& b, const permanent& source) {
             return true;
     return false;
 }
+
+mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& tapped) {
+    mana_cost total;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::extra_mana_when_tapped && active.source->controller == player &&
+            matches_filter(active.ability->object_filter, permanent_filter_subject(b, tapped), player))
+            total += active.ability->mana;
+    return total;
+}

@@ -5,6 +5,7 @@
 #include "game_actions.h"
 #include "hand_choice.h"
 #include "library_search.h"
+#include "mana_abilities.h"
 #include "optional_choice.h"
 #include "permanent_choice.h"
 #include "test_support.h"
@@ -15,7 +16,7 @@
 
 const std::vector<std::string> cube_stage7s_cards_with_tests = {
     "Oko, Thief of Crowns", "Tezzeret, Cruel Captain", "Ugin, Eye of the Storms",
-    "Minsc & Boo, Timeless Heroes"};
+    "Minsc & Boo, Timeless Heroes", "Nissa, Who Shakes the World"};
 
 namespace {
 target at(int id) {
@@ -398,6 +399,87 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.priority.pending.empty() && f.b.priority.stack.empty() && f.life(1) == 20, name, "nothing happens");
     }
 }
+void test_nissa(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Nissa, Who Shakes the World";
+    const auto tap = [](fixture& f, int who, int land) {
+        engine_detail::grant_priority(f.b, who);
+        f.b.players[who].mana = {};
+        return activate_mana_ability(f.b, who, land, 0) ? f.b.players[who].mana : mana_pool{};
+    };
+    {   // Whenever you tap a Forest for mana, add an additional {G}.
+        fixture f(deck, all);
+        f.walker(name, 5);
+        const int forest = f.field(0, "Forest");
+        const int mountain = f.field(0, "Mountain");
+        const int theirs = f.field(1, "Forest");
+        report(tap(f, 0, forest).green == 2, name, "a Forest taps for {G}{G}");
+        report(tap(f, 0, mountain).red == 1 && f.b.players[0].mana.total() == 1, name, "a Mountain doesn't");
+        report(tap(f, 1, theirs).total() == 1, name, "nor an opponent's Forest");
+    }
+    {   // +1: three +1/+1 counters on up to one target noncreature land you control; untap it; it
+        // becomes a 0/0 Elemental creature with vigilance and haste that's still a land.
+        fixture f(deck, all);
+        const int nissa = f.walker(name, 5);
+        const int forest = f.field(0, "Forest");
+        const int bear = f.field(0, "Grizzly Bear");
+        const int theirs = f.field(1, "Forest");
+        find_permanent(f.b, forest)->tapped = true;
+        report(!f.activate(nissa, 1, {at(bear)}) && !f.activate(nissa, 1, {at(theirs)}), name,
+               "not a creature, nor an opponent's land");
+        report(f.activate(nissa, 1, {at(forest)}), name, "+1 at a tapped Forest");
+        resolve_pending(f.b);
+        const auto now = f.now(forest);
+        report(!f.object(forest)->tapped && f.counters(forest, "+1/+1") == 3 && f.power(forest) == 3 &&
+                   f.toughness(forest) == 3 && now.has_type(card_type::creature) && now.has_type(card_type::land) &&
+                   now.has_subtype("Forest") && now.has_subtype("Elemental") && now.has_keyword(keyword::vigilance) &&
+                   now.has_keyword(keyword::haste) && f.loyalty(nissa) == 6,
+               name, "an untapped 3/3 Elemental Forest creature with vigilance and haste");
+        report(tap(f, 0, forest).green == 2, name, "it still taps for {G}{G}");
+        f.next_upkeep_of(1);
+        report(f.now(forest).has_type(card_type::creature) && f.power(forest) == 3, name, "for good");
+    }
+    {
+        fixture f(deck, all);
+        const int nissa = f.walker(name, 5);
+        report(f.activate(nissa, 1, {target{}}), name, "+1 with no target");
+        resolve_pending(f.b);
+        report(f.loyalty(nissa) == 6, name, "just the loyalty");
+    }
+    {   // −8: the emblem, and any number of Forests onto the battlefield tapped.
+        fixture f(deck, all);
+        const int nissa = f.walker(name, 8);
+        const int mountain = f.field(0, "Mountain");
+        const int theirs = f.field(1, "Forest");
+        const int first = put_on_library_top(f.b, 0, f.get("Forest"));
+        const int second = put_on_library_top(f.b, 0, f.get("Forest"));
+        const int bear = put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+        report(f.activate(nissa, 2) && pass_pair(f.b), name, "−8");
+        const auto view = library_search_for(f.b, 0);
+        const auto offered = [&](int id) {
+            return view && std::any_of(view->options.begin(), view->options.end(),
+                                       [id](const auto& each) { return each.object_id == id; });
+        };
+        report(offered(first) && offered(second) && !offered(bear), name, "Forest cards only");
+        report(view && choose_library_card(f.b, 0, view->request_id, first) &&
+                   choose_library_card(f.b, 0, view->request_id, second) &&
+                   choose_library_card(f.b, 0, view->request_id, std::nullopt),
+               name, "both Forests");
+        int forests = 0;
+        bool tapped = true;
+        for (const auto& each : f.b.players[0].battlefield)
+            if (each.source->card_name == "Forest") {
+                ++forests;
+                tapped = tapped && each.tapped;
+            }
+        report(forests == 2 && tapped && !find_permanent(f.b, nissa), name, "onto the battlefield tapped");
+        const auto indestructible = [&](int id) { return current_has_keyword(f.b, *f.object(id), keyword::indestructible); };
+        report(indestructible(mountain) && !indestructible(theirs), name, "your lands have indestructible");
+        const int later = f.field(0, "Mountain");
+        f.next_upkeep_of(1);
+        f.next_upkeep_of(0);
+        report(indestructible(later) && indestructible(mountain), name, "for the rest of the game, later lands too");
+    }
+}
 }
 
 void run_cube_stage7s_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -406,4 +488,5 @@ void run_cube_stage7s_tests(const std::vector<card>& deck, const std::vector<car
     test_tezzeret(deck, all);
     test_ugin(deck, all);
     test_minsc(deck, all);
+    test_nissa(deck, all);
 }

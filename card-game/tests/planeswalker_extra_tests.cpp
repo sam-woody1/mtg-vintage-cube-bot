@@ -5,6 +5,7 @@
 #include "effects.h"
 #include "game_actions.h"
 #include "library_search.h"
+#include "mana_abilities.h"
 #include "permanent_choice.h"
 #include "stack.h"
 #include "test_support.h"
@@ -195,6 +196,58 @@ void test_sacrifice_reflexive(const std::vector<card>& deck, const std::vector<c
     }
 }
 
+void test_mana_trigger_and_emblem(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "remaining planeswalkers: triggered mana abilities and keyword emblems\n";
+    {
+        fixture f(deck, all);
+        const int chanter = f.field(0, "Ember Chanter");
+        const int mountain = f.field(0, "Mountain");
+        const int forest = f.field(0, "Forest");
+        const auto tap = [&](int id) {
+            engine_detail::grant_priority(f.b, 0);
+            f.b.players[0].mana = {};
+            return activate_mana_ability(f.b, 0, id, 0) ? f.b.players[0].mana : mana_pool{};
+        };
+        CHECK(tap(mountain).red == 3);
+        CHECK(tap(forest).total() == 1);
+        // A Forest that is also a Mountain now counts.
+        continuous_effect both;
+        both.target_id = forest;
+        both.change.operation = continuous_operation::add_subtype;
+        both.change.subtypes = {"Mountain"};
+        both.expires_at_cleanup = false;
+        CHECK(add_continuous_effect(f.b, both));
+        find_permanent(f.b, forest)->tapped = false;
+        const auto mixed = tap(forest);   // its {G}, and {R}{R} more
+        CHECK(mixed.green == 1 && mixed.red == 2);
+        // Without its abilities, nothing extra.
+        continuous_effect silence;
+        silence.target_id = chanter;
+        silence.change.operation = continuous_operation::remove_abilities;
+        CHECK(add_continuous_effect(f.b, silence));
+        find_permanent(f.b, mountain)->tapped = false;
+        CHECK(tap(mountain).total() == 1);
+    }
+    {
+        fixture f(deck, all);
+        const int sage = f.field(0, "Ward Sage");
+        find_permanent(f.b, sage)->counters["loyalty"] = 3;
+        const int mox = f.field(0, "Mox Pearl");
+        const int theirs = f.field(1, "Mox Jet");
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(apply_game_action(f.b, {0, activate_action{sage, 1, {}, {}}}));
+        resolve_pending(f.b);
+        const auto hexproof = [&](int id) {
+            return current_has_keyword(f.b, *find_permanent(f.b, id), keyword::hexproof);
+        };
+        CHECK(hexproof(mox) && !hexproof(theirs) && !hexproof(sage));
+        const int later = f.field(0, "Sol Ring");
+        f.next_upkeep_of(1);
+        f.next_upkeep_of(0);
+        CHECK(hexproof(later) && hexproof(mox));
+    }
+}
+
 void test_rejected_rows() {
     std::cout << "remaining planeswalkers: rows the loader refuses\n";
     const bad_row rows[] = {
@@ -229,6 +282,23 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET action = 'lose_life', target = 'opponent' WHERE card_id = 506 AND position = 1 "
          "AND event = 'reflexive'",
          "a reflexive power for an unsupported action"},
+        {"UPDATE card_static_abilities SET mana = NULL WHERE card_id = 507", "extra mana with no mana"},
+        {"UPDATE card_static_abilities SET mana = '{X}' WHERE card_id = 507", "extra mana of X"},
+        {"UPDATE card_static_abilities SET object_filter = NULL WHERE card_id = 507", "extra mana for tapping nothing"},
+        {"UPDATE card_static_abilities SET object_filter = 'Mountain you_control' WHERE card_id = 507",
+         "extra mana with a controller term"},
+        {"INSERT INTO card_static_abilities (card_id, position, effect, affects, mana) VALUES "
+         "(507, 2, 'doesnt_untap', 'self', '{R}')",
+         "mana on another static effect"},
+        {"UPDATE card_effects SET target_filter = 'artifact creature' WHERE card_id = 508", "an emblem of two types"},
+        {"UPDATE card_effects SET target_filter = 'artifact you_control' WHERE card_id = 508",
+         "an emblem with a controller term"},
+        {"UPDATE card_effects SET target_filter = NULL WHERE card_id = 508", "an emblem with no type"},
+        {"UPDATE card_effects SET continuous_operation = 'adjust_stats', continuous_argument = NULL, "
+         "continuous_power = 1, continuous_toughness = 1 WHERE card_id = 508",
+         "an emblem that isn't a keyword"},
+        {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 508", "an emblem for an opponent"},
+        {"UPDATE card_types SET type = 'Artifact' WHERE card_id = 508", "an emblem from a non-planeswalker"},
     };
     expect_rejected_rows(rows, "lane P rows");
 }
@@ -240,5 +310,6 @@ void run_planeswalker_extra_tests(const std::vector<card>& deck, const std::vect
     test_filter_terms(deck, all);
     test_search_into_exile(deck, all);
     test_sacrifice_reflexive(deck, all);
+    test_mana_trigger_and_emblem(deck, all);
     test_rejected_rows();
 }
