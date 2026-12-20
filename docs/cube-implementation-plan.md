@@ -1265,6 +1265,61 @@ worktrees and are merged, tested and mutation-checked together.
   turn). Tamiyo, Collector of Tales (naming a card, and "can't cause you to discard or sacrifice").
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane Q): classic spells and creatures (done, 431 playable)
+
+- Cards: Six; Underworld Breach; Voice of Victory; Descendant of Storms; Raffine, Scheming Seer;
+  Orcish Bowmasters; Balance; Tear Asunder; Thassa's Oracle; Subtlety; Flash; Atraxa, Grand
+  Unifier. Tests are in `tests/cube_stage7t_tests.cpp`. Cube tokens 3520 (a white Spirit, made
+  N/N by endure), 3521 (a red 1/1 Warrior, for mobilize) and 3522 (a black 0/0 Orc Army).
+- Engine, graveyard casting: static `grant_retrace` (Six) and `grant_escape` (Underworld Breach,
+  `amount` the other cards exiled) give the controller's graveyard cards matching `spell_filter`
+  retrace or escape; the filter must exclude lands. Static condition `your_turn`. Static
+  `cant_cast_spells` with `player` (Voice of Victory: opponents during your turn). A card's own
+  flashback or escape is tried before a granted one; granted retrace needs a discarded land card.
+- Engine, keyword actions: `endure` (target `self`, amount N, the Spirit `token_card_id`, rule
+  701.63) asks the controller (an optional choice) while the permanent is there; otherwise, or on
+  no, it makes the token N/N. `amass` (target `you`, amount N, the Army token, rule 701.47) makes
+  an Army if there is none, then puts the counters on an Army the controller chooses (permanent
+  choice purpose `counters`). Mobilize is `create_token` with `token_attacking` and
+  `then_delayed`, which now follows the created tokens to the `delayed` `sacrifice_it` rows.
+  Connive is a draw and a discard with `amount_from 'count'` (target `you`) and `put_counters`
+  with `amount_from 'discarded_nonland'`.
+- Engine, triggers: `card_triggers.except_first_draw_step` (event `draws`): not the first card a
+  player draws in their own draw step (`Player::draw_step_draw_turn`, `game_event::first_draw_step_draw`).
+- Engine, spells: `amount_from 'over_fewest'` (Balance; `each_player` sacrifices with a
+  `choice_filter`, or a discard) is each player's excess over the player with the fewest,
+  counted as that player chooses (earlier picks are only held). `card_modes.kicker_picks`
+  (Tear Asunder): two modes, mode 1 unkicked and mode 2 kicked; the cast, legal actions and CLI
+  tie the mode to the kicker. `spell_to_library` (target `spell`; Subtlety) asks the spell's owner
+  top or bottom. `sacrifice_put_unless_pays` (Flash; amount the generic reduction) follows a
+  `put_from_hand` of one card and asks for that card's mana cost less {N}, sacrificing it if not paid.
+- Engine, library looks: `amount_from 'devotion'` with one color as `count_filter` (rule 700.5,
+  hybrid and Phyrexian symbols included). `look_rest 'keep_top'`: the chosen cards stay on top and
+  the rest go on the bottom at random. Condition `looked_at_library`: the look's X is at least the
+  library's size (Thassa's Oracle wins, even with an empty library). `look_one_per_type` (Atraxa):
+  the cards taken match distinct card types (a bipartite matching; the default choice is greedy,
+  which is maximal because such sets form a matroid). `library_look_card::types` carries the types.
+- Decisions: no new decision kinds. Endure and Subtlety use the optional choice, Flash the mana
+  payment, amass the permanent choice, and the CLI, legal actions and replay policy handle the
+  new look and cast shapes (granted retrace and escape, kicker-picked modes, keep-on-top and
+  one-per-type looks).
+- Fixture cards 520-522 (Retrace Totem, Escape Hatch, Hush Warden) and engine tests, with rejected
+  rows, in `tests/classic_spell_tests.cpp`.
+- Known limits: amass doesn't give a non-Orc Army the Orc type (the only Armies are Orc Army
+  tokens). Atraxa's reveal isn't shown to the opponent. Battles aren't a card type in this engine,
+  so Atraxa counts seven types.
+- Not yet: True-Name Nemesis and Phyrexian Revoker ("as this enters, choose a player" or a card
+  name: as-enters choices). Galvanic Discharge (energy). Goryo's Vengeance and Through the Breach
+  (splice onto Arcane). Doomsday (a search of library and graveyard building the library). Serra
+  Paragon (a once-each-turn permission with a granted ability). Oath of Druids (a trigger targeting
+  a player who controls more creatures, revealing until a creature). Sunfall (incubate, a
+  transforming token). Winds of Abandon (overload). Pillage the Bog (plot). Rain of Filth (granting
+  lands an activated ability). Hexdrinker (level up). Sicarian Infiltrator (squad, token copies
+  for each payment). Enduring Innocence (a once-each-turn batch trigger and returning as a
+  non-creature enchantment). Nadu, Winged Wisdom and Surrak, Elusive Hunter (granted
+  becomes-target triggers with a per-turn limit; targeting of creature spells).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
