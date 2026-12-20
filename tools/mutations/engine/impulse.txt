@@ -14,12 +14,8 @@
     base.generic_cost += form.cost_increase;
 >>>
 
-=== permission land plays need no land terms
-@ battle.cpp
-<<<
-            if (option.terms.lands && plain && play_land_object(b, player, object_id, object->source)) return true;
->>>
-            if (plain && play_land_object(b, player, object_id, object->source)) return true;
+# Removed as equivalent: "permission land plays need no land terms" in cast_with_permission.
+# temporary_cast_options already leaves out a land whose permission has no land terms.
 
 === permission land plays ignore choices
 @ battle.cpp
@@ -35,12 +31,8 @@
 >>>
                        false, form))
 
-=== free permission casts offer alternatives
-@ battle.cpp
-<<<
-                       option.terms.alternatives && !option.alternate_cost, form))
->>>
-                       option.terms.alternatives, form))
+# Removed as equivalent: dropping "&& !option.alternate_cost" in cast_with_permission. Only a free
+# play has an alternate cost, and its terms already have no alternatives.
 
 === grants allow lands without terms
 @ casting_permissions.cpp
@@ -70,12 +62,9 @@
 >>>
         return until < 0 || b.active_player == until;
 
-=== next-turn permission expires at opponent's cleanup
-@ casting_permissions.cpp
-<<<
-        return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
->>>
-        return until < 0 || b.players[until].turns_started > entry.turns_started;
+# Removed as equivalent: dropping "b.active_player == until" from expire_cast_permissions. A
+# player's turn count first passes the grant's during that player's own turn, and the check runs
+# only at cleanup, so the grant always ends at that turn's cleanup.
 
 === next-turn permission never expires
 @ casting_permissions.cpp
@@ -87,23 +76,22 @@
 === dashed permanent has no haste
 @ continuous_effects.cpp
 <<<
-    if (object.dashed && std::find(keywords.begin(), keywords.end(), keyword::haste) == keywords.end())
+    if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
 >>>
-    if (false)
 
 === dashed haste missing on the fast path
 @ continuous_effects.cpp
 <<<
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || (object.dashed && ability == keyword::haste)
+                                          (object.dashed && ability == keyword::haste)
 >>>
-    return no_continuous_effects(b) ? object.source->has_keyword(ability)
+                                          false
 
 === dash gives every keyword
 @ continuous_effects.cpp
 <<<
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || (object.dashed && ability == keyword::haste)
+                                          (object.dashed && ability == keyword::haste)
 >>>
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || object.dashed
+                                          object.dashed
 
 === exiled lands not listed
 @ legal_actions.cpp
