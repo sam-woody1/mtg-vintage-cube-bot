@@ -18,7 +18,7 @@
 
 const std::vector<std::string> cube_stage7w_cards_with_tests = {
     "The Wondrous Wasp", "Headliner Scarlett", "Sowing Mycospawn", "Death-Greeter's Champion",
-    "Thundertrap Trainer"};
+    "Thundertrap Trainer", "Guide of Souls", "Galvanic Discharge"};
 
 namespace {
 target at(int id) {
@@ -78,6 +78,74 @@ struct fixture : game_fixture {
         CHECK(declare_attackers(b, indexes, {}));
     }
 };
+
+// Answers player 0's optional choices with `answers` in turn; returns how many were asked.
+int answer_optionals(Battle& b, const std::vector<bool>& answers) {
+    int asked = 0;
+    for (bool answer : answers) {
+        const auto choice = optional_choice_for(b, 0);
+        if (!choice) break;
+        CHECK(choose_optional(b, 0, choice->request_id, answer));
+        ++asked;
+    }
+    return asked;
+}
+
+void test_guide_of_souls(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Guide of Souls";
+    fixture f(deck, all);
+    const int guide = f.field(0, name);
+    f.b.players[0].life = 20;
+    report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)), name, "another creature enters");
+    report(f.life(0) == 21 && f.b.players[0].energy == 1, name, "1 life and {E}");
+    f.field(1, "Grizzly Bear");
+    resolve_pending(f.b);
+    report(f.b.players[0].energy == 1 && f.life(0) == 21, name, "not for an opponent's creature");
+    f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
+    f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
+    report(f.b.players[0].energy == 3, name, "three energy");
+    // Whenever you attack: pay {E}{E}{E}; when you do, the attacking creature gets the counters.
+    const int bear = f.first(0, "Grizzly Bear");
+    find_permanent(f.b, bear)->summoning_sick = false;
+    f.attack({bear});
+    resolve_pending(f.b);
+    const auto choice = optional_choice_for(f.b, 0);
+    report(choice && choice->action == "pay {E}{E}{E}", name, "may pay {E}{E}{E}");
+    answer_optionals(f.b, {true});
+    report(f.until_trigger(), name, "the reflexive trigger");
+    report(!apply_game_action(f.b, {0, trigger_action{0, {at(guide)}}}), name, "not a creature that isn't attacking");
+    report(apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}), name, "targets the attacking creature");
+    resolve_pending(f.b);
+    report(f.b.players[0].energy == 0 && f.power(bear) == 4 && f.toughness(bear) == 4 &&
+               f.has(bear, keyword::flying) && current_has_subtype(f.b, *f.object(bear), "Angel"),
+           name, "two +1/+1 counters, a flying counter, and an Angel too");
+    // Without three energy it isn't asked.
+    fixture g(deck, all);
+    g.field(0, name);
+    const int attacker = g.field(0, "Grizzly Bear");
+    g.b.players[0].energy = 2;
+    g.attack({attacker});
+    resolve_pending(g.b);
+    report(!optional_choice_for(g.b, 0) && g.b.players[0].energy == 2, name, "two energy: nothing to pay");
+}
+
+void test_galvanic_discharge(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Galvanic Discharge";
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    const int other = f.field(1, "Grizzly Bear");
+    report(f.start(0, name, pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0, name, "casts for {R} on a creature");
+    CHECK(pass_pair(f.b));
+    report(answer_optionals(f.b, {true, true, false}) == 3, name, "three energy: pays two");
+    resolve_pending(f.b);
+    report(!f.object(bear) && f.b.players[0].energy == 1, name, "2 damage kills the bear; one energy left");
+    report(f.start(0, name, pool_of(0, 0, 0, 1, 0, 0), {at(other)}) > 0, name, "again");
+    CHECK(pass_pair(f.b));
+    report(answer_optionals(f.b, {true, true, true, true, true}) == 4, name, "four energy: pays them all");
+    resolve_pending(f.b);
+    report(!f.object(other) && f.b.players[0].energy == 0, name, "4 damage");
+    report(f.start(0, name, pool_of(0, 0, 0, 1, 0, 0), {player(1)}) == 0, name, "can't target a player");
+}
 
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
@@ -249,4 +317,6 @@ void run_cube_stage7w_tests(const std::vector<card>& deck, const std::vector<car
     test_sowing_mycospawn(deck, all);
     test_death_greeters_champion(deck, all);
     test_thundertrap_trainer(deck, all);
+    test_guide_of_souls(deck, all);
+    test_galvanic_discharge(deck, all);
 }

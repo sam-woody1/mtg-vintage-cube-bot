@@ -207,9 +207,12 @@ enum class effect_action {
     gain_ability,            // "This Saga gains ...": the source has its abilities whose `gained` is `amount`
     unattach,                // reconfigure: the source becomes unattached (rule 702.151a)
     // Lane S (copies):
-    become_copy              // "becomes a copy of <target> until end of turn" (rule 707.2): one row (the
+    become_copy,             // "becomes a copy of <target> until end of turn" (rule 707.2): one row (the
                              // source becomes a copy of the chosen permanent or graveyard card) or two
                              // rows of one ability (the first target becomes a copy of the second)
+    // Lane T (energy, rule 122.1g):
+    get_energy,              // "you get {E}{E}": the controller gets `amount` energy counters
+    pay_energy               // "you may pay {E}{E}{E}" (amount N), or "you may pay any amount of {E}" (amount 0)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -600,6 +603,8 @@ struct effect {
     // Lane T (create_token_copy): "except it's 1/1" (offspring): the copy's printed power and toughness.
     std::optional<int> copy_power{};
     std::optional<int> copy_toughness{};
+    // Lane T: the amount is the energy this ability's earlier pay_energy paid ("deals that much damage").
+    bool amount_is_energy_paid = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.

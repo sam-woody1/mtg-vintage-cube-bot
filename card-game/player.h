@@ -71,6 +71,7 @@ struct Player {
 
     int life = 20;
     int poison = 0;   // poison counters (rule 122.1f): ten or more lose the game (704.5c)
+    int energy = 0;   // lane T: energy counters, {E} (rule 122.1g); paid as a cost, they never run out otherwise
     // Battle::turn_number of the turn in which this player may play lands and cast spells from their
     // graveyard (Yawgmoth's Will), and of the turn in which a card that would be put into their
     // graveyard is exiled instead; -1: neither.

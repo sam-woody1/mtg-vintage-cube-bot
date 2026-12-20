@@ -3841,3 +3841,29 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           look_optional, look_rest, copy_power, copy_toughness) VALUES
     (1069, 1, 'triggered', 'look_take', 4, 'you', 1, 1, 'noncreature nonland', 1, 'bottom_random', NULL, NULL),
     (1069, 1, 'triggered', 'create_token_copy', 0, 'self', 2, NULL, NULL, NULL, NULL, 1, 1);
+
+-- Guide of Souls: Whenever another creature you control enters, you gain 1 life and get {E} (an
+-- energy counter). / Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters
+-- and a flying counter on target attacking creature. It becomes an Angel in addition to its other
+-- types.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
+    (1004, 1, 'enters', 'another', 'any', 'creature you_control'),
+    (1004, 2, 'player_attacks', 'any', 'you', NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition, counter_kind,
+                          target_filter, continuous_operation, continuous_argument, duration) VALUES
+    (1004, 1, 'triggered', 'gain_life', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1004, 2, 'triggered', 'get_energy', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1004, 1, 'triggered', 'pay_energy', 3, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1004, 2, 'triggered', 'reflexive_trigger', 1, 'none', 2, 'if_you_did', NULL, NULL, NULL, NULL, NULL),
+    (1004, 1, 'reflexive', 'put_counters', 2, 'creature', 1, NULL, '+1/+1', 'attacking', NULL, NULL, NULL),
+    (1004, 2, 'reflexive', 'put_counters', 1, 'previous_target', 1, NULL, 'flying', NULL, NULL, NULL, NULL),
+    (1004, 3, 'reflexive', 'apply_continuous', 0, 'previous_target', 1, NULL, NULL, NULL, 'add_subtype', 'Angel',
+         'indefinite');
+
+-- Galvanic Discharge: Choose target creature or planeswalker. You get {E}{E}{E} (three energy
+-- counters), then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that
+-- permanent.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_from) VALUES
+    (1227, 1, 'cast', 'get_energy', 3, 'you', NULL, NULL),
+    (1227, 2, 'cast', 'pay_energy', 0, 'you', NULL, NULL),
+    (1227, 3, 'cast', 'damage', 0, 'permanent', 'creature|planeswalker', 'energy_paid');

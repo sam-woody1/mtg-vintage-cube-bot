@@ -992,6 +992,15 @@ CREATE TABLE card_triggers (
 --   cost={1}': "with mana cost {0} or {1}"; no mana cost counts as {0}).
 --   A permanent's own enters trigger with min_source_x may target with 'mv<=x' (creature or
 --   permanent): X is the permanent's (its spell's kicker {X}).
+-- Lane T (creatures with counters, triggers and small statics):
+--   get_energy (target 'you', amount N > 0): "you get {E}{E}": energy counters on the controller
+--   (rule 122.1g; Player::energy). pay_energy (target 'you', not optional or conditional: it is a
+--   "may" by itself): amount N "you may pay {E}{E}{E}", asked only if the controller has N; amount 0
+--   "you may pay any amount of {E}", one question for each {E} until the answer is no. Rows with
+--   condition 'if_you_did' follow a payment of at least one {E}. amount_from 'energy_paid' (damage,
+--   amount 0, after a pay_energy of any amount in the same ability): "deals that much damage".
+--   condition 'another_target' (a chosen target or 'previous_target'): backup's "If that's another
+--   creature": the target isn't the ability's source.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -1050,7 +1059,8 @@ CREATE TABLE card_effects (
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
                                             'source_counters',
-                                            'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion')),
+                                            'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
+                                            'energy_paid')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -3275,4 +3285,20 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (581, 1, 'triggered', 'put_counters', 1, 'creature', 1, '+1/+1', NULL, NULL, NULL, NULL, NULL),
     (581, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'another_target', 'grant_keyword',
          'flying', NULL, NULL);
+-- Energy (lane T): Charge Cell gives {E}{E} as it enters. Arc Release: "You get {E}, then you may pay
+-- any amount of {E}. This deals that much damage to any target." Energy Tap: "You may pay {E}{E}. If
+-- you do, draw a card."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (583, 'Charge Cell', '{1}', 'When this artifact enters, you get {E}{E}.', NULL, NULL),
+    (584, 'Arc Release', '{R}', 'You get {E}, then you may pay any amount of {E}. This spell deals that much damage to any target.', NULL, NULL),
+    (585, 'Energy Tap', '{U}', 'You may pay {E}{E}. If you do, draw a card.', NULL, NULL);
+INSERT INTO card_types VALUES (583, 'Artifact'), (584, 'Instant'), (585, 'Sorcery');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (583, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition, amount_from) VALUES
+    (583, 1, 'triggered', 'get_energy', 2, 'you', 1, NULL, NULL),
+    (584, 1, 'cast', 'get_energy', 1, 'you', 1, NULL, NULL),
+    (584, 2, 'cast', 'pay_energy', 0, 'you', 1, NULL, NULL),
+    (584, 3, 'cast', 'damage', 0, 'any', 1, NULL, 'energy_paid'),
+    (585, 1, 'cast', 'pay_energy', 2, 'you', 1, NULL, NULL),
+    (585, 2, 'cast', 'draw', 1, 'you', 1, 'if_you_did', NULL);
 COMMIT;

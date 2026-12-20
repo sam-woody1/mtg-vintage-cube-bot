@@ -204,6 +204,8 @@ struct resolution_progress {
     // physical card), and whether its controller paid for sacrifice_put_unless_pays.
     int put_card = 0;
     std::optional<bool> put_paid;
+    // Lane T: the energy this ability's last pay_energy paid.
+    int energy_paid = 0;
 };
 
 struct priority_state {

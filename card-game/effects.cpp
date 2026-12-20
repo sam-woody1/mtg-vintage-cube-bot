@@ -279,6 +279,11 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::unattach:
         case effect_action::exchange_control:   // lane P: resolution pairs the two targets
         case effect_action::emblem_grant_keyword:   // lane P: resolution adds the lasting effect
+        case effect_action::pay_energy:   // lane T: resolution asks and pays
+            break;
+        case effect_action::get_energy:   // lane T: "you get {E}{E}"
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].energy += e.amount;
             break;
         case effect_action::top_to_bottom:   // the same object: a library card doesn't change zones
             for (const auto& each : targets) {

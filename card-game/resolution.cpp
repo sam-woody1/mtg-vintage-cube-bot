@@ -1124,6 +1124,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             for (const auto& object : b.players[recipient].battlefield)
                 if (current_has_type(b, object, card_type::artifact)) ++with_amount.amount;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_energy_paid) {   // lane T: "deals that much damage"
+        effect with_amount = instruction;
+        with_amount.amount = progress.energy_paid;
+        if (with_amount.amount > 0)
+            apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_recipient_hand) {   // "equal to the number of cards in their hand"
         effect with_amount = instruction;
         const int recipient = instruction.target == target_kind::opponent ? 1 - entry.controller : chosen.player_index;
@@ -1454,6 +1459,37 @@ void engine_detail::resume_resolution(Battle& b) {
             } else {
                 progress.put_paid = true;
             }
+        }
+        if (instruction.action == effect_action::pay_energy) {
+            // Lane T: "you may pay {E}{E}{E}" (one question, asked only if the player has that much), or
+            // "you may pay any amount of {E}": one question for each {E}, until the player says no or
+            // has none left. "If you do" rows follow a payment; energy_paid is the total.
+            Player& payer = b.players[entry.controller];
+            const int unit = std::max(instruction.amount, 1);
+            bool done = false;
+            if (progress.optional_answer) {
+                const bool pay = *progress.optional_answer;
+                progress.optional_answer.reset();
+                if (pay && payer.energy >= unit) {
+                    payer.energy -= unit;
+                    progress.energy_paid += unit;
+                }
+                done = !pay || instruction.amount > 0;
+            } else {
+                progress.energy_paid = 0;
+            }
+            if (!done && payer.energy >= unit) {
+                const std::string paid = progress.energy_paid > 0
+                    ? " (" + std::to_string(progress.energy_paid) + " paid so far)" : std::string{};
+                std::string symbols;
+                for (int i = 0; i < unit; ++i) symbols += "{E}";
+                progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                                                          entry.source->card_name, "pay " + symbols + paid};
+                return;
+            }
+            progress.did_optional = progress.energy_paid > 0;
+            ++progress.next_effect;
+            continue;
         }
         if (instruction.action == effect_action::pay_mana) {
             // "You may pay {4}": the controller pays from their mana pool or declines. "If you do"

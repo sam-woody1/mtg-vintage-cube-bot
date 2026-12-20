@@ -301,6 +301,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"endure", effect_action::endure}, {"amass", effect_action::amass},   // lane Q
     {"spell_to_library", effect_action::spell_to_library},             // lane Q (Subtlety)
     {"sacrifice_put_unless_pays", effect_action::sacrifice_put_unless_pays},   // lane Q (Flash)
+    {"get_energy", effect_action::get_energy}, {"pay_energy", effect_action::pay_energy},   // lane T
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1172,6 +1173,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "source_counters") e.amount_is_source_counters = true;
             else if (from == "over_fewest") e.amount_is_over_fewest = true;   // lane Q (Balance)
             else if (from == "devotion") e.amount_is_devotion = true;         // lane Q (Thassa's Oracle)
+            else if (from == "energy_paid") e.amount_is_energy_paid = true;   // lane T (Galvanic Discharge)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -2034,7 +2036,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
             return &earlier < &e &&
                    (earlier.optional || earlier.action == effect_action::pay_mana ||
-                    earlier.action == effect_action::sacrifice) &&
+                    earlier.action == effect_action::sacrifice || earlier.action == effect_action::pay_energy) &&
                    earlier.event == e.event && earlier.ability_index == e.ability_index;
         }))
         fail("if_you_did and if_you_didnt need an earlier 'you may' instruction or sacrifice in the same ability");
@@ -2232,6 +2234,14 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("a spell target needs counter, return_to_hand or spell_to_library");
     if (e.action == effect_action::spell_to_library && (t != target_kind::spell || e.amount != 0 || e.optional))
         fail("spell_to_library needs a spell target and amount 0");
+    // Lane T (Galvanic Discharge): "that much damage", after a pay_energy of any amount in the same ability.
+    if (e.amount_is_energy_paid &&
+        (e.action != effect_action::damage || e.amount != 0 ||
+         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+             return &earlier < &e && earlier.action == effect_action::pay_energy && earlier.amount == 0 &&
+                    earlier.event == e.event && earlier.ability_index == e.ability_index;
+         })))
+        fail("amount_from 'energy_paid' is damage with amount 0 after a pay_energy of any amount");
     // Lane Q (Flash): after a put_from_hand of one card for 'you' in the same ability.
     if (e.action == effect_action::sacrifice_put_unless_pays &&
         (t != target_kind::you || e.amount < 0 || e.optional || e.amount_is_x || e.condition != effect_condition::none ||
@@ -2246,7 +2256,7 @@ static void validate_effect_action(const card& c, const effect& e) {
     switch (e.action) {
         case effect_action::damage:
             // "Damage equal to the number of creatures you control": amount_from 'count'.
-            if (e.amount_is_count || e.amount_is_event_amount
+            if (e.amount_is_count || e.amount_is_event_amount || e.amount_is_energy_paid
                     ? e.amount != 0
                     : e.amount <= 0 && !e.amount_is_x && !e.amount_is_recipient_artifacts && !e.amount_is_colors_spent &&
                           !e.amount_is_recipient_hand)
@@ -2725,6 +2735,15 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::flip_coin:   // "Flip a coin": 'won_flip' and 'lost_flip' rows follow it
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
+            break;
+        case effect_action::get_energy:   // lane T: "you get {E}{E}"
+            if (t != target_kind::you || e.amount <= 0 || e.optional || e.condition == effect_condition::if_you_didnt)
+                fail("get_energy has target 'you' and a positive amount");
+            break;
+        case effect_action::pay_energy:   // lane T: "you may pay {E}{E}{E}" or "any amount of {E}"
+            if (t != target_kind::you || e.amount < 0 || e.optional || e.condition != effect_condition::none)
+                fail("pay_energy has target 'you', the energy to pay (0: any amount) and no condition; it is a "
+                     "'may' by itself");
             break;
         case effect_action::pay_mana:    // "You may pay {4}. If you do, ...": if_you_did rows follow it
             if (t != target_kind::you || e.amount != 0 || e.optional || e.mana().size() != 1 ||

@@ -16,6 +16,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1003, 'Creature');
 INSERT INTO card_subtypes VALUES (1003, 'Kor'), (1003, 'Cleric');
 
+-- Guide of Souls (CubeList.txt line 4) https://scryfall.com/card/mh3/29/guide-of-souls
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1004, 'Guide of Souls', '{W}', 'Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter).
+Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature. It becomes an Angel in addition to its other types.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1004, 'Creature');
+INSERT INTO card_subtypes VALUES (1004, 'Human'), (1004, 'Cleric');
+
 -- Mother of Runes (CubeList.txt line 5) https://scryfall.com/card/clb/702/mother-of-runes
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1005, 'Mother of Runes', '{W}', '{T}: Target creature you control gains protection from the color of your choice until end of turn.', 1, 1, NULL);
@@ -1286,6 +1293,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1226, 'Burst Lightning', '{R}', 'Kicker {4} (You may pay an additional {4} as you cast this spell.)
 Burst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1226, 'Instant');
+
+-- Galvanic Discharge (CubeList.txt line 227) https://scryfall.com/card/mh3/122/galvanic-discharge
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1227, 'Galvanic Discharge', '{R}', 'Choose target creature or planeswalker. You get {E}{E}{E} (three energy counters), then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1227, 'Instant');
 
 -- Lightning Bolt (CubeList.txt line 228) https://scryfall.com/card/msc/806/lightning-bolt
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
