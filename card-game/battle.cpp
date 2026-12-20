@@ -8,6 +8,7 @@
 #include "sacrifice_costs.h"
 #include "triggers.h"
 #include "zones.h"
+#include "monarch.h"
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
@@ -272,6 +273,7 @@ struct cast_form {
     bool during_resolution = false;
     // Retrace (rule 702.81a): discarding a land card is an additional cost.
     bool retrace = false;
+    int escape_exiles = 0;    // escape: this many other graveyard cards are exiled as a cost
 };
 
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
@@ -322,7 +324,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
             });
         }))
         return false;
-    if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile, choice)) return false;
+    if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile + form.escape_exiles, choice))
+        return false;
     mana_cost base = option ? option->mana : cost;
     if (kicker) base += kicker->mana;
     if (buyback) base += buyback->mana;
@@ -387,7 +390,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.division = choice.division;
     entry.replicate = choice.replicate;
     entry.storm_count = b.players[0].spells_cast_this_turn + b.players[1].spells_cast_this_turn;
-    entry.uncounterable = payment->uncounterable;
+    entry.uncounterable = payment->uncounterable || definition.has_keyword(keyword::cant_be_countered);
+    entry.escaped = form.escape_exiles > 0;
     entry.colors_spent = payment->colors;
     entry.kicked = kicker != nullptr;
     entry.evoked = option && option->kind == cost_option_kind::evoke;
@@ -467,16 +471,28 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     const auto& object = b.players[player_index].graveyard[location->index];
     if (object.source->has_type(card_type::land)) {   // "You may play lands from your graveyard"
         const card_ref land = object.source;
-        return object.identity.owner == player_index && may_play_lands_from_graveyard(b, player_index) &&
+        return object.identity.owner == player_index &&
+               (may_play_lands_from_graveyard(b, player_index) || may_play_from_graveyard(b, player_index)) &&
                plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, object_id, land);
     }
-    const auto& permission = object.source->cast_from_graveyard;
     if (object.identity.owner != player_index) return false;
+    const auto& permission = object.source->cast_from_graveyard;
     // (Copies: the graveyard card is gone once the spell is on the stack.)
     const card_instance spell = object;
-    if (permission && cast_spell(b, player_index, *location, spell, permission->cost,
-                                 permission->exile_on_leave_stack, targets, allocation, choice))
-        return true;
+    // "You may cast spells from your graveyard": the card as printed, for its own cost or an
+    // alternative to it. The card's own flashback or escape comes first unless the player says so.
+    if (!permission || choice.graveyard_play) {
+        if (may_play_from_graveyard(b, player_index) &&
+            cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
+                       true))
+            return true;
+    } else {
+        cast_form form;
+        form.escape_exiles = permission->escape_exiles;
+        if (cast_spell(b, player_index, *location, spell, permission->cost, permission->exile_on_leave_stack,
+                       targets, allocation, choice, false, form))
+            return true;
+    }
     // Retrace from an emblem (rule 702.81a): its mana cost, and a land card discarded as well.
     if (!b.players[player_index].graveyard_retrace ||
         (!spell.source->has_type(card_type::instant) && !spell.source->has_type(card_type::sorcery)))
@@ -485,6 +501,10 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     form.retrace = true;
     return cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
                       false, form);
+}
+
+bool may_play_from_graveyard(const Battle& b, int player) {
+    return player >= 0 && player <= 1 && b.players[player].graveyard_play_turn == b.turn_number;
 }
 
 bool cast_during_resolution(Battle& b, int player, int object_id, const std::vector<target>& targets,
@@ -616,6 +636,7 @@ static void raise_step_begins(Battle& b) {
     engine_detail::game_event event{trigger_event::step_begins, 0, b.active_player};
     event.step = step;
     engine_detail::raise_event(b, event);
+    if (step == trigger_step::end) engine_detail::monarch_end_step(b);   // rule 724.2
     engine_detail::fire_delayed_triggers(b, *step);
 }
 

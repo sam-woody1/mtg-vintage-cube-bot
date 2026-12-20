@@ -447,14 +447,16 @@ void test_other_walkers(const std::vector<card>& deck, const std::vector<card>& 
             fixture f(deck, all);
             const int jace = f.walker(name, 3);
             const auto hand = set_hand(f.b, 0, {f.get("Forest"), f.get("Grizzly Bear")});
+            // The physical cards: a card put into the library is a new object (rule 400.7).
+            const int first = f.b.players[0].hand[0].identity.id, second = f.b.players[0].hand[1].identity.id;
             const std::size_t size = f.b.players[0].library.size();
             report(f.activate(jace, 2) && pass_pair(f.b), name, "0");
             report(f.b.players[0].hand.size() == 5 && hand_choice_player(f.b) == 0, name, "draw three, then choose two");
             report(f.pick(0, {hand[0], hand[1]}), name, "two cards from your hand");
             const auto& library = f.b.players[0].library;
-            const int a = library.back().id, b = library[library.size() - 2].id;
+            const int a = library.back().identity.id, b = library[library.size() - 2].identity.id;
             report(f.b.players[0].hand.size() == 3 && library.size() == size - 1 &&
-                       ((a == hand[0] && b == hand[1]) || (a == hand[1] && b == hand[0])) && f.loyalty(jace) == 3,
+                       ((a == first && b == second) || (a == second && b == first)) && f.loyalty(jace) == 3,
                    name, "on top of your library");
         }
         {

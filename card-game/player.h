@@ -13,6 +13,7 @@ struct permanent : card_instance {
     int damage_marked = 0;
     bool hit_by_deathtouch = false;   // took damage from a deathtouch source this turn; reset at cleanup
     bool tapped = false;
+    bool escaped = false;   // its spell was cast with escape (rule 702.138c)
     bool summoning_sick = true;
     int entered_turn = 0;   // Battle::turn_number when it entered the battlefield
     bool destroyed = false;
@@ -45,6 +46,12 @@ struct Player {
     std::string name;
 
     int life = 20;
+    int poison = 0;   // poison counters (rule 122.1f): ten or more lose the game (704.5c)
+    // Battle::turn_number of the turn in which this player may play lands and cast spells from their
+    // graveyard (Yawgmoth's Will), and of the turn in which a card that would be put into their
+    // graveyard is exiled instead; -1: neither.
+    int graveyard_play_turn = -1;
+    int graveyard_exile_turn = -1;
     bool drew_from_empty = false;
 
     mana_pool mana;

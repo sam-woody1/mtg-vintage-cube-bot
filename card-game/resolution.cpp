@@ -10,6 +10,7 @@
 #include "rng.h"
 #include "spell_copies.h"
 #include "triggers.h"
+#include "monarch.h"
 
 #include <algorithm>
 #include <utility>
@@ -41,6 +42,16 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::target_mv_at_most_colors_spent: return true;   // resolution checks the target
         case effect_condition::source_matches: return true;       // resolution checks the source
         case effect_condition::if_you_didnt: return true;         // resolution tracks it
+        case effect_condition::monarch: return b.monarch == entry.controller;
+        case effect_condition::it_returned_to_you: {
+            // The card return_it returned is on the battlefield under this player's control.
+            const auto& field = b.players[entry.controller].battlefield;
+            return progress.returned_card > 0 &&
+                   std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+                       return each.identity.id == progress.returned_card;
+                   });
+        }
+        case effect_condition::not_escaped: return true;          // resolution checks the source
     }
     return false;
 }
@@ -159,7 +170,9 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
                                                instruction.action == effect_action::exile_hand
                                            ? zone::hand
                                            : zone::battlefield,
-                                       instruction.link == exile_link::until_source_leaves});
+                                       instruction.link == exile_link::until_source_leaves,
+                                       instruction.link == exile_link::until_opponent_monarch ? entry.controller
+                                                                                              : -1});
     }
 }
 
@@ -274,6 +287,10 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 for (auto it = held.rbegin(); it != held.rend(); ++it) moves.push_back({*it, {zone::library}});
                 break;
             default:
+                for (int id : held)   // "for each nonland card discarded this way"
+                    if (const auto location = engine_detail::locate_card(b, id);
+                        location && !engine_detail::definition_at(b, *location).has_type(card_type::land))
+                        ++progress.discarded_nonland;
                 engine_detail::discard_cards(b, held);
                 progress.discarded += static_cast<int>(held.size());   // "then draw that many"
                 break;
@@ -426,8 +443,43 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             return must_wait();
         case effect_action::return_it:
             // The ID is the exiled card's: one that has left exile since is a new object.
-            if (locate_card(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::battlefield});
+            if (const auto location = locate_card(b, entry.event_object_id)) {
+                progress.returned_card = identity_at(b, *location).id;
+                move_card(b, entry.event_object_id, {zone::battlefield});
+            }
             return must_wait();
+        case effect_action::become_monarch:
+            become_monarch(b, entry.controller);
+            return must_wait();
+        case effect_action::create_linked_token: {
+            // "The exiled card's owner creates an X/X token, where X is the mana value of the exiled
+            // card": for the cards exiled with the source that are still in exile. Each owner gets
+            // one token, as large as their cards' total mana value. The link ends here.
+            int total[2] = {0, 0};
+            bool owns[2] = {false, false};
+            auto& links = b.linked_exiles;
+            for (auto it = links.begin(); it != links.end();) {
+                if (it->source_object_id != entry.source_object_id || it->on_leave ||
+                    it->until_monarch_opponent_of >= 0) {
+                    ++it;
+                    continue;
+                }
+                for (const auto& each : b.exile)
+                    if (each.identity.id == it->card && each.identity.owner >= 0 && each.identity.owner < 2) {
+                        owns[each.identity.owner] = true;
+                        total[each.identity.owner] += each.source->mana_value();
+                    }
+                it = links.erase(it);
+            }
+            for (int player : {b.active_player, 1 - b.active_player}) {
+                if (!owns[player] || !instruction.token) continue;
+                card sized = *instruction.token;   // its printed power and toughness are X (rule 111.4)
+                sized.power = total[player];
+                sized.toughness = total[player];
+                create_tokens(b, player, card_ref{std::move(sized)}, 1);
+            }
+            return must_wait();
+        }
         case effect_action::return_top_graveyard_creature: {
             const auto& graveyard = b.players[entry.controller].graveyard;
             const auto top = std::find_if(graveyard.rbegin(), graveyard.rend(), [](const card_instance& each) {
@@ -478,9 +530,50 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::win_game:   // rule 104.2a
             finish_game(b, entry.controller);
             return true;
-        case effect_action::grant_trigger:
-            b.turn_triggers.push_back({entry.source, entry.controller, instruction.amount, entry.source_object_id,
-                                       instruction.until_your_next_turn ? entry.controller : -1});
+        case effect_action::grant_trigger: {
+            turn_trigger granted{entry.source, entry.controller, instruction.amount, entry.source_object_id,
+                                 instruction.until_your_next_turn ? entry.controller : -1};
+            // "Whenever that creature ... this turn": about the earlier target only.
+            if (chosen.player_index >= 0 && chosen.permanent_index >= 0)
+                granted.object_id = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+            b.turn_triggers.push_back(std::move(granted));
+            return false;
+        }
+        case effect_action::return_it_from_graveyard:
+        case effect_action::shuffle_it_into_library: {
+            // "It" is the card the event's object became in the graveyard; one that has left the
+            // graveyard since is a new object (rule 400.7).
+            const int id = entry.event_moved_id > 0 ? entry.event_moved_id : entry.event_object_id;
+            const auto location = locate_card(b, id);
+            const bool there = location && location->area == zone::graveyard;
+            if (instruction.action == effect_action::return_it_from_graveyard) {
+                if (!there) return false;
+                zone_destination back{zone::battlefield};   // under its owner's control
+                back.counter_kind = instruction.counter_kind;
+                back.counters = instruction.counter_kind.empty() ? 0 : instruction.amount;
+                move_card(b, id, back);
+                return must_wait();
+            }
+            // The library is shuffled even if the card is no longer there to go in (rule 701.24c).
+            const int owner = there ? location->player : entry.source_owner;
+            if (there) move_card(b, id, {zone::library});
+            if (owner >= 0) after_zone_moves(b, {zone_move_followup::kind::shuffle_library, owner});
+            return must_wait();
+        }
+        case effect_action::owner_shuffles_graveyard: {   // the whole graveyard at once, then the shuffle
+            const int owner = entry.source_owner;
+            if (owner < 0) return false;
+            std::vector<zone_move> moves;
+            for (const auto& each : b.players[owner].graveyard) moves.push_back({each.id, {zone::library}});
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            after_zone_moves(b, {zone_move_followup::kind::shuffle_library, owner});
+            return must_wait();
+        }
+        case effect_action::play_from_graveyard:   // "until end of turn": this turn
+            b.players[entry.controller].graveyard_play_turn = b.turn_number;
+            return false;
+        case effect_action::exile_instead_of_graveyard:
+            b.players[entry.controller].graveyard_exile_turn = b.turn_number;
             return false;
         case effect_action::sorceries_as_flash:   // ends as the controller's next turn begins
             b.players[entry.controller].sorceries_as_flash = true;
@@ -626,18 +719,27 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             for (const auto& object : b.players[recipient].battlefield)
                 if (current_has_type(b, object, card_type::artifact)) ++with_amount.amount;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_recipient_hand) {   // "equal to the number of cards in their hand"
+        effect with_amount = instruction;
+        const int recipient = instruction.target == target_kind::opponent ? 1 - entry.controller : chosen.player_index;
+        with_amount.amount = recipient >= 0 ? static_cast<int>(b.players[recipient].hand.size()) : 0;
+        if (with_amount.amount > 0)
+            apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_x || instruction.amount_is_target_mana_value ||
                instruction.amount_is_target_power || instruction.amount_is_moved_mana_value ||
                instruction.amount_is_source_power || instruction.amount_is_count || instruction.filter.uses_x() ||
-               instruction.amount_is_colors_spent || instruction.amount_is_event_amount) {
+               instruction.amount_is_colors_spent || instruction.amount_is_event_amount ||
+               instruction.amount_is_discarded_nonland) {
         const auto first = [](const std::vector<int>& values) { return values.empty() ? 0 : std::max(values.front(), 0); };
         effect with_amount = instruction;
         if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);   // "mana value X or less"
         with_amount.amount = !instruction.amount_is_x && !instruction.amount_is_target_mana_value &&
                                      !instruction.amount_is_target_power && !instruction.amount_is_moved_mana_value &&
                                      !instruction.amount_is_source_power && !instruction.amount_is_count &&
-                                     !instruction.amount_is_colors_spent && !instruction.amount_is_event_amount
+                                     !instruction.amount_is_colors_spent && !instruction.amount_is_event_amount &&
+                                     !instruction.amount_is_discarded_nonland
                                  ? instruction.amount
+                           : instruction.amount_is_discarded_nonland ? progress.discarded_nonland
                            : instruction.amount_is_event_amount     ? entry.event_amount
                            : instruction.amount_is_x                ? entry.x
                            : instruction.amount_is_colors_spent     ? entry.colors_spent
@@ -732,6 +834,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         destination.evoked = entry.evoked;
         destination.colors_spent = entry.colors_spent;
         destination.dashed = entry.dashed;
+        destination.escaped = entry.escaped;
         destination.transformed = entry.back_face;
         const int owner = entry.physical_card ? entry.physical_card->owner : entry.controller;
         // A copy ceases to exist instead (rule 707.10a: start_moves removes it).
@@ -1074,6 +1177,11 @@ void engine_detail::resume_resolution(Battle& b) {
             if (!source || !matches_filter(instruction.condition_filter, permanent_filter_subject(b, *source),
                                            entry.controller))
                 continue;
+        }
+        // "Sacrifice it unless it escaped": the same permanent, which didn't.
+        if (instruction.condition == effect_condition::not_escaped) {
+            const permanent* source = find_permanent(b, entry.source_object_id);
+            if (!source || source->escaped) continue;
         }
         if (instruction.condition == effect_condition::target_card_matches &&
             (!progress.target_card ||

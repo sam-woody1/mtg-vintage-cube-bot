@@ -136,14 +136,19 @@ static void show_board(const Battle& b, int acting){
               << "'s turn | " << step_name(b.step) << " ===\n";
     for(int i = 0; i < 2; ++i){
         std::cout << "Player " << i << " (life " << b.players[i].life << ", "
-                  << b.players[i].library.size() << " cards in library):\n";
+                  << (b.players[i].poison > 0 ? std::to_string(b.players[i].poison) + " poison, " : std::string{})
+                  << b.players[i].library.size() << " cards in library"
+                  << (b.monarch == i ? ", the monarch" : "") << "):\n";
         show_battlefield(b, b.players[i]);
         if (!b.players[i].graveyard.empty()) {
             std::cout << "  Graveyard:\n";
             for (const auto& object : b.players[i].graveyard) {
                 std::cout << "    ID " << object.id << ": " << object.source->card_name;
                 if (object.source->cast_from_graveyard) {
-                    std::cout << " (graveyard casting)";
+                    std::cout << " (graveyard casting";
+                    if (const int escape = object.source->cast_from_graveyard->escape_exiles; escape > 0)
+                        std::cout << ": escape, exile " << escape << " other cards";
+                    std::cout << ")";
                     if (!object.source->rules_text.empty()) std::cout << " " << object.source->rules_text;
                 }
                 show_permission_ids(b, acting, object.id);
@@ -645,27 +650,74 @@ static bool do_graveyard_cast(Battle& b, int player) {
         return true;
     }
     const card& definition = b.players[player].graveyard[location->index].source;
-    if (definition.has_type(card_type::land)) {   // with Crucible of Worlds
+    if (definition.has_type(card_type::land)) {   // with Crucible of Worlds or Yawgmoth's Will
         if (!cast_from_graveyard(b, player, id, {}, std::nullopt, {}))
             std::cout << "Can't play that land from the graveyard.\n";
         return true;
     }
+    const bool any_card = may_play_from_graveyard(b, player);   // "you may cast spells from your graveyard"
     // Retrace from an emblem (Wrenn and Six): a land card is discarded as well.
-    const bool retrace = !definition.cast_from_graveyard && b.players[player].graveyard_retrace &&
+    const bool retrace = !definition.cast_from_graveyard && !any_card && b.players[player].graveyard_retrace &&
                          (definition.has_type(card_type::instant) || definition.has_type(card_type::sorcery));
-    if (!definition.cast_from_graveyard && !retrace) {
+    if (!definition.cast_from_graveyard && !any_card && !retrace) {
         std::cout << "That card has no graveyard casting permission.\n";
         return true;
     }
     std::vector<target> targets;
     cost_choice choice;
+    if (definition.cast_from_graveyard && any_card) {
+        std::cout << "Cast it for: 0 = its graveyard cost (flashback or escape), 1 = its mana cost > ";
+        int printed;
+        if (!read_int(printed)) return false;
+        choice.graveyard_play = printed == 1;
+    }
+    const bool printed_cost = !definition.cast_from_graveyard || choice.graveyard_play;
     if (!read_modes(b, player, definition, choice)) return false;
-    if (!read_targets(definition, effect_event::cast, targets, 1, choice.modes)) return false;
-    if (retrace && !read_card_picks(b.players[player].hand, 1, "Hand index of a land card to discard (retrace) > ",
-                                    choice.discard_ids))
+    if (!read_targets(definition, effect_event::cast, targets, 1, choice.modes, &choice.division)) return false;
+    if (retrace) {
+        if (!read_card_picks(b.players[player].hand, 1, "Hand index of a land card to discard (retrace) > ",
+                             choice.discard_ids))
+            return false;
+    } else if (printed_cost) {   // the card as printed, as if from hand
+        if (definition.cost.x_count > 0 || definition.x_life_cost) {
+            std::cout << (definition.x_life_cost ? "X (life to pay): " : "X: ");
+            if (!read_int(choice.x)) return false;
+        }
+        if (!read_sacrifices(b, player, definition.additional_sacrifices.size(), choice)) return false;
+        if (!read_additional_costs(b, player, definition, choice)) return false;
+        if (!read_cost_options(b, player, definition, choice)) return false;
+    } else if (definition.cast_from_graveyard->escape_exiles > 0 &&
+               !read_card_picks(b.players[player].graveyard, definition.cast_from_graveyard->escape_exiles,
+                                "Graveyard index of another card to exile (escape) > ", choice.exile_ids)) {
         return false;
+    }
     if (!cast_from_graveyard(b, player, id, targets, std::nullopt, choice))
         std::cout << "Can't cast that card from the graveyard.\n";
+    return true;
+}
+
+// "activate-graveyard <card ID> <ability index>": an ability that exiles its card from your graveyard.
+static bool do_graveyard_activation(Battle& b, int player) {
+    int id, ability_index;
+    if (!read_int(id) || !read_int(ability_index)) return false;
+    const auto location = engine_detail::locate_card(b, id);
+    if (!location || location->area != zone::graveyard || location->player != player) {
+        std::cout << "No card with that ID in your graveyard.\n";
+        return true;
+    }
+    const card& definition = b.players[player].graveyard[location->index].source;
+    const auto& abilities = definition.activated_abilities;
+    const auto ability = std::find_if(abilities.begin(), abilities.end(), [ability_index](const auto& each) {
+        return each.index == ability_index && each.from_graveyard;
+    });
+    if (ability == abilities.end()) {
+        std::cout << "No graveyard ability at that index.\n";
+        return true;
+    }
+    std::vector<target> targets;
+    if (!read_targets(definition, effect_event::activated, targets, ability_index)) return false;
+    if (!activate_ability(b, player, id, ability_index, targets, {}))
+        std::cout << "Can't activate that ability.\n";
     return true;
 }
 
@@ -804,6 +856,7 @@ static bool do_priority(Battle& b, int player){
               << "Commands: play <hand index>, tap <battlefield index>, "
                  "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
                  "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), "
+                 "activate-graveyard <card ID> <ability index>, "
                  "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
@@ -814,6 +867,8 @@ static bool do_priority(Battle& b, int player){
         return do_activation(b, player);
     } else if (cmd == "cast-graveyard") {
         return do_graveyard_cast(b, player);
+    } else if (cmd == "activate-graveyard") {
+        return do_graveyard_activation(b, player);
     } else if (cmd == "cast-permitted") {
         return do_permitted_cast(b, player);
     } else if (cmd == "adventure") {
@@ -960,6 +1015,8 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::exile_opponents_graveyard_cards: return "exile a card headed to an opponent's graveyard";
         case zone_replacement_kind::exile_spell_on_exit: return "exile the spell as it leaves the stack";
         case zone_replacement_kind::exile_if_dies: return "exile the creature instead of it dying";
+        case zone_replacement_kind::shuffle_into_library_instead: return "shuffle it into its owner's library instead";
+        case zone_replacement_kind::exile_instead_of_graveyard: return "exile it instead of putting it into the graveyard";
     }
     return "";
 }

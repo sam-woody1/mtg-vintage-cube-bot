@@ -384,6 +384,11 @@ void test_rejected_rows() {
          "countered_source with another action"},
         {"UPDATE card_effects SET action = 'return_to_hand' WHERE card_id = 289", "target 'ability' without counter"},
         {"UPDATE card_effects SET target_filter = 'creature' WHERE card_id = 289", "a filter on an ability target"},
+        // Damage accepts most targets, so only the target's own checks refuse these two.
+        {"UPDATE card_effects SET action = 'damage', amount = 1 WHERE card_id = 289", "damage to an ability"},
+        {"UPDATE card_effects SET action = 'damage', amount = 1, continuous_operation = NULL, duration = NULL "
+         "WHERE card_id = 288 AND position = 2",
+         "damage to countered_source"},
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_effects SET duration = 'forever' WHERE card_id = 282 "
          "AND position = 1",
          "an unknown duration", true},

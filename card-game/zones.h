@@ -3,6 +3,7 @@
 #include "card_instance.h"
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
 struct Battle;
@@ -29,6 +30,11 @@ struct zone_destination {
     bool transformed = false; // battlefield: a double-faced card enters with its back face up
     int colors_spent = 0;     // battlefield: how many colors of mana its spell was cast with (sunburst)
     bool dashed = false;     // battlefield: its spell was cast for its dash cost
+    bool escaped = false;    // battlefield: its spell was cast with escape
+    // battlefield: it enters with this many more counters of this kind (persist's -1/-1 counter).
+    std::string counter_kind{};
+    int counters = 0;
+    bool shuffle = false;    // library: its owner's library is shuffled once it is there
 };
 
 struct zone_move {

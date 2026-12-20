@@ -10,7 +10,13 @@ enum class zone_replacement_kind {
     exile_uncast_creature,
     exile_opponents_graveyard_cards,
     exile_spell_on_exit,
-    exile_if_dies       // a creature that would die this turn is exiled instead (Battle::exile_if_dies)
+    exile_if_dies,      // a creature that would die this turn is exiled instead (Battle::exile_if_dies)
+    // "If this would be put into a graveyard from anywhere, reveal it and shuffle it into its owner's
+    // library instead" (the card's own, in every zone).
+    shuffle_into_library_instead,
+    // "If a card would be put into your graveyard from anywhere this turn, exile that card instead"
+    // (Player::graveyard_exile_turn).
+    exile_instead_of_graveyard
 };
 
 struct zone_replacement_rule {

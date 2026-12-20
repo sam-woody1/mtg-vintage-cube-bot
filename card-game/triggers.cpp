@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "continuous_effects.h"
 #include "zones.h"
+#include "monarch.h"
 
 #include <algorithm>
 #include <utility>
@@ -60,6 +61,23 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;
     }
+    if (ability.monarch == triggered_ability::monarch_rule::you_attacked) {
+        // "Attacks you while you're the monarch": a creature attacking a planeswalker isn't attacking you.
+        const auto& attackers = b.players[1 - controller].battlefield;
+        if (b.monarch != controller || event.player != 1 - controller ||
+            std::none_of(attackers.begin(), attackers.end(), [](const permanent& each) {
+                return each.attacking && each.attacking_planeswalker == 0;
+            }))
+            return;
+    }
+    if (ability.monarch == triggered_ability::monarch_rule::attacked) {
+        const permanent* attacker = find_permanent(b, event.object_id);
+        if (!attacker || attacker->attacking_planeswalker != 0 || b.monarch != 1 - attacker->controller) return;
+    }
+    if (ability.condition.no_minus_counters) {   // as it last existed on the battlefield (rule 603.10)
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || object->counter_count("-1/-1") > 0) return;
+    }
     const stack_entry* own_spell = ability.condition.subject == trigger_subject::self &&
                                            event.kind == trigger_event::cast && !event.copy
                                        ? engine_detail::find_spell(b, source_id)
@@ -85,8 +103,10 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     // "One or more": once for the batch, so not if this ability already triggered for it.
     if (ability.once_per_batch &&
         std::any_of(b.priority.pending.begin(), b.priority.pending.end(), [&](const stack_entry& waiting) {
+            // A granted ability has no object: its card tells two of them apart.
             return waiting.source_object_id == source_id && waiting.ability_index == ability_index &&
-                   waiting.event_batch == event.batch;
+                   waiting.event_batch == event.batch &&
+                   (source_id >= 0 || &waiting.source.get() == &source.get());
         }))
         return;
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
@@ -96,6 +116,8 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;
     entry.event_permanents = std::move(targeted);
+    if (const auto location = engine_detail::locate_card(b, source_id))
+        entry.source_owner = engine_detail::identity_at(b, *location).owner;
     // "When you cast this spell": the spell as cast, for copying it once it has left the stack.
     if (own_spell) entry.cast_spell = std::make_shared<const stack_entry>(*own_spell);
     b.priority.pending.push_back(std::move(entry));
@@ -182,7 +204,9 @@ void engine_detail::raise_event(Battle& b, const game_event& event) {
     granted.insert(granted.end(), b.emblems.begin(), b.emblems.end());
     for (const auto& each : granted)
         for (const auto& ability : each.source->triggers)
-            if (ability.granted && ability.ability_index == each.ability_index)
+            // "Whenever that creature ...": only events about the object it was granted for.
+            if (ability.granted && ability.ability_index == each.ability_index &&
+                (each.object_id == 0 || each.object_id == event.object_id))
                 trigger_one(b, each.source, each.controller, -1, event, ability, ability.ability_index, false);
     if (event.object_id == 0 || object_on_battlefield) return;
     // The object's own abilities, from where it is now.

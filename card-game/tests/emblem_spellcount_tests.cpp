@@ -4,6 +4,7 @@
 // a whole library, two piles, doubled tokens, a copy of a permanent spell, and Classes.
 // Fixture cards 420-428.
 #include "casting_permissions.h"
+#include "continuous_effects.h"
 #include "game_actions.h"
 #include "optional_choice.h"
 #include "permanent_choice.h"

@@ -297,6 +297,12 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         const int prowler = f.first(0, "Gutter Prowler");
         CHECK(prowler > 0 && f.has(prowler, keyword::haste) && f.b.players[0].mana.red == 0);
+        // With a continuous effect in play its characteristics are computed in full: still haste.
+        continuous_effect pump;
+        pump.target_id = prowler;
+        pump.change.stats = {0, 1};   // +0/+1, so its combat damage below is unchanged
+        CHECK(add_continuous_effect(f.b, pump));
+        CHECK(f.has(prowler, keyword::haste));
         f.top(1, "Healing Salve");
         f.attack(prowler);   // haste: attacks the turn it arrives
         CHECK(f.b.players[1].life == 19);

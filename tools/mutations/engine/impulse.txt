@@ -14,12 +14,8 @@
     base.generic_cost += form.cost_increase;
 >>>
 
-=== permission land plays need no land terms
-@ battle.cpp
-<<<
-            if (option.terms.lands && plain && play_land_object(b, player, object_id, object->source)) return true;
->>>
-            if (plain && play_land_object(b, player, object_id, object->source)) return true;
+# Removed as equivalent: "permission land plays need no land terms" in cast_with_permission.
+# temporary_cast_options already leaves out a land whose permission has no land terms.
 
 === permission land plays ignore choices
 @ battle.cpp
@@ -35,12 +31,8 @@
 >>>
                        false, form))
 
-=== free permission casts offer alternatives
-@ battle.cpp
-<<<
-                       option.terms.alternatives && !option.alternate_cost, form))
->>>
-                       option.terms.alternatives, form))
+# Removed as equivalent: dropping "&& !option.alternate_cost" in cast_with_permission. Only a free
+# play has an alternate cost, and its terms already have no alternatives.
 
 === grants allow lands without terms
 @ casting_permissions.cpp
@@ -70,12 +62,9 @@
 >>>
         return until < 0 || b.active_player == until;
 
-=== next-turn permission expires at opponent's cleanup
-@ casting_permissions.cpp
-<<<
-        return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
->>>
-        return until < 0 || b.players[until].turns_started > entry.turns_started;
+# Removed as equivalent: dropping "b.active_player == until" from expire_cast_permissions. A
+# player's turn count first passes the grant's during that player's own turn, and the check runs
+# only at cleanup, so the grant always ends at that turn's cleanup.
 
 === next-turn permission never expires
 @ casting_permissions.cpp
@@ -87,23 +76,22 @@
 === dashed permanent has no haste
 @ continuous_effects.cpp
 <<<
-    if (object.dashed && std::find(keywords.begin(), keywords.end(), keyword::haste) == keywords.end())
+    if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
 >>>
-    if (false)
 
 === dashed haste missing on the fast path
 @ continuous_effects.cpp
 <<<
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || (object.dashed && ability == keyword::haste)
+                                          (object.dashed && ability == keyword::haste)
 >>>
-    return no_continuous_effects(b) ? object.source->has_keyword(ability)
+                                          false
 
 === dash gives every keyword
 @ continuous_effects.cpp
 <<<
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || (object.dashed && ability == keyword::haste)
+                                          (object.dashed && ability == keyword::haste)
 >>>
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || object.dashed
+                                          object.dashed
 
 === exiled lands not listed
 @ legal_actions.cpp
@@ -154,12 +142,9 @@
 >>>
                    origin == trigger_zone::library) {
 
-=== put_into_exile from any zone
-@ zones.cpp
-<<<
-                   (origin == trigger_zone::library || origin == trigger_zone::graveyard)) {
->>>
-                   true) {
+# Removed as equivalent: "put_into_exile from any zone" in commit_zone_moves. The loader requires a
+# put_into_exile trigger's from_zone to be 'library', 'graveyard' or both, and the trigger matcher
+# checks it, so an event from any other zone matches nothing.
 
 === each exiled card its own batch
 @ zones.cpp
@@ -171,10 +156,10 @@
 === then_play not a follow-up
 @ resolution.cpp
 <<<
-    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
+           !instruction.then_subtypes.empty() ||
            instruction.then_play != impulse_play::none;
 >>>
-    return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none;
+           !instruction.then_subtypes.empty();
 
 === impulse lands never playable
 @ resolution.cpp
@@ -196,12 +181,9 @@
             terms.cost_increase = instruction.then_play_cost_increase;
 >>>
 
-=== impulse alternatives always
-@ resolution.cpp
-<<<
-            terms.alternatives = !instruction.then_play_free;
->>>
-            terms.alternatives = true;
+# Removed as equivalent: "impulse alternatives always". A free play has an alternate cost, and
+# casting with a permission uses alternatives only without one; this is the mirror of the
+# "&& !option.alternate_cost" mutant above, so either guard alone is enough.
 
 === impulse alternatives never
 @ resolution.cpp
@@ -251,12 +233,8 @@
                 progress.discarded += static_cast<int>(held.size());   // "then draw that many"
 >>>
 
-=== dash return ignores a permanent that left
-@ resolution.cpp
-<<<
-            if (find_permanent(b, entry.event_object_id)) move_card(b, entry.event_object_id, {zone::hand});
->>>
-            move_card(b, entry.event_object_id, {zone::hand});
+# Removed as equivalent: "dash return ignores a permanent that left". A permanent that leaves gets
+# a new object ID, so move_card finds nothing under the old one and moves nothing.
 
 === dash never returns
 @ resolution.cpp

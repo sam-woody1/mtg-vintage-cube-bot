@@ -57,7 +57,7 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
         const effect& e = c.effects[i];
         if (!engine_detail::is_chosen_target(e.target)) continue;
         target_spec spec{e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
-                         printed_colors(c), e.target_optional, e.target_group};
+                         printed_colors(c), when == effect_event::cast, e.target_optional, e.target_group};
         if (e.divided) {
             // Different objects, each named once (rule 115.3); none is a legal choice ("any number").
             spec.group = divided_target_group;
@@ -267,7 +267,8 @@ bool permanent_qualifies(const Battle& b, const target_spec& spec, const permane
     // Protection: not the target of spells or abilities from sources with the quality (702.16b).
     const permanent* source = spec.source_object_id > 0 ? find_permanent(b, spec.source_object_id) : nullptr;
     if (has_protection_from(b, object, source ? permanent_qualities(b, *source)
-                                              : source_qualities{spec.source_colors, controller}))
+                                              : source_qualities{spec.source_colors, controller,
+                                                                 spec.source_is_spell}))
         return false;
     if (controller >= 0 && controller != object.controller && current_has_keyword(b, object, keyword::hexproof))
         return false;
