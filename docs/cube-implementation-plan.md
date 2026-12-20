@@ -940,6 +940,38 @@ worktrees and are merged, tested and mutation-checked together.
   in `tests/legal_actions_tests.cpp`.
 - Mutations: `tools/mutations/stage7k-divided-copies.txt` and `engine/divided-copies.txt`.
 
+### Part 4 (lane I): the monarch, linked exile and blink
+
+- Cards: Palace Jailer, Emberwilde Captain, Okoye, Mighty and Adored, Aragorn, King of Gondor,
+  Forth Eorlingas! (the monarch); Skyclave Apparition, Leyline Binding (linked exile, domain);
+  Displacer Kitten, Phelia, Exuberant Shepherd (blink). Tests are in
+  `tests/cube_stage7l_tests.cpp`.
+- Engine: the monarch (rule 724, `Battle::monarch`, `monarch.cpp`): action `become_monarch`; the
+  draw at the monarch's end step and "combat damage to the monarch" are real triggers from a
+  hidden rules card ("The Monarch"), so they use the stack and need no new decision. Effect
+  condition `monarch`; `card_triggers.monarch` (`you_attacked`: an opponent attacks you, not just
+  your planeswalkers, while you're the monarch; `attacked`: the creature attacks the player who
+  is the monarch); link `until_opponent_monarch` on `exile`. `amount_from 'recipient_hand'`
+  (damage equal to the cards in that player's hand). `grant_trigger` may now be in a sorcery's or
+  instant's `cast` rows, and with target `previous_target` the granted trigger is about that
+  creature only; `once_per_batch` works for `deals_combat_damage` ("one or more creatures deal
+  combat damage"). `create_linked_token` (with link `exiled_with_source`): each owner of a card
+  still exiled with the source creates the token as an X/X, X the card's mana value.
+  `exile_return` is now loadable ("exile, then return it under its owner's control"; a token
+  doesn't return). Condition `it_returned_to_you` after `return_it` in delayed rows. Domain:
+  statics `domain_cost_reduction` (the spell's generic cost, after increases) and
+  `stats_equal_domain` (layer 7a, on the battlefield). The CLI shows who is the monarch.
+- Fixture cards 360-372 and engine tests in `tests/monarch_blink_tests.cpp`. Cube tokens 3090
+  (Illusion) and 3091 (Human Knight).
+- Limits: becoming the monarch while already the monarch does nothing; two granted
+  once-per-batch triggers from the very same card object would count as one (a singleton cube
+  can't produce that); `stats_equal_domain` isn't applied outside the battlefield.
+- Not yet: Territorial Kavu, because its attack trigger is modal ("choose one") and triggered
+  abilities have no modes yet (`stats_equal_domain` for its power and toughness is done and
+  tested with a fixture). Aang's Iceberg, because waterbend (tapping artifacts and creatures to
+  help pay) isn't modelled.
+- Mutations: `tools/mutations/stage7l-lane-i.txt` and `engine/stage7l-monarch-blink.txt`.
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
