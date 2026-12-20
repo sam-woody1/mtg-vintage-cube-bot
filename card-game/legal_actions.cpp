@@ -326,7 +326,7 @@ struct lister {
             if (option.kind == cost_option_kind::kicker) kicker = kicker ? kicker : &option;
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
-            else if (option.kind != cost_option_kind::replicate && alternatives) options.push_back(&option);
+            else if (!is_counted_cost(option.kind) && alternatives) options.push_back(&option);
         }
         const auto modes = mode_choices(definition);
         // A choice of additional costs (card::additional_choices): exactly one is paid (0: none to choose).
@@ -339,7 +339,7 @@ struct lister {
         for (const auto& object : state.graveyard)
             if (object.id != spell_id) graveyard.push_back(object.id);
         const auto replicate = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
-            [](const cost_option& option) { return option.kind == cost_option_kind::replicate; });
+            [](const cost_option& option) { return is_counted_cost(option.kind); });   // lane U: multikicker, squad
         std::vector<int> replicates{0};
         if (replicate != definition.cost_options.end())
             replicates = range(0, std::min(max_replicate, mana_available(state) /
@@ -462,7 +462,11 @@ struct lister {
             choice.adventure = base.adventure;
             choice.back_face = base.back_face;
             choice.graveyard_play = base.graveyard_play;
-            const auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes),
+            // Lane U: "up to X targets": a multikicker count is X.
+            const bool counted_x = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
+                [](const cost_option& option) { return option.kind == cost_option_kind::multikicker || option.kind == cost_option_kind::squad; });
+            const auto slots = counted_target_slots(definition, effect_event::cast, 1, counted_x ? choice.replicate : choice.x, 0);
+            const auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes, slots),
                                           spell_id);
             if (with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); }))
                 divisions_of(definition, effect_event::cast, 1, 0, choice.modes, choice.x, spell_id,
@@ -695,10 +699,10 @@ struct lister {
             if (entry.controller != player) continue;
             // A modal ability: each allowed choice of modes, with that choice's targets (rule 603.3c).
             for (const auto& modes : ::mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index),
-                                                    cost_variants)) {
+                                                    cost_variants, entry.x)) {
                 const auto sets = target_choices(b, player, targets_needed(entry.source, entry.event,
                                                                         entry.ability_index, entry.source_object_id,
-                                                                        modes), 0);
+                                                                        modes, engine_detail::counted_targets(entry)), 0);
                 bool accepted = false;
                 for (const auto& targets : sets) accepted = probe(trigger_action{i, targets, {}, modes}) || accepted;
                 if (accepted)

@@ -35,7 +35,7 @@ void place_unambiguous_triggers(Battle& b) {
         const bool order_choice = priority.pending.size() > 1 &&
                                   priority.pending[1].controller == first.controller;
         // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
-        if (order_choice || !targets_needed(first.source, first.event, first.ability_index).empty() ||
+        if (order_choice || !targets_needed(first.source, first.event, first.ability_index, 0, {}, engine_detail::counted_targets(first)).empty() ||
             mode_rule_of(first.source, first.event, first.ability_index))
             return;
         place_trigger(b, 0, {});
@@ -46,9 +46,9 @@ void place_unambiguous_triggers(Battle& b) {
 // Whether a pending trigger can be put on the stack: some allowed choice of its modes (none, if it
 // isn't modal) has legal targets. Otherwise it is removed (rules 603.3c-d).
 bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
-    for (const auto& modes : mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index)))
+    for (const auto& modes : mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index), 96, entry.x))
         if (has_legal_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                entry.source_object_id, modes),
+                                                entry.source_object_id, modes, engine_detail::counted_targets(entry)),
                               entry.controller))
             return true;
     return false;
@@ -63,10 +63,12 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
     auto& pending = b.priority.pending;
     if (pending_index >= pending.size() || pending[pending_index].controller != player) return false;
     auto& entry = pending[pending_index];
-    const auto chosen_modes = sorted_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes);
+    const auto chosen_modes = sorted_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes, entry.x);
     if (!chosen_modes) return false;
     auto captured = capture_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                      entry.source_object_id, *chosen_modes, division.size()),
+                                                      entry.source_object_id, *chosen_modes,
+                                                      counted_target_slots(entry.source, entry.event, entry.ability_index,
+                                                                           entry.x, division.size())),
                                     targets, entry.controller);
     // A divided amount is divided as the trigger is put on the stack (rule 603.3d).
     if (!captured ||

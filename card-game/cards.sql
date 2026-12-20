@@ -256,10 +256,17 @@ CREATE TABLE card_graveyard_casting (
 -- 'not_your_turn', 'your_turn', or 'control' a permanent matching condition_filter.
 -- Lane R: a kicker's mana_cost may be one {X} (Thieving Skydiver: "Kicker {X}. X can't be 0."), on a
 -- permanent spell without X in its own cost: kicked, X is at least 1 and becomes the permanent's X.
+-- Lane U: multikicker (rule 702.33c) and squad (rule 702.157): an extra mana_cost a permanent spell
+--   without X in its cost (and without a kicker) may pay any number of times (cost_choice::replicate
+--   counts them), once per card. The count is the spell's X, so the permanent's: card_entering_counters
+--   per_x ("enters with a +1/+1 counter on him for each time he was kicked"), and its triggered
+--   abilities' amount_x and targets_x ("create that many tokens that are copies of it"). Multikicked at
+--   least once, the spell is kicked.
 CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
-    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate')),
+    kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate',
+                                       'multikicker', 'squad')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -291,12 +298,15 @@ CREATE TABLE card_modes (
 -- (event 'triggered', 'activated' or an older trigger event such as 'attacks', and this
 -- ability_index) carry mode numbers 1..N, and its controller chooses between choose_min and
 -- choose_max of them as it is put on the stack (603.3c) or activated (602.2b). No repeats.
+-- Lane U: max_x = 1 (a triggered ability of a permanent with X: {X} in its cost, multikicker or
+-- squad): "choose up to X", X being the permanent's. choose_min 0 and choose_max the mode count.
 CREATE TABLE card_ability_modes (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     event TEXT NOT NULL,
     ability_index INTEGER NOT NULL DEFAULT 1 CHECK (ability_index > 0),
-    choose_min INTEGER NOT NULL DEFAULT 1 CHECK (choose_min >= 1),
+    choose_min INTEGER NOT NULL DEFAULT 1 CHECK (choose_min >= 0),
     choose_max INTEGER NOT NULL DEFAULT 1,
+    max_x INTEGER CHECK (max_x IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index)
 );
 
@@ -894,6 +904,12 @@ CREATE TABLE card_triggers (
 --   creature gets -5/-5" is an "up to one target" row and a no_target_chosen row.
 --   targets_x = 1 (tap or untap, in an activated ability with {X} in its cost): "untap X target
 --   lands": the row has X targets, all different.
+--   Lane U: targets_x = 1 with target_optional = 1 on a damage or destroy row of a spell with {X},
+--   or of a triggered ability of a permanent with X ({X} in its cost, multikicker or squad): "each of
+--   up to X targets", X different targets each of which may be left unchosen. Damage is dealt to
+--   them at once, the amount fixed or amount_from 'source_power' ("damage equal to his power").
+--   A permanent's triggered abilities read its X: amount_x on create_token_copy (target 'self') is
+--   "create that many tokens that are copies of it" (squad).
 --   exile_chosen with target 'you' and optional = 1: "you may exile a card from your hand"
 --   (imprint, with link 'exiled_with_source' and a mana ability with variable 'imprinted_colors').
 --   become_monarch (target 'you', amount 0): the controller becomes the monarch (rule 724). The
@@ -3414,4 +3430,34 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, copy_no_mana_cost,
                           copy_colors, copy_subtype)
     VALUES (594, 1, 'activated', 'create_token_copy', 0, 'self', 2, 1, 'W', 'Zombie');
+
+-- Stage 7 part 6 (lane U) fixtures: named keyword mechanics (tests/keyword_mechanic_tests.cpp).
+-- Volley Captain: "Multikicker {1}. This creature enters with a +1/+1 counter on it for each time it
+-- was kicked. When it enters, it deals 1 damage to each of up to X targets, where X is the number of
+-- times it was kicked." Squad Recruiter: "Squad {1}. When this creature enters, create that many
+-- tokens that are copies of it." Scrap Sweep: "Destroy up to X target artifacts." Mob Boss: "When
+-- this creature enters, choose up to X — • You gain 2 life. • Target opponent loses 2 life."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (600, 'Volley Captain', '{1}{R}', 'Multikicker {1}. This creature enters with a +1/+1 counter on it for each time it was kicked. When it enters, it deals 1 damage to each of up to X targets, where X is the number of times it was kicked.', 1, 1),
+    (601, 'Squad Recruiter', '{2}', 'Squad {1}. When this creature enters, create that many tokens that are copies of it.', 1, 1),
+    (602, 'Scrap Sweep', '{X}{R}', 'Destroy up to X target artifacts.', NULL, NULL),
+    (603, 'Mob Boss', '{X}{B}', 'When this creature enters, choose up to X — • You gain 2 life. • Target opponent loses 2 life.', 2, 2);
+INSERT INTO card_types VALUES (600, 'Creature'), (601, 'Artifact'), (601, 'Creature'), (602, 'Sorcery'), (603, 'Creature');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES
+    (600, 1, 'multikicker', '{1}'),
+    (601, 1, 'squad', '{1}');
+INSERT INTO card_entering_counters (card_id, counter_kind, per_x) VALUES (600, '+1/+1', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (600, 1, 'enters', 'self'),
+    (601, 1, 'enters', 'self'),
+    (603, 1, 'enters', 'self');
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max, max_x) VALUES
+    (603, 'triggered', 1, 0, 2, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional, targets_x, amount_x, mode) VALUES
+    (600, 1, 'triggered', 'damage', 1, 'any', 1, NULL, 1, 1, NULL, NULL),
+    (601, 1, 'triggered', 'create_token_copy', 0, 'self', 1, NULL, NULL, NULL, 1, NULL),
+    (602, 1, 'cast', 'destroy', 0, 'permanent', 1, 'artifact', 1, 1, NULL, NULL),
+    (603, 1, 'triggered', 'gain_life', 2, 'you', 1, NULL, NULL, NULL, NULL, 1),
+    (603, 2, 'triggered', 'lose_life', 2, 'target_opponent', 1, NULL, NULL, NULL, NULL, 2);
 COMMIT;

@@ -137,8 +137,9 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.event_object_id = event.object_id;
     // Lane R: "that creature" is the creature dealt damage, not the one dealing it.
     if (event.kind == trigger_event::deals_combat_damage_to_creature) entry.event_object_id = event.recipient_id;
-    // Lane R: "if it was kicked, ... mana value X or less": X is its source's (kicker {X}).
-    if (ability.condition.min_source_x > 0)
+    // Lane R: "if it was kicked, ... mana value X or less": X is its source's (kicker {X}). Lane U:
+    // any permanent's trigger reads its X ("each of up to X targets", "create that many tokens").
+    if (source_id > 0)
         if (const permanent* object = find_permanent(b, source_id)) entry.x = object->x;
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;

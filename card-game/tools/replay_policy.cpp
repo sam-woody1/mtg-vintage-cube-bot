@@ -213,9 +213,10 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::trigger: {
             // A modal ability: the first choice of modes whose targets can be chosen (rule 603.3c).
             const auto entry = b.priority.pending.front();
-            for (const auto& modes : mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index))) {
+            for (const auto& modes : mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index), 96, entry.x)) {
                 auto picks = choose_targets(b, player, targets_needed(entry.source, entry.event, entry.ability_index,
-                                                                      entry.source_object_id, modes));
+                                                                      entry.source_object_id, modes,
+                                                                      engine_detail::counted_targets(entry)));
                 if (!picks) continue;
                 action.payload = trigger_action{0, std::move(*picks), {}, modes};
                 if (apply_game_action(b, action)) return action;

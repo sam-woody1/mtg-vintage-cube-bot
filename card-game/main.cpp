@@ -215,10 +215,18 @@ static bool read_target_specs(const std::vector<target_spec>& specs, std::vector
     return true;
 }
 
+// Lane U: the ability has a targets_x instruction ("each of up to X targets").
+static bool has_x_targets(const card& c, effect_event event, int ability_index) {
+    return std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+        return e.targets_x && e.event == event && e.ability_index == ability_index;
+    });
+}
+
 // Asks for one target per entry in targets_needed. play_card checks they're legal. A divided
 // amount ("4 damage divided as you choose") asks for each target's share first, into `division`.
 static bool read_targets(const card& c, effect_event event, std::vector<target>& targets, int ability_index = 1,
-                         const std::vector<int>& modes = {}, std::vector<int>* division = nullptr){
+                         const std::vector<int>& modes = {}, std::vector<int>* division = nullptr,
+                         int* x = nullptr, bool ask_x = false){
     if (division && divided_instruction(c, event, ability_index, modes)) {
         std::cout << "Divide it among how many targets (0 = one target, which gets all of it)? ";
         int count;
@@ -230,7 +238,17 @@ static bool read_targets(const card& c, effect_event event, std::vector<target>&
             division->push_back(share);
         }
     }
-    return read_target_specs(targets_needed(c, event, ability_index, 0, modes, division ? division->size() : 0),
+    // Lane U: "each of up to X targets": X slots, each of which may be left unchosen. A spell's X is
+    // asked first (ask_x); a trigger's is its source's.
+    std::size_t slots = division ? division->size() : 0;
+    if (x && has_x_targets(c, event, ability_index)) {
+        if (ask_x) {
+            std::cout << "X: ";
+            if (!read_int(*x)) return false;
+        }
+        slots = static_cast<std::size_t>(std::clamp(*x, 0, 100));
+    }
+    return read_target_specs(targets_needed(c, event, ability_index, 0, modes, slots),
                              targets);
 }
 
@@ -290,7 +308,8 @@ static bool do_trigger_choice(Battle& b, int player) {
     std::vector<int> division;
     std::vector<int> modes;
     if (!read_ability_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes)) return false;
-    if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division)) return false;
+    int x = entry.x;   // lane U: "each of up to X targets"
+    if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division, &x)) return false;
     if (!choose_trigger(b, player, index, targets, division, modes)) std::cout << "Invalid modes or targets.\n";
     return true;
 }
@@ -376,8 +395,8 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
         if (!read_sacrifices(b, player, static_cast<std::size_t>(option->sacrifice), choice)) return false;
     }
     if (std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
-                    [](const cost_option& option) { return option.kind == cost_option_kind::replicate; })) {
-        std::cout << "Times to pay the replicate cost > ";
+                    [](const cost_option& option) { return is_counted_cost(option.kind); })) {
+        std::cout << "Times to pay the replicate, multikicker or squad cost > ";
         if (!read_int(choice.replicate)) return false;
     }
     if (!(spell.modes && spell.modes->kicker_picks) &&   // lane Q: asked with the modes
@@ -742,7 +761,8 @@ static bool do_graveyard_cast(Battle& b, int player) {
     }
     const bool printed_cost = !definition.cast_from_graveyard || choice.graveyard_play;
     if (!read_modes(b, player, definition, choice)) return false;
-    if (!read_targets(definition, effect_event::cast, targets, 1, choice.modes, &choice.division)) return false;
+    if (!read_targets(definition, effect_event::cast, targets, 1, choice.modes, &choice.division, &choice.x, true))
+        return false;
     if (retrace) {
         if (!read_card_picks(b.players[player].hand, 1, "Hand index of a land card to discard (retrace) > ",
                              choice.discard_ids))
@@ -752,7 +772,7 @@ static bool do_graveyard_cast(Battle& b, int player) {
                              "Graveyard index of another card to exile (escape) > ", choice.exile_ids))
             return false;
     } else if (printed_cost) {   // the card as printed, as if from hand
-        if (definition.cost.x_count > 0 || definition.x_life_cost) {
+        if ((definition.cost.x_count > 0 || definition.x_life_cost) && !has_x_targets(definition, effect_event::cast, 1)) {
             std::cout << (definition.x_life_cost ? "X (life to pay): " : "X: ");
             if (!read_int(choice.x)) return false;
         }
@@ -967,9 +987,11 @@ static bool do_priority(Battle& b, int player){
         std::vector<target> targets;
         cost_choice choice;
         if (!read_modes(b, player, *p.hand[i].source, choice)) return false;
-        if(!read_targets(p.hand[i].source, effect_event::cast, targets, 1, choice.modes, &choice.division)) return false;
+        if (!read_targets(p.hand[i].source, effect_event::cast, targets, 1, choice.modes, &choice.division, &choice.x, true))
+            return false;
         // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
-        if (p.hand[i].source->cost.x_count > 0 || p.hand[i].source->x_life_cost) {
+        if ((p.hand[i].source->cost.x_count > 0 || p.hand[i].source->x_life_cost) &&
+            !has_x_targets(p.hand[i].source, effect_event::cast, 1)) {   // lane U: asked with the targets
             std::cout << (p.hand[i].source->x_life_cost ? "X (life to pay): " : "X: ");
             if (!read_int(choice.x)) return false;
         }

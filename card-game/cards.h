@@ -898,7 +898,16 @@ const triggered_ability* preset_trigger(effect_event event);
 // at the beginning of the next end step. The loader adds that delayed instruction.
 // replicate (rule 702.56): an additional cost that may be paid any number of times
 // (cost_choice::replicate); the spell is copied once for each time.
-enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate };
+// Lane U: multikicker (rule 702.33c) and squad (rule 702.157): an additional mana cost a permanent
+// spell without {X} may pay any number of times (cost_choice::replicate counts them); the count is
+// the spell's X, and so the permanent's ("enters with a +1/+1 counter for each time it was kicked",
+// "create that many tokens"). Multikicked at least once, the spell is kicked.
+enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad };
+// Lane U: the cost option paid any number of times (replicate, multikicker or squad), if any.
+inline bool is_counted_cost(cost_option_kind kind) {
+    return kind == cost_option_kind::replicate || kind == cost_option_kind::multikicker ||
+           kind == cost_option_kind::squad;
+}
 // When an alternative cost may be used.
 enum class cost_option_condition { none, not_your_turn, your_turn, control };
 struct cost_option {
@@ -1012,6 +1021,9 @@ struct card{
         // Lane Q (Tear Asunder): not a choice. Mode 1 if the spell isn't kicked, mode 2 if it is
         // ("If this spell was kicked, <mode 2> instead").
         bool kicker_picks = false;
+        // Lane U (The Ruinous Wrecking Crew): "choose up to X", X being the source permanent's X:
+        // no more than X modes (and choose_max, the mode count) may be chosen.
+        bool max_is_x = false;
     };
     std::optional<mode_rule> modes{};
     // Modal triggered and activated abilities (card_ability_modes): "When ..., choose one —". The

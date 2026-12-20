@@ -83,6 +83,9 @@ handWrittenKeywords.add("mind swap");
 // named ability are written by hand.
 supportedKeywords.set("devoid", "devoid");
 for (const name of ["backup", "offspring", "wasp's sting", "boast", "monstrosity", "saddle", "ferocious", "eternalize"]) handWrittenKeywords.add(name);
+// Stage 7 part 6 (lane U): named keyword mechanics, written by hand.
+const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah"];
+for (const name of laneUKeywords) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

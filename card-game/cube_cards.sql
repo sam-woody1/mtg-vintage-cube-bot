@@ -490,6 +490,15 @@ INSERT INTO card_types VALUES (1074, 'Creature');
 INSERT INTO card_subtypes VALUES (1074, 'Faerie'), (1074, 'Wizard');
 INSERT INTO card_keywords VALUES (1074, 'flying'), (1074, 'flash');
 
+-- Sicarian Infiltrator (CubeList.txt line 76) https://scryfall.com/card/40k/25%E2%98%85/sicarian-infiltrator
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1076, 'Sicarian Infiltrator', '{2}{U}', 'Flash
+Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.)
+Benediction of the Omnissiah — When this creature enters, draw a card.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1076, 'Artifact'), (1076, 'Creature');
+INSERT INTO card_subtypes VALUES (1076, 'Human'), (1076, 'Soldier');
+INSERT INTO card_keywords VALUES (1076, 'flash');
+
 -- Spellseeker (CubeList.txt line 77) https://scryfall.com/card/cmm/120/spellseeker
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1077, 'Spellseeker', '{2}{U}', 'When this creature enters, you may search your library for an instant or sorcery card with mana value 2 or less, reveal it, put it into your hand, then shuffle.', 1, 1, NULL);
@@ -1135,6 +1144,15 @@ Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains hast
 INSERT INTO card_types VALUES (1194, 'Creature');
 INSERT INTO card_supertypes VALUES (1194, 'Legendary');
 INSERT INTO card_subtypes VALUES (1194, 'Monkey'), (1194, 'Pirate');
+
+-- Batroc the Leaper (CubeList.txt line 195) https://scryfall.com/card/msc/49/batroc-the-leaper
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1195, 'Batroc the Leaper', '{1}{R}', 'Multikicker {2} (You may pay an additional {2} any number of times as you cast this spell.)
+Batroc enters with a +1/+1 counter on him for each time he was kicked.
+When Batroc enters, he deals damage equal to his power to each of up to X targets, where X is the number of times he was kicked.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1195, 'Creature');
+INSERT INTO card_supertypes VALUES (1195, 'Legendary');
+INSERT INTO card_subtypes VALUES (1195, 'Human'), (1195, 'Villain');
 
 -- Embereth Shieldbreaker // Battle Display (CubeList.txt line 196) https://scryfall.com/card/clb/792/embereth-shieldbreaker-battle-display
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1807,6 +1825,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1300, 'Green Sun''s Zenith', '{X}{G}', 'Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun''s Zenith into its owner''s library.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1300, 'Sorcery');
 
+-- Pest Infestation (CubeList.txt line 301) https://scryfall.com/card/soc/282/pest-infestation
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1301, 'Pest Infestation', '{X}{X}{G}', 'Destroy up to X target artifacts and/or enchantments. Create twice X 1/1 black and green Pest creature tokens with "When this token dies, you gain 1 life."', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1301, 'Sorcery');
+
 -- Malevolent Rumble (CubeList.txt line 302) https://scryfall.com/card/mh3/161/malevolent-rumble
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1302, 'Malevolent Rumble', '{1}{G}', 'Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."', NULL, NULL, NULL);
@@ -2338,6 +2361,18 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}, Sacrifice this creature: Target creature gets -X/-X until end of turn, where X is twice the number of Blood tokens you control. Activate only as a sorcery.', 3, 2, NULL);
 INSERT INTO card_types VALUES (1388, 'Creature');
 INSERT INTO card_subtypes VALUES (1388, 'Vampire');
+
+-- The Ruinous Wrecking Crew (CubeList.txt line 389) https://scryfall.com/card/msh/224/the-ruinous-wrecking-crew
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1389, 'The Ruinous Wrecking Crew', '{X}{B}{R}', 'The Ruinous Wrecking Crew enters with X +1/+1 counters on it.
+When The Ruinous Wrecking Crew enters, choose up to X —
+• Discard a card, then draw a card.
+• Target opponent loses 2 life.
+• Destroy target token.
+• Each player sacrifices a creature of their choice.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1389, 'Creature');
+INSERT INTO card_supertypes VALUES (1389, 'Legendary');
+INSERT INTO card_subtypes VALUES (1389, 'Human'), (1389, 'Villain');
 
 -- Carnage Interpreter (CubeList.txt line 390) https://scryfall.com/card/clu/26/carnage-interpreter
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

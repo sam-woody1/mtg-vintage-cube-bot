@@ -365,10 +365,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (kicker) base += kicker->mana;
     if (buyback) base += buyback->mana;
     base.generic_cost += form.cost_increase;
-    // Replicate: its cost once for each copy (rule 702.56a).
+    // Replicate: its cost once for each copy (rule 702.56a). Lane U: multikicker and squad too.
     if (choice.replicate != 0) {
         const auto replicate = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
-            [](const cost_option& each) { return each.kind == cost_option_kind::replicate; });
+            [](const cost_option& each) { return is_counted_cost(each.kind); });
         if (replicate == definition.cost_options.end() || choice.replicate < 0 || choice.replicate > 1000) return false;
         for (int i = 0; i < choice.replicate; ++i) base += replicate->mana;
     }
@@ -381,11 +381,17 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     // "If you cast it any time a sorcery couldn't have been cast" (flash_sacrifice), decided now.
     const bool without_sorcery_timing =
         definition.has_keyword(keyword::flash_sacrifice) && !engine_detail::sorcery_timing(b, player_index);
+    // Lane U: multikicker and squad: how many times it was paid is the spell's X.
+    const bool counted_x = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
+        [](const cost_option& each) { return each.kind == cost_option_kind::multikicker || each.kind == cost_option_kind::squad; });
+    if (counted_x && choice.x != 0) return false;
+    const int x = counted_x ? choice.replicate : base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes,
-                                                      choice.division.size()),
+                                                      counted_target_slots(definition, effect_event::cast, 1, x,
+                                                                           choice.division.size())),
                                     targets, player_index);
     if(!captured) return false;
-    const int x = base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
+
     if (!division_fits(definition, effect_event::cast, 1, *modes, x, choice.division, *captured)) return false;
     // The source will be on the stack by the time its targets are chosen.
     if (std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
@@ -427,12 +433,14 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     }
     entry.x = x;
     entry.division = choice.division;
-    entry.replicate = choice.replicate;
+    entry.replicate = counted_x ? 0 : choice.replicate;   // lane U: a multikicker count is X instead
     entry.storm_count = b.players[0].spells_cast_this_turn + b.players[1].spells_cast_this_turn;
     entry.uncounterable = payment->uncounterable || definition.has_keyword(keyword::cant_be_countered);
     entry.escaped = form.escape_exiles > 0;
     entry.colors_spent = payment->colors;
-    entry.kicked = kicker != nullptr;
+    entry.kicked = kicker != nullptr || (counted_x && choice.replicate > 0 &&
+                                          std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
+                                                      [](const cost_option& each) { return each.kind == cost_option_kind::multikicker; }));
     entry.evoked = option && option->kind == cost_option_kind::evoke;
     entry.dashed = option && option->kind == cost_option_kind::dash;
     entry.alternative = option && option->kind == cost_option_kind::alternative;

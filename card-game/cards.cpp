@@ -1807,6 +1807,16 @@ static bool reaches_creatures(target_kind kind) {
     return kind == target_kind::creature || kind == target_kind::each_creature || kind == target_kind::self ||
            kind == target_kind::event_object || kind == target_kind::previous_target || kind == target_kind::attached;
 }
+// Lane U: a permanent card whose spell fixes an X the permanent keeps: {X} in its cost, kicker
+// {X}, or multikicker or squad (how many times it was paid).
+static bool permanent_has_x(const card& c) {
+    return c.is_permanent() &&
+           (c.cost.x_count > 0 || std::any_of(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+                return (option.kind == cost_option_kind::kicker && option.mana.x_count > 0) ||
+                       option.kind == cost_option_kind::multikicker || option.kind == cost_option_kind::squad;
+            }));
+}
+
 static bool positive_or_x(const effect& e) { return e.amount_is_x ? e.amount == 0 : e.amount > 0; }
 static bool counted_copy(const effect& e) { return e.amount_is_storm || e.amount_is_replicate; }
 
@@ -1891,18 +1901,30 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
         std::any_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&e](const activated_ability& ability) {
             return ability.index == e.ability_index && ability.mana.x_count > 0;
         });
-    if (e.amount_is_x && !scheduled_x && !loyalty_x && !activation_x &&
+    // Lane U: a permanent's own triggered ability reads its X (its spell's {X}, kicker {X}, or how
+    // many times its multikicker or squad cost was paid): "create that many tokens".
+    const bool source_x = e.event == effect_event::triggered && permanent_has_x(c);
+    // Lane U: a spell's X ("destroy up to X target artifacts").
+    const bool spell_x = e.event == effect_event::cast && !c.is_permanent() && c.cost.x_count > 0;
+    if (e.amount_is_x && !scheduled_x && !loyalty_x && !activation_x && !source_x &&
         (e.event != effect_event::cast || (c.cost.x_count == 0 && !c.x_life_cost)))
         throw std::runtime_error(c.card_name + ": amount_x needs a spell with {X} in its cost, an X life cost, a -X loyalty cost, "
-                                 "an activation cost with {X}, or a schedule that fixes it");
-    if (e.targets_x && (!activation_x || !is_chosen_target_kind(e.target) || e.target_optional || e.target_group != 0 ||
-                        e.divided || e.optional || e.condition != effect_condition::none ||
-                        (e.action != effect_action::untap && e.action != effect_action::tap) ||
+                                 "an activation cost with {X}, a permanent with X, or a schedule that fixes it");
+    // "Untap X target lands" (an activated ability's X, never "up to"); lane U: "each of up to X
+    // targets" (a spell's or a permanent's triggered ability's X, always "up to"): damage or destroy too.
+    const bool x_targets_ok =
+        (activation_x && !e.target_optional && (e.action == effect_action::untap || e.action == effect_action::tap)) ||
+        ((spell_x || source_x) && e.target_optional &&
+         (e.action == effect_action::damage || e.action == effect_action::destroy));
+    if (e.targets_x && (!x_targets_ok || !is_chosen_target_kind(e.target) || e.target_group != 0 ||
+                        e.divided || e.optional || e.condition != effect_condition::none || e.mode != 0 ||
                         std::count_if(c.effects.begin(), c.effects.end(), [&e](const effect& other) {
                             return other.targets_x && other.event == e.event && other.ability_index == e.ability_index;
                         }) != 1))
         throw std::runtime_error(c.card_name + ": targets_x is one tap or untap instruction of an activated ability "
-                                 "with {X} in its cost, with a chosen target and no option, group or condition");
+                                 "with {X} in its cost, or one 'up to' damage or destroy instruction of a spell with "
+                                 "{X} or a permanent with X's triggered ability; with a chosen target and no option, "
+                                 "group, mode or condition");
     if (e.amount_multiplier != 1 &&
         !(e.amount_is_x || e.amount_is_target_mana_value || e.amount_is_target_power || e.amount_is_moved_mana_value ||
           e.amount_is_source_power || e.amount_is_count))
@@ -2310,7 +2332,7 @@ static void validate_effect_action(const card& c, const effect& e) {
     switch (e.action) {
         case effect_action::damage:
             // "Damage equal to the number of creatures you control": amount_from 'count'.
-            if (e.amount_is_count || e.amount_is_event_amount || e.amount_is_energy_paid
+            if (e.amount_is_count || e.amount_is_event_amount || e.amount_is_energy_paid || e.amount_is_source_power
                     ? e.amount != 0
                     : e.amount <= 0 && !e.amount_is_x && !e.amount_is_recipient_artifacts && !e.amount_is_colors_spent &&
                           !e.amount_is_recipient_hand)
@@ -3218,6 +3240,8 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "buyback") option.kind = cost_option_kind::buyback;
     else if (kind == "dash") option.kind = cost_option_kind::dash;
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
+    else if (kind == "multikicker") option.kind = cost_option_kind::multikicker;   // lane U
+    else if (kind == "squad") option.kind = cost_option_kind::squad;               // lane U
     else fail("unknown kind " + kind);
     option.mana = parse_mana_cost(row.text("mana_cost"));
     // Lane R: kicker {X} (Thieving Skydiver; "X can't be 0", rule 702.33b's X is the spell's).
@@ -3256,8 +3280,9 @@ static cost_option read_cost_option_row(const named_row& row) {
     const bool only_mana = option.life == 0 && option.exile_from_hand == 0 && option.return_to_hand == 0 &&
                            option.sacrifice == 0 && option.condition == cost_option_condition::none;
     if (option.kind == cost_option_kind::kicker || option.kind == cost_option_kind::buyback ||
-        option.kind == cost_option_kind::replicate) {
-        if (option.mana.is_free() || !only_mana) fail("a kicker, buyback or replicate cost is a mana cost and nothing else");
+        is_counted_cost(option.kind)) {
+        if (option.mana.is_free() || !only_mana)
+            fail("a kicker, buyback, replicate, multikicker or squad cost is a mana cost and nothing else");
     } else if (option.kind == cost_option_kind::delve) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
     } else if (option.kind == cost_option_kind::dash) {
@@ -3897,7 +3922,13 @@ static void validate_ability_modes(const card& c) {
                 fail("mode " + std::to_string(mode) + " has no instructions");
         for (const effect& e : c.effects)
             if (belongs(e) && e.mode == 0) fail("every instruction of a modal ability belongs to a mode");
-        if (rule.choose_min < 1 || rule.choose_max < rule.choose_min) fail("choose_max is below choose_min");
+        // Lane U: "choose up to X" (X the source permanent's): choose_min 0, choose_max every mode.
+        if (rule.max_is_x &&
+            (rule.choose_min != 0 || rule.choose_max != rule.count || modal.event != effect_event::triggered ||
+             !permanent_has_x(c)))
+            fail("max_x is a permanent with X's triggered ability, choosing 0 up to every mode");
+        if ((rule.choose_min < 1 && !rule.max_is_x) || rule.choose_max < rule.choose_min)
+            fail("choose_max is below choose_min");
         if (rule.choose_max > rule.count) fail("more modes chosen than there are");
     }
     for (const effect& e : c.effects) {
@@ -3948,6 +3979,17 @@ static void validate_card(const card& c) {
             return option.kind == cost_option_kind::kicker && option.mana.x_count > 0;
         }) && (c.cost.x_count > 0 || c.x_life_cost || !c.is_permanent()))
         throw std::runtime_error(c.card_name + ": kicker {X} is a permanent spell's without X in its cost");
+    // Lane U: multikicker and squad are a permanent spell's, once, without X or a kicker: the
+    // count is its X.
+    const auto multiple = std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+        return option.kind == cost_option_kind::multikicker || option.kind == cost_option_kind::squad;
+    });
+    if (multiple > 0 &&
+        (multiple > 1 || c.cost.x_count > 0 || c.x_life_cost || !c.is_permanent() ||
+         std::any_of(c.cost_options.begin(), c.cost_options.end(),
+                     [](const cost_option& option) { return option.kind == cost_option_kind::kicker; })))
+        throw std::runtime_error(c.card_name + ": multikicker or squad is a permanent spell's, once, without X in its "
+                                 "cost or a kicker");
     for (const auto kind : {cost_option_kind::delve, cost_option_kind::buyback})
         if (std::count_if(c.cost_options.begin(), c.cost_options.end(),
                           [kind](const cost_option& option) { return option.kind == kind; }) > 1)
@@ -4346,6 +4388,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                 modal.ability_index = read_ability_index(row.statement(), row.index("ability_index"));
                 modal.rule.choose_min = row.integer("choose_min");
                 modal.rule.choose_max = row.integer("choose_max");
+                if (row.supplied("max_x")) modal.rule.max_is_x = row.flag("max_x");   // lane U
                 c.ability_modes.push_back(modal);   // count is set once every effect is loaded
             } catch (const std::runtime_error& error) {
                 throw std::runtime_error(c.card_name + ": " + error.what());
@@ -4518,8 +4561,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             if (static_cast<int>(per_x) + static_cast<int>(per_color) + static_cast<int>(has_amount) != 1)
                 throw std::runtime_error(c.card_name + ": entering counters have one of an amount, per_x and "
                                                        "per_color_spent");
-            if (per_x && c.cost.x_count == 0)
-                throw std::runtime_error(c.card_name + ": per_x entering counters need {X} in the mana cost");
+            if (per_x && !permanent_has_x(c))   // lane U: or multikicker, squad, kicker {X}
+                throw std::runtime_error(c.card_name + ": per_x entering counters need X (in the mana cost, or a kicker)");
             const auto kind = parse_counter_kind(column_string(rows.get(), 1));
             // Sunburst (rule 702.44a): +1/+1 counters on a creature, charge counters otherwise. Only a
             // spell is cast, so a land never has it.

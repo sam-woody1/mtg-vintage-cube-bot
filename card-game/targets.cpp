@@ -41,10 +41,11 @@ const card::mode_rule* mode_rule_of(const card& c, effect_event event, int abili
     return nullptr;
 }
 
-std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::vector<int> modes) {
+std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::vector<int> modes, int x) {
     if (!rule) return modes.empty() ? std::optional<std::vector<int>>{std::vector<int>{}} : std::nullopt;
     const int chosen = static_cast<int>(modes.size());
     if (chosen < rule->choose_min || chosen > rule->choose_max) return std::nullopt;
+    if (rule->max_is_x && chosen > std::max(x, 0)) return std::nullopt;   // lane U: "choose up to X"
     std::sort(modes.begin(), modes.end());
     for (std::size_t i = 0; i < modes.size(); ++i) {
         if (modes[i] < 1 || modes[i] > rule->count) return std::nullopt;
@@ -53,10 +54,11 @@ std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::v
     return modes;
 }
 
-std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::size_t limit) {
+std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::size_t limit, int x) {
     if (!rule) return {{}};
     std::vector<std::vector<int>> result;
-    for (int k = std::max(rule->choose_min, 0); k <= rule->choose_max && result.size() < limit; ++k) {
+    const int most = rule->max_is_x ? std::min(rule->choose_max, std::max(x, 0)) : rule->choose_max;   // lane U
+    for (int k = std::max(rule->choose_min, 0); k <= most && result.size() < limit; ++k) {
         // Nondecreasing sequences of k modes; strictly increasing without repeats.
         std::vector<int> pick;
         const std::function<void(int)> extend = [&](int from) {
@@ -102,12 +104,15 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
     return specs;
 }
 
+std::size_t counted_target_slots(const card& c, effect_event event, int ability_index, int x, std::size_t division) {
+    for (const effect& e : c.effects)
+        if (e.targets_x && e.event == event && e.ability_index == ability_index)
+            return static_cast<std::size_t>(std::max(x, 0));
+    return division;
+}
+
 std::size_t engine_detail::counted_targets(const stack_entry& entry) {
-    if (entry.kind == stack_entry_kind::activated_ability)
-        for (const effect& e : entry.source->effects)
-            if (e.targets_x && e.event == entry.event && e.ability_index == entry.ability_index)
-                return static_cast<std::size_t>(std::max(entry.x, 0));
-    return entry.division.size();
+    return counted_target_slots(entry.source, entry.event, entry.ability_index, entry.x, entry.division.size());
 }
 
 const effect* divided_instruction(const card& c, effect_event when, int ability_index, const std::vector<int>& modes) {

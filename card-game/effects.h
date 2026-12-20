@@ -10,6 +10,10 @@
 std::vector<target_spec> targets_needed(const card& c, effect_event event = effect_event::cast,
                                         int ability_index = 1, int source_object_id = 0,
                                         const std::vector<int>& modes = {}, std::size_t divided_targets = 0);
+// What targets_needed takes as `divided_targets` for this ability: X if it has a targets_x
+// instruction ("untap X target lands"; lane U: "each of up to X targets" of a spell or a
+// permanent's triggered ability), otherwise `division`, the size of its division.
+std::size_t counted_target_slots(const card& c, effect_event event, int ability_index, int x, std::size_t division);
 // The target group of a divided instruction's targets: they must be different objects.
 constexpr int divided_target_group = -1;
 // The ability's divided instruction, if it has one.
@@ -29,10 +33,11 @@ std::vector<std::size_t> instruction_order(const card& c, effect_event event, in
 const card::mode_rule* mode_rule_of(const card& c, effect_event event, int ability_index);
 // The chosen modes in printed order (rule 700.2), or nothing if the rule doesn't allow them. With
 // no rule, only choosing no modes is allowed.
-std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::vector<int> modes);
+// Lane U: `x` is the X of a "choose up to X" rule (max_is_x): the source permanent's.
+std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::vector<int> modes, int x = 0);
 // Every allowed choice of modes, in printed order: each count from choose_min to choose_max,
 // repeats where allowed, at most `limit` choices. With no rule: one choice of no modes.
-std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::size_t limit = 96);
+std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::size_t limit = 96, int x = 0);
 bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, int controller = -1);
 inline bool is_valid_target(const Battle& b, target_kind kind, const target& t, int controller = -1) {
     return is_valid_target(b, target_spec{kind}, t, controller);

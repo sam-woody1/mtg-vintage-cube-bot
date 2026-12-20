@@ -3978,3 +3978,47 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, copy_power,
                           copy_toughness, copy_no_mana_cost, copy_colors, copy_subtype)
     VALUES (1266, 1, 'activated', 'create_token_copy', 0, 'self', 2, 4, 4, 1, 'B', 'Zombie');
+
+-- Stage 7 part 6 (lane U): named keyword mechanics.
+-- Batroc the Leaper: Multikicker {2} / Batroc enters with a +1/+1 counter on him for each time he was
+-- kicked. / When Batroc enters, he deals damage equal to his power to each of up to X targets, where X
+-- is the number of times he was kicked.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1195, 1, 'multikicker', '{2}');
+INSERT INTO card_entering_counters (card_id, counter_kind, per_x) VALUES (1195, '+1/+1', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1195, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from,
+                          target_optional, targets_x)
+    VALUES (1195, 1, 'triggered', 'damage', 0, 'any', 1, 'source_power', 1, 1);
+
+-- Sicarian Infiltrator: Flash / Squad {2} (As an additional cost to cast this spell, you may pay {2}
+-- any number of times. When this creature enters, create that many tokens that are copies of it.) /
+-- Benediction of the Omnissiah — When this creature enters, draw a card.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1076, 1, 'squad', '{2}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1076, 1, 'enters', 'self'),
+    (1076, 2, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_x) VALUES
+    (1076, 1, 'triggered', 'create_token_copy', 0, 'self', 1, 1),
+    (1076, 1, 'triggered', 'draw', 1, 'you', 2, NULL);
+
+-- Pest Infestation: Destroy up to X target artifacts and/or enchantments. Create twice X 1/1 black and
+-- green Pest creature tokens with "When this token dies, you gain 1 life." (Pest: 3029.)
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, target_optional,
+                          targets_x, amount_x, amount_multiplier, token_card_id) VALUES
+    (1301, 1, 'cast', 'destroy', 0, 'permanent', 'artifact|enchantment', 1, 1, NULL, NULL, NULL),
+    (1301, 2, 'cast', 'create_token', 0, 'you', NULL, NULL, NULL, 1, 2, 3029);
+
+-- The Ruinous Wrecking Crew: The Ruinous Wrecking Crew enters with X +1/+1 counters on it. / When The
+-- Ruinous Wrecking Crew enters, choose up to X — • Discard a card, then draw a card. • Target opponent
+-- loses 2 life. • Destroy target token. • Each player sacrifices a creature of their choice.
+INSERT INTO card_entering_counters (card_id, counter_kind, per_x) VALUES (1389, '+1/+1', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1389, 1, 'enters', 'self');
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max, max_x)
+    VALUES (1389, 'triggered', 1, 0, 4, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          choice_filter, mode) VALUES
+    (1389, 1, 'triggered', 'discard', 1, 'you', 1, NULL, NULL, 1),
+    (1389, 2, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, 1),
+    (1389, 3, 'triggered', 'lose_life', 2, 'target_opponent', 1, NULL, NULL, 2),
+    (1389, 4, 'triggered', 'destroy', 0, 'permanent', 1, 'token', NULL, 3),
+    (1389, 5, 'triggered', 'sacrifice', 1, 'each_player', 1, NULL, 'creature', 4);

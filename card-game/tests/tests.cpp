@@ -709,6 +709,7 @@ int main() {
         run_equipment_extra_tests(deck, all);   // lane R
         run_copy_token_tests(deck, all);   // lane S
         run_creature_trigger_tests(deck, all);   // lane T
+        run_keyword_mechanic_tests(deck, all);   // lane U
       }
         run_cube_card_tests(deck, all);
         run_cube_stage1_tests(deck, all);
@@ -763,6 +764,7 @@ int main() {
         run_cube_stage7u_tests(deck, all);   // lane R
         run_cube_stage7v_tests(deck, all);   // lane S
         run_cube_stage7w_tests(deck, all);   // lane T
+        run_cube_stage7x_tests(deck, all);   // lane U
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

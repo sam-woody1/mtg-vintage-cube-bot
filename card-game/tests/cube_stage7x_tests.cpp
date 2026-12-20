@@ -1,0 +1,173 @@
+// Behaviour tests for the Stage 7 part 6 (lane U) cube cards: named keyword mechanics.
+#include "casting_permissions.h"
+#include "continuous_effects.h"
+#include "game_actions.h"
+#include "hand_choice.h"
+#include "library_look.h"
+#include "library_search.h"
+#include "mana_payment.h"
+#include "optional_choice.h"
+#include "permanent_choice.h"
+#include "static_abilities.h"
+#include "test_support.h"
+#include "triggers.h"
+#include "zones.h"
+
+#include <algorithm>
+
+const std::vector<std::string> cube_stage7x_cards_with_tests = {
+    "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew"};
+
+namespace {
+target at(int id) {
+    target t;
+    t.permanent_id = id;
+    return t;
+}
+target player(int index) {
+    target t;
+    t.player_index = index;
+    return t;
+}
+
+struct fixture : game_fixture {
+    using game_fixture::game_fixture;
+    int life(int who) const { return b.players[who].life; }
+    const permanent* object(int id) const { return find_permanent(b, id); }
+    int power(int id) const { return object(id) ? current_power(b, *object(id)) : -100; }
+    int toughness(int id) const { return object(id) ? current_toughness(b, *object(id)) : -100; }
+    bool has(int id, keyword ability) const { return object(id) && current_has_keyword(b, *object(id), ability); }
+    // Casts a card from player 0's hand with this cost choice; true if the cast was accepted.
+    bool cast_with(const std::string& name, const mana_pool& pool, const cost_choice& choice,
+                   std::vector<target> targets = {}) {
+        const int index = put_in_hand(b, 0, get(name));
+        b.players[0].mana = pool;
+        return apply_game_action(b, {0, play_action{b.players[0].hand[index].id, std::move(targets), choice}});
+    }
+    // Passes priority until a trigger of `who` waits to be put on the stack, or nothing is left.
+    bool until_trigger(int who = 0) {
+        for (int i = 0; i < 20; ++i) {
+            if (trigger_choice_player(b) == who) return true;
+            if (trigger_choice_player(b) >= 0) {
+                if (!choose_trigger(b, trigger_choice_player(b), 0)) return false;
+                continue;
+            }
+            if (b.priority.stack.empty() || !pass_pair(b)) return false;
+        }
+        return false;
+    }
+};
+
+cost_choice paid_times(int times) {
+    cost_choice choice;
+    choice.replicate = times;
+    return choice;
+}
+
+void test_batroc(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Batroc the Leaper";
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    report(f.cast_with(name, pool_of(0, 0, 0, 1, 0, 5), paid_times(2)), name, "multikicked twice for {1}{R}{2}{2}");
+    report(f.until_trigger(), name, "enters, and his trigger waits for targets");
+    const int batroc = f.first(0, name);
+    report(f.counters(batroc, "+1/+1") == 2 && f.power(batroc) == 4, name, "a +1/+1 counter for each kick");
+    report(apply_game_action(f.b, {0, trigger_action{0, {at(bear), player(1)}}}), name, "up to two targets");
+    resolve_pending(f.b);
+    report(!find_permanent(f.b, bear) && f.life(1) == 16, name, "damage equal to his power to each");
+    fixture g(deck, all);
+    report(g.cast_with(name, pool_of(0, 0, 0, 1, 0, 1), {}), name, "unkicked");
+    resolve_pending(g.b);
+    report(g.power(g.first(0, name)) == 2 && g.life(1) == 20, name, "unkicked: a 2/2 that deals no damage");
+}
+
+void test_sicarian(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Sicarian Infiltrator";
+    fixture f(deck, all);
+    const auto hand = f.b.players[0].hand.size();
+    report(f.cast_with(name, pool_of(0, 1, 0, 0, 0, 6), paid_times(2)), name, "squad paid twice");
+    resolve_pending(f.b);
+    report(f.count(0, name) == 3, name, "two token copies");
+    report(f.b.players[0].hand.size() == hand + 3, name, "each of the three draws a card as it enters");
+    fixture g(deck, all);
+    advance_to(g.b, turn_step::upkeep);
+    engine_detail::grant_priority(g.b, 0);
+    report(g.cast_with(name, pool_of(0, 1, 0, 0, 0, 2), {}), name, "flash, without squad");
+    resolve_pending(g.b);
+    report(g.count(0, name) == 1, name, "no copies");
+}
+
+void test_pest_infestation(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Pest Infestation";
+    fixture f(deck, all);
+    const int ring = f.field(1, "Sol Ring");
+    cost_choice x2;
+    x2.x = 2;
+    report(f.cast_with(name, pool_of(0, 0, 0, 0, 1, 4), x2, {at(ring), target{}}), name,
+           "X 2: up to two targets, one chosen");
+    resolve_pending(f.b);
+    report(!find_permanent(f.b, ring), name, "destroys the artifact");
+    report(f.count(0, "Pest") == 4, name, "twice X Pests");
+    const int pest = f.first(0, "Pest");
+    f.b.players[0].life = 20;
+    report(engine_detail::request_card_move(f.b, pest, engine_detail::sacrifice_destination()), name, "a Pest dies");
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    report(f.life(0) == 21, name, "you gain 1 life");
+    fixture g(deck, all);
+    report(g.cast_with(name, pool_of(0, 0, 0, 0, 1, 0), {}), name, "X 0");
+    resolve_pending(g.b);
+    report(g.count(0, "Pest") == 0, name, "no Pests");
+}
+
+void test_wrecking_crew(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "The Ruinous Wrecking Crew";
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    const int mine = f.field(0, "Grizzly Bear");
+    f.b.players[0].hand.clear();
+    put_in_hand(f.b, 0, f.get("Grizzly Bear"));
+    cost_choice x3;
+    x3.x = 3;
+    report(f.cast_with(name, pool_of(0, 0, 1, 1, 0, 3), x3), name, "X 3");
+    report(f.until_trigger(), name, "its trigger waits for modes");
+    const int crew = f.first(0, name);
+    report(f.counters(crew, "+1/+1") == 3 && f.power(crew) == 5, name, "enters with X +1/+1 counters");
+    report(!apply_game_action(f.b, {0, trigger_action{0, {player(1)}, {}, {1, 2, 3, 4}}}), name,
+           "no more than X modes");
+    report(apply_game_action(f.b, {0, trigger_action{0, {player(1)}, {}, {1, 2, 4}}}), name, "three modes");
+    resolve_pending(f.b);
+    // Discard: the one card in hand; each player sacrifices a creature of their choice.
+    for (int i = 0; i < 4; ++i) {
+        if (const auto choice = hand_choice_for(f.b, 0)) {
+            CHECK(choose_hand_cards(f.b, 0, choice->request_id, {f.b.players[0].hand.front().id}));
+        } else if (const auto pick = permanent_choice_for(f.b, 0)) {
+            CHECK(choose_permanents(f.b, 0, pick->request_id, {mine}));
+        } else if (const auto theirs = permanent_choice_for(f.b, 1)) {
+            CHECK(choose_permanents(f.b, 1, theirs->request_id, {bear}));
+        }
+        resolve_pending(f.b);
+    }
+    report(f.life(1) == 18, name, "target opponent loses 2 life");
+    const auto bears = std::count_if(f.b.players[0].graveyard.begin(), f.b.players[0].graveyard.end(),
+                                     [](const card_instance& each) { return each.source->card_name == "Grizzly Bear"; });
+    report(f.b.players[0].hand.size() == 1 && bears == 2, name,
+           "discard a card, then draw a card");
+    report(!find_permanent(f.b, bear) && !find_permanent(f.b, mine) && find_permanent(f.b, crew), name,
+           "each player sacrifices a creature");
+    fixture g(deck, all);
+    report(g.cast_with(name, pool_of(0, 0, 1, 1, 0, 0), {}), name, "X 0");
+    report(g.until_trigger(), name, "a trigger with no modes to choose");
+    report(!apply_game_action(g.b, {0, trigger_action{0, {player(1)}, {}, {2}}}), name, "X 0: no mode");
+    report(apply_game_action(g.b, {0, trigger_action{0, {}, {}, {}}}), name, "up to none");
+    resolve_pending(g.b);
+    report(g.life(1) == 20 && g.power(g.first(0, name)) == 2, name, "a 2/2 doing nothing");
+}
+}
+
+void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
+    test_batroc(deck, all);
+    test_sicarian(deck, all);
+    test_pest_infestation(deck, all);
+    test_wrecking_crew(deck, all);
+}

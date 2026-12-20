@@ -848,7 +848,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // "Each player other than its controller creates ...": two players, so its controller's opponent.
             const int creator = instruction.copy_for_others ? 1 - original_controller : entry.controller;
             if (creator < 0 || creator > 1) return false;
-            const auto ids = create_tokens(b, creator, card_ref{std::move(copy)}, 1);
+            // Lane U (squad): "create that many tokens that are copies of it" (amount_x: the source's X).
+            const int count = instruction.amount_is_x ? entry.x : 1;
+            if (count <= 0) return must_wait();
+            const auto ids = create_tokens(b, creator, card_ref{std::move(copy)}, count);
             progress.created_tokens = ids;   // lane S: "If the token isn't a creature, it becomes ..."
             std::vector<int> cards;
             for (int id : ids) cards.push_back(identity_of(b, id));
@@ -1467,6 +1470,21 @@ void engine_detail::resume_resolution(Battle& b) {
         if (instruction.targets_x) {
             // "Untap X target lands": each one that is still a legal target (rule 608.2b).
             ++progress.next_effect;
+            // Lane U: "deals damage equal to his power to each of up to X targets": one batch.
+            if (instruction.action == effect_action::damage) {
+                const int amount = instruction.amount_is_source_power ? source_power(b, entry.source_object_id)
+                                                                      : instruction.amount;
+                std::vector<damage_hit> hits;
+                for (int n = 0; n < entry.x; ++n) {
+                    const auto at = progress.next_target++;
+                    if (!progress.legal_targets[at] || amount <= 0) continue;
+                    if (const auto recipient = capture_damage_recipient(b, locate_target(b, entry.targets[at])))
+                        hits.push_back({*recipient, amount, entry.id, entry.source->card_name});
+                }
+                if (!hits.empty()) deal_damage(b, std::move(hits));
+                if (b.step == turn_step::game_over || pending_game_event(b)) return;
+                continue;
+            }
             for (int n = 0; n < entry.x; ++n) {
                 const auto at = progress.next_target++;
                 if (!progress.legal_targets[at]) continue;
