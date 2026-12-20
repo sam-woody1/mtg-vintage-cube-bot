@@ -1623,6 +1623,16 @@ INSERT INTO card_supertypes VALUES (1313, 'Legendary');
 INSERT INTO card_subtypes VALUES (1313, 'Utrom'), (1313, 'Robot');
 INSERT INTO card_keywords VALUES (1313, 'flying'), (1313, 'indestructible'), (1313, 'haste'), (1313, 'trample');
 
+-- Tezzeret, Cruel Captain (CubeList.txt line 314) https://scryfall.com/card/eoe/2/tezzeret-cruel-captain
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1314, 'Tezzeret, Cruel Captain', '{3}', 'Whenever an artifact you control enters, put a loyalty counter on Tezzeret.
+0: Untap target artifact or creature. If it''s an artifact creature, put a +1/+1 counter on it.
+−3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.
+−7: You get an emblem with "At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it''s not a creature, it becomes a 0/0 Robot artifact creature."', NULL, NULL, NULL, 4);
+INSERT INTO card_types VALUES (1314, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1314, 'Legendary');
+INSERT INTO card_subtypes VALUES (1314, 'Tezzeret');
+
 -- Together as One (CubeList.txt line 317) https://scryfall.com/card/sos/4/together-as-one
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1317, 'Together as One', '{6}', 'Converge — Target player draws X cards, Together as One deals X damage to any target, and you gain X life, where X is the number of colors of mana spent to cast this spell.', NULL, NULL, NULL);
@@ -2246,6 +2256,15 @@ INSERT INTO card_types VALUES (4434, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (4434, 'Legendary');
 INSERT INTO card_subtypes VALUES (4434, 'Tamiyo');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1434, 4434, 'transform', 'GU');
+
+-- Oko, Thief of Crowns (CubeList.txt line 436) https://scryfall.com/card/eld/197/oko-thief-of-crowns
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1436, 'Oko, Thief of Crowns', '{1}{G}{U}', '+2: Create a Food token. (It''s an artifact with "{2}, {T}, Sacrifice this token: You gain 3 life.")
++1: Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3.
+−5: Exchange control of target artifact or creature you control and target creature an opponent controls with power 3 or less.', NULL, NULL, NULL, 4);
+INSERT INTO card_types VALUES (1436, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1436, 'Legendary');
+INSERT INTO card_subtypes VALUES (1436, 'Oko');
 
 -- Uro, Titan of Nature's Wrath (CubeList.txt line 437) https://scryfall.com/card/thb/229/uro-titan-of-natures-wrath
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

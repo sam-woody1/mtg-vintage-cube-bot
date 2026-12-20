@@ -481,6 +481,24 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 b.priority.next_search_id++, entry.controller, permanent_choice_purpose::pile,
                 static_cast<int>(b.players[chosen.player_index].battlefield.size()), {}, 0, chosen.player_index};
             return true;
+        case effect_action::exchange_control: {
+            // Lane P: the first row remembers its permanent; the second exchanges the two. If either
+            // target is illegal, or one player controls both, nothing happens (rule 701.12b).
+            const int id = chosen.player_index >= 0 && chosen.permanent_index >= 0
+                ? b.players[chosen.player_index].battlefield[chosen.permanent_index].id : 0;
+            if (!progress.exchange_first) {
+                progress.exchange_first = id;
+                return false;
+            }
+            const int first = *std::exchange(progress.exchange_first, std::nullopt);
+            const permanent* one = first > 0 ? find_permanent(b, first) : nullptr;
+            const permanent* other = id > 0 ? find_permanent(b, id) : nullptr;
+            if (!one || !other || one->controller == other->controller) return false;
+            const int first_controller = one->controller, second_controller = other->controller;
+            change_control(b, first, second_controller);
+            change_control(b, id, first_controller);
+            return must_wait();
+        }
         case effect_action::change_control:
             if (instruction.target != target_kind::event_targets) break;
             // "Gain control of those permanents": the ones the spell targeted as it was cast.

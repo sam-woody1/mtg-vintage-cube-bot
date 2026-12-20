@@ -186,6 +186,13 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
         if (subject.subtypes ? !contains(*subject.subtypes, subtype)
                              : !subject.printed || !subject.printed->has_subtype(subtype))
             return false;
+    if (alternative.colored && (subject.colors != 0) != *alternative.colored) return false;   // lane P
+    for (keyword ability : alternative.keywords) {
+        const auto& keywords = subject.keywords ? *subject.keywords
+                             : subject.printed  ? subject.printed->keywords
+                                                : std::vector<keyword>{};
+        if (!contains(keywords, ability)) return false;
+    }
     return true;
 }
 
@@ -211,6 +218,7 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     subject.types = current.types;
     subject.printed = &object.source.get();
     subject.subtypes = current.subtypes;
+    subject.keywords = current.keywords;
     subject.colors = current.colors;
     subject.mana_value = object.source->mana_value();
     if (current.has_type(card_type::creature)) {

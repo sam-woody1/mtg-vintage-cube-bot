@@ -185,7 +185,10 @@ enum class effect_action {
                              // a source that isn't an Aura becomes one (Animate Dead, Necromancy)
     sacrifice_returned,      // "that creature's controller sacrifices it": the creature the source's
                              // return_and_attach put onto the battlefield (its leaves-the-battlefield trigger)
-    create_token_attach      // create a token and attach the source Equipment to it (living weapon, For Mirrodin!)
+    create_token_attach,     // create a token and attach the source Equipment to it (living weapon, For Mirrodin!)
+    // Lane P (planeswalkers):
+    exchange_control         // two rows of one ability, each with a chosen target: their controllers
+                             // exchange control of the two permanents (rule 701.12b)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -295,6 +298,10 @@ struct target_alternative {
     std::optional<bool> token = std::nullopt;   // 'token' or 'nontoken'
     std::optional<bool> attacking = std::nullopt;   // 'attacking'
     std::vector<std::string> subtypes{};   // has every one of these printed subtypes ("Forest")
+    // Lane P: 'colored' ("one or more colors") or 'colorless'; and keywords it must have, as it is
+    // now for a permanent ("target creature with trample or haste": 'creature trample|creature haste').
+    std::optional<bool> colored = std::nullopt;
+    std::vector<keyword> keywords{};
 };
 
 struct target_filter {

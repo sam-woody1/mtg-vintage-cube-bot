@@ -48,7 +48,8 @@ layer operation_layer(continuous_operation operation) {
         case continuous_operation::remove_type:
         case continuous_operation::set_type:
         case continuous_operation::add_subtype:
-        case continuous_operation::set_subtypes: return layer::type;
+        case continuous_operation::set_subtypes:
+        case continuous_operation::set_creature_types: return layer::type;
         case continuous_operation::set_colors: return layer::color;
         case continuous_operation::grant_keyword:
         case continuous_operation::remove_keyword:
@@ -79,6 +80,7 @@ filter_subject projected_subject(const projection& object) {
     subject.types = object.view.types;
     subject.printed = &object.object->source.get();
     subject.subtypes = object.view.subtypes;
+    subject.keywords = object.view.keywords;
     subject.colors = object.view.colors;
     subject.mana_value = object.object->source->mana_value();
     if (object.view.has_type(card_type::creature)) {
@@ -144,6 +146,18 @@ void apply(const continuous_change& change, projection& object) {
                 if (!view.has_subtype(subtype)) view.subtypes.push_back(subtype);
             break;
         case continuous_operation::set_subtypes: view.subtypes = change.subtypes; break;
+        case continuous_operation::set_creature_types: {
+            // A planeswalker card's printed subtypes are planeswalker types, and stay too.
+            const bool walker = object.object->source->has_type(card_type::planeswalker);
+            std::vector<std::string> kept;
+            for (const auto& subtype : view.subtypes)
+                if (is_noncreature_subtype(subtype) || (walker && object.object->source->has_subtype(subtype)))
+                    kept.push_back(subtype);
+            for (const auto& subtype : change.subtypes)
+                if (std::find(kept.begin(), kept.end(), subtype) == kept.end()) kept.push_back(subtype);
+            view.subtypes = std::move(kept);
+            break;
+        }
     }
 }
 
@@ -153,7 +167,10 @@ bool reads_layer(const layered& effect, layer current) {
             if (current == layer::type && (!alternative.types.empty() || !alternative.excluded_types.empty() ||
                                            !alternative.subtypes.empty()))
                 return true;
-            if (current == layer::color && (alternative.colors != 0 || alternative.excluded_colors != 0)) return true;
+            if (current == layer::color &&
+                (alternative.colors != 0 || alternative.excluded_colors != 0 || alternative.colored))
+                return true;
+            if (current == layer::ability && !alternative.keywords.empty()) return true;
         }
         return false;
     }
@@ -253,6 +270,21 @@ void remove_noncreatures_from_combat(Battle& b) {
                 object.blocking_id = -1;
             }
 }
+}
+
+bool is_noncreature_subtype(const std::string& subtype) {
+    static const char* const names[] = {
+        // Artifact types (rule 205.3g).
+        "Attraction", "Blood", "Bobblehead", "Clue", "Contraption", "Equipment", "Food", "Fortification", "Gold",
+        "Incubator", "Infinity", "Junk", "Lander", "Map", "Mutagen", "Powerstone", "Spacecraft", "Stone",
+        "Terminus", "Treasure", "Vehicle",
+        // Enchantment types (205.3h).
+        "Aura", "Background", "Cartouche", "Case", "Class", "Curse", "Role", "Room", "Rune", "Saga", "Shard",
+        "Shrine",
+        // Land types (205.3i).
+        "Cave", "Cloud", "Desert", "Forest", "Gate", "Island", "Lair", "Locus", "Mine", "Mountain", "Plains",
+        "Planet", "Power-Plant", "Sphere", "Swamp", "Tower", "Town", "Urza's"};
+    return std::any_of(std::begin(names), std::end(names), [&](const char* name) { return subtype == name; });
 }
 
 bool permanent_characteristics::has_type(card_type type) const {

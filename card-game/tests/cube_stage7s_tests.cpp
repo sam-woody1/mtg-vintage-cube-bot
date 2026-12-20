@@ -1,0 +1,223 @@
+// Behaviour tests for the Stage 7 part 6 (lane P) cube cards: the remaining planeswalkers.
+#include "continuous_effects.h"
+#include "game_actions.h"
+#include "hand_choice.h"
+#include "library_search.h"
+#include "optional_choice.h"
+#include "permanent_choice.h"
+#include "test_support.h"
+#include "triggers.h"
+#include "zones.h"
+
+#include <algorithm>
+
+const std::vector<std::string> cube_stage7s_cards_with_tests = {
+    "Oko, Thief of Crowns", "Tezzeret, Cruel Captain"};
+
+namespace {
+target at(int id) {
+    target t;
+    t.permanent_id = id;
+    return t;
+}
+target player(int index) {
+    target t;
+    t.player_index = index;
+    return t;
+}
+
+const mana_pool red = pool_of(0, 0, 0, 1, 0, 0);
+
+struct fixture : game_fixture {
+    using game_fixture::game_fixture;
+    int life(int who) const { return b.players[who].life; }
+    int walker(const std::string& name, int loyalty) {
+        const int id = field(0, name);
+        find_permanent(b, id)->counters["loyalty"] = loyalty;
+        return id;
+    }
+    int loyalty(int id) const { return counters(id, "loyalty"); }
+    bool activate(int source, int index, std::vector<target> targets = {}, const mana_pool& pool = {}) {
+        engine_detail::grant_priority(b, 0);
+        b.players[0].mana = pool;
+        return apply_game_action(b, {0, activate_action{source, index, std::move(targets), {}}});
+    }
+    bool place(std::vector<target> targets) {
+        return apply_game_action(b, {0, trigger_action{0, std::move(targets), {}, {}}});
+    }
+    int in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
+        for (const auto& each : zone)
+            if (each.source->card_name == name) return each.id;
+        return 0;
+    }
+    int token(int who, const std::string& name) {
+        const auto ids = engine_detail::create_tokens(b, who, card_ref{get(name)}, 1);
+        engine_detail::grant_priority(b, 0);   // any trigger is put on the stack
+        return ids.empty() ? 0 : ids.front();
+    }
+    const permanent* object(int id) const { return find_permanent(b, id); }
+    int power(int id) const { return current_power(b, *object(id)); }
+    int toughness(int id) const { return current_toughness(b, *object(id)); }
+    permanent_characteristics now(int id) const { return current_characteristics(b, *object(id)); }
+    int controller(int id) const { return object(id) ? object(id)->controller : -1; }
+};
+
+void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Oko, Thief of Crowns";
+    {   // +2: a Food token.
+        fixture f(deck, all);
+        const int oko = f.walker(name, 4);
+        report(f.activate(oko, 1), name, "+2");
+        resolve_pending(f.b);
+        const int food = f.first(0, "Food");
+        report(food != 0 && f.object(food)->source->token && f.loyalty(oko) == 6, name, "a Food token");
+    }
+    {   // +1: an opponent's creature becomes a 3/3 green Elk with no abilities, for good.
+        fixture f(deck, all);
+        const int oko = f.walker(name, 4);
+        const int mother = f.field(1, "Mother of Runes");
+        const int land = f.field(1, "Forest");
+        report(!f.activate(oko, 2, {at(land)}), name, "not a land");
+        report(f.activate(oko, 2, {at(mother)}), name, "+1 at a creature");
+        resolve_pending(f.b);
+        const auto elk = f.now(mother);
+        report(f.power(mother) == 3 && f.toughness(mother) == 3 && elk.colors == color_bit(card_color::green) &&
+                   elk.subtypes == std::vector<std::string>{"Elk"} && !elk.printed_abilities && f.loyalty(oko) == 5,
+               name, "a green 3/3 Elk that has lost its abilities");
+        f.b.players[1].mana = {};
+        report(!apply_game_action(f.b, {1, activate_action{mother, 1, {at(mother)}, {}}}), name,
+               "its tap ability is gone");
+        f.next_upkeep_of(1);
+        report(f.power(mother) == 3 && f.now(mother).subtypes == std::vector<std::string>{"Elk"}, name,
+               "it stays an Elk");
+    }
+    {   // +1 on your own Food: an artifact creature, a Food Elk.
+        fixture f(deck, all);
+        const int oko = f.walker(name, 4);
+        const int food = f.token(0, "Food");
+        report(f.activate(oko, 2, {at(food)}), name, "+1 at an artifact");
+        resolve_pending(f.b);
+        const auto elk = f.now(food);
+        report(elk.has_type(card_type::artifact) && elk.has_type(card_type::creature) && elk.has_subtype("Food") &&
+                   elk.has_subtype("Elk") && f.power(food) == 3,
+               name, "a 3/3 Food Elk artifact creature");
+        report(!f.activate(food, 1, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "it can't be sacrificed for life any more");
+    }
+    {   // −5: exchange control.
+        fixture f(deck, all);
+        const int oko = f.walker(name, 5);
+        const int food = f.token(0, "Food");
+        const int bear = f.field(1, "Grizzly Bear");
+        const int charger = f.field(1, "Tusked Charger");
+        report(!f.activate(oko, 3, {at(food), at(charger)}), name, "not a creature with power 4 or more");
+        report(!f.activate(oko, 3, {at(bear), at(food)}), name, "yours first, then theirs");
+        report(f.activate(oko, 3, {at(food), at(bear)}), name, "−5");
+        resolve_pending(f.b);
+        report(f.controller(food) == 1 && f.controller(bear) == 0 && f.index_of(0, bear) >= 0 &&
+                   f.index_of(1, food) >= 0 && !find_permanent(f.b, oko),
+               name, "the Food and the Bear change hands");
+        f.next_upkeep_of(1);
+        report(f.controller(food) == 1 && f.controller(bear) == 0, name, "for good");
+    }
+    {   // If one target is gone, nothing is exchanged.
+        fixture f(deck, all);
+        const int oko = f.walker(name, 6);
+        const int food = f.token(0, "Food");
+        const int bear = f.field(1, "Grizzly Bear");
+        report(f.activate(oko, 3, {at(food), at(bear)}), name, "−5");
+        report(f.start(0, "Lightning Bolt", red, {at(bear)}) > 0, name, "the Bear is bolted in response");
+        resolve_pending(f.b);
+        report(!find_permanent(f.b, bear) && f.controller(food) == 0 && f.loyalty(oko) == 1, name,
+               "the Food stays yours");
+    }
+}
+
+void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) {
+    const char* name = "Tezzeret, Cruel Captain";
+    {   // An artifact you control entering puts a loyalty counter on him.
+        fixture f(deck, all);
+        const int tezzeret = f.walker(name, 4);
+        report(f.cast("Mox Pearl", {}) && f.loyalty(tezzeret) == 5, name, "your artifact enters: +1 loyalty");
+        f.token(1, "Food");
+        resolve_pending(f.b);
+        report(f.loyalty(tezzeret) == 5, name, "an opponent's doesn't count");
+        f.token(0, "Servo");
+        resolve_pending(f.b);
+        report(f.loyalty(tezzeret) == 6, name, "a token counts");
+    }
+    {   // 0: untap target artifact or creature; an artifact creature gets a +1/+1 counter.
+        fixture f(deck, all);
+        const int tezzeret = f.walker(name, 4);
+        const int bear = f.field(0, "Grizzly Bear");
+        const int forest = f.field(0, "Forest");
+        find_permanent(f.b, bear)->tapped = true;
+        find_permanent(f.b, forest)->tapped = true;
+        report(!f.activate(tezzeret, 1, {at(forest)}), name, "not a land");
+        report(f.activate(tezzeret, 1, {at(bear)}), name, "0 at a creature");
+        resolve_pending(f.b);
+        report(!f.object(bear)->tapped && f.counters(bear, "+1/+1") == 0 && f.loyalty(tezzeret) == 4, name,
+               "untapped, no counter");
+    }
+    {
+        fixture f(deck, all);
+        const int tezzeret = f.walker(name, 4);
+        const int servo = f.token(0, "Servo");
+        resolve_pending(f.b);   // the loyalty trigger
+        find_permanent(f.b, servo)->tapped = true;
+        report(f.activate(tezzeret, 1, {at(servo)}), name, "0 at an artifact creature");
+        resolve_pending(f.b);
+        report(!f.object(servo)->tapped && f.counters(servo, "+1/+1") == 1 && f.power(servo) == 2, name,
+               "untapped, with a +1/+1 counter");
+    }
+    {   // −3: an artifact card with mana value 1 or less.
+        fixture f(deck, all);
+        const int tezzeret = f.walker(name, 4);
+        const int mox = put_on_library_top(f.b, 0, f.get("Mox Pearl"));
+        const int charger = put_on_library_top(f.b, 0, f.get("Tusked Charger"));
+        report(f.activate(tezzeret, 2) && pass_pair(f.b), name, "−3");
+        const auto view = library_search_for(f.b, 0);
+        const auto offered = [&](int id) {
+            return view && std::any_of(view->options.begin(), view->options.end(),
+                                       [id](const auto& each) { return each.object_id == id; });
+        };
+        report(offered(mox) && !offered(charger), name, "only small artifacts");
+        report(view && apply_game_action(f.b, {0, search_action{view->request_id, mox}}), name, "find the Mox");
+        report(f.in_zone(f.b.players[0].hand, "Mox Pearl") != 0 && f.loyalty(tezzeret) == 1, name, "into your hand");
+    }
+    {   // −7: the emblem.
+        fixture f(deck, all);
+        const int tezzeret = f.walker(name, 7);
+        const int mox = f.field(0, "Mox Pearl");
+        const int servo = f.token(0, "Servo");
+        resolve_pending(f.b);
+        report(f.activate(tezzeret, 3), name, "−7");
+        resolve_pending(f.b);
+        // 7, +1 for the Servo, −7.
+        report(f.b.emblems.size() == 1 && f.loyalty(tezzeret) == 1, name, "an emblem");
+        advance_to(f.b, turn_step::begin_combat);
+        report(trigger_choice_player(f.b) == 0, name, "it triggers at the beginning of combat");
+        const int bear = f.field(1, "Grizzly Bear");
+        report(!f.place({at(bear)}) && f.place({at(mox)}), name, "target artifact you control");
+        resolve_pending(f.b);
+        const auto robot = f.now(mox);
+        report(f.counters(mox, "+1/+1") == 3 && robot.has_type(card_type::creature) &&
+                   robot.has_type(card_type::artifact) && robot.has_subtype("Robot") && f.power(mox) == 3 &&
+                   f.toughness(mox) == 3,
+               name, "a 0/0 Robot artifact creature with three counters");
+        f.next_upkeep_of(1);
+        f.next_upkeep_of(0);
+        report(f.power(mox) == 3 && f.now(mox).has_type(card_type::creature), name, "for good");
+        advance_to(f.b, turn_step::begin_combat);
+        report(trigger_choice_player(f.b) == 0 && f.place({at(servo)}), name, "next turn: the Servo");
+        resolve_pending(f.b);
+        report(f.power(servo) == 4 && f.toughness(servo) == 4 && !f.now(servo).has_subtype("Robot"), name,
+               "a creature only gets the counters");
+    }
+}
+}
+
+void run_cube_stage7s_tests(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "cube stage 7 part 6 (lane P): the remaining planeswalkers\n";
+    test_oko(deck, all);
+    test_tezzeret(deck, all);
+}

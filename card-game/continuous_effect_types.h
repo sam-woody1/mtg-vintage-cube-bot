@@ -38,8 +38,15 @@ enum class continuous_operation {
     grant_keyword, remove_keyword, remove_abilities, grant_protection,
     set_stats, adjust_stats, swap_stats,
     add_subtype,    // layer 4: has `subtypes` in addition to its others ("It's a Phyrexian in addition")
-    set_subtypes    // layer 4: its subtypes become exactly `subtypes` ("becomes a Kithkin Spirit")
+    set_subtypes,   // layer 4: its subtypes become exactly `subtypes` ("becomes a Kithkin Spirit")
+    // Lane P, layer 4: its creature types become exactly `subtypes`; artifact, enchantment, land and
+    // planeswalker types stay ("becomes a green Elk creature": a Food becomes a Food Elk, rule 205.1b).
+    set_creature_types
 };
+
+// Whether a subtype is one of the artifact, enchantment or land types (rule 205.3), so not a
+// creature type.
+bool is_noncreature_subtype(const std::string& subtype);
 
 struct continuous_change {
     continuous_operation operation = continuous_operation::adjust_stats;

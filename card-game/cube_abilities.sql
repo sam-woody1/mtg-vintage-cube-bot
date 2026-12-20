@@ -3257,3 +3257,63 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1251, 1, 'triggered', 'exile_library_top', 3, 'you', 1, NULL, NULL, NULL, 'play', 'end_of_your_next_turn'),
     (1251, 1, 'triggered', 'add_mana', 0, 'you', 2, '{W}|{U}|{B}|{R}|{G}', NULL, NULL, NULL, NULL),
     (1251, 1, 'triggered', 'exile_return_transformed', 0, 'self', 3, NULL, NULL, NULL, NULL, NULL);
+
+-- ---------------------------------------------------------------------------
+-- Stage 7 part 6 (lane P): the remaining planeswalkers.
+-- ---------------------------------------------------------------------------
+
+-- Oko, Thief of Crowns: +2: Create a Food token. (It's an artifact with "{2}, {T}, Sacrifice this
+-- token: You gain 3 life.") / +1: Target artifact or creature loses all abilities and becomes a
+-- green Elk creature with base power and toughness 3/3. / −5: Exchange control of target artifact
+-- or creature you control and target creature an opponent controls with power 3 or less.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (1436, 1, '', 2), (1436, 2, '', 1), (1436, 3, '', -5);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          token_card_id, continuous_operation, continuous_argument, continuous_power,
+                          continuous_toughness, duration) VALUES
+    (1436, 1, 'activated', 'create_token', 1, 'you', 1, NULL, 3011, NULL, NULL, NULL, NULL, NULL),
+    (1436, 1, 'activated', 'apply_continuous', 0, 'permanent', 2, 'artifact|creature', NULL, 'remove_abilities', NULL,
+         NULL, NULL, 'indefinite'),
+    (1436, 2, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_colors', 'G', NULL, NULL,
+         'indefinite'),
+    (1436, 3, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'add_type', 'Creature', NULL, NULL,
+         'indefinite'),
+    (1436, 4, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_creature_types', 'Elk', NULL,
+         NULL, 'indefinite'),
+    (1436, 5, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_stats', NULL, 3, 3,
+         'indefinite'),
+    (1436, 1, 'activated', 'exchange_control', 0, 'permanent', 3, 'artifact you_control|creature you_control', NULL,
+         NULL, NULL, NULL, NULL, NULL),
+    (1436, 2, 'activated', 'exchange_control', 0, 'creature', 3, 'opponent_controls power<=3', NULL, NULL, NULL, NULL,
+         NULL, NULL);
+
+-- Tezzeret, Cruel Captain: Whenever an artifact you control enters, put a loyalty counter on
+-- Tezzeret. / 0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1
+-- counter on it. / −3: Search your library for an artifact card with mana value 1 or less, reveal
+-- it, put it into your hand, then shuffle. / −7: You get an emblem with "At the beginning of
+-- combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a
+-- creature, it becomes a 0/0 Robot artifact creature."
+-- "If it's ...": a filter on 'previous_target' is checked as the row resolves; the 0/0 comes
+-- before it becomes a creature, so every row still sees a noncreature.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, loyalty) VALUES
+    (1314, 1, '', 0), (1314, 2, '', -3), (1314, 3, '', -7);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, step, granted) VALUES
+    (1314, 4, 'enters', 'another', 'any', 'artifact you_control', NULL, 0),
+    (1314, 5, 'step_begins', 'any', 'you', NULL, 'begin_combat', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          counter_kind, search_filter, continuous_operation, continuous_argument, continuous_power,
+                          continuous_toughness, duration) VALUES
+    (1314, 1, 'triggered', 'put_counters', 1, 'self', 4, NULL, 'loyalty', NULL, NULL, NULL, NULL, NULL, NULL),
+    (1314, 1, 'activated', 'untap', 0, 'permanent', 1, 'artifact|creature', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1314, 2, 'activated', 'put_counters', 1, 'previous_target', 1, 'artifact creature', '+1/+1', NULL, NULL, NULL,
+         NULL, NULL, NULL),
+    (1314, 1, 'activated', 'search_library', 0, 'you', 2, NULL, NULL, 'artifact mv<=1', NULL, NULL, NULL, NULL, NULL),
+    (1314, 1, 'activated', 'create_emblem', 5, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1314, 1, 'triggered', 'put_counters', 3, 'permanent', 5, 'artifact you_control', '+1/+1', NULL, NULL, NULL, NULL,
+         NULL, NULL),
+    (1314, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 5, 'noncreature', NULL, NULL, 'set_stats', NULL, 0,
+         0, 'indefinite'),
+    (1314, 3, 'triggered', 'apply_continuous', 0, 'previous_target', 5, 'noncreature', NULL, NULL, 'add_subtype',
+         'Robot', NULL, NULL, 'indefinite'),
+    (1314, 4, 'triggered', 'apply_continuous', 0, 'previous_target', 5, 'noncreature', NULL, NULL, 'add_type',
+         'Creature', NULL, NULL, 'indefinite');

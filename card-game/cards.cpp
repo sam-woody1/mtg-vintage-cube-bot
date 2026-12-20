@@ -293,6 +293,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"sacrifice_returned", effect_action::sacrifice_returned},
     {"create_token_attach", effect_action::create_token_attach},
     {"create_token_copy", effect_action::create_token_copy},
+    {"exchange_control", effect_action::exchange_control},   // lane P (Oko)
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -778,6 +779,7 @@ static continuous_operation parse_continuous_operation(std::string_view text) {
     if (text == "swap_stats") return continuous_operation::swap_stats;
     if (text == "add_subtype") return continuous_operation::add_subtype;
     if (text == "set_subtypes") return continuous_operation::set_subtypes;
+    if (text == "set_creature_types") return continuous_operation::set_creature_types;   // lane P (Oko)
     throw std::runtime_error("Unknown continuous operation: " + std::string(text));
 }
 
@@ -836,7 +838,8 @@ static continuous_change read_continuous_change(const named_row& row) {
     const bool changes_color = change.operation == continuous_operation::set_colors;
     const bool protects = change.operation == continuous_operation::grant_protection;
     const bool names_subtypes = change.operation == continuous_operation::add_subtype ||
-                                change.operation == continuous_operation::set_subtypes;
+                                change.operation == continuous_operation::set_subtypes ||
+                                change.operation == continuous_operation::set_creature_types;
     const bool uses_numbers = change.operation == continuous_operation::set_stats ||
                               change.operation == continuous_operation::adjust_stats;
     if (row.supplied("continuous_argument") != (sets_type || edits_keyword || changes_color || protects ||
@@ -861,6 +864,10 @@ static continuous_change read_continuous_change(const named_row& row) {
         else change.shield.colors = parse_colors(from);
     }
     if (names_subtypes) change.subtypes = read_subtype_list(row.text("continuous_argument"));
+    if (change.operation == continuous_operation::set_creature_types)
+        for (const auto& subtype : change.subtypes)
+            if (is_noncreature_subtype(subtype))
+                throw std::runtime_error("set_creature_types names creature types only, not " + subtype);
     if (uses_numbers) change.stats = {row.integer("continuous_power"),
                                       row.integer("continuous_toughness")};
     return change;
@@ -952,6 +959,19 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
                 if (term.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'-") != std::string::npos)
                     throw std::runtime_error("Unknown target_filter term: " + term);
                 add_once(alternative.subtypes, term);
+                continue;
+            }
+            // Lane P: "one or more colors" / "colorless", and a keyword the object has ("with trample").
+            if (term == "colored" || term == "colorless") {
+                if (alternative.colored) throw std::runtime_error("target_filter names colored twice");
+                alternative.colored = term == "colored";
+                continue;
+            }
+            if (static const char* const keyword_terms[] = {"flying", "haste", "trample", "vigilance", "deathtouch",
+                                                            "lifelink", "reach", "menace", "indestructible",
+                                                            "hexproof", "first_strike", "double_strike"};
+                std::find(std::begin(keyword_terms), std::end(keyword_terms), term) != std::end(keyword_terms)) {
+                add_once(alternative.keywords, parse_keyword(term));
                 continue;
             }
             if (term == "attacking") {
@@ -1854,7 +1874,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::return_to_hand && e.action != effect_action::tap &&
         e.action != effect_action::untap && e.action != effect_action::tap_or_untap &&
         e.action != effect_action::change_control && e.action != effect_action::exile_return &&
-        e.action != effect_action::create_token_copy)
+        e.action != effect_action::create_token_copy && e.action != effect_action::exchange_control)
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
              "return_to_hand, tap, untap, tap_or_untap, change_control, exile_return and create_token_copy");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token &&
@@ -1986,9 +2006,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::adjust_stats && e.action != effect_action::apply_continuous &&
         e.action != effect_action::put_counters && e.action != effect_action::damage &&
         e.action != effect_action::destroy && e.action != effect_action::double_counters &&
-        e.action != effect_action::grant_trigger)
+        e.action != effect_action::grant_trigger && e.action != effect_action::untap)
         fail("target 'previous_target' works with adjust_stats, apply_continuous, put_counters, double_counters, "
-             "damage, destroy and grant_trigger");
+             "damage, destroy, grant_trigger and untap");
     // "You may remove a counter from it": the counter's kind is chosen as it resolves.
     if (e.counter_kind == "any" && (e.action != effect_action::remove_counters || t != target_kind::self ||
                                     e.amount != 1 || !e.optional))
@@ -2454,7 +2474,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::tap:
         case effect_action::untap:
         case effect_action::tap_or_untap:
-            if ((t != target_kind::creature && t != target_kind::permanent) || e.amount != 0)
+            if ((t != target_kind::creature && t != target_kind::permanent &&
+                 (t != target_kind::previous_target || e.action != effect_action::untap)) ||
+                e.amount != 0)
                 fail("tap, untap and tap_or_untap need a chosen creature or permanent target and amount 0");
             // Switching is the same as choosing to tap or untap only when doing nothing is allowed too.
             if (e.action == effect_action::tap_or_untap && !e.optional) fail("tap_or_untap is a 'you may' (optional 1)");
@@ -2488,6 +2510,17 @@ static void validate_effect_action(const card& c, const effect& e) {
             if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::event_targets) ||
                 e.amount != 0)
                 fail("change_control needs a chosen creature or permanent target, or 'event_targets', and amount 0");
+            break;
+        case effect_action::exchange_control:
+            // Lane P: "Exchange control of target A and target B": exactly two rows of the ability.
+            if ((t != target_kind::creature && t != target_kind::permanent) || e.amount != 0 || e.optional ||
+                e.target_optional || e.condition != effect_condition::none ||
+                std::count_if(c.effects.begin(), c.effects.end(), [&](const effect& other) {
+                    return other.action == effect_action::exchange_control && other.event == e.event &&
+                           other.ability_index == e.ability_index && other.mode == e.mode;
+                }) != 2)
+                fail("exchange_control is two rows of one ability, each with a chosen creature or permanent target, "
+                     "amount 0 and no option or condition");
             break;
         case effect_action::cast_exiled:
             // "Exile the top card of your library. You may cast that card."

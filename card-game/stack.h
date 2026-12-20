@@ -170,6 +170,8 @@ struct resolution_progress {
     // The physical card (card_identity::id) the last return_it instruction returned to the
     // battlefield ("If it entered under your control"); 0: none.
     int returned_card = 0;
+    // Lane P: exchange_control's first permanent (0: its target was illegal), until the second row.
+    std::optional<int> exchange_first;
 };
 
 struct priority_state {

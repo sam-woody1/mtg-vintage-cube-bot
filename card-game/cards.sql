@@ -2958,4 +2958,23 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (467, 1, 'triggered', 'destroy', 0, 'creature', 1, 1, NULL, 'opponent_controls', NULL, NULL, NULL, NULL),
     (467, 2, 'triggered', 'tap', 0, 'creature', 1, 2, NULL, 'opponent_controls', NULL, NULL, NULL, NULL);
 
+-- Original fixtures for the remaining planeswalkers (Stage 7 part 6, lane P). Swap Rune exchanges
+-- control of two creatures; Beast Mask changes a creature's creature types; Prism Shot, Hollow
+-- Shot and Keen Shot use the 'colored', 'colorless' and keyword filter terms.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (500, 'Swap Rune', '{1}{U}', 'Exchange control of target creature you control and target creature an opponent controls.', NULL, NULL),
+    (501, 'Beast Mask', '{G}', 'Target creature becomes a Beast in addition to its other types until end of turn. (It loses its other creature types.)', NULL, NULL),
+    (502, 'Prism Shot', '{R}', 'Prism Shot deals 2 damage to target creature that''s one or more colors.', NULL, NULL),
+    (503, 'Hollow Shot', '{R}', 'Hollow Shot deals 2 damage to target colorless creature.', NULL, NULL),
+    (504, 'Keen Shot', '{R}', 'Keen Shot deals 2 damage to target creature with trample or haste.', NULL, NULL);
+INSERT INTO card_types VALUES (500, 'Sorcery'), (501, 'Instant'), (502, 'Instant'), (503, 'Instant'), (504, 'Instant');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument) VALUES
+    (500, 1, 'cast', 'exchange_control', 0, 'creature', 1, 'you_control', NULL, NULL),
+    (500, 2, 'cast', 'exchange_control', 0, 'creature', 1, 'opponent_controls', NULL, NULL),
+    (501, 1, 'cast', 'apply_continuous', 0, 'creature', 1, NULL, 'set_creature_types', 'Beast'),
+    (502, 1, 'cast', 'damage', 2, 'creature', 1, 'colored', NULL, NULL),
+    (503, 1, 'cast', 'damage', 2, 'creature', 1, 'colorless', NULL, NULL),
+    (504, 1, 'cast', 'damage', 2, 'creature', 1, 'trample|haste', NULL, NULL);
+
 COMMIT;
