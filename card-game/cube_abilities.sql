@@ -4099,3 +4099,10 @@ INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1421,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, count_filter,
                           amount_multiplier, look_take, look_rest)
     VALUES (1421, 1, 'cast', 'look_take', 0, 'you', 1, 'count', 'land you_control', 2, 1, 'bottom_random');
+
+-- Metamorphosis Fanatic: Lifelink / When this creature enters, return up to one target creature card
+-- from your graveyard to the battlefield with a lifelink counter on it. / Miracle {1}{B}
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1148, 1, 'miracle', '{1}{B}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1148, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_optional, counter_kind)
+    VALUES (1148, 1, 'triggered', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 1, 1, 'lifelink');

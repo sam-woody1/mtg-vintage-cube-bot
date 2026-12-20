@@ -326,7 +326,8 @@ struct lister {
             if (option.kind == cost_option_kind::kicker) kicker = kicker ? kicker : &option;
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
-            else if (option.kind == cost_option_kind::plot) continue;   // lane U: a special action, not a cast
+            else if (option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle)
+                continue;   // lane U: a special action, or only as the miracle trigger resolves
             else if (option.kind == cost_option_kind::warp &&   // lane U: warp only from the hand
                      std::none_of(state.hand.begin(), state.hand.end(),
                                   [spell_id](const card_instance& each) { return each.id == spell_id; }))

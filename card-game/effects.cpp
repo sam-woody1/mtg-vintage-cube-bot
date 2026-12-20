@@ -262,6 +262,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::exile_graveyard_random:
         case effect_action::cast_exiled:         // resolution asks and casts
         case effect_action::cascade:             // lane U: resolution exiles, asks and casts
+        case effect_action::miracle:             // lane U: resolution asks and casts
         case effect_action::graveyard_retrace:
         case effect_action::separate_piles:
         case effect_action::gain_level:

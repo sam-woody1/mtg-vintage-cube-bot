@@ -20,7 +20,8 @@
 const std::vector<std::string> cube_stage7x_cards_with_tests = {
     "Batroc the Leaper", "Sicarian Infiltrator", "Pest Infestation", "The Ruinous Wrecking Crew",
     "Bloodbraid Challenger", "Zirda, the Dawnwaker", "Lutri, the Spellchaser", "Lurrus of the Dream-Den",
-    "Hexdrinker", "Kappa Cannoneer", "Pinnacle Emissary", "Pillage the Bog"};
+    "Hexdrinker", "Kappa Cannoneer", "Pinnacle Emissary", "Pillage the Bog",
+    "Metamorphosis Fanatic"};
 
 namespace {
 target at(int id) {
@@ -410,6 +411,39 @@ void test_pillage_the_bog(const std::vector<card>& deck, const std::vector<card>
            name, "Lightning Bolt is in hand");
 }
 
+void test_metamorphosis_fanatic(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Metamorphosis Fanatic";
+    fixture f(deck, all);
+    f.b.players[0].hand.clear();
+    f.b.players[0].library.clear();
+    put_on_library_top(f.b, 0, f.get(name));
+    const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    f.b.players[0].cards_drawn_this_turn = 0;
+    report(engine_detail::draw_card(f.b, 0), name, "drawn");
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    const auto choice = optional_choice_for(f.b, 0);
+    const int drawn = f.b.players[0].hand.empty() ? 0 : f.b.players[0].hand.front().id;
+    report(choice && choice->cast_object_id == drawn, name, "miracle: the first card drawn this turn");
+    f.b.players[0].mana = pool_of(0, 0, 1, 0, 0, 1);
+    report(apply_game_action(f.b, {0, permitted_cast_action{drawn, 0, {}, std::nullopt, {}}}), name,
+           "cast for its miracle cost {1}{B}");
+    for (int i = 0; i < 10 && (!f.b.priority.stack.empty() || trigger_choice_player(f.b) >= 0); ++i) {
+        if (trigger_choice_player(f.b) == 0) {
+            target card;
+            card.graveyard_id = bear;
+            apply_game_action(f.b, {0, trigger_action{0, {card}}});
+        } else if (!pass_pair(f.b)) {
+            break;
+        }
+    }
+    const int fanatic = f.first(0, name);
+    const int returned = f.first(0, "Grizzly Bear");
+    report(fanatic && f.has(fanatic, keyword::lifelink), name, "a 4/4 lifelink");
+    report(returned && f.counters(returned, "lifelink") == 1 && f.has(returned, keyword::lifelink), name,
+           "returns a creature card with a lifelink counter");
+}
+
 void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_batroc(deck, all);
     test_sicarian(deck, all);
@@ -423,4 +457,5 @@ void run_cube_stage7x_tests(const std::vector<card>& deck, const std::vector<car
     test_kappa_cannoneer(deck, all);
     test_pinnacle_emissary(deck, all);
     test_pillage_the_bog(deck, all);
+    test_metamorphosis_fanatic(deck, all);
 }

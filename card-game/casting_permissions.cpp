@@ -9,7 +9,8 @@ bool valid_player(int player) {
 }
 
 bool is_permission_source(zone area) {
-    return area == zone::graveyard || area == zone::exile;
+    // Lane U: a hand card only while a miracle trigger asks about it (revoked as it finishes).
+    return area == zone::graveyard || area == zone::exile || area == zone::hand;
 }
 }
 

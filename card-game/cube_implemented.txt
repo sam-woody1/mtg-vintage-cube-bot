@@ -515,3 +515,4 @@ Hexdrinker
 Kappa Cannoneer
 Pinnacle Emissary
 Pillage the Bog
+Metamorphosis Fanatic

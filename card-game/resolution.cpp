@@ -1310,6 +1310,31 @@ bool resolve_cascade(Battle& b, const stack_entry& entry, resolution_progress& p
     return false;
 }
 
+// Lane U: miracle (rule 702.94a): the drawn card, if it is still in its owner's hand, may be cast
+// for its miracle cost as the trigger resolves (cast_during_resolution). True while it asks.
+bool resolve_miracle(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    const int card_id = entry.event_object_id;
+    if (progress.optional_answer) {   // cast, or declined
+        progress.did_optional = *progress.optional_answer;
+        progress.optional_answer.reset();
+        engine_detail::revoke_cast_permissions(b, card_id);
+        return false;
+    }
+    const auto location = engine_detail::locate_card(b, card_id);
+    if (!location || location->area != zone::hand || location->player != entry.controller) return false;
+    const card& drawn = b.players[entry.controller].hand[location->index].source;
+    const auto miracle = std::find_if(drawn.cost_options.begin(), drawn.cost_options.end(),
+                                      [](const cost_option& option) { return option.kind == cost_option_kind::miracle; });
+    if (miracle == drawn.cost_options.end() ||
+        !grant_temporary_cast_permission(b, entry.controller, card_id, miracle->mana, false, false, {}))
+        return false;
+    optional_choice_request request{b.priority.next_search_id++, entry.controller, entry.source->card_name,
+                                    "cast " + drawn.card_name + " for its miracle cost"};
+    request.cast_object_id = card_id;
+    progress.choice = std::move(request);
+    return true;
+}
+
 // separate_piles after the controller has separated them: the player chooses a pile and sacrifices
 // every permanent in it. True if resolution has to wait.
 bool continue_piles(Battle& b, const stack_entry& entry, resolution_progress& progress) {
@@ -1534,6 +1559,12 @@ void engine_detail::resume_resolution(Battle& b) {
             if (resolve_copy_spell(b, entry, progress, instruction)) return;
             if (instruction.target == target_kind::spell) ++progress.next_target;   // lane U (Lutri)
             ++progress.next_effect;
+            continue;
+        }
+        if (instruction.action == effect_action::miracle) {   // lane U
+            if (resolve_miracle(b, entry, progress)) return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
         if (instruction.action == effect_action::cascade) {   // lane U

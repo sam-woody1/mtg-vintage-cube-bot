@@ -306,6 +306,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"no_life_gain", effect_action::no_life_gain},                                          // lane T
     {"become_saddled", effect_action::become_saddled},                                      // lane T
     {"cascade", effect_action::cascade},                                                    // lane U
+    {"miracle", effect_action::miracle},                                                    // lane U
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -654,6 +655,25 @@ static void add_cascade(card& c) {
     cascade.ability_index = index;
     c.triggers.push_back(cascade);
     c.effects.push_back(effect(effect_event::triggered, effect_action::cascade, 0, target_kind::you, index));
+}
+
+// Lane U: miracle (rule 702.94a): "You may cast this card for its miracle cost when you draw it if
+// it's the first card you drew this turn." The card's own triggered ability, from the hand.
+static void add_miracle_trigger(card& c) {
+    if (c.has_type(card_type::land)) throw std::runtime_error(c.card_name + ": miracle belongs to a spell");
+    int index = 0;
+    for (const auto& ability : c.triggers) index = std::max(index, ability.ability_index);
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::triggered) index = std::max(index, e.ability_index);
+    ++index;
+    triggered_ability miracle;
+    miracle.condition.event = trigger_event::draws;
+    miracle.condition.subject = trigger_subject::self;
+    miracle.condition.player = trigger_player::you;
+    miracle.condition.nth_this_turn = 1;
+    miracle.ability_index = index;
+    c.triggers.push_back(miracle);
+    c.effects.push_back(effect(effect_event::triggered, effect_action::miracle, 0, target_kind::you, index));
 }
 
 // Persist (rule 702.79a): "When this permanent is put into a graveyard from the battlefield, if it
@@ -2211,7 +2231,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::double_counters && e.action != effect_action::remove_counters &&
         e.action != effect_action::remove_counters_for_mana && !e.amount_is_source_counters &&
         e.action != effect_action::remove_counter_or_sacrifice && e.condition != effect_condition::no_source_counters &&
-        e.action != effect_action::return_it_from_graveyard)
+        e.action != effect_action::return_it_from_graveyard &&
+        e.action != effect_action::return_graveyard_to_battlefield)   // lane U: "with a lifelink counter on it"
         fail("counter_kind is for put_counters, double_counters, remove_counters, remove_counter_or_sacrifice "
              "and the no_source_counters condition");
     if (e.condition == effect_condition::no_source_counters &&
@@ -2856,6 +2877,12 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
             break;
+        case effect_action::miracle:   // lane U: only the loader writes it (a miracle cost)
+            if (t != target_kind::you || e.amount != 0 || e.event != effect_event::triggered || e.optional ||
+                std::none_of(c.cost_options.begin(), c.cost_options.end(),
+                             [](const cost_option& option) { return option.kind == cost_option_kind::miracle; }))
+                fail("miracle comes from a miracle cost");
+            break;
         case effect_action::cascade:   // lane U: only the loader writes it (keyword cascade)
             if (t != target_kind::you || e.amount != 0 || e.event != effect_event::triggered || e.optional ||
                 !c.has_keyword(keyword::cascade))
@@ -3295,6 +3322,7 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "dash") option.kind = cost_option_kind::dash;
     else if (kind == "warp") option.kind = cost_option_kind::warp;   // lane U
     else if (kind == "plot") option.kind = cost_option_kind::plot;   // lane U
+    else if (kind == "miracle") option.kind = cost_option_kind::miracle;   // lane U
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else if (kind == "multikicker") option.kind = cost_option_kind::multikicker;   // lane U
     else if (kind == "squad") option.kind = cost_option_kind::squad;               // lane U
@@ -3342,8 +3370,8 @@ static cost_option read_cost_option_row(const named_row& row) {
     } else if (option.kind == cost_option_kind::delve) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
     } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp ||
-               option.kind == cost_option_kind::plot) {   // lane U: warp, plot
-        if (option.mana.is_free() || !only_mana) fail("a dash, warp or plot cost is a mana cost and nothing else");
+               option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle) {   // lane U
+        if (option.mana.is_free() || !only_mana) fail("a dash, warp, plot or miracle cost is a mana cost and nothing else");
     } else if (!pays_something) {
         fail("an alternative cost pays something");
     }
@@ -3722,7 +3750,12 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             fail("from_zone 'library|graveyard' is for put_into_exile");
         // "When you play another land": the one player event that names its object.
         const bool another_land = event == trigger_event::plays_land && condition.subject == trigger_subject::another;
-        if (condition.subject != trigger_subject::any && !another_land &&
+        // Lane U: the loader's miracle trigger is about the drawn card itself.
+        const bool miracle_draw = event == trigger_event::draws && condition.subject == trigger_subject::self &&
+            std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+                return e.action == effect_action::miracle && e.ability_index == ability.ability_index;
+            });
+        if (condition.subject != trigger_subject::any && !another_land && !miracle_draw &&
             (event == trigger_event::step_begins || event == trigger_event::draws ||
              event == trigger_event::discards || event == trigger_event::plays_land ||
              event == trigger_event::creates_tokens || event == trigger_event::you_become_target ||
@@ -3744,7 +3777,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                    condition.from != trigger_zone::battlefield;
         if (own_cast && is_land) fail("a land is never cast");
         // A granted trigger belongs to the player for the turn, so a spell may grant one.
-        if (!own_cast && !own_graveyard && !ability.granted && (is_spell || (!is_land && !c.is_permanent())))
+        if (!own_cast && !own_graveyard && !miracle_draw && !ability.granted && (is_spell || (!is_land && !c.is_permanent())))
             fail("this trigger needs a battlefield source");
     }
     // A Saga's chapters run from I to its final chapter (rule 714.2d), each with an ability.
@@ -4645,6 +4678,13 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         if (c.has_keyword(keyword::ravenous)) add_ravenous(c);
         if (c.has_keyword(keyword::storm)) add_cast_copy_trigger(c, true);
         if (c.has_keyword(keyword::cascade)) add_cascade(c);   // lane U
+        if (std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+                return option.kind == cost_option_kind::miracle;
+            }) > 1)
+            throw std::runtime_error(c.card_name + ": one miracle cost");
+        if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
+                        [](const cost_option& option) { return option.kind == cost_option_kind::miracle; }))
+            add_miracle_trigger(c);   // lane U
         if (c.has_keyword(keyword::improvise) && (c.has_type(card_type::land) || c.cost.generic_cost + c.cost.x_count == 0))
             throw std::runtime_error(c.card_name + ": improvise pays for a spell's generic mana");   // lane U
         if (c.has_keyword(keyword::persist)) add_persist(c);

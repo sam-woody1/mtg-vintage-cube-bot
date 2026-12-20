@@ -41,7 +41,14 @@ void engine_detail::apply_graveyard_effect(Battle& b, int controller, const effe
     switch (instruction.action) {
         case effect_action::return_graveyard_to_battlefield:
             if (valid_player(controller))
-                move_card(b, selection.graveyard_id, {zone::battlefield, controller, false, tapped});
+            {
+                zone_destination to{zone::battlefield, controller, false, tapped};
+                if (!instruction.counter_kind.empty()) {   // lane U: "with a lifelink counter on it"
+                    to.counters = 1;
+                    to.counter_kind = instruction.counter_kind;
+                }
+                move_card(b, selection.graveyard_id, to);
+            }
             break;
         case effect_action::return_graveyard_to_owner_battlefield:
             move_card(b, selection.graveyard_id, {zone::battlefield, -1, false, tapped});

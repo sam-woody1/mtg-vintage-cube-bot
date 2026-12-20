@@ -909,6 +909,15 @@ INSERT INTO card_types VALUES (1147, 'Creature');
 INSERT INTO card_supertypes VALUES (1147, 'Legendary');
 INSERT INTO card_subtypes VALUES (1147, 'Human'), (1147, 'Scientist'), (1147, 'Villain');
 
+-- Metamorphosis Fanatic (CubeList.txt line 148) https://scryfall.com/card/dsc/21/metamorphosis-fanatic
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1148, 'Metamorphosis Fanatic', '{4}{B}{B}', 'Lifelink
+When this creature enters, return up to one target creature card from your graveyard to the battlefield with a lifelink counter on it.
+Miracle {1}{B} (You may cast this card for its miracle cost when you draw it if it''s the first card you drew this turn.)', 4, 4, NULL);
+INSERT INTO card_types VALUES (1148, 'Creature');
+INSERT INTO card_subtypes VALUES (1148, 'Human'), (1148, 'Cleric');
+INSERT INTO card_keywords VALUES (1148, 'lifelink');
+
 -- Troll of Khazad-dûm (CubeList.txt line 149) https://scryfall.com/card/hoc/191/troll-of-khazad-d%C3%BBm
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1149, 'Troll of Khazad-dûm', '{5}{B}', 'This creature can''t be blocked except by three or more creatures.

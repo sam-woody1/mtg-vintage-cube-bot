@@ -217,6 +217,7 @@ enum class effect_action {
     no_life_gain,            // lane T: the player can't gain life for the rest of the game
     become_saddled,          // lane T: saddle's "This Mount becomes saddled until end of turn"
     warp_exile,              // lane U: warp's delayed instruction: exile it; its owner may cast it from exile on a later turn
+    miracle,                 // lane U: the miracle trigger's instruction (only the loader writes it)
     // Lane U: cascade (rule 702.85a; the loader adds the cast trigger): exile cards from the top of
     // the controller's library until a nonland card with lesser mana value than the source; they
     // may cast it without paying its mana cost; the rest go on the bottom in a random order.
@@ -922,7 +923,9 @@ const triggered_ability* preset_trigger(effect_event event);
 // could cast a sorcery, paying this mana cost and exiling the card from their hand; on a later turn
 // they may cast it from exile without paying its mana cost, as a sorcery.
 enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad, warp,
-                              plot };
+                              plot, miracle };
+// Lane U: miracle (rule 702.94): the loader adds "when you draw this card, if it's the first card you
+// drew this turn, you may cast it by paying its miracle cost" (the miracle action).
 // Lane U: the cost option paid any number of times (replicate, multikicker or squad), if any.
 inline bool is_counted_cost(cost_option_kind kind) {
     return kind == cost_option_kind::replicate || kind == cost_option_kind::multikicker ||

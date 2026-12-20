@@ -474,6 +474,50 @@ void test_plot(const std::vector<card>& deck, const std::vector<card>& all) {
     advance_to(g.b, turn_step::begin_combat);
     CHECK(!apply_game_action(g.b, {0, plot_action{second}}));
 }
+
+void test_miracle(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane U: miracle\n";
+    {   // The first card drawn this turn: cast it for {U}.
+        fixture f(deck, all);
+        f.b.players[0].hand.clear();
+        f.b.players[0].library.clear();
+        for (int i = 0; i < 3; ++i) put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+        put_on_library_top(f.b, 0, f.get("Sudden Insight"));
+        f.b.players[0].cards_drawn_this_turn = 0;
+        CHECK(engine_detail::draw_card(f.b, 0));
+        engine_detail::grant_priority(f.b, 0);
+        resolve_pending(f.b);
+        const auto choice = optional_choice_for(f.b, 0);
+        const int drawn = f.b.players[0].hand.empty() ? 0 : f.b.players[0].hand.front().id;
+        CHECK(choice && drawn && choice->cast_object_id == drawn);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
+        CHECK(!apply_game_action(f.b, {0, permitted_cast_action{drawn, 0, {}, std::nullopt, {}}}));   // {U}
+        f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 0);
+        CHECK(apply_game_action(f.b, {0, permitted_cast_action{drawn, 0, {}, std::nullopt, {}}}));
+        CHECK(f.b.players[0].mana.total() == 0 && f.b.cast_permissions.empty());
+        resolve_pending(f.b);
+        CHECK(f.b.players[0].hand.size() == 2 && f.b.players[0].graveyard.size() == 1);
+    }
+    {   // Declined, it stays in hand. Not the first card drawn this turn: no trigger.
+        fixture f(deck, all);
+        f.b.players[0].hand.clear();
+        f.b.players[0].library.clear();
+        put_on_library_top(f.b, 0, f.get("Sudden Insight"));
+        put_on_library_top(f.b, 0, f.get("Sudden Insight"));
+        f.b.players[0].cards_drawn_this_turn = 0;
+        CHECK(engine_detail::draw_card(f.b, 0));
+        engine_detail::grant_priority(f.b, 0);
+        resolve_pending(f.b);
+        const auto choice = optional_choice_for(f.b, 0);
+        CHECK(choice && choose_optional(f.b, 0, choice->request_id, false));
+        resolve_pending(f.b);
+        CHECK(f.b.players[0].hand.size() == 1 && f.b.cast_permissions.empty() && f.b.priority.stack.empty());
+        CHECK(engine_detail::draw_card(f.b, 0));
+        engine_detail::grant_priority(f.b, 0);
+        resolve_pending(f.b);
+        CHECK(!optional_choice_for(f.b, 0) && f.b.priority.stack.empty() && f.b.players[0].hand.size() == 2);
+    }
+}
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 600", "multikicker of nothing"},
@@ -503,6 +547,9 @@ void test_rejected_rows() {
         {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (610, 2, 'warp', '{1}')", "two warps"},
         {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (565, 1, 'warp', '{1}')", "warp on a land"},
         {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 611", "plot for nothing"},
+        {"UPDATE card_cost_options SET mana_cost = '' WHERE card_id = 612", "miracle for nothing"},
+        {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (612, 2, 'miracle', '{1}')", "two miracles"},
+        {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (565, 1, 'miracle', '{1}')", "miracle on a land"},
         {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (5, 1, 'plot', '{1}')", "plot on an instant"},
         {"INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (605, 1, 'plot', '{1}')", "plot with flash"},
         {"UPDATE card_static_abilities SET condition_max = 1 WHERE card_id = 608 AND position = 1", "LEVEL 2-1"},
@@ -527,5 +574,6 @@ void run_keyword_mechanic_tests(const std::vector<card>& deck, const std::vector
     test_improvise(deck, all);
     test_warp(deck, all);
     test_plot(deck, all);
+    test_miracle(deck, all);
     test_rejected_rows();
 }

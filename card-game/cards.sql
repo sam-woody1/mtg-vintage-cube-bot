@@ -254,6 +254,9 @@ CREATE TABLE card_graveyard_casting (
 --     (rule 702.170). Not a way to cast it: plot_action (a special action, any time its owner could
 --     cast a sorcery) pays it and exiles the card from the hand; on a later turn its owner may cast
 --     it from exile without paying its mana cost (cast_with_permission), as long as it stays there.
+--   miracle (lane U): a mana_cost, and nothing else, on a nonland card (rule 702.94). The loader
+--     adds its "when you draw this card, if it's the first card you drew this turn" trigger (from
+--     the hand); as it resolves, its owner may cast it from their hand for this cost.
 --   replicate: an extra mana_cost an instant or sorcery may pay any number of times (rule 702.56,
 --     cost_choice::replicate). The loader adds "When you cast this spell, if its replicate cost was
 --     paid, copy it for each time it was paid".
@@ -274,7 +277,7 @@ CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate',
-                                       'multikicker', 'squad', 'warp', 'plot')),
+                                       'multikicker', 'squad', 'warp', 'plot', 'miracle')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -3558,4 +3561,12 @@ INSERT INTO card_types VALUES (611, 'Sorcery');
 INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (611, 1, 'plot', '{R}');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (611, 1, 'cast', 'damage', 3, 'player', 1);
+
+-- Lane U: Sudden Insight: "Draw two cards. Miracle {U}"
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (612, 'Sudden Insight', '{4}{U}', 'Draw two cards. Miracle {U}');
+INSERT INTO card_types VALUES (612, 'Sorcery');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (612, 1, 'miracle', '{U}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (612, 1, 'cast', 'draw', 2, 'you', 1);
 COMMIT;
