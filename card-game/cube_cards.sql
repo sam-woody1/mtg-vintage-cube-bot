@@ -263,6 +263,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1053, 'Portable Hole', '{W}', 'When this artifact enters, exile target nonland permanent an opponent controls with mana value 2 or less until this artifact leaves the battlefield.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1053, 'Artifact');
 
+-- Glimmer Lens (CubeList.txt line 54) https://scryfall.com/card/onc/6/glimmer-lens
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1054, 'Glimmer Lens', '{1}{W}', 'For Mirrodin! (When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.)
+Whenever equipped creature and at least one other creature attack, draw a card.
+Equip {1}{W}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1054, 'Artifact');
+INSERT INTO card_subtypes VALUES (1054, 'Equipment');
+
 -- Staff of the Storyteller (CubeList.txt line 55) https://scryfall.com/card/frc/34/staff-of-the-storyteller
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1055, 'Staff of the Storyteller', '{1}{W}', 'When this artifact enters, create a 1/1 white Spirit creature token with flying.
@@ -879,6 +887,20 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1186, 'Wishclaw Talisman', '{1}{B}', 'This artifact enters with three wish counters on it.
 {1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1186, 'Artifact');
+
+-- Animate Dead (CubeList.txt line 188) https://scryfall.com/card/soc/207/animate-dead
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1188, 'Animate Dead', '{1}{B}', 'Enchant creature card in a graveyard
+When this Aura enters, if it''s on the battlefield, it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with this Aura." Return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature''s controller sacrifices it.
+Enchanted creature gets -1/-0.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1188, 'Enchantment');
+INSERT INTO card_subtypes VALUES (1188, 'Aura');
+
+-- Necromancy (CubeList.txt line 189) https://scryfall.com/card/mkc/131/necromancy
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1189, 'Necromancy', '{2}{B}', 'You may cast this spell as though it had flash. If you cast it any time a sorcery couldn''t have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.
+When this enchantment enters, if it''s on the battlefield, it becomes an Aura with "enchant creature put onto the battlefield with Necromancy." Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it. When this enchantment leaves the battlefield, that creature''s controller sacrifices it.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1189, 'Enchantment');
 
 -- Recurring Nightmare (CubeList.txt line 190) https://scryfall.com/card/tpr/113/recurring-nightmare
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

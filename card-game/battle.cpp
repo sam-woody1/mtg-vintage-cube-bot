@@ -26,7 +26,8 @@ bool engine_detail::sorcery_timing(const Battle& b, int player) {
 static bool can_cast_now(const Battle& b, int player_index, const card& c){
     // "Can cast spells only any time they could cast a sorcery" beats flash (rule 101.2).
     if (casts_only_at_sorcery_speed(b, player_index)) return engine_detail::sorcery_timing(b, player_index);
-    if (c.has_type(card_type::instant) || c.has_keyword(keyword::flash)) return true;
+    if (c.has_type(card_type::instant) || c.has_keyword(keyword::flash) || c.has_keyword(keyword::flash_sacrifice))
+        return true;
     if (c.has_type(card_type::sorcery) && b.players[player_index].sorceries_as_flash) return true;
     return engine_detail::sorcery_timing(b, player_index);
 }
@@ -341,6 +342,9 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
 
     // check everything before changing anything
     if(definition.has_type(card_type::land) || !can_cast_now(b, player_index, definition)) return false;
+    // "If you cast it any time a sorcery couldn't have been cast" (flash_sacrifice), decided now.
+    const bool without_sorcery_timing =
+        definition.has_keyword(keyword::flash_sacrifice) && !engine_detail::sorcery_timing(b, player_index);
     auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes,
                                                       choice.division.size()),
                                     targets, player_index);
@@ -394,6 +398,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.dashed = option && option->kind == cost_option_kind::dash;
     entry.alternative = option && option->kind == cost_option_kind::alternative;
     entry.bought_back = buyback != nullptr;
+    entry.without_sorcery_timing = without_sorcery_timing;
     entry.modes = *modes;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
@@ -559,6 +564,9 @@ void engine_detail::complete_cleanup(Battle& b){
     b.damage_prevention.clear();
     b.timed_draw_rules.clear();
     b.exile_if_dies.clear();   // "this turn" ends
+    // "At the beginning of the next cleanup step" (flash_sacrifice): they trigger now and go on the
+    // stack below (rule 514.3a).
+    engine_detail::fire_delayed_triggers(b, trigger_step::cleanup);
     // A granted trigger lasts this turn, unless it lasts until its controller's next turn.
     b.turn_triggers.erase(std::remove_if(b.turn_triggers.begin(), b.turn_triggers.end(),
                                          [](const turn_trigger& each) { return each.until_turn_of < 0; }),

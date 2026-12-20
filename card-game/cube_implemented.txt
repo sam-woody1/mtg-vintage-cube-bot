@@ -406,3 +406,7 @@ Blightsteel Colossus
 Emrakul, the Aeons Torn
 Seasoned Pyromancer
 Yawgmoth's Will
+# Stage 7 part 5 (lane M)
+Animate Dead
+Necromancy
+Glimmer Lens

@@ -273,6 +273,11 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"owner_shuffles_graveyard", effect_action::owner_shuffles_graveyard},
     {"play_from_graveyard", effect_action::play_from_graveyard},
     {"exile_instead_of_graveyard", effect_action::exile_instead_of_graveyard},
+    // Auras and attaching (Stage 7 part 5, lane M).
+    {"enchant", effect_action::enchant},
+    {"return_and_attach", effect_action::return_and_attach},
+    {"sacrifice_returned", effect_action::sacrifice_returned},
+    {"create_token_attach", effect_action::create_token_attach},
     {"scry", effect_action::library_look}, {"surveil", effect_action::library_look},
     {"look_arrange", effect_action::library_look}, {"look_take", effect_action::library_look},
 };
@@ -358,6 +363,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "persist")    return keyword::persist;
     if (text == "infect")     return keyword::infect;
     if (text == "cant_be_countered") return keyword::cant_be_countered;
+    if (text == "flash_sacrifice") return keyword::flash_sacrifice;
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -552,6 +558,19 @@ static void add_dash_return(card& c) {
     for (const auto& e : c.effects)
         if (e.event == effect_event::delayed) index = std::max(index, e.ability_index);
     c.effects.push_back(effect(effect_event::delayed, effect_action::return_it_to_hand, 0, target_kind::none, index + 1));
+}
+
+// flash_sacrifice (Necromancy): "If you cast it any time a sorcery couldn't have been cast, the
+// controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
+// Resolution sets up the delayed trigger for a spell cast that way.
+static void add_cleanup_sacrifice(card& c) {
+    if (!c.is_permanent()) throw std::runtime_error(c.card_name + ": flash_sacrifice needs a permanent spell");
+    int index = 0;
+    for (const auto& e : c.effects)
+        if (e.event == effect_event::delayed) index = std::max(index, e.ability_index);
+    effect sacrifice(effect_event::delayed, effect_action::sacrifice_it, 0, target_kind::none, index + 1);
+    sacrifice.delay_step = trigger_step::cleanup;
+    c.effects.push_back(sacrifice);
 }
 
 // "When you cast this spell, copy it for each ...": storm (rule 702.40, each spell cast before it this
@@ -1500,8 +1519,10 @@ static void validate_graveyard_effect(const card& c, const effect& e, bool hits_
                            e.action == effect_action::graveyard_to_library_bottom;
     const bool takes_graveyard_target = is_graveyard_card_target(e.target);
     const bool grants_cast = e.action == effect_action::grant_temporary_cast;
+    // An Aura's "enchant creature card in a graveyard", and Necromancy's return (checked with their action).
+    const bool aura = e.action == effect_action::enchant || e.action == effect_action::return_and_attach;
     if ((card_move && !takes_graveyard_target) ||
-        (takes_graveyard_target && !card_move && !grants_cast))
+        (takes_graveyard_target && !card_move && !grants_cast && !aura))
         throw std::runtime_error(c.card_name + ": graveyard card moves require a graveyard card target");
     if ((grants_cast && ((!takes_graveyard_target && e.target != target_kind::exile_card) || e.amount != 0)) ||
         (e.target == target_kind::exile_card && !grants_cast))
@@ -1588,7 +1609,8 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
             return ability.index == e.ability_index;
         })) throw std::runtime_error(c.card_name + ": activated effect has no cost definition");
     // 'cast' effects only run for instants/sorceries; 'enters' only for things that enter.
-    if (c.is_permanent() && e.event == effect_event::cast)
+    // An Aura's 'enchant' row is its spell's target (rule 303.4a), so it is a 'cast' row.
+    if (c.is_permanent() && e.event == effect_event::cast && e.action != effect_action::enchant)
         throw std::runtime_error(c.card_name + ": permanents use 'enters', not 'cast'");
     if (is_spell && (e.event == effect_event::enters || e.event == effect_event::enters_tapped))
         throw std::runtime_error(c.card_name + ": instants/sorceries never enter the battlefield, use 'cast'");
@@ -1688,12 +1710,14 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::source_to_library_top || delayed_action ||
                            e.action == effect_action::create_linked_token ||
                            e.action == effect_action::shuffle_it_into_library ||
-                           e.action == effect_action::owner_shuffles_graveyard;
+                           e.action == effect_action::owner_shuffles_graveyard ||
+                           e.action == effect_action::sacrifice_returned;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
                                   e.action == effect_action::remove_counter_or_sacrifice ||
-                                  e.action == effect_action::return_it_from_graveyard;
+                                  e.action == effect_action::return_it_from_graveyard ||
+                                  e.action == effect_action::return_and_attach;
     if (!no_target && !amount_no_target && t == target_kind::none)
         fail("effect has no target (use 'you', 'any', ...)");
     if (t == target_kind::each_permanent && e.action != effect_action::destroy && e.action != effect_action::exile &&
@@ -1721,7 +1745,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
              "return_to_hand, tap, untap, tap_or_untap and exile_return");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token &&
-        (e.action != effect_action::create_linked_token || e.token_tapped || e.token_attacking))
+        ((e.action != effect_action::create_linked_token && e.action != effect_action::create_token_attach) ||
+         e.token_tapped || e.token_attacking))
         fail("token_card_id, token_tapped and token_attacking are for create_token");
     if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
     if (e.amount_is_recipient_artifacts &&
@@ -2122,6 +2147,52 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("attach is an activated ability's instruction with target 'creature' and amount 0");
             if (!c.has_subtype("Equipment")) fail("only an Equipment attaches");
             break;
+        case effect_action::enchant:
+            // "Enchant creature" / "Enchant creature card in a graveyard": an Aura spell's one target.
+            if ((t != target_kind::creature && t != target_kind::graveyard_creature) || e.amount != 0 ||
+                e.event != effect_event::cast || e.optional || e.target_optional || e.condition != effect_condition::none)
+                fail("enchant is an Aura's 'cast' row with target 'creature' or 'graveyard_creature' and amount 0");
+            if (!c.has_subtype("Aura") || !c.has_type(card_type::enchantment)) fail("only an Aura enchants");
+            break;
+        case effect_action::return_and_attach: {
+            // Animate Dead (no target: the card it enchants) or Necromancy (target creature card in a
+            // graveyard, and it becomes an Aura): a triggered ability of the enchantment as it enters.
+            const bool enters_trigger = e.event == effect_event::enters ||
+                (e.event == effect_event::triggered &&
+                 std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                     return ability.ability_index == e.ability_index && ability.condition.event == trigger_event::enters &&
+                            ability.condition.subject == trigger_subject::self;
+                 }));
+            if (!enters_trigger || e.amount != 0 || !c.has_type(card_type::enchantment) || e.optional)
+                fail("return_and_attach is an enchantment's own enters trigger, amount 0");
+            const effect* aura = nullptr;
+            for (const effect& other : c.effects)
+                if (other.action == effect_action::enchant) aura = &other;
+            if (t == target_kind::none ? !aura || aura->target != target_kind::graveyard_creature
+                                       : t != target_kind::graveyard_creature || c.has_subtype("Aura"))
+                fail("return_and_attach returns the card an Aura with 'enchant creature card in a graveyard' "
+                     "enchants (target 'none'), or a non-Aura's target 'graveyard_creature'");
+            break;
+        }
+        case effect_action::sacrifice_returned:
+            // "When this leaves the battlefield, that creature's controller sacrifices it."
+            if (e.event != effect_event::triggered ||
+                std::none_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                    return ability.ability_index == e.ability_index &&
+                           ability.condition.event == trigger_event::leaves_battlefield &&
+                           ability.condition.subject == trigger_subject::self && !ability.condition.to;
+                }) ||
+                std::none_of(c.effects.begin(), c.effects.end(), [](const effect& other) {
+                    return other.action == effect_action::return_and_attach;
+                }))
+                fail("sacrifice_returned is the card's own leaves_battlefield trigger, after a return_and_attach");
+            break;
+        case effect_action::create_token_attach:
+            // Living weapon and "For Mirrodin!": an Equipment's own enters trigger.
+            if (t != target_kind::you || e.amount != 1 || e.token_card_id <= 0 || !c.has_subtype("Equipment") ||
+                (e.event != effect_event::enters && e.event != effect_event::triggered))
+                fail("create_token_attach is an Equipment's enters instruction: target 'you', amount 1, a token_card_id");
+            break;
         case effect_action::sacrifice_it:
         case effect_action::exile_it:
         case effect_action::return_it:
@@ -2374,6 +2445,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
             throw std::runtime_error("monarch 'you_attacked' is for player_attacks with player 'opponent'; "
                                      "'attacked' is for attacks");
     }
+    // "Whenever equipped creature and at least one other creature attack": 2 or more attackers.
+    condition.min_attackers = row.integer("min_attackers");
+    if (condition.min_attackers != 0 && (condition.event != trigger_event::attacks || condition.min_attackers < 2))
+        throw std::runtime_error("min_attackers is 2 or more, on an attacks trigger");
     if (row.supplied("filter")) ability.filter = parse_target_filter(row.text("filter"));
     if (row.supplied("if_graveyard_count")) ability.if_graveyard_count = row.integer("if_graveyard_count");
     ability.if_controls_count = row.integer("if_controls_count");
@@ -2740,6 +2815,8 @@ static void validate_follow_ups(const card& c) {
         if (e.then_delayed && !to_battlefield && !to_exile)
             fail("then_delayed needs an instruction that puts a card onto the battlefield or exiles a permanent");
         if (e.action == effect_action::return_it_to_hand) continue;   // dash's, added by the loader
+        // flash_sacrifice's, added by the loader (a data row can't name the cleanup step).
+        if (e.action == effect_action::sacrifice_it && e.delay_step == trigger_step::cleanup) continue;
         if (e.event == effect_event::delayed) {
             const auto setup = std::find_if(c.effects.begin(), c.effects.end(), [&e](const effect& other) {
                 return (other.then_delayed || other.action == effect_action::schedule) &&
@@ -2994,9 +3071,29 @@ static void validate_card(const card& c) {
             std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(),
                          [](const activated_ability& each) { return each.loyalty.has_value(); }))
             throw std::runtime_error(c.card_name + ": instant_speed_loyalty needs loyalty abilities");
+    // "Equipped creature" and "enchanted creature": an Equipment, an Aura, or an enchantment that
+    // becomes one (return_and_attach).
+    const bool attaches_itself = std::any_of(c.effects.begin(), c.effects.end(), [](const effect& e) {
+        return e.action == effect_action::return_and_attach;
+    });
     for (const auto& ability : c.statics)
-        if (ability.affects_attached && !c.has_subtype("Equipment"))
-            throw std::runtime_error(c.card_name + ": only an Equipment affects 'attached'");
+        if (ability.affects_attached && !c.has_subtype("Equipment") && !c.has_subtype("Aura") && !attaches_itself)
+            throw std::runtime_error(c.card_name + ": only an Equipment or Aura affects 'attached'");
+    // An Aura has one 'enchant' row (rule 303.4a); only an Aura has one.
+    if (c.has_subtype("Aura") != (std::count_if(c.effects.begin(), c.effects.end(), [](const effect& e) {
+                                      return e.action == effect_action::enchant;
+                                  }) == 1) ||
+        std::count_if(c.effects.begin(), c.effects.end(), [](const effect& e) {
+            return e.action == effect_action::enchant;
+        }) > 1)
+        throw std::runtime_error(c.card_name + ": an Aura, and only an Aura, has exactly one 'enchant' row");
+    // An Aura spell's only 'cast' row is its enchant row: the permanent's other instructions are abilities.
+    if (c.has_subtype("Aura") && std::any_of(c.effects.begin(), c.effects.end(), [](const effect& e) {
+            return e.event == effect_event::cast && e.action != effect_action::enchant;
+        }))
+        throw std::runtime_error(c.card_name + ": an Aura's only 'cast' row is its enchant row");
+    if (c.has_keyword(keyword::flash_sacrifice) && (c.has_keyword(keyword::flash) || !c.is_permanent()))
+        throw std::runtime_error(c.card_name + ": flash_sacrifice is a permanent spell's, instead of flash");
     for (const auto& ability : c.activated_abilities)
         if (ability.crew > 0 && !c.has_subtype("Vehicle"))
             throw std::runtime_error(c.card_name + ": only a Vehicle has crew");
@@ -3097,14 +3194,16 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
         building.push_back(id);
         card copy = cards[found->second];
         for (effect& e : copy.effects)
-            if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token)
+            if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
+                e.action == effect_action::create_token_attach)
                 e.token = definition(copy, e.token_card_id);
         building.pop_back();
         return built[id] = std::make_shared<const card>(std::move(copy));
     };
     for (card& c : cards)
         for (effect& e : c.effects)
-            if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token)
+            if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
+                e.action == effect_action::create_token_attach)
                 e.token = definition(c, e.token_card_id);
 }
 
@@ -3353,6 +3452,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         if (c.has_keyword(keyword::ravenous)) add_ravenous(c);
         if (c.has_keyword(keyword::storm)) add_cast_copy_trigger(c, true);
         if (c.has_keyword(keyword::persist)) add_persist(c);
+        if (c.has_keyword(keyword::flash_sacrifice)) add_cleanup_sacrifice(c);
         if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
                         [](const cost_option& option) { return option.kind == cost_option_kind::replicate; }))
             add_cast_copy_trigger(c, false);

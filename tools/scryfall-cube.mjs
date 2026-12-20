@@ -52,6 +52,8 @@ for (const name of ["domain", "avoidance"]) handWrittenKeywords.add(name);
 supportedKeywords.set("persist", "persist");
 supportedKeywords.set("infect", "infect");
 for (const name of ["escape", "annihilator", "protection"]) handWrittenKeywords.add(name);
+// Stage 7 part 5 (lane M): an Aura's enchant row and "For Mirrodin!" are written by hand.
+for (const name of ["enchant", "for mirrodin!"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

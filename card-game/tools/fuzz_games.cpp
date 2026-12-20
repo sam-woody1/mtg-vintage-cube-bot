@@ -11,6 +11,7 @@
 // is written to DIR/fail-<seed>.txt with the setup and every action taken; --replay feeds that
 // file to replay_game and checks the final state again. Exit status: 0 if every game was clean.
 #include "game_actions.h"
+#include "auras.h"
 #include "continuous_effects.h"
 
 #include <algorithm>
@@ -147,6 +148,8 @@ std::string pending_state_action(const Battle& b) {
                     current_has_type(b, each, card_type::creature))
                     return name + " is attached to " + std::to_string(each.attached_to) + ", which it can't be";
             }
+            if (is_aura(b, each) && !aura_legally_attached(b, each))   // 704.5m
+                return name + " is an Aura that enchants nothing it legally can";
             if (current_has_type(b, each, card_type::creature)) {
                 const int toughness = current_toughness(b, each);
                 if (toughness <= 0 || each.damage_marked >= toughness || each.hit_by_deathtouch || each.destroyed)
@@ -225,7 +228,8 @@ std::string digest(const Battle& b) {
         out << '|';
         for (const auto& each : p.battlefield) {
             out << ' ' << each.id << ':' << each.tapped << each.attacking << each.blocking_id << ':' << each.damage_marked
-                << ':' << each.attached_to << ':' << each.transformed << each.prepared;
+                << ':' << each.attached_to << ':' << each.transformed << each.prepared << ':' << each.enchanted_card
+                << ':' << each.became_aura << each.returned_creature;
             for (const auto& [kind, count] : each.counters) out << kind << count;
         }
     }

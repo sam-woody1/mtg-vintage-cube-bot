@@ -243,6 +243,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::return_it_to_hand:
         case effect_action::exile_library_top:   // resolution moves the cards together
         case effect_action::exile_graveyard_random:
+        case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
+        case effect_action::return_and_attach:   // auras.cpp
+        case effect_action::sacrifice_returned:
+        case effect_action::create_token_attach:
             break;
         case effect_action::cant_block:
         case effect_action::cant_be_blocked:

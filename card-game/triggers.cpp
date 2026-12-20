@@ -74,6 +74,12 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* attacker = find_permanent(b, event.object_id);
         if (!attacker || attacker->attacking_planeswalker != 0 || b.monarch != 1 - attacker->controller) return;
     }
+    if (ability.condition.min_attackers > 0) {   // "and at least one other creature attack"
+        int attacking = 0;
+        for (const auto& player : b.players)
+            for (const auto& each : player.battlefield) attacking += each.attacking ? 1 : 0;
+        if (attacking < ability.condition.min_attackers) return;
+    }
     if (ability.condition.no_minus_counters) {   // as it last existed on the battlefield (rule 603.10)
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->counter_count("-1/-1") > 0) return;
@@ -98,6 +104,9 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     entry.event_object_id = event.object_id;
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;
+    // "That creature" (sacrifice_returned): as the source last existed (rule 603.10).
+    if (const permanent* object = source_id > 0 ? find_permanent(b, source_id) : nullptr)
+        entry.returned_creature = object->returned_creature;
     if (const auto location = engine_detail::locate_card(b, source_id))
         entry.source_owner = engine_detail::identity_at(b, *location).owner;
     // "When you cast this spell": the spell as cast, for copying it once it has left the stack.

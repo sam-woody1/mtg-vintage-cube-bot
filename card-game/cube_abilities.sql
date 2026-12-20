@@ -2774,3 +2774,51 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (1184, 1, 'cast', 'play_from_graveyard', 0, 'you'),
     (1184, 2, 'cast', 'exile_instead_of_graveyard', 0, 'you');
+
+-- Stage 7 part 5 (lane M): Auras (docs/aura-design.md).
+-- Animate Dead: Enchant creature card in a graveyard / When this Aura enters, if it's on the
+-- battlefield, it loses "enchant creature card in a graveyard" and gains "enchant creature put onto
+-- the battlefield with this Aura." Return enchanted creature card to the battlefield under your
+-- control and attach this Aura to it. When this Aura leaves the battlefield, that creature's
+-- controller sacrifices it. / Enchanted creature gets -1/-0.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness) VALUES
+    (1188, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, -1, 0);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1188, 1, 'enters', 'self'), (1188, 2, 'leaves_battlefield', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1188, 1, 'cast', 'enchant', 0, 'graveyard_creature', 1),
+    (1188, 1, 'triggered', 'return_and_attach', 0, 'none', 1),
+    (1188, 1, 'triggered', 'sacrifice_returned', 0, 'none', 2);
+
+-- Necromancy: You may cast this spell as though it had flash. If you cast it any time a sorcery
+-- couldn't have been cast, the controller of the permanent it becomes sacrifices it at the
+-- beginning of the next cleanup step. / When this enchantment enters, if it's on the battlefield,
+-- it becomes an Aura with "enchant creature put onto the battlefield with Necromancy." Put target
+-- creature card from a graveyard onto the battlefield under your control and attach this
+-- enchantment to it. When this enchantment leaves the battlefield, that creature's controller
+-- sacrifices it.
+INSERT INTO card_keywords (card_id, keyword) VALUES (1189, 'flash_sacrifice');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1189, 1, 'enters', 'self'), (1189, 2, 'leaves_battlefield', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1189, 1, 'triggered', 'return_and_attach', 0, 'graveyard_creature', 1),
+    (1189, 1, 'triggered', 'sacrifice_returned', 0, 'none', 2);
+
+-- Rebel: a 2/2 red Rebel creature token (For Mirrodin!).
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3440, 'Rebel', '', 2, 2);
+INSERT INTO card_types (card_id, type) VALUES (3440, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3440, 'Rebel');
+INSERT INTO token_cards (card_id, colors) VALUES (3440, 'R');
+
+-- Glimmer Lens: For Mirrodin! (When this Equipment enters, create a 2/2 red Rebel creature token,
+-- then attach this to it.) / Whenever equipped creature and at least one other creature attack,
+-- draw a card. / Equip {1}{W}
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1054, 1, '{1}{W}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, min_attackers) VALUES
+    (1054, 1, 'enters', 'self', 0), (1054, 2, 'attacks', 'attached', 2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          token_card_id) VALUES
+    (1054, 1, 'triggered', 'create_token_attach', 1, 'you', 1, NULL, 3440),
+    (1054, 1, 'triggered', 'draw', 1, 'you', 2, NULL, NULL),
+    (1054, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL);

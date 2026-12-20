@@ -413,6 +413,9 @@ CREATE TABLE card_triggers (
     -- controller is the monarch and one or more creatures attack that player (not only their
     -- planeswalkers). 'attacked' (attacks): the creature attacks a player who is the monarch.
     monarch TEXT CHECK (monarch IN ('you_attacked', 'attacked')),
+    -- attacks only: it triggers only if at least this many creatures attack in that declaration
+    -- ("Whenever equipped creature and at least one other creature attack": subject 'attached', 2).
+    min_attackers INTEGER NOT NULL DEFAULT 0 CHECK (min_attackers >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -689,6 +692,21 @@ CREATE TABLE card_triggers (
 --   spells from your graveyard, paying their costs as usual.
 --   exile_instead_of_graveyard (target 'you', amount 0): this turn, a card that would be put into
 --   your graveyard from anywhere is exiled instead.
+--   Auras (docs/aura-design.md):
+--   enchant (an Aura's one 'cast' row, amount 0; every Aura has exactly one): "Enchant creature"
+--   (target 'creature', with an optional target_filter such as 'you_control') or "Enchant creature
+--   card in a graveyard" (target 'graveyard_creature'). The Aura spell targets it (rule 303.4a),
+--   doesn't resolve if the target is illegal by then, and enters attached to it. An Aura that
+--   enchants nothing it legally can is put into its owner's graveyard (rule 704.5m). An Aura's
+--   only 'cast' row is this one; its static abilities use affects 'attached'.
+--   return_and_attach (an enchantment's own enters trigger, amount 0): Animate Dead (target 'none',
+--   on an Aura with "enchant creature card in a graveyard": the card it enchants) or Necromancy
+--   (target 'graveyard_creature', on a non-Aura that becomes an Aura). If the source is still on
+--   the battlefield, the card returns under the controller's control and the source enchants it.
+--   sacrifice_returned (target 'none', amount 0; the card's own leaves_battlefield trigger, with a
+--   return_and_attach): "that creature's controller sacrifices it".
+--   create_token_attach (an Equipment's enters instruction, target 'you', amount 1,
+--   token_card_id): "For Mirrodin!" and living weapon: create the token, then attach this to it.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -839,6 +857,10 @@ CREATE TABLE card_entering_counters (
 -- cant_be_countered: "This spell can't be countered."
 -- protection_from_colored_spells (a permanent): "protection from spells that are one or more
 -- colors"; such a spell can't target it and its damage to it is prevented.
+-- flash_sacrifice (a permanent, instead of flash; Necromancy): "You may cast this spell as though
+-- it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the
+-- permanent it becomes sacrifices it at the beginning of the next cleanup step." The loader adds
+-- the delayed sacrifice (a data row can't name the cleanup step).
 CREATE TABLE card_keywords (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     keyword TEXT    NOT NULL,
@@ -2492,5 +2514,43 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (410, 1, 'cast', 'damage', 2, 'any', 1, NULL, NULL, NULL),
     (411, 1, 'enters', 'damage', 1, 'any', 1, NULL, NULL, NULL),
     (412, 1, 'cast', 'damage', 2, 'creature', 1, NULL, NULL, NULL);
+
+-- Stage 7 part 5 (lane M): Auras, "For Mirrodin!" and the cleanup-step sacrifice. Fixture cards
+-- 440-445 (tests/aura_tests.cpp). 444 is a token.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (440, 'Grave Tether', '{1}{B}', 'Enchant creature card in a graveyard. When this Aura enters, if it''s on the battlefield, return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature''s controller sacrifices it. Enchanted creature gets -1/-0.', NULL, NULL),
+    (441, 'Binding Glow', '{W}', 'Enchant creature. Enchanted creature gets +2/+2 and has flying.', NULL, NULL),
+    (442, 'Night Summons', '{2}{B}', 'You may cast this spell as though it had flash. If you cast it any time a sorcery couldn''t have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step. When this enchantment enters, it becomes an Aura; put target creature card from a graveyard onto the battlefield under your control and attach this to it. When this enchantment leaves the battlefield, that creature''s controller sacrifices it.', NULL, NULL),
+    (443, 'Rally Lens', '{1}', 'When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it. Whenever equipped creature and at least one other creature attack, draw a card. Equip {1}', NULL, NULL),
+    (444, 'Rally Rebel', '', '', 2, 2),
+    (445, 'Ally Ward', '{U}', 'Enchant creature you control. Enchanted creature has hexproof.', NULL, NULL);
+INSERT INTO card_types VALUES (440, 'Enchantment'), (441, 'Enchantment'), (442, 'Enchantment'), (443, 'Artifact'),
+    (444, 'Creature'), (445, 'Enchantment');
+INSERT INTO card_subtypes VALUES (440, 'Aura'), (441, 'Aura'), (443, 'Equipment'), (444, 'Rebel'), (445, 'Aura');
+INSERT INTO card_keywords VALUES (442, 'flash_sacrifice');
+INSERT INTO token_cards (card_id, colors) VALUES (444, 'R');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (443, 1, '{1}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, min_attackers) VALUES
+    (440, 1, 'enters', 'self', 0), (440, 2, 'leaves_battlefield', 'self', 0),
+    (442, 1, 'enters', 'self', 0), (442, 2, 'leaves_battlefield', 'self', 0),
+    (443, 1, 'enters', 'self', 0), (443, 2, 'attacks', 'attached', 2);
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness) VALUES
+    (440, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, -1, 0),
+    (441, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, 2, 2),
+    (441, 2, 'grant_keyword', 'attached', 'grant_keyword', 'flying', NULL, NULL),
+    (445, 1, 'grant_keyword', 'attached', 'grant_keyword', 'hexproof', NULL, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          token_card_id) VALUES
+    (440, 1, 'cast', 'enchant', 0, 'graveyard_creature', 1, NULL, NULL),
+    (440, 1, 'triggered', 'return_and_attach', 0, 'none', 1, NULL, NULL),
+    (440, 1, 'triggered', 'sacrifice_returned', 0, 'none', 2, NULL, NULL),
+    (441, 1, 'cast', 'enchant', 0, 'creature', 1, NULL, NULL),
+    (442, 1, 'triggered', 'return_and_attach', 0, 'graveyard_creature', 1, NULL, NULL),
+    (442, 1, 'triggered', 'sacrifice_returned', 0, 'none', 2, NULL, NULL),
+    (443, 1, 'triggered', 'create_token_attach', 1, 'you', 1, NULL, 444),
+    (443, 1, 'triggered', 'draw', 1, 'you', 2, NULL, NULL),
+    (443, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL),
+    (445, 1, 'cast', 'enchant', 0, 'creature', 1, 'you_control', NULL);
 
 COMMIT;
