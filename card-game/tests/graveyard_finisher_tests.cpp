@@ -484,6 +484,18 @@ void test_protection_from_colored_spells(const std::vector<card>& deck, const st
         report(f.count(1, "Spellproof Sentry") == 0 && f.count(0, "Grizzly Bear") == 0, name,
                "combat damage from a colored creature is dealt");
     }
+    {   // An ability whose source has left the battlefield is still not a spell.
+        fixture f(deck, all);
+        const int sentry = f.field(1, "Spellproof Sentry");
+        CHECK(f.start(0, "Ember Whelp", pool_of(0, 0, 0, 3, 0, 0)) > 0);
+        resolve_pending(f.b);
+        const int whelp = f.first(0, "Ember Whelp");
+        CHECK(whelp > 0 && engine_detail::move_card(f.b, whelp, zone_destination{zone::hand}).has_value());
+        report(choose_trigger(f.b, 0, 0, {f.spot(sentry)}), name,
+               "the trigger of a creature that has left can target it");
+        resolve_pending(f.b);
+        report(f.count(1, "Spellproof Sentry") == 0, name, "and its damage is dealt");
+    }
 }
 
 void test_discarded_nonland(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -640,7 +652,8 @@ void test_rejected_rows() {
         {"UPDATE card_graveyard_casting SET exile_on_leave_stack = 1 WHERE card_id = 400",
          "escape that exiles the spell"},
         {"UPDATE card_graveyard_casting SET escape_exiles = 0 WHERE card_id = 400", "not_escaped without escape"},
-        {"UPDATE card_graveyard_casting SET escape_exiles = 1 WHERE card_id = 22", "escape on an instant"},
+        {"UPDATE card_graveyard_casting SET escape_exiles = 1, exile_on_leave_stack = 0 WHERE card_id = 22",
+         "escape on an instant"},
         {"UPDATE card_effects SET event = 'activated' WHERE card_id = 400 AND ability_index = 1",
          "not_escaped outside a trigger"},
         {"UPDATE card_triggers SET event = 'enters' WHERE card_id = 402 AND ability_index = 2",

@@ -940,7 +940,7 @@ worktrees and are merged, tested and mutation-checked together.
   in `tests/legal_actions_tests.cpp`.
 - Mutations: `tools/mutations/stage7k-divided-copies.txt` and `engine/divided-copies.txt`.
 
-### Part 4 (lane I): the monarch, linked exile and blink
+### Part 4 (lane I): the monarch, linked exile and blink (done, 370 playable)
 
 - Cards: Palace Jailer, Emberwilde Captain, Okoye, Mighty and Adored, Aragorn, King of Gondor,
   Forth Eorlingas! (the monarch); Skyclave Apparition, Leyline Binding (linked exile, domain);
@@ -970,9 +970,12 @@ worktrees and are merged, tested and mutation-checked together.
   abilities have no modes yet (`stats_equal_domain` for its power and toughness is done and
   tested with a fixture). Aang's Iceberg, because waterbend (tapping artifacts and creatures to
   help pay) isn't modelled.
-- Mutations: `tools/mutations/stage7l-lane-i.txt` and `engine/stage7l-monarch-blink.txt`.
+- Mutations: `tools/mutations/stage7l-lane-i.txt` and `engine/stage7l-monarch-blink.txt`. After
+  the merge, tests were added for four survivors: becoming the monarch ends no other kind of link,
+  combat damage to a player who isn't the monarch raises no trigger, a domain reduction larger than
+  the generic cost leaves {0}, and an owner with nothing exiled gets no (0/0) linked token.
 
-### Part 4 (lane K): graveyard recursion and finishers
+### Part 4 (lane K): graveyard recursion and finishers (done, 378 playable)
 
 - Cards: Uro, Titan of Nature's Wrath and Phlage, Titan of Fire's Fury (escape); Woodfall Primus
   (persist); Worldspine Wurm; Blightsteel Colossus (infect); Emrakul, the Aeons Torn; Seasoned
@@ -993,6 +996,10 @@ worktrees and are merged, tested and mutation-checked together.
   actions list each way, and the replay policy tries them.
 - Fixture cards 400-412 and engine tests in `tests/graveyard_finisher_tests.cpp`.
 - Mutations: `tools/mutations/stage7n-lane-k.txt` and `engine/stage7n-graveyard-finishers.txt`.
+  After the merge, a test was added for an ability whose source has left the battlefield (still
+  not a spell, for both targeting and damage), and the "escape on an instant" rejected row no
+  longer trips the flashback check first. "return_it" and "shuffle_it" from another zone were
+  removed as equivalent.
 - Not yet: Goryo's Vengeance and Through the Breach, because splice onto Arcane isn't
   implemented (their own effects fit existing actions). Animate Dead and Necromancy, because
   Aura spells aren't supported (an Aura that targets a graveyard card, then enchants the
@@ -1000,28 +1007,23 @@ worktrees and are merged, tested and mutation-checked together.
 - Known limits: a discard or mill replaced by `shuffle_into_library_instead` raises no discard
   event. Poison counters are only given by infect damage.
 
-### Part 4 (lanes I-L): in progress, paused 2026-12-20
+### Part 4 (lanes J and L): in progress
 
-Work moved to another computer mid-wave. State at the pause:
+Lanes I and K are merged (above). Checked after the merge: the build, CTest, a 600-game fuzz run
+(seeds 1-600, both policies, no failures), lanes I and K's card-row lists (171 mutations) and
+engine lists (137 mutants), all killed. The part 3 engine lists were finished too: the runner had
+pasted '#' comments that follow a block into its replacement, which is what "does not compile"
+was; it now skips them, and the part 3 survivors are tested or removed as equivalent.
 
-- `main` has part 3 (361 playable). Its build, CTest, a 600-game fuzz run and the four card-row
-  mutation lists were clean. The part 3 engine mutation lists were only about 60% run: rerun
-  `stage7h-subtypes.txt`, `stage7i-combat.txt`, `impulse.txt` and `divided-copies.txt` in
-  `tools/mutations/engine/`. Known open items in `impulse.txt`: survivors "put_into_exile from
-  any zone" and "impulse alternatives always", and "then_play not a follow-up" no longer matches
-  `resolution.cpp`. Two mutants reported "does not compile" on a loaded machine and need a rerun
-  ("source_matches never checked", "loader: min_blockers below 2 accepted").
-- Four lane branches hold part 4, each cut from part 3 and not yet merged or reviewed:
-  - `wave3/lane-i-monarch-blink`: the monarch, linked exile and blink. Committed by its author
-    with a clean tree; its engine mutation run had not finished.
-  - `wave3/lane-k-graveyard-finishers`: escape, persist, infect and the big finishers. Committed
-    with a clean tree; its engine mutation run had not finished.
-  - `wave3/lane-j-mana-rocks`: one WIP commit, stopped before docs and mutation lists were done.
-    Not known to build.
-  - `wave3/lane-l-emblems-planeswalkers`: one WIP commit, stopped early. Not known to build; the
-    `.laneL/` folder holds its author's scratch scripts and should be deleted before merging.
-- Each lane's brief: fixture IDs 360-379 (I), 380-399 (J), 400-419 (K), 420-439 (L); tests in
-  `cube_stage7l/m/n/o_tests.cpp`. The lanes touch the same loader and schema lists, so expect
+Two lane branches remain, each cut from part 3 and not yet merged or reviewed:
+
+- `wave3/lane-j-mana-rocks`: mana rocks and artifact abilities. One WIP commit, stopped before
+  docs and mutation lists were done. Not known to build.
+- `wave3/lane-l-emblems-planeswalkers`: spell-count triggers, emblems and planeswalkers. One WIP
+  commit, stopped early. Not known to build; the `.laneL/` folder holds its author's scratch
+  scripts and should be deleted before merging.
+- Their briefs: fixture IDs 380-399 (J) and 420-439 (L); tests in `cube_stage7m_tests.cpp` and
+  `cube_stage7o_tests.cpp`. Both touch the same loader and schema lists as I and K, so expect
   keep-both merge conflicts, and regenerate `cube_cards.sql` and the coverage afterwards.
 
 ## Per-mechanic workflow

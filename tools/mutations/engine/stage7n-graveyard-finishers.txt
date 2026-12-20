@@ -112,12 +112,9 @@ b.players[0].graveyard_play_turn == b.turn_number;
 >>>
                 back.counters = 0;
 
-=== return_it from anywhere
-@ resolution.cpp
-<<<
-                if (!there) return false;
->>>
-
+# Removed as equivalent: "return_it from anywhere" and "shuffle_it takes the card from any zone".
+# "It" is looked up by the object ID the card got in the graveyard; a card that leaves the
+# graveyard gets a new ID (rule 400.7), so it is never found in another zone.
 
 === no shuffle when the card is gone
 @ resolution.cpp
@@ -125,13 +122,6 @@ b.players[0].graveyard_play_turn == b.turn_number;
             const int owner = there ? location->player : entry.source_owner;
 >>>
             const int owner = there ? location->player : -1;
-
-=== shuffle_it takes the card from any zone
-@ resolution.cpp
-<<<
-            const bool there = location && location->area == zone::graveyard;
->>>
-            const bool there = location.has_value();
 
 === shuffle_it never shuffles
 @ resolution.cpp

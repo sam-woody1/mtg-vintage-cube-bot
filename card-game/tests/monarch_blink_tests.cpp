@@ -139,9 +139,13 @@ void test_monarch(const std::vector<card>& deck, const std::vector<card>& all) {
         engine_detail::become_monarch(f.b, 0);
         const int mine = f.field(0, "Grizzly Bear");
         f.to_attack(0);
-        f.attack_unblocked(0, {mine});
+        CHECK(f.attack(0, {mine}));
+        pass_pair(f.b);
+        CHECK(declare_blockers(f.b, {}));
+        pass_pair(f.b);
+        assign_default_damage(f.b);
         report(f.b.players[1].life == 18 && f.b.monarch == 0 && f.waiting_from(rules_card) == 0, name,
-               "the monarch's own creatures change nothing");
+               "the monarch's own creatures change nothing: damage to another player isn't a trigger");
     }
     {   // Becoming the monarch again does nothing; the other player taking it ends your reign.
         fixture f(deck, all);
@@ -273,6 +277,16 @@ void test_until_opponent_monarch(const std::vector<card>& deck, const std::vecto
         f.attack_unblocked(1, {other});
         resolve_pending(f.b);
         report(f.b.monarch == 1 && f.count(1, "Grizzly Bear") == 1, name, "the title changing hands frees it");
+    }
+    {   // Becoming the monarch ends only this kind of link.
+        fixture f(deck, all);
+        const int brute = f.field(1, "Venomhide Brute");
+        CHECK(f.spell("Vault Warden", pool_of(1, 0, 0, 0, 0, 1)));
+        CHECK(f.aim({at(brute)}));
+        engine_detail::become_monarch(f.b, 1);
+        engine_detail::become_monarch(f.b, 0);
+        report(f.exiled("Venomhide Brute") == 1 && f.b.linked_exiles.size() == 1, name,
+               "a card exiled with another link stays exiled");
     }
 }
 
@@ -428,6 +442,8 @@ void test_linked_token(const std::vector<card>& deck, const std::vector<card>& a
         f.destroy(f.first(0, "Vault Warden"));
         resolve_pending(f.b);
         report(f.count(1, "Phantom") == 0 && f.count(0, "Phantom") == 0, name, "nothing exiled, no token");
+        // Not even a 0/0 that dies at once: nothing has left the opponent's battlefield.
+        report(f.b.players[1].permanent_left_turn != f.b.turn_number, name, "no token was created and died");
     }
     {   // The card has left exile: it's no longer "the exiled card".
         fixture f(deck, all);
@@ -644,6 +660,14 @@ void test_domain(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.start(0, "Fivefold Seal", pool_of(0, 1, 0, 0, 0, 0)) == 0, name, "an increase applies first");
         f.b.players[0].hand.clear();
         report(f.cast("Fivefold Seal", pool_of(0, 1, 0, 0, 0, 1)), name, "{6}{U} less five");
+        // A reduction larger than the generic cost leaves none, never less.
+        card cheap = f.get("Fivefold Seal");
+        cheap.cost = parse_mana_cost("{1}{U}");
+        const int index = put_in_hand(f.b, 0, cheap);
+        f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 0);
+        engine_detail::grant_priority(f.b, 0);
+        report(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, {}}}), name,
+               "{1}{U} (with the tax, {2}{U}) less five is {U}");
     }
     {   // Power and toughness.
         fixture f(deck, all);
