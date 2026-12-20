@@ -86,7 +86,10 @@ CREATE TABLE card_subtypes (
 --   sorcery_speed: "Activate only as a sorcery" (your main phase, with an empty stack).
 --   discard_cost / exile_graveyard_cost: discarding that many cards of your choice, or exiling
 --   that many cards from your graveyard, is part of the cost.
---   mana_cost may contain hybrid ({U/B}) and Phyrexian ({B/P}) symbols.
+--   mana_cost may contain hybrid ({U/B}) and Phyrexian ({B/P}) symbols, and {X} for a permanent's
+--   ability: X is chosen as it is activated (cost_choice::x) and its rows read it with amount_x
+--   or targets_x.
+--   exhaust: it can be activated only once while the permanent stays the same object (rule 702.177).
 CREATE TABLE card_activated_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     ability_index INTEGER NOT NULL CHECK (ability_index > 0),
@@ -116,6 +119,7 @@ CREATE TABLE card_activated_abilities (
     -- A Class's "{cost}: Level N" (rule 716.2a): N here, sorcery_speed 1, a mana cost only, and one
     -- 'gain_level' effect row with amount N. It can be activated only while the Class is level N-1.
     level_up INTEGER NOT NULL DEFAULT 0 CHECK (level_up = 0 OR level_up >= 2),
+    exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
     from_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (from_graveyard IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
@@ -128,7 +132,16 @@ CREATE TABLE card_activated_abilities (
 --   discard_hand: discarding your hand is part of the cost (Lion's Eye Diamond).
 --   multiplier: the output is added once per creature or artifact you control (Gaea's Cradle).
 --   spend_restriction: the mana goes to a separate pool and can pay only for artifact spells,
---   or only for legendary spells, which then can't be countered.
+--   or only for legendary spells, which then can't be countered. 'not_nonartifact_spells' ("this
+--   mana can't be spent to cast nonartifact spells") pays for artifact spells and for any cost
+--   that isn't a spell's: abilities, "unless you pay", "you may pay".
+--   variable: the output depends on the game. 'imprinted_colors' ("one mana of any of the exiled
+--   card's colors"): only the options (single colored mana each) that are a color of a card exiled
+--   with this permanent by a link 'exiled_with_source' row; none, and it can't be activated.
+--   'source_power' ("X mana in any combination of {U} and/or {R}, where X is its power"): produces
+--   lists the two single mana, and option k adds X-k of the first and k of the second.
+--   exhaust: activated only once while the permanent stays the same object. once_per_turn:
+--   "Activate only once each turn".
 --   condition / condition_argument: as for card_activated_abilities.
 --   remove_counter_kind / remove_counter_count: removing that many counters of that (named) kind
 --   from this permanent is part of the cost ("Remove a charge counter from this artifact").
@@ -175,10 +188,14 @@ CREATE TABLE card_mana_abilities (
     multiplier TEXT NOT NULL DEFAULT 'one'
         CHECK (multiplier IN ('one', 'creatures_you_control', 'artifacts_you_control')),
     spend_restriction TEXT NOT NULL DEFAULT 'none'
-        CHECK (spend_restriction IN ('none', 'artifact_spells', 'legendary_spells_uncounterable')),
+        CHECK (spend_restriction IN ('none', 'artifact_spells', 'legendary_spells_uncounterable',
+                                     'not_nonartifact_spells')),
     remove_counter_kind TEXT,
     remove_counter_count INTEGER NOT NULL DEFAULT 0,
     sacrifice_if_no_counters INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_if_no_counters IN (0, 1)),
+    variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power')),
+    exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
+    once_per_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_per_turn IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -246,6 +263,10 @@ CREATE TABLE card_modes (
 -- Entering replacements (the "enters tapped" kinds and permanents_enter_tapped) apply to tokens
 -- as they are created too; exile_uncast_creature only exiles nontoken creatures. A token can't
 -- have pay_life_or_enter_tapped (there is no choice as it's created).
+-- discard_land_or_graveyard (a nonland permanent card's own): "If this would enter, you may discard
+-- a land card instead. If you do, put it onto the battlefield. If you don't, put it into its
+-- owner's graveyard." Its controller chooses a land card in hand or declines (zone_choice_kind::
+-- discard_land); with no land card in hand it goes to the graveyard.
 --   shuffle_into_library_instead: "If this would be put into a graveyard from anywhere, reveal it
 --   and shuffle it into its owner's library instead." The card's own, in every zone (on the
 --   battlefield only while it has its abilities). A discard or mill it replaces isn't seen by
@@ -257,7 +278,7 @@ CREATE TABLE card_zone_replacements (
         'enter_tapped_unless_two_or_fewer_other_lands', 'enter_tapped_unless_first_three_turns',
         'enter_tapped_unless_control_basic',
         'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards',
-        'shuffle_into_library_instead')),
+        'discard_land_or_graveyard', 'shuffle_into_library_instead')),
     life INTEGER NOT NULL DEFAULT 0 CHECK (
         (kind = 'pay_life_or_enter_tapped' AND life > 0) OR
         (kind <> 'pay_life_or_enter_tapped' AND life = 0)),
@@ -382,7 +403,8 @@ CREATE TABLE card_triggers (
     event TEXT NOT NULL CHECK (event IN ('enters', 'leaves_battlefield', 'put_into_graveyard', 'cast',
         'attacks', 'step_begins', 'draws', 'discards', 'plays_land', 'becomes_target', 'creates_tokens',
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
-        'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level')),
+        'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
+        'deals_any_combat_damage')),
     subject TEXT NOT NULL DEFAULT 'self' CHECK (subject IN ('self', 'another', 'any', 'attached')),
     filter TEXT,
     player TEXT NOT NULL DEFAULT 'any' CHECK (player IN ('any', 'you', 'opponent')),
@@ -420,6 +442,10 @@ CREATE TABLE card_triggers (
     -- A Class's ability from "Level N" on (rule 716): the trigger works only while the Class is
     -- level N or higher. With event 'becomes_level': "When this Class becomes level N".
     class_level INTEGER NOT NULL DEFAULT 0 CHECK (class_level = 0 OR class_level >= 2),
+    -- An intervening "if this artifact is tapped" (rule 603.4): a target filter the source permanent
+    -- must match as the event happens ('tapped'); each of its effect rows checks it again with
+    -- condition 'source_matches'.
+    if_source_matches TEXT,
     -- The monarch (rule 724) as the event happens. 'you_attacked' (player_attacks, player
     -- 'opponent'): "whenever an opponent attacks you while you're the monarch": the ability's
     -- controller is the monarch and one or more creatures attack that player (not only their
@@ -692,6 +718,28 @@ CREATE TABLE card_triggers (
 --   into two piles (a permanent choice of the first pile, purpose 'pile'); that player then
 --   sacrifices all permanents in the pile of their choice (an optional choice: yes is the first).
 --   gain_level (target 'none', amount N): see card_activated_abilities.level_up.
+--   Stage 7 part 4 (mana rocks and artifact abilities):
+--   flip_coin (target 'you', amount 0): the controller flips a coin with the game's seeded
+--   generator. Later rows of the ability with condition 'lost_flip' or 'won_flip' read it.
+--   pay_mana (target 'you', amount 0, mana '{4}'): "you may pay {4}". The controller pays from
+--   their mana pool or declines (a mana payment decision; mana abilities may be activated first).
+--   Rows with condition 'if_you_did' follow a payment.
+--   remove_counters_for_mana (target 'self', counter_kind, mana options): remove every counter of
+--   that kind from the source and add one of the mana options for each one removed, chosen one
+--   at a time ("Add one mana of any color for each charge counter removed this way").
+--   player_protection (target 'you', until_your_next_turn 1): "you gain protection from everything
+--   until your next turn": the controller can't be targeted and all damage to them is prevented.
+--   amount_from 'source_counters' (draw, lose_life, gain_life; with counter_kind, amount 0): one
+--   for each counter of that kind on the source, as it last existed if it has left.
+--   Target 'attached' (an Equipment's adjust_stats, apply_continuous or put_counters): "equipped
+--   creature", what the source is attached to as the row resolves (as it left, if it has).
+--   condition 'no_target_chosen' (a row without a target, in an ability whose targets are all
+--   target_optional): only if no target was chosen. "Choose one - draw two cards; or target
+--   creature gets -5/-5" is an "up to one target" row and a no_target_chosen row.
+--   targets_x = 1 (tap or untap, in an activated ability with {X} in its cost): "untap X target
+--   lands": the row has X targets, all different.
+--   exile_chosen with target 'you' and optional = 1: "you may exile a card from your hand"
+--   (imprint, with link 'exiled_with_source' and a mana ability with variable 'imprinted_colors').
 --   become_monarch (target 'you', amount 0): the controller becomes the monarch (rule 724). The
 --   monarch draws a card at the beginning of their end step, and a creature that deals combat
 --   damage to the monarch makes its controller the monarch; both are triggers of the game's own.
@@ -756,7 +804,9 @@ CREATE TABLE card_effects (
                                         'no_source_counters', 'controls_at_least', 'graveyard_at_least',
                                         'target_card_matches', 'revolt', 'library_empty', 'nth_resolution',
                                         'not_nth_resolution', 'target_mv_at_most_colors_spent', 'source_matches',
-                                        'if_you_didnt', 'monarch', 'it_returned_to_you', 'not_escaped')),
+                                        'if_you_didnt',
+                                        'lost_flip', 'won_flip', 'no_target_chosen',
+                                        'monarch', 'it_returned_to_you', 'not_escaped')),
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -781,6 +831,7 @@ CREATE TABLE card_effects (
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
                                             'moved_mana_value', 'source_power', 'count', 'half_library',
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
+                                            'source_counters',
                                             'recipient_hand', 'discarded_nonland')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
@@ -825,6 +876,7 @@ CREATE TABLE card_effects (
     -- to its other types").
     then_subtype TEXT,
     divided INTEGER CHECK (divided IN (0, 1)),
+    targets_x INTEGER CHECK (targets_x IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -2489,6 +2541,116 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (428, 1, 'activated', 'gain_level', 3, 'none', 3, NULL, NULL, NULL, NULL, NULL, NULL),
     (428, 1, 'triggered', 'draw', 1, 'you', 4, NULL, NULL, NULL, NULL, NULL, NULL),
     (428, 1, 'triggered', 'gain_life', 2, 'you', 5, NULL, NULL, NULL, NULL, NULL, NULL);
+-- Fixture cards 380-393, Stage 7 part 4 (lane J): mana rocks and artifact abilities. Gambler's Idol
+-- flips a coin; Sleeping Dynamo has "you may pay" and an intervening "if this is tapped"; Crumbling
+-- Outpost goes when another land is played; Warding Band gives its controller protection from
+-- everything and counts its own counters; Prism Battery and Spark Cell turn charge counters into
+-- mana; Twinned Relic chooses between a targeted and an untargeted mode and makes mana that can't
+-- pay for nonartifact spells; Duelist's Charm sees combat damage and pumps the equipped creature;
+-- Cinder Savant adds mana equal to its power once a turn; Trailblazer has exhaust abilities; Echo
+-- Lodestone imprints; Flint Opal needs a land card discarded; Tide Lantern untaps X target lands;
+-- Brass Cog reads the X of its activation cost.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (380, 'Gambler''s Idol', '{1}',
+         'At the beginning of your upkeep, flip a coin. If you lose the flip, this artifact deals 2 damage to you. If you win the flip, you gain 1 life. {T}: Add {C}{C}.',
+         NULL, NULL),
+    (381, 'Sleeping Dynamo', '{1}',
+         'This artifact doesn''t untap during your untap step. At the beginning of your upkeep, you may pay {2}. If you do, untap this artifact. At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you. {T}: Add {C}{C}.',
+         NULL, NULL),
+    (382, 'Crumbling Outpost', '', 'When you play another land, sacrifice this land. {T}: Add {C}{C}.', NULL, NULL),
+    (383, 'Warding Band', '{2}',
+         'When this artifact enters, you gain protection from everything until your next turn. At the beginning of your upkeep, you lose 1 life for each dread counter on this artifact. {T}: Put a dread counter on this artifact, then draw a card for each dread counter on it.',
+         NULL, NULL),
+    (384, 'Prism Battery', '{2}',
+         '{T}: Put a charge counter on this artifact. At the beginning of your first main phase, remove all charge counters from this artifact. Add one mana of any color for each charge counter removed this way.',
+         NULL, NULL),
+    (385, 'Twinned Relic', '{3}',
+         'When this artifact enters, choose one - Draw two cards; or target creature gets -3/-3 until end of turn. {T}: Add {C}{C}. This mana can''t be spent to cast nonartifact spells.',
+         NULL, NULL),
+    (386, 'Duelist''s Charm', '{2}',
+         'Whenever equipped creature deals combat damage, put a charge counter on this Equipment. Remove a charge counter from this Equipment: Equipped creature gets +1/+1 until end of turn. Equip {1}',
+         NULL, NULL),
+    (387, 'Cinder Savant', '{U}{R}',
+         '{0}: Add X mana in any combination of {U} and/or {R}, where X is this creature''s power. Activate only during your turn and only once each turn.',
+         2, 3),
+    (388, 'Trailblazer', '{1}{G}',
+         'Exhaust - {G}, {T}: Add three mana of any one color. Exhaust - {1}: Draw a card.', 2, 2),
+    (389, 'Echo Lodestone', '{0}',
+         'Imprint - When this artifact enters, you may exile a nonartifact, nonland card from your hand. {T}: Add one mana of any of the exiled card''s colors.',
+         NULL, NULL),
+    (390, 'Flint Opal', '{0}',
+         'If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don''t, put it into its owner''s graveyard. {T}: Add one mana of any color.',
+         NULL, NULL),
+    (391, 'Tide Lantern', '{1}', '{X}, {T}: Untap X target lands.', NULL, NULL),
+    (392, 'Brass Cog', '{1}', '{X}, {T}: You gain X life.', NULL, NULL),
+    (393, 'Spark Cell', '{1}',
+         '{T}: Put a charge counter on this artifact. At the beginning of your upkeep, remove all charge counters from this artifact. Add {R} for each charge counter removed this way.',
+         NULL, NULL);
+INSERT INTO card_types VALUES (380, 'Artifact'), (381, 'Artifact'), (382, 'Land'), (383, 'Artifact'), (384, 'Artifact'),
+    (385, 'Artifact'), (386, 'Artifact'), (387, 'Creature'), (388, 'Creature'), (389, 'Artifact'), (390, 'Artifact'),
+    (391, 'Artifact'), (392, 'Artifact'), (393, 'Artifact');
+INSERT INTO card_subtypes VALUES (386, 'Equipment'), (387, 'Wizard'), (388, 'Scout');
+UPDATE cards SET produces = '{C}{C}' WHERE id IN (380, 381, 382);
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (381, 1, 'doesnt_untap', 'self');
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (390, 1, 'discard_land_or_graveyard', 0);
+INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, tap_source, produces, condition, spend_restriction,
+                                 variable, exhaust, once_per_turn) VALUES
+    (385, 1, '', 1, '{C}{C}', NULL, 'not_nonartifact_spells', NULL, 0, 0),
+    (387, 1, '{0}', 0, '{U}|{R}', 'your_turn', 'none', 'source_power', 0, 1),
+    (388, 1, '{G}', 1, '{W}{W}{W}|{U}{U}{U}|{B}{B}{B}|{R}{R}{R}|{G}{G}{G}', NULL, 'none', NULL, 1, 0),
+    (389, 1, '', 1, '{W}|{U}|{B}|{R}|{G}', NULL, 'none', 'imprinted_colors', 0, 0),
+    (390, 1, '', 1, '{W}|{U}|{B}|{R}|{G}', NULL, 'none', NULL, 0, 0);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sorcery_speed, remove_counter_kind,
+                                      remove_counter_count, exhaust) VALUES
+    (383, 3, '', 1, 0, NULL, 0, 0),
+    (384, 1, '', 1, 0, NULL, 0, 0),
+    (386, 2, '', 0, 0, 'charge', 1, 0),
+    (386, 3, '{1}', 0, 1, NULL, 0, 0),
+    (388, 2, '{1}', 0, 0, NULL, 0, 1),
+    (391, 1, '{X}', 1, 0, NULL, 0, 0),
+    (392, 1, '{X}', 1, 0, NULL, 0, 0),
+    (393, 1, '', 1, 0, NULL, 0, 0);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, from_zone, if_source_matches) VALUES
+    (380, 1, 'step_begins', 'any', 'you', 'upkeep', NULL, NULL),
+    (381, 1, 'step_begins', 'any', 'you', 'upkeep', NULL, NULL),
+    (381, 2, 'step_begins', 'any', 'you', 'draw', NULL, 'tapped'),
+    (382, 1, 'plays_land', 'another', 'you', NULL, NULL, NULL),
+    (383, 1, 'enters', 'self', 'any', NULL, NULL, NULL),
+    (383, 2, 'step_begins', 'any', 'you', 'upkeep', NULL, NULL),
+    (384, 2, 'step_begins', 'any', 'you', 'main1', NULL, NULL),
+    (385, 2, 'enters', 'self', 'any', NULL, NULL, NULL),
+    (386, 1, 'deals_any_combat_damage', 'attached', 'any', NULL, NULL, NULL),
+    (389, 2, 'enters', 'self', 'any', NULL, NULL, NULL),
+    (393, 2, 'step_begins', 'any', 'you', 'upkeep', NULL, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition, condition_filter,
+                          mana, counter_kind, amount_from, until_your_next_turn, amount_x, targets_x, target_filter) VALUES
+    (380, 1, 'triggered', 'flip_coin', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (380, 2, 'triggered', 'damage', 2, 'you', 1, 'lost_flip', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (380, 3, 'triggered', 'gain_life', 1, 'you', 1, 'won_flip', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (381, 1, 'triggered', 'pay_mana', 0, 'you', 1, NULL, NULL, '{2}', NULL, NULL, NULL, NULL, NULL, NULL),
+    (381, 2, 'triggered', 'untap_source', 0, 'none', 1, 'if_you_did', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (381, 1, 'triggered', 'damage', 1, 'you', 2, 'source_matches', 'tapped', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (382, 1, 'triggered', 'sacrifice_source', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (383, 1, 'triggered', 'player_protection', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, 1, NULL, NULL, NULL),
+    (383, 1, 'triggered', 'lose_life', 0, 'you', 2, NULL, NULL, NULL, 'dread', 'source_counters', NULL, NULL, NULL, NULL),
+    (383, 1, 'activated', 'put_counters', 1, 'self', 3, NULL, NULL, NULL, 'dread', NULL, NULL, NULL, NULL, NULL),
+    (383, 2, 'activated', 'draw', 0, 'you', 3, NULL, NULL, NULL, 'dread', 'source_counters', NULL, NULL, NULL, NULL),
+    (384, 1, 'activated', 'put_counters', 1, 'self', 1, NULL, NULL, NULL, 'charge', NULL, NULL, NULL, NULL, NULL),
+    (384, 1, 'triggered', 'remove_counters_for_mana', 0, 'self', 2, NULL, NULL, '{W}|{U}|{B}|{R}|{G}', 'charge', NULL, NULL, NULL, NULL, NULL),
+    (385, 2, 'triggered', 'draw', 2, 'you', 2, 'no_target_chosen', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (386, 1, 'triggered', 'put_counters', 1, 'self', 1, NULL, NULL, NULL, 'charge', NULL, NULL, NULL, NULL, NULL),
+    (386, 1, 'activated', 'attach', 0, 'creature', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'you_control'),
+    (388, 1, 'activated', 'draw', 1, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (391, 1, 'activated', 'untap', 0, 'permanent', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'land'),
+    (392, 1, 'activated', 'gain_life', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL, NULL),
+    (393, 1, 'activated', 'put_counters', 1, 'self', 1, NULL, NULL, NULL, 'charge', NULL, NULL, NULL, NULL, NULL),
+    (393, 1, 'triggered', 'remove_counters_for_mana', 0, 'self', 2, NULL, NULL, '{R}', 'charge', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, continuous_operation,
+                          continuous_power, continuous_toughness, target_optional) VALUES
+    (385, 1, 'triggered', 'apply_continuous', 0, 'creature', 2, 'adjust_stats', -3, -3, 1),
+    (386, 1, 'activated', 'apply_continuous', 0, 'attached', 2, 'adjust_stats', 1, 1, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, look_filter, link)
+    VALUES (389, 1, 'triggered', 'exile_chosen', 1, 'you', 2, 1, 'nonartifact nonland', 'exiled_with_source');
 -- Original fixtures for the monarch, linked exile and blink (Stage 7 part 4, lane I).
 -- Crown Bearer makes its controller the monarch; Throne Guard punishes attacking the monarch;
 -- Court Jailer exiles until an opponent becomes the monarch; Royal Herald checks "if you're the

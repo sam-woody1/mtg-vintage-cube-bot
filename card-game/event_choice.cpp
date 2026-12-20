@@ -23,9 +23,14 @@ bool choose_game_event(Battle& b, int player, int request_id, int selection,
         auto& options = b.pending_mana_choice->options;
         accepted = distribution.empty() && static_cast<std::size_t>(selection) < options.size();
         if (accepted) {
-            add_mana(b.players[b.pending_mana_choice->player].mana, options[static_cast<std::size_t>(selection)]);
+            const auto choice = *b.pending_mana_choice;
+            add_mana(b.players[choice.player].mana, options[static_cast<std::size_t>(selection)]);
             b.pending_mana_choice.reset();
             b.pending_event_choice.reset();
+            if (choice.more > 0) {   // the next mana is a choice of its own
+                engine_detail::start_mana_choice(b, choice.player, choice.options, choice.more);
+                return true;
+            }
         }
     } else if (b.pending_legend_rule) {
         const auto ids = b.pending_legend_rule->object_ids;
@@ -71,7 +76,7 @@ bool engine_detail::start_legend_rule_choice(Battle& b) {
     return false;
 }
 
-void engine_detail::start_mana_choice(Battle& b, int player, const std::vector<mana_cost>& options) {
+void engine_detail::start_mana_choice(Battle& b, int player, const std::vector<mana_cost>& options, int times) {
     event_choice choice{b.next_event_choice_id++, player, event_choice_kind::mana, {}};
     for (const auto& option : options) {
         std::string text = "add ";
@@ -81,6 +86,6 @@ void engine_detail::start_mana_choice(Battle& b, int player, const std::vector<m
             for (int i = 0; i < count; ++i) text += std::string("{") + symbol + "}";
         choice.options.push_back({0, text});
     }
-    b.pending_mana_choice = mana_choice{player, options};
+    b.pending_mana_choice = mana_choice{player, options, times - 1};
     b.pending_event_choice = std::move(choice);
 }

@@ -105,8 +105,33 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
         for (const auto& basic : basic_land_types())
             if (current_has_subtype(b, object, basic.subtype)) add_option(intrinsic.options, basic.mana);
     if (!intrinsic.options.empty()) result.push_back(std::move(intrinsic));
-    for (const auto& ability : object.source->mana_abilities)
-        if (!ability.exile_from_hand) result.push_back(ability);
+    for (const auto& ability : object.source->mana_abilities) {
+        if (ability.exile_from_hand) continue;
+        result.push_back(ability);
+        auto& options = result.back().options;
+        if (ability.variable == mana_variable::imprinted_colors) {
+            // "One mana of any of the exiled card's colors": the colors of the cards exiled with it.
+            color_mask colors = 0;
+            for (const auto& link : b.linked_exiles)
+                if (link.source_object_id == object.id)
+                    for (const auto& exiled : b.exile)
+                        if (exiled.identity.id == link.card) colors |= printed_colors(*exiled.source);
+            options.erase(std::remove_if(options.begin(), options.end(), [colors](const mana_cost& option) {
+                return (cost_colors(option) & colors) == 0;
+            }), options.end());
+        } else if (ability.variable == mana_variable::source_power) {
+            // "X mana in any combination of {U} and/or {R}, where X is its power": option k is X-k
+            // of the first and k of the second. With power 0 or less there is nothing to add.
+            const auto first = ability.options[0], second = ability.options[1];
+            const int power = current_power(b, object);
+            options.clear();
+            for (int k = 0; power > 0 && k <= power; ++k) {
+                mana_pool mix;
+                for (int i = 0; i < power; ++i) add_mana(mix, i < power - k ? first : second);
+                options.push_back(to_cost(mix));
+            }
+        }
+    }
     return result;
 }
 
@@ -153,6 +178,15 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (ability == abilities.end() || static_cast<std::size_t>(option) >= ability->options.size()) return false;
     if (!engine_detail::activation_condition_met(b, player, source, ability->condition)) return false;
     if (ability->tap_source && (!source || !can_tap_as_cost(b, *source))) return false;
+    // Exhaust: once per permanent. "Activate only once each turn."
+    if (ability->exhaust && (!source || std::count(source->exhausted_mana_abilities.begin(),
+                                                   source->exhausted_mana_abilities.end(), ability_index) > 0))
+        return false;
+    if (ability->once_per_turn) {
+        if (!source) return false;
+        const auto last = source->mana_ability_turns.find(ability_index);
+        if (last != source->mana_ability_turns.end() && last->second == b.turn_number) return false;
+    }
     // "Remove a charge counter from this artifact": only counters it has.
     if (ability->remove_counter_count > 0 &&
         (!source || source->counter_count(ability->remove_counter_kind) < ability->remove_counter_count))
@@ -162,14 +196,16 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (!sacrifices) return false;
     auto& state = b.players[player];
     if (ability->life > state.life) return false;   // rule 119.4: a player can pay only life they have
-    const auto cost = choose_payment(state.mana, state.life - ability->life, ability->cost, choice, allocation);
+    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, ability->cost, choice,
+                                                       allocation);
     if (!cost) return false;
-    mana_pool remaining = state.mana;
-    if (!(allocation ? pay(remaining, cost->mana, *allocation) : pay(remaining, cost->mana))) return false;
 
     // Pay every cost, then produce the mana and apply the rest of the ability.
-    state.mana = remaining;
+    state.mana = cost->mana;
+    state.restricted_mana = cost->restricted;
     if (ability->tap_source) source->tapped = true;
+    if (ability->exhaust) source->exhausted_mana_abilities.push_back(ability_index);
+    if (ability->once_per_turn) source->mana_ability_turns[ability_index] = b.turn_number;
     if (ability->remove_counter_count > 0) {
         const auto found = source->counters.find(ability->remove_counter_kind);
         if ((found->second -= ability->remove_counter_count) == 0) source->counters.erase(found);

@@ -531,10 +531,15 @@ struct lister {
                                        cost_card_sets);
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id);
-        const auto sets = target_choices(b, player, targets_needed(definition, effect_event::activated, ability.index,
-                                                                source_id), 0);
+        const bool x_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [&](const effect& e) {
+            return e.targets_x && e.event == effect_event::activated && e.ability_index == ability.index;
+        });
         std::size_t variants = 0;
-        for (const int x : xs)
+        for (const int x : xs) {
+            // "Untap X target lands": X targets, so the choices depend on X.
+            const auto sets = target_choices(b, player, targets_needed(definition, effect_event::activated, ability.index,
+                                                                    source_id, {},
+                                                                    x_targets ? static_cast<std::size_t>(x) : 0), 0);
             for (const auto& life : phyrexian_choices(ability.mana.phyrexian_count()))
                 for (const auto& sacrificed : sacrifices)
                     for (const auto& discarded : discards)
@@ -552,6 +557,7 @@ struct lister {
                                     return activate_action{source_id, ability.index, targets, payment};
                                 });
                             }
+        }
     }
 
     void mana_activations(int object_id, const std::vector<mana_ability>& abilities) const {
@@ -863,7 +869,9 @@ struct lister {
     void replacement() const {
         const auto choice = zone_choice_for(b, player);
         if (!choice) return;
-        const int count = choice->kind == zone_choice_kind::pay_life ? 2 : static_cast<int>(choice->options.size());
+        // discard_land: 0 declines, N discards the Nth listed land card.
+        const int count = choice->kind == zone_choice_kind::pay_life ? 2
+                        : static_cast<int>(choice->options.size()) + (choice->kind == zone_choice_kind::discard_land);
         for (int selection = 0; selection < count; ++selection) probe(replacement_action{choice->id, selection});
     }
 

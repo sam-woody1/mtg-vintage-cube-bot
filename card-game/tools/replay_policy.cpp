@@ -142,7 +142,9 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::advance: break;
         case decision_kind::replacement: {
             const auto choice = zone_choice_for(b, player);
-            const int selection = choice->kind == zone_choice_kind::pay_life && b.players[player].life > 6 ? 1 : 0;
+            // Pay life while it is cheap; discard the first land card for "you may discard a land card instead".
+            const int selection = choice->kind == zone_choice_kind::discard_land ? 1
+                                : choice->kind == zone_choice_kind::pay_life && b.players[player].life > 6 ? 1 : 0;
             action.payload = replacement_action{choice->id, selection};
             break;
         }

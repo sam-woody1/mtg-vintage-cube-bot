@@ -1558,6 +1558,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1318, 'Black Lotus', '{0}', '{T}, Sacrifice this artifact: Add three mana of any one color.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1318, 'Artifact');
 
+-- Chrome Mox (CubeList.txt line 319) https://scryfall.com/card/2xm/240/chrome-mox
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1319, 'Chrome Mox', '{0}', 'Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.
+{T}: Add one mana of any of the exiled card''s colors.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1319, 'Artifact');
+
 -- Gleemox (CubeList.txt line 320) https://scryfall.com/card/prm/26584/gleemox
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1320, 'Gleemox', '{0}', '{T}: Add one mana of any color.
@@ -1574,10 +1580,22 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1322, 'Lotus Petal', '{0}', '{T}, Sacrifice this artifact: Add one mana of any color.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1322, 'Artifact');
 
+-- Mana Crypt (CubeList.txt line 323) https://scryfall.com/card/2xm/270/mana-crypt
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1323, 'Mana Crypt', '{0}', 'At the beginning of your upkeep, flip a coin. If you lose the flip, this artifact deals 3 damage to you.
+{T}: Add {C}{C}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1323, 'Artifact');
+
 -- Mishra's Bauble (CubeList.txt line 324) https://scryfall.com/card/2xm/274/mishras-bauble
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1324, 'Mishra''s Bauble', '{0}', '{T}, Sacrifice this artifact: Look at the top card of target player''s library. Draw a card at the beginning of the next turn''s upkeep.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1324, 'Artifact');
+
+-- Mox Diamond (CubeList.txt line 325) https://scryfall.com/card/tpr/228/mox-diamond
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1325, 'Mox Diamond', '{0}', 'If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don''t, put it into its owner''s graveyard.
+{T}: Add one mana of any color.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1325, 'Artifact');
 
 -- Mox Emerald (CubeList.txt line 326) https://scryfall.com/card/ydmu/36/mox-emerald
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1620,6 +1638,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1333, 'Zuran Orb', '{0}', 'Sacrifice a land: You gain 2 life.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1333, 'Artifact');
 
+-- Candelabra of Tawnos (CubeList.txt line 334) https://scryfall.com/card/me4/187/candelabra-of-tawnos
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1334, 'Candelabra of Tawnos', '{1}', '{X}, {T}: Untap X target lands.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1334, 'Artifact');
+
 -- Chromatic Star (CubeList.txt line 335) https://scryfall.com/card/tsr/263/chromatic-star
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1335, 'Chromatic Star', '{1}', '{1}, {T}, Sacrifice this artifact: Add one mana of any color.
@@ -1637,6 +1660,20 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Equip {1}', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1339, 'Artifact');
 INSERT INTO card_subtypes VALUES (1339, 'Equipment');
+
+-- Mana Vault (CubeList.txt line 340) https://scryfall.com/card/2x2/308/mana-vault
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1340, 'Mana Vault', '{1}', 'This artifact doesn''t untap during your untap step.
+At the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.
+At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.
+{T}: Add {C}{C}{C}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1340, 'Artifact');
+
+-- Manifold Key (CubeList.txt line 341) https://scryfall.com/card/clb/319/manifold-key
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1341, 'Manifold Key', '{1}', '{1}, {T}: Untap another target artifact.
+{3}, {T}: Target creature can''t be blocked this turn.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1341, 'Artifact');
 
 -- Retrofitter Foundry (CubeList.txt line 342) https://scryfall.com/card/c18/57/retrofitter-foundry
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1751,6 +1788,18 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}: Add {W} or {U}. This artifact deals 1 damage to you.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1359, 'Artifact');
 
+-- Umezawa's Jitte (CubeList.txt line 361) https://scryfall.com/card/bok/163/umezawas-jitte
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1361, 'Umezawa''s Jitte', '{2}', 'Whenever equipped creature deals combat damage, put two charge counters on Umezawa''s Jitte.
+Remove a charge counter from Umezawa''s Jitte: Choose one —
+• Equipped creature gets +2/+2 until end of turn.
+• Target creature gets -1/-1 until end of turn.
+• You gain 2 life.
+Equip {2}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1361, 'Artifact');
+INSERT INTO card_supertypes VALUES (1361, 'Legendary');
+INSERT INTO card_subtypes VALUES (1361, 'Equipment');
+
 -- Basalt Monolith (CubeList.txt line 362) https://scryfall.com/card/2xm/232/basalt-monolith
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1362, 'Basalt Monolith', '{3}', 'This artifact doesn''t untap during your untap step.
@@ -1758,15 +1807,43 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {3}: Untap this artifact.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1362, 'Artifact');
 
+-- Coalition Relic (CubeList.txt line 363) https://scryfall.com/card/dmc/180/coalition-relic
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1363, 'Coalition Relic', '{3}', '{T}: Add one mana of any color.
+{T}: Put a charge counter on this artifact.
+At the beginning of your first main phase, remove all charge counters from this artifact. Add one mana of any color for each charge counter removed this way.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1363, 'Artifact');
+
 -- Crucible of Worlds (CubeList.txt line 364) https://scryfall.com/card/2x2/303/crucible-of-worlds
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1364, 'Crucible of Worlds', '{3}', 'You may play lands from your graveyard.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1364, 'Artifact');
 
+-- The One Ring (CubeList.txt line 369) https://scryfall.com/card/ltr/246/the-one-ring
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1369, 'The One Ring', '{4}', 'Indestructible
+When The One Ring enters, if you cast it, you gain protection from everything until your next turn.
+At the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.
+{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1369, 'Artifact');
+INSERT INTO card_supertypes VALUES (1369, 'Legendary');
+INSERT INTO card_keywords VALUES (1369, 'indestructible');
+
 -- Memory Jar (CubeList.txt line 370) https://scryfall.com/card/vma/276/memory-jar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1370, 'Memory Jar', '{5}', '{T}, Sacrifice this artifact: Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1370, 'Artifact');
+
+-- The Mightstone and Weakstone (CubeList.txt line 371) https://scryfall.com/card/bro/238/the-mightstone-and-weakstone
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1371, 'The Mightstone and Weakstone', '{5}', 'When The Mightstone and Weakstone enters, choose one —
+• Draw two cards.
+• Target creature gets -5/-5 until end of turn.
+{T}: Add {C}{C}. This mana can''t be spent to cast nonartifact spells.
+(Melds with Urza, Lord Protector.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1371, 'Artifact');
+INSERT INTO card_supertypes VALUES (1371, 'Legendary');
+INSERT INTO card_subtypes VALUES (1371, 'Powerstone');
 
 -- Coveted Jewel (CubeList.txt line 372) https://scryfall.com/card/msc/196/coveted-jewel
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1971,6 +2048,14 @@ INSERT INTO card_types VALUES (1414, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1414, 'Legendary');
 INSERT INTO card_subtypes VALUES (1414, 'Dack');
 
+-- Vivi Ornitier (CubeList.txt line 418) https://scryfall.com/card/fin/248/vivi-ornitier
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1418, 'Vivi Ornitier', '{1}{U}{R}', '{0}: Add X mana in any combination of {U} and/or {R}, where X is Vivi Ornitier''s power. Activate only during your turn and only once each turn.
+Whenever you cast a noncreature spell, put a +1/+1 counter on Vivi Ornitier and it deals 1 damage to each opponent.', 0, 3, NULL);
+INSERT INTO card_types VALUES (1418, 'Creature');
+INSERT INTO card_supertypes VALUES (1418, 'Legendary');
+INSERT INTO card_subtypes VALUES (1418, 'Wizard');
+
 -- Deathrite Shaman (CubeList.txt line 420) https://scryfall.com/card/rvr/175/deathrite-shaman
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1420, 'Deathrite Shaman', '{B/G}', '{T}: Exile target land card from a graveyard. Add one mana of any color. (Activate only as an instant.)
@@ -2097,6 +2182,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1442, 'Relic of Sauron', '{4}', '{T}: Add two mana in any combination of {U}, {B}, and/or {R}.
 {3}, {T}: Draw two cards, then discard a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1442, 'Artifact');
+
+-- Loot, the Pathfinder (CubeList.txt line 443) https://scryfall.com/card/dft/212/loot-the-pathfinder
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1443, 'Loot, the Pathfinder', '{2}{G}{U}{R}', 'Double strike, vigilance, haste
+Exhaust — {G}, {T}: Add three mana of any one color. (Activate each exhaust ability only once.)
+Exhaust — {U}, {T}: Draw three cards.
+Exhaust — {R}, {T}: Loot deals 3 damage to any target.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1443, 'Creature');
+INSERT INTO card_supertypes VALUES (1443, 'Legendary');
+INSERT INTO card_subtypes VALUES (1443, 'Beast'), (1443, 'Noble');
+INSERT INTO card_keywords VALUES (1443, 'vigilance'), (1443, 'haste'), (1443, 'double_strike');
 
 -- Aragorn, King of Gondor (CubeList.txt line 444) https://scryfall.com/card/ltc/5/aragorn-king-of-gondor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2620,6 +2716,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}: Add one mana of any color. Spend this mana only to cast an artifact spell.
 {3}, {T}, Sacrifice an artifact: Create a 3/3 colorless Robot Villain artifact creature token named Doombot. Activate only as a sorcery.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1525, 'Land');
+
+-- City of Traitors (CubeList.txt line 526) https://scryfall.com/card/tpr/237/city-of-traitors
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1526, 'City of Traitors', '', 'When you play another land, sacrifice this land.
+{T}: Add {C}{C}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1526, 'Land');
 
 -- Flooded Strand (CubeList.txt line 527) https://scryfall.com/card/mh3/220/flooded-strand
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

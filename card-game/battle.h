@@ -137,6 +137,10 @@ struct Battle {
     std::vector<combat_restriction> combat_restrictions;   // this turn's; cleared at cleanup
     // The tokens the last create_tokens call made ("attach this Equipment to it").
     std::vector<int> last_created_tokens;
+    // The counters each permanent had as it left the battlefield (rule 608.2h), by its ID there.
+    std::map<int, std::map<std::string, int>> last_known_counters;
+    // What each Equipment or Aura was attached to as it left the battlefield, by its ID there.
+    std::map<int, int> last_known_attachment;
     int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
@@ -185,6 +189,18 @@ namespace engine_detail {
 bool sorcery_timing(const Battle& b, int player);
 void complete_cleanup(Battle& b);
 void finish_game(Battle& b, int winner);
+
+// How a cost that isn't a spell's (an ability's, "you may pay {4}") is paid: the player's pools
+// after it and the life to pay. Restricted mana that may be spent on such a cost goes first.
+struct cost_payment {
+    mana_pool mana;
+    std::vector<restricted_mana> restricted;
+    int life = 0;
+};
+// `life`: the life the player has left for the cost's Phyrexian symbols.
+std::optional<cost_payment> plan_cost_payment(const Player& p, int life, const mana_cost& cost,
+                                              const cost_choice& choice,
+                                              const std::optional<mana_pool>& allocation = std::nullopt);
 
 // The resolution choice of type Request that is waiting for an answer, if that is the one.
 template <class Request>

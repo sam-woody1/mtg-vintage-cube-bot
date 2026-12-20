@@ -157,6 +157,10 @@ enum class effect_action {
     separate_piles,          // the controller separates the player's permanents into two piles; the player
                              // sacrifices the pile of their choice
     gain_level,              // a Class becomes level `amount` (rule 716)
+    flip_coin,               // the controller flips a coin (the game's seeded rng); 'won_flip' / 'lost_flip' rows read it
+    pay_mana,                // "you may pay {N}": the controller pays `mana` or declines; "if you do" follows a payment
+    remove_counters_for_mana,   // remove every `counter_kind` counter from the source; add one of `mana` for each
+    player_protection,       // the controller gains protection from everything until their next turn
     become_monarch,          // its controller becomes the monarch (rule 724)
     create_linked_token,     // "the exiled card's owner creates an X/X token, where X is the mana value of
                              // the exiled card": for the cards still exiled with the source
@@ -199,7 +203,8 @@ enum class target_kind {
     countered_source,  // "that permanent": the source of the ability an earlier counter instruction
                        // of this ability countered, if it is still on the battlefield
     created_token,     // "it": a token this ability's earlier create_token instruction created
-    event_targets      // "those permanents": the permanents the spell that triggered this targets
+    event_targets,     // "those permanents": the permanents the spell that triggered this targets
+    attached           // "equipped creature": the permanent the source Equipment is attached to as it resolves
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -374,6 +379,10 @@ enum class effect_condition {
     source_matches,     // the source permanent, as it is now, matches condition_filter ("If this
                         // creature is a Spirit"); nothing happens once it has left the battlefield
     if_you_didnt,       // the previous "you may" instruction of this ability wasn't done ("If you don't")
+    lost_flip,          // the controller lost this ability's earlier coin flip ("If you lose the flip")
+    won_flip,           // ... or won it
+    no_target_chosen,   // every "up to" target of this ability was left unchosen: the other mode of
+                        // "choose one - <this>; or <something with a target>"
     monarch,            // its controller is the monarch as it resolves ("If you're the monarch")
     it_returned_to_you, // a 'delayed' row after return_it: the card returned to the battlefield under
                         // the ability's controller's control ("If it entered under your control")
@@ -490,6 +499,12 @@ struct effect {
     // "It's a Phyrexian in addition to its other types": each object this instruction puts onto
     // the battlefield has these subtypes for as long as it stays there.
     std::vector<std::string> then_subtypes{};
+    // The amount is the number of `counter_kind` counters on the source (as it last existed, if it
+    // has left): "you lose 1 life for each burden counter on this" (amount_from 'source_counters').
+    bool amount_is_source_counters = false;
+    // "Untap X target lands": this instruction has X targets, all different, X being the {X} paid
+    // for the activated ability (cost_choice::x).
+    bool targets_x = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -574,6 +589,9 @@ struct activated_ability {
     // "{cost}: Level N" (rule 716.2a): this Class becomes level N. Only while it is level N-1,
     // and only as a sorcery. 0: not a level ability.
     int level_up = 0;
+    // Exhaust (rule 702.177): it can be activated only once for as long as the permanent stays the
+    // same object (permanent::exhausted_abilities).
+    bool exhaust = false;
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -584,6 +602,17 @@ enum class mana_restriction {
     none,
     artifact_spells,                  // spend only to cast artifact spells
     legendary_spells_uncounterable,   // only legendary spells, which then can't be countered
+    not_nonartifact_spells,           // "can't be spent to cast nonartifact spells": artifact spells, and
+                                      // anything that isn't casting a spell (ability costs, "unless you pay")
+};
+
+// A mana ability whose output isn't fixed by its `options` alone.
+enum class mana_variable {
+    none,
+    imprinted_colors,   // "one mana of any of the exiled card's colors": the options that are a color of a
+                        // card exiled with the source (link 'exiled_with_source'); no mana if there is none
+    source_power        // "X mana in any combination of {U} and/or {R}, where X is its power": its two
+                        // options, X in all, option k being X-k of the first and k of the second
 };
 
 // A mana ability resolves immediately and adds exactly one of `options` to the pool.
@@ -608,6 +637,9 @@ struct mana_ability {
     int remove_counter_count = 0;
     // "If there are no <kind> counters on this permanent, sacrifice it": after the mana is added.
     bool sacrifice_if_no_counters = false;
+    mana_variable variable = mana_variable::none;
+    bool exhaust = false;         // activated only once per permanent (permanent::exhausted_mana_abilities)
+    bool once_per_turn = false;   // "Activate only once each turn" (permanent::mana_ability_turns)
 };
 
 // A triggered ability: when its condition matches a game event, the effect rows with event
@@ -635,6 +667,9 @@ struct triggered_ability {
     // A Class's ability (rule 716): with event becomes_level, "when this Class becomes level N";
     // any other event: the Class has the ability only while its level is N or greater. 0: always.
     int class_level = 0;
+    // An intervening "if this artifact is tapped" (rule 603.4): the source permanent must match as
+    // the event happens; its rows check it again with 'source_matches'. Empty: none.
+    target_filter if_source_filter{};
     // The monarch (rule 724) as the event happens. you_attacked (player_attacks): one or more of
     // the creatures attack the ability's controller, who is the monarch ("whenever an opponent
     // attacks you while you're the monarch"). attacked (attacks): the creature attacks a player

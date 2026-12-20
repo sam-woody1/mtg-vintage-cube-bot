@@ -160,6 +160,7 @@ struct resolution_progress {
     int pile_stage = 0;
     int pile_player = -1;
     std::vector<int> pile;
+    std::optional<bool> flip_won;   // this ability's last coin flip (flip_coin), if it has flipped
     // The physical card (card_identity::id) the last return_it instruction returned to the
     // battlefield ("If it entered under your control"); 0: none.
     int returned_card = 0;

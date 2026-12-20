@@ -80,6 +80,17 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->sorcery_speed && !engine_detail::sorcery_timing(b, player)) return false;
     // "Level N" (rule 716.2a): only while the Class is level N-1.
     if (ability->level_up > 0 && (!source || source->class_level != ability->level_up - 1)) return false;
+    // Exhaust: once for as long as this permanent stays the same object.
+    if (ability->exhaust && std::count(source->exhausted_abilities.begin(), source->exhausted_abilities.end(),
+                                       ability_index) > 0)
+        return false;
+    // "{X}, {T}: Untap X target lands": the ability has X targets.
+    const bool cost_x = ability->mana.x_count > 0;
+    if (cost_x && payment.choice.x < 0) return false;
+    const bool x_targets = cost_x && std::any_of(definition.effects.begin(), definition.effects.end(),
+        [ability_index](const effect& item) {
+            return item.targets_x && item.event == effect_event::activated && item.ability_index == ability_index;
+        });
     // Loyalty abilities (rule 606.3): once per turn per permanent, at sorcery speed unless a static
     // allows more; the cost can't remove more loyalty counters than it has (606.4).
     int loyalty_removed = 0;
@@ -110,7 +121,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (std::none_of(instructions.begin(), instructions.end(), [ability_index](const effect& item) {
         return item.event == effect_event::activated && item.ability_index == ability_index;
     })) return false;
-    auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index, source_id),
+    auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index, source_id, {},
+                                                      x_targets ? static_cast<std::size_t>(payment.choice.x) : 0),
                                     targets, player);
     if (!captured) return false;
     const auto sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices,
@@ -124,18 +136,19 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     // -X is paid in loyalty, not mana: the mana side sees no X.
     cost_choice mana_choice = payment.choice;
     if (ability->loyalty_x) mana_choice.x = 0;
-    const auto cost = choose_payment(state.mana, state.life - ability->life, ability->mana, mana_choice,
-                                     payment.mana);
-    if (!cost || ability->life > state.life) return false;   // rule 119.4
-    mana_pool remaining = state.mana;
-    if (!(payment.mana ? pay(remaining, cost->mana, *payment.mana) : pay(remaining, cost->mana))) return false;
+    if (ability->life > state.life) return false;   // rule 119.4
+    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, ability->mana, mana_choice,
+                                                       payment.mana);
+    if (!cost) return false;
 
     stack_entry entry{stack_entry_kind::activated_ability, player, definition,
                       effect_event::activated, std::move(*captured), ability_index};
     entry.source_object_id = source ? source_id : 0;
-    if (ability->loyalty_x) entry.x = payment.choice.x;
+    if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
     engine_detail::push_stack(b, std::move(entry));
-    state.mana = remaining;
+    state.mana = cost->mana;
+    state.restricted_mana = cost->restricted;
+    if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) source->tapped = true;
     for (const int id : payment.choice.tap_ids) find_permanent(b, id)->tapped = true;

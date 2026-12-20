@@ -5,7 +5,8 @@
 // `source_object_id` is the ability's source on the battlefield, which an "another" target
 // can't be.
 // `divided_targets`: how many targets a divided instruction (effect::divided) has, the size of
-// the division; 0 gives it one target that may be left unchosen and gets everything.
+// the division; 0 gives it one target that may be left unchosen and gets everything. For an
+// activated ability with a targets_x instruction ("untap X target lands") it is X instead.
 std::vector<target_spec> targets_needed(const card& c, effect_event event = effect_event::cast,
                                         int ability_index = 1, int source_object_id = 0,
                                         const std::vector<int>& modes = {}, std::size_t divided_targets = 0);
@@ -64,6 +65,9 @@ bool is_chosen_target(target_kind kind);
 // An "up to" target left unchosen: no player and no object.
 bool no_target(const target& selection);
 bool no_target(const stack_target& stored);
+// What targets_needed takes as `divided_targets` for this entry: the size of its division, or X
+// for an activated ability with a targets_x instruction.
+std::size_t counted_targets(const stack_entry& entry);
 // Untaps a permanent, unless a stun counter is removed instead (rule 122.1d). True if it untapped.
 bool untap_permanent(permanent& object);
 target locate_target(const Battle& b, const stack_target& stored);

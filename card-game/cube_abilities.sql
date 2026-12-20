@@ -2950,3 +2950,143 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (1184, 1, 'cast', 'play_from_graveyard', 0, 'you'),
     (1184, 2, 'cast', 'exile_instead_of_graveyard', 0, 'you');
+-- Stage 7 part 4 (lane J): mana rocks and artifact abilities.
+
+-- Manifold Key: {1}, {T}: Untap another target artifact. / {3}, {T}: Target creature can't be
+-- blocked this turn.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source)
+    VALUES (1341, 1, '{1}', 1), (1341, 2, '{3}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1341, 1, 'activated', 'untap', 0, 'permanent', 1, 'another artifact'),
+    (1341, 1, 'activated', 'cant_be_blocked', 0, 'creature', 2, NULL);
+
+-- City of Traitors: When you play another land, sacrifice this land. / {T}: Add {C}{C}.
+UPDATE cards SET produces = '{C}{C}' WHERE id = 1526;
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES (1526, 1, 'plays_land', 'another', 'you');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1526, 1, 'triggered', 'sacrifice_source', 0, 'none', 1);
+
+-- Mana Crypt: At the beginning of your upkeep, flip a coin. If you lose the flip, this artifact
+-- deals 3 damage to you. / {T}: Add {C}{C}.
+UPDATE cards SET produces = '{C}{C}' WHERE id = 1323;
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1323, 1, 'step_begins', 'any', 'you', 'upkeep');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition) VALUES
+    (1323, 1, 'triggered', 'flip_coin', 0, 'you', 1, NULL),
+    (1323, 2, 'triggered', 'damage', 3, 'you', 1, 'lost_flip');
+
+-- Mana Vault: This artifact doesn't untap during your untap step. / At the beginning of your
+-- upkeep, you may pay {4}. If you do, untap this artifact. / At the beginning of your draw step,
+-- if this artifact is tapped, it deals 1 damage to you. / {T}: Add {C}{C}{C}.
+UPDATE cards SET produces = '{C}{C}{C}' WHERE id = 1340;
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (1340, 1, 'doesnt_untap', 'self');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, if_source_matches) VALUES
+    (1340, 1, 'step_begins', 'any', 'you', 'upkeep', NULL),
+    (1340, 2, 'step_begins', 'any', 'you', 'draw', 'tapped');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mana, condition,
+                          condition_filter) VALUES
+    (1340, 1, 'triggered', 'pay_mana', 0, 'you', 1, '{4}', NULL, NULL),
+    (1340, 2, 'triggered', 'untap_source', 0, 'none', 1, NULL, 'if_you_did', NULL),
+    (1340, 1, 'triggered', 'damage', 1, 'you', 2, NULL, 'source_matches', 'tapped');
+
+-- The One Ring (legendary): Indestructible / When The One Ring enters, if you cast it, you gain
+-- protection from everything until your next turn. / At the beginning of your upkeep, you lose 1
+-- life for each burden counter on The One Ring. / {T}: Put a burden counter on The One Ring, then
+-- draw a card for each burden counter on The One Ring.
+-- ("If you cast it" is entering from the stack: a permanent spell's controller is who cast it.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, from_zone) VALUES
+    (1369, 1, 'enters', 'self', 'any', NULL, 'stack'),
+    (1369, 2, 'step_begins', 'any', 'you', 'upkeep', NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1369, 3, '', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, amount_from,
+                          until_your_next_turn) VALUES
+    (1369, 1, 'triggered', 'player_protection', 0, 'you', 1, NULL, NULL, 1),
+    (1369, 1, 'triggered', 'lose_life', 0, 'you', 2, 'burden', 'source_counters', NULL),
+    (1369, 1, 'activated', 'put_counters', 1, 'self', 3, 'burden', NULL, NULL),
+    (1369, 2, 'activated', 'draw', 0, 'you', 3, 'burden', 'source_counters', NULL);
+
+-- Coalition Relic: {T}: Add one mana of any color. / {T}: Put a charge counter on this artifact. /
+-- At the beginning of your first main phase, remove all charge counters from this artifact. Add
+-- one mana of any color for each charge counter removed this way.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1363, 1, '{W}|{U}|{B}|{R}|{G}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1363, 2, '', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1363, 3, 'step_begins', 'any', 'you', 'main1');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, mana) VALUES
+    (1363, 1, 'activated', 'put_counters', 1, 'self', 2, 'charge', NULL),
+    (1363, 1, 'triggered', 'remove_counters_for_mana', 0, 'self', 3, 'charge', '{W}|{U}|{B}|{R}|{G}');
+
+-- The Mightstone and Weakstone (legendary): When The Mightstone and Weakstone enters, choose one --
+-- Draw two cards. / Target creature gets -5/-5 until end of turn. / {T}: Add {C}{C}. This mana
+-- can't be spent to cast nonartifact spells. (Melds with Urza, Lord Protector: reminder text; the
+-- melding is Urza's ability, and Urza isn't in the cube.)
+-- The modes are an "up to one target" row and a row that happens when no target was chosen.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1371, 1, 'enters', 'self');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, spend_restriction)
+    VALUES (1371, 2, '{C}{C}', 'not_nonartifact_spells');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, continuous_operation,
+                          continuous_power, continuous_toughness, target_optional, condition) VALUES
+    (1371, 1, 'triggered', 'apply_continuous', 0, 'creature', 1, 'adjust_stats', -5, -5, 1, NULL),
+    (1371, 2, 'triggered', 'draw', 2, 'you', 1, NULL, NULL, NULL, NULL, 'no_target_chosen');
+
+-- Umezawa's Jitte (legendary): Whenever equipped creature deals combat damage, put two charge
+-- counters on Umezawa's Jitte. / Remove a charge counter from Umezawa's Jitte: Choose one --
+-- Equipped creature gets +2/+2 until end of turn. / Target creature gets -1/-1 until end of turn. /
+-- You gain 2 life. / Equip {2}
+-- (The modal ability is three abilities with the same cost, one for each mode.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1361, 1, 'deals_any_combat_damage', 'attached');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed, remove_counter_kind,
+                                      remove_counter_count) VALUES
+    (1361, 2, '', 0, 'charge', 1),
+    (1361, 3, '', 0, 'charge', 1),
+    (1361, 4, '', 0, 'charge', 1),
+    (1361, 5, '{2}', 1, NULL, 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, continuous_operation,
+                          continuous_power, continuous_toughness, counter_kind, target_filter) VALUES
+    (1361, 1, 'triggered', 'put_counters', 2, 'self', 1, NULL, NULL, NULL, 'charge', NULL),
+    (1361, 1, 'activated', 'apply_continuous', 0, 'attached', 2, 'adjust_stats', 2, 2, NULL, NULL),
+    (1361, 1, 'activated', 'apply_continuous', 0, 'creature', 3, 'adjust_stats', -1, -1, NULL, NULL),
+    (1361, 1, 'activated', 'gain_life', 2, 'you', 4, NULL, NULL, NULL, NULL, NULL),
+    (1361, 1, 'activated', 'attach', 0, 'creature', 5, NULL, NULL, NULL, NULL, 'you_control');
+
+-- Vivi Ornitier (legendary): {0}: Add X mana in any combination of {U} and/or {R}, where X is Vivi
+-- Ornitier's power. Activate only during your turn and only once each turn. / Whenever you cast a
+-- noncreature spell, put a +1/+1 counter on Vivi Ornitier and it deals 1 damage to each opponent.
+INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, tap_source, produces, condition, variable,
+                                 once_per_turn)
+    VALUES (1418, 1, '{0}', 0, '{U}|{R}', 'your_turn', 'source_power', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter)
+    VALUES (1418, 2, 'cast', 'any', 'you', 'noncreature');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind) VALUES
+    (1418, 1, 'triggered', 'put_counters', 1, 'self', 2, '+1/+1'),
+    (1418, 2, 'triggered', 'damage', 1, 'each_opponent', 2, NULL);
+
+-- Loot, the Pathfinder (legendary): Double strike, vigilance, haste / Exhaust -- {G}, {T}: Add
+-- three mana of any one color. / Exhaust -- {U}, {T}: Draw three cards. / Exhaust -- {R}, {T}:
+-- Loot deals 3 damage to any target. (Activate each exhaust ability only once.)
+INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, produces, exhaust)
+    VALUES (1443, 1, '{G}', '{W}{W}{W}|{U}{U}{U}|{B}{B}{B}|{R}{R}{R}|{G}{G}{G}', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, exhaust)
+    VALUES (1443, 2, '{U}', 1, 1), (1443, 3, '{R}', 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1443, 1, 'activated', 'draw', 3, 'you', 2),
+    (1443, 1, 'activated', 'damage', 3, 'any', 3);
+
+-- Chrome Mox: Imprint -- When this artifact enters, you may exile a nonartifact, nonland card from
+-- your hand. / {T}: Add one mana of any of the exiled card's colors.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1319, 2, 'enters', 'self');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, variable)
+    VALUES (1319, 1, '{W}|{U}|{B}|{R}|{G}', 'imprinted_colors');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, look_filter, link)
+    VALUES (1319, 1, 'triggered', 'exile_chosen', 1, 'you', 2, 1, 'nonartifact nonland', 'exiled_with_source');
+
+-- Mox Diamond: If this artifact would enter, you may discard a land card instead. If you do, put
+-- this artifact onto the battlefield. If you don't, put it into its owner's graveyard. / {T}: Add
+-- one mana of any color.
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (1325, 1, 'discard_land_or_graveyard', 0);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1325, 1, '{W}|{U}|{B}|{R}|{G}');
+
+-- Candelabra of Tawnos: {X}, {T}: Untap X target lands.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1334, 1, '{X}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, targets_x)
+    VALUES (1334, 1, 'activated', 'untap', 0, 'permanent', 1, 'land', 1);

@@ -437,8 +437,21 @@ static bool do_activation(Battle& b, int player) {
         return true;
     }
     std::vector<target> targets;
-    if (!read_targets(source.source, effect_event::activated, targets, ability_index)) return false;
     activation_payment payment;
+    if (ability->mana.x_count > 0) {
+        std::cout << "X > ";
+        if (!read_int(payment.choice.x)) return false;
+    }
+    const auto& rows = source.source->effects;
+    if (std::any_of(rows.begin(), rows.end(), [&](const effect& row) {
+            return row.targets_x && row.event == effect_event::activated && row.ability_index == ability_index;
+        })) {   // "X target lands": one target for each
+        if (!read_target_specs(targets_needed(source.source, effect_event::activated, ability_index, 0, {},
+                                              static_cast<std::size_t>(std::max(payment.choice.x, 0))), targets))
+            return false;
+    } else if (!read_targets(source.source, effect_event::activated, targets, ability_index)) {
+        return false;
+    }
     if (ability->loyalty_x) {
         std::cout << "X (loyalty to remove) > ";
         if (!read_int(payment.choice.x)) return false;
@@ -830,9 +843,13 @@ static bool do_mana_payment(Battle& b, int player) {
     const auto request = mana_payment_for(b, player);
     if (!request) return false;
     show_board(b, player);
-    std::cout << "Player " << player << ", " << request->source_name << " counters " << request->spell_name
-              << " unless you pay " << mana_text(request->cost) << ".\n"
-              << "Commands: pay, decline, tap <battlefield index>, mana <battlefield index> <ability> <option>, "
+    if (request->spell_name.empty())   // "you may pay {4}"
+        std::cout << "Player " << player << ", " << request->source_name << ": you may pay " << mana_text(request->cost)
+                  << ".\n";
+    else
+        std::cout << "Player " << player << ", " << request->source_name << " counters " << request->spell_name
+                  << " unless you pay " << mana_text(request->cost) << ".\n";
+    std::cout << "Commands: pay, decline, tap <battlefield index>, mana <battlefield index> <ability> <option>, "
                  "mana-hand <hand index> <ability> <option>\n> ";
     std::string cmd;
     if (!(std::cin >> cmd)) return false;
@@ -1010,6 +1027,7 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
         case zone_replacement_kind::enter_tapped_unless_control_basic: return "enter tapped";
         case zone_replacement_kind::pay_life_or_enter_tapped: return "pay life or enter tapped";
+        case zone_replacement_kind::discard_land_or_graveyard: return "discard a land card or go to the graveyard";
         case zone_replacement_kind::permanents_enter_tapped: return "permanents enter tapped";
         case zone_replacement_kind::exile_uncast_creature: return "exile a creature that wasn't cast";
         case zone_replacement_kind::exile_opponents_graveyard_cards: return "exile a card headed to an opponent's graveyard";
@@ -1027,6 +1045,11 @@ static bool do_zone_choice(Battle& b, int player) {
     std::cout << "Player " << player << ", choose for " << choice->moving_card_name << ".\n";
     if (choice->kind == zone_choice_kind::pay_life) {
         std::cout << "0. Enter tapped\n1. Pay " << choice->life_cost << " life\n";
+    } else if (choice->kind == zone_choice_kind::discard_land) {
+        std::cout << "0. Discard nothing (it goes to the graveyard)\n";
+        for (std::size_t i = 0; i < choice->options.size(); ++i)
+            std::cout << i + 1 << ". Discard " << choice->options[i].source_name << " [" << choice->options[i].source_id
+                      << "]\n";
     } else {
         for (std::size_t i = 0; i < choice->options.size(); ++i) {
             const auto& option = choice->options[i];

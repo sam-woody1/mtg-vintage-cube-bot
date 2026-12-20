@@ -243,6 +243,8 @@ void run_cube_stage7j_tests(const std::vector<card>& deck, const std::vector<car
 void run_impulse_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage7k_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage7o_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_artifact_mana_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_stage7m_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_monarch_blink_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage7l_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_graveyard_finisher_tests(const std::vector<card>& deck, const std::vector<card>& all);
@@ -292,6 +294,7 @@ extern const std::vector<std::string> cube_stage7i_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage7j_cards_with_tests;   // cube_stage7j_tests.cpp
 extern const std::vector<std::string> cube_stage7k_cards_with_tests;   // cube_stage7k_tests.cpp
 extern const std::vector<std::string> cube_stage7o_cards_with_tests;   // cube_stage7o_tests.cpp
+extern const std::vector<std::string> cube_stage7m_cards_with_tests;   // cube_stage7m_tests.cpp
 extern const std::vector<std::string> cube_stage7l_cards_with_tests;   // cube_stage7l_tests.cpp
 extern const std::vector<std::string> cube_stage7n_cards_with_tests;   // cube_stage7n_tests.cpp
 

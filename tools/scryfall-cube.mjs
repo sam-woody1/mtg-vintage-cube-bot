@@ -47,6 +47,12 @@ supportedKeywords.set("storm", "storm");
 handWrittenKeywords.add("replicate");
 // Flurry is an ability word (Stage 7 part 4, lane L): its trigger is written by hand.
 handWrittenKeywords.add("flurry");
+// Stage 7 part 4 (lane J): imprint and exhaust are written by hand (an enters trigger with a linked
+// exile; the exhaust flag on the abilities).
+for (const name of ["imprint", "exhaust"]) handWrittenKeywords.add(name);
+// Meld cards whose own text is complete without melding: "(Melds with ...)" is reminder text, and
+// the card that melds them isn't in the cube. Printed as an ordinary single-faced card.
+const standaloneMeldCards = new Set(["The Mightstone and Weakstone"]);
 // Stage 7 part 4 (lane I): domain and Displacer Kitten's ability word are written by hand.
 for (const name of ["domain", "avoidance"]) handWrittenKeywords.add(name);
 // Stage 7 part 4 (lane K): persist and infect are engine keywords; escape, annihilator and Emrakul's
@@ -130,7 +136,10 @@ const faceOffset = 4000;
 function printedRows(entry) {
   if (!faceLayouts.has(entry.layout)) {
     // A Class (layout "class") is one face: its levels are abilities written by hand.
-    if (entry.layout !== "normal" && entry.layout !== "class") throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
+    // A standalone meld card is printed as an ordinary single-faced card.
+    if (entry.layout !== "normal" && entry.layout !== "class" &&
+        !(entry.layout === "meld" && standaloneMeldCards.has(entry.name)))
+      throw new Error(`${entry.name} is not supported: layout ${entry.layout}`);
     return printedFace(entry, idOffset + entry.source_line, entry.keywords ?? [], entry);
   }
   const [front, face] = entry.card_faces ?? [];

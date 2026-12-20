@@ -27,7 +27,8 @@ enum class trigger_event {
                           // (`player` attacks)
     put_into_exile,       // a card is put into exile from a library or a graveyard (`player` owns it)
     gains_life,           // a player gains life (`player` gains it; the event's amount is how much)
-    becomes_level         // a Class becomes a level (the object; the event's amount is the level)
+    becomes_level,        // a Class becomes a level (the object; the event's amount is the level)
+    deals_any_combat_damage   // a creature deals combat damage to anything, once however many it damaged
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),
