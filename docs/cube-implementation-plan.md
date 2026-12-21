@@ -1648,6 +1648,71 @@ worktrees and are merged, tested and mutation-checked together.
   type, a choice between a hand card and a permanent to exile).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane X): one-off pieces (done, 510 playable)
+
+- Cards: Impractical Joke, Chaos Defiler, Mutagen Man, Living Ooze, The Ooze, Plagon, Lord of the
+  Beach, Surrak, Elusive Hunter, Ertai Resurrected, Enduring Innocence, Hexing Squelcher, Ursine
+  Monstrosity, The Mind Stone, Rain of Filth. Tests are in `tests/cube_stage8a_tests.cpp`.
+- Engine, actions: `damage_cant_be_prevented` ("damage can't be prevented this turn":
+  `Battle::damage_unpreventable_turn`); `destroy_chosen_random` (target 'each_opponent': for each opponent
+  you choose a `choice_filter` permanent that player controls, then one of those chosen is
+  destroyed at random; a permanent choice with the new purpose `opponent_permanent`); `assigns_damage_by_toughness`
+  (target creature or 'self' assigns combat damage equal to its toughness this turn:
+  `Battle::damage_by_toughness`); `attacks_player_this_combat` ('self': it attacks the defending
+  player, not a planeswalker, this combat if able: `Battle::must_attack_player`, cleared as combat
+  ends); `grant_sacrifice_mana` (target 'you', `mana`, `count_filter`: until end of turn the
+  matching permanents you control as it resolves gain "Sacrifice this: Add <mana>":
+  `Battle::granted_mana_abilities`, listed by `mana_abilities_of` from index 900).
+- Engine, amounts and filters: `amount_from` `event_counters` (a leaves_battlefield trigger's
+  create_token: one per `counter_kind` counter the event object had, last known) and
+  `graveyard_card_types` (apply_continuous adjust_stats: card types among cards in your
+  graveyard). Filter terms `+1/+1_counter` ("with a +1/+1 counter on it") and `toughness>power`.
+- Engine, other: target kind `spell_or_ability` (a plain counter of a spell, activated or
+  triggered ability); a triggered ability's `card_ability_modes.choose_min` 0 with choose_max 1
+  ("choose up to one"), and a modal `target_controller` right after a chosen target of the same
+  mode ("Its controller draws a card"); trigger event `spell_becomes_target` (subject 'any': a
+  spell becomes the target of a spell or ability; the filter sees its card); `card_triggers.gained`
+  (a trigger active only once its own `gain_ability` resolved: harness); `card_effects.
+  then_not_creature` (return_it_from_graveyard of an enchantment creature: it returns without the
+  creature type, "It's an enchantment"); static `spells_cant_be_countered` (player 'you'); static
+  column `no_minimum` on `ability_cost_reduction` (may reduce to {0}: Mutagen Man).
+- Decisions: the opponent-permanent choice is a permanent choice (generic in legal actions, the CLI
+  and the replay policy); `spell_or_ability` targets are stack IDs like 'spell' and 'ability'; the
+  CLI asks for a spell or ability ID. Granted mana abilities are ordinary mana abilities.
+- Fixture cards 660-671 (Bare Spark, Grudge Totem, Counter Keeper, Slim Tinker, Lanky Sage, Spell
+  Watcher, Stack Snap, Lasting Lamb, Hushed Hall, Grave Brute, Dormant Lantern, Ash Offering), the
+  Mutagen token 3660 (cube_abilities.sql), and engine tests, with rejected rows, in
+  `tests/one_off_tests.cpp`.
+- Known limits: Hexing Squelcher's "Other creatures you control have ward" is its own
+  becomes_target trigger about another creature you control (it differs only if that creature loses
+  its abilities). Ursine Monstrosity's random opponent is the only opponent. `must_attack_player`
+  also clears at cleanup, so it lasts one combat in a turn with several. Enduring Innocence's "one
+  or more ... enter" is its once-each-turn trigger on any one of them.
+- Not yet: Ocelot Pride (ascend and copying the tokens that entered this turn); Serra Paragon
+  (playing a land or casting from the graveyard once each turn, granting the dies trigger); Summon:
+  Good King Mog XII (copying a non-Saga token on each noncreature spell); Winds of Abandon (overload
+  and each controller's basic land search); Sunfall (incubate X from the creatures exiled);
+  Aang's Iceberg and Aang, Swift Savior (waterbend, airbend); Abhorrent Oculus (manifest dread);
+  Emeritus of Ideation (choosing eight graveyard cards to exile, becoming prepared on attack);
+  Wan Shi Tong, Malcolm, Black Widow, Cloak and Dagger, Emperor of Bones, Doomsday, Bolas's
+  Citadel, Goblin Welder, Oath of Druids and Palantír of Orthanc (as lane W lists them); Goryo's
+  Vengeance and Through the Breach (splice onto Arcane); Life // Death (split card, lands becoming
+  creatures); Fear of Missing Out (an additional combat phase); Hawkeye and Magda (a "becomes
+  tapped" trigger; Hawkeye's pay-up-to-three-times modes, Magda's sacrifice of five Treasures);
+  "Name Sticker" Goblin (entering from anywhere other than a graveyard or exile, a d20); Etali
+  (each player exiles until a nonland card, casting any of them free); Badgermole Cub (earthbend);
+  Springheart Nantuko (bestow, a token copy of the enchanted creature); Karn, Scion of Urza (an
+  opponent chooses a revealed card, silver counters); Kaito and Fallen Shinobi (ninjutsu); Iron
+  Man, Titan of Innovation (a search for mana value exactly one more than the sacrificed
+  artifact's); Otharri (experience counters, a graveyard ability tapping a Rebel); The Super Hero
+  Civil War (gaining control of targets with total mana value 6 or less); Nadu (granting a trigger
+  to every creature, twice each turn); Tamiyo, Collector of Tales (naming a card, a "can't cause
+  you to discard or sacrifice" rule); Goben, Gene-Splice Savant (Norman Osborn // Green Goblin:
+  mayhem); Sin, Spira's Punishment (token copies of random graveyard cards, repeating); Mister
+  Fantastic (copying a triggered ability twice); Arena of Glory (exert, haste from spent mana);
+  Gemstone Caverns (opening hand action, luck counters).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

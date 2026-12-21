@@ -1158,6 +1158,21 @@ CREATE TABLE card_triggers (
 --   damage_cant_be_prevented (target 'none', amount 0, no option or condition): "Damage can't be
 --   prevented this turn": for the rest of the turn no damage is prevented, by shields, protection or
 --   "prevent all damage" (Battle::damage_unpreventable_turn).
+--   destroy_chosen_random (target 'each_opponent', amount 0, choice_filter): for each opponent, choose a
+--   choice_filter permanent that player controls; one of them is destroyed at random (Chaos Defiler).
+--   assigns_damage_by_toughness (target 'creature' or 'self', amount 0): it assigns combat damage equal to
+--   its toughness rather than its power this turn (Plagon).
+--   attacks_player_this_combat ('self', amount 0; a creature's own): it attacks the defending player (not a
+--   planeswalker) this combat if able (Ursine Monstrosity).
+--   grant_sacrifice_mana (target 'you', amount 0, mana, count_filter): until end of turn the permanents
+--   you control matching count_filter as it resolves gain "Sacrifice this permanent: Add <mana>" (Rain of
+--   Filth).
+--   counter with target 'spell_or_ability': "Counter target spell, activated ability, or triggered
+--   ability" (no target_filter, unless_pays or spell_destination).
+--   amount_from 'event_counters' (a leaves_battlefield trigger's create_token, with counter_kind): one per
+--   such counter its event object had; 'graveyard_card_types' (apply_continuous adjust_stats): once per
+--   card type among cards in your graveyard.
+--   Filter terms '+1/+1_counter' ("with a +1/+1 counter on it") and 'toughness>power'.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
