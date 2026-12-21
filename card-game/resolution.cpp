@@ -1145,12 +1145,25 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::win_game:   // rule 104.2a
             finish_game(b, entry.controller);
             return true;
+        case effect_action::return_it_tapped: {   // lane Y (earthbend)
+            const auto location = locate_card(b, entry.event_moved_id);
+            if (!location || (location->area != zone::graveyard && location->area != zone::exile)) return false;
+            zone_destination back{zone::battlefield};
+            back.enters_tapped = true;
+            move_card(b, entry.event_moved_id, back);
+            return must_wait();
+        }
+        case effect_action::grant_lasting_trigger:
         case effect_action::grant_trigger: {
             turn_trigger granted{entry.source, entry.controller, instruction.amount, entry.source_object_id,
                                  instruction.until_your_next_turn ? entry.controller : -1};
             // "Whenever that creature ... this turn": about the earlier target only.
             if (chosen.player_index >= 0 && chosen.permanent_index >= 0)
                 granted.object_id = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+            if (instruction.action == effect_action::grant_lasting_trigger) {   // lane Y: kept with the emblems
+                if (granted.object_id > 0) b.emblems.push_back(std::move(granted));
+                return false;
+            }
             b.turn_triggers.push_back(std::move(granted));
             return false;
         }

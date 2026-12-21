@@ -38,7 +38,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Emeritus of Ideation // Ancestral Recall",
     "Ocelot Pride",
     "Nadu, Winged Wisdom",
-    "Summon: Good King Mog XII"};
+    "Summon: Good King Mog XII",
+    "Badgermole Cub"};
 
 namespace {
 target player_target(int player) {
@@ -958,6 +959,56 @@ void test_good_king_mog(const std::vector<card>& deck, const std::vector<card>& 
     report(f.power(moogle) == 3 && f.toughness(moogle) == 4, name, "IV: two +1/+1 counters on each other Moogle");
     report(!f.object(mog), name, "sacrificed after IV");
 }
+
+void test_badgermole_cub(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Badgermole Cub";
+    const auto earthbent = [&](fixture& f) {
+        const int land = f.field(0, "Forest");
+        CHECK(f.start(0, name, pool_of(0, 0, 0, 0, 1, 1), {}) != 0);
+        for (int i = 0; i < 6; ++i) {
+            if (trigger_choice_player(f.b) == 0) {
+                target chosen{0, f.index_of(0, land)};
+                CHECK(choose_trigger(f.b, 0, 0, {chosen}));
+            }
+            if (!f.b.priority.stack.empty()) pass_pair(f.b);
+        }
+        return land;
+    };
+    fixture f(deck, all);
+    const int land = earthbent(f);
+    report(f.object(land) && current_has_type(f.b, *f.object(land), card_type::creature) &&
+               current_has_type(f.b, *f.object(land), card_type::land) && f.power(land) == 1 && f.toughness(land) == 1 &&
+               current_has_keyword(f.b, *f.object(land), keyword::haste),
+           name, "earthbend 1: the land is a 0/0 creature with haste and a +1/+1 counter, still a land");
+    engine_detail::grant_priority(f.b, 0);
+    f.b.players[0].mana = {};
+    CHECK(activate_mana_ability(f.b, 0, land, 0));
+    report(f.b.players[0].mana.green == 2, name, "tapping a creature for mana adds an additional {G}");
+    const int plain = f.field(0, "Forest");
+    f.b.players[0].mana = {};
+    CHECK(activate_mana_ability(f.b, 0, plain, 0));
+    report(f.b.players[0].mana.green == 1, name, "but not a land that isn't a creature");
+    engine_detail::move_card(f.b, land, {zone::graveyard});
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    int back = 0;
+    for (const auto& each : f.b.players[0].battlefield)
+        if (each.source->card_name == "Forest" && each.id != plain) back = each.id;
+    report(back != 0 && f.object(back)->tapped && !current_has_type(f.b, *f.object(back), card_type::creature), name,
+           "it died: it returns tapped, no longer a creature");
+    fixture g(deck, all);
+    const int other = earthbent(g);
+    engine_detail::move_card(g.b, other, {zone::exile});
+    engine_detail::grant_priority(g.b, 0);
+    resolve_pending(g.b);
+    report(g.count(0, "Forest") == 1 && g.object(g.first(0, "Forest"))->tapped, name, "exiled: it returns as well");
+    fixture h(deck, all);
+    const int third = earthbent(h);
+    engine_detail::move_card(h.b, third, {zone::hand});
+    engine_detail::grant_priority(h.b, 0);
+    resolve_pending(h.b);
+    report(h.count(0, "Forest") == 0, name, "returned to hand: it stays there");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -981,4 +1032,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_ocelot_pride(deck, all);
     test_nadu(deck, all);
     test_good_king_mog(deck, all);
+    test_badgermole_cub(deck, all);
 }

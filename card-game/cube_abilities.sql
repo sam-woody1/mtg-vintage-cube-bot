@@ -4729,6 +4729,29 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1036, 1, 'triggered', 'grant_trigger', 5, 'none', 3, NULL, NULL, NULL),
     (1036, 1, 'triggered', 'put_counters', 2, 'each_creature', 4, NULL, 'another Moogle you_control', '+1/+1'),
     (1036, 1, 'triggered', 'copy_chosen_token', 0, 'none', 5, NULL, NULL, NULL);
+
+-- Badgermole Cub: When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste
+-- that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.) /
+-- Whenever you tap a creature for mana, add an additional {G}.
+INSERT INTO card_static_abilities (card_id, position, effect, object_filter, mana)
+    VALUES (1262, 1, 'extra_mana_when_tapped', 'creature', '{G}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone, granted) VALUES
+    (1262, 1, 'enters', 'self', NULL, 0),
+    (1262, 2, 'leaves_battlefield', 'any', 'graveyard', 1),
+    (1262, 3, 'leaves_battlefield', 'any', 'exile', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, continuous_power, continuous_toughness, duration,
+                          counter_kind) VALUES
+    (1262, 1, 'triggered', 'apply_continuous', 0, 'permanent', 1, 'land you_control', 'add_type', 'Creature', NULL, NULL,
+         'indefinite', NULL),
+    (1262, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'set_stats', NULL, 0, 0, 'indefinite', NULL),
+    (1262, 3, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'grant_keyword', 'haste', NULL, NULL,
+         'indefinite', NULL),
+    (1262, 4, 'triggered', 'put_counters', 1, 'previous_target', 1, NULL, NULL, NULL, NULL, NULL, NULL, '+1/+1'),
+    (1262, 5, 'triggered', 'grant_lasting_trigger', 2, 'previous_target', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1262, 6, 'triggered', 'grant_lasting_trigger', 3, 'previous_target', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1262, 1, 'triggered', 'return_it_tapped', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1262, 1, 'triggered', 'return_it_tapped', 0, 'none', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -297,7 +297,11 @@ enum class effect_action {
     // into your hand.
     reveal_top_land,
     // Good King Mog (target 'none'): create a token that's a copy of a non-Saga token you control, which you choose.
-    copy_chosen_token
+    copy_chosen_token,
+    // Earthbend: "when it dies or is exiled, return it to the battlefield tapped": the event's card, where it went.
+    return_it_tapped,
+    // Lane Y: as grant_trigger about an earlier target, for as long as that object exists (earthbend).
+    grant_lasting_trigger
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

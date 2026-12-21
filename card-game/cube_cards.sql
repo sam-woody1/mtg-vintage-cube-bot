@@ -1844,6 +1844,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1261, 'Creature');
 INSERT INTO card_subtypes VALUES (1261, 'Human'), (1261, 'Wizard');
 
+-- Badgermole Cub (CubeList.txt line 262) https://scryfall.com/card/tla/167/badgermole-cub
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1262, 'Badgermole Cub', '{1}{G}', 'When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that''s still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)
+Whenever you tap a creature for mana, add an additional {G}.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1262, 'Creature');
+INSERT INTO card_subtypes VALUES (1262, 'Badger'), (1262, 'Mole');
+
 -- Bristly Bill, Spine Sower (CubeList.txt line 263) https://scryfall.com/card/otj/157/bristly-bill-spine-sower
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1263, 'Bristly Bill, Spine Sower', '{1}{G}', 'Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature.

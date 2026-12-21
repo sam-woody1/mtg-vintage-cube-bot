@@ -283,6 +283,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::return_it_tapped:
+        case effect_action::grant_lasting_trigger:
         case effect_action::exile_own_graveyard:
         case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
         case effect_action::return_and_attach:   // auras.cpp

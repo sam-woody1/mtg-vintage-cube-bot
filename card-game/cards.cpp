@@ -336,6 +336,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_own_graveyard", effect_action::exile_own_graveyard},                            // lane Y
     {"copy_new_tokens", effect_action::copy_new_tokens},                                    // lane Y
     {"reveal_top_land", effect_action::reveal_top_land},                                    // lane Y
+    {"return_it_tapped", effect_action::return_it_tapped},   // lane Y
+    {"grant_lasting_trigger", effect_action::grant_lasting_trigger},   // lane Y
     {"copy_chosen_token", effect_action::copy_chosen_token},                                // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
@@ -2232,10 +2234,12 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::copy_chosen_token ||
+                           e.action == effect_action::return_it_tapped ||
                            e.action == effect_action::additional_combat;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
-    const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
+    const bool amount_no_target = e.action == effect_action::grant_trigger ||
+                                  e.action == effect_action::grant_lasting_trigger || e.action == effect_action::reflexive_trigger ||
                                   e.action == effect_action::remove_counter_or_sacrifice ||
                                   e.action == effect_action::gain_level ||
                                   e.action == effect_action::return_it_from_graveyard ||
@@ -2476,6 +2480,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::put_counters && e.action != effect_action::damage &&
         e.action != effect_action::destroy && e.action != effect_action::double_counters &&
         e.action != effect_action::grant_trigger && e.action != effect_action::untap &&
+        e.action != effect_action::grant_lasting_trigger &&
         e.action != effect_action::attach_to_source &&
         e.action != effect_action::no_life_gain &&      // lane T: "If a player is dealt damage this way"
         e.action != effect_action::create_token_copy)   // lane S: "a copy of it", as it last existed
@@ -2731,6 +2736,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::extra_turn:
             if (!one_player(t) || e.amount != 0) fail("extra_turn needs one player and amount 0");
             break;
+        case effect_action::grant_lasting_trigger:   // lane Y
+            if (t != target_kind::previous_target) fail("grant_lasting_trigger has target 'previous_target'");
+            [[fallthrough]];
         case effect_action::grant_trigger:
             // "Whenever ... this turn" from a permanent's ability or a spell; 'previous_target' makes
             // it about that creature ("whenever that creature attacks ... this turn").
@@ -3200,6 +3208,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::return_it_tapped:
         case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
             if (e.optional) fail("this action isn't optional");
             break;
@@ -4168,7 +4177,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                 return e.event == effect_event::triggered && e.ability_index == ability.ability_index;
             })) fail("a card_triggers row has no 'triggered' effect rows");
         if (ability.granted && std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
-                return (e.action == effect_action::grant_trigger || e.action == effect_action::create_emblem) &&
+                return (e.action == effect_action::grant_trigger || e.action == effect_action::grant_lasting_trigger || e.action == effect_action::create_emblem) &&
                        e.amount == ability.ability_index;
             }))
             fail("a granted trigger needs a grant_trigger or create_emblem instruction");
