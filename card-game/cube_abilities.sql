@@ -4405,6 +4405,17 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 VALUES
     (1378, 1, 'triggered', 'draw', 0, 'you', 1, 'count', 'creature you_control toughness>power', NULL),
     (1378, 1, 'activated', 'assigns_damage_by_toughness', 0, 'creature', 2, NULL, NULL, 'you_control');
+
+-- Surrak, Elusive Hunter: This spell can't be countered. / Trample / Whenever a creature you control or a
+-- creature spell you control becomes the target of a spell or ability an opponent controls, draw a card.
+-- (Two triggers with the same instruction: the permanent and the spell.)
+INSERT INTO card_keywords (card_id, keyword) VALUES (1281, 'cant_be_countered');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player) VALUES
+    (1281, 1, 'becomes_target', 'any', 'creature you_control', 'opponent'),
+    (1281, 2, 'spell_becomes_target', 'any', 'creature you_control', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1281, 1, 'triggered', 'draw', 1, 'you', 1),
+    (1281, 2, 'triggered', 'draw', 1, 'you', 2);
 -- (lane X cube rows end)
 
 COMMIT;

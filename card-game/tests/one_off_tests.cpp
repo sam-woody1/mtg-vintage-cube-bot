@@ -151,6 +151,44 @@ void test_toughness_over_power(const std::vector<card>& deck, const std::vector<
     CHECK(f.b.damage_by_toughness.empty());   // this turn only
 }
 
+target player_target(int player) {
+    target t;
+    t.player_index = player;
+    return t;
+}
+
+target spell_target(int id) {
+    target t;
+    t.stack_id = id;
+    return t;
+}
+
+void test_spell_becomes_target(const std::vector<card>& deck, const std::vector<card>& all) {
+    {
+        fixture f(deck, all);
+        f.field(0, "Spell Watcher");
+        const std::size_t before = f.hand(0);
+        const int bear = f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
+        CHECK(bear > 0);
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(f.start(1, "Wayward Gust", pool_of(0, 1, 0, 0, 0, 0), {spell_target(bear)}) > 0);
+        resolve_pending(f.b);
+        CHECK(f.hand(0) == before + 2);   // an opponent's spell targeted it: drew one; the Bear came back
+    }
+    {   // Your own spell, or a noncreature spell: nothing.
+        fixture f(deck, all);
+        f.field(0, "Spell Watcher");
+        const int bear = f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
+        CHECK(f.start(0, "Wayward Gust", pool_of(0, 1, 0, 0, 0, 0), {spell_target(bear)}) > 0);
+        CHECK(trigger_choice_player(f.b) < 0 && f.b.priority.pending.empty());
+        resolve_pending(f.b);
+        const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(f.start(1, "Wayward Gust", pool_of(0, 1, 0, 0, 0, 0), {spell_target(bolt)}) > 0);
+        CHECK(trigger_choice_player(f.b) < 0 && f.b.priority.pending.empty());
+    }
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -178,6 +216,7 @@ void test_rejected_rows() {
          "assigns_damage_by_toughness with an amount"},
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 664 AND event = 'activated'",
          "assigns_damage_by_toughness on a player"},
+        {"UPDATE card_triggers SET subject = 'self' WHERE card_id = 665", "spell_becomes_target about itself"},
     };
     expect_rejected_rows(rows, "lane X one-off rows");
 }
@@ -189,5 +228,6 @@ void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& a
     test_event_counters(deck, all);
     test_cost_reduction_to_zero(deck, all);
     test_toughness_over_power(deck, all);
+    test_spell_becomes_target(deck, all);
     test_rejected_rows();
 }

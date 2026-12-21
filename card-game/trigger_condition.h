@@ -36,7 +36,10 @@ enum class trigger_event {
     becomes_monstrous,    // lane T: the permanent becomes monstrous (rule 701.37b)
     // Lane T: a permanent is dealt damage (the event's amount is how much: all of it dealt at the
     // same time, once per permanent).
-    dealt_damage
+    dealt_damage,
+    // Lane X: a spell becomes the target of a spell or ability (`player` controls that one; the object is
+    // the targeted spell, with its card's characteristics): "or a creature spell you control" (Surrak).
+    spell_becomes_target
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

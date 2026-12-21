@@ -19,9 +19,16 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage8a_cards_with_tests = {
-    "Impractical Joke", "Chaos Defiler", "Mutagen Man, Living Ooze", "The Ooze", "Plagon, Lord of the Beach"};
+    "Impractical Joke", "Chaos Defiler", "Mutagen Man, Living Ooze", "The Ooze", "Plagon, Lord of the Beach",
+    "Surrak, Elusive Hunter"};
 
 namespace {
+target spell_target(int id) {
+    target t;
+    t.stack_id = id;
+    return t;
+}
+
 target at(int id) {
     target t;
     t.permanent_id = id;
@@ -164,10 +171,48 @@ void test_plagon(const std::vector<card>& deck, const std::vector<card>& all) {
     report(f.b.players[1].life == 17, name, "it assigns combat damage equal to its toughness");
 }
 
+void test_surrak(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Surrak, Elusive Hunter";
+    {
+        fixture f(deck, all);
+        const std::size_t before = f.hand(0);
+        const int spell = f.start(0, name, pool_of(0, 0, 0, 0, 1, 2));
+        report(spell > 0, name, "cast for {2}{G}");
+        engine_detail::grant_priority(f.b, 1);
+        report(f.start(1, "Toll Ward", pool_of(0, 1, 0, 0, 0, 1), {spell_target(spell)}) > 0, name,
+               "an opponent targets it with a counterspell");
+        resolve_pending(f.b);
+        const int surrak = f.first(0, name);
+        report(surrak != 0, name, "this spell can't be countered");
+        report(surrak && current_has_keyword(f.b, *f.object(surrak), keyword::trample), name, "trample");
+        const int bear = f.field(0, "Grizzly Bear");
+        const std::size_t now = f.hand(0);
+        engine_detail::grant_priority(f.b, 1);
+        report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0, name, "Bolt a creature");
+        resolve_pending(f.b);
+        report(f.hand(0) == now + 1 && f.hand(0) >= before, name, "a creature you control: draw a card");
+        const std::size_t later = f.hand(0);
+        report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(surrak)}), name, "your own spell");
+        report(f.hand(0) == later, name, "not an opponent's: no card");
+    }
+    {   // The spell trigger, with Surrak on the battlefield.
+        fixture f(deck, all);
+        f.field(0, name);
+        const std::size_t before = f.hand(0);
+        const int bear = f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
+        engine_detail::grant_priority(f.b, 1);
+        report(f.start(1, "Wayward Gust", pool_of(0, 1, 0, 0, 0, 0), {spell_target(bear)}) > 0, name,
+               "an opponent targets a creature spell");
+        resolve_pending(f.b);
+        report(f.hand(0) == before + 2, name, "a creature spell you control: draw a card (the Bear is back too)");
+    }
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
     test_mutagen_man(deck, all);
     test_the_ooze(deck, all);
     test_plagon(deck, all);
+    test_surrak(deck, all);
 }

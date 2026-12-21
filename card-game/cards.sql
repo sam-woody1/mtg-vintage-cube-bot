@@ -604,7 +604,9 @@ CREATE TABLE card_triggers (
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
         'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
-        'dealt_damage')),
+        'dealt_damage', 'spell_becomes_target')),
+    -- spell_becomes_target (lane X): subject 'any'; a spell becomes the target of a spell or ability
+    -- (player: who controls that one); filter on the spell's card, controller its caster (Surrak).
     -- becomes_monstrous (lane T): subject 'self'; its monstrosity instruction made it monstrous.
     -- dealt_damage (lane T): a permanent is dealt damage; once for all the damage it is dealt at the
     -- same time. damage with amount_from 'event_amount' deals "that much damage".
@@ -3914,5 +3916,14 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 VALUES
     (664, 1, 'triggered', 'draw', 0, 'you', 1, 'count', 'creature you_control toughness>power'),
     (664, 1, 'activated', 'assigns_damage_by_toughness', 0, 'self', 2, NULL, NULL);
+-- Spell Watcher: "Whenever a creature spell you control becomes the target of a spell or ability an
+-- opponent controls, draw a card."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (665, 'Spell Watcher', '{1}{U}', 'Whenever a creature spell you control becomes the target of a spell or ability an opponent controls, draw a card.');
+INSERT INTO card_types VALUES (665, 'Enchantment');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player)
+    VALUES (665, 1, 'spell_becomes_target', 'any', 'creature you_control', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (665, 1, 'triggered', 'draw', 1, 'you', 1);
 -- (lane X fixtures end)
 COMMIT;

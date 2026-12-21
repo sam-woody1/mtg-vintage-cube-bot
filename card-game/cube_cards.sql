@@ -1854,6 +1854,16 @@ INSERT INTO card_supertypes VALUES (1280, 'Legendary');
 INSERT INTO card_subtypes VALUES (1280, 'Treefolk');
 INSERT INTO card_keywords VALUES (1280, 'reach');
 
+-- Surrak, Elusive Hunter (CubeList.txt line 281) https://scryfall.com/card/tdm/161/surrak-elusive-hunter
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1281, 'Surrak, Elusive Hunter', '{2}{G}', 'This spell can''t be countered.
+Trample
+Whenever a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls, draw a card.', 4, 3, NULL);
+INSERT INTO card_types VALUES (1281, 'Creature');
+INSERT INTO card_supertypes VALUES (1281, 'Legendary');
+INSERT INTO card_subtypes VALUES (1281, 'Human'), (1281, 'Warrior');
+INSERT INTO card_keywords VALUES (1281, 'trample');
+
 -- Tireless Tracker (CubeList.txt line 282) https://scryfall.com/card/trc/471/tireless-tracker
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1282, 'Tireless Tracker', '{2}{G}', 'Landfall — Whenever a land you control enters, investigate. (Create a Clue token. It''s an artifact with "{2}, Sacrifice this token: Draw a card.")

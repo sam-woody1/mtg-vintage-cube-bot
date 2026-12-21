@@ -111,6 +111,19 @@ void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) 
         event.stack_object_id = id;
         raise_event(b, event);
     }
+    // Lane X: spells too, once each ("or a creature spell you control becomes the target").
+    std::vector<int> spells;
+    for (const auto& each : entry.targets)
+        if (each.stack_id > 0 && std::find(spells.begin(), spells.end(), each.stack_id) == spells.end())
+            spells.push_back(each.stack_id);
+    for (int spell_id : spells) {
+        const stack_entry* spell = find_spell(b, spell_id);
+        if (!spell) continue;
+        game_event event{trigger_event::spell_becomes_target, spell_id, controller};
+        event.object = card_filter_subject(spell->source.get(), spell->controller, spell->x);
+        event.stack_object_id = id;
+        raise_event(b, event);
+    }
     // Players too, once each ("whenever you become the target of a spell or ability").
     std::vector<int> players;
     for (const auto& each : entry.targets)

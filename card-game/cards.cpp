@@ -3355,6 +3355,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"becomes_level", trigger_event::becomes_level},
         {"becomes_monstrous", trigger_event::becomes_monstrous},   // lane T
         {"dealt_damage", trigger_event::dealt_damage},             // lane T
+        {"spell_becomes_target", trigger_event::spell_becomes_target},   // lane X
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
         {"chapter", trigger_event::lore_counters},
         {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
@@ -3924,12 +3925,18 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             fail("a granted trigger has no object of its own: subject 'another' or 'any'");
         if (condition.step.has_value() != (event == trigger_event::step_begins))
             fail("a step goes with step_begins, which needs one");
+        // Lane X: "or a creature spell you control becomes the target": about any spell, filtered.
+        if (event == trigger_event::spell_becomes_target &&
+            (condition.subject != trigger_subject::any || ability.granted || ability.once_per_batch))
+            fail("spell_becomes_target has subject 'any'");
         if (condition.player != trigger_player::any && !player_event && event != trigger_event::becomes_target &&
+            event != trigger_event::spell_becomes_target &&
             event != trigger_event::deals_combat_damage && event != trigger_event::attacks_alone &&
             event != trigger_event::sacrificed && event != trigger_event::put_into_exile &&
             event != trigger_event::put_into_graveyard)   // lane W: whose graveyard
             fail("trigger player is for cast, step_begins, draws, discards, plays_land, creates_tokens, "
-                 "player_attacks, attackers_unblocked, becomes_target, deals_combat_damage, attacks_alone, "
+                 "player_attacks, attackers_unblocked, becomes_target, spell_becomes_target, deals_combat_damage, "
+                 "attacks_alone, "
                  "sacrificed, put_into_exile and put_into_graveyard");
         const bool counted = event == trigger_event::cast || event == trigger_event::draws ||
                              event == trigger_event::plays_land;
