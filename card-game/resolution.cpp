@@ -1299,6 +1299,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 return false;
             library_search_spec spec = *instruction.search();
             spec.filter = spec.filter.with_x(entry.x);   // "with mana value X or less"
+            if (instruction.amount_is_one_plus_sacrificed) {   // lane Y
+                if (!progress.sacrificed) return false;
+                spec.mana_value = progress.sacrificed->mana_value + 1;
+            }
             progress.choice = library_search_request{b.priority.next_search_id++, searcher, spec};
             return true;
         }

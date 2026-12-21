@@ -23,6 +23,7 @@ bool has_any_subtype(const card& source, const std::string& alternatives) {
 
 bool matches(const card& source, const library_search_spec& spec, int player) {
     return (!spec.type || source.has_type(*spec.type)) &&
+        (!spec.mana_value || source.mana_value() == *spec.mana_value) &&   // lane Y
         (spec.filter.empty() || matches_filter(spec.filter, card_filter_subject(source, player), player)) &&
         (!spec.supertype || source.has_supertype(*spec.supertype)) &&
         (spec.subtype.empty() || has_any_subtype(source, spec.subtype));

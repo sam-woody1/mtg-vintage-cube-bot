@@ -4567,6 +4567,18 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1387,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_play, then_play_free) VALUES
     (1387, 1, 'activated', 'enter_attacking', 0, 'none', 1, NULL, NULL),
     (1387, 2, 'triggered', 'exile_library_top', 2, 'opponent', 2, 'play', 1);
+
+-- Iron Man, Titan of Innovation: Flying, haste / Genius Industrialist — Whenever Iron Man attacks, create a Treasure
+-- token, then you may sacrifice a noncreature artifact. If you do, search your library for an artifact card with
+-- mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield tapped, then shuffle.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1419, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          choice_filter, optional, condition, amount_from, search_filter, search_destination,
+                          search_enters_tapped) VALUES
+    (1419, 1, 'triggered', 'create_token', 1, 'you', 1, 3013, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1419, 2, 'triggered', 'sacrifice', 1, 'you', 1, NULL, 'noncreature artifact', 1, NULL, NULL, NULL, NULL, NULL),
+    (1419, 3, 'triggered', 'search_library', 0, 'you', 1, NULL, NULL, NULL, 'if_you_did', 'one_plus_sacrificed',
+     'artifact', 'battlefield', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

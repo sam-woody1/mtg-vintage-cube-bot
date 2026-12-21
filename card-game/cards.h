@@ -454,6 +454,8 @@ struct library_search_spec {
     // Lane Y (Doomsday): `count` cards from the library and the graveyard, as many as there are; the rest of
     // both are exiled and the chosen ones become the library, the first on top.
     bool keep_exile_rest = false;
+    // Lane Y (Iron Man, Titan of Innovation): only cards with exactly this mana value, if set as it resolves.
+    std::optional<int> mana_value{};
 
     // Only a card that is certainly a permanent can be put onto the battlefield.
     bool finds_only_permanents() const {
@@ -724,6 +726,9 @@ struct effect {
     bool amount_is_graveyard_types = false;
     // Lane Y (amount_from 'half_life'; lose_life for you): half the controller's life, rounded up.
     bool amount_is_half_life = false;
+    // Lane Y (amount_from 'one_plus_sacrificed'; search_library after a sacrifice of the same ability): only
+    // cards with mana value 1 plus the sacrificed permanent's.
+    bool amount_is_one_plus_sacrificed = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.

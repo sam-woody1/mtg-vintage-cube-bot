@@ -103,6 +103,8 @@ for (const name of laneXKeywords) handWrittenKeywords.add(name);
 handWrittenKeywords.add("splice");
 // So is ninjutsu, a card_activated_abilities row.
 handWrittenKeywords.add("ninjutsu");
+// Named abilities.
+handWrittenKeywords.add("genius industrialist");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

@@ -1303,6 +1303,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "event_counters") e.amount_is_event_counters = true;   // lane X (The Ooze)
             else if (from == "graveyard_card_types") e.amount_is_graveyard_types = true;   // lane X (Ursine)
             else if (from == "half_life") e.amount_is_half_life = true;                    // lane Y (Doomsday)
+            else if (from == "one_plus_sacrificed") e.amount_is_one_plus_sacrificed = true;   // lane Y (Iron Man)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -2521,6 +2522,15 @@ static void validate_effect_action(const card& c, const effect& e) {
                     earlier.ability_index == e.ability_index;
          })))
         fail("sacrifice_put_unless_pays follows a put_from_hand of one card for 'you', with the reduction as amount");
+    // Lane Y: "an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value".
+    if (e.amount_is_one_plus_sacrificed &&
+        (e.action != effect_action::search_library || e.amount != 0 || e.condition != effect_condition::if_you_did ||
+         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+             return &earlier < &e && earlier.action == effect_action::sacrifice && earlier.amount == 1 &&
+                    earlier.event == e.event && earlier.ability_index == e.ability_index;
+         })))
+        fail("amount_from 'one_plus_sacrificed' is an if_you_did search_library for one card after a sacrifice of one "
+             "permanent in the same ability");
     // Lane Y: "You lose half your life, rounded up."
     if (e.amount_is_half_life && (e.action != effect_action::lose_life || t != target_kind::you || e.amount != 0 || e.amount_is_x))
         fail("amount_from 'half_life' is lose_life for you with amount 0");

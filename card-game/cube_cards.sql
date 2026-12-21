@@ -2950,6 +2950,15 @@ INSERT INTO card_types VALUES (1418, 'Creature');
 INSERT INTO card_supertypes VALUES (1418, 'Legendary');
 INSERT INTO card_subtypes VALUES (1418, 'Wizard');
 
+-- Iron Man, Titan of Innovation (CubeList.txt line 419) https://scryfall.com/card/mar/91/iron-man-titan-of-innovation
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1419, 'Iron Man, Titan of Innovation', '{3}{U}{R}', 'Flying, haste
+Genius Industrialist — Whenever Iron Man attacks, create a Treasure token, then you may sacrifice a noncreature artifact. If you do, search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact''s mana value, put it onto the battlefield tapped, then shuffle.', 4, 4, NULL);
+INSERT INTO card_types VALUES (1419, 'Artifact'), (1419, 'Creature');
+INSERT INTO card_supertypes VALUES (1419, 'Legendary');
+INSERT INTO card_subtypes VALUES (1419, 'Human'), (1419, 'Hero');
+INSERT INTO card_keywords VALUES (1419, 'flying'), (1419, 'haste');
+
 -- Deathrite Shaman (CubeList.txt line 420) https://scryfall.com/card/rvr/175/deathrite-shaman
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1420, 'Deathrite Shaman', '{B/G}', '{T}: Exile target land card from a graveyard. Add one mana of any color. (Activate only as an instant.)

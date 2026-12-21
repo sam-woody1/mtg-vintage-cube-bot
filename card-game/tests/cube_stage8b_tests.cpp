@@ -26,7 +26,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Palantír of Orthanc",
     "Goryo's Vengeance",
     "Through the Breach",
-    "Fallen Shinobi"};
+    "Fallen Shinobi",
+    "Iron Man, Titan of Innovation"};
 
 namespace {
 target player_target(int player) {
@@ -476,6 +477,38 @@ void test_fallen_shinobi(const std::vector<card>& deck, const std::vector<card>&
     resolve_pending(f.b);
     report(f.b.players[1].life == 12, name, "the free spell resolves");
 }
+
+void test_iron_man(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Iron Man, Titan of Innovation";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 1, 0, 1, 0, 3)), name, "cast for {3}{U}{R}");
+    const int iron = f.first(0, name);
+    put_on_library_top(f.b, 0, f.get("Sol Ring"));            // mana value 1
+    put_on_library_top(f.b, 0, f.get("Mishra's Bauble"));     // 0
+    put_on_library_top(f.b, 0, f.get("Palantír of Orthanc")); // 3
+    f.b.players[0].hand.clear();
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(f.b, {f.index_of(0, iron)}));
+    resolve_pending(f.b);
+    report(f.count(0, "Treasure") == 1, name, "attacking: a Treasure token");
+    report(answer(f.b, 0, true), name, "you may sacrifice");
+    if (const auto view = permanent_choice_for(f.b, 0)) choose_permanents(f.b, 0, view->request_id, {f.first(0, "Treasure")});
+    report(f.count(0, "Treasure") == 0, name, "a noncreature artifact (the Treasure)");
+    const auto view = library_search_for(f.b, 0);
+    report(view && view->options.size() == 1 && view->options.front().name == "Sol Ring", name,
+           "only artifact cards with mana value 0 + 1");
+    if (!view || view->options.empty()) return;
+    report(choose_library_card(f.b, 0, view->request_id, view->options.front().object_id), name, "found");
+    const int ring = f.first(0, "Sol Ring");
+    report(ring && f.object(ring)->tapped, name, "onto the battlefield tapped");
+    fixture g(deck, all);
+    const int other = g.field(0, name);
+    advance_to(g.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(g.b, {g.index_of(0, other)}));
+    resolve_pending(g.b);
+    report(answer(g.b, 0, false) && !library_search_for(g.b, 0) && g.count(0, "Treasure") == 1, name,
+           "nothing sacrificed: no search");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -487,4 +520,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_palantir(deck, all);
     test_splice(deck, all);
     test_fallen_shinobi(deck, all);
+    test_iron_man(deck, all);
 }

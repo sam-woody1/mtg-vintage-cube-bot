@@ -1200,6 +1200,8 @@ CREATE TABLE card_triggers (
 --   keep_cards_exile_rest (target 'you', amount N): search your library and graveyard for N cards, exile
 --   the rest and put the chosen ones on top in the order chosen, the first on top (Doomsday).
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
+--   amount_from 'one_plus_sacrificed' (search_library, amount 0, condition 'if_you_did', after a sacrifice of
+--   one permanent in the same ability): only cards with mana value 1 plus the sacrificed permanent's.
 --   enter_attacking (target 'none', amount 0; a ninjutsu ability's effect): this card goes from your hand to
 --   the battlefield tapped and attacking the player or planeswalker the returned creature was attacking.
 --   let_controller_draw (target 'target_opponent', optional 1, amount N): that player may have you draw N
@@ -1271,7 +1273,7 @@ CREATE TABLE card_effects (
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
                                             'energy_paid', 'plus_sacrificed', 'discarded_card_types',
                                             'event_counters', 'graveyard_card_types',   -- lane X
-                                            'half_life')),                              -- lane Y
+                                            'half_life', 'one_plus_sacrificed')),       -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
