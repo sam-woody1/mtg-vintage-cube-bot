@@ -23,7 +23,8 @@ const std::vector<std::string> cube_stage8a_cards_with_tests = {
     "Surrak, Elusive Hunter", "Ertai Resurrected",
     "Enduring Innocence",
     "Hexing Squelcher",
-    "Ursine Monstrosity"};
+    "Ursine Monstrosity",
+    "The Mind Stone"};
 
 namespace {
 target player_target(int player) {
@@ -354,6 +355,38 @@ void test_ursine_monstrosity(const std::vector<card>& deck, const std::vector<ca
     report(f.b.must_attack_player.empty(), name, "only on your turn");
 }
 
+void test_the_mind_stone(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "The Mind Stone";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(1, 0, 0, 0, 0, 1)), name, "cast for {1}{W}");
+    const int stone = f.first(0, name);
+    report(current_has_keyword(f.b, *f.object(stone), keyword::indestructible), name, "indestructible");
+    const int bear = f.field(0, "Grizzly Bear");
+    f.find(bear)->counters["+1/+1"] = 1;
+    advance_to(f.b, turn_step::cleanup);
+    report(f.object(bear) != nullptr, name, "not harnessed: no end step trigger");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    f.find(stone)->summoning_sick = false;
+    report(!f.activate(0, stone, 2, {}, pool_of(0, 0, 0, 0, 0, 6)), name, "harness costs {5}{W}");
+    report(f.activate(0, stone, 2, {}, pool_of(1, 0, 0, 0, 0, 5)), name, "{5}{W}, {T}: harness");
+    resolve_pending(f.b);
+    advance_to(f.b, turn_step::end);
+    report(f.until_trigger(0), name, "∞: at the beginning of your end step");
+    report(!apply_game_action(f.b, {0, trigger_action{0, {at(stone)}}}), name, "another permanent");
+    report(apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}), name, "target a nonland permanent you control");
+    resolve_pending(f.b);
+    const int back = f.first(0, "Grizzly Bear");
+    report(f.object(bear) == nullptr && back != 0 && f.counters(back, "+1/+1") == 0, name,
+           "exiled and returned: a new object");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    f.find(stone)->tapped = false;
+    const auto mana_before = f.b.players[0].mana;
+    report(apply_game_action(f.b, {0, mana_action{stone, 1}}), name, "{T}: Add {W}");
+    report(f.b.players[0].mana.white == mana_before.white + 1, name, "one white mana");
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
@@ -365,4 +398,5 @@ void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<car
     test_enduring_innocence(deck, all);
     test_hexing_squelcher(deck, all);
     test_ursine_monstrosity(deck, all);
+    test_the_mind_stone(deck, all);
 }

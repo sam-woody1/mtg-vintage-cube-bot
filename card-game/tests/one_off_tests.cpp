@@ -299,6 +299,30 @@ void test_attacks_player_this_combat(const std::vector<card>& deck, const std::v
     CHECK(f.power(brute) == 1);   // until end of turn
 }
 
+void test_gained_trigger(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int lantern = f.field(0, "Dormant Lantern");
+    advance_to(f.b, turn_step::cleanup);
+    CHECK(f.b.players[0].life == 20);   // not gained yet
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    CHECK(f.activate(0, lantern, 1, {}, pool_of(0, 0, 0, 0, 0, 3)));
+    resolve_pending(f.b);
+    advance_to(f.b, turn_step::cleanup);
+    CHECK(f.b.players[0].life == 21);
+    f.next_upkeep_of(1);
+    advance_to(f.b, turn_step::cleanup);
+    CHECK(f.b.players[0].life == 21);   // "your" end step only
+    // A new object doesn't have it.
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    engine_detail::move_card(f.b, lantern, {zone::hand});
+    CHECK(f.first(0, "Dormant Lantern") == 0);
+    f.field(0, "Dormant Lantern");
+    advance_to(f.b, turn_step::cleanup);
+    CHECK(f.b.players[0].life == 21);
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -345,6 +369,8 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET target = 'creature' WHERE card_id = 669 AND position = 1",
          "attacks_player_this_combat on a target"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 669 AND position = 1", "attacks_player_this_combat amount"},
+        {"DELETE FROM card_effects WHERE card_id = 670 AND event = 'activated'", "a gained trigger never gained"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 670 AND event = 'activated'", "gain_ability naming nothing"},
         {"UPDATE card_effects SET continuous_operation = 'grant_keyword', continuous_argument = 'flying', "
          "continuous_power = NULL, continuous_toughness = NULL WHERE card_id = 669 AND position = 2",
          "graveyard_card_types on a keyword"},
@@ -364,5 +390,6 @@ void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& a
     test_then_not_creature(deck, all);
     test_spells_cant_be_countered(deck, all);
     test_attacks_player_this_combat(deck, all);
+    test_gained_trigger(deck, all);
     test_rejected_rows();
 }

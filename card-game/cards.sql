@@ -693,6 +693,9 @@ CREATE TABLE card_triggers (
     -- Lane V: 1, "Do this only once each turn": the permanent's ability triggers at most once each
     -- turn (The Sensational She-Hulk; declining its "you may" still uses that turn's once).
     once_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_each_turn IN (0, 1)),
+    -- Lane X: 0, or a key N: the permanent has this ability only once its own gain_ability instruction with
+    -- amount N has resolved (harness: "Once harnessed, its ∞ ability is active").
+    gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -3961,5 +3964,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           continuous_power, continuous_toughness, amount_from) VALUES
     (669, 1, 'triggered', 'attacks_player_this_combat', 0, 'self', 1, NULL, NULL, NULL, NULL),
     (669, 2, 'triggered', 'apply_continuous', 0, 'self', 1, 'adjust_stats', 1, 1, 'graveyard_card_types');
+-- Dormant Lantern: "{3}, {T}: This artifact gains 'At the beginning of your end step, you gain 1 life.'"
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (670, 'Dormant Lantern', '{2}', '{3}, {T}: This artifact gains "At the beginning of your end step, you gain 1 life."');
+INSERT INTO card_types VALUES (670, 'Artifact');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (670, 1, '{3}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, gained)
+    VALUES (670, 2, 'step_begins', 'any', 'you', 'end', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (670, 1, 'activated', 'gain_ability', 1, 'self', 1),
+    (670, 1, 'triggered', 'gain_life', 1, 'you', 2);
 -- (lane X fixtures end)
 COMMIT;

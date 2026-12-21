@@ -2921,7 +2921,9 @@ static void validate_effect_action(const card& c, const effect& e) {
                 std::any_of(c.activated_abilities.begin(), c.activated_abilities.end(),
                             [key](const activated_ability& each) { return each.gained == key; }) ||
                 std::any_of(c.mana_abilities.begin(), c.mana_abilities.end(),
-                            [key](const mana_ability& each) { return each.gained == key; });
+                            [key](const mana_ability& each) { return each.gained == key; }) ||
+                std::any_of(c.triggers.begin(), c.triggers.end(),   // lane X
+                            [key](const triggered_ability& each) { return each.gained == key; });
             if (t != target_kind::self || key <= 0 || !names_some || e.optional || e.event == effect_event::cast)
                 fail("gain_ability needs target 'self' and an amount naming this card's gained abilities");
             break;
@@ -3498,6 +3500,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (row.supplied("once_each_turn")) condition.once_each_turn = row.flag("once_each_turn");
     if (condition.once_each_turn && (ability.granted || condition.chapter > 0))
         throw std::runtime_error("once_each_turn is for a permanent's own triggered ability");
+    ability.gained = row.integer("gained");   // lane X (harness)
+    if (ability.gained < 0 || (ability.gained > 0 && (ability.granted || ability.from_graveyard)))
+        throw std::runtime_error("gained is a positive key, on a permanent's own triggered ability");
     return ability;
 }
 
@@ -4531,6 +4536,8 @@ static void validate_card(const card& c) {
     for (const auto& ability : c.activated_abilities)
         if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
     for (const auto& ability : c.mana_abilities)
+        if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
+    for (const auto& ability : c.triggers)   // lane X
         if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
     for (const auto& ability : c.activated_abilities)
         if (ability.crew > 0 && !ability.saddle && !c.has_subtype("Vehicle"))

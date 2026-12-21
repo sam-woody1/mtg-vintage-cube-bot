@@ -893,6 +893,9 @@ struct triggered_ability {
     // creature you control enters, you may return this card from your graveyard ..."); its owner
     // controls it. Not while the card is anywhere else.
     bool from_graveyard = false;
+    // Lane X: 0, or a key N: the permanent has this ability only once a gain_ability instruction of its own
+    // with amount N has resolved (The Mind Stone: "Once harnessed, its ∞ ability is active").
+    int gained = 0;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change

@@ -4463,6 +4463,19 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1283, 2, 'triggered', 'attacks_player_this_combat', 0, 'self', 1, NULL, NULL, NULL, NULL, NULL),
     (1283, 3, 'triggered', 'apply_continuous', 0, 'self', 1, 'grant_keyword', 'indestructible', NULL, NULL, NULL),
     (1283, 4, 'triggered', 'apply_continuous', 0, 'self', 1, 'adjust_stats', NULL, 1, 1, 'graveyard_card_types');
+
+-- The Mind Stone: Indestructible / {T}: Add {W}. / {5}{W}, {T}: Harness The Mind Stone. (Once harnessed, its
+-- ∞ ability is active.) / ∞ — At the beginning of your end step, exile up to one other target nonland
+-- permanent you control, then return that card to the battlefield under its owner's control. (Harness is a
+-- gain_ability naming the ∞ trigger's `gained` key.)
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1056, 1, '{W}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1056, 2, '{5}{W}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, gained)
+    VALUES (1056, 3, 'step_begins', 'any', 'you', 'end', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional) VALUES
+    (1056, 1, 'activated', 'gain_ability', 1, 'self', 2, NULL, NULL),
+    (1056, 1, 'triggered', 'exile_return', 0, 'permanent', 3, 'another nonland you_control', 1);
 -- (lane X cube rows end)
 
 COMMIT;

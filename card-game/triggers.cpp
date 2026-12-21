@@ -55,6 +55,12 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     const permanent* attached = ability.condition.subject == trigger_subject::attached ? find_permanent(b, source_id)
                                                                                        : nullptr;
     if (!matches(ability, event, controller, source_id, attached ? attached->attached_to : 0)) return;
+    if (ability.gained > 0) {   // lane X: only once its own gain_ability has resolved (harness)
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || std::find(object->gained_abilities.begin(), object->gained_abilities.end(), ability.gained) ==
+                           object->gained_abilities.end())
+            return;
+    }
     if (ability.condition.min_source_x > 0) {
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->x < ability.condition.min_source_x) return;

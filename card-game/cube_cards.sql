@@ -362,6 +362,17 @@ Whenever you create one or more creature tokens, put a story counter on this art
 {W}, {T}, Remove a story counter from this artifact: Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1055, 'Artifact');
 
+-- The Mind Stone (CubeList.txt line 56) https://scryfall.com/card/msh/21/the-mind-stone
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1056, 'The Mind Stone', '{1}{W}', 'Indestructible
+{T}: Add {W}.
+{5}{W}, {T}: Harness The Mind Stone. (Once harnessed, its ∞ ability is active.)
+∞ — At the beginning of your end step, exile up to one other target nonland permanent you control, then return that card to the battlefield under its owner''s control.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1056, 'Artifact');
+INSERT INTO card_supertypes VALUES (1056, 'Legendary');
+INSERT INTO card_subtypes VALUES (1056, 'Infinity'), (1056, 'Stone');
+INSERT INTO card_keywords VALUES (1056, 'indestructible');
+
 -- Parallax Wave (CubeList.txt line 58) https://scryfall.com/card/vma/37/parallax-wave
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1058, 'Parallax Wave', '{2}{W}{W}', 'Fading 5 (This enchantment enters with five fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can''t, sacrifice it.)
