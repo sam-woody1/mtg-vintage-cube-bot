@@ -1435,7 +1435,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target) VALU
     (1125, 1, 'cast', 'shuffle_hand_graveyard', 0, 'each_player'),
     (1125, 2, 'cast', 'draw', 7, 'each_player');
 
-COMMIT;
 
 -- Stage 5 part 3: modal spells.
 -- Mystic Confluence: Choose three. You may choose the same mode more than once. • Counter target
@@ -4210,3 +4209,5 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           optional, condition, condition_count) VALUES
     (1542, 1, 'triggered', 'look_take', 4, 'you', 1, 1, 'hideaway', NULL, NULL, 0),
     (1542, 1, 'activated', 'play_hidden', 0, 'you', 2, NULL, NULL, 1, 'library_at_most', 20);
+
+COMMIT;
