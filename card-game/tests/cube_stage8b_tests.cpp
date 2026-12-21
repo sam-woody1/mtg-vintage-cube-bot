@@ -20,7 +20,8 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage8b_cards_with_tests = {
-    "Oath of Druids", "Goblin Welder", "Doomsday"};
+    "Oath of Druids", "Goblin Welder", "Doomsday",
+    "Bolas's Citadel"};
 
 namespace {
 target player_target(int player) {
@@ -189,10 +190,65 @@ void test_doomsday(const std::vector<card>& deck, const std::vector<card>& all) 
            "Doomsday itself goes to the graveyard");
     report(state.life == 6, name, "lose half your life, rounded up: 13 to 6");
 }
+
+void test_bolass_citadel(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Bolas's Citadel";
+    fixture f(deck, all);
+    const int early = put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    report(!cast_from_graveyard(f.b, 0, early, {player_target(1)}) && known_library_cards(f.b, 0, 0).empty(), name,
+           "without it the top card can't be cast or seen");
+    report(f.cast(name, pool_of(0, 0, 6, 0, 0, 0)), name, "cast for {3}{B}{B}{B}");
+    report(known_library_cards(f.b, 0, 0) == std::vector<int>{early} && known_library_cards(f.b, 1, 0).empty(), name,
+           "you may look at the top card; the opponent can't");
+    f.b.players[0].life = 10;
+    report(cast_from_graveyard(f.b, 0, early, {player_target(1)}), name, "a spell from the top of the library");
+    report(f.b.players[0].life == 9, name, "for life equal to its mana value");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == 17 && f.b.players[0].graveyard.size() == 1, name, "it resolves as usual");
+    const int forest = put_on_library_top(f.b, 0, f.get("Forest"));
+    const int second = f.b.players[0].library[f.b.players[0].library.size() - 2].id;
+    report(!cast_from_graveyard(f.b, 0, second), name, "only the top card");
+    report(cast_from_graveyard(f.b, 0, forest) && f.count(0, "Forest") == 1 && f.b.players[0].life == 9, name,
+           "a land is played, for no life");
+    const int another = put_on_library_top(f.b, 0, f.get("Forest"));
+    report(!cast_from_graveyard(f.b, 0, another), name, "one land a turn");
+    const int bear = put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    f.b.players[0].life = 1;
+    report(!cast_from_graveyard(f.b, 0, bear), name, "life you don't have can't be paid");
+    f.b.players[0].life = 2;
+    bool listed = false;
+    for (const auto& each : legal_game_actions(f.b))
+        if (const auto* action = std::get_if<graveyard_cast_action>(&each.payload)) listed |= action->object_id == bear;
+    report(listed, name, "listed as a legal action");
+    {
+        fixture g(deck, all);
+        const int citadel = g.field(0, name);
+        std::vector<int> food;
+        for (int i = 0; i < 9; ++i) food.push_back(g.field(0, "Grizzly Bear"));
+        g.field(0, "Forest");
+        const auto offered = [&] {
+            for (const auto& each : legal_game_actions(g.b))
+                if (const auto* action = std::get_if<activate_action>(&each.payload))
+                    if (action->object_id == citadel) return true;
+            return false;
+        };
+        food.push_back(g.first(0, "Forest"));
+        activation_payment payment;
+        payment.choice.sacrifice_ids = food;
+        report(!activate_ability(g.b, 0, citadel, 1, {}, payment), name, "a land isn't one of the ten");
+        food.back() = citadel;   // it may be one of the ten
+        payment.choice.sacrifice_ids = food;
+        report(offered(), name, "ten nonland permanents: listed");
+        report(activate_ability(g.b, 0, citadel, 1, {}, payment), name, "{T}, sacrifice ten nonland permanents");
+        resolve_pending(g.b);
+        report(g.b.players[1].life == 10 && g.b.players[0].battlefield.size() == 1, name, "the opponent loses 10 life");
+    }
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_oath_of_druids(deck, all);
     test_goblin_welder(deck, all);
     test_doomsday(deck, all);
+    test_bolass_citadel(deck, all);
 }

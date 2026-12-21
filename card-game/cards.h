@@ -751,6 +751,7 @@ struct effect {
 struct sacrifice_requirement {
     target_filter filter{};   // empty: any permanent; the controller is always the payer
     bool another = false;     // not the ability's source ("Sacrifice another creature")
+    bool repeated = false;    // lane Y: the same requirement as the one before it ("Sacrifice ten nonland permanents")
 };
 
 // "Activate only if ..." restrictions shared by mana and other activated abilities.
@@ -985,7 +986,11 @@ enum class static_effect {
     // dealt, but all other damage already dealt to it is healed."
     damage_heals,
     // Lane X (Hexing Squelcher; player 'you'): "Spells you control can't be countered."
-    spells_cant_be_countered
+    spells_cant_be_countered,
+    // Lane Y (Bolas's Citadel): its controller may look at the top card of their library any time, and may
+    // play lands and cast spells from there; a spell cast this way costs life equal to its mana value
+    // rather than its mana cost.
+    play_from_library_top
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);

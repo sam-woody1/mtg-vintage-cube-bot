@@ -4507,6 +4507,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_from) VALUES
     (1181, 1, 'cast', 'keep_cards_exile_rest', 5, 'you', NULL),
     (1181, 2, 'cast', 'lose_life', 0, 'you', 'half_life');
+
+-- Bolas's Citadel: You may look at the top card of your library any time. / You may play lands and cast spells
+-- from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay
+-- its mana cost. / {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1187, 1, 'play_from_library_top');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice, sacrifice_filter,
+                                      sacrifice_count) VALUES (1187, 1, '', 1, 'permanent', 'nonland', 10);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1187, 1, 'activated', 'lose_life', 10, 'opponent', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

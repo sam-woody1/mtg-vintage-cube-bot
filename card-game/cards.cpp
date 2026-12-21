@@ -1692,6 +1692,14 @@ static activated_ability read_activation_row(const named_row& row, const std::st
         }
         if (has_filter && ability.sacrifices.empty())
             throw std::runtime_error("sacrifice_filter needs sacrifice 'permanent' or 'another'");
+        // Lane Y: "Sacrifice ten nonland permanents".
+        const int sacrifice_count = row.integer("sacrifice_count");
+        if (sacrifice_count < 1 || (sacrifice_count > 1 && ability.sacrifices.empty()))
+            throw std::runtime_error("sacrifice_count is 1 or more, and goes with sacrifice 'permanent' or 'another'");
+        for (int i = 1; i < sacrifice_count; ++i) {
+            ability.sacrifices.push_back(sacrifice_requirement{ability.sacrifices.front()});
+            ability.sacrifices.back().repeated = true;
+        }
         ability.return_source_to_hand = row.flag("return_to_hand");
         ability.sorcery_speed = row.flag("sorcery_speed");
         ability.life = read_life_cost(row.statement(), row.index("life"));
@@ -3665,7 +3673,8 @@ static static_ability read_static_row(const named_row& row) {
         {"extra_draws", static_effect::extra_draws},                          // lane W
         {"connive_extra_draw", static_effect::connive_extra_draw},
         {"damage_heals", static_effect::damage_heals},
-        {"spells_cant_be_countered", static_effect::spells_cant_be_countered}};   // lane X
+        {"spells_cant_be_countered", static_effect::spells_cant_be_countered},   // lane X
+        {"play_from_library_top", static_effect::play_from_library_top}};        // lane Y
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -3872,6 +3881,8 @@ static static_ability read_static_row(const named_row& row) {
     } else if (names_players) {
         fail("cost_increase, draw_limit, sorcery_speed_casting and cant_cast_spells need a player");
     }
+    if (ability.effect == static_effect::play_from_library_top && row.supplied("condition"))   // lane Y
+        fail("play_from_library_top has no condition");
     if (ability.effect == static_effect::spells_cant_be_countered &&
         (ability.player != trigger_player::you || row.supplied("condition")))
         fail("spells_cant_be_countered is for player 'you', with no condition");

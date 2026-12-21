@@ -189,6 +189,8 @@ bool check_state_based_actions(Battle& b);
 bool play_card(Battle& b, int player_index, int hand_index,
                const std::vector<target>& targets = {}, const cost_choice& choice = {},
                const std::optional<mana_pool>& allocation = std::nullopt);
+// (Lane Y, Bolas's Citadel: also the top card of the player's own library, a spell there for life equal
+// to its mana value rather than its mana cost; choice.adventure or back_face casts that face.)
 bool cast_from_graveyard(Battle& b, int player_index, int object_id,
                          const std::vector<target>& targets = {},
                          const std::optional<mana_pool>& allocation = std::nullopt,

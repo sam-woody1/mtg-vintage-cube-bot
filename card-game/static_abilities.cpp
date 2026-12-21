@@ -210,6 +210,13 @@ bool may_play_lands_from_graveyard(const Battle& b, int player) {
     return false;
 }
 
+bool may_play_from_library_top(const Battle& b, int player) {   // lane Y
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::play_from_library_top && active.source->controller == player)
+            return true;
+    return false;
+}
+
 int draws_allowed_per_turn(const Battle& b, int player) {
     int allowed = INT_MAX;
     for (const auto& active : active_statics(b))

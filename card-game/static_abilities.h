@@ -48,6 +48,8 @@ bool prevents_damage_to_self(const Battle& b, const permanent& object);
 bool untaps_during_untap(const Battle& b, const permanent& object);
 // "You may play lands from your graveyard" (Crucible of Worlds; rule 305.1).
 bool may_play_lands_from_graveyard(const Battle& b, int player);
+// Lane Y (Bolas's Citadel): the player may look at, play and cast the top card of their library.
+bool may_play_from_library_top(const Battle& b, int player);
 // How many cards the player may draw this turn: "can't draw more than one card each turn"
 // (Narset, Parter of Veils). INT_MAX when nothing limits it.
 int draws_allowed_per_turn(const Battle& b, int player);

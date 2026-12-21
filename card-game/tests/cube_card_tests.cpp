@@ -7,6 +7,7 @@
 #include "test_support.h"
 
 #include <optional>
+#include <map>
 #include <regex>
 #include <sstream>
 
@@ -147,6 +148,10 @@ std::vector<ability_cost> printed_costs(const card& c) {
         static const std::regex sacrifice_other(R"(Sacrifice (a|an|another) )");
         printed.sacrifices = static_cast<int>(std::distance(
             std::sregex_iterator(cost.begin(), cost.end(), sacrifice_other), std::sregex_iterator()));
+        // Lane Y: "Sacrifice ten nonland permanents".
+        static const std::regex sacrifice_several(R"(Sacrifice (two|three|four|five|ten) )");
+        static const std::map<std::string, int> number_words{{"two", 2}, {"three", 3}, {"four", 4}, {"five", 5}, {"ten", 10}};
+        if (std::regex_search(cost, match, sacrifice_several)) printed.sacrifices += number_words.at(match[1].str());
         printed.return_to_hand = cost.find("Return this") != std::string::npos;
         printed.from_hand = cost.find("Discard this card") != std::string::npos;   // channel (lane O)
         if (line.find(": Choose one") != std::string::npos) modal_cost = printed;   // its bullets follow

@@ -304,6 +304,7 @@ struct cast_form {
     // Retrace (rule 702.81a): discarding a land card is an additional cost.
     bool retrace = false;
     int escape_exiles = 0;    // escape: this many other graveyard cards are exiled as a cost
+    int life = 0;             // lane Y (Bolas's Citadel): life paid rather than the mana cost
 };
 
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
@@ -422,7 +423,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     }
     const auto payment = plan_spell_payment(p, definition, total, choice, allocation);
     if (!payment) return false;
-    const int option_life = (option ? option->life : 0) + extra->life;
+    const int option_life = (option ? option->life : 0) + extra->life + form.life;
     if (option_life > p.life - payment->life) return false;   // rule 119.4
     // Sacrifices are paid with the other costs, after the spell is on the stack (rule 601.2h).
     const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, extra->sacrifices,
@@ -533,10 +534,40 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
                       object, object.source->cost, false, targets, allocation, choice, true);
 }
 
+// Lane Y (Bolas's Citadel): the top card of the player's library: a land play, or a spell (or its
+// adventure or back face) for life equal to its mana value rather than its mana cost.
+static bool play_library_top(Battle& b, int player_index, zone_location from, const std::vector<target>& targets,
+                             const std::optional<mana_pool>& allocation, const cost_choice& choice) {
+    const auto& library = b.players[player_index].library;
+    if (from.player != player_index || from.index + 1 != library.size() || !may_play_from_library_top(b, player_index))
+        return false;
+    // Copies: the card is gone once the spell is on the stack.
+    const card_ref whole = library.back().source;
+    const int id = library.back().id;
+    const auto identity = library.back().identity;
+    if (whole->has_type(card_type::land) && !choice.back_face)
+        return plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, id, whole);
+    cast_form form;
+    card_ref spell = whole;
+    if (choice.adventure || choice.back_face) {
+        if ((choice.adventure && choice.back_face) || !whole->face_card ||
+            whole->face != (choice.adventure ? face_kind::adventure : face_kind::modal))
+            return false;
+        spell = card_ref{whole->face_card};
+        form.whole_card = &whole;
+        form.back_face = choice.back_face;
+    }
+    form.life = spell->cost.mana_value();   // X is 0 (rule 107.3b)
+    return cast_spell(b, player_index, from, card_instance{spell, id, identity}, mana_cost{}, false, targets, allocation,
+                      choice, false, form);
+}
+
 bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::vector<target>& targets,
                          const std::optional<mana_pool>& allocation, const cost_choice& choice){
     if (player_index < 0 || player_index > 1 || priority_player(b) != player_index) return false;
     const auto location = engine_detail::locate_card(b, object_id);
+    if (location && location->area == zone::library)   // lane Y (Bolas's Citadel)
+        return play_library_top(b, player_index, *location, targets, allocation, choice);
     if (!location || location->area != zone::graveyard || location->player != player_index) return false;
     const auto& object = b.players[player_index].graveyard[location->index];
     if (object.source->has_type(card_type::land)) {   // "You may play lands from your graveyard"

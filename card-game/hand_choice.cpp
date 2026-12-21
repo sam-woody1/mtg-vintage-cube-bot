@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "effects.h"
 #include "zones.h"
+#include "static_abilities.h"
 
 #include <algorithm>
 #include <set>
@@ -90,8 +91,11 @@ std::vector<int> known_library_cards(const Battle& b, int viewer, int owner) {
     const auto& library = b.players[owner].library;
     const auto& seen = b.players[owner].library_seen_by[viewer];
     std::vector<int> ids;
+    // Lane Y (Bolas's Citadel): "You may look at the top card of your library any time."
+    const bool top = viewer == owner && !library.empty() && may_play_from_library_top(b, viewer);
     for (auto it = library.rbegin(); it != library.rend(); ++it)
-        if (std::find(seen.begin(), seen.end(), it->id) != seen.end()) ids.push_back(it->id);
+        if ((top && it == library.rbegin()) || std::find(seen.begin(), seen.end(), it->id) != seen.end())
+            ids.push_back(it->id);
     return ids;
 }
 

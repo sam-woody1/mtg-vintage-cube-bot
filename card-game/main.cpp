@@ -192,6 +192,8 @@ static void show_board(const Battle& b, int acting){
             std::cout << '\n';
         }
     }
+    if (may_play_from_library_top(b, acting) && !b.players[acting].library.empty())   // lane Y (Bolas's Citadel)
+        std::cout << "Top card of your library: " << b.players[acting].library.back().source->card_name << " (play-top)\n";
     std::cout << "Player " << acting << "'s hand:\n";
     show_hand(b.players[acting]);
     show_mana(b.players[acting].mana);
@@ -824,6 +826,39 @@ static bool do_graveyard_cast(Battle& b, int player) {
     return true;
 }
 
+// "play-top": play or cast the top card of your library (lane Y, Bolas's Citadel); a card with an
+// adventure or a second castable face is asked about.
+static bool do_play_top(Battle& b, int player) {
+    if (!may_play_from_library_top(b, player) || b.players[player].library.empty()) {
+        std::cout << "You can't play cards from the top of your library.\n";
+        return true;
+    }
+    const auto& top = b.players[player].library.back();
+    const int id = top.id;
+    const card_ref whole = top.source;
+    cost_choice choice;
+    if (whole->face_card && (whole->face == face_kind::adventure || whole->face == face_kind::modal)) {
+        std::cout << "Cast it as: 0 = " << whole->card_name << ", 1 = " << whole->face_card->card_name << " > ";
+        int face;
+        if (!read_int(face)) return false;
+        choice.adventure = face == 1 && whole->face == face_kind::adventure;
+        choice.back_face = face == 1 && whole->face == face_kind::modal;
+    }
+    const card& definition = choice.adventure || choice.back_face ? *whole->face_card : whole.get();
+    std::vector<target> targets;
+    if (!definition.has_type(card_type::land)) {
+        if (!read_modes(b, player, definition, choice)) return false;
+        if (!read_targets(definition, effect_event::cast, targets, 1, choice.modes, &choice.division, &choice.x, true))
+            return false;
+        if (!read_sacrifices(b, player, definition.additional_sacrifices.size(), choice)) return false;
+        if (!read_additional_costs(b, player, definition, choice)) return false;
+        if (!read_cost_options(b, player, definition, choice)) return false;
+    }
+    if (!cast_from_graveyard(b, player, id, targets, std::nullopt, choice))
+        std::cout << "Can't play that card now.\n";
+    return true;
+}
+
 // "activate-graveyard <card ID> <ability index>": an ability that exiles its card from your graveyard.
 static bool do_graveyard_activation(Battle& b, int player) {
     int id, ability_index;
@@ -998,7 +1033,7 @@ static bool do_priority(Battle& b, int player){
     std::cout << "Player " << player << " has priority.\n"
               << "Commands: play <hand index>, tap <battlefield index>, "
                  "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
-                 "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), "
+                 "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), play-top, "
                  "activate-graveyard <card ID> <ability index>, "
                  "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, "
                  "plot <hand index>, pass\n> ";
@@ -1011,6 +1046,8 @@ static bool do_priority(Battle& b, int player){
         return do_activation(b, player);
     } else if (cmd == "cast-graveyard") {
         return do_graveyard_cast(b, player);
+    } else if (cmd == "play-top") {   // lane Y
+        return do_play_top(b, player);
     } else if (cmd == "activate-graveyard") {
         return do_graveyard_activation(b, player);
     } else if (cmd == "cast-permitted") {

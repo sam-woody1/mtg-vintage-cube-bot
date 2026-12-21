@@ -20,7 +20,13 @@ bool fits(const Battle& b, int player, int source_id, const sacrifice_requiremen
 bool assign(const Battle& b, int player, int source_id, const std::vector<sacrifice_requirement>& requirements,
             std::size_t next, std::vector<int>& used) {
     if (next == requirements.size()) return true;
+    // Lane Y: "Sacrifice ten nonland permanents": in battlefield order, so each set is tried once.
+    bool after = !requirements[next].repeated || used.empty();
     for (const auto& each : b.players[player].battlefield) {
+        if (!after) {
+            after = each.id == used.back();
+            continue;
+        }
         if (std::find(used.begin(), used.end(), each.id) != used.end() ||
             !fits(b, player, source_id, requirements[next], each.id)) continue;
         used.push_back(each.id);

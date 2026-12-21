@@ -143,6 +143,9 @@ CREATE TABLE card_activated_abilities (
     -- 0); its one instruction is 'become_saddled' (target 'self'): saddled until end of turn. Effect
     -- conditions 'source_saddled' and 'source_not_saddled' ask about the source as they resolve.
     saddle INTEGER NOT NULL DEFAULT 0 CHECK (saddle IN (0, 1)),
+    -- Lane Y: how many permanents sacrifice 'permanent' or 'another' takes, all matching
+    -- sacrifice_filter ("Sacrifice ten nonland permanents": 10).
+    sacrifice_count INTEGER NOT NULL DEFAULT 1 CHECK (sacrifice_count >= 1),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -553,6 +556,10 @@ CREATE TABLE card_draw_replacements (
 --   connive_extra_draw (no amount or condition): "If a creature you control would connive, instead you
 --     draw a card, then that creature connives": a connive's draw (card_effects.connive) of its
 --     controller's draws one card more (Leader, Super-Genius).
+--   play_from_library_top (lane Y; affects no permanents, no condition): its controller may look at the
+--     top card of their library any time, and may play lands and cast spells from there (a
+--     graveyard_cast_action with that card). A spell cast this way costs life equal to its mana value
+--     rather than its mana cost (X is 0); additional costs still apply (Bolas's Citadel).
 --   damage_heals (affects 'self', no amount or condition): "If damage would be dealt to it, instead
 --     that damage is dealt, but all other damage already dealt to it is healed" (Wolverine).
 CREATE TABLE card_static_abilities (
@@ -566,7 +573,8 @@ CREATE TABLE card_static_abilities (
         'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
-        'spells_cant_be_countered')),   -- lane X: player 'you' (Hexing Squelcher)
+        'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
+        'play_from_library_top')),      -- lane Y (Bolas's Citadel)
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,

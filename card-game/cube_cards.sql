@@ -1228,6 +1228,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1186, 'Artifact');
 
+-- Bolas's Citadel (CubeList.txt line 187) https://scryfall.com/card/war/79/bolass-citadel
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1187, 'Bolas''s Citadel', '{3}{B}{B}{B}', 'You may look at the top card of your library any time.
+You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.
+{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1187, 'Artifact');
+INSERT INTO card_supertypes VALUES (1187, 'Legendary');
+
 -- Animate Dead (CubeList.txt line 188) https://scryfall.com/card/soc/207/animate-dead
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1188, 'Animate Dead', '{1}{B}', 'Enchant creature card in a graveyard

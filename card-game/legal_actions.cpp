@@ -129,6 +129,12 @@ std::vector<std::vector<int>> sacrifice_choices(const Battle& b, int player, int
                 fits.push_back(object.id);
         lists.push_back(std::move(fits));
     }
+    // Lane Y: "Sacrifice ten nonland permanents": each set of them once.
+    if (requirements.size() > 1 && std::all_of(requirements.begin() + 1, requirements.end(),
+                                               [](const sacrifice_requirement& each) { return each.repeated; })) {
+        const int count = static_cast<int>(requirements.size());
+        return id_subsets(lists.front(), count, count, cost_card_sets);
+    }
     std::vector<std::vector<int>> result;
     for (auto& row : product(lists, sacrifice_rows))
         if (distinct(row) && result.size() < cost_card_sets) result.push_back(std::move(row));
@@ -714,6 +720,24 @@ struct lister {
                 spells(object.source, object.id, false, {}, make);
             for (const auto& ability : object.source->activated_abilities)
                 if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
+        }
+        // Lane Y (Bolas's Citadel): the top card of the library, a spell for life rather than mana.
+        if (!state.library.empty() && may_play_from_library_top(b, player)) {
+            const auto& top = state.library.back();
+            const card& definition = top.source;
+            const mana_cost no_mana{};
+            const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
+                return graveyard_cast_action{top.id, targets, std::nullopt, choice};
+            };
+            if (definition.has_type(card_type::land)) probe(graveyard_cast_action{top.id, {}, std::nullopt, {}});
+            else spells(definition, top.id, false, {}, make, &no_mana);
+            if (definition.face_card && (definition.face == face_kind::adventure || definition.face == face_kind::modal) &&
+                !definition.face_card->has_type(card_type::land)) {
+                cost_choice form;
+                form.adventure = definition.face == face_kind::adventure;
+                form.back_face = definition.face == face_kind::modal;
+                spells(*definition.face_card, top.id, false, form, make, &no_mana);
+            }
         }
         for (const auto& permission : b.cast_permissions) permitted(permission);
         for (const auto& object : state.battlefield) {

@@ -429,10 +429,12 @@ void engine_detail::move_battlefield_to_graveyard(Battle& b, const std::vector<i
 const card_instance* engine_detail::spell_cast_card_at(const Battle& b, zone_location from) {
     if (from.area == zone::exile)
         return from.player == -1 && from.index < b.exile.size() ? &b.exile[from.index] : nullptr;
-    if (!valid_player(from.player) || (from.area != zone::hand && from.area != zone::graveyard))
+    if (!valid_player(from.player) ||
+        (from.area != zone::hand && from.area != zone::graveyard && from.area != zone::library))   // library: lane Y
         return nullptr;
     const auto& player = b.players[from.player];
-    const auto& cards = from.area == zone::hand ? player.hand : player.graveyard;
+    const auto& cards = from.area == zone::hand ? player.hand
+                      : from.area == zone::library ? player.library : player.graveyard;
     return from.index < cards.size() ? &cards[from.index] : nullptr;
 }
 
