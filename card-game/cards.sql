@@ -1255,6 +1255,10 @@ CREATE TABLE card_triggers (
 --   after another as the ability resolves (Etali).
 --   poison_event_amount (target 'none', amount 0; a combat damage trigger's): your opponent gets that many poison
 --   counters.
+--   reveal_two_opponent_chooses (target 'none', amount 0): reveal the top two cards of your library; an opponent
+--   chooses one, which goes to your hand, and the other is exiled with a silver counter on it (Karn, Scion of Urza).
+--   silver_to_hand (target 'none', amount 0): put a card you own with a silver counter on it from exile into your
+--   hand, chosen as it resolves.
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

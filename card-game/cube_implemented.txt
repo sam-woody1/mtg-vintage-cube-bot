@@ -578,3 +578,4 @@ Summon: Good King Mog XII
 Badgermole Cub
 "Name Sticker" Goblin
 Etali, Primal Conqueror
+Karn, Scion of Urza

@@ -307,7 +307,11 @@ enum class effect_action {
     // Etali: each player exiles cards from the top of their library until they exile a nonland card; you may cast any number of those nonland cards without paying their mana costs.
     exile_until_nonland_cast,
     // Etali, Primal Sickness: the opponent gets as many poison counters as the combat damage dealt.
-    poison_event_amount
+    poison_event_amount,
+    // Karn +1: reveal your top two cards; an opponent chooses one for your hand, and the other is exiled with a silver counter on it.
+    reveal_two_opponent_chooses,
+    // Karn -1: put a card you own with a silver counter on it from exile into your hand (you choose which).
+    silver_to_hand
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

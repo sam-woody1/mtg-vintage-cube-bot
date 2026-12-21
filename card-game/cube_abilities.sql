@@ -4772,6 +4772,16 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1224, 1, 'triggered', 'exile_until_nonland_cast', 0, 'none', 1),
     (1224, 1, 'activated', 'transform', 0, 'self', 2),
     (4224, 1, 'triggered', 'poison_event_amount', 0, 'none', 1);
+
+-- Karn, Scion of Urza: +1: Reveal the top two cards of your library. An opponent chooses one of them. Put that card
+-- into your hand and exile the other with a silver counter on it. / −1: Put a card you own with a silver counter on it
+-- from exile into your hand. / −2: Create a 0/0 colorless Construct artifact creature token with "This token gets
+-- +1/+1 for each artifact you control."
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES (1315, 1, 1), (1315, 2, -1), (1315, 3, -2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id) VALUES
+    (1315, 1, 'activated', 'reveal_two_opponent_chooses', 0, 'none', 1, NULL),
+    (1315, 1, 'activated', 'silver_to_hand', 0, 'none', 2, NULL),
+    (1315, 1, 'activated', 'create_token', 1, 'you', 3, 3541);
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -41,7 +41,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Summon: Good King Mog XII",
     "Badgermole Cub",
     "\"Name Sticker\" Goblin",
-    "Etali, Primal Conqueror // Etali, Primal Sickness"};
+    "Etali, Primal Conqueror // Etali, Primal Sickness",
+    "Karn, Scion of Urza"};
 
 namespace {
 target player_target(int player) {
@@ -1068,6 +1069,38 @@ void test_etali(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     report(f.b.players[1].poison == 11 && f.b.step == turn_step::game_over, name, "11 poison counters: that player loses");
 }
+
+void test_karn_scion(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Karn, Scion of Urza";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 0, 0, 0, 0, 4)), name, "cast for {4}");
+    const int karn = f.first(0, name);
+    f.b.players[0].hand.clear();
+    const int bear = put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    const int ring = put_on_library_top(f.b, 0, f.get("Sol Ring"));
+    CHECK(bear > 0 && ring > 0);
+    report(f.activate(0, karn, 1, {}), name, "+1");
+    resolve_pending(f.b);
+    const auto view = event_choice_for(f.b, 1);
+    report(event_choice_player(f.b) == 1 && view && view->options.size() == 2, name, "the opponent chooses one of the two");
+    if (view) CHECK(choose_game_event(f.b, 1, view->id, view->options[0].source_id == bear ? 0 : 1));
+    resolve_pending(f.b);
+    report(f.hand(0) == 1 && f.b.players[0].hand.front().source->card_name == "Grizzly Bear" && f.b.exile.size() == 1, name,
+           "that card into your hand, the other exiled");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    f.b.players[0].hand.clear();
+    report(f.activate(0, karn, 2, {}), name, "-1");
+    resolve_pending(f.b);
+    report(f.hand(0) == 1 && f.b.players[0].hand.front().source->card_name == "Sol Ring" && f.b.exile.empty(), name,
+           "the card with a silver counter returns to your hand");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    report(f.activate(0, karn, 3, {}), name, "-2");
+    resolve_pending(f.b);
+    const int construct = f.first(0, "Artifact Construct");
+    report(construct && f.power(construct) == 1, name, "a Construct that counts itself");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1094,4 +1127,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_badgermole_cub(deck, all);
     test_name_sticker_goblin(deck, all);
     test_etali(deck, all);
+    test_karn_scion(deck, all);
 }

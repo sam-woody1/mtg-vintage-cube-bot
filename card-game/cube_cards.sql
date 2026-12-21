@@ -2307,6 +2307,15 @@ INSERT INTO card_types VALUES (1314, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1314, 'Legendary');
 INSERT INTO card_subtypes VALUES (1314, 'Tezzeret');
 
+-- Karn, Scion of Urza (CubeList.txt line 315) https://scryfall.com/card/dom/1/karn-scion-of-urza
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1315, 'Karn, Scion of Urza', '{4}', '+1: Reveal the top two cards of your library. An opponent chooses one of them. Put that card into your hand and exile the other with a silver counter on it.
+−1: Put a card you own with a silver counter on it from exile into your hand.
+−2: Create a 0/0 colorless Construct artifact creature token with "This token gets +1/+1 for each artifact you control."', NULL, NULL, NULL, 5);
+INSERT INTO card_types VALUES (1315, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1315, 'Legendary');
+INSERT INTO card_subtypes VALUES (1315, 'Karn');
+
 -- Ugin, Eye of the Storms (CubeList.txt line 316) https://scryfall.com/card/tdm/1/ugin-eye-of-the-storms
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1316, 'Ugin, Eye of the Storms', '{7}', 'When you cast this spell, exile up to one target permanent that''s one or more colors.

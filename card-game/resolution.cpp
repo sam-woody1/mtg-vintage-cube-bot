@@ -2063,6 +2063,45 @@ void engine_detail::resume_resolution(Battle& b) {
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
+        if (instruction.action == effect_action::reveal_two_opponent_chooses ||
+            instruction.action == effect_action::silver_to_hand) {   // lane Y (Karn, Scion of Urza)
+            Player& player = b.players[entry.controller];
+            const bool reveals = instruction.action == effect_action::reveal_two_opponent_chooses;
+            std::vector<int> ids;
+            if (reveals) {
+                for (auto it = player.library.rbegin(); it != player.library.rend() && ids.size() < 2; ++it)
+                    ids.push_back(it->id);
+            } else {
+                for (const auto& each : b.exile) {
+                    const auto marked = b.exile_counters.find(each.id);
+                    if (each.identity.owner != entry.controller || marked == b.exile_counters.end()) continue;
+                    const auto silver = marked->second.find("silver");
+                    if (silver != marked->second.end() && silver->second > 0) ids.push_back(each.id);
+                }
+            }
+            if (ids.size() > 1 && !progress.exiled_choice) {
+                start_exiled_card_choice(b, reveals ? 1 - entry.controller : entry.controller, ids);
+                return;
+            }
+            ++progress.next_effect;
+            const auto picked = std::exchange(progress.exiled_choice, std::nullopt);
+            if (ids.empty()) continue;
+            const int chosen_card = picked.value_or(ids.front());
+            std::vector<zone_move> moves{{chosen_card, {zone::hand}}};
+            const int card_identity_id = identity_of(b, chosen_card);
+            for (int id : ids) {
+                if (!reveals || id == chosen_card) continue;
+                zone_destination exile{zone::exile};
+                exile.counter_kind = "silver";
+                exile.counters = 1;
+                moves.push_back({id, exile});
+            }
+            move_cards_simultaneously(b, moves);
+            for (const auto& each : player.hand)   // everyone saw the card
+                if (each.identity.id == card_identity_id) player.hand_seen_by_opponent.push_back(each.id);
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
         if (instruction.action == effect_action::copy_chosen_token) {   // lane Y (Good King Mog)
             std::vector<int> tokens;
             for (const auto& each : b.players[entry.controller].battlefield)

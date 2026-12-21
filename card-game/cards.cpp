@@ -338,6 +338,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"reveal_top_land", effect_action::reveal_top_land},                                    // lane Y
     {"return_it_tapped", effect_action::return_it_tapped},   // lane Y
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
+    {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
+    {"silver_to_hand", effect_action::silver_to_hand},   // lane Y
     {"poison_event_amount", effect_action::poison_event_amount},   // lane Y
     {"roll_for_red_mana", effect_action::roll_for_red_mana},   // lane Y
     {"grant_lasting_trigger", effect_action::grant_lasting_trigger},   // lane Y
@@ -2237,6 +2239,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::copy_chosen_token ||
+                           e.action == effect_action::reveal_two_opponent_chooses ||
+                           e.action == effect_action::silver_to_hand ||
                            e.action == effect_action::exile_until_nonland_cast ||
                            e.action == effect_action::poison_event_amount ||
                            e.action == effect_action::roll_for_red_mana ||
@@ -3214,6 +3218,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::reveal_two_opponent_chooses:
+        case effect_action::silver_to_hand:
         case effect_action::exile_until_nonland_cast:
         case effect_action::poison_event_amount:
         case effect_action::roll_for_red_mana:
