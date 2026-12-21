@@ -72,6 +72,8 @@ bool has_granted_retrace(const Battle& b, int player, const card& c);
 int granted_escape_exiles(const Battle& b, int player, const card& c);
 // Lane Q: "Your opponents can't cast spells during your turn."
 bool cant_cast_spells(const Battle& b, int player);
+// Lane X (Hexing Squelcher): whether spells `player` controls can't be countered.
+bool spells_cant_be_countered(const Battle& b, int player);
 // Lane T: how much less an activated ability `player` activates costs (ability_cost_reduction): of
 // this permanent, or (source null) of a card in hand or a graveyard. Lane U: a reduction without
 // object_filter (Zirda) applies to every ability its controller activates.

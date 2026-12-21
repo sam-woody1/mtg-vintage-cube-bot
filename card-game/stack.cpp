@@ -1,5 +1,6 @@
 #include "stack.h"
 #include "battle.h"
+#include "static_abilities.h"
 #include "effects.h"
 #include "zones.h"
 #include "triggers.h"
@@ -165,7 +166,7 @@ void engine_detail::counter_spell(Battle& b, int id, spell_destination destinati
         }), stack.end());
         return;
     }
-    if (spell->uncounterable) return;
+    if (spell->uncounterable || spells_cant_be_countered(b, spell->controller)) return;   // lane X: a static
     // A replacement such as flashback's exile still applies to the new destination.
     zone_destination to{zone::graveyard};
     switch (destination) {

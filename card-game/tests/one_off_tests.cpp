@@ -10,6 +10,7 @@
 #include "hand_choice.h"
 #include "mana_abilities.h"
 #include "library_look.h"
+#include "mana_payment.h"
 #include "optional_choice.h"
 #include "permanent_choice.h"
 #include "static_abilities.h"
@@ -236,6 +237,42 @@ void test_then_not_creature(const std::vector<card>& deck, const std::vector<car
     CHECK(f.first(0, "Lasting Lamb") == 0 && f.b.players[0].graveyard.size() >= 1);
 }
 
+void test_spells_cant_be_countered(const std::vector<card>& deck, const std::vector<card>& all) {
+    {
+        fixture f(deck, all);
+        f.field(0, "Hushed Hall");
+        const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(bolt)}) > 0);
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 17);   // not countered
+        // "Unless its controller pays": nothing is asked.
+        const int again = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(f.start(1, "Toll Ward", pool_of(0, 1, 0, 0, 0, 1), {spell_target(again)}) > 0);
+        pass_pair(f.b);
+        CHECK(!mana_payment_for(f.b, 0));
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 14);
+    }
+    {   // Only its controller's spells; abilities can still be countered.
+        fixture f(deck, all);
+        f.field(1, "Hushed Hall");
+        const int lens = f.field(0, "Spinning Lens");
+        CHECK(f.activate(0, lens, 1, {}));
+        const int ability = f.b.priority.stack.back().id;
+        const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(bolt)}) > 0);
+        pass_pair(f.b);
+        CHECK(f.b.players[1].life == 20 && f.b.priority.stack.size() == 1);   // the Bolt is countered
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(ability)}) > 0);
+        resolve_pending(f.b);
+        CHECK(f.b.priority.stack.empty() && f.object(lens) != nullptr);
+    }
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -275,6 +312,10 @@ void test_rejected_rows() {
         {"UPDATE card_ability_modes SET choose_min = 0 WHERE card_id = 464", "choose up to one on an activated ability"},
         {"DELETE FROM card_types WHERE card_id = 667 AND type = 'Enchantment'", "then_not_creature: not an enchantment"},
         {"UPDATE card_effects SET then_not_creature = 1 WHERE card_id = 661", "then_not_creature on another action"},
+        {"UPDATE card_static_abilities SET player = 'opponent' WHERE card_id = 668", "opponents' spells can't be countered"},
+        {"UPDATE card_static_abilities SET player = NULL WHERE card_id = 668", "spells_cant_be_countered with no player"},
+        {"UPDATE card_static_abilities SET condition = 'your_turn' WHERE card_id = 668",
+         "spells_cant_be_countered with a condition"},
     };
     expect_rejected_rows(rows, "lane X one-off rows");
 }
@@ -289,5 +330,6 @@ void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& a
     test_spell_becomes_target(deck, all);
     test_counter_spell_or_ability(deck, all);
     test_then_not_creature(deck, all);
+    test_spells_cant_be_countered(deck, all);
     test_rejected_rows();
 }

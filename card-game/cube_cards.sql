@@ -1290,6 +1290,15 @@ INSERT INTO card_types VALUES (1199, 'Creature');
 INSERT INTO card_subtypes VALUES (1199, 'Human'), (1199, 'Rogue');
 INSERT INTO card_keywords VALUES (1199, 'menace');
 
+-- Hexing Squelcher (CubeList.txt line 201) https://scryfall.com/card/ecl/145/hexing-squelcher
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1201, 'Hexing Squelcher', '{1}{R}', 'This spell can''t be countered.
+Ward—Pay 2 life.
+Spells you control can''t be countered.
+Other creatures you control have "Ward—Pay 2 life."', 2, 2, NULL);
+INSERT INTO card_types VALUES (1201, 'Creature');
+INSERT INTO card_subtypes VALUES (1201, 'Goblin'), (1201, 'Sorcerer');
+
 -- Inti, Seneschal of the Sun (CubeList.txt line 202) https://scryfall.com/card/lci/156/inti-seneschal-of-the-sun
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1202, 'Inti, Seneschal of the Sun', '{1}{R}', 'Whenever you attack, you may discard a card. When you do, put a +1/+1 counter on target attacking creature. It gains trample until end of turn.

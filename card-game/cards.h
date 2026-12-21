@@ -952,7 +952,9 @@ enum class static_effect {
     connive_extra_draw,
     // Lane W (Wolverine; affects 'self'): "If damage would be dealt to it, instead that damage is
     // dealt, but all other damage already dealt to it is healed."
-    damage_heals
+    damage_heals,
+    // Lane X (Hexing Squelcher; player 'you'): "Spells you control can't be countered."
+    spells_cant_be_countered
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);

@@ -3601,7 +3601,8 @@ static static_ability read_static_row(const named_row& row) {
         {"ability_cost_increase", static_effect::ability_cost_increase},      // lane V
         {"extra_draws", static_effect::extra_draws},                          // lane W
         {"connive_extra_draw", static_effect::connive_extra_draw},
-        {"damage_heals", static_effect::damage_heals}};
+        {"damage_heals", static_effect::damage_heals},
+        {"spells_cant_be_countered", static_effect::spells_cant_be_countered}};   // lane X
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -3796,7 +3797,8 @@ static static_ability read_static_row(const named_row& row) {
     const bool names_players = ability.effect == static_effect::cost_increase ||
                                ability.effect == static_effect::draw_limit ||
                                ability.effect == static_effect::sorcery_speed_casting ||
-                               ability.effect == static_effect::cant_cast_spells;
+                               ability.effect == static_effect::cant_cast_spells ||
+                               ability.effect == static_effect::spells_cant_be_countered;   // lane X
     if (row.supplied("player")) {
         if (!names_players) fail("player is for cost_increase, draw_limit, sorcery_speed_casting and cant_cast_spells");
         const std::string player = row.text("player");
@@ -3807,6 +3809,9 @@ static static_ability read_static_row(const named_row& row) {
     } else if (names_players) {
         fail("cost_increase, draw_limit, sorcery_speed_casting and cant_cast_spells need a player");
     }
+    if (ability.effect == static_effect::spells_cant_be_countered &&
+        (ability.player != trigger_player::you || row.supplied("condition")))
+        fail("spells_cant_be_countered is for player 'you', with no condition");
     if (row.supplied("condition")) {
         const auto condition = row.text("condition");
         if (condition == "delirium") ability.condition = static_condition::delirium;

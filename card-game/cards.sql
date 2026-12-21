@@ -565,7 +565,8 @@ CREATE TABLE card_static_abilities (
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
         'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
-        'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals')),
+        'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
+        'spells_cant_be_countered')),   -- lane X: player 'you' (Hexing Squelcher)
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -3944,5 +3945,10 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_
     VALUES (667, 1, 'put_into_graveyard', 'self', 'creature', 'battlefield');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_not_creature)
     VALUES (667, 1, 'triggered', 'return_it_from_graveyard', 0, 'none', 1, 1);
+-- Hushed Hall: "Spells you control can't be countered."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (668, 'Hushed Hall', '{1}{G}', 'Spells you control can''t be countered.');
+INSERT INTO card_types VALUES (668, 'Enchantment');
+INSERT INTO card_static_abilities (card_id, position, effect, player) VALUES (668, 1, 'spells_cant_be_countered', 'you');
 -- (lane X fixtures end)
 COMMIT;

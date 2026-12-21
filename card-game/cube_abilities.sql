@@ -4438,6 +4438,18 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_not_creature) VALUES
     (1024, 1, 'triggered', 'draw', 1, 'you', 1, NULL),
     (1024, 1, 'triggered', 'return_it_from_graveyard', 0, 'none', 2, 1);
+
+-- Hexing Squelcher: This spell can't be countered. / Ward—Pay 2 life. / Spells you control can't be
+-- countered. / Other creatures you control have "Ward—Pay 2 life." (The granted ward is this creature's
+-- trigger about another creature you control; it differs only if that creature loses its abilities.)
+INSERT INTO card_keywords (card_id, keyword) VALUES (1201, 'cant_be_countered');
+INSERT INTO card_static_abilities (card_id, position, effect, player) VALUES (1201, 1, 'spells_cant_be_countered', 'you');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player) VALUES
+    (1201, 1, 'becomes_target', 'self', NULL, 'opponent'),
+    (1201, 2, 'becomes_target', 'another', 'creature you_control', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays_life) VALUES
+    (1201, 1, 'triggered', 'counter', 0, 'targeting_object', 1, 2),
+    (1201, 1, 'triggered', 'counter', 0, 'targeting_object', 2, 2);
 -- (lane X cube rows end)
 
 COMMIT;

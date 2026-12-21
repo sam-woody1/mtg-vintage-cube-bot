@@ -21,9 +21,16 @@
 const std::vector<std::string> cube_stage8a_cards_with_tests = {
     "Impractical Joke", "Chaos Defiler", "Mutagen Man, Living Ooze", "The Ooze", "Plagon, Lord of the Beach",
     "Surrak, Elusive Hunter", "Ertai Resurrected",
-    "Enduring Innocence"};
+    "Enduring Innocence",
+    "Hexing Squelcher"};
 
 namespace {
+target player_target(int player) {
+    target t;
+    t.player_index = player;
+    return t;
+}
+
 target spell_target(int id) {
     target t;
     t.stack_id = id;
@@ -280,6 +287,47 @@ void test_enduring_innocence(const std::vector<card>& deck, const std::vector<ca
            "the enchantment still draws");
 }
 
+void test_hexing_squelcher(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Hexing Squelcher";
+    fixture f(deck, all);
+    const int spell = f.start(0, name, pool_of(0, 0, 0, 1, 0, 1));
+    report(spell > 0, name, "cast for {1}{R}");
+    engine_detail::grant_priority(f.b, 1);
+    report(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(spell)}) > 0, name, "a counterspell");
+    resolve_pending(f.b);
+    const int squelcher = f.first(0, name);
+    report(squelcher != 0, name, "this spell can't be countered");
+    // Ward—Pay 2 life: declined, the Bolt is countered.
+    engine_detail::grant_priority(f.b, 1);
+    report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(squelcher)}) > 0, name, "Bolt it");
+    resolve_pending(f.b);
+    auto choice = optional_choice_for(f.b, 1);
+    report(choice.has_value(), name, "ward: pay 2 life?");
+    if (choice) choose_optional(f.b, 1, choice->request_id, false);
+    resolve_pending(f.b);
+    report(f.object(squelcher) != nullptr && f.b.players[1].life == 20, name, "not paid: countered");
+    // Another creature you control has it too: paid, the Bolt resolves.
+    const int bear = f.field(0, "Grizzly Bear");
+    engine_detail::grant_priority(f.b, 1);
+    report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0, name, "Bolt another creature");
+    resolve_pending(f.b);
+    choice = optional_choice_for(f.b, 1);
+    report(choice.has_value(), name, "other creatures have ward");
+    if (choice) choose_optional(f.b, 1, choice->request_id, true);
+    resolve_pending(f.b);
+    report(f.object(bear) == nullptr && f.b.players[1].life == 18, name, "paid 2 life: it resolves");
+    // Your own spells can't be countered.
+    const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
+    engine_detail::grant_priority(f.b, 1);
+    report(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(bolt)}) > 0, name, "counter a Bolt");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == 15, name, "spells you control can't be countered");
+    // Your own spell targeting your creature: no ward.
+    const int other = f.field(0, "Grizzly Bear");
+    report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(other)}) && !optional_choice_for(f.b, 1) &&
+               f.object(other) == nullptr, name, "only an opponent's spells");
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
@@ -289,4 +337,5 @@ void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<car
     test_surrak(deck, all);
     test_ertai_resurrected(deck, all);
     test_enduring_innocence(deck, all);
+    test_hexing_squelcher(deck, all);
 }

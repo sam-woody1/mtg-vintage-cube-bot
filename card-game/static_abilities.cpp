@@ -352,6 +352,14 @@ int ability_cost_increase(const Battle& b, const std::string& source_name) {
     return total;
 }
 
+bool spells_cant_be_countered(const Battle& b, int player) {   // lane X
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::spells_cant_be_countered &&
+            caster_matches(active.ability->player, active.source->controller, player))
+            return true;
+    return false;
+}
+
 bool cant_cast_spells(const Battle& b, int player) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::cant_cast_spells &&

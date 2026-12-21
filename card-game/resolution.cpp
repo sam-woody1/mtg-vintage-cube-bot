@@ -1998,7 +1998,10 @@ void engine_detail::resume_resolution(Battle& b) {
         // it is gone or can't be countered, since paying would change nothing.
         if (instruction.action == effect_action::counter && countered_id > 0) {
             const auto& spec = instruction.counter();
-            const auto* countered = find_stack_entry(b, countered_id);
+            const auto* found = find_stack_entry(b, countered_id);
+            // Lane X: a spell whose controller has "Spells you control can't be countered" is treated the same.
+            const auto* countered = found && found->kind == stack_entry_kind::spell &&
+                                            spells_cant_be_countered(b, found->controller) ? nullptr : found;
             if (countered && !countered->uncounterable && spec.unless_pays) {
                 if (!progress.payment_answer) {
                     progress.choice = mana_payment_request{b.priority.next_search_id++, countered->controller,
