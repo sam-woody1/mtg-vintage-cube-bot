@@ -10,6 +10,8 @@ struct activation_payment {
 
 // `source_id` is a battlefield object, or for an ability activated from hand (such as
 // cycling) a card in the player's hand.
+// Lane Y: the untapped permanents the player controls that an ability's tap_filter cost could tap.
+std::vector<int> tap_cost_candidates(const Battle& b, int player, const target_filter& filter);
 // Lane Y: attacking creatures the player controls that ninjutsu could return: unblocked, once blockers have
 // been declared (rule 702.49a).
 std::vector<int> unblocked_attackers(const Battle& b, int player);

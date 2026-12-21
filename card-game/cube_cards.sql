@@ -3071,6 +3071,16 @@ INSERT INTO card_types VALUES (1431, 'Creature');
 INSERT INTO card_supertypes VALUES (1431, 'Legendary');
 INSERT INTO card_subtypes VALUES (1431, 'Elemental'), (1431, 'Fox');
 
+-- Otharri, Suns' Glory (CubeList.txt line 432) https://scryfall.com/card/plst/ONC-3/otharri-suns-glory
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1432, 'Otharri, Suns'' Glory', '{3}{R}{W}', 'Flying, lifelink, haste
+Whenever Otharri attacks, you get an experience counter. Then create a 2/2 red Rebel creature token that''s tapped and attacking for each experience counter you have.
+{2}{R}{W}, Tap an untapped Rebel you control: Return this card from your graveyard to the battlefield tapped.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1432, 'Creature');
+INSERT INTO card_supertypes VALUES (1432, 'Legendary');
+INSERT INTO card_subtypes VALUES (1432, 'Phoenix');
+INSERT INTO card_keywords VALUES (1432, 'flying'), (1432, 'lifelink'), (1432, 'haste');
+
 -- Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar (CubeList.txt line 434) https://scryfall.com/card/mh3/242/tamiyo-inquisitive-student-tamiyo-seasoned-scholar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1434, 'Tamiyo, Inquisitive Student', '{U}', 'Flying

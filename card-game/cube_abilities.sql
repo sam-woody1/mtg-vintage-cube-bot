@@ -4579,6 +4579,18 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1419, 2, 'triggered', 'sacrifice', 1, 'you', 1, NULL, 'noncreature artifact', 1, NULL, NULL, NULL, NULL, NULL),
     (1419, 3, 'triggered', 'search_library', 0, 'you', 1, NULL, NULL, NULL, 'if_you_did', 'one_plus_sacrificed',
      'artifact', 'battlefield', 1);
+
+-- Otharri, Suns' Glory: Flying, lifelink, haste / Whenever Otharri attacks, you get an experience counter. Then
+-- create a 2/2 red Rebel creature token that's tapped and attacking for each experience counter you have. /
+-- {2}{R}{W}, Tap an untapped Rebel you control: Return this card from your graveyard to the battlefield tapped.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1432, 1, 'attacks', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_graveyard, stays_in_graveyard, tap_filter)
+    VALUES (1432, 2, '{2}{R}{W}', 1, 1, 'Rebel');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from,
+                          token_card_id, token_tapped, token_attacking) VALUES
+    (1432, 1, 'triggered', 'get_experience', 1, 'you', 1, NULL, NULL, NULL, NULL),
+    (1432, 2, 'triggered', 'create_token', 0, 'you', 1, 'experience', 3440, 1, 1),
+    (1432, 3, 'activated', 'return_this_card', 0, 'none', 2, NULL, NULL, NULL, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

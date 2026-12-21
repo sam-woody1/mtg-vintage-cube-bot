@@ -275,7 +275,11 @@ enum class effect_action {
     mill_for_life_loss,
     // Ninjutsu's effect (target 'none'): the card from hand onto the battlefield tapped and attacking what the
     // returned creature was attacking.
-    enter_attacking
+    enter_attacking,
+    get_experience,     // "you get an experience counter": `amount` of them
+    // "Return this card from your graveyard to the battlefield tapped" (target 'none'; the effect of a
+    // stays_in_graveyard ability).
+    return_this_card
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -726,6 +730,7 @@ struct effect {
     bool amount_is_graveyard_types = false;
     // Lane Y (amount_from 'half_life'; lose_life for you): half the controller's life, rounded up.
     bool amount_is_half_life = false;
+    bool amount_is_experience = false;   // lane Y: "for each experience counter you have"
     // Lane Y (amount_from 'one_plus_sacrificed'; search_library after a sacrifice of the same ability): only
     // cards with mana value 1 plus the sacrificed permanent's.
     bool amount_is_one_plus_sacrificed = false;
@@ -801,6 +806,11 @@ struct activated_ability {
     int life = 0;   // life paid as part of the cost
     activation_condition condition{};
     bool from_hand = false;   // activated from hand; discarding the card is part of the cost (cycling)
+    // Lane Y (Otharri): tapping one untapped permanent you control that matches is part of the cost
+    // (cost_choice::tap_ids); and, with from_graveyard, the card isn't exiled as a cost: its return_this_card
+    // effect returns it.
+    std::optional<target_filter> tap_filter{};
+    bool stays_in_graveyard = false;
     // Lane Y: ninjutsu (rule 702.49; with from_hand): the cost returns an unblocked attacker you control to
     // its owner's hand (cost_choice::return_ids) and the card stays in hand, revealed.
     bool ninjutsu = false;

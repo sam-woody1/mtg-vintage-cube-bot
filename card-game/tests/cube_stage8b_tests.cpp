@@ -27,7 +27,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Goryo's Vengeance",
     "Through the Breach",
     "Fallen Shinobi",
-    "Iron Man, Titan of Innovation"};
+    "Iron Man, Titan of Innovation",
+    "Otharri, Suns' Glory"};
 
 namespace {
 target player_target(int player) {
@@ -509,6 +510,43 @@ void test_iron_man(const std::vector<card>& deck, const std::vector<card>& all) 
     report(answer(g.b, 0, false) && !library_search_for(g.b, 0) && g.count(0, "Treasure") == 1, name,
            "nothing sacrificed: no search");
 }
+
+void test_otharri(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Otharri, Suns' Glory";
+    fixture f(deck, all);
+    const int bird = f.field(0, name);
+    f.b.players[0].experience = 1;
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(f.b, {f.index_of(0, bird)}));
+    resolve_pending(f.b);
+    report(f.b.players[0].experience == 2 && f.count(0, "Rebel") == 2, name,
+           "attacking: an experience counter, then a Rebel for each");
+    const int rebel = f.first(0, "Rebel");
+    report(rebel && f.object(rebel)->tapped && f.object(rebel)->attacking && f.power(rebel) == 2, name,
+           "2/2 Rebels, tapped and attacking");
+
+    fixture g(deck, all);
+    g.b.players[0].hand.clear();
+    const int card_id = add_to_graveyard(g.b, 0, g.get(name));
+    const int token = g.field(0, "Rebel"), bear = g.field(0, "Grizzly Bear");
+    const auto use = [&](std::vector<int> tapped) {
+        g.b.players[0].mana = pool_of(1, 0, 0, 1, 0, 2);
+        activation_payment payment;
+        payment.choice.tap_ids = std::move(tapped);
+        return activate_ability(g.b, 0, card_id, 2, {}, payment);
+    };
+    report(!use({}) && !use({bear}), name, "the cost taps a Rebel");
+    int listed = 0;
+    for (const auto& each : legal_game_actions(g.b))
+        if (const auto* action = std::get_if<activate_action>(&each.payload)) listed += action->object_id == card_id;
+    report(listed == 1, name, "one way to use it is listed");
+    report(use({token}) && g.object(token)->tapped && g.b.players[0].graveyard.size() == 1, name,
+           "{2}{R}{W}, tap a Rebel; the card stays in the graveyard");
+    resolve_pending(g.b);
+    const int back = g.first(0, name);
+    report(back && g.object(back)->tapped && g.b.players[0].graveyard.empty(), name, "it returns tapped");
+    if (back) report(!use({token}), name, "only from the graveyard");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -521,4 +559,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_splice(deck, all);
     test_fallen_shinobi(deck, all);
     test_iron_man(deck, all);
+    test_otharri(deck, all);
 }

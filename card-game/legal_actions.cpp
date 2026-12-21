@@ -599,6 +599,10 @@ struct lister {
         }
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
+        if (ability.tap_filter) {   // lane Y
+            crews.clear();
+            for (int id : tap_cost_candidates(b, player, *ability.tap_filter)) crews.push_back({id});
+        }
         const bool x_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [&](const effect& e) {
             return e.targets_x && e.event == effect_event::activated && e.ability_index == ability.index;
         });

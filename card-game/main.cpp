@@ -155,6 +155,7 @@ static void show_board(const Battle& b, int acting){
     for(int i = 0; i < 2; ++i){
         std::cout << "Player " << i << " (life " << b.players[i].life << ", "
                   << (b.players[i].poison > 0 ? std::to_string(b.players[i].poison) + " poison, " : std::string{})
+                  << (b.players[i].experience > 0 ? std::to_string(b.players[i].experience) + " experience, " : std::string{})
                   << (b.players[i].energy > 0 ? std::to_string(b.players[i].energy) + " energy, " : std::string{})
                   << (b.players[i].cant_gain_life ? "can't gain life, " : "")
                   << b.players[i].library.size() << " cards in library"
@@ -536,6 +537,12 @@ static bool do_activation(Battle& b, int player) {
     if (ability->loyalty_x) {
         std::cout << "X (loyalty to remove) > ";
         if (!read_int(payment.choice.x)) return false;
+    }
+    if (ability->tap_filter) {   // lane Y
+        std::cout << "Battlefield index of the permanent to tap > ";
+        int tapped;
+        if (!read_int(tapped)) return false;
+        if (tapped >= 0 && static_cast<std::size_t>(tapped) < field.size()) payment.choice.tap_ids.push_back(field[tapped].id);
     }
     if (ability->crew > 0) {
         std::cout << (ability->saddle ? "Saddle " : "Crew ") << ability->crew << ": how many creatures tap? ";

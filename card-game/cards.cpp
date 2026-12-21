@@ -326,6 +326,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"let_controller_draw", effect_action::let_controller_draw},                            // lane Y
     {"mill_for_life_loss", effect_action::mill_for_life_loss},                              // lane Y
     {"enter_attacking", effect_action::enter_attacking},                                    // lane Y
+    {"get_experience", effect_action::get_experience},                                      // lane Y
+    {"return_this_card", effect_action::return_this_card},                                  // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1303,6 +1305,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "event_counters") e.amount_is_event_counters = true;   // lane X (The Ooze)
             else if (from == "graveyard_card_types") e.amount_is_graveyard_types = true;   // lane X (Ursine)
             else if (from == "half_life") e.amount_is_half_life = true;                    // lane Y (Doomsday)
+            else if (from == "experience") e.amount_is_experience = true;                     // lane Y (Otharri)
             else if (from == "one_plus_sacrificed") e.amount_is_one_plus_sacrificed = true;   // lane Y (Iron Man)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
@@ -1712,6 +1715,14 @@ static activated_ability read_activation_row(const named_row& row, const std::st
         ability.ninjutsu = row.flag("ninjutsu");   // lane Y
         if (ability.ninjutsu && !ability.from_hand) throw std::runtime_error("ninjutsu is activated from hand: from_hand 1");
         ability.from_graveyard = row.flag("from_graveyard");
+        ability.stays_in_graveyard = row.flag("stays_in_graveyard");   // lane Y
+        if (ability.stays_in_graveyard && !ability.from_graveyard)
+            throw std::runtime_error("stays_in_graveyard goes with from_graveyard 1");
+        if (row.supplied("tap_filter")) {   // lane Y: "Tap an untapped Rebel you control"
+            ability.tap_filter = parse_target_filter(row.text("tap_filter"));
+            if (ability.tap_filter->empty() || ability.tap_filter->uses_x() || row.integer("crew") > 0)
+                throw std::runtime_error("tap_filter names the permanent to tap, without X, on an ability without crew");
+        }
         if (row.supplied("remove_counter_kind")) {
             const auto kind = row.text("remove_counter_kind");
             ability.remove_counter_kind = kind == "any" ? kind : parse_counter_kind(kind);
@@ -2198,7 +2209,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::play_marked_exiled ||
                            e.action == effect_action::damage_cant_be_prevented ||   // lane X
                            e.action == effect_action::oath_reveal ||   // lane Y
-                           e.action == effect_action::enter_attacking;
+                           e.action == effect_action::enter_attacking ||
+                           e.action == effect_action::return_this_card;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
@@ -2531,6 +2543,8 @@ static void validate_effect_action(const card& c, const effect& e) {
          })))
         fail("amount_from 'one_plus_sacrificed' is an if_you_did search_library for one card after a sacrifice of one "
              "permanent in the same ability");
+    if (e.amount_is_experience && (e.action != effect_action::create_token || t != target_kind::you || e.amount != 0))
+        fail("amount_from 'experience' is a create_token for 'you' with amount 0");
     // Lane Y: "You lose half your life, rounded up."
     if (e.amount_is_half_life && (e.action != effect_action::lose_life || t != target_kind::you || e.amount != 0 || e.amount_is_x))
         fail("amount_from 'half_life' is lose_life for you with amount 0");
@@ -2986,7 +3000,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::create_token:
             if (!reaches_players(t) ||
                 !(e.amount_is_source_power || e.amount_is_count || e.amount_is_discarded_nonland ||
-                          e.amount_is_event_counters
+                          e.amount_is_event_counters || e.amount_is_experience
                       ? e.amount == 0
                                                                                                   : positive_or_x(e)) ||
                 e.token_card_id <= 0)
@@ -3113,6 +3127,18 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::get_energy:   // lane T: "you get {E}{E}"
             if (t != target_kind::you || e.amount <= 0 || e.optional || e.condition == effect_condition::if_you_didnt)
                 fail("get_energy has target 'you' and a positive amount");
+            break;
+        case effect_action::get_experience:   // lane Y
+            if (t != target_kind::you || e.amount <= 0 || e.optional)
+                fail("get_experience has target 'you' and a positive amount");
+            break;
+        case effect_action::return_this_card:   // lane Y (Otharri)
+            if (e.event != effect_event::activated || e.optional || e.condition != effect_condition::none ||
+                !c.is_permanent() ||
+                std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&](const activated_ability& each) {
+                    return each.index == e.ability_index && each.stays_in_graveyard;
+                }))
+                fail("return_this_card is the effect of a permanent card's stays_in_graveyard ability");
             break;
         case effect_action::pay_energy:   // lane T: "you may pay {E}{E}{E}" or "any amount of {E}"
             if (t != target_kind::you || e.amount < 0 || e.optional || e.condition != effect_condition::none)

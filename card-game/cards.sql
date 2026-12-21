@@ -149,6 +149,11 @@ CREATE TABLE card_activated_abilities (
     -- Lane Y: ninjutsu (rule 702.49): from_hand 1 and ninjutsu 1. The cost is the mana and returning an
     -- unblocked attacker you control to its owner's hand; its one effect row is 'enter_attacking'.
     ninjutsu INTEGER NOT NULL DEFAULT 0 CHECK (ninjutsu IN (0, 1)),
+    -- Lane Y: tap_filter: tapping one untapped permanent you control that matches is part of the cost.
+    -- stays_in_graveyard 1 (with from_graveyard 1): the card isn't exiled as a cost; its one effect row is
+    -- 'return_this_card' ("Return this card from your graveyard to the battlefield tapped").
+    tap_filter TEXT,
+    stays_in_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (stays_in_graveyard IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -1202,6 +1207,10 @@ CREATE TABLE card_triggers (
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
 --   amount_from 'one_plus_sacrificed' (search_library, amount 0, condition 'if_you_did', after a sacrifice of
 --   one permanent in the same ability): only cards with mana value 1 plus the sacrificed permanent's.
+--   get_experience (target 'you', amount N): you get N experience counters; amount_from 'experience'
+--   (create_token, target 'you', amount 0): one for each you have.
+--   return_this_card (target 'none', amount 0; a stays_in_graveyard ability's effect): the card returns from
+--   your graveyard to the battlefield tapped.
 --   enter_attacking (target 'none', amount 0; a ninjutsu ability's effect): this card goes from your hand to
 --   the battlefield tapped and attacking the player or planeswalker the returned creature was attacking.
 --   let_controller_draw (target 'target_opponent', optional 1, amount N): that player may have you draw N
@@ -1273,7 +1282,7 @@ CREATE TABLE card_effects (
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
                                             'energy_paid', 'plus_sacrificed', 'discarded_card_types',
                                             'event_counters', 'graveyard_card_types',   -- lane X
-                                            'half_life', 'one_plus_sacrificed')),       -- lane Y
+                                            'half_life', 'one_plus_sacrificed', 'experience')),   -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"

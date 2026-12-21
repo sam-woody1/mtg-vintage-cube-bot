@@ -729,6 +729,14 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                                           {chosen.graveyard_id, {zone::battlefield, artifact->controller}}});
             return must_wait();
         }
+        case effect_action::return_this_card: {   // lane Y (Otharri)
+            const auto location = locate_card(b, entry.hand_card_id);
+            if (!location || location->area != zone::graveyard) return false;
+            zone_destination destination{zone::battlefield, entry.controller};
+            destination.enters_tapped = true;
+            move_card(b, entry.hand_card_id, destination);
+            return must_wait();
+        }
         case effect_action::enter_attacking: {   // lane Y: ninjutsu
             const auto location = locate_card(b, entry.hand_card_id);
             if (!location || location->area != zone::hand || location->player != entry.controller) return false;
@@ -907,6 +915,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             for (auto& player : b.players)
                 if (&player == &b.players[entry.controller] ? player.energy > 0 : player.poison > 0)
                     ++(&player == &b.players[entry.controller] ? player.energy : player.poison);
+            if (b.players[entry.controller].experience > 0) ++b.players[entry.controller].experience;   // lane Y
             progress.players_left = {entry.controller};
             return continue_per_player(b, entry, progress);
         }
@@ -1358,6 +1367,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         effect with_amount = instruction;
         with_amount.amount = (std::max(b.players[entry.controller].life, 0) + 1) / 2;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_experience) {   // lane Y: "for each experience counter you have"
+        effect with_amount = instruction;
+        with_amount.amount = b.players[entry.controller].experience;
+        if (with_amount.amount > 0)
+            apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_source_counters) {   // "for each burden counter on this"
         effect with_amount = instruction;
         with_amount.amount = source_counters(b, entry.source_object_id, instruction.counter_kind);

@@ -275,6 +275,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::let_controller_draw:
         case effect_action::mill_for_life_loss:
         case effect_action::enter_attacking:
+        case effect_action::return_this_card:
         case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
         case effect_action::return_and_attach:   // auras.cpp
         case effect_action::sacrifice_returned:
@@ -305,6 +306,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::get_energy:   // lane T: "you get {E}{E}"
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].energy += e.amount;
+            break;
+        case effect_action::get_experience:   // lane Y
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].experience += e.amount;
             break;
         case effect_action::top_to_bottom:   // the same object: a library card doesn't change zones
             for (const auto& each : targets) {
