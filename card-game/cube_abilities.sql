@@ -4335,4 +4335,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1085, 1, 'activated', 'shuffle_library', 0, 'you', 2, NULL, NULL, NULL),
     (1085, 2, 'activated', 'exile_library_top', 1, 'you', 2, NULL, 'play', 1);
 
+
+-- Moonshadow: Menace / This creature enters with six -1/-1 counters on it. / Whenever one or more
+-- permanent cards are put into your graveyard from anywhere while this creature has a -1/-1 counter
+-- on it, remove a -1/-1 counter from this creature.
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (1134, '-1/-1', 6);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, once_per_batch, if_source_counter)
+    VALUES (1134, 1, 'put_into_graveyard', 'any', 'you',
+            'nontoken artifact|nontoken creature|nontoken enchantment|nontoken land|nontoken planeswalker', 1, '-1/-1');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (1134, 1, 'triggered', 'remove_counters', 1, 'self', 1, '-1/-1');
+
 COMMIT;

@@ -21,7 +21,7 @@
 const std::vector<std::string> cube_stage7z_cards_with_tests = {
     "Hullbreacher", "Quantum Riddler", "Leader, Super-Genius", "Wolverine, Fierce Fighter",
     "Keen-Eyed Curator", "Currency Converter", "Ghost Vacuum", "Dauthi Voidwalker",
-    "Once Upon a Time", "Occult Epiphany", "Urza, Lord High Artificer"};
+    "Once Upon a Time", "Occult Epiphany", "Urza, Lord High Artificer", "Moonshadow"};
 
 namespace {
 target at(int id) {
@@ -424,6 +424,46 @@ void test_urza(const std::vector<card>& deck, const std::vector<card>& all) {
     report(f.first(0, "Grizzly Bear") != 0, name, "it resolves");
 }
 
+void test_moonshadow(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Moonshadow";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 0, 1, 0, 0, 0)), name, "cast for {B}");
+    resolve_pending(f.b);
+    const int shadow = f.first(0, name);
+    report(shadow != 0 && f.find(shadow)->counter_count("-1/-1") == 6 && f.power(shadow) == 1 &&
+               f.toughness(shadow) == 1,
+           name, "a 7/7 that enters with six -1/-1 counters");
+    report(shadow != 0 && current_has_keyword(f.b, *f.object(shadow), keyword::menace), name, "menace");
+    if (shadow == 0) return;
+    const auto triggers = [&] {
+        return std::count_if(f.b.priority.pending.begin(), f.b.priority.pending.end(),
+                             [&](const stack_entry& each) { return each.source_object_id == shadow; });
+    };
+    // Two permanent cards discarded together: one counter removed.
+    const auto hand = set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Forest")});
+    engine_detail::move_cards_simultaneously(f.b, {{hand[0], {zone::graveyard}, true}, {hand[1], {zone::graveyard}, true}});
+    report(triggers() == 1, name, "one or more permanent cards put into your graveyard: one trigger");
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    report(f.find(shadow)->counter_count("-1/-1") == 5, name, "remove a -1/-1 counter");
+    // From the battlefield too; not an instant card, nor the opponent's graveyard.
+    const int bear = f.field(0, "Grizzly Bear");
+    engine_detail::move_cards_simultaneously(f.b, {{bear, {zone::graveyard}}});
+    report(triggers() == 1, name, "from anywhere: the battlefield");
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    const int bolt = set_hand(f.b, 0, {f.get("Lightning Bolt")}).front();
+    const int theirs = f.field(1, "Grizzly Bear");
+    engine_detail::move_cards_simultaneously(f.b, {{bolt, {zone::graveyard}}, {theirs, {zone::graveyard}}});
+    report(triggers() == 0 && f.find(shadow)->counter_count("-1/-1") == 4, name,
+           "not an instant card or another player's graveyard");
+    // Without a -1/-1 counter on it, nothing happens.
+    f.find(shadow)->counters.erase("-1/-1");
+    const int forest = set_hand(f.b, 0, {f.get("Forest")}).front();
+    engine_detail::move_cards_simultaneously(f.b, {{forest, {zone::graveyard}}});
+    report(triggers() == 0 && f.power(shadow) == 7, name, "only while it has a -1/-1 counter");
+}
+
 void test_occult_epiphany(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Occult Epiphany";
     fixture f(deck, all);
@@ -454,4 +494,5 @@ void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<car
     test_once_upon_a_time(deck, all);
     test_occult_epiphany(deck, all);
     test_urza(deck, all);
+    test_moonshadow(deck, all);
 }

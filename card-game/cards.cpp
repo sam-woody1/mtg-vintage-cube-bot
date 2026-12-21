@@ -3379,9 +3379,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
         throw std::runtime_error("or_copy is for cast triggers about other spells (\"whenever you cast or copy\")");
     if (ability.once_per_batch && condition.event != trigger_event::leaves_battlefield &&
         condition.event != trigger_event::put_into_exile && condition.event != trigger_event::deals_combat_damage &&
-        condition.event != trigger_event::discards)   // lane T: "whenever you discard one or more cards"
-        throw std::runtime_error("once_per_batch is for leaves_battlefield, put_into_exile, deals_combat_damage and "
-                                 "discards");
+        condition.event != trigger_event::discards &&   // lane T: "whenever you discard one or more cards"
+        condition.event != trigger_event::put_into_graveyard)   // lane W: "one or more ... cards are put into"
+        throw std::runtime_error("once_per_batch is for leaves_battlefield, put_into_exile, deals_combat_damage, "
+                                 "discards and put_into_graveyard");
     if (row.supplied("monarch")) {
         const std::string monarch = row.text("monarch");
         if (monarch == "you_attacked") ability.monarch = triggered_ability::monarch_rule::you_attacked;
@@ -3408,6 +3409,11 @@ static triggered_ability read_trigger_row(const named_row& row) {
         if (ability.if_controls_filter.another) throw std::runtime_error("if_controls_filter can't use 'another'");
     }
     if (row.supplied("if_source_matches")) ability.if_source_filter = parse_target_filter(row.text("if_source_matches"));
+    if (row.supplied("if_source_counter")) {   // lane W: "while this creature has a -1/-1 counter on it"
+        ability.if_source_counter = parse_counter_kind(row.text("if_source_counter"));
+        if (ability.if_source_counter == "any" || ability.granted)
+            throw std::runtime_error("if_source_counter names a counter kind on the permanent's own trigger");
+    }
     // Lane R: a graveyard ability ("return this card from your graveyard"), and "if it was kicked"
     // for kicker {X} (X at least 1).
     ability.from_graveyard = row.flag("from_graveyard");
@@ -3873,10 +3879,11 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
             fail("a step goes with step_begins, which needs one");
         if (condition.player != trigger_player::any && !player_event && event != trigger_event::becomes_target &&
             event != trigger_event::deals_combat_damage && event != trigger_event::attacks_alone &&
-            event != trigger_event::sacrificed && event != trigger_event::put_into_exile)
+            event != trigger_event::sacrificed && event != trigger_event::put_into_exile &&
+            event != trigger_event::put_into_graveyard)   // lane W: whose graveyard
             fail("trigger player is for cast, step_begins, draws, discards, plays_land, creates_tokens, "
                  "player_attacks, attackers_unblocked, becomes_target, deals_combat_damage, attacks_alone, "
-                 "sacrificed and put_into_exile");
+                 "sacrificed, put_into_exile and put_into_graveyard");
         const bool counted = event == trigger_event::cast || event == trigger_event::draws ||
                              event == trigger_event::plays_land;
         if ((condition.nth_this_turn != 0 || condition.min_nth_this_turn != 0) && !counted)

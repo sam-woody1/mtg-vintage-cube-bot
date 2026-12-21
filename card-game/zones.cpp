@@ -243,7 +243,12 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         raise_event(b, event);
         if (plan.move.destination.area == zone::graveyard) {
             event.kind = trigger_event::put_into_graveyard;
+            // Lane W: "put into your graveyard": its owner's (rule 404.2), with the other cards put
+            // into a graveyard by these moves ("one or more ... cards").
+            const int controller = event.player;
+            event.player = identity_at(b, *from).owner;
             raise_event(b, event);
+            event.player = controller;
         }
         if (plan.move.destination.sacrificed) {   // even if a replacement sends it elsewhere (rule 701.21a)
             event.kind = trigger_event::sacrificed;
@@ -287,8 +292,11 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         } else if (destination == zone::graveyard) {
             const auto owner = locate_card(b, id);
             const int player = owner ? owner->player : -1;
-            if (origin != trigger_zone::battlefield)
-                arrivals.push_back({trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard});
+            if (origin != trigger_zone::battlefield) {
+                game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
+                event.batch = leaving_batch;   // lane W: with those from the battlefield
+                arrivals.push_back(event);
+            }
             if (plan.move.discard) {
                 // Lane T: "whenever you discard one or more cards": these cards together.
                 if (discard_batch == 0) discard_batch = b.next_event_batch++;

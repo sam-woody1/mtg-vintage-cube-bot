@@ -651,6 +651,10 @@ CREATE TABLE card_triggers (
     -- must match as the event happens ('tapped'); each of its effect rows checks it again with
     -- condition 'source_matches'.
     if_source_matches TEXT,
+    -- Lane W: "while this creature has a -1/-1 counter on it": it triggers only if the source
+    -- permanent has a counter of this kind as the event happens (a trigger condition, not an
+    -- intervening if: nothing is checked as it resolves).
+    if_source_counter TEXT,
     -- The monarch (rule 724) as the event happens. 'you_attacked' (player_attacks, player
     -- 'opponent'): "whenever an opponent attacks you while you're the monarch": the ability's
     -- controller is the monarch and one or more creatures attack that player (not only their
@@ -3844,4 +3848,14 @@ INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, produces, t
 INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (650, 2, '{1}');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (650, 1, 'activated', 'shuffle_library', 0, 'you', 2);
+-- Gloom Tide: "Enters with three -1/-1 counters. Whenever one or more permanent cards are put into
+-- your graveyard while it has a -1/-1 counter on it, remove a -1/-1 counter from it."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (651, 'Gloom Tide', '{B}', 'Enters with three -1/-1 counters. Whenever one or more permanent cards are put into your graveyard while it has a -1/-1 counter on it, remove a -1/-1 counter from it.', 4, 4);
+INSERT INTO card_types VALUES (651, 'Creature');
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (651, '-1/-1', 3);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, once_per_batch, if_source_counter)
+    VALUES (651, 1, 'put_into_graveyard', 'any', 'you', 'nontoken creature|nontoken artifact|nontoken land', 1, '-1/-1');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (651, 1, 'triggered', 'remove_counters', 1, 'self', 1, '-1/-1');
 COMMIT;

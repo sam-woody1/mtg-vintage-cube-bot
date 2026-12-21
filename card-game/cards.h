@@ -855,6 +855,9 @@ struct triggered_ability {
     // An intervening "if this artifact is tapped" (rule 603.4): the source permanent must match as
     // the event happens; its rows check it again with 'source_matches'. Empty: none.
     target_filter if_source_filter{};
+    // Lane W: "while this creature has a -1/-1 counter on it": the source permanent must have a counter of
+    // this kind as the event happens (a trigger condition, not checked again). Empty: none.
+    std::string if_source_counter{};
     // The monarch (rule 724) as the event happens. you_attacked (player_attacks): one or more of
     // the creatures attack the ability's controller, who is the monarch ("whenever an opponent
     // attacks you while you're the monarch"). attacked (attacks): the creature attacks a player

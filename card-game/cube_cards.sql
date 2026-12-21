@@ -882,6 +882,15 @@ INSERT INTO card_subtypes VALUES (4133, 'Eye'), (4133, 'Horror');
 INSERT INTO card_keywords VALUES (4133, 'menace');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1133, 4133, 'transform', 'B');
 
+-- Moonshadow (CubeList.txt line 134) https://scryfall.com/card/ecl/110/moonshadow
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1134, 'Moonshadow', '{B}', 'Menace
+This creature enters with six -1/-1 counters on it.
+Whenever one or more permanent cards are put into your graveyard from anywhere while this creature has a -1/-1 counter on it, remove a -1/-1 counter from this creature.', 7, 7, NULL);
+INSERT INTO card_types VALUES (1134, 'Creature');
+INSERT INTO card_subtypes VALUES (1134, 'Elemental');
+INSERT INTO card_keywords VALUES (1134, 'menace');
+
 -- Caustic Bronco (CubeList.txt line 136) https://scryfall.com/card/otj/82/caustic-bronco
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1136, 'Caustic Bronco', '{1}{B}', 'Whenever this creature attacks, reveal the top card of your library and put it into your hand. You lose life equal to that card''s mana value if this creature isn''t saddled. Otherwise, each opponent loses that much life.

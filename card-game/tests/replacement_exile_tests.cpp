@@ -404,6 +404,62 @@ void test_tap_artifact_for_mana(const std::vector<card>& deck, const std::vector
     CHECK(f.b.players[0].times_shuffled == before + 1);
 }
 
+// "Whenever one or more permanent cards are put into your graveyard from anywhere while this has a
+// -1/-1 counter on it": once for the cards moved together, wherever they came from.
+void test_graveyard_batch(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    f.b.players[0].mana = pool_of(0, 0, 1, 0, 0, 0);
+    CHECK(f.cast("Gloom Tide", pool_of(0, 0, 1, 0, 0, 0)));
+    resolve_pending(f.b);
+    const int tide = f.first(0, "Gloom Tide");
+    CHECK(tide != 0 && f.find(tide)->counter_count("-1/-1") == 3 && f.power(tide) == 1);
+    const auto pending = [&] {
+        return std::count_if(f.b.priority.pending.begin(), f.b.priority.pending.end(),
+                             [&](const stack_entry& each) { return each.source_object_id == tide; });
+    };
+    const auto settle = [&] {
+        engine_detail::grant_priority(f.b, 0);
+        resolve_pending(f.b);
+    };
+    // Two creature cards discarded and a land milled together: one trigger.
+    const auto hand = set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Grizzly Bear")});
+    const int forest = put_on_library_top(f.b, 0, f.get("Forest"));
+    engine_detail::move_cards_simultaneously(f.b, {{hand[0], {zone::graveyard}, true},
+                                                   {hand[1], {zone::graveyard}, true},
+                                                   {forest, {zone::graveyard}}});
+    CHECK(pending() == 1);
+    settle();
+    CHECK(f.find(tide)->counter_count("-1/-1") == 2);
+    // A creature of yours dying, and a card from hand, together: still one.
+    const int bear = f.field(0, "Grizzly Bear");
+    const int another = set_hand(f.b, 0, {f.get("Grizzly Bear")}).front();
+    engine_detail::move_cards_simultaneously(f.b, {{bear, {zone::graveyard}}, {another, {zone::graveyard}}});
+    CHECK(pending() == 1);
+    settle();
+    CHECK(f.find(tide)->counter_count("-1/-1") == 1);
+    // Not an instant card, not a token, not a card put into an opponent's graveyard.
+    const int salve = set_hand(f.b, 0, {f.get("Healing Salve")}).front();
+    const int theirs = f.field(1, "Grizzly Bear");
+    const int token = f.field(0, "Squire");
+    engine_detail::move_cards_simultaneously(f.b, {{salve, {zone::graveyard}}});
+    CHECK(pending() == 0);
+    engine_detail::move_cards_simultaneously(f.b, {{theirs, {zone::graveyard}}});
+    CHECK(pending() == 0);
+    engine_detail::move_cards_simultaneously(f.b, {{token, {zone::graveyard}}});
+    CHECK(pending() == 0);
+    // A creature card the opponent controls but you own goes to your graveyard.
+    const int stolen = f.field(1, "Grizzly Bear");
+    f.find(stolen)->identity.owner = 0;
+    engine_detail::move_cards_simultaneously(f.b, {{stolen, {zone::graveyard}}});
+    CHECK(pending() == 1);
+    settle();
+    CHECK(f.find(tide)->counter_count("-1/-1") == 0 && f.power(tide) == 4);
+    // With no -1/-1 counter on it, it doesn't trigger.
+    const int last = f.field(0, "Grizzly Bear");
+    engine_detail::move_cards_simultaneously(f.b, {{last, {zone::graveyard}}});
+    CHECK(pending() == 0);
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_draw_replacements SET token_card_id = NULL WHERE card_id = 640", "a token replacement with no token"},
@@ -467,6 +523,11 @@ void test_rejected_rows() {
         {"UPDATE card_mana_abilities SET sacrifice_source = 1 WHERE card_id = 650", "tapping and sacrificing"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 650", "shuffling an amount"},
         {"UPDATE card_effects SET target = 'creature' WHERE card_id = 650", "shuffling a creature"},
+        {"UPDATE card_triggers SET if_source_counter = 'any' WHERE card_id = 651", "a counter of any kind"},
+        {"UPDATE card_triggers SET if_source_counter = '' WHERE card_id = 651", "an empty counter kind"},
+        {"UPDATE card_triggers SET event = 'enters' WHERE card_id = 651", "once_per_batch on enters"},
+        {"UPDATE card_triggers SET once_per_batch = 0, event = 'enters' WHERE card_id = 651",
+         "player 'you' on enters"},
     };
     expect_rejected_rows(rows, "lane W replacement rows");
 }
@@ -484,5 +545,6 @@ void run_replacement_exile_tests(const std::vector<card>& deck, const std::vecto
     test_first_spell_this_game(deck, all);
     test_discarded_card_types(deck, all);
     test_tap_artifact_for_mana(deck, all);
+    test_graveyard_batch(deck, all);
     test_rejected_rows();
 }
