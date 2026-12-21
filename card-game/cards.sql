@@ -146,6 +146,9 @@ CREATE TABLE card_activated_abilities (
     -- Lane Y: how many permanents sacrifice 'permanent' or 'another' takes, all matching
     -- sacrifice_filter ("Sacrifice ten nonland permanents": 10).
     sacrifice_count INTEGER NOT NULL DEFAULT 1 CHECK (sacrifice_count >= 1),
+    -- Lane Y: ninjutsu (rule 702.49): from_hand 1 and ninjutsu 1. The cost is the mana and returning an
+    -- unblocked attacker you control to its owner's hand; its one effect row is 'enter_attacking'.
+    ninjutsu INTEGER NOT NULL DEFAULT 0 CHECK (ninjutsu IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -1197,6 +1200,8 @@ CREATE TABLE card_triggers (
 --   keep_cards_exile_rest (target 'you', amount N): search your library and graveyard for N cards, exile
 --   the rest and put the chosen ones on top in the order chosen, the first on top (Doomsday).
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
+--   enter_attacking (target 'none', amount 0; a ninjutsu ability's effect): this card goes from your hand to
+--   the battlefield tapped and attacking the player or planeswalker the returned creature was attacking.
 --   let_controller_draw (target 'target_opponent', optional 1, amount N): that player may have you draw N
 --   cards. mill_for_life_loss (target 'opponent', that player, amount 0, counter_kind, condition 'if_you_didnt'):
 --   mill as many cards as this permanent has counters of that kind; the player loses life equal to the

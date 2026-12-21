@@ -101,6 +101,8 @@ const laneXKeywords = ["battle cannon"];
 for (const name of laneXKeywords) handWrittenKeywords.add(name);
 // Stage 7 part 6 (lane Y): splice is a card_cost_options row written by hand in cube_abilities.sql.
 handWrittenKeywords.add("splice");
+// So is ninjutsu, a card_activated_abilities row.
+handWrittenKeywords.add("ninjutsu");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

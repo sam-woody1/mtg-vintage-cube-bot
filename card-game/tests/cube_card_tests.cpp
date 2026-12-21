@@ -105,6 +105,12 @@ std::vector<ability_cost> printed_costs(const card& c) {
             costs.push_back(printed);
             continue;
         }
+        // Lane Y: "Ninjutsu {2}{U}{B} (...)" is an ability activated from hand for that mana.
+        static const std::regex ninjutsu(R"(^Ninjutsu ((\{[^}]+\})+)( \(.*\))?$)");
+        if (std::regex_match(line, match, ninjutsu)) {
+            costs.push_back({true, false, mana_in(match[1].str())});
+            continue;
+        }
         // Lane U: "Level up {1} (...)" is an ability for that mana.
         static const std::regex level_up(R"(^Level up ((\{[^}]+\})+)( \(.*\))?$)");
         if (std::regex_match(line, match, level_up)) {

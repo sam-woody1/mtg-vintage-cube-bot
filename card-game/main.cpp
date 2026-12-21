@@ -884,6 +884,26 @@ static bool do_graveyard_activation(Battle& b, int player) {
     return true;
 }
 
+// "ninjutsu <hand index> <battlefield index>" (lane Y): return that unblocked attacker to put the hand card
+// onto the battlefield tapped and attacking.
+static bool do_ninjutsu(Battle& b, int player) {
+    int index, attacker;
+    if (!read_int(index) || !read_int(attacker)) return false;
+    const auto& state = b.players[player];
+    bool done = false;
+    if (index >= 0 && static_cast<std::size_t>(index) < state.hand.size() && attacker >= 0 &&
+        static_cast<std::size_t>(attacker) < state.battlefield.size()) {
+        const card_ref definition = state.hand[index].source;
+        const int id = state.hand[index].id;
+        activation_payment payment;
+        payment.choice.return_ids = {state.battlefield[attacker].id};
+        for (const auto& ability : definition->activated_abilities)
+            if (ability.ninjutsu && !done) done = activate_ability(b, player, id, ability.index, {}, payment);
+    }
+    if (!done) std::cout << "Can't use ninjutsu that way now.\n";
+    return true;
+}
+
 // "adventure <hand index>": cast an adventurer card as its adventure.
 static bool do_adventure(Battle& b, int player) {
     int i;
@@ -1033,7 +1053,7 @@ static bool do_priority(Battle& b, int player){
     std::cout << "Player " << player << " has priority.\n"
               << "Commands: play <hand index>, tap <battlefield index>, "
                  "mana <battlefield index> <ability> <option>, mana-hand <hand index> <ability> <option>, "
-                 "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), play-top, "
+                 "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), play-top, ninjutsu <hand index> <battlefield index>, "
                  "activate-graveyard <card ID> <ability index>, "
                  "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, "
                  "plot <hand index>, pass\n> ";
@@ -1046,6 +1066,8 @@ static bool do_priority(Battle& b, int player){
         return do_activation(b, player);
     } else if (cmd == "cast-graveyard") {
         return do_graveyard_cast(b, player);
+    } else if (cmd == "ninjutsu") {   // lane Y
+        return do_ninjutsu(b, player);
     } else if (cmd == "play-top") {   // lane Y
         return do_play_top(b, player);
     } else if (cmd == "activate-graveyard") {

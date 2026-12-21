@@ -25,7 +25,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Magda, Brazen Outlaw",
     "Palantír of Orthanc",
     "Goryo's Vengeance",
-    "Through the Breach"};
+    "Through the Breach",
+    "Fallen Shinobi"};
 
 namespace {
 target player_target(int player) {
@@ -423,6 +424,58 @@ void test_splice(const std::vector<card>& deck, const std::vector<card>& all) {
                "the choice survives as text");
     }
 }
+
+void test_fallen_shinobi(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Fallen Shinobi";
+    fixture f(deck, all);
+    const int bear = f.field(0, "Grizzly Bear"), blocked = f.field(0, "Grizzly Bear"), idle = f.field(0, "Grizzly Bear");
+    const int blocker = f.field(1, "Grizzly Bear");
+    f.b.players[0].hand.clear();
+    f.b.players[1].hand.clear();
+    put_in_hand(f.b, 0, f.get(name));
+    const int card_id = f.b.players[0].hand.back().id;
+    put_on_library_top(f.b, 1, f.get("Lightning Bolt"));
+    put_on_library_top(f.b, 1, f.get("Forest"));
+    const auto ninjutsu = [&](int returned) {
+        f.b.players[0].mana = pool_of(0, 1, 1, 0, 0, 2);
+        activation_payment payment;
+        payment.choice.return_ids = {returned};
+        return activate_ability(f.b, 0, card_id, 1, {}, payment);
+    };
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(f.b, {f.index_of(0, bear), f.index_of(0, blocked)}));
+    report(!ninjutsu(bear), name, "not before blockers are declared");
+    f.b.players[0].mana = {};
+    pass_pair(f.b);
+    CHECK(f.b.step == turn_step::declare_blockers);
+    CHECK(declare_blockers(f.b, {{f.index_of(1, blocker), blocked}}));
+    report(!ninjutsu(blocked) && !ninjutsu(idle), name, "only an unblocked attacker");
+    int listed = 0;
+    for (const auto& each : legal_game_actions(f.b))
+        if (const auto* action = std::get_if<activate_action>(&each.payload)) listed += action->object_id == card_id;
+    report(listed == 1, name, "one way to use it is listed");
+    report(ninjutsu(bear), name, "ninjutsu {2}{U}{B}: return an unblocked attacker");
+    report(f.object(bear) == nullptr && f.b.players[0].hand.size() == 2 && f.count(0, name) == 0, name,
+           "the cost is paid; the card stays in hand until it resolves");
+    resolve_pending(f.b);
+    const int ninja = f.first(0, name);
+    report(ninja && f.object(ninja)->tapped && f.object(ninja)->attacking && !f.object(ninja)->blocked, name,
+           "onto the battlefield tapped and attacking");
+    f.b.players[0].mana = {};
+    for (int i = 0; i < 6 && f.b.players[1].life == 20; ++i) {
+        if (!pending_combat_damage(f.b).empty()) assign_default_damage(f.b);
+        else if (!pass_pair(f.b)) break;
+    }
+    report(f.b.players[1].life == 15, name, "it deals its 5 combat damage");
+    resolve_pending(f.b);
+    report(f.b.exile.size() == 2, name, "that player exiles the top two cards");
+    int bolt = 0;
+    for (const auto& each : f.b.exile)
+        if (each.source->card_name == "Lightning Bolt") bolt = each.id;
+    report(cast_with_permission(f.b, 0, bolt, {player_target(1)}), name, "played without paying its mana cost");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == 12, name, "the free spell resolves");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -433,4 +486,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_magda(deck, all);
     test_palantir(deck, all);
     test_splice(deck, all);
+    test_fallen_shinobi(deck, all);
 }

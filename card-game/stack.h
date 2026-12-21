@@ -83,6 +83,9 @@ struct stack_entry {
     // card itself is `whole_card`.
     bool spliced = false;
     bool uses_whole_card() const { return adventure || back_face || spliced; }
+    // Lane Y: ninjutsu: the card revealed in hand, and what the returned creature was attacking (0: the player).
+    int hand_card_id = 0;
+    int ninja_planeswalker = 0;
     // A copy of a spell (a prepared permanent's prepare spell): no physical card. It ceases to
     // exist when it leaves the stack (rule 707.10a).
     bool copy = false;

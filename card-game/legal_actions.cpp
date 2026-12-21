@@ -6,6 +6,7 @@
 // card subsets, attack and block declarations) the candidates are walked in a fixed order and cut
 // off at the caps in legal_action_caps (game_actions.h).
 #include "game_actions.h"
+#include "abilities.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "effects.h"
@@ -590,6 +591,12 @@ struct lister {
         const auto discards = id_subsets(hand, ability.discard_cost, ability.discard_cost, cost_card_sets);
         const auto exiles = id_subsets(graveyard, ability.exile_graveyard_cost, ability.exile_graveyard_cost,
                                        cost_card_sets);
+        // Lane Y: ninjutsu: each unblocked attacker it could return.
+        std::vector<std::vector<int>> returns{{}};
+        if (ability.ninjutsu) {
+            returns.clear();
+            for (int id : unblocked_attackers(b, player)) returns.push_back({id});
+        }
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
         const bool x_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [&](const effect& e) {
@@ -609,7 +616,8 @@ struct lister {
                     for (const auto& sacrificed : sacrifices)
                         for (const auto& discarded : discards)
                             for (const auto& exiled : exiles)
-                                for (const auto& tapped : crews) {
+                                for (const auto& tapped : crews)
+                                for (const auto& returned : returns) {
                                     if (++variants > cost_variants) return;
                                     activation_payment payment;
                                     payment.choice.x = x;
@@ -618,6 +626,7 @@ struct lister {
                                     payment.choice.discard_ids = discarded;
                                     payment.choice.exile_ids = exiled;
                                     payment.choice.tap_ids = tapped;
+                                    payment.choice.return_ids = returned;
                                     payment.choice.modes = modes;
                                     with_targets(sets, [&](const std::vector<target>& targets) {
                                         return activate_action{source_id, ability.index, targets, payment};

@@ -4558,6 +4558,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, choi
     (1234, 1, 'cast', 'put_from_hand', 1, 'you', 'creature', 'haste', 1),
     (1234, 1, 'delayed', 'sacrifice_it', 0, 'none', NULL, NULL, NULL);
 INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1234, 1, 'splice', '{2}{R}{R}');
+
+-- Fallen Shinobi: Ninjutsu {2}{U}{B} / Whenever this creature deals combat damage to a player, that player exiles
+-- the top two cards of their library. Until end of turn, you may play those cards without paying their mana costs.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand, ninjutsu)
+    VALUES (1387, 1, '{2}{U}{B}', 1, 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1387, 2, 'deals_combat_damage', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_play, then_play_free) VALUES
+    (1387, 1, 'activated', 'enter_attacking', 0, 'none', 1, NULL, NULL),
+    (1387, 2, 'triggered', 'exile_library_top', 2, 'opponent', 2, 'play', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

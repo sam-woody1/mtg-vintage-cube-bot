@@ -272,7 +272,10 @@ enum class effect_action {
     // mill as many cards as this permanent's counter_kind counters, and that player (target 'opponent')
     // loses life equal to the milled cards' total mana value.
     let_controller_draw,
-    mill_for_life_loss
+    mill_for_life_loss,
+    // Ninjutsu's effect (target 'none'): the card from hand onto the battlefield tapped and attacking what the
+    // returned creature was attacking.
+    enter_attacking
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -793,6 +796,9 @@ struct activated_ability {
     int life = 0;   // life paid as part of the cost
     activation_condition condition{};
     bool from_hand = false;   // activated from hand; discarding the card is part of the cost (cycling)
+    // Lane Y: ninjutsu (rule 702.49; with from_hand): the cost returns an unblocked attacker you control to
+    // its owner's hand (cost_choice::return_ids) and the card stays in hand, revealed.
+    bool ninjutsu = false;
     // Activated from its owner's graveyard; exiling the card is part of the cost ("Exile this card
     // from your graveyard").
     bool from_graveyard = false;

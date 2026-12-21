@@ -325,6 +325,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"keep_cards_exile_rest", effect_action::keep_cards_exile_rest},                        // lane Y
     {"let_controller_draw", effect_action::let_controller_draw},                            // lane Y
     {"mill_for_life_loss", effect_action::mill_for_life_loss},                              // lane Y
+    {"enter_attacking", effect_action::enter_attacking},                                    // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1707,6 +1708,8 @@ static activated_ability read_activation_row(const named_row& row, const std::st
         ability.life = read_life_cost(row.statement(), row.index("life"));
         ability.condition = read_condition(row.statement(), row.index("condition"), row.index("condition_argument"));
         ability.from_hand = row.flag("from_hand");
+        ability.ninjutsu = row.flag("ninjutsu");   // lane Y
+        if (ability.ninjutsu && !ability.from_hand) throw std::runtime_error("ninjutsu is activated from hand: from_hand 1");
         ability.from_graveyard = row.flag("from_graveyard");
         if (row.supplied("remove_counter_kind")) {
             const auto kind = row.text("remove_counter_kind");
@@ -2193,7 +2196,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::linked_to_graveyard ||
                            e.action == effect_action::play_marked_exiled ||
                            e.action == effect_action::damage_cant_be_prevented ||   // lane X
-                           e.action == effect_action::oath_reveal;   // lane Y
+                           e.action == effect_action::oath_reveal ||   // lane Y
+                           e.action == effect_action::enter_attacking;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
@@ -3156,6 +3160,14 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::attacks_player_this_combat:   // lane X (Ursine Monstrosity)
             if (t != target_kind::self || e.amount != 0 || e.optional || !c.has_type(card_type::creature))
                 fail("attacks_player_this_combat is a creature's own: target 'self', amount 0");
+            break;
+        case effect_action::enter_attacking:   // lane Y: ninjutsu
+            if (e.event != effect_event::activated || e.optional || e.condition != effect_condition::none ||
+                !c.is_permanent() ||
+                std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&](const activated_ability& each) {
+                    return each.index == e.ability_index && each.ninjutsu;
+                }))
+                fail("enter_attacking is the effect of a permanent card's ninjutsu ability");
             break;
         case effect_action::let_controller_draw:   // lane Y (Palantír of Orthanc)
             if (t != target_kind::target_opponent || e.amount <= 0 || !e.optional || e.amount_is_x)

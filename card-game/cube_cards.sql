@@ -2694,6 +2694,13 @@ INSERT INTO card_types VALUES (1386, 'Creature');
 INSERT INTO card_supertypes VALUES (1386, 'Legendary');
 INSERT INTO card_subtypes VALUES (1386, 'Spider'), (1386, 'Human'), (1386, 'Hero');
 
+-- Fallen Shinobi (CubeList.txt line 387) https://scryfall.com/card/otc/226/fallen-shinobi
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1387, 'Fallen Shinobi', '{3}{U}{B}', 'Ninjutsu {2}{U}{B} ({2}{U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)
+Whenever this creature deals combat damage to a player, that player exiles the top two cards of their library. Until end of turn, you may play those cards without paying their mana costs.', 5, 4, NULL);
+INSERT INTO card_types VALUES (1387, 'Creature');
+INSERT INTO card_subtypes VALUES (1387, 'Zombie'), (1387, 'Ninja');
+
 -- Bloodtithe Harvester (CubeList.txt line 388) https://scryfall.com/card/inr/427/bloodtithe-harvester
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1388, 'Bloodtithe Harvester', '{B}{R}', 'When this creature enters, create a Blood token. (It''s an artifact with "{1}, {T}, Discard a card, Sacrifice this token: Draw a card.")

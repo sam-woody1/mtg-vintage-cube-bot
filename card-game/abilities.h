@@ -10,6 +10,9 @@ struct activation_payment {
 
 // `source_id` is a battlefield object, or for an ability activated from hand (such as
 // cycling) a card in the player's hand.
+// Lane Y: attacking creatures the player controls that ninjutsu could return: unblocked, once blockers have
+// been declared (rule 702.49a).
+std::vector<int> unblocked_attackers(const Battle& b, int player);
 bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                       const std::vector<target>& targets = {}, const activation_payment& payment = {});
 

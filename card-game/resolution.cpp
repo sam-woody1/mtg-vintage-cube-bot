@@ -729,6 +729,24 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                                           {chosen.graveyard_id, {zone::battlefield, artifact->controller}}});
             return must_wait();
         }
+        case effect_action::enter_attacking: {   // lane Y: ninjutsu
+            const auto location = locate_card(b, entry.hand_card_id);
+            if (!location || location->area != zone::hand || location->player != entry.controller) return false;
+            zone_destination destination{zone::battlefield, entry.controller};
+            destination.enters_tapped = true;
+            const auto moved = move_card(b, entry.hand_card_id, destination);
+            permanent* ninja = moved ? find_permanent(b, *moved) : nullptr;
+            // Attacking only while its controller's combat goes on, and only as a creature.
+            const bool combat = b.active_player == entry.controller &&
+                                (b.step == turn_step::declare_blockers || b.step == turn_step::combat_damage ||
+                                 b.step == turn_step::end_combat);
+            if (ninja && combat && ninja->controller == entry.controller &&
+                current_has_type(b, *ninja, card_type::creature)) {
+                ninja->attacking = true;
+                ninja->attacking_planeswalker = entry.ninja_planeswalker;
+            }
+            return must_wait();
+        }
         case effect_action::let_controller_draw:   // lane Y: the target said yes
             progress.players_left = {entry.controller};
             return continue_per_player(b, entry, progress);

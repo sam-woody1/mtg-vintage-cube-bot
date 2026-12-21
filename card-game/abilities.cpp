@@ -70,6 +70,16 @@ mana_cost activation_mana_cost(const Battle& b, int player, const activated_abil
     return cost;
 }
 
+std::vector<int> unblocked_attackers(const Battle& b, int player) {
+    std::vector<int> ids;
+    if (player != b.active_player || (b.step != turn_step::declare_blockers && b.step != turn_step::combat_damage &&
+                                      b.step != turn_step::end_combat))
+        return ids;
+    for (const auto& each : b.players[player].battlefield)
+        if (each.attacking && !each.blocked && current_has_type(b, each, card_type::creature)) ids.push_back(each.id);
+    return ids;
+}
+
 bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                       const std::vector<target>& targets, const activation_payment& payment) {
     if (player < 0 || player > 1 || priority_player(b) != player || ability_index <= 0) return false;
@@ -172,6 +182,18 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         !cards_fit(b.players[player].graveyard, payment.choice.exile_ids, ability->exile_graveyard_cost))
         return false;
 
+    // Lane Y: ninjutsu returns exactly one unblocked attacker.
+    int ninja_planeswalker = 0;
+    if (ability->ninjutsu) {
+        const auto& returned = payment.choice.return_ids;
+        const auto attackers = unblocked_attackers(b, player);
+        if (returned.size() != 1 || std::find(attackers.begin(), attackers.end(), returned.front()) == attackers.end())
+            return false;
+        ninja_planeswalker = find_permanent(b, returned.front())->attacking_planeswalker;
+    } else if (!payment.choice.return_ids.empty()) {
+        return false;
+    }
+
     auto& state = b.players[player];
     // -X is paid in loyalty, not mana: the mana side sees no X.
     cost_choice mana_choice = payment.choice;
@@ -190,6 +212,11 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     for (int id : *sacrifices)   // lane T (boast): "the sacrificed permanent's mana value"
         if (const permanent* gone = find_permanent(b, id)) entry.cost_sacrificed_mana_value += gone->source->cost.mana_value();
     if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
+    if (ability->ninjutsu) {
+        entry.hand_card_id = source_id;
+        entry.ninja_planeswalker = ninja_planeswalker;
+        state.hand_seen_by_opponent.push_back(source_id);   // revealed
+    }
     engine_detail::push_stack(b, std::move(entry));
     state.mana = cost->mana;
     state.restricted_mana = cost->restricted;
@@ -210,7 +237,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
     if (ability->sacrifice_source) moves.push_back({source_id, engine_detail::sacrifice_destination()});
     if (ability->return_source_to_hand) moves.push_back({source_id, {zone::hand}});
-    if (ability->from_hand) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
+    for (int id : payment.choice.return_ids) moves.push_back({id, {zone::hand}});   // lane Y: ninjutsu
+    if (ability->from_hand && !ability->ninjutsu) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
     if (ability->from_graveyard) moves.push_back({source_id, {zone::exile}});   // "Exile this card from your graveyard"
     for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
     for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});
