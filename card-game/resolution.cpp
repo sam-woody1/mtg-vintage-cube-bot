@@ -1145,6 +1145,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::win_game:   // rule 104.2a
             finish_game(b, entry.controller);
             return true;
+        case effect_action::poison_event_amount:   // lane Y (Etali, Primal Sickness)
+            b.players[1 - entry.controller].poison += entry.event_amount;
+            return false;
         case effect_action::roll_for_red_mana: {   // lane Y ("Name Sticker" Goblin)
             if (!sticker_goblin_applies(b, entry.controller, entry.source_object_id)) return false;
             const int roll = static_cast<int>(engine_rng::below(b.rng, 20)) + 1;
@@ -1697,6 +1700,45 @@ void cascade_to_bottom(Battle& b, resolution_progress& progress) {
 // nonland card with lesser mana value than the source is exiled; they may cast it without paying
 // its mana cost, as part of the resolution (cast_during_resolution); then the rest go on the bottom
 // in a random order. True if resolution has to wait for the answer.
+// Lane Y (Etali): "each player exiles cards from the top of their library until they exile a nonland card. You may cast
+// any number of spells from among the nonland cards exiled this way". True if resolution has to wait.
+bool resolve_exile_until_nonland(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    if (!progress.picking) {
+        progress.picking = true;
+        progress.picked.clear();
+        for (int player : {b.active_player, 1 - b.active_player}) {
+            auto& library = b.players[player].library;
+            for (bool found = false; !found && !library.empty();) {
+                found = !library.back().source->has_type(card_type::land);
+                const auto moved = engine_detail::move_card(b, library.back().id, zone_destination{zone::exile});
+                if (!moved) break;
+                if (found) progress.picked.push_back(*moved);
+            }
+        }
+    } else if (progress.optional_answer) {   // the first card left was cast, or declined
+        progress.optional_answer.reset();
+        if (!progress.picked.empty()) {
+            engine_detail::revoke_cast_permissions(b, progress.picked.front());
+            progress.picked.erase(progress.picked.begin());
+        }
+    }
+    while (!progress.picked.empty()) {
+        const int id = progress.picked.front();
+        const auto location = engine_detail::locate_card(b, id);
+        if (location && location->area == zone::exile &&
+            grant_temporary_cast_permission(b, entry.controller, id, mana_cost{}, false, false, {})) {
+            optional_choice_request request{b.priority.next_search_id++, entry.controller, entry.source->card_name,
+                                            "cast " + engine_detail::definition_at(b, *location).card_name +
+                                                " without paying its mana cost"};
+            request.cast_object_id = id;
+            progress.choice = std::move(request);
+            return true;
+        }
+        progress.picked.erase(progress.picked.begin());
+    }
+    progress.picking = false;
+    return false;
+}
 bool resolve_cascade(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     if (progress.optional_answer) {   // cast, or declined
         progress.did_optional = *progress.optional_answer;
@@ -2011,6 +2053,12 @@ void engine_detail::resume_resolution(Battle& b) {
         if (instruction.action == effect_action::linked_to_graveyard ||
             instruction.action == effect_action::play_marked_exiled) {   // lane W
             if (resolve_exiled_choice(b, entry, progress, instruction)) return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::exile_until_nonland_cast) {   // lane Y (Etali)
+            if (resolve_exile_until_nonland(b, entry, progress)) return;
             ++progress.next_effect;
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;

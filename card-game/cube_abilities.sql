@@ -4759,6 +4759,19 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_triggers (card_id, ability_index, event, subject, sticker_goblin) VALUES (1206, 1, 'enters', 'self', 1);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1206, 1, 'triggered', 'roll_for_red_mana', 0, 'none', 1);
+
+-- Etali, Primal Conqueror: Trample / When Etali enters, each player exiles cards from the top of their library until
+-- they exile a nonland card. You may cast any number of spells from among the nonland cards exiled this way without
+-- paying their mana costs. / {9}{G/P}: Transform Etali. Activate only as a sorcery.
+-- Etali, Primal Sickness: Trample, indestructible / Whenever Etali deals combat damage to a player, they get that many
+-- poison counters. (A player with ten or more poison counters loses the game.)
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1224, 2, '{9}{G/P}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1224, 1, 'enters', 'self'), (4224, 1, 'deals_combat_damage', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1224, 1, 'triggered', 'exile_until_nonland_cast', 0, 'none', 1),
+    (1224, 1, 'activated', 'transform', 0, 'self', 2),
+    (4224, 1, 'triggered', 'poison_event_amount', 0, 'none', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

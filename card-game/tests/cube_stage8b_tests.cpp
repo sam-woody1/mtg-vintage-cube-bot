@@ -40,7 +40,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Nadu, Winged Wisdom",
     "Summon: Good King Mog XII",
     "Badgermole Cub",
-    "\"Name Sticker\" Goblin"};
+    "\"Name Sticker\" Goblin",
+    "Etali, Primal Conqueror // Etali, Primal Sickness"};
 
 namespace {
 target player_target(int player) {
@@ -1027,6 +1028,46 @@ void test_name_sticker_goblin(const std::vector<card>& deck, const std::vector<c
     report(in_range, name, "enters from the stack: four, five or six {R}");
     report(seen == 9, name, "with ten of them there is no roll");
 }
+
+void test_etali(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Etali, Primal Conqueror";
+    fixture f(deck, all);
+    put_on_library_top(f.b, 0, f.get("Sol Ring"));
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    put_on_library_top(f.b, 1, f.get("Grizzly Bear"));
+    put_on_library_top(f.b, 1, f.get("Forest"));
+    put_on_library_top(f.b, 1, f.get("Forest"));
+    const std::size_t mine = f.b.players[0].library.size();
+    const std::size_t theirs = f.b.players[1].library.size();
+    report(f.cast(name, pool_of(0, 0, 0, 2, 0, 5)), name, "cast for {5}{R}{R}");
+    resolve_pending(f.b);
+    report(f.b.players[0].library.size() == mine - 2 && f.b.players[1].library.size() == theirs - 3, name,
+           "each player exiles down to a nonland card");
+    const auto cast_offered = [&](std::vector<target> targets) {
+        const auto view = optional_choice_for(f.b, 0);
+        return view && view->cast_object_id > 0 &&
+               cast_during_resolution(f.b, 0, view->cast_object_id, targets);
+    };
+    report(cast_offered({}) && cast_offered({}), name, "you may cast both, the opponent's too");
+    resolve_pending(f.b);
+    report(f.count(0, "Sol Ring") == 1 && f.count(0, "Grizzly Bear") == 1, name, "both under your control");
+    const int etali = f.first(0, name);
+    report(f.activate(0, etali, 2, {}, pool_of(0, 0, 0, 0, 1, 9)), name, "{9}{G/P}: transform");
+    resolve_pending(f.b);
+    report(f.power(etali) == 11 && current_has_keyword(f.b, *f.object(etali), keyword::indestructible), name,
+           "Etali, Primal Sickness: 11/11 indestructible");
+    f.b.players[1].life = 40;
+    f.b.players[1].battlefield.clear();
+    f.find(etali)->summoning_sick = false;
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(f.b, {f.index_of(0, etali)}));
+    for (int i = 0; i < 8 && f.b.players[1].life == 40; ++i) {
+        if (f.b.step == turn_step::declare_blockers && !f.b.combat_declared) CHECK(declare_blockers(f.b, {}));
+        else pass_pair(f.b);
+    }
+    resolve_pending(f.b);
+    report(f.b.players[1].poison == 11 && f.b.step == turn_step::game_over, name, "11 poison counters: that player loses");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1052,4 +1093,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_good_king_mog(deck, all);
     test_badgermole_cub(deck, all);
     test_name_sticker_goblin(deck, all);
+    test_etali(deck, all);
 }

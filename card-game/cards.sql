@@ -1250,6 +1250,11 @@ CREATE TABLE card_triggers (
 --   earthbend (Badgermole Cub).
 --   roll_for_red_mana (target 'none', amount 0): roll a 20-sided die: 1-6 adds {R}{R}{R}{R}, 7-14 {R}{R}{R}{R}{R},
 --   15-20 {R}{R}{R}{R}{R}{R}, if the trigger's sticker_goblin condition still holds.
+--   exile_until_nonland_cast (target 'none', amount 0): each player exiles cards from the top of their library until
+--   they exile a nonland card; you may cast any number of those nonland cards without paying their mana costs, one
+--   after another as the ability resolves (Etali).
+--   poison_event_amount (target 'none', amount 0; a combat damage trigger's): your opponent gets that many poison
+--   counters.
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

@@ -283,6 +283,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::exile_until_nonland_cast:
+        case effect_action::poison_event_amount:
         case effect_action::roll_for_red_mana:
         case effect_action::return_it_tapped:
         case effect_action::grant_lasting_trigger:

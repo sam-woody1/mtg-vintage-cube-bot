@@ -1594,6 +1594,25 @@ INSERT INTO card_types VALUES (1223, 'Creature');
 INSERT INTO card_subtypes VALUES (1223, 'Elephant');
 INSERT INTO card_keywords VALUES (1223, 'trample');
 
+-- Etali, Primal Conqueror // Etali, Primal Sickness (CubeList.txt line 224) https://scryfall.com/card/mom/137/etali-primal-conqueror-etali-primal-sickness
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1224, 'Etali, Primal Conqueror', '{5}{R}{R}', 'Trample
+When Etali enters, each player exiles cards from the top of their library until they exile a nonland card. You may cast any number of spells from among the nonland cards exiled this way without paying their mana costs.
+{9}{G/P}: Transform Etali. Activate only as a sorcery.', 7, 7, NULL);
+INSERT INTO card_types VALUES (1224, 'Creature');
+INSERT INTO card_supertypes VALUES (1224, 'Legendary');
+INSERT INTO card_subtypes VALUES (1224, 'Elder'), (1224, 'Dinosaur');
+INSERT INTO card_keywords VALUES (1224, 'trample');
+-- Etali, Primal Conqueror // Etali, Primal Sickness, face Etali, Primal Sickness (CubeList.txt line 224) https://scryfall.com/card/mom/137/etali-primal-conqueror-etali-primal-sickness
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4224, 'Etali, Primal Sickness', '', 'Trample, indestructible
+Whenever Etali deals combat damage to a player, they get that many poison counters. (A player with ten or more poison counters loses the game.)', 11, 11, NULL, 1);
+INSERT INTO card_types VALUES (4224, 'Creature');
+INSERT INTO card_supertypes VALUES (4224, 'Legendary');
+INSERT INTO card_subtypes VALUES (4224, 'Phyrexian'), (4224, 'Elder'), (4224, 'Dinosaur');
+INSERT INTO card_keywords VALUES (4224, 'indestructible'), (4224, 'trample');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1224, 4224, 'transform', 'GR');
+
 -- Chandra, Torch of Defiance (CubeList.txt line 225) https://scryfall.com/card/fra/244/chandra-torch-of-defiance
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1225, 'Chandra, Torch of Defiance', '{2}{R}{R}', '+1: Exile the top card of your library. You may cast that card. If you don''t, Chandra deals 2 damage to each opponent.

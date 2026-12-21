@@ -303,7 +303,11 @@ enum class effect_action {
     // Lane Y: as grant_trigger about an earlier target, for as long as that object exists (earthbend).
     grant_lasting_trigger,
     // "Name Sticker" Goblin: roll a 20-sided die: 1-6 adds {R}{R}{R}{R}, 7-14 five and 15-20 six {R}.
-    roll_for_red_mana
+    roll_for_red_mana,
+    // Etali: each player exiles cards from the top of their library until they exile a nonland card; you may cast any number of those nonland cards without paying their mana costs.
+    exile_until_nonland_cast,
+    // Etali, Primal Sickness: the opponent gets as many poison counters as the combat damage dealt.
+    poison_event_amount
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
