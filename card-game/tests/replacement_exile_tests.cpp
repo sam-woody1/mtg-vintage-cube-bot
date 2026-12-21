@@ -312,6 +312,59 @@ void test_marked_exile(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(f.b.cast_permissions.empty() || temporary_cast_options(f.b, 0, bolt).empty());
 }
 
+// Casts `name` from player 0's hand with this cost choice; true if the cast was accepted.
+bool cast_with(fixture& f, const std::string& name, const mana_pool& pool, const cost_choice& choice) {
+    const int index = put_in_hand(f.b, 0, f.get(name));
+    f.b.players[0].mana = pool;
+    engine_detail::grant_priority(f.b, 0);
+    return apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, choice}});
+}
+
+void test_first_spell_this_game(const std::vector<card>& deck, const std::vector<card>& all) {
+    cost_choice free;
+    free.option = 1;
+    {
+        fixture f(deck, all);
+        const auto hand = f.hand(0);
+        CHECK(cast_with(f, "Eager Start", {}, free));   // the first spell: free
+        resolve_pending(f.b);
+        CHECK(f.hand(0) == hand + 1 && f.b.players[0].spells_cast_this_game == 1);
+        CHECK(!cast_with(f, "Eager Start", {}, free));   // not the second
+        f.b.players[0].hand.pop_back();
+        CHECK(cast_with(f, "Eager Start", pool_of(0, 0, 0, 0, 1, 2), {}));   // its mana cost still works
+    }
+    {   // The opponent's spells don't count; the count doesn't reset as turns pass.
+        fixture f(deck, all);
+        f.b.players[1].spells_cast_this_game = 3;
+        f.b.players[0].spells_cast_this_game = 1;
+        CHECK(!cast_with(f, "Eager Start", {}, free));
+        f.b.players[0].hand.pop_back();
+        f.next_upkeep_of(1);
+        f.next_upkeep_of(0);
+        advance_to(f.b, turn_step::main1);
+        resolve_pending(f.b);
+        CHECK(f.b.players[0].spells_cast_this_game == 1);
+        f.b.players[0].spells_cast_this_game = 0;
+        CHECK(cast_with(f, "Eager Start", {}, free));
+    }
+}
+
+void test_discarded_card_types(const std::vector<card>& deck, const std::vector<card>& all) {
+    for (const int x : {2, 3}) {
+        fixture f(deck, all);
+        set_hand(f.b, 0, {});
+        put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+        put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+        put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+        cost_choice with_x;
+        with_x.x = x;
+        CHECK(cast_with(f, "Sorting Rite", pool_of(0, 1, 0, 0, 0, x), with_x));
+        resolve_pending(f.b);
+        // X = 2: the two Bolts (one card type). X = 3: two Bolts and the Bear (two card types).
+        CHECK(f.hand(0) == 0 && f.count(0, "Squire") == (x == 2 ? 1 : 2));
+    }
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_draw_replacements SET token_card_id = NULL WHERE card_id = 640", "a token replacement with no token"},
@@ -360,6 +413,14 @@ void test_rejected_rows() {
         {"UPDATE card_zone_replacements SET exile_counter = '' WHERE card_id = 647", "an empty counter"},
         {"UPDATE card_zone_replacements SET kind = 'enter_tapped' WHERE card_id = 647", "a counter on entering tapped"},
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 647", "playing a marked card with a target"},
+        // The library and graveyard.
+        {"UPDATE card_cost_options SET mana_cost = '{1}' WHERE card_id = 648", "a first spell that still costs mana"},
+        {"UPDATE card_cost_options SET kind = 'kicker', mana_cost = '{1}' WHERE card_id = 648", "a first-spell kicker"},
+        {"UPDATE card_cost_options SET life = 2 WHERE card_id = 648", "a first spell paid with life"},
+        {"UPDATE card_effects SET amount_from = 'discarded_card_types' WHERE card_id = 649 AND position = 1",
+         "drawing for each card type"},
+        {"DELETE FROM card_effects WHERE card_id = 649 AND position = 2", "card types of no discard"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 649 AND position = 3", "an amount and card types"},
     };
     expect_rejected_rows(rows, "lane W replacement rows");
 }
@@ -374,5 +435,7 @@ void run_replacement_exile_tests(const std::vector<card>& deck, const std::vecto
     test_linked_to_battlefield(deck, all);
     test_linked_to_graveyard(deck, all);
     test_marked_exile(deck, all);
+    test_first_spell_this_game(deck, all);
+    test_discarded_card_types(deck, all);
     test_rejected_rows();
 }

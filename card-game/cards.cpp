@@ -1264,6 +1264,10 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "recipient_hand") e.amount_is_recipient_hand = true;
             else if (from == "discarded") e.amount_is_discarded = true;
             else if (from == "discarded_nonland") e.amount_is_discarded_nonland = true;
+            else if (from == "discarded_card_types") {   // lane W: "for each card type among cards discarded"
+                e.amount_is_discarded_nonland = true;
+                e.amount_is_discarded_card_types = true;
+            }
             else if (from == "storm") e.amount_is_storm = true;
             else if (from == "replicate") e.amount_is_replicate = true;
             else if (from == "source_counters") e.amount_is_source_counters = true;
@@ -3463,6 +3467,8 @@ static cost_option read_cost_option_row(const named_row& row) {
         if (condition == "not_your_turn") option.condition = cost_option_condition::not_your_turn;
         else if (condition == "your_turn") option.condition = cost_option_condition::your_turn;
         else if (condition == "control") option.condition = cost_option_condition::control;
+        else if (condition == "first_spell_this_game")   // lane W
+            option.condition = cost_option_condition::first_spell_this_game;
         else fail("unknown condition " + condition);
     }
     if (row.supplied("condition_filter") != (option.condition == cost_option_condition::control))
@@ -3482,6 +3488,11 @@ static cost_option read_cost_option_row(const named_row& row) {
     } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp ||
                option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle) {   // lane U
         if (option.mana.is_free() || !only_mana) fail("a dash, warp, plot or miracle cost is a mana cost and nothing else");
+    } else if (option.condition == cost_option_condition::first_spell_this_game) {
+        // Lane W: "If this spell is the first spell you've cast this game, you may cast it without
+        // paying its mana cost": an alternative cost of nothing.
+        if (option.kind != cost_option_kind::alternative || pays_something)
+            fail("condition 'first_spell_this_game' is a free alternative cost");
     } else if (!pays_something) {
         fail("an alternative cost pays something");
     }

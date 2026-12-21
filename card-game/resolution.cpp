@@ -486,6 +486,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                     if (const auto location = engine_detail::locate_card(b, id);
                         location && !engine_detail::definition_at(b, *location).has_type(card_type::land))
                         ++progress.discarded_nonland;
+                for (int id : held)   // lane W: "for each card type among cards discarded this way"
+                    if (const auto location = engine_detail::locate_card(b, id))
+                        for (int kind = 0; kind <= static_cast<int>(card_type::planeswalker); ++kind)
+                            if (engine_detail::definition_at(b, *location).has_type(static_cast<card_type>(kind)))
+                                progress.discarded_types |= 1u << kind;
                 engine_detail::discard_cards(b, held);
                 progress.discarded += static_cast<int>(held.size());   // "then draw that many"
                 break;
@@ -1277,6 +1282,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                                      !instruction.amount_is_colors_spent && !instruction.amount_is_event_amount &&
                                      !instruction.amount_is_discarded_nonland
                                  ? instruction.amount
+                           : instruction.amount_is_discarded_card_types ? __builtin_popcount(progress.discarded_types)
                            : instruction.amount_is_discarded_nonland ? progress.discarded_nonland
                            : instruction.amount_is_event_amount     ? entry.event_amount
                            : instruction.amount_is_x                ? entry.x

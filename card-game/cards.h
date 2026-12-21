@@ -570,6 +570,9 @@ struct effect {
     // create_token: the nonland cards this ability's earlier instructions discarded ("for each
     // nonland card discarded this way").
     bool amount_is_discarded_nonland = false;
+    // Lane W (amount_from 'discarded_card_types'; amount_is_discarded_nonland is set too, for the same
+    // checks): the number of card types among the cards discarded so far, not the nonland ones.
+    bool amount_is_discarded_card_types = false;
     // copy_spell: the number of spells cast before the copied spell this turn (storm), or the
     // number of times its replicate cost was paid.
     bool amount_is_storm = false;
@@ -990,7 +993,8 @@ inline bool is_counted_cost(cost_option_kind kind) {
            kind == cost_option_kind::squad;
 }
 // When an alternative cost may be used.
-enum class cost_option_condition { none, not_your_turn, your_turn, control };
+// first_spell_this_game (lane W): the player has cast no other spell this game (Once Upon a Time).
+enum class cost_option_condition { none, not_your_turn, your_turn, control, first_spell_this_game };
 struct cost_option {
     int position = 0;                      // cost_choice::option names it
     cost_option_kind kind = cost_option_kind::alternative;

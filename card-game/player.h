@@ -103,6 +103,7 @@ struct Player {
     int lands_played_this_turn = 0;
     int spells_cast_this_turn = 0;    // for "your second spell each turn"
     int noncreature_spells_cast_this_turn = 0;   // lane R: "your fourth noncreature spell each turn"
+    int spells_cast_this_game = 0;    // lane W: "if this spell is the first spell you've cast this game"
     int cards_drawn_this_turn = 0;    // for "their second card each turn"
     // Lane Q: Battle::turn_number of the turn in whose draw step this player last drew a card (-1: never).
     int draw_step_draw_turn = -1;

@@ -4302,4 +4302,23 @@ INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrif
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
     VALUES (1138, 1, 'activated', 'play_marked_exiled', 0, 'none', 1, 'void');
 
+-- Lane W: the library and graveyard.
+-- Once Upon a Time: If this spell is the first spell you've cast this game, you may cast it without
+-- paying its mana cost. / Look at the top five cards of your library. You may reveal a creature or
+-- land card from among them and put it into your hand. Put the rest on the bottom of your library in
+-- a random order.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, condition)
+    VALUES (1298, 1, 'alternative', '', 'first_spell_this_game');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_take, look_filter, look_optional,
+                          look_rest)
+    VALUES (1298, 1, 'cast', 'look_take', 5, 'you', 1, 'creature|land', 1, 'bottom_random');
+
+-- Occult Epiphany: Draw X cards, then discard X cards. Create a 1/1 white Spirit creature token with
+-- flying for each card type among cards discarded this way.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_x, amount_from, token_card_id)
+VALUES
+    (1096, 1, 'cast', 'draw', 0, 'you', 1, NULL, NULL),
+    (1096, 2, 'cast', 'discard', 0, 'you', 1, NULL, NULL),
+    (1096, 3, 'cast', 'create_token', 0, 'you', NULL, 'discarded_card_types', 3009);
+
 COMMIT;

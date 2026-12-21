@@ -636,6 +636,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1095, 'Mystical Tutor', '{U}', 'Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1095, 'Instant');
 
+-- Occult Epiphany (CubeList.txt line 96) https://scryfall.com/card/frc/43/occult-epiphany
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1096, 'Occult Epiphany', '{X}{U}', 'Draw X cards, then discard X cards. Create a 1/1 white Spirit creature token with flying for each card type among cards discarded this way.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1096, 'Instant');
+
 -- Spell Pierce (CubeList.txt line 97) https://scryfall.com/card/dft/64/spell-pierce
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1097, 'Spell Pierce', '{U}', 'Counter target noncreature spell unless its controller pays {2}.', NULL, NULL, NULL);
@@ -1957,6 +1962,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (1297, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1297, 'Legendary');
 INSERT INTO card_subtypes VALUES (1297, 'Nissa');
+
+-- Once Upon a Time (CubeList.txt line 298) https://scryfall.com/card/eld/169/once-upon-a-time
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1298, 'Once Upon a Time', '{1}{G}', 'If this spell is the first spell you''ve cast this game, you may cast it without paying its mana cost.
+Look at the top five cards of your library. You may reveal a creature or land card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1298, 'Instant');
 
 -- Tear Asunder (CubeList.txt line 299) https://scryfall.com/card/eoc/109/tear-asunder
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

@@ -171,6 +171,7 @@ static bool cost_option_allowed(const Battle& b, int player, const cost_option& 
         case cost_option_condition::none: return true;
         case cost_option_condition::not_your_turn: return b.active_player != player;
         case cost_option_condition::your_turn: return b.active_player == player;
+        case cost_option_condition::first_spell_this_game: return b.players[player].spells_cast_this_game == 0;   // lane W
         case cost_option_condition::control:
             return std::any_of(b.players[player].battlefield.begin(), b.players[player].battlefield.end(),
                                [&](const permanent& each) {
@@ -481,6 +482,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
     cast.object = card_filter_subject(entry.source, player_index, entry.x);
     cast.nth_this_turn = ++p.spells_cast_this_turn;
+    ++p.spells_cast_this_game;   // lane W
     if (!entry.source->has_type(card_type::creature))
         cast.nth_noncreature_this_turn = ++p.noncreature_spells_cast_this_turn;   // lane R
     cast.amount = cast.object->mana_value;   // "that spell's mana value"

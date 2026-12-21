@@ -285,7 +285,8 @@ CREATE TABLE card_cost_options (
     exile_filter TEXT,
     return_to_hand INTEGER NOT NULL DEFAULT 0 CHECK (return_to_hand >= 0),
     return_filter TEXT,
-    condition TEXT CHECK (condition IN ('not_your_turn', 'your_turn', 'control')),
+    -- Lane W: 'first_spell_this_game': a free alternative cost of a player's first spell of the game.
+    condition TEXT CHECK (condition IN ('not_your_turn', 'your_turn', 'control', 'first_spell_this_game')),
     condition_filter TEXT,
     sacrifice INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice >= 0),
     sacrifice_filter TEXT,
@@ -1036,6 +1037,8 @@ CREATE TABLE card_triggers (
 --   library").
 --   amount_from 'discarded_nonland' (create_token, amount 0): one for each nonland card this
 --   ability's earlier discard instructions discarded.
+--   amount_from 'discarded_card_types' (lane W; create_token or put_counters, amount 0): one for each
+--   card type among the cards this ability's earlier discard instructions discarded.
 --   play_from_graveyard (target 'you', amount 0): until end of turn, you may play lands and cast
 --   spells from your graveyard, paying their costs as usual.
 --   exile_instead_of_graveyard (target 'you', amount 0): this turn, a card that would be put into
@@ -1198,7 +1201,7 @@ CREATE TABLE card_effects (
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
                                             'source_counters',
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
-                                            'energy_paid', 'plus_sacrificed')),
+                                            'energy_paid', 'plus_sacrificed', 'discarded_card_types')),
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -3808,4 +3811,24 @@ INSERT INTO card_zone_replacements (card_id, position, kind, exile_counter)
 INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrifice) VALUES (647, 1, 1, 'source');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
     VALUES (647, 1, 'activated', 'play_marked_exiled', 0, 'none', 1, 'void');
+
+-- Eager Start: "If this spell is the first spell you've cast this game, you may cast it without
+-- paying its mana cost. Draw a card."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (648, 'Eager Start', '{2}{G}', 'If this spell is the first spell you''ve cast this game, you may cast it without paying its mana cost. Draw a card.');
+INSERT INTO card_types VALUES (648, 'Sorcery');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, condition)
+    VALUES (648, 1, 'alternative', '', 'first_spell_this_game');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (648, 1, 'cast', 'draw', 1, 'you');
+
+-- Sorting Rite: "Draw X cards, then discard X cards. Create a Squire token for each card type among
+-- cards discarded this way."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (649, 'Sorting Rite', '{X}{U}', 'Draw X cards, then discard X cards. Create a Squire token for each card type among cards discarded this way.');
+INSERT INTO card_types VALUES (649, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_x, amount_from, token_card_id)
+VALUES
+    (649, 1, 'cast', 'draw', 0, 'you', 1, NULL, NULL),
+    (649, 2, 'cast', 'discard', 0, 'you', 1, NULL, NULL),
+    (649, 3, 'cast', 'create_token', 0, 'you', NULL, 'discarded_card_types', 109);
 COMMIT;

@@ -20,7 +20,8 @@
 
 const std::vector<std::string> cube_stage7z_cards_with_tests = {
     "Hullbreacher", "Quantum Riddler", "Leader, Super-Genius", "Wolverine, Fierce Fighter",
-    "Keen-Eyed Curator", "Currency Converter", "Ghost Vacuum", "Dauthi Voidwalker"};
+    "Keen-Eyed Curator", "Currency Converter", "Ghost Vacuum", "Dauthi Voidwalker",
+    "Once Upon a Time", "Occult Epiphany"};
 
 namespace {
 target at(int id) {
@@ -343,6 +344,58 @@ void test_dauthi_voidwalker(const std::vector<card>& deck, const std::vector<car
     report(f.b.players[1].life == 17 && f.b.players[1].graveyard.size() == 1, name,
            "it deals 3; with the Voidwalker gone, it goes to its owner's graveyard");
 }
+
+void test_once_upon_a_time(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Once Upon a Time";
+    cost_choice free;
+    free.option = 1;
+    fixture f(deck, all);
+    set_hand(f.b, 0, {});
+    // The top five: Mountain, Bolt, Sol Ring, Bear, Bolt; then the Forest.
+    for (const char* each : {"Forest", "Lightning Bolt", "Grizzly Bear", "Sol Ring", "Lightning Bolt", "Mountain"})
+        put_on_library_top(f.b, 0, f.get(each));
+    report(f.cast_with(name, {}, free), name, "the first spell you've cast this game: free");
+    resolve_pending(f.b);
+    const auto view = library_look_for(f.b, 0);
+    report(view && view->cards.size() == 5, name, "look at the top five cards");
+    if (!view) return;
+    int bear = 0;
+    for (const auto& each : view->cards) {
+        if (each.name == "Grizzly Bear") bear = each.object_id;
+        if (each.name == "Lightning Bolt" || each.name == "Sol Ring") CHECK(!each.can_take);
+    }
+    library_look_choice choice;
+    choice.hand = {bear};
+    for (const auto& each : view->cards)
+        if (each.object_id != bear) choice.bottom.push_back(each.object_id);
+    report(choose_library_look(f.b, 0, view->request_id, choice), name, "a creature or land card into your hand");
+    resolve_pending(f.b);
+    const auto& library = f.b.players[0].library;
+    report(f.b.players[0].hand.size() == 1 && f.b.players[0].hand.front().source->card_name == "Grizzly Bear" &&
+               library.size() >= 5 && library.back().source->card_name == "Forest",
+           name, "the rest on the bottom");
+    // The second spell this game costs {1}{G}.
+    report(!f.cast_with(name, {}, free), name, "not free as your second spell");
+    f.b.players[0].hand.pop_back();
+    report(f.cast_with(name, pool_of(0, 0, 0, 0, 1, 1), {}), name, "{1}{G}");
+}
+
+void test_occult_epiphany(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Occult Epiphany";
+    fixture f(deck, all);
+    set_hand(f.b, 0, {});
+    for (const char* each : {"Grizzly Bear", "Forest", "Lightning Bolt"}) put_on_library_top(f.b, 0, f.get(each));
+    cost_choice x;
+    x.x = 3;
+    report(f.cast_with(name, pool_of(0, 1, 0, 0, 0, 3), x), name, "cast for X = 3");
+    resolve_pending(f.b);
+    report(f.b.players[0].hand.empty() && f.b.players[0].graveyard.size() == 4, name,
+           "draw three, then discard three");
+    report(f.count(0, "Spirit") == 3, name, "a creature, a land and an instant: three Spirits");
+    const int spirit = f.first(0, "Spirit");
+    report(spirit && current_has_keyword(f.b, *f.object(spirit), keyword::flying) && f.power(spirit) == 1, name,
+           "1/1 white Spirits with flying");
+}
 }
 
 void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -354,4 +407,6 @@ void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<car
     test_currency_converter(deck, all);
     test_ghost_vacuum(deck, all);
     test_dauthi_voidwalker(deck, all);
+    test_once_upon_a_time(deck, all);
+    test_occult_epiphany(deck, all);
 }
