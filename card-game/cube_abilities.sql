@@ -4645,6 +4645,27 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (1050, 1, 'overloaded', 'exile', 0, 'each_permanent', 'creature opponent_controls', NULL, NULL, NULL, NULL, NULL),
     (1050, 2, 'overloaded', 'search_library', 0, 'opponent', NULL, 'exiled_this_way', 'Land', 'Basic',
      'battlefield', 1);
+
+-- Kaito, Bane of Nightmares: Ninjutsu {1}{U}{B} / During your turn, as long as Kaito has one or more loyalty
+-- counters on him, he's a 3/4 Ninja creature and has hexproof. / +1: You get an emblem with "Ninjas you control get
+-- +1/+1." / 0: Surveil 2. Then draw a card for each opponent who lost life this turn. / −2: Tap target creature.
+-- Put two stun counters on it.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_argument, continuous_power,
+                                   continuous_toughness, condition)
+    VALUES (1385, 1, 'become_creature', 'self', 'Ninja', 3, 4, 'your_turn_with_loyalty');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument, condition)
+    VALUES (1385, 2, 'grant_keyword', 'self', 'grant_keyword', 'hexproof', 'your_turn_with_loyalty');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand, ninjutsu)
+    VALUES (1385, 1, '{1}{U}{B}', 1, 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES (1385, 2, 1), (1385, 3, 0), (1385, 4, -2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_power, continuous_toughness, condition, counter_kind) VALUES
+    (1385, 1, 'activated', 'enter_attacking', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1385, 1, 'activated', 'emblem_grant_keyword', 0, 'you', 2, 'Ninja', 'adjust_stats', 1, 1, NULL, NULL),
+    (1385, 1, 'activated', 'surveil', 2, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1385, 2, 'activated', 'draw', 1, 'you', 3, NULL, NULL, NULL, NULL, 'opponent_lost_life', NULL),
+    (1385, 1, 'activated', 'tap', 0, 'creature', 4, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1385, 2, 'activated', 'put_counters', 2, 'previous_target', 4, NULL, NULL, NULL, NULL, NULL, 'stun');
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -37,6 +37,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::delirium: return has_delirium(b, entry.controller);
         case effect_condition::no_delirium: return !has_delirium(b, entry.controller);
         case effect_condition::alternative_paid: return entry.alternative;
+        case effect_condition::opponent_lost_life: return b.players[1 - entry.controller].lost_life_this_turn;   // lane Y
         case effect_condition::source_counters_at_least:   // lane Y (Malcolm)
             return source_counters(b, entry.source_object_id, instruction.counter_kind) >= instruction.condition_count;
         case effect_condition::no_source_counters: return true;   // resolution checks the source
@@ -1096,7 +1097,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // "You get an emblem with 'Lands you control have indestructible'": a lasting effect on
             // every permanent of that type the player controls, now and later (rule 114.4).
             continuous_effect emblem;
-            emblem.filter.type = instruction.filter.alternatives.front().types.front();
+            const auto& affected = instruction.filter.alternatives.front();
+            if (!affected.types.empty()) emblem.filter.type = affected.types.front();
+            if (!affected.subtypes.empty()) emblem.filter.subtype = affected.subtypes.front();   // lane Y
             emblem.filter.controller = entry.controller;
             emblem.change = *instruction.continuous();
             emblem.expires_at_cleanup = false;

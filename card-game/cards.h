@@ -534,6 +534,7 @@ enum class effect_condition {
     delirium,       // its controller has delirium as it resolves (four or more card types in their graveyard)
     no_delirium,
     alternative_paid,   // the spell was cast for its alternative cost ("If the {1}{B} cost was paid")
+    opponent_lost_life,         // lane Y: an opponent lost life this turn
     source_counters_at_least,   // lane Y: the source has condition_count or more counter_kind counters
     no_source_counters, // the source has no counters of counter_kind ("if there are no charge counters on it")
     controls_at_least,  // its controller controls condition_count or more permanents matching condition_filter
@@ -976,6 +977,9 @@ enum class static_effect {
     play_lands_from_graveyard, // its controller may play lands from their graveyard (Crucible of Worlds)
     draw_limit,            // the players `player` names can't draw more than `amount` cards each turn
     sorcery_speed_casting, // the players `player` names cast spells only any time they could cast a sorcery
+    // Lane Y (Kaito): the source itself is a creature with these subtypes, power and toughness, and none of its
+    // other card types or subtypes (rule 205.1a: no "in addition").
+    become_creature,
     add_subtype,           // affected permanents have these subtypes in addition ("Each land is a Swamp")
     min_blockers,          // this creature can't be blocked except by `amount` or more creatures
     cant_be_blocked_by,    // this creature can't be blocked by creatures matching object_filter
@@ -1037,7 +1041,9 @@ enum class static_effect {
 // level (lane U, level up): its source has at least condition_count level counters, and at most
 // condition_max if that is not -1.
 // linked_card_types (lane W): condition_count or more card types among the cards exiled with the source.
-enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn, level, linked_card_types };
+enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn,
+                              your_turn_with_loyalty,   // lane Y: ... and only while it has a loyalty counter
+                              level, linked_card_types };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
@@ -1275,7 +1281,7 @@ struct card{
         if (has_keyword(keyword::reconfigure)) return true;
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
-                   each.effect == static_effect::add_subtype ||
+                   each.effect == static_effect::add_subtype || each.effect == static_effect::become_creature ||
                    each.effect == static_effect::power_equals_count ||
                    each.effect == static_effect::stats_equal_domain ||
                    each.effect == static_effect::stats_equal_graveyard_types;

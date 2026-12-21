@@ -119,6 +119,7 @@ bool matches(const layered& effect, const projection& object) {
     const auto& filter = *effect.filter;
     return (!filter.controller || *filter.controller == object.object->controller) &&
         (!filter.type || object.view.has_type(*filter.type)) &&
+        (filter.subtype.empty() || object.view.has_subtype(filter.subtype)) &&   // lane Y
         (!filter.color || (object.view.colors & color_bit(*filter.color)) != 0) &&
         (!filter.ability || object.view.has_keyword(*filter.ability));
 }
@@ -192,7 +193,7 @@ bool reads_layer(const layered& effect, layer current) {
     }
     if (!effect.filter) return false;
     const auto& filter = *effect.filter;
-    return (current == layer::type && filter.type) || (current == layer::color && filter.color) ||
+    return (current == layer::type && (filter.type || !filter.subtype.empty())) || (current == layer::color && filter.color) ||
         (current == layer::ability && filter.ability);
 }
 
@@ -394,6 +395,22 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             ability.effect == static_effect::stats_equal_domain ||
             ability.effect == static_effect::stats_equal_graveyard_types)
             defining.push_back(active);
+        if (ability.effect == static_effect::become_creature) {   // lane Y (Kaito): layers 4 and 7b
+            continuous_change change;
+            change.operation = continuous_operation::set_type;
+            change.type = card_type::creature;
+            chosen_changes.push_back(change);
+            effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
+            change.operation = continuous_operation::set_subtypes;
+            change.subtypes = ability.change.subtypes;
+            chosen_changes.push_back(change);
+            effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
+            change.operation = continuous_operation::set_stats;
+            change.stats = ability.change.stats;
+            chosen_changes.push_back(change);
+            effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
+            continue;
+        }
         if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&
             ability.effect != static_effect::add_subtype)
             continue;

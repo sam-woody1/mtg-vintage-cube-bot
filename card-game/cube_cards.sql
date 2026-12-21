@@ -2715,6 +2715,17 @@ INSERT INTO card_supertypes VALUES (1384, 'Legendary');
 INSERT INTO card_subtypes VALUES (1384, 'Phyrexian'), (1384, 'Human'), (1384, 'Wizard');
 INSERT INTO card_keywords VALUES (1384, 'flash');
 
+-- Kaito, Bane of Nightmares (CubeList.txt line 385) https://scryfall.com/card/dsk/220/kaito-bane-of-nightmares
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1385, 'Kaito, Bane of Nightmares', '{2}{U}{B}', 'Ninjutsu {1}{U}{B} ({1}{U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)
+During your turn, as long as Kaito has one or more loyalty counters on him, he''s a 3/4 Ninja creature and has hexproof.
++1: You get an emblem with "Ninjas you control get +1/+1."
+0: Surveil 2. Then draw a card for each opponent who lost life this turn.
+−2: Tap target creature. Put two stun counters on it.', NULL, NULL, NULL, 4);
+INSERT INTO card_types VALUES (1385, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1385, 'Legendary');
+INSERT INTO card_subtypes VALUES (1385, 'Kaito');
+
 -- Superior Spider-Man (CubeList.txt line 386) https://scryfall.com/card/spm/155/superior-spider-man
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1386, 'Superior Spider-Man', '{2}{U}{B}', 'Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior Spider-Man and he''s a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.', 4, 4, NULL);

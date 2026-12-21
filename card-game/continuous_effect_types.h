@@ -80,6 +80,7 @@ struct continuous_filter {
     std::optional<card_color> color;
     std::optional<keyword> ability;
     std::optional<int> controller;
+    std::string subtype{};   // lane Y: "Ninjas you control"
 };
 
 struct continuous_effect {

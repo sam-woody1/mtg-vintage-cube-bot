@@ -572,6 +572,10 @@ CREATE TABLE card_draw_replacements (
 --     top card of their library any time, and may play lands and cast spells from there (a
 --     graveyard_cast_action with that card). A spell cast this way costs life equal to its mana value
 --     rather than its mana cost (X is 0); additional costs still apply (Bolas's Citadel).
+--   become_creature (lane Y; affects 'self'; continuous_argument, continuous_power, continuous_toughness): it is
+--     a creature with those creature types, power and toughness, and has none of its other card types or
+--     subtypes. condition 'your_turn_with_loyalty' (this and grant_keyword on 'self'): "During your turn, as
+--     long as it has one or more loyalty counters on it" (Kaito).
 --   damage_heals (affects 'self', no amount or condition): "If damage would be dealt to it, instead
 --     that damage is dealt, but all other damage already dealt to it is healed" (Wolverine).
 CREATE TABLE card_static_abilities (
@@ -586,7 +590,8 @@ CREATE TABLE card_static_abilities (
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
         'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
-        'play_from_library_top')),      -- lane Y (Bolas's Citadel)
+        'play_from_library_top',        -- lane Y (Bolas's Citadel)
+        'become_creature')),            -- lane Y (Kaito)
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -597,6 +602,7 @@ CREATE TABLE card_static_abilities (
     spell_filter TEXT,
     player TEXT CHECK (player IN ('you', 'opponent', 'each')),
     condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most', 'your_turn',
+                                        'your_turn_with_loyalty',   -- lane Y
                                         'level', 'linked_card_types')),   -- lane W: 'linked_card_types', see condition_count
     condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
     condition_count INTEGER,    -- condition 'hand_at_most': the most cards in hand; 'level': the fewest level counters;
@@ -1230,6 +1236,8 @@ CREATE TABLE card_triggers (
 --   (create_token, target 'you', amount 0): one for each you have.
 --   return_this_card (target 'none', amount 0; a stays_in_graveyard ability's effect): the card returns from
 --   your graveyard to the battlefield tapped.
+--   emblem_grant_keyword's target_filter may be one subtype ('Ninja'), and its continuous_operation
+--   'adjust_stats' ("Ninjas you control get +1/+1").
 --   enter_attacking (target 'none', amount 0; a ninjutsu ability's effect): this card goes from your hand to
 --   the battlefield tapped and attacking the player or planeswalker the returned creature was attacking.
 --   let_controller_draw (target 'target_opponent', optional 1, amount N): that player may have you draw N
@@ -1267,6 +1275,7 @@ CREATE TABLE card_effects (
                                         'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches',
                                         'looked_at_library', 'another_target', 'source_saddled',
                                         'source_not_saddled', 'source_counters_at_least',   -- lane Y
+                                        'opponent_lost_life',       -- lane Y: an opponent lost life this turn
                                         'library_at_most')),   -- lane V: a library has condition_count or fewer cards
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,

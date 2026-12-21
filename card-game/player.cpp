@@ -13,10 +13,12 @@ void change_life(Player& player, std::int64_t amount) {
 }
 
 void lose_life(Player& player, int amount){
+    if (amount > 0) player.lost_life_this_turn = true;   // lane Y
     change_life(player, -std::int64_t{amount});
 }
 
 void gain_life(Player& player, int amount){
+    if (amount > 0) player.gained_life_this_turn = true;   // lane Y
     change_life(player, amount);
 }
 

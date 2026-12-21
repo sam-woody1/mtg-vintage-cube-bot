@@ -32,7 +32,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Malcolm, Alluring Scoundrel",
     "Fear of Missing Out",
     "Sunfall",
-    "Winds of Abandon"};
+    "Winds of Abandon",
+    "Kaito, Bane of Nightmares"};
 
 namespace {
 target player_target(int player) {
@@ -712,6 +713,72 @@ void test_winds_of_abandon(const std::vector<card>& deck, const std::vector<card
                !g.b.players[0].graveyard.front().source->overloaded,
            name, "two lands; the card itself goes to the graveyard");
 }
+
+void test_kaito(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Kaito, Bane of Nightmares";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 1, 1, 0, 0, 2)), name, "cast for {2}{U}{B}");
+    const int kaito = f.first(0, name);
+    const auto is = [&](card_type type) { return current_has_type(f.b, *f.object(kaito), type); };
+    report(f.counters(kaito, "loyalty") == 4, name, "enters with 4 loyalty");
+    report(is(card_type::creature) && !is(card_type::planeswalker) && f.power(kaito) == 3 && f.toughness(kaito) == 4 &&
+               current_has_subtype(f.b, *f.object(kaito), "Ninja") && current_has_keyword(f.b, *f.object(kaito), keyword::hexproof),
+           name, "your turn: a 3/4 Ninja creature with hexproof");
+    report(f.activate(0, kaito, 2, {}), name, "+1 while he is a creature");
+    resolve_pending(f.b);
+    report(f.counters(kaito, "loyalty") == 5 && f.power(kaito) == 4 && f.toughness(kaito) == 5, name,
+           "an emblem: Ninjas you control get +1/+1");
+    f.next_upkeep_of(1);
+    report(is(card_type::planeswalker) && !is(card_type::creature) &&
+               !current_has_keyword(f.b, *f.object(kaito), keyword::hexproof),
+           name, "the opponent's turn: a planeswalker");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    report(is(card_type::creature) && f.power(kaito) == 4, name, "your next turn: a creature again");
+    f.b.players[1].lost_life_this_turn = false;
+    const std::size_t hand = f.hand(0);
+    const auto look = [&] {
+        const auto view = library_look_for(f.b, 0);
+        CHECK(view.has_value());
+        library_look_choice choice;
+        if (view)
+            for (const auto& each : view->cards) choice.graveyard.push_back(each.object_id);
+        if (view) CHECK(choose_library_look(f.b, 0, view->request_id, choice));
+        resolve_pending(f.b);
+    };
+    lose_life(f.b.players[1], 1);
+    report(f.activate(0, kaito, 3, {}), name, "0: surveil 2");
+    resolve_pending(f.b);
+    look();
+    report(f.hand(0) == hand + 1, name, "an opponent lost life this turn: draw a card");
+
+    fixture g(deck, all);
+    const int walker = g.field(0, name);
+    g.find(walker)->counters["loyalty"] = 2;
+    const int bear = g.field(1, "Grizzly Bear");
+    report(g.activate(0, walker, 4, {at(bear)}), name, "-2: tap target creature");
+    resolve_pending(g.b);
+    report(g.object(bear)->tapped && g.counters(bear, "stun") == 2, name, "with two stun counters");
+    report(!g.object(walker), name, "without loyalty he is a planeswalker again, and dies");
+
+    fixture h(deck, all);
+    const int attacker = h.field(0, "Grizzly Bear");
+    h.b.players[0].hand.clear();
+    put_in_hand(h.b, 0, h.get(name));
+    const int card_id = h.b.players[0].hand.back().id;
+    advance_to(h.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(h.b, {h.index_of(0, attacker)}));
+    pass_pair(h.b);
+    CHECK(declare_blockers(h.b, {}));
+    h.b.players[0].mana = pool_of(0, 1, 1, 0, 0, 1);
+    activation_payment payment;
+    payment.choice.return_ids = {attacker};
+    report(activate_ability(h.b, 0, card_id, 1, {}, payment), name, "ninjutsu {1}{U}{B}");
+    resolve_pending(h.b);
+    const int ninja = h.first(0, name);
+    report(ninja && h.object(ninja)->attacking && h.object(ninja)->tapped && h.counters(ninja, "loyalty") == 4, name,
+           "he enters tapped and attacking");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -729,4 +796,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_fear_of_missing_out(deck, all);
     test_sunfall(deck, all);
     test_winds_of_abandon(deck, all);
+    test_kaito(deck, all);
 }

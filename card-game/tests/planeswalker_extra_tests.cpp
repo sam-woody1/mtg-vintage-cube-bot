@@ -294,9 +294,9 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET target_filter = 'artifact you_control' WHERE card_id = 508",
          "an emblem with a controller term"},
         {"UPDATE card_effects SET target_filter = NULL WHERE card_id = 508", "an emblem with no type"},
-        {"UPDATE card_effects SET continuous_operation = 'adjust_stats', continuous_argument = NULL, "
+        {"UPDATE card_effects SET continuous_operation = 'set_stats', continuous_argument = NULL, "
          "continuous_power = 1, continuous_toughness = 1 WHERE card_id = 508",
-         "an emblem that isn't a keyword"},
+         "an emblem that isn't a keyword or a stat change"},
         {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 508", "an emblem for an opponent"},
         {"UPDATE card_types SET type = 'Artifact' WHERE card_id = 508", "an emblem from a non-planeswalker"},
     };

@@ -820,6 +820,7 @@ static void untap_step(Battle& b){
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;
+    for (Player& each : b.players) each.lost_life_this_turn = each.gained_life_this_turn = false;   // lane Y
     for (Player& each : b.players)
         each.spells_cast_this_turn = each.cards_drawn_this_turn = each.noncreature_spells_cast_this_turn = 0;
     b.had_attackers = false;

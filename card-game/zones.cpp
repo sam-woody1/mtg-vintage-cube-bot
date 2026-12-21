@@ -228,7 +228,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     auto batch = std::move(*b.zone_moves);
     b.zone_moves.reset();
     for (int player = 0; player < 2; ++player)
-        b.players[player].life -= batch.life_reserved[player];
+        if (batch.life_reserved[player] > 0) lose_life(b.players[player], batch.life_reserved[player]);
     // Leaves-the-battlefield triggers use one pre-event view, including
     // watchers that are also leaving and creatures whose destination changed (rule 603.10).
     const int leaving_batch = b.next_event_batch++;

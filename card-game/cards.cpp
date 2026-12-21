@@ -1446,6 +1446,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "delirium") e.condition = effect_condition::delirium;
             else if (condition == "no_delirium") e.condition = effect_condition::no_delirium;
             else if (condition == "alternative_paid") e.condition = effect_condition::alternative_paid;
+            else if (condition == "opponent_lost_life") e.condition = effect_condition::opponent_lost_life;   // lane Y
             else if (condition == "source_counters_at_least")   // lane Y (Malcolm)
                 e.condition = effect_condition::source_counters_at_least;
             else if (condition == "no_source_counters") e.condition = effect_condition::no_source_counters;
@@ -2755,19 +2756,20 @@ static void validate_effect_action(const card& c, const effect& e) {
             // Lane P: an emblem with "Lands you control have indestructible": target 'you',
             // target_filter one card type and nothing else, continuous_operation grant_keyword.
             const auto only_a_type = [](const target_alternative& a) {
-                return a.types.size() == 1 && a.excluded_types.empty() && a.supertypes.empty() &&
+                return a.types.size() + a.subtypes.size() == 1 && a.excluded_types.empty() && a.supertypes.empty() &&
                        a.excluded_supertypes.empty() && a.colors == 0 && a.excluded_colors == 0 && a.bounds.empty() &&
                        a.controller == filter_controller::any && !a.tapped && !a.token && !a.attacking &&
-                       a.subtypes.empty() && !a.colored && a.keywords.empty();
+                       !a.colored && a.keywords.empty();
             };
             const bool one_type = e.filter.alternatives.size() == 1 && !e.filter.another &&
                                   only_a_type(e.filter.alternatives.front());
             if (t != target_kind::you || e.amount != 0 || e.event != effect_event::activated ||
                 !c.has_type(card_type::planeswalker) || !one_type || !e.continuous() ||
-                e.continuous()->operation != continuous_operation::grant_keyword || e.optional ||
+                (e.continuous()->operation != continuous_operation::grant_keyword &&
+                 e.continuous()->operation != continuous_operation::adjust_stats) || e.optional ||
                 e.condition != effect_condition::none)
                 fail("emblem_grant_keyword is a planeswalker's emblem with target 'you', amount 0, a target_filter of "
-                     "one card type and continuous_operation grant_keyword");
+                     "one card type or subtype and continuous_operation grant_keyword or adjust_stats");
             break;
         }
         case effect_action::no_maximum_hand_size:   // an emblem with "You have no maximum hand size"
@@ -3774,7 +3776,7 @@ static static_ability read_static_row(const named_row& row) {
         {"prevent_damage_to_self", static_effect::prevent_damage_to_self},
         {"play_lands_from_graveyard", static_effect::play_lands_from_graveyard},
         {"draw_limit", static_effect::draw_limit}, {"sorcery_speed_casting", static_effect::sorcery_speed_casting},
-        {"add_subtype", static_effect::add_subtype},
+        {"add_subtype", static_effect::add_subtype}, {"become_creature", static_effect::become_creature},
         {"min_blockers", static_effect::min_blockers}, {"cant_be_blocked_by", static_effect::cant_be_blocked_by},
         {"combat_damage_unpreventable", static_effect::combat_damage_unpreventable},
         {"power_equals_count", static_effect::power_equals_count},
@@ -3815,6 +3817,7 @@ static static_ability read_static_row(const named_row& row) {
                                     ability.effect == static_effect::domain_cost_reduction ||
                                     ability.effect == static_effect::stats_equal_domain ||
                                     ability.effect == static_effect::stats_equal_graveyard_types ||
+                                    ability.effect == static_effect::become_creature ||   // lane Y
                                     ability.effect == static_effect::damage_heals;   // lane W
     if (row.supplied("affects")) {
         const auto affects = row.text("affects");
@@ -3908,6 +3911,12 @@ static static_ability read_static_row(const named_row& row) {
             else
                 ability.change.per_source_counter = row.text("counter_kind");
         }
+    } else if (ability.effect == static_effect::become_creature) {   // lane Y (Kaito)
+        if (!ability.affects_self || row.supplied("continuous_operation") || !row.supplied("continuous_argument") ||
+            !row.supplied("continuous_power") || !row.supplied("continuous_toughness"))
+            fail("become_creature affects 'self' and needs its creature types, power and toughness");
+        ability.change.subtypes = read_subtype_list(row.text("continuous_argument"));
+        ability.change.stats = {row.integer("continuous_power"), row.integer("continuous_toughness")};
     } else {
         for (const char* column : {"continuous_operation", "continuous_argument", "continuous_power",
                                    "continuous_toughness"})
@@ -4012,6 +4021,8 @@ static static_ability read_static_row(const named_row& row) {
         else if (condition == "control") ability.condition = static_condition::control;
         else if (condition == "hand_at_most") ability.condition = static_condition::hand_at_most;
         else if (condition == "your_turn") ability.condition = static_condition::your_turn;   // lane Q
+        else if (condition == "your_turn_with_loyalty")
+            ability.condition = static_condition::your_turn_with_loyalty;   // lane Y
         else if (condition == "level") ability.condition = static_condition::level;            // lane U
         else if (condition == "linked_card_types") ability.condition = static_condition::linked_card_types;   // lane W
         else fail("unknown static condition: " + condition);
@@ -4022,6 +4033,10 @@ static static_ability read_static_row(const named_row& row) {
         ability.effect != static_effect::grant_escape && ability.effect != static_effect::cant_cast_spells &&
         ability.effect != static_effect::grant_graveyard_cast)
         fail("condition 'your_turn' is for grant_retrace, grant_escape, grant_graveyard_cast and cant_cast_spells");
+    if (ability.condition == static_condition::your_turn_with_loyalty &&
+        (!ability.affects_self || (ability.effect != static_effect::become_creature &&
+                                   ability.effect != static_effect::grant_keyword)))
+        fail("condition 'your_turn_with_loyalty' is for a planeswalker's own become_creature or grant_keyword");
     // Lane U: "Once during each of your turns".
     if (ability.effect == static_effect::grant_graveyard_cast && ability.condition != static_condition::your_turn)
         fail("grant_graveyard_cast is once during each of your turns: condition 'your_turn'");

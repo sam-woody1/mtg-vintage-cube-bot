@@ -87,6 +87,9 @@ struct Player {
 
     int life = 20;
     int poison = 0;   // poison counters (rule 122.1f): ten or more lose the game (704.5c)
+    // Lane Y: whether the player lost or gained life this turn (reset as a turn begins).
+    bool lost_life_this_turn = false;
+    bool gained_life_this_turn = false;
     int experience = 0;   // lane Y: experience counters (rule 122.1); they only grow
     int energy = 0;   // lane T: energy counters, {E} (rule 122.1g); paid as a cost, they never run out otherwise
     bool cant_gain_life = false;   // lane T: "they can't gain life for the rest of the game"
