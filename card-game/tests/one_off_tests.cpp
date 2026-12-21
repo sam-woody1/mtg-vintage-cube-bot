@@ -323,6 +323,25 @@ void test_gained_trigger(const std::vector<card>& deck, const std::vector<card>&
     CHECK(f.b.players[0].life == 21);
 }
 
+void test_grant_sacrifice_mana(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int lens = f.field(0, "Spinning Lens");
+    const int theirs = f.field(1, "Spinning Lens");
+    CHECK(f.cast("Ash Offering", pool_of(0, 0, 0, 1, 0, 0)));
+    const int later = f.field(0, "Spinning Lens");   // after it resolved: not affected (rule 611.2c)
+    CHECK(mana_abilities_of(f.b, *f.object(lens)).size() == 1 && mana_abilities_of(f.b, *f.object(later)).empty() &&
+          mana_abilities_of(f.b, *f.object(theirs)).empty());
+    const int index = mana_abilities_of(f.b, *f.object(lens)).front().index;
+    CHECK(apply_game_action(f.b, {0, mana_action{lens, index}}));
+    CHECK(f.object(lens) == nullptr && f.b.players[0].mana.red == 1);   // sacrificed for {R}
+    // Until end of turn.
+    const int other = f.field(0, "Spinning Lens");
+    CHECK(f.cast("Ash Offering", pool_of(0, 0, 0, 1, 0, 0)));
+    CHECK(!mana_abilities_of(f.b, *f.object(other)).empty());
+    f.next_upkeep_of(1);
+    CHECK(mana_abilities_of(f.b, *f.object(other)).empty() && f.b.granted_mana_abilities.empty());
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -371,6 +390,11 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 669 AND position = 1", "attacks_player_this_combat amount"},
         {"DELETE FROM card_effects WHERE card_id = 670 AND event = 'activated'", "a gained trigger never gained"},
         {"UPDATE card_effects SET amount = 2 WHERE card_id = 670 AND event = 'activated'", "gain_ability naming nothing"},
+        {"UPDATE card_effects SET count_filter = NULL WHERE card_id = 671", "grant_sacrifice_mana to nothing"},
+        {"UPDATE card_effects SET mana = NULL WHERE card_id = 671", "grant_sacrifice_mana with no mana"},
+        {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 671", "grant_sacrifice_mana to an opponent"},
+        {"UPDATE card_effects SET count_filter = 'artifact opponent_controls' WHERE card_id = 671",
+         "grant_sacrifice_mana naming a controller"},
         {"UPDATE card_effects SET continuous_operation = 'grant_keyword', continuous_argument = 'flying', "
          "continuous_power = NULL, continuous_toughness = NULL WHERE card_id = 669 AND position = 2",
          "graveyard_card_types on a keyword"},
@@ -391,5 +415,6 @@ void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& a
     test_spells_cant_be_countered(deck, all);
     test_attacks_player_this_combat(deck, all);
     test_gained_trigger(deck, all);
+    test_grant_sacrifice_mana(deck, all);
     test_rejected_rows();
 }

@@ -319,6 +319,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"destroy_chosen_random", effect_action::destroy_chosen_random},                        // lane X
     {"assigns_damage_by_toughness", effect_action::assigns_damage_by_toughness},            // lane X
     {"attacks_player_this_combat", effect_action::attacks_player_this_combat},              // lane X
+    {"grant_sacrifice_mana", effect_action::grant_sacrifice_mana},                          // lane X
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1238,7 +1239,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (auto change = read_continuous(row, e.action)) set_details(std::move(*change));
         const bool has_mana = row.supplied("mana");
         if (has_mana != (e.action == effect_action::add_mana || e.action == effect_action::pay_mana ||
-                         e.action == effect_action::remove_counters_for_mana))
+                         e.action == effect_action::remove_counters_for_mana ||
+                         e.action == effect_action::grant_sacrifice_mana))   // lane X
             throw std::runtime_error("the mana column is required by add_mana, pay_mana and remove_counters_for_mana "
                                      "and only valid there");
         if (has_mana && e.action == effect_action::pay_mana) {
@@ -1363,7 +1365,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (per_count != row.supplied("count_filter") && per_count)
             throw std::runtime_error("apply_continuous 'adjust_stats_per_count' needs a count_filter");
         if (row.supplied("count_filter")) {
-            if (!e.amount_is_count && !e.amount_is_devotion && !per_count)
+            if (!e.amount_is_count && !e.amount_is_devotion && !per_count &&
+                e.action != effect_action::grant_sacrifice_mana)   // lane X: the permanents that gain it
                 throw std::runtime_error("count_filter belongs to amount_from 'count' (or 'devotion')");
             // 'another': not the ability's own source ("each other attacking Goblin").
             e.count_filter = parse_target_filter(row.text("count_filter"), true);
@@ -3122,6 +3125,13 @@ static void validate_effect_action(const card& c, const effect& e) {
                 e.condition != effect_condition::none)
                 fail("destroy_chosen_random needs target 'each_opponent', amount 0 and a choice_filter, with no "
                      "option or condition");
+            break;
+        case effect_action::grant_sacrifice_mana:   // lane X (Rain of Filth)
+            if (t != target_kind::you || e.amount != 0 || e.optional || e.count_filter.empty() ||
+                e.count_filter.another || e.count_filter.uses_x() ||
+                std::any_of(e.count_filter.alternatives.begin(), e.count_filter.alternatives.end(),
+                            [](const target_alternative& each) { return each.controller != filter_controller::any; }))
+                fail("grant_sacrifice_mana needs target 'you', amount 0, mana and a count_filter of your permanents");
             break;
         case effect_action::attacks_player_this_combat:   // lane X (Ursine Monstrosity)
             if (t != target_kind::self || e.amount != 0 || e.optional || !c.has_type(card_type::creature))

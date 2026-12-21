@@ -1067,6 +1067,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1156, 'Instant');
 
+-- Rain of Filth (CubeList.txt line 157) https://scryfall.com/card/usg/151/rain-of-filth
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1157, 'Rain of Filth', '{B}', 'Until end of turn, lands you control gain "Sacrifice this land: Add {B}."', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1157, 'Instant');
+
 -- Vampiric Tutor (CubeList.txt line 158) https://scryfall.com/card/dmr/108/vampiric-tutor
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1158, 'Vampiric Tutor', '{B}', 'Search your library for a card, then shuffle and put that card on top. You lose 2 life.', NULL, NULL, NULL);

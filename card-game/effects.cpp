@@ -307,6 +307,19 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (library.size() > 1) std::rotate(library.begin(), library.end() - 1, library.end());
             }
             break;
+        case effect_action::grant_sacrifice_mana:   // lane X: the permanents it affects as it resolves (rule 611.2c)
+            for (const auto& object : b.players[controller].battlefield) {
+                if (!matches_filter(e.count_filter, permanent_filter_subject(b, object), controller)) continue;
+                mana_ability granted;
+                granted.index = Battle::granted_mana_index;
+                for (const auto& each : b.granted_mana_abilities)
+                    if (each.object_id == object.id) granted.index = std::max(granted.index, each.ability.index + 1);
+                granted.tap_source = false;
+                granted.sacrifice_source = true;
+                granted.options = e.mana();
+                b.granted_mana_abilities.push_back({object.id, granted});
+            }
+            break;
         case effect_action::attacks_player_this_combat:   // lane X: the source, this combat
             for (int id : permanent_ids(b, targets)) b.must_attack_player.push_back(id);
             break;

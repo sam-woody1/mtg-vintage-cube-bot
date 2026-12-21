@@ -24,7 +24,8 @@ const std::vector<std::string> cube_stage8a_cards_with_tests = {
     "Enduring Innocence",
     "Hexing Squelcher",
     "Ursine Monstrosity",
-    "The Mind Stone"};
+    "The Mind Stone",
+    "Rain of Filth"};
 
 namespace {
 target player_target(int player) {
@@ -387,6 +388,27 @@ void test_the_mind_stone(const std::vector<card>& deck, const std::vector<card>&
     report(f.b.players[0].mana.white == mana_before.white + 1, name, "one white mana");
 }
 
+void test_rain_of_filth(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Rain of Filth";
+    fixture f(deck, all);
+    const int forest = f.field(0, "Forest");
+    const int swamp = f.field(0, "Mountain");
+    report(f.cast(name, pool_of(0, 0, 1, 0, 0, 0)), name, "cast for {B}");
+    const auto abilities = mana_abilities_of(f.b, *f.object(forest));
+    report(abilities.size() == 2, name, "lands you control gain a mana ability");
+    report(apply_game_action(f.b, {0, mana_action{forest, abilities.back().index}}), name, "sacrifice this land");
+    report(f.object(forest) == nullptr && f.b.players[0].mana.black == 1, name, "add {B}");
+    report(apply_game_action(f.b, {0, mana_action{swamp, 0}}) && f.b.players[0].mana.red == 1, name,
+           "tap the Mountain first");
+    const int index = mana_abilities_of(f.b, *f.object(swamp)).back().index;
+    report(apply_game_action(f.b, {0, mana_action{swamp, index}}) && f.b.players[0].mana.black == 2, name,
+           "then sacrifice it too: tapped doesn't matter");
+    const int island = f.field(0, "Forest");
+    report(mana_abilities_of(f.b, *f.object(island)).size() == 1, name, "a land that arrives later doesn't gain it");
+    f.next_upkeep_of(1);
+    report(f.b.granted_mana_abilities.empty(), name, "until end of turn");
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
@@ -399,4 +421,5 @@ void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<car
     test_hexing_squelcher(deck, all);
     test_ursine_monstrosity(deck, all);
     test_the_mind_stone(deck, all);
+    test_rain_of_filth(deck, all);
 }

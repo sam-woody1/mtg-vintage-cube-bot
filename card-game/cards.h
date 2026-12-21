@@ -252,7 +252,10 @@ enum class effect_action {
     assigns_damage_by_toughness,
     // "This creature attacks that player this combat if able" (Ursine Monstrosity; target 'self'; the only
     // opponent; Battle::must_attack_player).
-    attacks_player_this_combat
+    attacks_player_this_combat,
+    // "Until end of turn, lands you control gain 'Sacrifice this land: Add {B}.'" (Rain of Filth; target 'you',
+    // choice_filter the permanents, mana what each adds; Battle::granted_mana_abilities).
+    grant_sacrifice_mana
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

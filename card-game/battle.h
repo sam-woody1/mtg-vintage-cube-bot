@@ -168,6 +168,11 @@ struct Battle {
     // Lane X: creatures that attack the defending player this combat if able (Ursine Monstrosity); cleared as
     // combat ends and at cleanup.
     std::vector<int> must_attack_player;
+    // Lane X: mana abilities granted to permanents until end of turn (Rain of Filth), each with its permanent's
+    // object ID; cleared at cleanup. Their indexes start at granted_mana_index.
+    struct granted_mana { int object_id; mana_ability ability; };
+    std::vector<granted_mana> granted_mana_abilities;
+    static constexpr int granted_mana_index = 900;
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {

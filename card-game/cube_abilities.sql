@@ -4476,6 +4476,11 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           target_optional) VALUES
     (1056, 1, 'activated', 'gain_ability', 1, 'self', 2, NULL, NULL),
     (1056, 1, 'triggered', 'exile_return', 0, 'permanent', 3, 'another nonland you_control', 1);
+
+-- Rain of Filth: Until end of turn, lands you control gain "Sacrifice this land: Add {B}." (The lands it
+-- resolves with, rule 611.2c.)
+INSERT INTO card_effects (card_id, position, event, action, amount, target, mana, count_filter)
+    VALUES (1157, 1, 'cast', 'grant_sacrifice_mana', 0, 'you', '{B}', 'land');
 -- (lane X cube rows end)
 
 COMMIT;

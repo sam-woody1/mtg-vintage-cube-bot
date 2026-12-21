@@ -108,7 +108,13 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
 
 std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& object) {
     std::vector<mana_ability> result;
-    if (!has_printed_abilities(b, object)) return result;
+    // Lane X: abilities an effect gave it this turn (Rain of Filth), after its own.
+    const auto granted = [&] {
+        for (const auto& each : b.granted_mana_abilities)
+            if (each.object_id == object.id) result.push_back(each.ability);
+        return result;
+    };
+    if (!has_printed_abilities(b, object)) return granted();
     mana_ability intrinsic;
     intrinsic.index = 0;
     if (object.source->produces.mana_value() > 0) add_option(intrinsic.options, object.source->produces);
@@ -149,7 +155,7 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
             }
         }
     }
-    return result;
+    return granted();
 }
 
 std::vector<mana_ability> hand_mana_abilities(const card& definition) {

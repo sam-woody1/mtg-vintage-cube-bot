@@ -3974,5 +3974,11 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (670, 1, 'activated', 'gain_ability', 1, 'self', 1),
     (670, 1, 'triggered', 'gain_life', 1, 'you', 2);
+-- Ash Offering: "Until end of turn, artifacts you control gain 'Sacrifice this artifact: Add {R}.'"
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (671, 'Ash Offering', '{R}', 'Until end of turn, artifacts you control gain "Sacrifice this artifact: Add {R}."');
+INSERT INTO card_types VALUES (671, 'Instant');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, mana, count_filter)
+    VALUES (671, 1, 'cast', 'grant_sacrifice_mana', 0, 'you', '{R}', 'artifact');
 -- (lane X fixtures end)
 COMMIT;
