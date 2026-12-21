@@ -41,6 +41,10 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::target_card_matches: return true;  // resolution checks the snapshot
         case effect_condition::revolt: return b.players[entry.controller].permanent_left_turn == b.turn_number;
         case effect_condition::library_empty: return b.players[entry.controller].library.empty();
+        case effect_condition::library_at_most:   // lane V: any player's library
+            return std::any_of(std::begin(b.players), std::end(b.players), [&](const Player& player) {
+                return static_cast<int>(player.library.size()) <= instruction.condition_count;
+            });
         case effect_condition::another_target: return true;   // lane T: resolution checks the target
         case effect_condition::source_saddled:       // lane T
         case effect_condition::source_not_saddled: {
@@ -1280,6 +1284,38 @@ bool resolve_cast_exiled(Battle& b, const stack_entry& entry, resolution_progres
     return true;
 }
 
+// Lane V, hideaway: "you may play the exiled card without paying its mana cost": the card the
+// source's hideaway exiled, if it is still in exile, cast now (cast_during_resolution). True if
+// resolution has to wait for the answer.
+bool resolve_play_hidden(Battle& b, const stack_entry& entry, resolution_progress& progress,
+                         const effect& instruction) {
+    if (progress.optional_answer) {   // cast, or declined
+        progress.did_optional = *progress.optional_answer;
+        progress.optional_answer.reset();
+        if (!progress.exiled_cards.empty()) engine_detail::revoke_cast_permissions(b, progress.exiled_cards.back());
+        return false;
+    }
+    progress.did_optional = false;
+    if (!condition_holds(b, entry, progress, instruction)) return false;
+    const permanent* source = find_permanent(b, entry.source_object_id);
+    if (!source) return false;   // the link is to that object (rule 607.2a)
+    int hidden = 0;
+    for (const auto& each : b.exile)
+        if (std::find(source->hidden_cards.begin(), source->hidden_cards.end(), each.identity.id) !=
+                source->hidden_cards.end() &&
+            !each.source->has_type(card_type::land))
+            hidden = each.id;
+    if (hidden == 0 || !grant_temporary_cast_permission(b, entry.controller, hidden, mana_cost{}, false, false, {}))
+        return false;
+    progress.exiled_cards = {hidden};
+    optional_choice_request request{b.priority.next_search_id++, entry.controller, entry.source->card_name,
+                                    "cast " + engine_detail::definition_at(b, *engine_detail::locate_card(b, hidden)).card_name +
+                                        " without paying its mana cost"};
+    request.cast_object_id = hidden;
+    progress.choice = std::move(request);
+    return true;
+}
+
 // Lane U: cascade's last step: the cards it exiled that are still in exile go on the bottom of
 // their owner's library in a random order.
 void cascade_to_bottom(Battle& b, resolution_progress& progress) {
@@ -1595,6 +1631,12 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         if (instruction.action == effect_action::cascade) {   // lane U
             if (resolve_cascade(b, entry, progress)) return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::play_hidden) {   // lane V
+            if (resolve_play_hidden(b, entry, progress, instruction)) return;
             ++progress.next_effect;
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;

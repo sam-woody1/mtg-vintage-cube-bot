@@ -275,6 +275,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::endure:   // lane Q: resolution asks and acts
         case effect_action::amass:
         case effect_action::proliferate:   // lane V: resolution asks and adds the counters
+        case effect_action::play_hidden:   // lane V: resolution asks and casts
         case effect_action::spell_to_library:
         case effect_action::sacrifice_put_unless_pays:
         case effect_action::attach_to_source:   // lane R: resolution attaches

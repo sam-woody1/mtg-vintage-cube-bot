@@ -226,7 +226,11 @@ enum class effect_action {
     // counters, and each gets another counter of each kind already there. Of the players, each
     // opponent with poison counters and the controller with energy counters get one more too (the
     // only player counters in the engine; choosing them never hurts the controller).
-    proliferate
+    proliferate,
+    // Lane V, hideaway: "you may play the exiled card without paying its mana cost": the card the
+    // source's hideaway exiled, if still in exile, may be cast now (cast_during_resolution). A land
+    // card can't be played this way here.
+    play_hidden
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -441,6 +445,10 @@ struct library_look_spec {
     // Lane V (look_rest 'mill_battlefield', with mill_first): "mill seven cards, then put a creature
     // card from among them onto the battlefield": the picks go onto the battlefield, not to hand.
     bool take_to_battlefield = false;
+    // Lane V, hideaway (look_rest 'hideaway', rule 702.75a): the card taken is exiled face down,
+    // linked to the source permanent (permanent::hidden_cards); the rest go on the bottom in a
+    // random order.
+    bool hideaway = false;
 };
 
 struct temporary_cast_spec {
@@ -494,6 +502,8 @@ enum class effect_condition {
     // Lane T (saddle, rule 702.171): the source is (or isn't) saddled as the instruction resolves.
     source_saddled,
     source_not_saddled,
+    // Lane V (Shelldock Isle): a library has condition_count or fewer cards in it.
+    library_at_most,
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).

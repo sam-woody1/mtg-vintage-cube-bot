@@ -4196,3 +4196,17 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1270, 1, 'activated', 'destroy', 0, 'permanent', 1, 'artifact|enchantment'),
     (4270, 1, 'activated', 'destroy', 0, 'permanent', 1, 'artifact|enchantment'),
     (4270, 1, 'triggered', 'destroy', 0, 'permanent', 1, 'artifact opponent_controls|enchantment opponent_controls');
+
+-- Shelldock Isle: Hideaway 4 (When this land enters, look at the top four cards of your library,
+-- exile one face down, then put the rest on the bottom in a random order.) / This land enters
+-- tapped. / {T}: Add {U}. / {U}, {T}: You may play the exiled card without paying its mana cost if a
+-- library has twenty or fewer cards in it. (A land card exiled this way can't be played: the engine
+-- only casts it.)
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (1542, 1, 'enter_tapped', 0);
+INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, produces) VALUES (1542, 1, 1, '{U}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1542, 2, '{U}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1542, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_rest,
+                          optional, condition, condition_count) VALUES
+    (1542, 1, 'triggered', 'look_take', 4, 'you', 1, 1, 'hideaway', NULL, NULL, 0),
+    (1542, 1, 'activated', 'play_hidden', 0, 'you', 2, NULL, NULL, 1, 'library_at_most', 20);

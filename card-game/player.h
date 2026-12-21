@@ -71,6 +71,8 @@ struct permanent : card_instance {
     bool copy_turn_base_copied = false;
     // Lane V: what "as this enters, choose ..." chose (rule 614.12): a player (-1: none), or a card
     // name or basic land type ("": none). A new object starts without a choice.
+    // Lane V, hideaway: card_identity::id of the cards this permanent's hideaway exiled.
+    std::vector<int> hidden_cards{};
     int chosen_player = -1;
     std::string chosen_name{};
     int counter_count(const std::string& kind) const {

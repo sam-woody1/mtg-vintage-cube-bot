@@ -3498,6 +3498,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1541, 'Scalding Tarn', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1541, 'Land');
 
+-- Shelldock Isle (CubeList.txt line 542) https://scryfall.com/card/lrw/272/shelldock-isle
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1542, 'Shelldock Isle', '', 'Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)
+This land enters tapped.
+{T}: Add {U}.
+{U}, {T}: You may play the exiled card without paying its mana cost if a library has twenty or fewer cards in it.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1542, 'Land');
+
 -- Shifting Woodland (CubeList.txt line 543) https://scryfall.com/card/mh3/228/shifting-woodland
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1543, 'Shifting Woodland', '', 'This land enters tapped unless you control a Forest.

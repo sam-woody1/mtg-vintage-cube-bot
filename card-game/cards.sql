@@ -1144,7 +1144,7 @@ CREATE TABLE card_effects (
                                         'lost_flip', 'won_flip', 'no_target_chosen',
                                         'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches',
                                         'looked_at_library', 'another_target', 'source_saddled',
-                                        'source_not_saddled')),
+                                        'source_not_saddled', 'library_at_most')),   -- lane V: a library has condition_count or fewer cards
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it
@@ -1163,7 +1163,8 @@ CREATE TABLE card_effects (
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
     -- Lane V: 'mill_battlefield' is 'mill' whose picks go onto the battlefield ("Mill seven cards. Then
     -- put a creature card from among them onto the battlefield"; a look_filter of permanent types).
-    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top', 'mill_battlefield')),
+    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top', 'mill_battlefield',
+                                        'hideaway')),   -- lane V: look_take 1, exiled face down (hideaway)
     -- Lane Q (Atraxa), an optional look_take into the hand: 1 lets each card taken be of a different
     -- card type ("for each card type, you may put a card of that type ... into your hand").
     look_one_per_type INTEGER CHECK (look_one_per_type IN (0, 1)),
@@ -3677,4 +3678,16 @@ UPDATE cards SET is_face = 1 WHERE id = 628;
 INSERT INTO card_types VALUES (627, 'Creature'), (628, 'Creature');
 INSERT INTO card_keywords VALUES (627, 'daybound'), (628, 'nightbound');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (627, 628, 'transform', 'G');
+
+-- Lane V: Hidden Grotto: "Hideaway 3. {T}: You may play the exiled card without paying its mana cost
+-- if a library has five or fewer cards in it."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (629, 'Hidden Grotto', '', 'Hideaway 3 / {T}: You may play the exiled card without paying its mana cost if a library has five or fewer cards in it.');
+INSERT INTO card_types VALUES (629, 'Land');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (629, 1, '', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (629, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_rest,
+                          optional, condition, condition_count) VALUES
+    (629, 1, 'triggered', 'look_take', 3, 'you', 1, 1, 'hideaway', NULL, NULL, 0),
+    (629, 1, 'activated', 'play_hidden', 0, 'you', 1, NULL, NULL, 1, 'library_at_most', 5);
 COMMIT;

@@ -715,7 +715,9 @@ static bool do_library_look(Battle& b, int player) {
             break;
     }
     std::cout << "Player " << player << ", you look at the top of your library (top card first).\n";
-    if (look->spec.take_to_battlefield)   // lane V: "3 = hand" picks go onto the battlefield
+    if (look->spec.hideaway)   // lane V
+        std::cout << "Hideaway: the card you mark 3 is exiled face down; the rest go on the bottom in a random order.\n";
+    else if (look->spec.take_to_battlefield)   // lane V: "3 = hand" picks go onto the battlefield
         std::cout << "All of them are milled; the cards you mark 3 go from the graveyard onto the battlefield.\n";
     else if (look->spec.mill_first)   // lane O: all of them are milled, then the hand picks come back
         std::cout << "All of them are milled; the cards you put into your hand return from the graveyard.\n";

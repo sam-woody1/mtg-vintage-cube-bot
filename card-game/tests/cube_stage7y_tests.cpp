@@ -1,6 +1,7 @@
 // Behaviour tests for the Stage 7 part 6 (lane V) cube cards: choices as permanents enter, double-faced
 // cards and the rest of the lane.
 #include "abilities.h"
+#include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "damage.h"
 #include "game_actions.h"
@@ -19,7 +20,8 @@
 const std::vector<std::string> cube_stage7y_cards_with_tests = {
     "True-Name Nemesis", "Phyrexian Revoker", "Anointed Peacekeeper", "Multiversal Passage",
     "Jennifer Walters // The Sensational She-Hulk", "Vastlands Scavenger // Bind to Life", "Cankerbloom",
-    "Reckless Stormseeker // Storm-Charged Slasher", "Outland Liberator // Frenzied Trapbreaker"};
+    "Reckless Stormseeker // Storm-Charged Slasher", "Outland Liberator // Frenzied Trapbreaker",
+    "Shelldock Isle"};
 
 namespace {
 target at(int id) {
@@ -309,6 +311,49 @@ void test_outland_liberator(const std::vector<card>& deck, const std::vector<car
     resolve_pending(g.b);
     report(!g.object(theirs) && g.object(mine), name, "destroyed");
 }
+
+void test_shelldock_isle(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Shelldock Isle";
+    fixture f(deck, all);
+    f.b.players[0].library.clear();
+    for (int i = 0; i < 20; ++i) put_on_library_top(f.b, 0, f.get("Forest"));
+    for (const char* each : {"Forest", "Grizzly Bear", "Lightning Bolt", "Forest"})
+        put_on_library_top(f.b, 0, f.get(each));
+    const int index = put_in_hand(f.b, 0, f.get(name));
+    report(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, {}}}), name, "played");
+    const int isle = f.b.players[0].battlefield.back().id;
+    report(f.object(isle)->tapped, name, "enters tapped");
+    for (int i = 0; i < 4 && !library_look_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto look = library_look_for(f.b, 0);
+    report(look && look->cards.size() == 4 && look->spec.hideaway, name, "hideaway 4: looks at the top four");
+    library_look_choice choice;
+    if (look)
+        for (const auto& each : look->cards)
+            (each.name == "Grizzly Bear" ? choice.hand : choice.bottom).push_back(each.object_id);
+    report(look && choose_library_look(f.b, 0, look->request_id, choice), name, "exiles Grizzly Bear face down");
+    resolve_pending(f.b);
+    report(f.b.players[0].library.size() == 23 && f.b.exile.size() == 1 && f.b.exile.back().face_down, name,
+           "the rest on the bottom");
+    find_permanent(f.b, isle)->tapped = false;
+    report(activate_mana_ability(f.b, 0, isle, 1) && f.b.players[0].mana.blue == 1, name, "{T}: add {U}");
+    // Twenty-three cards in your library and more in theirs: the ability does nothing.
+    find_permanent(f.b, isle)->tapped = false;
+    report(f.activate(0, isle, 2, {}, pool_of(0, 1, 0, 0, 0, 0)), name, "{U}, {T}: activated");
+    resolve_pending(f.b);
+    report(!optional_choice_for(f.b, 0) && f.first(0, "Grizzly Bear") == 0, name, "no library of twenty or fewer");
+    // The opponent's library is down to twenty.
+    f.b.players[1].library.resize(20);
+    find_permanent(f.b, isle)->tapped = false;
+    report(f.activate(0, isle, 2, {}, pool_of(0, 1, 0, 0, 0, 0)), name, "activated again");
+    for (int i = 0; i < 4 && !optional_choice_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto may = optional_choice_for(f.b, 0);
+    const auto options = may ? temporary_cast_options(f.b, 0, may->cast_object_id) : std::vector<temporary_cast_permission>{};
+    report(!options.empty() && apply_game_action(f.b, {0, permitted_cast_action{may->cast_object_id, options.front().id,
+                                                                                {}, std::nullopt, {}}}),
+           name, "plays Grizzly Bear without paying its mana cost");
+    resolve_pending(f.b);
+    report(f.first(0, "Grizzly Bear") != 0, name, "Grizzly Bear on the battlefield");
+}
 }
 
 void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -321,4 +366,5 @@ void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<car
     test_cankerbloom(deck, all);
     test_reckless_stormseeker(deck, all);
     test_outland_liberator(deck, all);
+    test_shelldock_isle(deck, all);
 }

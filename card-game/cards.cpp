@@ -309,6 +309,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"cascade", effect_action::cascade},                                                    // lane U
     {"miracle", effect_action::miracle},                                                    // lane U
     {"proliferate", effect_action::proliferate},                                            // lane V
+    {"play_hidden", effect_action::play_hidden},                                            // lane V
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1147,6 +1148,8 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
             if (rest == "bottom_random") look.bottom_random = true;
             else if (rest == "graveyard") look.rest_to_graveyard = true;
             else if (rest == "mill") look.rest_to_graveyard = look.mill_first = true;   // lane O (Barrowgoyf)
+            else if (rest == "hideaway")   // lane V (Shelldock Isle)
+                look.hideaway = look.bottom_random = true;
             else if (rest == "mill_battlefield")   // lane V (Bind to Life)
                 look.rest_to_graveyard = look.mill_first = look.take_to_battlefield = true;
             else if (rest == "keep_top") look.take_to_top = look.bottom_random = true;   // lane Q (Thassa's Oracle)
@@ -1154,6 +1157,8 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
         }
     }
     if (row.supplied("look_shuffle")) look.may_shuffle = row.flag("look_shuffle");
+    if (look.hideaway && (look.take != 1 || look.take_optional || !look.filter.empty()))
+        throw std::runtime_error("look_rest 'hideaway' exiles exactly one card (look_take 1, not optional, no filter)");
     // Lane V: only permanent cards can be put onto the battlefield.
     if (look.take_to_battlefield &&
         (look.filter.empty() || std::any_of(look.filter.alternatives.begin(), look.filter.alternatives.end(),
@@ -1399,6 +1404,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "another_target") e.condition = effect_condition::another_target;   // lane T
             else if (condition == "source_saddled") e.condition = effect_condition::source_saddled;   // lane T
             else if (condition == "source_not_saddled") e.condition = effect_condition::source_not_saddled;
+            else if (condition == "library_at_most") e.condition = effect_condition::library_at_most;   // lane V
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
@@ -1414,10 +1420,11 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         e.condition_count = row.integer("condition_count");
         const bool nth = e.condition == effect_condition::nth_resolution ||
                          e.condition == effect_condition::not_nth_resolution;
-        if ((e.condition_count > 0) != (counts || e.condition == effect_condition::graveyard_at_least || nth))
+        if ((e.condition_count > 0) != (counts || e.condition == effect_condition::graveyard_at_least || nth ||
+                                        e.condition == effect_condition::library_at_most))
             throw std::runtime_error(
-                "controls_at_least, graveyard_at_least, nth_resolution and not_nth_resolution need a positive "
-                "condition_count, and only they have one");
+                "controls_at_least, graveyard_at_least, nth_resolution, not_nth_resolution and library_at_most need a "
+                "positive condition_count, and only they have one");
         // "If this is the second time this ability has resolved this turn": a permanent's ability.
         if (nth && e.event != effect_event::activated && e.event != effect_event::triggered)
             throw std::runtime_error("nth_resolution and not_nth_resolution are for activated and triggered abilities");
@@ -2897,6 +2904,13 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::flip_coin:   // "Flip a coin": 'won_flip' and 'lost_flip' rows follow it
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
+            break;
+        case effect_action::play_hidden:   // lane V: a permanent's ability, after its hideaway
+            if (t != target_kind::you || e.amount != 0 || !e.optional || e.event != effect_event::activated ||
+                std::none_of(c.effects.begin(), c.effects.end(), [](const effect& each) {
+                    return each.look() && each.look()->hideaway;
+                }))
+                fail("play_hidden is an activated 'you may' (optional 1, target 'you', amount 0) of a card with hideaway");
             break;
         case effect_action::proliferate:   // lane V
             if (t != target_kind::you || e.amount != 0 || e.optional || e.amount_is_x)

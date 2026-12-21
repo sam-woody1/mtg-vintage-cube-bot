@@ -3,6 +3,7 @@
 // name (abilities that can't be activated or cost more, spells that cost more) and a basic land
 // type ("this land is the chosen type").
 #include "abilities.h"
+#include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "library_look.h"
@@ -293,6 +294,54 @@ void test_day_and_night(const std::vector<card>& deck, const std::vector<card>& 
           wolf->source->card_name == "Dusk Prowler");
 }
 
+void test_hideaway(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: hideaway\n";
+    fixture f(deck, all);
+    f.b.players[0].library.clear();
+    for (int i = 0; i < 6; ++i) put_on_library_top(f.b, 0, f.get("Forest"));
+    put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    const int index = put_in_hand(f.b, 0, f.get("Hidden Grotto"));
+    CHECK(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, {}}}));
+    const int grotto = f.b.players[0].battlefield.back().id;
+    for (int i = 0; i < 4 && !library_look_for(f.b, 0); ++i) {
+        if (trigger_choice_player(f.b) == 0) CHECK(choose_trigger(f.b, 0, 0));
+        else pass_pair(f.b);
+    }
+    const auto look = library_look_for(f.b, 0);
+    CHECK(look && look->cards.size() == 3 && look->spec.hideaway && look->must_take == 1);
+    library_look_choice choice;
+    if (look)
+        for (const auto& each : look->cards)
+            (each.name == "Grizzly Bear" ? choice.hand : choice.bottom).push_back(each.object_id);
+    CHECK(look && choose_library_look(f.b, 0, look->request_id, choice));
+    resolve_pending(f.b);
+    const auto hidden = std::find_if(f.b.exile.begin(), f.b.exile.end(),
+                                     [](const card_instance& each) { return each.source->card_name == "Grizzly Bear"; });
+    CHECK(hidden != f.b.exile.end() && hidden->face_down && find_permanent(f.b, grotto)->hidden_cards.size() == 1);
+    CHECK(f.b.players[0].library.size() == 8 && f.b.players[0].library.back().source->card_name == "Forest");
+    // No library has five or fewer cards: nothing is cast.
+    f.b.players[1].library.resize(6);
+    engine_detail::grant_priority(f.b, 0);
+    CHECK(apply_game_action(f.b, {0, activate_action{grotto, 1, {}, {}}}));
+    resolve_pending(f.b);
+    CHECK(!optional_choice_for(f.b, 0) && f.first(0, "Grizzly Bear") == 0);
+    // Five cards: it may be cast without paying its mana cost.
+    find_permanent(f.b, grotto)->tapped = false;
+    f.b.players[1].library.resize(5);
+    engine_detail::grant_priority(f.b, 0);
+    CHECK(apply_game_action(f.b, {0, activate_action{grotto, 1, {}, {}}}));
+    for (int i = 0; i < 4 && !optional_choice_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto may = optional_choice_for(f.b, 0);
+    const auto options = may ? temporary_cast_options(f.b, 0, may->cast_object_id) : std::vector<temporary_cast_permission>{};
+    CHECK(options.size() == 1 && options.front().alternate_cost && options.front().alternate_cost->mana_value() == 0);   // without paying its mana cost
+    CHECK(!options.empty() &&
+          apply_game_action(f.b, {0, permitted_cast_action{may->cast_object_id, options.front().id, {}, std::nullopt, {}}}));
+    resolve_pending(f.b);
+    CHECK(f.first(0, "Grizzly Bear") != 0);
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_entry_choices SET kind = 'card_name' WHERE card_id = 620", "protection from a chosen name"},
@@ -315,6 +364,11 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 626", "proliferate with an amount"},
         {"INSERT INTO card_keywords VALUES (625, 'daybound')", "daybound on a card that doesn't transform"},
         {"DELETE FROM card_keywords WHERE card_id = 628", "daybound with a back face that isn't nightbound"},
+        {"UPDATE card_effects SET look_take = 2 WHERE card_id = 629 AND event = 'triggered'", "hideaway of two cards"},
+        {"UPDATE card_effects SET look_rest = 'bottom' WHERE card_id = 629 AND event = 'triggered'", "play_hidden without hideaway"},
+        {"UPDATE card_effects SET optional = 0 WHERE card_id = 629 AND event = 'activated'", "play_hidden that isn't a may"},
+        {"UPDATE card_effects SET condition_count = 0 WHERE card_id = 629 AND event = 'activated'",
+         "library_at_most without a count"},
         {"UPDATE card_effects SET target = 'player' WHERE card_id = 626", "proliferate for a target player"},
     };
     expect_rejected_rows(rows, "lane V entry choice rows");
@@ -329,5 +383,6 @@ void run_entry_choice_tests(const std::vector<card>& deck, const std::vector<car
     test_once_each_turn_trigger(deck, all);
     test_proliferate(deck, all);
     test_day_and_night(deck, all);
+    test_hideaway(deck, all);
     test_rejected_rows();
 }

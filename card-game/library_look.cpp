@@ -151,6 +151,16 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     library.insert(library.end(), std::make_move_iterator(looked.begin()), std::make_move_iterator(looked.end()));
     std::vector<zone_move> moves;
     // "Mill them, then put one from among them into your hand": all of them are milled first.
+    // Lane V, hideaway: the card taken is exiled face down, linked to the resolving ability's source.
+    if (spec.hideaway) {
+        permanent* source = b.priority.stack.empty() ? nullptr : find_permanent(b, b.priority.stack.back().source_object_id);
+        for (int id : choice.hand) {
+            zone_destination hidden{zone::exile};
+            hidden.face_down = true;
+            moves.push_back({id, hidden});
+            if (source) source->hidden_cards.push_back(library_card(b, player, id)->identity.id);
+        }
+    } else
     for (int id : choice.hand) moves.push_back({id, {spec.mill_first ? zone::graveyard : zone::hand}});
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});
     std::vector<int> chosen;   // mill_first: the physical cards picked for hand
