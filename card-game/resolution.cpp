@@ -1258,6 +1258,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         effect with_amount = instruction;
         with_amount.amount = instruction.amount_kicked;
         apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_event_counters) {   // lane X: "for each +1/+1 counter on it"
+        effect with_amount = instruction;
+        with_amount.amount = source_counters(b, entry.event_object_id, instruction.counter_kind);
+        if (with_amount.amount > 0)
+            apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_source_counters) {   // "for each burden counter on this"
         effect with_amount = instruction;
         with_amount.amount = source_counters(b, entry.source_object_id, instruction.counter_kind);

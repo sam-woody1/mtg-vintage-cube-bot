@@ -542,3 +542,6 @@ Moonshadow
 # Stage 7 part 6, lane X: one-off pieces
 Impractical Joke
 Chaos Defiler
+Mutagen Man, Living Ooze
+The Ooze
+Plagon, Lord of the Beach

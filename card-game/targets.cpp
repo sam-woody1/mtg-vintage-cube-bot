@@ -196,6 +196,10 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
     // Lane R: the printed mana cost, exactly (a face's own; a card with none counts as {0}).
     if (alternative.exact_cost && (!subject.printed || !(subject.printed->cost == *alternative.exact_cost)))
         return false;
+    if (alternative.plus_one_counter && subject.plus_one_counters <= 0) return false;   // lane X
+    if (alternative.toughness_over_power &&
+        (!subject.power || !subject.toughness || *subject.toughness <= *subject.power))
+        return false;
     for (keyword ability : alternative.keywords) {
         const auto& keywords = subject.keywords ? *subject.keywords
                              : subject.printed  ? subject.printed->keywords
@@ -237,6 +241,7 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     subject.controller = object.controller;
     subject.tapped = object.tapped;
     subject.attacking = object.attacking;
+    subject.plus_one_counters = object.counter_count("+1/+1");   // lane X
     return subject;
 }
 

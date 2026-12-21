@@ -317,6 +317,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"shuffle_library", effect_action::shuffle_library},                                    // lane W
     {"damage_cant_be_prevented", effect_action::damage_cant_be_prevented},                  // lane X
     {"destroy_chosen_random", effect_action::destroy_chosen_random},                        // lane X
+    {"assigns_damage_by_toughness", effect_action::assigns_damage_by_toughness},            // lane X
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1080,6 +1081,16 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
                 alternative.attacking = true;
                 continue;
             }
+            if (term == "+1/+1_counter") {   // lane X: "with a +1/+1 counter on it"
+                if (alternative.plus_one_counter) throw std::runtime_error("target_filter repeats +1/+1_counter");
+                alternative.plus_one_counter = true;
+                continue;
+            }
+            if (term == "toughness>power") {   // lane X: "with toughness greater than its power"
+                if (alternative.toughness_over_power) throw std::runtime_error("target_filter repeats toughness>power");
+                alternative.toughness_over_power = true;
+                continue;
+            }
             if (term == "token" || term == "nontoken") {
                 if (alternative.token) throw std::runtime_error("target_filter names token twice");
                 alternative.token = term == "token";
@@ -1279,6 +1290,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "devotion") e.amount_is_devotion = true;         // lane Q (Thassa's Oracle)
             else if (from == "energy_paid") e.amount_is_energy_paid = true;   // lane T (Galvanic Discharge)
             else if (from == "plus_sacrificed") e.amount_plus_sacrificed = true;   // lane T (boast)
+            else if (from == "event_counters") e.amount_is_event_counters = true;   // lane X (The Ooze)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -2296,6 +2308,16 @@ static void validate_effect_action(const card& c, const effect& e) {
          e.counter_kind.empty() || e.counter_kind == "any" || e.event == effect_event::cast ||
          (!c.is_permanent() && !c.has_type(card_type::land))))
         fail("amount_from 'source_counters' is a permanent's draw, lose_life or gain_life with a counter_kind and amount 0");
+    // Lane X (The Ooze): "create a Mutagen token for each +1/+1 counter on it": the event object's counters.
+    if (e.amount_is_event_counters &&
+        (e.action != effect_action::create_token || e.amount != 0 || e.amount_is_x || e.counter_kind.empty() ||
+         e.counter_kind == "any" || e.event != effect_event::triggered ||
+         std::none_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+             return ability.ability_index == e.ability_index && !ability.once_per_batch &&
+                    ability.condition.event == trigger_event::leaves_battlefield;
+         })))
+        fail("amount_from 'event_counters' is a leaves_battlefield trigger's create_token with a counter_kind and "
+             "amount 0");
     if (t == target_kind::attached) {
         // "Equipped creature gets +2/+2": the creature the source Equipment is attached to.
         if (!c.has_subtype("Equipment") || e.event == effect_event::cast)
@@ -2310,6 +2332,7 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (!e.counter_kind.empty() && e.action != effect_action::put_counters &&
         e.action != effect_action::double_counters && e.action != effect_action::remove_counters &&
         e.action != effect_action::remove_counters_for_mana && !e.amount_is_source_counters &&
+        !e.amount_is_event_counters &&   // lane X
         e.action != effect_action::remove_counter_or_sacrifice && e.condition != effect_condition::no_source_counters &&
         e.action != effect_action::return_it_from_graveyard &&
         e.action != effect_action::return_graveyard_to_battlefield &&   // lane U: "with a lifelink counter on it"
@@ -2403,7 +2426,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
             e.action != effect_action::monstrosity && e.action != effect_action::become_saddled &&   // lane T
             e.action != effect_action::endure && e.action != effect_action::gain_ability &&
-            e.action != effect_action::create_token_copy)   // lane S: "a copy of it" (Vaultborn Tyrant)
+            e.action != effect_action::create_token_copy &&   // lane S: "a copy of it" (Vaultborn Tyrant)
+            e.action != effect_action::assigns_damage_by_toughness)   // lane X
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
                  "cant_be_blocked and "
                  "exile_return_transformed");
@@ -2911,7 +2935,9 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::create_token:
             if (!reaches_players(t) ||
-                !(e.amount_is_source_power || e.amount_is_count || e.amount_is_discarded_nonland ? e.amount == 0
+                !(e.amount_is_source_power || e.amount_is_count || e.amount_is_discarded_nonland ||
+                          e.amount_is_event_counters
+                      ? e.amount == 0
                                                                                                   : positive_or_x(e)) ||
                 e.token_card_id <= 0)
                 fail("create_token needs a player recipient, a positive amount or X, and a token_card_id");
@@ -3083,6 +3109,10 @@ static void validate_effect_action(const card& c, const effect& e) {
                 e.condition != effect_condition::none)
                 fail("destroy_chosen_random needs target 'each_opponent', amount 0 and a choice_filter, with no "
                      "option or condition");
+            break;
+        case effect_action::assigns_damage_by_toughness:   // lane X (Plagon)
+            if ((t != target_kind::creature && t != target_kind::self) || e.amount != 0 || e.optional)
+                fail("assigns_damage_by_toughness needs a creature target or 'self' and amount 0");
             break;
         case effect_action::damage_cant_be_prevented:   // lane X: a spell's or ability's rule for the turn
             if (e.optional || e.condition != effect_condition::none || e.mode != 0)
@@ -3689,6 +3719,9 @@ static static_ability read_static_row(const named_row& row) {
     if (ability.effect == static_effect::cost_increase && ability.amount <= 0) fail("cost_increase needs a positive amount");
     // Lane V: "with the chosen name" (cost_increase's spells, ability_cost_increase's sources).
     ability.chosen_name = row.flag("chosen_name");
+    ability.no_minimum = row.flag("no_minimum");   // lane X (Mutagen Man)
+    if (ability.no_minimum && ability.effect != static_effect::ability_cost_reduction)
+        fail("no_minimum is for ability_cost_reduction");
     if (ability.chosen_name && ability.effect != static_effect::cost_increase &&
         ability.effect != static_effect::ability_cost_increase)
         fail("chosen_name is for cost_increase and ability_cost_increase");

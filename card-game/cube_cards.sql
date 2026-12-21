@@ -1750,6 +1750,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1268, 'Creature');
 INSERT INTO card_subtypes VALUES (1268, 'Snake');
 
+-- Mutagen Man, Living Ooze (CubeList.txt line 269) https://scryfall.com/card/tmt/124/mutagen-man-living-ooze
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1269, 'Mutagen Man, Living Ooze', '{X}{G}{G}', 'Trample
+Activated abilities of artifact tokens you control cost {1} less to activate.
+When Mutagen Man enters, create X Mutagen tokens. (They''re artifacts with "{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.")', 2, 3, NULL);
+INSERT INTO card_types VALUES (1269, 'Creature');
+INSERT INTO card_supertypes VALUES (1269, 'Legendary');
+INSERT INTO card_subtypes VALUES (1269, 'Ooze'), (1269, 'Mutant');
+INSERT INTO card_keywords VALUES (1269, 'trample');
+
 -- Outland Liberator // Frenzied Trapbreaker (CubeList.txt line 270) https://scryfall.com/card/mid/190/outland-liberator-frenzied-trapbreaker
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1270, 'Outland Liberator', '{1}{G}', '{1}, Sacrifice this creature: Destroy target artifact or enchantment.
@@ -2373,6 +2383,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}: Add {W} or {U}. This artifact deals 1 damage to you.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1359, 'Artifact');
 
+-- The Ooze (CubeList.txt line 360) https://scryfall.com/card/tmt/177/the-ooze
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1360, 'The Ooze', '{2}', 'Whenever a creature you control with a +1/+1 counter on it leaves the battlefield, create a Mutagen token for each +1/+1 counter on it. (A Mutagen token is an artifact with "{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.")
+{T}: Exile target card from a graveyard. Create a Mutagen token.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1360, 'Artifact');
+INSERT INTO card_supertypes VALUES (1360, 'Legendary');
+
 -- Umezawa's Jitte (CubeList.txt line 361) https://scryfall.com/card/bok/163/umezawas-jitte
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1361, 'Umezawa''s Jitte', '{2}', 'Whenever equipped creature deals combat damage, put two charge counters on Umezawa''s Jitte.
@@ -2506,6 +2523,14 @@ INSERT INTO card_supertypes VALUES (4377, 'Legendary');
 INSERT INTO card_subtypes VALUES (4377, 'Human'), (4377, 'Warrior'), (4377, 'Hero');
 INSERT INTO card_keywords VALUES (4377, 'double_strike'), (4377, 'flash');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1377, 4377, 'modal');
+
+-- Plagon, Lord of the Beach (CubeList.txt line 378) https://scryfall.com/card/j25/37/plagon-lord-of-the-beach
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1378, 'Plagon, Lord of the Beach', '{2}{U}', 'When Plagon enters, draw a card for each creature you control with toughness greater than its power.
+{W/U}: Target creature you control assigns combat damage equal to its toughness rather than its power this turn.', 0, 3, NULL);
+INSERT INTO card_types VALUES (1378, 'Creature');
+INSERT INTO card_supertypes VALUES (1378, 'Legendary');
+INSERT INTO card_subtypes VALUES (1378, 'Starfish'), (1378, 'Wizard');
 
 -- Teferi, Time Raveler (CubeList.txt line 379) https://scryfall.com/card/rvr/232/teferi-time-raveler
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)

@@ -1,6 +1,7 @@
 // Behaviour tests for the Stage 7 part 6 (lane X) cube cards: one-off pieces.
 #include "abilities.h"
 #include "casting_permissions.h"
+#include "combat.h"
 #include "continuous_effects.h"
 #include "damage.h"
 #include "event_choice.h"
@@ -18,7 +19,7 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage8a_cards_with_tests = {
-    "Impractical Joke", "Chaos Defiler"};
+    "Impractical Joke", "Chaos Defiler", "Mutagen Man, Living Ooze", "The Ooze", "Plagon, Lord of the Beach"};
 
 namespace {
 target at(int id) {
@@ -93,7 +94,80 @@ void test_chaos_defiler(const std::vector<card>& deck, const std::vector<card>& 
 }
 }
 
+void test_mutagen_man(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Mutagen Man, Living Ooze";
+    fixture f(deck, all);
+    const int index = put_in_hand(f.b, 0, f.get(name));
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 2, 2);
+    play_action play{f.b.players[0].hand[index].id};
+    play.choice.x = 2;
+    report(apply_game_action(f.b, {0, play}), name, "cast for X=2: {X}{G}{G}");
+    resolve_pending(f.b);
+    const int man = f.first(0, name);
+    report(man && current_has_keyword(f.b, *f.object(man), keyword::trample), name, "trample");
+    report(f.count(0, "Mutagen") == 2, name, "enters: X Mutagen tokens");
+    int mutagen = 0;
+    for (const auto& each : f.b.players[0].battlefield)
+        if (each.source->card_name == "Mutagen") mutagen = each.id;
+    const int bear = f.field(0, "Grizzly Bear");
+    report(f.activate(0, mutagen, 1, {at(bear)}), name, "a Mutagen's ability costs {0}");
+    resolve_pending(f.b);
+    report(f.counters(bear, "+1/+1") == 1 && f.count(0, "Mutagen") == 1, name, "a +1/+1 counter; sacrificed");
+}
+
+void test_the_ooze(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "The Ooze";
+    fixture f(deck, all);
+    const int ooze = f.field(0, name);
+    const int bear = f.field(0, "Grizzly Bear");
+    f.find(bear)->counters["+1/+1"] = 1;
+    report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}), name, "a creature with a counter dies");
+    resolve_pending(f.b);
+    report(f.count(0, "Mutagen") == 1, name, "a Mutagen token for each +1/+1 counter on it");
+    const int card_id = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
+    target card;
+    card.graveyard_id = card_id;
+    report(f.activate(0, ooze, 2, {card}), name, "{T}: target card in a graveyard");
+    resolve_pending(f.b);
+    report(f.b.players[1].graveyard.empty() && f.count(0, "Mutagen") == 2, name, "exiled; another Mutagen");
+    int mutagen = 0;
+    for (const auto& each : f.b.players[0].battlefield)
+        if (each.source->card_name == "Mutagen") mutagen = each.id;
+    const int other = f.field(0, "Grizzly Bear");
+    report(!f.activate(0, mutagen, 1, {at(ooze)}, pool_of(0, 0, 0, 0, 0, 1)), name, "The Ooze isn't a creature");
+    report(!f.activate(0, mutagen, 1, {at(other)}), name, "a Mutagen costs {1}");
+    report(f.activate(0, mutagen, 1, {at(other)}, pool_of(0, 0, 0, 0, 0, 1)), name, "Mutagen for {1}");
+    resolve_pending(f.b);
+    report(f.counters(other, "+1/+1") == 1, name, "a +1/+1 counter");
+}
+
+void test_plagon(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Plagon, Lord of the Beach";
+    fixture f(deck, all);
+    const int sage = f.field(0, "Lanky Sage");   // 0/3
+    f.field(0, "Grizzly Bear");
+    const std::size_t before = f.hand(0);
+    report(f.cast(name, pool_of(0, 1, 0, 0, 0, 2)), name, "cast for {2}{U}");
+    const int plagon = f.first(0, name);
+    report(f.hand(0) == before + 2, name, "enters: a card for each creature with toughness greater than power");
+    report(!f.activate(0, plagon, 2, {at(f.field(1, "Grizzly Bear"))}, pool_of(0, 1, 0, 0, 0, 0)), name,
+           "a creature you control");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    report(f.activate(0, plagon, 2, {at(sage)}, pool_of(1, 0, 0, 0, 0, 0)), name, "{W/U} paid with {W}");
+    resolve_pending(f.b);
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(f.b, {f.index_of(0, sage)}));
+    pass_pair(f.b);
+    CHECK(declare_blockers(f.b, {}));
+    advance_to(f.b, turn_step::end_combat);
+    report(f.b.players[1].life == 17, name, "it assigns combat damage equal to its toughness");
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
+    test_mutagen_man(deck, all);
+    test_the_ooze(deck, all);
+    test_plagon(deck, all);
 }

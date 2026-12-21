@@ -58,6 +58,8 @@ mana_cost activation_mana_cost(const Battle& b, int player, const activated_abil
         const int reduction = std::min({ability_cost_reduction(b, player, source), cost.generic_cost,
                                         std::max(cost.mana_value() - 1, 0)});
         if (reduction > 0) cost.generic_cost -= reduction;
+        // Lane X (Mutagen Man): a reduction without that limit, down to {0}.
+        cost.generic_cost -= std::min(ability_cost_reduction(b, player, source, true), cost.generic_cost);
     }
     if (ability.cost_reduction_filter.empty()) return cost;
     int count = 0;

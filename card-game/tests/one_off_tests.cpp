@@ -2,6 +2,7 @@
 // fixture cards 660-679 (cards.sql).
 #include "abilities.h"
 #include "casting_permissions.h"
+#include "combat.h"
 #include "continuous_effects.h"
 #include "damage.h"
 #include "event_choice.h"
@@ -95,6 +96,61 @@ void test_destroy_chosen_random(const std::vector<card>& deck, const std::vector
     }
 }
 
+void test_event_counters(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    f.field(0, "Counter Keeper");
+    const int bear = f.field(0, "Grizzly Bear");
+    const int plain = f.field(0, "Grizzly Bear");
+    const int theirs = f.field(1, "Grizzly Bear");
+    f.find(bear)->counters["+1/+1"] = 2;
+    f.find(theirs)->counters["+1/+1"] = 1;
+    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(plain)}));
+    CHECK(f.count(0, "Squire") == 0);   // no +1/+1 counter on it
+    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(theirs)}));
+    CHECK(f.count(0, "Squire") == 0);   // not a creature you control
+    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}));   // a 4/4: dies to two
+    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}));
+    resolve_pending(f.b);
+    CHECK(f.object(bear) == nullptr && f.count(0, "Squire") == 2);   // one per counter it had
+}
+
+void test_cost_reduction_to_zero(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int tinker = f.field(0, "Slim Tinker");
+    const int mutagen = engine_detail::create_tokens(f.b, 0, card_ref{f.get("Mutagen")}, 1).front();
+    const int bear = f.field(0, "Grizzly Bear");
+    const auto& ability = f.object(mutagen)->source->activated_abilities.front();
+    CHECK(activation_mana_cost(f.b, 0, ability, f.object(mutagen), nullptr).mana_value() == 0);   // {1} to {0}
+    CHECK(f.activate(0, mutagen, 1, {at(bear)}));
+    resolve_pending(f.b);
+    CHECK(f.counters(bear, "+1/+1") == 1 && f.object(mutagen) == nullptr);
+    // Only artifact tokens: Slim Tinker's own creature isn't one.
+    CHECK(ability_cost_reduction(f.b, 0, f.object(tinker), true) == 0);
+}
+
+void test_toughness_over_power(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    f.field(0, "Grizzly Bear");   // 2/2: not counted
+    const std::size_t before = f.hand(0);
+    CHECK(f.cast("Lanky Sage", pool_of(0, 1, 0, 0, 0, 2)));
+    CHECK(f.hand(0) == before + 1);   // itself, a 0/3
+    const int sage = f.first(0, "Lanky Sage");
+    f.find(sage)->summoning_sick = false;
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    CHECK(f.activate(0, sage, 2, {}, pool_of(0, 1, 0, 0, 0, 0)));
+    resolve_pending(f.b);
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(f.b, {f.index_of(0, sage)}));
+    pass_pair(f.b);
+    CHECK(declare_blockers(f.b, {}));
+    advance_to(f.b, turn_step::end_combat);
+    CHECK(f.b.players[1].life == 17);   // its toughness, 3
+    CHECK(f.b.damage_by_toughness.size() == 1);
+    f.next_upkeep_of(1);
+    CHECK(f.b.damage_by_toughness.empty());   // this turn only
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -105,6 +161,23 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET choice_filter = NULL WHERE card_id = 661", "choosing with no filter"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 661", "an amount on the random destroy"},
         {"UPDATE card_effects SET optional = 1 WHERE card_id = 661", "a may on the random destroy"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 662", "event_counters with an amount"},
+        {"UPDATE card_effects SET counter_kind = NULL WHERE card_id = 662", "event_counters with no counter_kind"},
+        {"UPDATE card_effects SET action = 'draw', token_card_id = NULL WHERE card_id = 662",
+         "event_counters on a draw"},
+        {"UPDATE card_triggers SET event = 'enters', filter = NULL WHERE card_id = 662",
+         "event_counters on an enters trigger"},
+        {"UPDATE card_triggers SET filter = 'creature +1/+1_counter +1/+1_counter' WHERE card_id = 662",
+         "a repeated +1/+1_counter term"},
+        {"UPDATE card_static_abilities SET effect = 'cost_increase' WHERE card_id = 663",
+         "no_minimum on another static"},
+        {"UPDATE card_effects SET count_filter = 'creature toughness>power toughness>power' WHERE card_id = 664 "
+         "AND event = 'triggered'",
+         "a repeated toughness>power term"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 664 AND event = 'activated'",
+         "assigns_damage_by_toughness with an amount"},
+        {"UPDATE card_effects SET target = 'you' WHERE card_id = 664 AND event = 'activated'",
+         "assigns_damage_by_toughness on a player"},
     };
     expect_rejected_rows(rows, "lane X one-off rows");
 }
@@ -113,5 +186,8 @@ void test_rejected_rows() {
 void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_damage_cant_be_prevented(deck, all);
     test_destroy_chosen_random(deck, all);
+    test_event_counters(deck, all);
+    test_cost_reduction_to_zero(deck, all);
+    test_toughness_over_power(deck, all);
     test_rejected_rows();
 }

@@ -320,10 +320,11 @@ int graveyard_cast_source(const Battle& b, int player, const card& c) {
     return 0;
 }
 
-int ability_cost_reduction(const Battle& b, int player, const permanent* source) {
+int ability_cost_reduction(const Battle& b, int player, const permanent* source, bool no_minimum) {
     int total = 0;
     for (const auto& active : active_statics(b)) {
-        if (active.ability->effect != static_effect::ability_cost_reduction || active.source->controller != player)
+        if (active.ability->effect != static_effect::ability_cost_reduction || active.source->controller != player ||
+            active.ability->no_minimum != no_minimum)
             continue;
         // Lane U (Zirda): no object_filter: every ability its controller activates, from anywhere.
         if (active.ability->object_filter.empty() ||

@@ -307,6 +307,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (library.size() > 1) std::rotate(library.begin(), library.end() - 1, library.end());
             }
             break;
+        case effect_action::assigns_damage_by_toughness:   // lane X: this turn
+            for (int id : permanent_ids(b, targets)) b.damage_by_toughness.push_back(id);
+            break;
         case effect_action::damage_cant_be_prevented:   // lane X: for the rest of this turn
             b.damage_unpreventable_turn = b.turn_number;
             break;

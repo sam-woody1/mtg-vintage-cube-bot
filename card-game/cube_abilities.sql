@@ -4362,6 +4362,49 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, from_zone) VA
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter) VALUES
     (1393, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 1, 'nonland'),
     (1393, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 2, 'nonland');
+-- Mutagen token (lane X): an artifact with "{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target
+-- creature. Activate only as a sorcery."
+INSERT INTO cards (id, name, rules_text) VALUES
+    (3660, 'Mutagen', '{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.');
+INSERT INTO card_types (card_id, type) VALUES (3660, 'Artifact');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3660, 'Mutagen');
+INSERT INTO token_cards (card_id, colors) VALUES (3660, '');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice, sorcery_speed)
+    VALUES (3660, 1, '{1}', 1, 'source', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (3660, 1, 'activated', 'put_counters', 1, 'creature', 1, '+1/+1');
+
+-- Mutagen Man, Living Ooze: Trample / Activated abilities of artifact tokens you control cost {1} less
+-- to activate. / When Mutagen Man enters, create X Mutagen tokens.
+INSERT INTO card_static_abilities (card_id, position, effect, amount, object_filter, no_minimum)
+    VALUES (1269, 1, 'ability_cost_reduction', 1, 'artifact token', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1269, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_x, token_card_id)
+    VALUES (1269, 1, 'triggered', 'create_token', 0, 'you', 1, 1, 3660);
+
+-- The Ooze: Whenever a creature you control with a +1/+1 counter on it leaves the battlefield, create
+-- a Mutagen token for each +1/+1 counter on it. / {T}: Exile target card from a graveyard. Create a
+-- Mutagen token.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter)
+    VALUES (1360, 1, 'leaves_battlefield', 'any', 'creature you_control +1/+1_counter');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1360, 2, '', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, counter_kind,
+                          token_card_id)
+VALUES
+    (1360, 1, 'triggered', 'create_token', 0, 'you', 1, 'event_counters', '+1/+1', 3660),
+    (1360, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 2, NULL, NULL, NULL),
+    (1360, 2, 'activated', 'create_token', 1, 'you', 2, NULL, NULL, 3660);
+
+-- Plagon, Lord of the Beach: When Plagon enters, draw a card for each creature you control with
+-- toughness greater than its power. / {W/U}: Target creature you control assigns combat damage equal to
+-- its toughness rather than its power this turn.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1378, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1378, 2, '{W/U}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, count_filter,
+                          target_filter)
+VALUES
+    (1378, 1, 'triggered', 'draw', 0, 'you', 1, 'count', 'creature you_control toughness>power', NULL),
+    (1378, 1, 'activated', 'assigns_damage_by_toughness', 0, 'creature', 2, NULL, NULL, 'you_control');
 -- (lane X cube rows end)
 
 COMMIT;

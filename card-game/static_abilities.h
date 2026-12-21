@@ -75,7 +75,9 @@ bool cant_cast_spells(const Battle& b, int player);
 // Lane T: how much less an activated ability `player` activates costs (ability_cost_reduction): of
 // this permanent, or (source null) of a card in hand or a graveyard. Lane U: a reduction without
 // object_filter (Zirda) applies to every ability its controller activates.
-int ability_cost_reduction(const Battle& b, int player, const permanent* source);
+// Lane X: `no_minimum` sums only the reductions that may bring a cost to {0} (Mutagen Man); otherwise only the
+// others.
+int ability_cost_reduction(const Battle& b, int player, const permanent* source, bool no_minimum = false);
 // Lane V (Phyrexian Revoker): whether activated abilities (mana and loyalty abilities included) of
 // a source with this name can't be activated: a cant_activate_named static that chose this name.
 bool activation_forbidden(const Battle& b, const std::string& source_name);

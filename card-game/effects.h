@@ -63,6 +63,7 @@ struct filter_subject {
     std::optional<std::vector<std::string>> subtypes;
     // A permanent's current keywords (after continuous effects); otherwise the printed ones.
     std::optional<std::vector<keyword>> keywords;
+    int plus_one_counters = 0;   // lane X: a permanent's +1/+1 counters
 };
 filter_subject card_filter_subject(const card& source, int controller, int x = 0);
 // A permanent's current characteristics (after continuous effects), controller and tapped state.

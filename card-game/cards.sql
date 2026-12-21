@@ -590,6 +590,9 @@ CREATE TABLE card_static_abilities (
     -- Lane V: 1, only spells (cost_increase) or sources (ability_cost_increase) with the name this
     -- permanent chose as it entered (card_entry_choices kind 'card_name').
     chosen_name INTEGER NOT NULL DEFAULT 0 CHECK (chosen_name IN (0, 1)),
+    -- Lane X: 1 on an ability_cost_reduction that may reduce a cost to {0} (no "can't reduce the mana in
+    -- that cost to less than one mana"; Mutagen Man).
+    no_minimum INTEGER NOT NULL DEFAULT 0 CHECK (no_minimum IN (0, 1)),
     PRIMARY KEY (card_id, position)
 );
 
@@ -1212,7 +1215,8 @@ CREATE TABLE card_effects (
                                             'colors_spent', 'event_amount', 'discarded', 'storm', 'replicate',
                                             'source_counters',
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
-                                            'energy_paid', 'plus_sacrificed', 'discarded_card_types')),
+                                            'energy_paid', 'plus_sacrificed', 'discarded_card_types',
+                                            'event_counters')),   -- lane X
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -3882,5 +3886,33 @@ INSERT INTO card_types VALUES (661, 'Creature');
 INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (661, 1, 'enters', 'self');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter)
     VALUES (661, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 1, 'nonland');
+-- Counter Keeper: "Whenever a creature you control with a +1/+1 counter on it leaves the battlefield,
+-- create a Squire token for each +1/+1 counter on it."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (662, 'Counter Keeper', '{2}', 'Whenever a creature you control with a +1/+1 counter on it leaves the battlefield, create a Squire token for each +1/+1 counter on it.');
+INSERT INTO card_types VALUES (662, 'Artifact');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter)
+    VALUES (662, 1, 'leaves_battlefield', 'any', 'creature you_control +1/+1_counter');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, counter_kind,
+                          token_card_id)
+    VALUES (662, 1, 'triggered', 'create_token', 0, 'you', 1, 'event_counters', '+1/+1', 109);
+-- Slim Tinker: "Activated abilities of artifact tokens you control cost {1} less to activate." (down to {0})
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (663, 'Slim Tinker', '{1}{U}', 'Activated abilities of artifact tokens you control cost {1} less to activate.', 1, 1);
+INSERT INTO card_types VALUES (663, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect, amount, object_filter, no_minimum)
+    VALUES (663, 1, 'ability_cost_reduction', 1, 'artifact token', 1);
+-- Lanky Sage: "When this creature enters, draw a card for each creature you control with toughness
+-- greater than its power. {U}: This creature assigns combat damage equal to its toughness rather than
+-- its power this turn."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (664, 'Lanky Sage', '{2}{U}', 'When this creature enters, draw a card for each creature you control with toughness greater than its power. {U}: This creature assigns combat damage equal to its toughness rather than its power this turn.', 0, 3);
+INSERT INTO card_types VALUES (664, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (664, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (664, 2, '{U}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, count_filter)
+VALUES
+    (664, 1, 'triggered', 'draw', 0, 'you', 1, 'count', 'creature you_control toughness>power'),
+    (664, 1, 'activated', 'assigns_damage_by_toughness', 0, 'self', 2, NULL, NULL);
 -- (lane X fixtures end)
 COMMIT;

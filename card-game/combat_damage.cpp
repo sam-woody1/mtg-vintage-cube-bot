@@ -15,12 +15,20 @@ bool needs_choice(const combat_damage_choice& route) {
     return route.blockers.size() > 1 || (route.blockers.size() == 1 && route.can_damage_defender);
 }
 
+// The combat damage a creature assigns: its power, or (lane X, Plagon) its toughness this turn.
+int assigned_amount(const Battle& b, const permanent& creature) {
+    if (std::find(b.damage_by_toughness.begin(), b.damage_by_toughness.end(), creature.id) !=
+        b.damage_by_toughness.end())
+        return current_toughness(b, creature);
+    return current_power(b, creature);
+}
+
 std::vector<combat_damage_choice> damage_routes(const Battle& b) {
     std::vector<combat_damage_choice> routes;
     for (const permanent& attacker : b.players[b.active_player].battlefield) {
         if (!attacker.attacking || !current_has_type(b, attacker, card_type::creature) ||
             !engine_detail::deals_combat_damage_now(b, attacker)) continue;
-        const int power = current_power(b, attacker);
+        const int power = assigned_amount(b, attacker);
         if (power <= 0) continue;
         combat_damage_choice route{attacker.id, power, {}, !attacker.blocked};
         if (attacker.blocked) {
@@ -111,7 +119,7 @@ void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& 
         const int slot = battlefield_index(attacking, blocker.blocking_id);
         if (slot >= 0 && attacking.battlefield[slot].attacking &&
             current_has_type(b, attacking.battlefield[slot], card_type::creature)) {
-            hits.push_back({{attacker_side, blocker.blocking_id}, current_power(b, blocker),
+            hits.push_back({{attacker_side, blocker.blocking_id}, assigned_amount(b, blocker),
                 blocker.id, blocker.source->card_name, current_has_keyword(b, blocker, keyword::deathtouch), true});
         }
     }

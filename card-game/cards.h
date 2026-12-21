@@ -246,7 +246,10 @@ enum class effect_action {
     damage_cant_be_prevented, // "Damage can't be prevented this turn" (Battle::damage_unpreventable_turn)
     // "For each opponent, choose a <choice_filter> permanent that player controls. Destroy one of them
     // chosen at random" (Chaos Defiler; target 'each_opponent'): not targeted.
-    destroy_chosen_random
+    destroy_chosen_random,
+    // "Target creature you control assigns combat damage equal to its toughness rather than its power this
+    // turn" (Plagon; Battle::damage_by_toughness).
+    assigns_damage_by_toughness
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -379,6 +382,10 @@ struct target_alternative {
     // Lane R: the printed mana cost is exactly this ('cost={1}': "with mana cost {0} or {1}" is
     // 'cost={0}|cost={1}'). No mana cost at all counts as {0}.
     std::optional<mana_cost> exact_cost{};
+    // Lane X: '+1/+1_counter' ("with a +1/+1 counter on it", a permanent) and 'toughness>power' ("with
+    // toughness greater than its power", a creature).
+    bool plus_one_counter = false;
+    bool toughness_over_power = false;
 };
 
 struct target_filter {
@@ -674,6 +681,9 @@ struct effect {
     // Lane W: "Each of them is a 1/1 ...": the objects this instruction puts onto the battlefield have
     // this base power and toughness (layer 7b) for as long as they stay there (then_power, then_toughness).
     std::optional<combat_stats> then_stats{};
+    // Lane X (amount_from 'event_counters', with counter_kind): the number of counter_kind counters on the
+    // trigger's event object, as it last existed if it has left ("for each +1/+1 counter on it").
+    bool amount_is_event_counters = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -970,6 +980,9 @@ struct static_ability {
     // Lane V: only spells (cost_increase) or sources (ability_cost_increase) with the name its source
     // chose as it entered (permanent::chosen_name).
     bool chosen_name = false;
+    // Lane X (ability_cost_reduction): the reduction may bring the cost to {0} (Mutagen Man has no "can't
+    // reduce the mana in that cost to less than one mana").
+    bool no_minimum = false;
 };
 
 // The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,
