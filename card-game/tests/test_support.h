@@ -273,6 +273,8 @@ void run_entry_choice_tests(const std::vector<card>& deck, const std::vector<car
 void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_replacement_exile_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane W
 void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane X
+void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all);
 
 // Cube cards that have a behaviour test in cube_card_tests.cpp.
 extern const std::vector<std::string> cube_cards_with_tests;
@@ -332,6 +334,7 @@ extern const std::vector<std::string> cube_stage7w_cards_with_tests;   // cube_s
 extern const std::vector<std::string> cube_stage7x_cards_with_tests;   // cube_stage7x_tests.cpp (lane U)
 extern const std::vector<std::string> cube_stage7y_cards_with_tests;   // cube_stage7y_tests.cpp (lane V)
 extern const std::vector<std::string> cube_stage7z_cards_with_tests;   // cube_stage7z_tests.cpp (lane W)
+extern const std::vector<std::string> cube_stage8a_cards_with_tests;   // cube_stage8a_tests.cpp (lane X)
 
 // A started game in player 0's first main phase with empty mana pools, and the helpers most
 // behaviour tests need. Test files derive from it to add their own.

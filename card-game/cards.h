@@ -241,7 +241,9 @@ enum class effect_action {
                              // graveyard; target_card_matches rows after it read that card
     play_marked_exiled,      // choose an exiled card an opponent owns with a counter_kind counter on it; you
                              // may play it this turn without paying its mana cost
-    shuffle_library          // the player shuffles their library (Urza: "Shuffle your library, then ...")
+    shuffle_library,         // the player shuffles their library (Urza: "Shuffle your library, then ...")
+    // Lane X (one-off pieces):
+    damage_cant_be_prevented // "Damage can't be prevented this turn" (Battle::damage_unpreventable_turn)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

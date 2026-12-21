@@ -1145,6 +1145,10 @@ CREATE TABLE card_triggers (
 --   that sacrifices a permanent as a cost): the amount plus the sacrificed permanent's mana value.
 --   condition 'another_target' (a chosen target or 'previous_target'): backup's "If that's another
 --   creature": the target isn't the ability's source.
+-- Lane X (one-off pieces):
+--   damage_cant_be_prevented (target 'none', amount 0, no option or condition): "Damage can't be
+--   prevented this turn": for the rest of the turn no damage is prevented, by shields, protection or
+--   "prevent all damage" (Battle::damage_unpreventable_turn).
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -3858,4 +3862,17 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filte
     VALUES (651, 1, 'put_into_graveyard', 'any', 'you', 'nontoken creature|nontoken artifact|nontoken land', 1, '-1/-1');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
     VALUES (651, 1, 'triggered', 'remove_counters', 1, 'self', 1, '-1/-1');
+
+-- ---------------------------------------------------------------------------
+-- Stage 7 part 6, lane X (one-off pieces): fixtures 660-679.
+-- ---------------------------------------------------------------------------
+
+-- Bare Spark: "Damage can't be prevented this turn. Bare Spark deals 2 damage to any target."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (660, 'Bare Spark', '{R}', 'Damage can''t be prevented this turn. Bare Spark deals 2 damage to any target.');
+INSERT INTO card_types VALUES (660, 'Instant');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (660, 1, 'cast', 'damage_cant_be_prevented', 0, 'none'),
+    (660, 2, 'cast', 'damage', 2, 'any');
+-- (lane X fixtures end)
 COMMIT;

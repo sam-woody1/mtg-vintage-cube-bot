@@ -1539,6 +1539,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1239, 'Flame Slash', '{R}', 'Flame Slash deals 4 damage to target creature.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1239, 'Sorcery');
 
+-- Impractical Joke (CubeList.txt line 240) https://scryfall.com/card/sos/119/impractical-joke
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1240, 'Impractical Joke', '{R}', 'Damage can''t be prevented this turn. Impractical Joke deals 3 damage to up to one target creature or planeswalker.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1240, 'Sorcery');
+
 -- Suplex (CubeList.txt line 241) https://scryfall.com/card/fin/164/suplex
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1241, 'Suplex', '{1}{R}', 'Choose one —

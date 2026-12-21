@@ -4346,4 +4346,15 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filte
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
     VALUES (1134, 1, 'triggered', 'remove_counters', 1, 'self', 1, '-1/-1');
 
+-- ---------------------------------------------------------------------------
+-- Stage 7 part 6, lane X: one-off pieces.
+-- ---------------------------------------------------------------------------
+
+-- Impractical Joke: Damage can't be prevented this turn. Impractical Joke deals 3 damage to up to one
+-- target creature or planeswalker.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, target_optional) VALUES
+    (1240, 1, 'cast', 'damage_cant_be_prevented', 0, 'none', NULL, NULL),
+    (1240, 2, 'cast', 'damage', 3, 'permanent', 'creature|planeswalker', 1);
+-- (lane X cube rows end)
+
 COMMIT;

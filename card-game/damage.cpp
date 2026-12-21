@@ -235,6 +235,9 @@ bool prevent_combat_damage_this_turn(Battle& b, std::string source) {
 
 void engine_detail::deal_damage(Battle& b, std::vector<damage_hit> hits) {
     if (b.step == turn_step::game_over || pending_game_event(b)) return;
+    // Lane X: "Damage can't be prevented this turn."
+    if (b.damage_unpreventable_turn == b.turn_number)
+        for (auto& hit : hits) hit.preventable = false;
     // "Combat damage that would be dealt by creatures you control can't be prevented."
     for (auto& hit : hits)
         if (hit.combat)

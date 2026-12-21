@@ -84,7 +84,8 @@ if(BUILD_TESTING)
         tests/creature_trigger_tests.cpp tests/cube_stage7w_tests.cpp
         tests/keyword_mechanic_tests.cpp tests/cube_stage7x_tests.cpp
         tests/entry_choice_tests.cpp tests/cube_stage7y_tests.cpp
-        tests/replacement_exile_tests.cpp tests/cube_stage7z_tests.cpp)
+        tests/replacement_exile_tests.cpp tests/cube_stage7z_tests.cpp
+        tests/one_off_tests.cpp tests/cube_stage8a_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)

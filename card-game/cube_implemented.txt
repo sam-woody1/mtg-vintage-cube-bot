@@ -538,3 +538,6 @@ Once Upon a Time
 Occult Epiphany
 Urza, Lord High Artificer
 Moonshadow
+
+# Stage 7 part 6, lane X: one-off pieces
+Impractical Joke

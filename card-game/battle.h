@@ -161,6 +161,8 @@ struct Battle {
     enum class day_night { neither, day, night };
     day_night time_of_day = day_night::neither;
     int last_turn_player = -1;
+    // Lane X: the turn_number of the turn in which "damage can't be prevented" (Impractical Joke); 0: none.
+    int damage_unpreventable_turn = 0;
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {

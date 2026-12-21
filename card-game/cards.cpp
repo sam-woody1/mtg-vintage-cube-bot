@@ -315,6 +315,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"linked_to_graveyard", effect_action::linked_to_graveyard},                            // lane W
     {"play_marked_exiled", effect_action::play_marked_exiled},                              // lane W
     {"shuffle_library", effect_action::shuffle_library},                                    // lane W
+    {"damage_cant_be_prevented", effect_action::damage_cant_be_prevented},                  // lane X
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -2153,7 +2154,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            // Lane W: about the event's card, the source's linked cards or marked exiled cards.
                            e.action == effect_action::exile_it_from_graveyard ||
                            e.action == effect_action::linked_to_graveyard ||
-                           e.action == effect_action::play_marked_exiled;
+                           e.action == effect_action::play_marked_exiled ||
+                           e.action == effect_action::damage_cant_be_prevented;   // lane X
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
@@ -3073,6 +3075,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::become_monarch:
             if (t != target_kind::you || e.amount != 0) fail("become_monarch needs target 'you' and amount 0");
+            break;
+        case effect_action::damage_cant_be_prevented:   // lane X: a spell's or ability's rule for the turn
+            if (e.optional || e.condition != effect_condition::none || e.mode != 0)
+                fail("damage_cant_be_prevented has no option, condition or mode");
             break;
         case effect_action::create_linked_token:
             // "The exiled card's owner creates an X/X token": a permanent's ability, about the cards

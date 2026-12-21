@@ -306,6 +306,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (library.size() > 1) std::rotate(library.begin(), library.end() - 1, library.end());
             }
             break;
+        case effect_action::damage_cant_be_prevented:   // lane X: for the rest of this turn
+            b.damage_unpreventable_turn = b.turn_number;
+            break;
         case effect_action::shuffle_library:   // lane W
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) engine_detail::shuffle_library(b, each.player_index);
