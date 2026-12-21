@@ -1599,6 +1599,55 @@ worktrees and are merged, tested and mutation-checked together.
   `split` layout).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane W): replacements, linked exile and the graveyard (done, 498 playable)
+
+- Cards: Hullbreacher, Quantum Riddler, Leader, Super-Genius, Wolverine, Fierce Fighter, Keen-Eyed
+  Curator, Currency Converter, Ghost Vacuum, Dauthi Voidwalker, Once Upon a Time, Occult Epiphany,
+  Urza, Lord High Artificer, Moonshadow. Tests are in `tests/cube_stage7z_tests.cpp`.
+- Engine, draws and damage: draw replacement kind `create_token` ("if an opponent would draw a
+  card except the first one they draw in each of their draw steps, instead you create a token":
+  `except_first_draw_step` and `token_card_id`). Statics `extra_draws` ("as long as you have one or
+  fewer cards in hand, if you would draw one or more cards, you draw that many plus one"),
+  `connive_extra_draw` (connive draws one more card) and `damage_heals` (damage that would be
+  dealt to the permanent removes that much damage from it instead, before deathtouch or lethal
+  damage counts). Connive is a flag on draw rows (`card_effects.connive`); Raffine's row uses it.
+- Engine, linked exile: `exile_graveyard_card` and the new `exile_it_from_graveyard` (a discards
+  or put_into_graveyard trigger's card) take link `exiled_with_source`, read by exactly one of the
+  static condition `linked_card_types` (N or more card types among the linked cards), the action
+  `linked_to_battlefield` (a chosen linked card that matches `choice_filter`, optionally with
+  counters, and `then_power`/`then_toughness` for "it's a 4/4") or `linked_to_graveyard`
+  (`target_card_matches` rows after it read that card). Choosing an exiled card is a game event
+  choice (`event_choice_kind::exiled_card`).
+- Engine, marked exile: `card_zone_replacements.exile_counter` puts a counter of that kind on each
+  card an `exile_opponents_graveyard_cards` replacement exiles (`Battle::exile_counters`); the
+  action `play_marked_exiled` lets its controller choose one and play it free this turn.
+- Engine, other: cost option condition `first_spell_this_game` (`Player::spells_cast_this_game`);
+  `amount_from` `discarded_card_types` (card types among the cards the spell discarded); mana
+  ability column `tap_filter` ("Tap an untapped artifact you control: Add {U}": the cost taps one
+  untapped permanent you control, `cost_choice::tap_ids`); action `shuffle_library`;
+  `put_into_graveyard` triggers take `player` (the card's owner: "your graveyard") and
+  `once_per_batch` (every card the same zone moves put into a graveyard, from any zone), and the
+  trigger column `if_source_counter` ("while this creature has a -1/-1 counter on it").
+- Decisions: exiled-card choices are game event choices (generic in legal actions, the CLI and
+  the replay policy). Mana abilities with `tap_filter` get one legal action per untapped matching
+  permanent; the CLI's `mana` command asks for the permanent to tap.
+- Fixture cards 640-651 (Toll Diver, Riddle Owl, Scheme Mentor, Mending Brute, Relic Warden,
+  Spirit Jar, Coin Press, Void Reaper, Eager Start, Sorting Rite, Tinker Adept, Gloom Tide), token
+  3640 (Currency Converter's Rogue), and engine tests, with rejected rows, in
+  `tests/replacement_exile_tests.cpp`.
+- Known limits: the replay policy takes the first exiled card offered. `tap_filter` taps exactly
+  one permanent. `if_source_counter` is a trigger condition only, not checked again on resolution
+  (the removal of a counter that isn't there does nothing).
+- Not yet: Emperor of Bones (finality counters, a "+1/+1 counters put on it" trigger, adapt from a
+  reanimated card); Doomsday (choosing five cards from library and graveyard, in order); Palantír
+  of Orthanc (a "you may" asked of the target opponent, and an amount from the milled cards' mana
+  values); Oath of Druids (the active player's choices on another player's trigger); Bolas's
+  Citadel (casting from the top of the library paying life); Goblin Welder (swapping two targets
+  between zones at once); Wan Shi Tong (a trigger on cards put into a library, and block
+  restrictions); Malcolm, Black Widow and Cloak and Dagger (casting a discarded card, mana of any
+  type, a choice between a hand card and a permanent to exile).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
