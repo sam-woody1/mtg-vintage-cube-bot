@@ -8,6 +8,10 @@
 #include <climits>
 
 namespace {
+constexpr card_type every_card_type[] = {card_type::creature, card_type::instant, card_type::sorcery,
+                                         card_type::land, card_type::artifact, card_type::enchantment,
+                                         card_type::planeswalker};
+
 // A timed "loses all abilities" effect on this permanent. Statics are not consulted here, so
 // computing characteristics never loops (see the design doc).
 bool lost_abilities(const Battle& b, const permanent& source) {
@@ -41,6 +45,19 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
         case static_condition::level: {   // lane U: "LEVEL N-M" / "LEVEL N+"
             const int level = source.counter_count("level");
             return level >= ability.condition_count && (ability.condition_max < 0 || level <= ability.condition_max);
+        }
+        case static_condition::linked_card_types: {   // lane W: card types among the cards exiled with it
+            int found = 0;
+            for (const auto kind : every_card_type) {
+                const bool among = std::any_of(b.linked_exiles.begin(), b.linked_exiles.end(), [&](const linked_exile& link) {
+                    if (link.source_object_id != source.id) return false;
+                    return std::any_of(b.exile.begin(), b.exile.end(), [&](const card_instance& each) {
+                        return each.identity.id == link.card && each.source->has_type(kind);
+                    });
+                });
+                if (among) ++found;
+            }
+            return found >= ability.condition_count;
         }
     }
     return false;
@@ -83,9 +100,6 @@ bool static_affects(const Battle& b, const active_static& active, const permanen
 }
 
 namespace {
-constexpr card_type every_card_type[] = {card_type::creature, card_type::instant, card_type::sorcery,
-                                         card_type::land, card_type::artifact, card_type::enchantment,
-                                         card_type::planeswalker};
 
 bool graveyard_has_type(const Battle& b, int player, card_type kind) {
     const auto& graveyard = b.players[player].graveyard;

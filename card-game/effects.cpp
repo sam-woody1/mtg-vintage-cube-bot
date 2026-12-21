@@ -276,6 +276,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::amass:
         case effect_action::proliferate:   // lane V: resolution asks and adds the counters
         case effect_action::play_hidden:   // lane V: resolution asks and casts
+        case effect_action::exile_it_from_graveyard:   // lane W: resolution moves the cards
+        case effect_action::linked_to_battlefield:
+        case effect_action::linked_to_graveyard:
+        case effect_action::play_marked_exiled:
         case effect_action::spell_to_library:
         case effect_action::sacrifice_put_unless_pays:
         case effect_action::attach_to_source:   // lane R: resolution attaches

@@ -32,6 +32,14 @@ bool choose_game_event(Battle& b, int player, int request_id, int selection,
                 return true;
             }
         }
+    } else if (b.pending_exiled_choice) {   // lane W: the resolving instruction acts on it
+        const auto ids = b.pending_exiled_choice->object_ids;
+        accepted = distribution.empty() && static_cast<std::size_t>(selection) < ids.size() && b.priority.resolving;
+        if (accepted) {
+            b.priority.resolving->exiled_choice = ids[static_cast<std::size_t>(selection)];
+            b.pending_exiled_choice.reset();
+            b.pending_event_choice.reset();
+        }
     } else if (b.pending_legend_rule) {
         const auto ids = b.pending_legend_rule->object_ids;
         accepted = distribution.empty() && static_cast<std::size_t>(selection) < ids.size();
@@ -54,7 +62,8 @@ bool choose_game_event(Battle& b, int player, int request_id, int selection,
 }
 
 bool engine_detail::pending_game_event(const Battle& b) {
-    return b.zone_moves || b.pending_damage || b.pending_draws || b.pending_legend_rule || b.pending_mana_choice;
+    return b.zone_moves || b.pending_damage || b.pending_draws || b.pending_legend_rule || b.pending_mana_choice ||
+           b.pending_exiled_choice;
 }
 
 bool engine_detail::start_legend_rule_choice(Battle& b) {
@@ -87,5 +96,14 @@ void engine_detail::start_mana_choice(Battle& b, int player, const std::vector<m
         choice.options.push_back({0, text});
     }
     b.pending_mana_choice = mana_choice{player, options, times - 1};
+    b.pending_event_choice = std::move(choice);
+}
+
+void engine_detail::start_exiled_card_choice(Battle& b, int player, const std::vector<int>& object_ids) {
+    event_choice choice{b.next_event_choice_id++, player, event_choice_kind::exiled_card, {}};
+    for (int id : object_ids)
+        if (const auto location = locate_card(b, id))
+            choice.options.push_back({id, definition_at(b, *location).card_name + " (ID " + std::to_string(id) + ")"});
+    b.pending_exiled_choice = exiled_card_choice{player, object_ids};
     b.pending_event_choice = std::move(choice);
 }

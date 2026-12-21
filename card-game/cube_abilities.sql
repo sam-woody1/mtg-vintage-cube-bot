@@ -4250,4 +4250,56 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           target_optional) VALUES
     (1399, 1, 'triggered', 'fight', 0, 'creature', 1, 'another', 1);
 
+-- Lane W: cards exiled with a permanent (link 'exiled_with_source') and marked exiled cards.
+-- Keen-Eyed Curator: As long as there are four or more card types among cards exiled with this
+-- creature, it gets +4/+4 and has trample. / {1}: Exile target card from a graveyard.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness, condition, condition_count) VALUES
+    (1267, 1, 'adjust_stats', 'self', 'adjust_stats', NULL, 4, 4, 'linked_card_types', 4),
+    (1267, 2, 'grant_keyword', 'self', 'grant_keyword', 'trample', NULL, NULL, 'linked_card_types', 4);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1267, 1, '{1}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, link)
+    VALUES (1267, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 1, 'exiled_with_source');
+
+-- Currency Converter: Whenever you discard a card, you may exile that card from your graveyard. /
+-- {2}, {T}: Draw a card, then discard a card. / {T}: Put a card exiled with this artifact into its
+-- owner's graveyard. If it's a land card, create a Treasure token. If it's a nonland card, create a
+-- 2/2 black Rogue creature token.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3640, 'Rogue', '', 2, 2);
+INSERT INTO card_types (card_id, type) VALUES (3640, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3640, 'Rogue');
+INSERT INTO token_cards (card_id, colors) VALUES (3640, 'B');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES (1336, 1, 'discards', 'any', 'you');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES
+    (1336, 2, '{2}', 1), (1336, 3, '', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, link,
+                          token_card_id, condition, condition_filter) VALUES
+    (1336, 1, 'triggered', 'exile_it_from_graveyard', 0, 'none', 1, 1, 'exiled_with_source', NULL, NULL, NULL),
+    (1336, 1, 'activated', 'draw', 1, 'you', 2, NULL, NULL, NULL, NULL, NULL),
+    (1336, 2, 'activated', 'discard', 1, 'you', 2, NULL, NULL, NULL, NULL, NULL),
+    (1336, 1, 'activated', 'linked_to_graveyard', 0, 'none', 3, NULL, NULL, NULL, NULL, NULL),
+    (1336, 2, 'activated', 'create_token', 1, 'you', 3, NULL, NULL, 3013, 'target_card_matches', 'land'),
+    (1336, 3, 'activated', 'create_token', 1, 'you', 3, NULL, NULL, 3640, 'target_card_matches', 'nonland');
+
+-- Ghost Vacuum: {T}: Exile target card from a graveyard. / {6}, {T}, Sacrifice this artifact: Put each
+-- creature card exiled with this artifact onto the battlefield under your control with a flying
+-- counter on it. Each of them is a 1/1 Spirit in addition to its other types. Activate only as a
+-- sorcery.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice, sorcery_speed) VALUES
+    (1338, 1, '', 1, 'none', 0), (1338, 2, '{6}', 1, 'source', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, link, choice_filter,
+                          counter_kind, then_subtype, then_power, then_toughness) VALUES
+    (1338, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 1, 'exiled_with_source', NULL, NULL, NULL,
+         NULL, NULL),
+    (1338, 1, 'activated', 'linked_to_battlefield', 1, 'none', 2, NULL, 'creature', 'flying', 'Spirit', 1, 1);
+
+-- Dauthi Voidwalker: Shadow / If a card would be put into an opponent's graveyard from anywhere,
+-- instead exile it with a void counter on it. / {T}, Sacrifice this creature: Choose an exiled card
+-- an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.
+INSERT INTO card_zone_replacements (card_id, position, kind, exile_counter)
+    VALUES (1138, 1, 'exile_opponents_graveyard_cards', 'void');
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrifice) VALUES (1138, 1, 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (1138, 1, 'activated', 'play_marked_exiled', 0, 'none', 1, 'void');
+
 COMMIT;

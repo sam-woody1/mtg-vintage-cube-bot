@@ -310,6 +310,10 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"miracle", effect_action::miracle},                                                    // lane U
     {"proliferate", effect_action::proliferate},                                            // lane V
     {"play_hidden", effect_action::play_hidden},                                            // lane V
+    {"exile_it_from_graveyard", effect_action::exile_it_from_graveyard},                    // lane W
+    {"linked_to_battlefield", effect_action::linked_to_battlefield},                        // lane W
+    {"linked_to_graveyard", effect_action::linked_to_graveyard},                            // lane W
+    {"play_marked_exiled", effect_action::play_marked_exiled},                              // lane W
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1232,12 +1236,13 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         }
         const bool chooses = e.action == effect_action::put_from_hand || e.action == effect_action::sacrifice ||
                              e.action == effect_action::untap_chosen || e.action == effect_action::sacrifice_unchosen ||
-                             e.action == effect_action::vote_exile;
+                             e.action == effect_action::vote_exile ||
+                             e.action == effect_action::linked_to_battlefield;   // lane W: which linked cards
         if (row.supplied("choice_filter")) {
             if (!chooses)
                 throw std::runtime_error(
-                    "choice_filter is only valid on put_from_hand, sacrifice, sacrifice_unchosen, untap_chosen and "
-                    "vote_exile");
+                    "choice_filter is only valid on put_from_hand, sacrifice, sacrifice_unchosen, untap_chosen, "
+                    "vote_exile and linked_to_battlefield");
             // 'another' ("sacrifice another creature"): not the ability's source.
             card_choice_spec choice{parse_target_filter(row.text("choice_filter"), e.action == effect_action::sacrifice)};
             for (const auto& alternative : choice.filter.alternatives)
@@ -1271,6 +1276,12 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
         if (row.supplied("then_subtype")) {
             e.then_subtypes = read_subtype_list(row.text("then_subtype"));
+        }
+        if (row.supplied("then_power") || row.supplied("then_toughness")) {   // lane W: "Each of them is a 1/1"
+            if (!row.supplied("then_power") || !row.supplied("then_toughness") || row.integer("then_power") < 0 ||
+                row.integer("then_toughness") < 0)
+                throw std::runtime_error("then_power and then_toughness go together, 0 or more");
+            e.then_stats = combat_stats{row.integer("then_power"), row.integer("then_toughness")};
         }
         if (row.supplied("duration")) {
             const auto duration = row.text("duration");
@@ -2122,7 +2133,11 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::shuffle_it_into_library ||
                            e.action == effect_action::owner_shuffles_graveyard ||
                            e.action == effect_action::vote_exile ||
-                           e.action == effect_action::sacrifice_returned;
+                           e.action == effect_action::sacrifice_returned ||
+                           // Lane W: about the event's card, the source's linked cards or marked exiled cards.
+                           e.action == effect_action::exile_it_from_graveyard ||
+                           e.action == effect_action::linked_to_graveyard ||
+                           e.action == effect_action::play_marked_exiled;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
@@ -2132,7 +2147,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                                   e.action == effect_action::return_and_attach ||
                                   // Lane R: these check their target 'none' with their action.
                                   e.action == effect_action::attach_to_source ||
-                                  e.action == effect_action::return_self_attach || e.action == effect_action::unattach;
+                                  e.action == effect_action::return_self_attach || e.action == effect_action::unattach ||
+                                  e.action == effect_action::linked_to_battlefield;   // lane W
     if (!no_target && !amount_no_target && t == target_kind::none)
         fail("effect has no target (use 'you', 'any', ...)");
     if (t == target_kind::each_permanent && e.action != effect_action::destroy && e.action != effect_action::exile &&
@@ -2276,7 +2292,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::remove_counters_for_mana && !e.amount_is_source_counters &&
         e.action != effect_action::remove_counter_or_sacrifice && e.condition != effect_condition::no_source_counters &&
         e.action != effect_action::return_it_from_graveyard &&
-        e.action != effect_action::return_graveyard_to_battlefield)   // lane U: "with a lifelink counter on it"
+        e.action != effect_action::return_graveyard_to_battlefield &&   // lane U: "with a lifelink counter on it"
+        e.action != effect_action::linked_to_battlefield && e.action != effect_action::play_marked_exiled)   // lane W
         fail("counter_kind is for put_counters, double_counters, remove_counters, remove_counter_or_sacrifice "
              "and the no_source_counters condition");
     if (e.condition == effect_condition::no_source_counters &&
@@ -2927,6 +2944,40 @@ static void validate_effect_action(const card& c, const effect& e) {
                     return each.look() && each.look()->hideaway;
                 }))
                 fail("play_hidden is an activated 'you may' (optional 1, target 'you', amount 0) of a card with hideaway");
+            break;
+        case effect_action::exile_it_from_graveyard: {   // lane W: "exile that card from your graveyard"
+            // The card a discard or a "put into a graveyard" event put there.
+            const bool card_event = e.event == effect_event::triggered &&
+                std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                    return ability.ability_index == e.ability_index &&
+                           (ability.condition.event == trigger_event::discards ||
+                            ability.condition.event == trigger_event::put_into_graveyard) &&
+                           !ability.once_per_batch;
+                });
+            if (!card_event || e.condition != effect_condition::none)
+                fail("exile_it_from_graveyard belongs to a discards or put_into_graveyard trigger (one card at a "
+                     "time), with no condition");
+            break;
+        }
+        case effect_action::linked_to_battlefield:   // lane W
+            if (!c.is_permanent() || e.event != effect_event::activated || e.optional ||
+                e.condition != effect_condition::none || e.card_choice().empty() ||
+                (e.amount > 0) == e.counter_kind.empty() || e.amount < 0)
+                fail("linked_to_battlefield is a permanent's activated ability with a choice_filter, and an amount "
+                     "with a counter_kind or neither");
+            break;
+        case effect_action::linked_to_graveyard:   // lane W
+            if (!c.is_permanent() || e.event != effect_event::activated || e.optional ||
+                e.condition != effect_condition::none)
+                fail("linked_to_graveyard is a permanent's activated ability with no option or condition");
+            break;
+        case effect_action::play_marked_exiled:   // lane W
+            if (!c.is_permanent() || e.event != effect_event::activated || e.optional ||
+                e.condition != effect_condition::none || e.counter_kind.empty() ||
+                std::none_of(c.zone_replacements.begin(), c.zone_replacements.end(),
+                             [&](const zone_replacement_rule& rule) { return rule.counter_kind == e.counter_kind; }))
+                fail("play_marked_exiled is a permanent's activated ability with the counter_kind its own zone "
+                     "replacement puts on the cards it exiles");
             break;
         case effect_action::proliferate:   // lane V
             if (t != target_kind::you || e.amount != 0 || e.optional || e.amount_is_x)
@@ -3679,6 +3730,7 @@ static static_ability read_static_row(const named_row& row) {
         else if (condition == "hand_at_most") ability.condition = static_condition::hand_at_most;
         else if (condition == "your_turn") ability.condition = static_condition::your_turn;   // lane Q
         else if (condition == "level") ability.condition = static_condition::level;            // lane U
+        else if (condition == "linked_card_types") ability.condition = static_condition::linked_card_types;   // lane W
         else fail("unknown static condition: " + condition);
     }
     // Lane Q: "during your turn" goes with the rules that ask it as they are used, not with
@@ -3701,8 +3753,17 @@ static static_ability read_static_row(const named_row& row) {
         if (ability.condition_filter.uses_x()) fail("a 'control' condition_filter has no X");
     }
     if (row.supplied("condition_count") != (ability.condition == static_condition::hand_at_most ||
-                                            ability.condition == static_condition::level))
-        fail("condition_count goes with condition 'hand_at_most' or 'level', and only with them");
+                                            ability.condition == static_condition::level ||
+                                            ability.condition == static_condition::linked_card_types))
+        fail("condition_count goes with condition 'hand_at_most', 'level' or 'linked_card_types', and only with them");
+    // Lane W: "As long as there are four or more card types among cards exiled with this creature".
+    if (ability.condition == static_condition::linked_card_types) {
+        ability.condition_count = row.integer("condition_count");
+        if (ability.condition_count < 1 || !ability.affects_self ||
+            (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword))
+            fail("condition 'linked_card_types' is for the source's own adjust_stats or grant_keyword, with a "
+                 "condition_count of 1 or more");
+    }
     if (ability.condition == static_condition::hand_at_most) {
         ability.condition_count = row.integer("condition_count");
         if (ability.condition_count < 0) fail("hand_at_most needs a count of 0 or more");
@@ -3899,8 +3960,11 @@ static void validate_follow_ups(const card& c) {
                                     e.action == effect_action::return_graveyard_to_battlefield ||
                                     e.action == effect_action::return_graveyard_to_owner_battlefield ||
                                     e.action == effect_action::return_top_graveyard_creature ||
-                                    e.action == effect_action::create_token_copy;
+                                    e.action == effect_action::create_token_copy ||
+                                    e.action == effect_action::linked_to_battlefield;   // lane W
         const bool to_exile = e.action == effect_action::exile && e.target == target_kind::permanent;
+        if (e.then_stats && !to_battlefield)
+            fail("then_power and then_toughness need an instruction that puts a card onto the battlefield");
         if (e.then_gains && !to_battlefield) fail("then_gains needs an instruction that puts a card onto the battlefield");
         if (!e.then_subtypes.empty() && !to_battlefield)
             fail("then_subtype needs an instruction that puts a card onto the battlefield");
@@ -3999,14 +4063,30 @@ static void validate_follow_ups(const card& c) {
     });
     if (imprints && sizes_linked)
         fail("variable 'imprinted_colors' and create_linked_token can't share a link");
-    if (!imprints && ((returns_linked || sizes_linked) != marks_linked || (returns_linked && sizes_linked)))
-        fail("link 'exiled_with_source' goes with return_linked or create_linked_token (one of them)");
+    // Lane W: the other readers of "the cards exiled with this".
+    const bool moves_linked = std::any_of(c.effects.begin(), c.effects.end(), [](const effect& e) {
+        return e.action == effect_action::linked_to_battlefield || e.action == effect_action::linked_to_graveyard;
+    });
+    const bool counts_linked = std::any_of(c.statics.begin(), c.statics.end(),
+                                           [](const static_ability& each) {
+                                               return each.condition == static_condition::linked_card_types;
+                                           });
+    const int readers = (returns_linked ? 1 : 0) + (sizes_linked ? 1 : 0) + (moves_linked ? 1 : 0) +
+                        (counts_linked ? 1 : 0);
+    if ((imprints && (moves_linked || counts_linked)) || (!imprints && ((readers > 0) != marks_linked || readers > 1)))
+        fail("link 'exiled_with_source' goes with one reader: return_linked, create_linked_token, "
+             "linked_to_battlefield or linked_to_graveyard, or condition 'linked_card_types'");
     for (const effect& e : c.effects) {
         if (e.link != exile_link::none) {
             const bool exiles = (e.action == effect_action::exile &&
                                  (e.target == target_kind::permanent || e.target == target_kind::creature)) ||
                                 e.action == effect_action::exile_chosen || e.action == effect_action::exile_hand;
-            if (!exiles) fail("link needs an exile of a chosen permanent, exile_chosen or exile_hand");
+            // Lane W: a card exiled from a graveyard is linked only as "a card exiled with this".
+            const bool from_graveyard = e.action == effect_action::exile_graveyard_card ||
+                                        e.action == effect_action::exile_it_from_graveyard;
+            if (!exiles && !(from_graveyard && e.link == exile_link::exiled_with_source))
+                fail("link needs an exile of a chosen permanent, exile_chosen or exile_hand (or 'exiled_with_source' "
+                     "on exile_graveyard_card or exile_it_from_graveyard)");
             if (e.link == exile_link::until_opponent_monarch && e.action != effect_action::exile)
                 fail("link 'until_opponent_monarch' is for an exile of a chosen permanent");
             if (e.event == effect_event::cast || e.event == effect_event::delayed)
@@ -4032,10 +4112,13 @@ static void validate_target_mana_value(const card& c, const effect& e) {
     // "If it's a green card": an earlier instruction of the same ability targets a graveyard card.
     if (e.condition == effect_condition::target_card_matches &&
         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
-            return &earlier < &e && is_graveyard_card_target(earlier.target) && earlier.event == e.event &&
-                   earlier.ability_index == e.ability_index;
+            // Lane W: or one that puts a card exiled with the source into a graveyard ("If it's a land card").
+            return &earlier < &e &&
+                   (is_graveyard_card_target(earlier.target) || earlier.action == effect_action::linked_to_graveyard) &&
+                   earlier.event == e.event && earlier.ability_index == e.ability_index;
         }))
-        fail("target_card_matches needs an earlier instruction of the same ability targeting a graveyard card");
+        fail("target_card_matches needs an earlier instruction of the same ability targeting a graveyard card "
+             "(or a linked_to_graveyard)");
     if (e.amount_is_moved_mana_value) {
         if (e.action != effect_action::lose_life && e.action != effect_action::gain_life)
             fail("amount_from 'moved_mana_value' needs lose_life or gain_life");
@@ -4619,7 +4702,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
 
     if (require_table(db.get(), "card_zone_replacements")) {
         auto rows = prepare(db.get(),
-            "SELECT card_id, kind, life, subtype FROM card_zone_replacements ORDER BY card_id, position;");
+            "SELECT card_id, kind, life, subtype, exile_counter FROM card_zone_replacements ORDER BY card_id, position;");
         while (next_row(db.get(), rows.get())) {
             auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 0), "card_zone_replacements");
             const auto kind = column_string(rows.get(), 1);
@@ -4654,7 +4737,14 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                                                                    subtype.find("||") != std::string::npos)))
                 throw std::runtime_error(c.card_name + ": enter_tapped_unless_control_subtype (and only it) needs a "
                                          "subtype such as 'Forest' or 'Island|Swamp'");
-            c.zone_replacements.push_back({replacement, life, subtype});
+            // Lane W: "exile it with a void counter on it".
+            const bool has_counter = sqlite3_column_type(rows.get(), 4) != SQLITE_NULL;
+            const std::string counter = has_counter ? column_string(rows.get(), 4) : std::string{};
+            if (has_counter && (replacement != zone_replacement_kind::exile_opponents_graveyard_cards || counter.empty() ||
+                                counter.find(' ') != std::string::npos))
+                throw std::runtime_error(c.card_name + ": exile_counter is a counter kind ('void') on "
+                                         "exile_opponents_graveyard_cards");
+            c.zone_replacements.push_back({replacement, life, subtype, counter});
         }
     }
     // Lane S: "You may have this enter as a copy of ..." (rule 707.2).

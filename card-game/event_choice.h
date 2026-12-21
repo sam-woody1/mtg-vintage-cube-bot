@@ -10,7 +10,9 @@ struct Battle;
 
 // legend_rule: options are the permanents sharing a name; the selected one stays (rule 704.5j).
 // mana: options are the mana an effect can add; the selected one is added.
-enum class event_choice_kind { damage_prevention, damage_distribution, draw_replacement, legend_rule, mana };
+// exiled_card (lane W): options are cards in exile (source_id: the card's object ID); the resolving
+// spell or ability acts on the selected one ("Put a card exiled with this artifact into ...").
+enum class event_choice_kind { damage_prevention, damage_distribution, draw_replacement, legend_rule, mana, exiled_card };
 
 struct event_choice_option {
     int source_id;
@@ -45,6 +47,12 @@ struct mana_choice {
     int more = 0;   // how many more times the player picks after this one ("for each counter removed")
 };
 
+// Lane W: a card in exile the resolving spell or ability chooses (resolution_progress::exiled_choice).
+struct exiled_card_choice {
+    int player;
+    std::vector<int> object_ids;
+};
+
 bool pending_game_event(const Battle& b);
 // Starts the legend rule choice for the first player (active player first) who controls two or
 // more legendary permanents with the same name. Returns false if nobody does.
@@ -52,5 +60,7 @@ bool start_legend_rule_choice(Battle& b);
 // Pauses resolution while `player` picks one of `options` to add to their mana pool.
 // `times`: the player picks that many times, one mana each ("one mana of any color for each").
 void start_mana_choice(Battle& b, int player, const std::vector<mana_cost>& options, int times = 1);
+// Lane W: pauses resolution while `player` picks one of these exiled cards (two or more).
+void start_exiled_card_choice(Battle& b, int player, const std::vector<int>& object_ids);
 void continue_after_game_event(Battle& b);
 }

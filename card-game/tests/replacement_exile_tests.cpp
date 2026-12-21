@@ -28,6 +28,7 @@ target at(int id) {
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
     const permanent* object(int id) const { return find_permanent(b, id); }
+    permanent* find(int id) { return find_permanent(b, id); }
     int power(int id) const { return object(id) ? current_power(b, *object(id)) : -100; }
     int toughness(int id) const { return object(id) ? current_toughness(b, *object(id)) : -100; }
     // Deals `amount` noncombat damage to a permanent from an outside source.
@@ -152,6 +153,165 @@ void test_damage_heals(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(!g.object(other));   // 5 damage at once: lethal
 }
 
+target in_graveyard(int id) {
+    target t;
+    t.graveyard_id = id;
+    return t;
+}
+
+// The object ID of the card named `name` in exile; 0 if there is none.
+int exiled(const Battle& b, const std::string& name) {
+    for (const auto& each : b.exile)
+        if (each.source->card_name == name) return each.id;
+    return 0;
+}
+
+void test_linked_card_types(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int warden = f.field(0, "Relic Warden");
+    const int other = f.field(0, "Relic Warden");
+    const int bolt = add_to_graveyard(f.b, 1, f.get("Lightning Bolt"));
+    const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
+    const int shock = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    CHECK(f.activate(0, warden, 1, {in_graveyard(bolt)}, pool_of(0, 0, 0, 0, 0, 1)));
+    resolve_pending(f.b);
+    CHECK(f.power(warden) == 1);   // one card type
+    CHECK(f.activate(0, other, 1, {in_graveyard(bear)}, pool_of(0, 0, 0, 0, 0, 1)));
+    resolve_pending(f.b);
+    CHECK(f.power(warden) == 1 && f.power(other) == 1);   // the creature card is the other's
+    CHECK(f.activate(0, warden, 1, {in_graveyard(shock)}, pool_of(0, 0, 0, 0, 0, 1)));
+    resolve_pending(f.b);
+    CHECK(f.power(warden) == 1);   // two instants are one card type
+    const int bear2 = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
+    CHECK(f.activate(0, warden, 1, {in_graveyard(bear2)}, pool_of(0, 0, 0, 0, 0, 1)));
+    resolve_pending(f.b);
+    CHECK(f.power(warden) == 3 && f.toughness(warden) == 3);   // an instant and a creature
+    // A card that leaves exile no longer counts.
+    engine_detail::move_card(f.b, exiled(f.b, "Grizzly Bear"), {zone::graveyard});
+    engine_detail::move_card(f.b, exiled(f.b, "Grizzly Bear"), {zone::graveyard});
+    CHECK(f.power(warden) == 1);
+}
+
+void test_linked_to_battlefield(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int jar = f.field(0, "Spirit Jar");
+    const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
+    const int bolt = add_to_graveyard(f.b, 1, f.get("Lightning Bolt"));
+    CHECK(f.activate(0, jar, 1, {in_graveyard(bear)}));
+    resolve_pending(f.b);
+    f.find(jar)->tapped = false;
+    CHECK(f.activate(0, jar, 1, {in_graveyard(bolt)}));
+    resolve_pending(f.b);
+    CHECK(exiled(f.b, "Grizzly Bear") && exiled(f.b, "Lightning Bolt"));
+    f.find(jar)->tapped = false;
+    CHECK(f.activate(0, jar, 2, {}, pool_of(0, 0, 0, 0, 0, 2)));
+    CHECK(!f.object(jar));   // sacrificed as a cost; the cards are still linked to it
+    resolve_pending(f.b);
+    const int spirit = f.first(0, "Grizzly Bear");
+    CHECK(spirit != 0 && f.object(spirit)->controller == 0);
+    if (!spirit) return;
+    CHECK(f.power(spirit) == 1 && f.toughness(spirit) == 1);
+    CHECK(current_has_keyword(f.b, *f.object(spirit), keyword::flying) && f.counters(spirit, "flying") == 1);
+    CHECK(current_has_subtype(f.b, *f.object(spirit), "Spirit") && current_has_type(f.b, *f.object(spirit), card_type::creature));
+    CHECK(exiled(f.b, "Lightning Bolt") != 0);   // not a creature card: it stays
+    // It stays a 1/1 Spirit past the turn.
+    advance_to(f.b, turn_step::cleanup);
+    f.next_upkeep_of(1);
+    CHECK(f.power(spirit) == 1 && current_has_subtype(f.b, *f.object(spirit), "Spirit"));
+}
+
+void test_linked_to_graveyard(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int press = f.field(0, "Coin Press");
+    set_hand(f.b, 0, {f.get("Forest"), f.get("Lightning Bolt")});
+    // Discarding asks "you may exile that card"; both are.
+    for (int i = 0; i < 2; ++i) {
+        engine_detail::discard_cards(f.b, {f.b.players[0].hand.front().id});
+        engine_detail::grant_priority(f.b, 0);
+        for (int step = 0; step < 4; ++step) {
+            if (trigger_choice_player(f.b) == 0) CHECK(choose_trigger(f.b, 0, 0));
+            else if (const auto ask = optional_choice_for(f.b, 0)) CHECK(choose_optional(f.b, 0, ask->request_id, true));
+            else if (f.b.priority.stack.empty() || !pass_pair(f.b)) break;
+        }
+    }
+    CHECK(exiled(f.b, "Forest") && exiled(f.b, "Lightning Bolt") && f.b.players[0].graveyard.empty());
+    // {T}: two cards are linked: choose one.
+    CHECK(f.activate(0, press, 2, {}));
+    pass_pair(f.b);
+    auto choice = event_choice_for(f.b, 0);
+    CHECK(choice && choice->kind == event_choice_kind::exiled_card && choice->options.size() == 2);
+    if (!choice) return;
+    int forest = -1;
+    for (std::size_t i = 0; i < choice->options.size(); ++i)
+        if (choice->options[i].source_id == exiled(f.b, "Forest")) forest = static_cast<int>(i);
+    CHECK(choose_game_event(f.b, 0, choice->id, forest));
+    resolve_pending(f.b);
+    CHECK(f.b.players[0].graveyard.size() == 1 && f.count(0, "Squire") == 1);   // a land card: a Squire
+    // One left: no choice. A nonland card: no Squire.
+    f.find(press)->tapped = false;
+    CHECK(f.activate(0, press, 2, {}));
+    resolve_pending(f.b);
+    CHECK(!event_choice_for(f.b, 0) && f.b.players[0].graveyard.size() == 2 && f.count(0, "Squire") == 1);
+    // None left: nothing.
+    f.find(press)->tapped = false;
+    CHECK(f.activate(0, press, 2, {}));
+    resolve_pending(f.b);
+    CHECK(f.b.players[0].graveyard.size() == 2 && f.count(0, "Squire") == 1);
+    // Declining the exile leaves the card in the graveyard.
+    set_hand(f.b, 0, {f.get("Forest")});
+    engine_detail::discard_cards(f.b, {f.b.players[0].hand.front().id});
+    engine_detail::grant_priority(f.b, 0);
+    for (int step = 0; step < 4; ++step) {
+        if (trigger_choice_player(f.b) == 0) CHECK(choose_trigger(f.b, 0, 0));
+        else if (const auto ask = optional_choice_for(f.b, 0)) CHECK(choose_optional(f.b, 0, ask->request_id, false));
+        else if (f.b.priority.stack.empty() || !pass_pair(f.b)) break;
+    }
+    CHECK(f.b.players[0].graveyard.size() == 3 && !exiled(f.b, "Forest"));
+}
+
+void test_marked_exile(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int reaper = f.field(0, "Void Reaper");
+    const int bear = f.field(1, "Grizzly Bear");
+    set_hand(f.b, 1, {f.get("Lightning Bolt"), f.get("Forest")});
+    engine_detail::discard_cards(f.b, {f.b.players[1].hand.front().id, f.b.players[1].hand.back().id});
+    engine_detail::move_battlefield_to_graveyard(f.b, {bear});
+    set_hand(f.b, 0, {f.get("Forest")});
+    engine_detail::discard_cards(f.b, {f.b.players[0].hand.front().id});
+    resolve_pending(f.b);
+    CHECK(f.b.players[1].graveyard.empty() && f.b.players[0].graveyard.size() == 1);   // only the opponent's
+    const int bolt = exiled(f.b, "Lightning Bolt");
+    CHECK(bolt && exiled(f.b, "Grizzly Bear") && exiled(f.b, "Forest"));
+    CHECK(f.b.exile_counters[bolt]["void"] == 1);
+    // A card exiled some other way has no void counter.
+    const int other = add_to_graveyard(f.b, 1, f.get("Lightning Bolt"));
+    engine_detail::move_card(f.b, other, {zone::exile});
+    CHECK(f.activate(0, reaper, 1, {}));
+    CHECK(!f.object(reaper));
+    pass_pair(f.b);
+    const auto choice = event_choice_for(f.b, 0);
+    CHECK(choice && choice->kind == event_choice_kind::exiled_card && choice->options.size() == 3);
+    if (!choice) return;
+    int bear_option = -1;
+    for (std::size_t i = 0; i < choice->options.size(); ++i)
+        if (choice->options[i].source_id == exiled(f.b, "Grizzly Bear")) bear_option = static_cast<int>(i);
+    CHECK(choose_game_event(f.b, 0, choice->id, bear_option));
+    resolve_pending(f.b);
+    const int card = exiled(f.b, "Grizzly Bear");
+    const auto options = temporary_cast_options(f.b, 0, card);
+    CHECK(options.size() == 1 && temporary_cast_options(f.b, 0, bolt).empty());
+    if (options.empty()) return;
+    f.b.players[0].mana = {};
+    engine_detail::grant_priority(f.b, 0);
+    CHECK(apply_game_action(f.b, {0, permitted_cast_action{card, options.front().id, {}, std::nullopt, {}}}));
+    resolve_pending(f.b);
+    CHECK(f.first(0, "Grizzly Bear") != 0);   // free, and under your control
+    // The permission ends with the turn.
+    advance_to(f.b, turn_step::cleanup);
+    f.next_upkeep_of(1);
+    CHECK(f.b.cast_permissions.empty() || temporary_cast_options(f.b, 0, bolt).empty());
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_draw_replacements SET token_card_id = NULL WHERE card_id = 640", "a token replacement with no token"},
@@ -166,6 +326,40 @@ void test_rejected_rows() {
          "a connive draw for an opponent"},
         {"UPDATE card_static_abilities SET affects = NULL WHERE card_id = 643", "healing nothing"},
         {"UPDATE card_static_abilities SET affects = NULL, filter = 'creature' WHERE card_id = 643", "healing others"},
+        // Linked and marked exile.
+        {"DELETE FROM card_static_abilities WHERE card_id = 644", "a linked exile nothing reads"},
+        {"UPDATE card_static_abilities SET condition_count = 0 WHERE card_id = 644", "no card types"},
+        {"UPDATE card_static_abilities SET condition_count = NULL WHERE card_id = 644", "card types without a count"},
+        {"UPDATE card_static_abilities SET affects = NULL, filter = 'creature' WHERE card_id = 644",
+         "linked card types for other creatures"},
+        {"UPDATE card_effects SET link = NULL WHERE card_id = 644", "card types of nothing linked"},
+        {"UPDATE card_effects SET link = 'until_source_leaves' WHERE card_id = 644", "a graveyard card back to the battlefield"},
+        {"UPDATE card_effects SET choice_filter = NULL WHERE card_id = 645 AND ability_index = 2", "linked cards of no kind"},
+        {"UPDATE card_effects SET counter_kind = NULL WHERE card_id = 645 AND ability_index = 2", "an amount of no counter"},
+        {"UPDATE card_effects SET then_toughness = NULL WHERE card_id = 645 AND ability_index = 2", "a power alone"},
+        {"UPDATE card_effects SET then_power = -1 WHERE card_id = 645 AND ability_index = 2", "a negative power"},
+        {"UPDATE card_effects SET then_power = 1, then_toughness = 1 WHERE card_id = 645 AND ability_index = 1",
+         "a 1/1 that goes to exile"},
+        {"UPDATE card_effects SET optional = 1 WHERE card_id = 645 AND ability_index = 2", "a may on the return"},
+        {"UPDATE card_effects SET event = 'triggered' WHERE card_id = 645 AND ability_index = 2", "a triggered return"},
+        {"UPDATE card_effects SET target = 'you' WHERE card_id = 646 AND ability_index = 1 AND event = 'triggered'",
+         "exiling that card with a target"},
+        {"UPDATE card_triggers SET event = 'player_attacks' WHERE card_id = 646", "exiling a card no event names"},
+        {"UPDATE card_triggers SET once_per_batch = 1 WHERE card_id = 646", "exiling 'one or more' cards"},
+        {"UPDATE card_effects SET condition = 'if_you_did' WHERE card_id = 646 AND event = 'triggered'",
+         "a condition on that exile"},
+        {"UPDATE card_effects SET optional = 1 WHERE card_id = 646 AND action = 'linked_to_graveyard'",
+         "a may on the graveyard move"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 646 AND action = 'linked_to_graveyard'",
+         "an amount on the graveyard move"},
+        {"DELETE FROM card_effects WHERE card_id = 646 AND action = 'linked_to_graveyard'",
+         "a land card check with nothing moved"},
+        {"UPDATE card_effects SET counter_kind = 'ice' WHERE card_id = 647", "a counter no replacement puts"},
+        {"UPDATE card_effects SET counter_kind = NULL WHERE card_id = 647", "marked with nothing"},
+        {"UPDATE card_zone_replacements SET exile_counter = NULL WHERE card_id = 647", "void counters never put"},
+        {"UPDATE card_zone_replacements SET exile_counter = '' WHERE card_id = 647", "an empty counter"},
+        {"UPDATE card_zone_replacements SET kind = 'enter_tapped' WHERE card_id = 647", "a counter on entering tapped"},
+        {"UPDATE card_effects SET target = 'you' WHERE card_id = 647", "playing a marked card with a target"},
     };
     expect_rejected_rows(rows, "lane W replacement rows");
 }
@@ -176,5 +370,9 @@ void run_replacement_exile_tests(const std::vector<card>& deck, const std::vecto
     test_extra_draws(deck, all);
     test_connive_extra_draw(deck, all);
     test_damage_heals(deck, all);
+    test_linked_card_types(deck, all);
+    test_linked_to_battlefield(deck, all);
+    test_linked_to_graveyard(deck, all);
+    test_marked_exile(deck, all);
     test_rejected_rows();
 }

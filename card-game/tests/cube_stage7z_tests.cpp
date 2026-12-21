@@ -19,7 +19,8 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage7z_cards_with_tests = {
-    "Hullbreacher", "Quantum Riddler", "Leader, Super-Genius", "Wolverine, Fierce Fighter"};
+    "Hullbreacher", "Quantum Riddler", "Leader, Super-Genius", "Wolverine, Fierce Fighter",
+    "Keen-Eyed Curator", "Currency Converter", "Ghost Vacuum", "Dauthi Voidwalker"};
 
 namespace {
 target at(int id) {
@@ -31,6 +32,7 @@ target at(int id) {
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
     const permanent* object(int id) const { return find_permanent(b, id); }
+    permanent* find(int id) { return find_permanent(b, id); }
     int power(int id) const { return object(id) ? current_power(b, *object(id)) : -100; }
     int toughness(int id) const { return object(id) ? current_toughness(b, *object(id)) : -100; }
     std::size_t hand(int player) const { return b.players[player].hand.size(); }
@@ -172,6 +174,175 @@ void test_wolverine(const std::vector<card>& deck, const std::vector<card>& all)
     resolve_pending(g.b);
     report(g.first(0, name) != 0 && g.object(g.first(0, name))->damage_marked == 0, name, "no fight");
 }
+
+target player(int index) {
+    target t;
+    t.player_index = index;
+    return t;
+}
+
+target in_graveyard(int id) {
+    target t;
+    t.graveyard_id = id;
+    return t;
+}
+
+int exiled(const Battle& b, const std::string& name) {
+    for (const auto& each : b.exile)
+        if (each.source->card_name == name) return each.id;
+    return 0;
+}
+
+// Answers the triggers, "you may" questions (with `yes`) and passes until the stack is empty.
+void settle(Battle& b, bool yes) {
+    for (int step = 0; step < 12; ++step) {
+        if (const int chooser = trigger_choice_player(b); chooser >= 0) CHECK(choose_trigger(b, chooser, 0));
+        else if (const auto ask = optional_choice_for(b, optional_choice_player(b))) {
+            CHECK(choose_optional(b, optional_choice_player(b), ask->request_id, yes));
+        } else if (b.priority.stack.empty() || !pass_pair(b)) {
+            break;
+        }
+    }
+}
+
+void test_keen_eyed_curator(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Keen-Eyed Curator";
+    fixture f(deck, all);
+    const int curator = f.field(0, name);
+    report(f.power(curator) == 3 && f.toughness(curator) == 3, name, "a 3/3");
+    const char* cards[] = {"Lightning Bolt", "Grizzly Bear", "Forest", "Sol Ring"};
+    for (int i = 0; i < 4; ++i) {
+        const int card = add_to_graveyard(f.b, i % 2, f.get(cards[i]));
+        report(f.activate(0, curator, 1, {in_graveyard(card)}, pool_of(0, 0, 0, 0, 0, 1)), name,
+               "{1}: exile target card from a graveyard");
+        resolve_pending(f.b);
+        if (i < 3)
+            report(f.power(curator) == 3 && !current_has_keyword(f.b, *f.object(curator), keyword::trample), name,
+                   "fewer than four card types exiled with it: no bonus");
+    }
+    report(f.power(curator) == 7 && f.toughness(curator) == 7 &&
+               current_has_keyword(f.b, *f.object(curator), keyword::trample),
+           name, "instant, creature, land and artifact: +4/+4 and trample");
+    // Cards exiled by another Curator aren't "exiled with this creature".
+    fixture g(deck, all);
+    const int mine = g.field(0, name);
+    const int other = g.field(0, name);
+    for (int i = 0; i < 4; ++i) {
+        const int card = add_to_graveyard(g.b, 1, g.get(cards[i]));
+        CHECK(g.activate(0, i < 3 ? mine : other, 1, {in_graveyard(card)}, pool_of(0, 0, 0, 0, 0, 1)));
+        resolve_pending(g.b);
+    }
+    report(g.power(mine) == 3 && g.power(other) == 3, name, "each counts only its own exiled cards");
+}
+
+void test_currency_converter(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Currency Converter";
+    fixture f(deck, all);
+    const int converter = f.field(0, name);
+    set_hand(f.b, 0, {f.get("Forest")});
+    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    // {2}, {T}: draw a card, then discard a card.
+    report(f.activate(0, converter, 2, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "{2}, {T}: loot");
+    const auto discard = f.until_hand_choice(0);
+    report(discard && discard->cards.size() == 2, name, "drew the Bolt; discard a card");
+    if (!discard) return;
+    int bolt = 0;
+    for (const auto& each : discard->cards)
+        if (each.name == "Lightning Bolt") bolt = each.object_id;
+    CHECK(choose_hand_cards(f.b, 0, discard->request_id, {bolt}));
+    settle(f.b, true);
+    report(exiled(f.b, "Lightning Bolt") != 0 && f.b.players[0].graveyard.empty(), name,
+           "whenever you discard a card, you may exile it from your graveyard");
+    // {T}: put it into its owner's graveyard; a nonland card makes a 2/2 black Rogue.
+    f.find(converter)->tapped = false;
+    report(f.activate(0, converter, 3, {}), name, "{T}: put a card exiled with it into a graveyard");
+    resolve_pending(f.b);
+    const int rogue = f.first(0, "Rogue");
+    report(f.b.players[0].graveyard.size() == 1 && rogue != 0 && f.power(rogue) == 2 && f.toughness(rogue) == 2 &&
+               (printed_colors(*f.object(rogue)->source) & color_bit(card_color::black)) != 0 &&
+               f.count(0, "Treasure") == 0,
+           name, "a nonland card: a 2/2 black Rogue");
+    // A land card makes a Treasure.
+    engine_detail::discard_cards(f.b, {f.b.players[0].hand.front().id});
+    engine_detail::grant_priority(f.b, 0);
+    settle(f.b, true);
+    f.find(converter)->tapped = false;
+    CHECK(f.activate(0, converter, 3, {}));
+    resolve_pending(f.b);
+    report(f.count(0, "Treasure") == 1 && f.count(0, "Rogue") == 1, name, "a land card: a Treasure");
+    // With nothing exiled with it, nothing happens.
+    f.find(converter)->tapped = false;
+    CHECK(f.activate(0, converter, 3, {}));
+    resolve_pending(f.b);
+    report(f.count(0, "Treasure") == 1 && f.count(0, "Rogue") == 1, name, "nothing exiled with it: nothing");
+    // The opponent's discards don't trigger it.
+    set_hand(f.b, 1, {f.get("Forest")});
+    engine_detail::discard_cards(f.b, {f.b.players[1].hand.front().id});
+    engine_detail::grant_priority(f.b, 0);
+    report(trigger_choice_player(f.b) < 0 && optional_choice_player(f.b) < 0, name, "only your discards");
+}
+
+void test_ghost_vacuum(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Ghost Vacuum";
+    fixture f(deck, all);
+    const int vacuum = f.field(0, name);
+    const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
+    const int bolt = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    report(f.activate(0, vacuum, 1, {in_graveyard(bear)}), name, "{T}: exile target card from a graveyard");
+    resolve_pending(f.b);
+    f.find(vacuum)->tapped = false;
+    CHECK(f.activate(0, vacuum, 1, {in_graveyard(bolt)}));
+    resolve_pending(f.b);
+    f.find(vacuum)->tapped = false;
+    // Activate only as a sorcery.
+    advance_to(f.b, turn_step::upkeep);
+    f.next_upkeep_of(0);
+    f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 6);
+    engine_detail::grant_priority(f.b, 0);
+    report(!apply_game_action(f.b, {0, activate_action{vacuum, 2, {}, {}}}), name, "not during the upkeep");
+    advance_to(f.b, turn_step::main1);
+    resolve_pending(f.b);
+    report(f.activate(0, vacuum, 2, {}, pool_of(0, 0, 0, 0, 0, 6)), name, "{6}, {T}, sacrifice it, in a main phase");
+    resolve_pending(f.b);
+    const int spirit = f.first(0, "Grizzly Bear");
+    report(spirit != 0 && !f.object(vacuum), name, "the creature card enters under your control");
+    if (!spirit) return;
+    report(f.power(spirit) == 1 && f.toughness(spirit) == 1 && f.counters(spirit, "flying") == 1 &&
+               current_has_keyword(f.b, *f.object(spirit), keyword::flying) &&
+               current_has_subtype(f.b, *f.object(spirit), "Spirit"),
+           name, "a 1/1 Spirit with a flying counter");
+    report(exiled(f.b, "Lightning Bolt") != 0, name, "noncreature cards stay in exile");
+}
+
+void test_dauthi_voidwalker(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Dauthi Voidwalker";
+    fixture f(deck, all);
+    const int dauthi = f.field(0, name);
+    report(current_has_keyword(f.b, *f.object(dauthi), keyword::shadow), name, "shadow");
+    // The opponent's Bolt goes to exile with a void counter instead of their graveyard.
+    engine_detail::grant_priority(f.b, 1);
+    CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) > 0);
+    resolve_pending(f.b);
+    const int bolt = exiled(f.b, "Lightning Bolt");
+    report(bolt != 0 && f.b.players[1].graveyard.empty() && f.b.exile_counters[bolt]["void"] == 1, name,
+           "an opponent's card is exiled with a void counter instead");
+    set_hand(f.b, 0, {f.get("Forest")});
+    engine_detail::discard_cards(f.b, {f.b.players[0].hand.front().id});
+    report(f.b.players[0].graveyard.size() == 1, name, "your own cards go to your graveyard");
+    // {T}, Sacrifice: you may play it this turn without paying its mana cost.
+    report(f.activate(0, dauthi, 1, {}), name, "{T}, sacrifice it");
+    resolve_pending(f.b);
+    const auto options = temporary_cast_options(f.b, 0, bolt);
+    report(options.size() == 1, name, "you may play the Bolt");
+    if (options.empty()) return;
+    f.b.players[0].mana = {};
+    engine_detail::grant_priority(f.b, 0);
+    report(apply_game_action(f.b, {0, permitted_cast_action{bolt, options.front().id, {player(1)}, std::nullopt, {}}}),
+           name, "without paying its mana cost");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == 17 && f.b.players[1].graveyard.size() == 1, name,
+           "it deals 3; with the Voidwalker gone, it goes to its owner's graveyard");
+}
 }
 
 void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -179,4 +350,8 @@ void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<car
     test_quantum_riddler(deck, all);
     test_leader(deck, all);
     test_wolverine(deck, all);
+    test_keen_eyed_curator(deck, all);
+    test_currency_converter(deck, all);
+    test_ghost_vacuum(deck, all);
+    test_dauthi_voidwalker(deck, all);
 }

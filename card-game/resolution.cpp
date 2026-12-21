@@ -140,7 +140,7 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
 
 bool has_follow_ups(const effect& instruction) {
     return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
-           !instruction.then_subtypes.empty() ||
+           !instruction.then_subtypes.empty() || instruction.then_stats ||
            instruction.then_play != impulse_play::none;
 }
 
@@ -166,6 +166,7 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
     const bool exiled = instruction.action == effect_action::exile || instruction.action == effect_action::exile_chosen ||
                         instruction.action == effect_action::exile_hand ||
                         instruction.action == effect_action::exile_graveyard_card ||
+                        instruction.action == effect_action::exile_it_from_graveyard ||   // lane W
                         instruction.action == effect_action::exile_library_top ||
                         instruction.action == effect_action::exile_library ||
                         instruction.action == effect_action::exile_graveyard_random ||
@@ -216,6 +217,14 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
             named.change.subtypes = instruction.then_subtypes;
             named.expires_at_cleanup = false;
             add_continuous_effect(b, named);
+        }
+        if (instruction.then_stats) {   // lane W: "Each of them is a 1/1 ..." (layer 7b)
+            continuous_effect sized;
+            sized.target_id = object_id;
+            sized.change.operation = continuous_operation::set_stats;
+            sized.change.stats = *instruction.then_stats;
+            sized.expires_at_cleanup = false;
+            add_continuous_effect(b, sized);
         }
         if (instruction.then_delayed)
             b.delayed_triggers.push_back({entry.source, entry.controller, entry.ability_index, entry.source_object_id,
@@ -976,6 +985,42 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             b.turn_triggers.push_back(std::move(granted));
             return false;
         }
+        case effect_action::exile_it_from_graveyard: {   // lane W: "exile that card from your graveyard"
+            const int id = entry.event_moved_id > 0 ? entry.event_moved_id : entry.event_object_id;
+            const auto location = locate_card(b, id);
+            if (!location || location->area != zone::graveyard) return false;
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, {identity_of(b, id)});
+            move_card(b, id, {zone::exile});
+            apply_follow_ups(b, entry, progress);
+            return must_wait();
+        }
+        case effect_action::linked_to_battlefield: {
+            // Lane W: "Put each creature card exiled with this artifact onto the battlefield under your
+            // control with a flying counter on it": they move together, and the link ends for them.
+            std::vector<zone_move> moves;
+            std::vector<int> cards;
+            auto& links = b.linked_exiles;
+            for (auto it = links.begin(); it != links.end();) {
+                bool moved = false;
+                if (it->source_object_id == entry.source_object_id && !it->on_leave && it->until_monarch_opponent_of < 0)
+                    for (const auto& each : b.exile)
+                        if (each.identity.id == it->card &&
+                            matches_filter(instruction.card_choice(), card_filter_subject(each.source, entry.controller),
+                                           entry.controller)) {
+                            zone_destination to{zone::battlefield, entry.controller};
+                            to.counter_kind = instruction.counter_kind;
+                            to.counters = instruction.counter_kind.empty() ? 0 : instruction.amount;
+                            moves.push_back({each.id, to});
+                            cards.push_back(each.identity.id);
+                            moved = true;
+                        }
+                it = moved ? links.erase(it) : std::next(it);
+            }
+            if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, cards);
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            apply_follow_ups(b, entry, progress);
+            return must_wait();
+        }
         case effect_action::return_it_from_graveyard:
         case effect_action::shuffle_it_into_library: {
             // "It" is the card the event's object became in the graveyard; one that has left the
@@ -1319,6 +1364,66 @@ bool resolve_play_hidden(Battle& b, const stack_entry& entry, resolution_progres
     return true;
 }
 
+// Lane W: the exiled cards linked_to_graveyard (the cards exiled with the source) or
+// play_marked_exiled (cards an opponent owns with a counter_kind counter on them) chooses among.
+std::vector<int> exiled_candidates(const Battle& b, const stack_entry& entry, const effect& instruction) {
+    std::vector<int> ids;
+    for (const auto& each : b.exile) {
+        if (instruction.action == effect_action::linked_to_graveyard) {
+            if (std::any_of(b.linked_exiles.begin(), b.linked_exiles.end(), [&](const linked_exile& link) {
+                    return link.source_object_id == entry.source_object_id && link.card == each.identity.id &&
+                           !link.on_leave && link.until_monarch_opponent_of < 0;
+                }))
+                ids.push_back(each.id);
+            continue;
+        }
+        const auto marked = b.exile_counters.find(each.id);
+        if (each.identity.owner != entry.controller && marked != b.exile_counters.end()) {
+            const auto counters = marked->second.find(instruction.counter_kind);
+            if (counters != marked->second.end() && counters->second > 0) ids.push_back(each.id);
+        }
+    }
+    return ids;
+}
+
+// Lane W: "Put a card exiled with this artifact into its owner's graveyard" and "Choose an exiled
+// card an opponent owns with a void counter on it. You may play it this turn without paying its
+// mana cost". The controller chooses when there are two or more. True if resolution has to wait.
+bool resolve_exiled_choice(Battle& b, const stack_entry& entry, resolution_progress& progress,
+                           const effect& instruction) {
+    int chosen = 0;
+    if (progress.exiled_choice) {
+        chosen = *std::exchange(progress.exiled_choice, std::nullopt);
+    } else {
+        const auto ids = exiled_candidates(b, entry, instruction);
+        if (ids.empty()) return false;
+        if (ids.size() > 1) {
+            engine_detail::start_exiled_card_choice(b, entry.controller, ids);
+            return true;
+        }
+        chosen = ids.front();
+    }
+    const auto location = engine_detail::locate_card(b, chosen);
+    if (!location || location->area != zone::exile) return false;
+    if (instruction.action == effect_action::play_marked_exiled) {
+        play_permission_terms terms;
+        terms.lands = true;   // "play": a land card may be played (with a land play)
+        grant_temporary_cast_permission(b, entry.controller, chosen, mana_cost{}, false, false, terms);
+        return false;
+    }
+    // "If it's a land card, ..." reads the card as it was in exile.
+    progress.target_card = card_ref{engine_detail::definition_at(b, *location)};
+    const int card = engine_detail::identity_at(b, *location).id;
+    auto& links = b.linked_exiles;
+    links.erase(std::remove_if(links.begin(), links.end(),
+                               [&](const linked_exile& link) {
+                                   return link.source_object_id == entry.source_object_id && link.card == card;
+                               }),
+                links.end());
+    engine_detail::move_card(b, chosen, {zone::graveyard});
+    return false;
+}
+
 // Lane U: cascade's last step: the cards it exiled that are still in exile go on the bottom of
 // their owner's library in a random order.
 void cascade_to_bottom(Battle& b, resolution_progress& progress) {
@@ -1640,6 +1745,13 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         if (instruction.action == effect_action::play_hidden) {   // lane V
             if (resolve_play_hidden(b, entry, progress, instruction)) return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::linked_to_graveyard ||
+            instruction.action == effect_action::play_marked_exiled) {   // lane W
+            if (resolve_exiled_choice(b, entry, progress, instruction)) return;
             ++progress.next_effect;
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;

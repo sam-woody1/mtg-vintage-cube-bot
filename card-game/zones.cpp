@@ -95,7 +95,11 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             break;
         case zone::hand: owner.hand.push_back(std::move(object)); break;
         case zone::graveyard: owner.graveyard.push_back(std::move(object)); break;
-        case zone::exile: b.exile.push_back(std::move(object)); break;
+        case zone::exile:
+            // Lane W: "exile it with a void counter on it".
+            if (!to.counter_kind.empty() && to.counters > 0) b.exile_counters[new_id][to.counter_kind] += to.counters;
+            b.exile.push_back(std::move(object));
+            break;
         case zone::battlefield: {
             permanent incoming{std::move(object), controller};
             incoming.tapped = to.enters_tapped;

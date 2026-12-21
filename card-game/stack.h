@@ -187,6 +187,9 @@ struct resolution_progress {
     int pile_player = -1;
     std::vector<int> pile;
     std::optional<bool> flip_won;   // this ability's last coin flip (flip_coin), if it has flipped
+    // Lane W: the exiled card (object ID) the controller chose for the current instruction (linked_to_graveyard,
+    // play_marked_exiled), once chosen.
+    std::optional<int> exiled_choice;
     // The physical card (card_identity::id) the last return_it instruction returned to the
     // battlefield ("If it entered under your control"); 0: none.
     int returned_card = 0;

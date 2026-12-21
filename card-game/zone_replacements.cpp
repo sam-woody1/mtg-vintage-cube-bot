@@ -293,6 +293,10 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
             const bool sacrificed = plan.move.destination.sacrificed;
             plan.move.destination = {zone::exile};
             plan.move.destination.sacrificed = sacrificed;
+            if (!source.rule.counter_kind.empty()) {   // lane W: "with a void counter on it"
+                plan.move.destination.counter_kind = source.rule.counter_kind;
+                plan.move.destination.counters = 1;
+            }
             break;
         }
         case zone_replacement_kind::shuffle_into_library_instead: {

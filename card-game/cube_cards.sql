@@ -881,6 +881,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1137, 'Creature');
 INSERT INTO card_subtypes VALUES (1137, 'Human'), (1137, 'Wizard');
 
+-- Dauthi Voidwalker (CubeList.txt line 138) https://scryfall.com/card/tdc/176/dauthi-voidwalker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1138, 'Dauthi Voidwalker', '{B}{B}', 'Shadow (This creature can block or be blocked by only creatures with shadow.)
+If a card would be put into an opponent''s graveyard from anywhere, instead exile it with a void counter on it.
+{T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1138, 'Creature');
+INSERT INTO card_subtypes VALUES (1138, 'Dauthi'), (1138, 'Rogue');
+INSERT INTO card_keywords VALUES (1138, 'shadow');
+
 -- Deep-Cavern Bat (CubeList.txt line 139) https://scryfall.com/card/lci/102/deep-cavern-bat
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1139, 'Deep-Cavern Bat', '{1}{B}', 'Flying, lifelink
@@ -1700,6 +1709,13 @@ Eternalize {2}{G}{G} ({2}{G}{G}, Exile this card from your graveyard: Create a t
 INSERT INTO card_types VALUES (1266, 'Creature');
 INSERT INTO card_subtypes VALUES (1266, 'Snake'), (1266, 'Druid');
 
+-- Keen-Eyed Curator (CubeList.txt line 267) https://scryfall.com/card/blb/181/keen-eyed-curator
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1267, 'Keen-Eyed Curator', '{G}{G}', 'As long as there are four or more card types among cards exiled with this creature, it gets +4/+4 and has trample.
+{1}: Exile target card from a graveyard.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1267, 'Creature');
+INSERT INTO card_subtypes VALUES (1267, 'Raccoon'), (1267, 'Scout');
+
 -- Lotus Cobra (CubeList.txt line 268) https://scryfall.com/card/trc/466/lotus-cobra
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1268, 'Lotus Cobra', '{1}{G}', 'Landfall — Whenever a land you control enters, add one mana of any color.', 2, 1, NULL);
@@ -2163,10 +2179,23 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 When this artifact is put into a graveyard from the battlefield, draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1335, 'Artifact');
 
+-- Currency Converter (CubeList.txt line 336) https://scryfall.com/card/frc/55/currency-converter
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1336, 'Currency Converter', '{1}', 'Whenever you discard a card, you may exile that card from your graveyard.
+{2}, {T}: Draw a card, then discard a card.
+{T}: Put a card exiled with this artifact into its owner''s graveyard. If it''s a land card, create a Treasure token. If it''s a nonland card, create a 2/2 black Rogue creature token.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1336, 'Artifact');
+
 -- Expedition Map (CubeList.txt line 337) https://scryfall.com/card/fdn/724/expedition-map
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1337, 'Expedition Map', '{1}', '{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1337, 'Artifact');
+
+-- Ghost Vacuum (CubeList.txt line 338) https://scryfall.com/card/dsk/248/ghost-vacuum
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1338, 'Ghost Vacuum', '{1}', '{T}: Exile target card from a graveyard.
+{6}, {T}, Sacrifice this artifact: Put each creature card exiled with this artifact onto the battlefield under your control with a flying counter on it. Each of them is a 1/1 Spirit in addition to its other types. Activate only as a sorcery.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1338, 'Artifact');
 
 -- Lavaspur Boots (CubeList.txt line 339) https://scryfall.com/card/otj/243/lavaspur-boots
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

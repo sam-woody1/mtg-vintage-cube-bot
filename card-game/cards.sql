@@ -348,6 +348,9 @@ CREATE TABLE card_zone_replacements (
     -- Lane S, enter_tapped_unless_control_subtype only: "This land enters tapped unless you control
     -- a Forest": 'Forest' (alternatives separated by '|'), read from current subtypes.
     subtype TEXT CHECK ((kind = 'enter_tapped_unless_control_subtype') = (subtype IS NOT NULL)),
+    -- Lane W, exile_opponents_graveyard_cards only: "exile it with a void counter on it": the kind
+    -- of counter the exiled card gets ('void'), read by the play_marked_exiled action.
+    exile_counter TEXT,
     PRIMARY KEY (card_id, position)
 );
 
@@ -569,9 +572,11 @@ CREATE TABLE card_static_abilities (
     spell_filter TEXT,
     player TEXT CHECK (player IN ('you', 'opponent', 'each')),
     condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most', 'your_turn',
-                                        'level')),
+                                        'level', 'linked_card_types')),   -- lane W: 'linked_card_types', see condition_count
     condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
-    condition_count INTEGER,    -- condition 'hand_at_most': the most cards in hand; 'level': the fewest level counters
+    condition_count INTEGER,    -- condition 'hand_at_most': the most cards in hand; 'level': the fewest level counters;
+                                -- 'linked_card_types' (lane W): the fewest card types among the cards exiled
+                                -- with the source (link 'exiled_with_source')
     condition_max INTEGER,      -- lane U, condition 'level': the most level counters (NULL: "LEVEL N+")
     object_filter TEXT,   -- cant_be_blocked_by: the blockers; power_equals_count: what is counted
     mana TEXT,            -- extra_mana_when_tapped (and only it): the additional mana ('{G}')
@@ -1264,6 +1269,11 @@ CREATE TABLE card_effects (
     -- Lane W: 1 on a draw for 'you' that is part of a connive (rule 701.50: "draw X cards, then discard
     -- X cards ..."); a connive_extra_draw static of the drawing player adds a card to it.
     connive INTEGER CHECK (connive IN (0, 1)),
+    -- Lane W: "Each of them is a 1/1 ...": the base power and toughness (layer 7b) of what an
+    -- instruction that puts cards onto the battlefield (then_subtype's) puts there, for as long as
+    -- each stays. Both or neither.
+    then_power INTEGER,
+    then_toughness INTEGER,
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -3746,4 +3756,56 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
     (643, 'Mending Brute', '{2}{R}', 'If damage would be dealt to this creature, instead that damage is dealt, but all other damage already dealt to it is healed.', 2, 4);
 INSERT INTO card_types VALUES (643, 'Creature');
 INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (643, 1, 'damage_heals', 'self');
+
+-- Relic Warden: "As long as there are two or more card types among cards exiled with this creature,
+-- it gets +2/+2. {1}: Exile target card from a graveyard."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (644, 'Relic Warden', '{G}', 'As long as there are two or more card types among cards exiled with this creature, it gets +2/+2. {1}: Exile target card from a graveyard.', 1, 1);
+INSERT INTO card_types VALUES (644, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness, condition, condition_count)
+    VALUES (644, 1, 'adjust_stats', 'self', 'adjust_stats', 2, 2, 'linked_card_types', 2);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (644, 1, '{1}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, link)
+    VALUES (644, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 1, 'exiled_with_source');
+
+-- Spirit Jar: "{T}: Exile target card from a graveyard. {2}, {T}, Sacrifice this artifact: Put each
+-- creature card exiled with this artifact onto the battlefield under your control with a flying
+-- counter on it. Each of them is a 1/1 Spirit in addition to its other types."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (645, 'Spirit Jar', '{1}', '{T}: Exile target card from a graveyard. {2}, {T}, Sacrifice this artifact: Put each creature card exiled with this artifact onto the battlefield under your control with a flying counter on it. Each of them is a 1/1 Spirit in addition to its other types.');
+INSERT INTO card_types VALUES (645, 'Artifact');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice) VALUES
+    (645, 1, '', 1, 'none'), (645, 2, '{2}', 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, link, choice_filter,
+                          counter_kind, then_subtype, then_power, then_toughness) VALUES
+    (645, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 1, 'exiled_with_source', NULL, NULL, NULL,
+         NULL, NULL),
+    (645, 1, 'activated', 'linked_to_battlefield', 1, 'none', 2, NULL, 'creature', 'flying', 'Spirit', 1, 1);
+
+-- Coin Press: "Whenever you discard a card, you may exile that card from your graveyard. {T}: Put a
+-- card exiled with this artifact into its owner's graveyard. If it's a land card, create a Squire
+-- token."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (646, 'Coin Press', '{1}', 'Whenever you discard a card, you may exile that card from your graveyard. {T}: Put a card exiled with this artifact into its owner''s graveyard. If it''s a land card, create a Squire token.');
+INSERT INTO card_types VALUES (646, 'Artifact');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES (646, 1, 'discards', 'any', 'you');
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES (646, 2, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, link,
+                          token_card_id, condition, condition_filter) VALUES
+    (646, 1, 'triggered', 'exile_it_from_graveyard', 0, 'none', 1, 1, 'exiled_with_source', NULL, NULL, NULL),
+    (646, 1, 'activated', 'linked_to_graveyard', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL),
+    (646, 2, 'activated', 'create_token', 1, 'you', 2, NULL, NULL, 109, 'target_card_matches', 'land');
+
+-- Void Reaper: "If a card would be put into an opponent's graveyard from anywhere, instead exile it
+-- with a void counter on it. {T}, Sacrifice this creature: Choose an exiled card an opponent owns with
+-- a void counter on it. You may play it this turn without paying its mana cost."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (647, 'Void Reaper', '{B}{B}', 'If a card would be put into an opponent''s graveyard from anywhere, instead exile it with a void counter on it. {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.', 3, 2);
+INSERT INTO card_types VALUES (647, 'Creature');
+INSERT INTO card_zone_replacements (card_id, position, kind, exile_counter)
+    VALUES (647, 1, 'exile_opponents_graveyard_cards', 'void');
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrifice) VALUES (647, 1, 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
+    VALUES (647, 1, 'activated', 'play_marked_exiled', 0, 'none', 1, 'void');
 COMMIT;

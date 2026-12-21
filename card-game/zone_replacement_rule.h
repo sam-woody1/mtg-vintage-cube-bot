@@ -41,4 +41,7 @@ struct zone_replacement_rule {
     zone_replacement_kind kind;
     int life = 0;
     std::string subtype{};   // enter_tapped_unless_control_subtype
+    // Lane W, exile_opponents_graveyard_cards: "exile it with a void counter on it": the kind of counter
+    // the exiled card gets (Battle::exile_counters); empty: none.
+    std::string counter_kind{};
 };

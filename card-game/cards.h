@@ -230,7 +230,17 @@ enum class effect_action {
     // Lane V, hideaway: "you may play the exiled card without paying its mana cost": the card the
     // source's hideaway exiled, if still in exile, may be cast now (cast_during_resolution). A land
     // card can't be played this way here.
-    play_hidden
+    play_hidden,
+    // Lane W: cards exiled with the source (link 'exiled_with_source') and marked exiled cards.
+    exile_it_from_graveyard, // "you may exile that card from your graveyard": the card the trigger's event
+                             // put into a graveyard (discards, put_into_graveyard), if it is still there
+    linked_to_battlefield,   // put each card exiled with the source that matches choice_filter onto the
+                             // battlefield under your control (with amount counter_kind counters, then_subtype
+                             // and then_power/then_toughness)
+    linked_to_graveyard,     // put a card exiled with the source (the controller chooses one) into its owner's
+                             // graveyard; target_card_matches rows after it read that card
+    play_marked_exiled       // choose an exiled card an opponent owns with a counter_kind counter on it; you
+                             // may play it this turn without paying its mana cost
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -652,6 +662,9 @@ struct effect {
     bool amount_plus_sacrificed = false;
     // Lane W: this draw is a connive's (rule 701.50a); connive_extra_draw statics add to it.
     bool connive = false;
+    // Lane W: "Each of them is a 1/1 ...": the objects this instruction puts onto the battlefield have
+    // this base power and toughness (layer 7b) for as long as they stay there (then_power, then_toughness).
+    std::optional<combat_stats> then_stats{};
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -916,7 +929,8 @@ enum class static_effect {
 // its controller's turn.
 // level (lane U, level up): its source has at least condition_count level counters, and at most
 // condition_max if that is not -1.
-enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn, level };
+// linked_card_types (lane W): condition_count or more card types among the cards exiled with the source.
+enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn, level, linked_card_types };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;

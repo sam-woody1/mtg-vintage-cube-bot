@@ -99,6 +99,9 @@ struct Battle {
     std::vector<continuous_effect> continuous_effects;
     std::vector<delayed_trigger> delayed_triggers;
     std::vector<linked_exile> linked_exiles;
+    // Lane W: counters on cards in exile ("exile it with a void counter on it"), by the card's object ID
+    // in exile. A card that leaves exile is a new object without them (rule 122.2).
+    std::map<int, std::map<std::string, int>> exile_counters;
     // Each object's power as it last existed on the battlefield (rule 608.2h), by its ID there.
     std::map<int, int> last_known_power;
     // Extra turns still to come; the last one added is taken first (rule 500.7).
@@ -119,6 +122,7 @@ struct Battle {
     std::optional<event_choice> pending_event_choice;
     std::optional<engine_detail::legend_rule_choice> pending_legend_rule;
     std::optional<engine_detail::mana_choice> pending_mana_choice;
+    std::optional<engine_detail::exiled_card_choice> pending_exiled_choice;   // lane W
     int next_event_choice_id = 1;
     int next_rules_effect_id = 1;
     priority_state priority;
