@@ -750,6 +750,7 @@ void engine_detail::complete_cleanup(Battle& b){
     b.timed_draw_rules.clear();
     b.exile_if_dies.clear();   // "this turn" ends
     b.damage_by_toughness.clear();   // lane X
+    b.must_attack_player.clear();
     // "At the beginning of the next cleanup step" (flash_sacrifice): they trigger now and go on the
     // stack below (rule 514.3a).
     engine_detail::fire_delayed_triggers(b, trigger_step::cleanup);

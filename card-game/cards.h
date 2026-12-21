@@ -249,7 +249,10 @@ enum class effect_action {
     destroy_chosen_random,
     // "Target creature you control assigns combat damage equal to its toughness rather than its power this
     // turn" (Plagon; Battle::damage_by_toughness).
-    assigns_damage_by_toughness
+    assigns_damage_by_toughness,
+    // "This creature attacks that player this combat if able" (Ursine Monstrosity; target 'self'; the only
+    // opponent; Battle::must_attack_player).
+    attacks_player_this_combat
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -689,6 +692,9 @@ struct effect {
     // Lane X (amount_from 'event_counters', with counter_kind): the number of counter_kind counters on the
     // trigger's event object, as it last existed if it has left ("for each +1/+1 counter on it").
     bool amount_is_event_counters = false;
+    // Lane X (amount_from 'graveyard_card_types'; apply_continuous adjust_stats): "+1/+1 for each card type among
+    // cards in your graveyard", counted as it resolves.
+    bool amount_is_graveyard_types = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.

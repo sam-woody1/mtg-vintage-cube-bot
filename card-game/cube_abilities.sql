@@ -4450,6 +4450,19 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, playe
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays_life) VALUES
     (1201, 1, 'triggered', 'counter', 0, 'targeting_object', 1, 2),
     (1201, 1, 'triggered', 'counter', 0, 'targeting_object', 2, 2);
+
+-- Ursine Monstrosity: Trample / At the beginning of combat on your turn, mill a card and choose an opponent
+-- at random. This creature attacks that player this combat if able. Until end of turn, this creature gains
+-- indestructible and gets +1/+1 for each card type among cards in your graveyard. (Two players: the
+-- opponent.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1283, 1, 'step_begins', 'any', 'you', 'begin_combat');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, continuous_operation,
+                          continuous_argument, continuous_power, continuous_toughness, amount_from) VALUES
+    (1283, 1, 'triggered', 'mill', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL),
+    (1283, 2, 'triggered', 'attacks_player_this_combat', 0, 'self', 1, NULL, NULL, NULL, NULL, NULL),
+    (1283, 3, 'triggered', 'apply_continuous', 0, 'self', 1, 'grant_keyword', 'indestructible', NULL, NULL, NULL),
+    (1283, 4, 'triggered', 'apply_continuous', 0, 'self', 1, 'adjust_stats', NULL, 1, 1, 'graveyard_card_types');
 -- (lane X cube rows end)
 
 COMMIT;

@@ -165,6 +165,9 @@ struct Battle {
     int damage_unpreventable_turn = 0;
     // Lane X: creatures that assign combat damage equal to their toughness this turn (Plagon); cleared at cleanup.
     std::vector<int> damage_by_toughness;
+    // Lane X: creatures that attack the defending player this combat if able (Ursine Monstrosity); cleared as
+    // combat ends and at cleanup.
+    std::vector<int> must_attack_player;
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {

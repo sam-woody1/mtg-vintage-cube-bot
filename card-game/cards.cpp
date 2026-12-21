@@ -318,6 +318,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"damage_cant_be_prevented", effect_action::damage_cant_be_prevented},                  // lane X
     {"destroy_chosen_random", effect_action::destroy_chosen_random},                        // lane X
     {"assigns_damage_by_toughness", effect_action::assigns_damage_by_toughness},            // lane X
+    {"attacks_player_this_combat", effect_action::attacks_player_this_combat},              // lane X
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1292,6 +1293,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "energy_paid") e.amount_is_energy_paid = true;   // lane T (Galvanic Discharge)
             else if (from == "plus_sacrificed") e.amount_plus_sacrificed = true;   // lane T (boast)
             else if (from == "event_counters") e.amount_is_event_counters = true;   // lane X (The Ooze)
+            else if (from == "graveyard_card_types") e.amount_is_graveyard_types = true;   // lane X (Ursine)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -2430,7 +2432,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::monstrosity && e.action != effect_action::become_saddled &&   // lane T
             e.action != effect_action::endure && e.action != effect_action::gain_ability &&
             e.action != effect_action::create_token_copy &&   // lane S: "a copy of it" (Vaultborn Tyrant)
-            e.action != effect_action::assigns_damage_by_toughness)   // lane X
+            e.action != effect_action::assigns_damage_by_toughness &&   // lane X
+            e.action != effect_action::attacks_player_this_combat)
             fail("target 'self' works with adjust_stats, apply_continuous, counters, prepare, transform, cant_block, "
                  "cant_be_blocked and "
                  "exile_return_transformed");
@@ -2570,9 +2573,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (!e.continuous()) fail("apply_continuous needs its continuous_operation");
             // "+1/+0 for each ...": only a stat change can be counted.
             if ((e.amount_is_x || e.amount_is_source_power || e.amount_is_count || e.amount_is_target_power ||
-                 e.amount_is_target_mana_value || e.amount_is_moved_mana_value) &&
-                (!e.amount_is_count || e.continuous()->operation != continuous_operation::adjust_stats))
-                fail("apply_continuous counts only with amount_from 'count' on adjust_stats");
+                 e.amount_is_target_mana_value || e.amount_is_moved_mana_value || e.amount_is_graveyard_types) &&
+                (!(e.amount_is_count || e.amount_is_graveyard_types) ||
+                 e.continuous()->operation != continuous_operation::adjust_stats))
+                fail("apply_continuous counts only with amount_from 'count' or 'graveyard_card_types' on adjust_stats");
             break;
         case effect_action::add_mana:
             if (t != target_kind::you || e.amount != 0)
@@ -3116,6 +3120,10 @@ static void validate_effect_action(const card& c, const effect& e) {
                 e.condition != effect_condition::none)
                 fail("destroy_chosen_random needs target 'each_opponent', amount 0 and a choice_filter, with no "
                      "option or condition");
+            break;
+        case effect_action::attacks_player_this_combat:   // lane X (Ursine Monstrosity)
+            if (t != target_kind::self || e.amount != 0 || e.optional || !c.has_type(card_type::creature))
+                fail("attacks_player_this_combat is a creature's own: target 'self', amount 0");
             break;
         case effect_action::assigns_damage_by_toughness:   // lane X (Plagon)
             if ((t != target_kind::creature && t != target_kind::self) || e.amount != 0 || e.optional)

@@ -115,6 +115,13 @@ bool has_delirium(const Battle& b, int player) {
     return found >= 4;
 }
 
+int graveyard_card_types(const Battle& b, int player) {   // lane X: one player's graveyard
+    int found = 0;
+    for (const auto kind : every_card_type)
+        if (graveyard_has_type(b, player, kind)) ++found;
+    return found;
+}
+
 int graveyard_card_types(const Battle& b) {
     int found = 0;
     for (const auto kind : every_card_type)

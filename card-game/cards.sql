@@ -1219,7 +1219,7 @@ CREATE TABLE card_effects (
                                             'source_counters',
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
                                             'energy_paid', 'plus_sacrificed', 'discarded_card_types',
-                                            'event_counters')),   -- lane X
+                                            'event_counters', 'graveyard_card_types')),   -- lane X
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"
@@ -3950,5 +3950,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
     (668, 'Hushed Hall', '{1}{G}', 'Spells you control can''t be countered.');
 INSERT INTO card_types VALUES (668, 'Enchantment');
 INSERT INTO card_static_abilities (card_id, position, effect, player) VALUES (668, 1, 'spells_cant_be_countered', 'you');
+-- Grave Brute: "At the beginning of combat on your turn, this creature attacks the defending player this
+-- combat if able and gets +1/+1 until end of turn for each card type among cards in your graveyard."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (669, 'Grave Brute', '{1}{G}', 'At the beginning of combat on your turn, this creature attacks the defending player this combat if able and gets +1/+1 until end of turn for each card type among cards in your graveyard.', 1, 1);
+INSERT INTO card_types VALUES (669, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (669, 1, 'step_begins', 'any', 'you', 'begin_combat');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, continuous_operation,
+                          continuous_power, continuous_toughness, amount_from) VALUES
+    (669, 1, 'triggered', 'attacks_player_this_combat', 0, 'self', 1, NULL, NULL, NULL, NULL),
+    (669, 2, 'triggered', 'apply_continuous', 0, 'self', 1, 'adjust_stats', 1, 1, 'graveyard_card_types');
 -- (lane X fixtures end)
 COMMIT;

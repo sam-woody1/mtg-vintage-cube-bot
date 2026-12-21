@@ -307,6 +307,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (library.size() > 1) std::rotate(library.begin(), library.end() - 1, library.end());
             }
             break;
+        case effect_action::attacks_player_this_combat:   // lane X: the source, this combat
+            for (int id : permanent_ids(b, targets)) b.must_attack_player.push_back(id);
+            break;
         case effect_action::assigns_damage_by_toughness:   // lane X: this turn
             for (int id : permanent_ids(b, targets)) b.damage_by_toughness.push_back(id);
             break;
@@ -447,7 +450,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         case effect_action::apply_continuous:
             if (const auto* change = e.continuous()) {
-                if (e.amount_is_count) {   // "+1/+0 for each ...": the change once per counted object
+                if (e.amount_is_count || e.amount_is_graveyard_types) {   // "+1/+0 for each ...": once per counted
                     continuous_change scaled = *change;
                     scaled.stats = {change->stats.power * e.amount, change->stats.toughness * e.amount};
                     if (e.amount != 0) apply_lasting_change(b, controller, e, targets, scaled);

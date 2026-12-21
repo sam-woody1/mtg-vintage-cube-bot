@@ -27,6 +27,8 @@ bool static_affects(const Battle& b, const active_static& active, const permanen
 bool has_delirium(const Battle& b, int player);
 // The number of card types among cards in all graveyards (Lhurgoyfs).
 int graveyard_card_types(const Battle& b);
+// Lane X: the number of card types among cards in `player`'s graveyard.
+int graveyard_card_types(const Battle& b, int player);
 // How many lands the player may play this turn (rule 305.2). INT_MAX for "any number".
 int land_plays_allowed(const Battle& b, int player);
 // The cost to cast this spell after increases (rule 601.2f).

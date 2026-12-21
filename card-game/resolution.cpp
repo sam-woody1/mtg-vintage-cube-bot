@@ -1304,7 +1304,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                instruction.amount_is_target_power || instruction.amount_is_moved_mana_value ||
                instruction.amount_is_source_power || instruction.amount_is_count || instruction.filter.uses_x() ||
                instruction.amount_is_colors_spent || instruction.amount_is_event_amount ||
-               instruction.amount_is_discarded_nonland) {
+               instruction.amount_is_discarded_nonland || instruction.amount_is_graveyard_types) {
         const auto first = [](const std::vector<int>& values) { return values.empty() ? 0 : std::max(values.front(), 0); };
         effect with_amount = instruction;
         if (with_amount.filter.uses_x()) with_amount.filter = with_amount.filter.with_x(entry.x);   // "mana value X or less"
@@ -1312,8 +1312,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                                      !instruction.amount_is_target_power && !instruction.amount_is_moved_mana_value &&
                                      !instruction.amount_is_source_power && !instruction.amount_is_count &&
                                      !instruction.amount_is_colors_spent && !instruction.amount_is_event_amount &&
-                                     !instruction.amount_is_discarded_nonland
+                                     !instruction.amount_is_discarded_nonland && !instruction.amount_is_graveyard_types
                                  ? instruction.amount
+                           : instruction.amount_is_graveyard_types ? graveyard_card_types(b, entry.controller)   // lane X
                            : instruction.amount_is_discarded_card_types ? __builtin_popcount(progress.discarded_types)
                            : instruction.amount_is_discarded_nonland ? progress.discarded_nonland
                            : instruction.amount_is_event_amount     ? entry.event_amount

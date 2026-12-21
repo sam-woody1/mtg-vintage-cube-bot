@@ -1889,6 +1889,14 @@ Whenever you sacrifice a Clue, put a +1/+1 counter on this creature.', 3, 2, NUL
 INSERT INTO card_types VALUES (1282, 'Creature');
 INSERT INTO card_subtypes VALUES (1282, 'Human'), (1282, 'Scout');
 
+-- Ursine Monstrosity (CubeList.txt line 283) https://scryfall.com/card/dsc/36/ursine-monstrosity
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1283, 'Ursine Monstrosity', '{2}{G}', 'Trample
+At the beginning of combat on your turn, mill a card and choose an opponent at random. This creature attacks that player this combat if able. Until end of turn, this creature gains indestructible and gets +1/+1 for each card type among cards in your graveyard.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1283, 'Creature');
+INSERT INTO card_subtypes VALUES (1283, 'Bear'), (1283, 'Mutant');
+INSERT INTO card_keywords VALUES (1283, 'trample');
+
 -- Vastlands Scavenger // Bind to Life (CubeList.txt line 284) https://scryfall.com/card/sos/166/vastlands-scavenger-bind-to-life
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1284, 'Vastlands Scavenger', '{1}{G}{G}', 'Deathtouch

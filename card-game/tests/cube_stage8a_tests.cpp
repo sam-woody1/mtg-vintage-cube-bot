@@ -22,7 +22,8 @@ const std::vector<std::string> cube_stage8a_cards_with_tests = {
     "Impractical Joke", "Chaos Defiler", "Mutagen Man, Living Ooze", "The Ooze", "Plagon, Lord of the Beach",
     "Surrak, Elusive Hunter", "Ertai Resurrected",
     "Enduring Innocence",
-    "Hexing Squelcher"};
+    "Hexing Squelcher",
+    "Ursine Monstrosity"};
 
 namespace {
 target player_target(int player) {
@@ -328,6 +329,31 @@ void test_hexing_squelcher(const std::vector<card>& deck, const std::vector<card
                f.object(other) == nullptr, name, "only an opponent's spells");
 }
 
+void test_ursine_monstrosity(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Ursine Monstrosity";
+    fixture f(deck, all);
+    const int ursine = f.field(0, name);
+    report(current_has_keyword(f.b, *f.object(ursine), keyword::trample), name, "trample");
+    f.b.players[0].graveyard.clear();
+    add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    advance_to(f.b, turn_step::declare_attackers);
+    report(f.b.players[0].graveyard.size() == 2, name, "beginning of combat: mill a card");
+    report(f.power(ursine) == 5 && f.toughness(ursine) == 5, name, "+1/+1 for each card type in your graveyard");
+    report(current_has_keyword(f.b, *f.object(ursine), keyword::indestructible), name, "indestructible");
+    report(!declare_attackers(f.b, {}), name, "attacks that player this combat if able");
+    report(declare_attackers(f.b, {f.index_of(0, ursine)}), name, "it attacks");
+    pass_pair(f.b);
+    CHECK(declare_blockers(f.b, {}));
+    advance_to(f.b, turn_step::end_combat);
+    report(f.b.players[1].life == 15, name, "5 damage");
+    f.next_upkeep_of(1);
+    report(f.power(ursine) == 3 && !current_has_keyword(f.b, *f.object(ursine), keyword::indestructible), name,
+           "until end of turn");
+    advance_to(f.b, turn_step::declare_attackers);
+    report(f.b.must_attack_player.empty(), name, "only on your turn");
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
@@ -338,4 +364,5 @@ void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<car
     test_ertai_resurrected(deck, all);
     test_enduring_innocence(deck, all);
     test_hexing_squelcher(deck, all);
+    test_ursine_monstrosity(deck, all);
 }

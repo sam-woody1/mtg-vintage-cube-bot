@@ -10,7 +10,10 @@ std::vector<int> required_attackers(const Battle& b, int player) {
     std::vector<int> required;
     const auto& field = b.players[player].battlefield;
     for (std::size_t i = 0; i < field.size(); ++i)
-        if (can_attack(b, field[i]) && must_attack(b, field[i])) required.push_back(static_cast<int>(i));
+        if (can_attack(b, field[i]) &&
+            (must_attack(b, field[i]) ||   // lane X: "attacks that player this combat if able"
+             std::find(b.must_attack_player.begin(), b.must_attack_player.end(), field[i].id) != b.must_attack_player.end()))
+            required.push_back(static_cast<int>(i));
     return required;
 }
 
@@ -40,6 +43,11 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
         if (!can_attack(b, p.battlefield[index])) return false;
         for (std::size_t j = 0; j < i; ++j)
             if(attacker_indexes[j] ==index) return false; 
+        // Lane X: one that must attack the player can't attack a planeswalker instead.
+        if (!planeswalker_ids.empty() && planeswalker_ids[i] != 0 &&
+            std::find(b.must_attack_player.begin(), b.must_attack_player.end(), p.battlefield[index].id) !=
+                b.must_attack_player.end())
+            return false;
     }
 
     // Requirements (rule 508.1d): each creature that must attack and can, does. No restriction
@@ -158,6 +166,7 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
 }
 
 void end_combat_step(Battle& b){
+    b.must_attack_player.clear();   // lane X: "this combat"
     for (Player& p : b.players)
         for (permanent& perm : p.battlefield){
             perm.attacking = false; 

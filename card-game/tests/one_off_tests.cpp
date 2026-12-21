@@ -273,6 +273,32 @@ void test_spells_cant_be_countered(const std::vector<card>& deck, const std::vec
     }
 }
 
+void test_attacks_player_this_combat(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int brute = f.field(0, "Grave Brute");
+    const int bear = f.field(0, "Grizzly Bear");
+    const int walker = f.field(1, "Ashen Tactician");
+    f.find(walker)->counters["loyalty"] = 5;
+    add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    add_to_graveyard(f.b, 1, f.get("Spinning Lens"));   // the opponent's graveyard doesn't count
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(f.power(brute) == 3 && f.toughness(brute) == 3);   // creature and instant: +2/+2
+    CHECK(f.b.must_attack_player.size() == 1);
+    CHECK(!declare_attackers(f.b, {}));
+    CHECK(!declare_attackers(f.b, {f.index_of(0, bear)}));
+    CHECK(!declare_attackers(f.b, {f.index_of(0, brute)}, {walker}));   // the player, not a planeswalker
+    CHECK(declare_attackers(f.b, {f.index_of(0, brute), f.index_of(0, bear)}, {0, walker}));
+    pass_pair(f.b);
+    CHECK(declare_blockers(f.b, {}));
+    advance_to(f.b, turn_step::main2);
+    CHECK(f.b.must_attack_player.empty());   // this combat only
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    CHECK(f.power(brute) == 1);   // until end of turn
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -316,6 +342,12 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET player = NULL WHERE card_id = 668", "spells_cant_be_countered with no player"},
         {"UPDATE card_static_abilities SET condition = 'your_turn' WHERE card_id = 668",
          "spells_cant_be_countered with a condition"},
+        {"UPDATE card_effects SET target = 'creature' WHERE card_id = 669 AND position = 1",
+         "attacks_player_this_combat on a target"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 669 AND position = 1", "attacks_player_this_combat amount"},
+        {"UPDATE card_effects SET continuous_operation = 'grant_keyword', continuous_argument = 'flying', "
+         "continuous_power = NULL, continuous_toughness = NULL WHERE card_id = 669 AND position = 2",
+         "graveyard_card_types on a keyword"},
     };
     expect_rejected_rows(rows, "lane X one-off rows");
 }
@@ -331,5 +363,6 @@ void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& a
     test_counter_spell_or_ability(deck, all);
     test_then_not_creature(deck, all);
     test_spells_cant_be_countered(deck, all);
+    test_attacks_player_this_combat(deck, all);
     test_rejected_rows();
 }
