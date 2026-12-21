@@ -151,9 +151,28 @@ std::optional<game_action> play_demo_action(Battle& b) {
             const auto choice = zone_choice_for(b, player);
             // Pay life while it is cheap; discard the first land card for "you may discard a land card instead";
             // enter as a copy of the first listed object (lane S).
-            const int selection = choice->kind == zone_choice_kind::discard_land || choice->kind == zone_choice_kind::copy
-                                      ? 1
-                                : choice->kind == zone_choice_kind::pay_life && b.players[player].life > 6 ? 1 : 0;
+            int selection = choice->kind == zone_choice_kind::discard_land || choice->kind == zone_choice_kind::copy
+                                ? 1
+                            : choice->kind == zone_choice_kind::pay_life && b.players[player].life > 6 ? 1 : 0;
+            // Lane V, "as this enters, choose ...": the opponent, or the name of a permanent they
+            // control (else the first option).
+            if (choice->kind == zone_choice_kind::entry_choice) {
+                selection = 0;
+                for (std::size_t i = 0; i < choice->options.size(); ++i) {
+                    const auto& option = choice->options[i];
+                    const auto& theirs = b.players[1 - player].battlefield;
+                    const bool wanted =
+                        choice->entry_kind == entry_choice_kind::player ? option.source_id == 1 - player
+                        : choice->entry_kind == entry_choice_kind::card_name &&
+                              std::any_of(theirs.begin(), theirs.end(), [&](const permanent& each) {
+                                  return each.source->card_name == option.source_name;
+                              });
+                    if (wanted) {
+                        selection = static_cast<int>(i);
+                        break;
+                    }
+                }
+            }
             action.payload = replacement_action{choice->id, selection};
             break;
         }

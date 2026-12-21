@@ -33,6 +33,9 @@ struct protection {
     bool from_opponents = false;
     bool colored_spells = false;   // from spells that are one or more colors (not permanents or abilities)
     bool instants = false;         // lane U: from instants (instant spells; Hexdrinker)
+    // Lane V: a static's "protection from the chosen player": the layers fill in `player` from the
+    // source's choice as it entered (permanent::chosen_player).
+    bool from_chosen_player = false;
 };
 
 enum class continuous_operation {
@@ -67,6 +70,9 @@ struct continuous_change {
     // adjust_stats_per_count (lane R): what is counted, or the kind of counter on the source.
     std::shared_ptr<const target_filter> per_count{};
     std::string per_source_counter{};
+    // Lane V: a static add_subtype of "the chosen type" (Multiversal Passage): the layers fill in
+    // `subtypes` from the source's choice as it entered (permanent::chosen_name).
+    bool chosen_subtype = false;
 };
 
 struct continuous_filter {

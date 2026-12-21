@@ -867,7 +867,13 @@ enum class static_effect {
     ability_cost_reduction,
     // Lane U (Lurrus): once during each of its controller's turns (condition your_turn), they may
     // cast a card matching spell_filter from their graveyard, for its mana cost.
-    grant_graveyard_cast
+    grant_graveyard_cast,
+    // Lane V (entry choices): "Activated abilities of sources with the chosen name can't be
+    // activated" (Phyrexian Revoker; mana and loyalty abilities too, from any zone).
+    cant_activate_named,
+    // Lane V: "Activated abilities of sources with the chosen name cost {amount} more to activate
+    // unless they're mana abilities" (Anointed Peacekeeper; chosen_name).
+    ability_cost_increase
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -896,6 +902,9 @@ struct static_ability {
     target_filter object_filter{};      // cant_be_blocked_by: the blockers; power_equals_count: what is counted
                                         // extra_mana_when_tapped: what is tapped for mana
     mana_cost mana{};                   // extra_mana_when_tapped: the additional mana
+    // Lane V: only spells (cost_increase) or sources (ability_cost_increase) with the name its source
+    // chose as it entered (permanent::chosen_name).
+    bool chosen_name = false;
 };
 
 // The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,
@@ -1083,6 +1092,14 @@ struct card{
         bool exile_copied = false;             // "When you do, exile that card" (a reflexive trigger)
     };
     std::optional<copy_entry_rule> enters_as_copy{};   // its exile_copied row: copy_exile_ability_index
+    // Lane V (card_entry_choices; rule 614.12): "As this enters, choose ...". The loader adds its
+    // entry_choice replacement.
+    struct entry_choice_rule {
+        entry_choice_kind kind = entry_choice_kind::player;
+        target_filter name_filter{};        // card_name: what the named card must be ('nonland')
+        bool look_opponent_hand = false;    // card_name: "look at an opponent's hand, then choose"
+    };
+    std::optional<entry_choice_rule> entry_choice{};
     std::vector<draw_rule> draw_replacements{};
     bool doesnt_untap = false;   // "doesn't untap during your untap step"
     // Static abilities (card_static_abilities; rule 604): active while it is on the battlefield.

@@ -69,6 +69,10 @@ struct permanent : card_instance {
     bool copy_until_end_of_turn = false;
     card_ref copy_turn_base{};
     bool copy_turn_base_copied = false;
+    // Lane V: what "as this enters, choose ..." chose (rule 614.12): a player (-1: none), or a card
+    // name or basic land type ("": none). A new object starts without a choice.
+    int chosen_player = -1;
+    std::string chosen_name{};
     int counter_count(const std::string& kind) const {
         const auto found = counters.find(kind);
         return found == counters.end() ? 0 : found->second;

@@ -27,8 +27,15 @@ enum class zone_replacement_kind {
     enter_as_copy,
     // Lane S: "This land enters tapped unless you control a Forest": `subtype` (alternatives
     // separated by '|').
-    enter_tapped_unless_control_subtype
+    enter_tapped_unless_control_subtype,
+    // Lane V: "As this enters, choose a player / a card name / a basic land type" (rule 614.12): the
+    // card's card::entry_choice says what; its controller chooses as it would enter, and the
+    // permanent keeps the choice (permanent::chosen_player, permanent::chosen_name).
+    entry_choice
 };
+
+// Lane V (card_entry_choices): what "as this enters, choose ..." chooses.
+enum class entry_choice_kind { player, card_name, basic_land_type };
 
 struct zone_replacement_rule {
     zone_replacement_kind kind;

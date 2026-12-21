@@ -516,3 +516,7 @@ Kappa Cannoneer
 Pinnacle Emissary
 Pillage the Bog
 Metamorphosis Fanatic
+True-Name Nemesis
+Phyrexian Revoker
+Anointed Peacekeeper
+Multiversal Passage

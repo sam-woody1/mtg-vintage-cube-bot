@@ -893,7 +893,11 @@ static std::optional<continuous_change> read_continuous(const named_row& row, ef
             if (row.supplied(column)) throw std::runtime_error("Continuous options require apply_continuous");
         return std::nullopt;
     }
-    return read_continuous_change(row);
+    auto change = read_continuous_change(row);
+    // Lane V: a choice made as a permanent entered belongs to that permanent's static abilities.
+    if (change.shield.from_chosen_player || change.chosen_subtype)
+        throw std::runtime_error("'chosen_player' and 'chosen_type' are for static abilities");
+    return change;
 }
 
 // The continuous_operation, continuous_argument and continuous_power/toughness columns of a row.
@@ -932,9 +936,13 @@ static continuous_change read_continuous_change(const named_row& row) {
         else if (from == "chosen_color_or_colorless") change.shield.choose_color = change.shield.choice_allows_colorless = true;
         else if (from == "opponents") change.shield.from_opponents = true;
         else if (from == "instants") change.shield.instants = true;   // lane U (Hexdrinker)
+        else if (from == "chosen_player") change.shield.from_chosen_player = true;   // lane V (a static only)
         else change.shield.colors = parse_colors(from);
     }
-    if (names_subtypes) change.subtypes = read_subtype_list(row.text("continuous_argument"));
+    // Lane V: "This land is the chosen type" (a static add_subtype only).
+    if (change.operation == continuous_operation::add_subtype && row.text("continuous_argument") == "chosen_type")
+        change.chosen_subtype = true;
+    else if (names_subtypes) change.subtypes = read_subtype_list(row.text("continuous_argument"));
     if (change.operation == continuous_operation::set_creature_types)
         for (const auto& subtype : change.subtypes)
             if (is_noncreature_subtype(subtype))
@@ -3404,7 +3412,9 @@ static static_ability read_static_row(const named_row& row) {
         {"grant_retrace", static_effect::grant_retrace}, {"grant_escape", static_effect::grant_escape},   // lane Q
         {"grant_graveyard_cast", static_effect::grant_graveyard_cast},                                   // lane U
         {"cant_cast_spells", static_effect::cant_cast_spells},
-        {"ability_cost_reduction", static_effect::ability_cost_reduction}};   // lane T
+        {"ability_cost_reduction", static_effect::ability_cost_reduction},   // lane T
+        {"cant_activate_named", static_effect::cant_activate_named},          // lane V
+        {"ability_cost_increase", static_effect::ability_cost_increase}};     // lane V
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -3497,11 +3507,13 @@ static static_ability read_static_row(const named_row& row) {
                            row.supplied("condition") && row.text("condition") == "level") ||
                           (ability.effect == static_effect::grant_keyword &&
                            change.operation == continuous_operation::grant_protection && !change.shield.choose_color &&
-                           !change.shield.from_opponents) ||
+                           !change.shield.from_opponents &&
+                           (!change.shield.from_chosen_player || ability.affects_self)) ||
                           (ability.effect == static_effect::grant_keyword &&
                            change.operation == continuous_operation::grant_keyword) ||
                           (ability.effect == static_effect::add_subtype &&
-                           change.operation == continuous_operation::add_subtype);
+                           change.operation == continuous_operation::add_subtype &&
+                           (!change.chosen_subtype || ability.affects_self));
         // Effects whose result depends on order need real timestamps first (see the design doc).
         if (!fits) fail("adjust_stats, grant_keyword and add_subtype take that continuous_operation, and nothing else yet");
         ability.change = change;
@@ -3525,6 +3537,16 @@ static static_ability read_static_row(const named_row& row) {
     if (ability.effect == static_effect::extra_land_plays && ability.amount == 0) fail("extra_land_plays needs an amount");
     if (ability.effect == static_effect::extra_land_plays && ability.amount < -1) fail("amount is -1 or more");
     if (ability.effect == static_effect::cost_increase && ability.amount <= 0) fail("cost_increase needs a positive amount");
+    // Lane V: "with the chosen name" (cost_increase's spells, ability_cost_increase's sources).
+    ability.chosen_name = row.flag("chosen_name");
+    if (ability.chosen_name && ability.effect != static_effect::cost_increase &&
+        ability.effect != static_effect::ability_cost_increase)
+        fail("chosen_name is for cost_increase and ability_cost_increase");
+    if (ability.effect == static_effect::ability_cost_increase &&
+        (ability.amount <= 0 || !ability.chosen_name || row.supplied("condition")))
+        fail("ability_cost_increase needs a positive amount and chosen_name, and has no condition");
+    if (ability.effect == static_effect::cant_activate_named && row.supplied("condition"))
+        fail("cant_activate_named has no condition");
     if (ability.effect == static_effect::crew_bonus && ability.amount <= 0) fail("crew_bonus needs a positive amount");
     if (ability.effect == static_effect::draw_limit && ability.amount <= 0) fail("draw_limit needs a positive amount");
     // "Except by two or more": fewer is no restriction.
@@ -3547,7 +3569,8 @@ static static_ability read_static_row(const named_row& row) {
         ability.effect != static_effect::crew_bonus && ability.effect != static_effect::draw_limit &&
         ability.effect != static_effect::min_blockers && ability.effect != static_effect::grant_escape &&
         ability.effect != static_effect::stats_equal_graveyard_types &&
-        ability.effect != static_effect::ability_cost_reduction && ability.amount != 0)
+        ability.effect != static_effect::ability_cost_reduction &&
+        ability.effect != static_effect::ability_cost_increase && ability.amount != 0)
         fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers, grant_escape and "
              "stats_equal_graveyard_types");
     const bool graveyard_grant =
@@ -4605,6 +4628,42 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             }
         }
     }
+    // Lane V: "As this enters, choose a player / a card name / a basic land type" (rule 614.12).
+    if (require_table(db.get(), "card_entry_choices")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_entry_choices ORDER BY card_id;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")),
+                                  "card_entry_choices");
+            try {
+                card::entry_choice_rule rule;
+                const auto kind = row.text("kind");
+                if (kind == "player") rule.kind = entry_choice_kind::player;
+                else if (kind == "card_name") rule.kind = entry_choice_kind::card_name;
+                else if (kind == "basic_land_type") rule.kind = entry_choice_kind::basic_land_type;
+                else throw std::runtime_error("an entry choice is of a 'player', 'card_name' or 'basic_land_type'");
+                if (row.supplied("name_filter")) {
+                    if (rule.kind != entry_choice_kind::card_name)
+                        throw std::runtime_error("name_filter is for a card_name entry choice");
+                    rule.name_filter = parse_target_filter(row.text("name_filter"));
+                    for (const auto& alternative : rule.name_filter.alternatives)
+                        if (alternative.tapped || alternative.attacking ||
+                            alternative.controller != filter_controller::any)
+                            throw std::runtime_error("a name_filter names cards: no tapped, attacking or controller terms");
+                    if (rule.name_filter.uses_x() || rule.name_filter.another)
+                        throw std::runtime_error("a name_filter has no X or 'another'");
+                }
+                rule.look_opponent_hand = row.flag("look_opponent_hand");
+                if (rule.look_opponent_hand && rule.kind != entry_choice_kind::card_name)
+                    throw std::runtime_error("look_opponent_hand comes before choosing a card name");
+                if (c.token || std::none_of(c.types.begin(), c.types.end(), is_battlefield_type))
+                    throw std::runtime_error("only a permanent card chooses as it enters");
+                c.entry_choice = rule;
+            } catch (const std::runtime_error& error) {
+                throw std::runtime_error(c.card_name + ": " + error.what());
+            }
+        }
+    }
     if (require_table(db.get(), "card_draw_replacements")) {
         auto rows = prepare(db.get(), "SELECT * FROM card_draw_replacements ORDER BY card_id, position;");
         const named_row row(rows.get());
@@ -4689,6 +4748,17 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             throw std::runtime_error(c.card_name + ": improvise pays for a spell's generic mana");   // lane U
         if (c.has_keyword(keyword::persist)) add_persist(c);
         if (c.has_keyword(keyword::flash_sacrifice)) add_cleanup_sacrifice(c);
+        // Lane V: a static that reads "the chosen player / name / type" needs that entry choice.
+        for (const auto& ability : c.statics) {
+            const auto needs = [&](entry_choice_kind kind, const char* what) {
+                if (!c.entry_choice || c.entry_choice->kind != kind)
+                    throw std::runtime_error(c.card_name + ": " + what);
+            };
+            if (ability.change.shield.from_chosen_player) needs(entry_choice_kind::player, "protection from the chosen player needs a player entry choice");
+            if (ability.change.chosen_subtype) needs(entry_choice_kind::basic_land_type, "'chosen_type' needs a basic_land_type entry choice");
+            if (ability.chosen_name || ability.effect == static_effect::cant_activate_named)
+                needs(entry_choice_kind::card_name, "the chosen name needs a card_name entry choice");
+        }
         if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
                         [](const cost_option& option) { return option.kind == cost_option_kind::replicate; }))
             add_cast_copy_trigger(c, false);

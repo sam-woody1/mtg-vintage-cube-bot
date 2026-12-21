@@ -118,6 +118,41 @@ std::shared_ptr<const card> copy_values(const Battle& b, const card& own, const 
     return std::make_shared<const card>(std::move(copy));
 }
 
+// Lane V: the moving card's "as this enters, choose ..." (rule 614.12), judged as it would enter:
+// as a copy, or with its back face up, if it enters that way.
+const card::entry_choice_rule* entry_rule(const Battle& b, const planned_zone_move& plan) {
+    if (plan.move.destination.area != zone::battlefield) return nullptr;
+    const auto from = engine_detail::locate_card(b, plan.move.object_id);
+    if (!from) return nullptr;
+    const card* entering = plan.move.destination.copy_of ? plan.move.destination.copy_of.get()
+                                                        : &engine_detail::definition_at(b, *from);
+    if (plan.move.destination.transformed && !plan.move.destination.copy_of && entering->transforms())
+        entering = entering->face_card.get();
+    return entering->entry_choice ? &*entering->entry_choice : nullptr;
+}
+
+std::vector<zone_replacement_option> entry_options(const Battle& b, const card::entry_choice_rule& rule) {
+    std::vector<zone_replacement_option> options;
+    const auto kind = zone_replacement_kind::entry_choice;
+    switch (rule.kind) {
+        case entry_choice_kind::player:
+            for (int player = 0; player < 2; ++player)
+                options.push_back({kind, player, "Player " + std::to_string(player)});
+            break;
+        case entry_choice_kind::basic_land_type: {
+            int index = 0;
+            for (const auto& name : basic_land_type_names()) options.push_back({kind, index++, name});
+            break;
+        }
+        case entry_choice_kind::card_name: {
+            int index = 0;
+            for (auto& name : card_names_in_game(b, rule.name_filter)) options.push_back({kind, index++, std::move(name)});
+            break;
+        }
+    }
+    return options;
+}
+
 // The rule index of a player's turn-long replacement (no card's own rule has it).
 constexpr std::size_t turn_rule_index = 1000;
 
@@ -267,6 +302,8 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
             plan.move.destination.sacrificed = sacrificed;
             break;
         }
+        case zone_replacement_kind::entry_choice:   // lane V: asked once the rest is settled (prepare)
+            break;
         case zone_replacement_kind::discard_land_or_graveyard:
             // With no land card to discard it goes to its owner's graveyard instead of entering.
             if (!discardable_lands(b, entry_controller(plan)).empty()) plan.payment = source;
@@ -314,6 +351,13 @@ std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
         }
         auto options = applicable(b, plan, *from);
         if (options.empty()) {
+            // Lane V: "As this enters, choose ..." is asked last, once it is known what enters
+            // (a copy, a face). With no option (no nameable card), nothing is chosen.
+            if (const auto* rule = entry_rule(b, plan); rule && !plan.move.destination.entry_chosen) {
+                if (!entry_options(b, *rule).empty())
+                    return unanswered_choice{index, entry_controller(plan), zone_choice_kind::entry_choice, {}};
+                plan.move.destination.entry_chosen = true;
+            }
             plan.complete = true;
             return std::nullopt;
         }
@@ -375,8 +419,52 @@ bool engine_detail::plan_zone_moves(Battle& b) {
             view.options.push_back({zone_replacement_kind::enter_as_copy, id,
                                     definition_at(b, *locate_card(b, id)).card_name});
     }
+    if (next->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
+        const auto* rule = entry_rule(b, batch.moves[batch.chosen_move]);
+        view.options = entry_options(b, *rule);
+        view.entry_kind = rule->kind;
+    }
     batch.choice = std::move(view);
     return false;
+}
+
+const std::vector<std::string>& basic_land_type_names() {
+    static const std::vector<std::string> names{"Plains", "Island", "Swamp", "Mountain", "Forest"};
+    return names;
+}
+
+std::vector<std::string> card_names_in_game(const Battle& b, const target_filter& filter) {
+    std::vector<std::string> names;
+    const auto add = [&](const card& whole, int owner) {
+        if (whole.token) return;
+        const auto consider = [&](const card& face) {
+            if (filter.empty() || matches_filter(filter, card_filter_subject(face, owner), owner))
+                names.push_back(face.card_name);
+        };
+        consider(whole);
+        // Both faces of a double-faced card are card names.
+        if ((whole.face == face_kind::transform || whole.face == face_kind::modal) && whole.face_card)
+            consider(*whole.face_card);
+    };
+    const auto add_all = [&](const std::vector<card_instance>& cards) {
+        for (const auto& each : cards) add(each.source, each.identity.owner);
+    };
+    for (const auto& player : b.players) {
+        add_all(player.library);
+        add_all(player.hand);
+        add_all(player.graveyard);
+        for (const auto& object : player.battlefield) {
+            const card_ref& own = object.copied ? object.uncopied : object.source;
+            add(object.transformed && !object.copied ? *object.whole_card : *own, object.identity.owner);
+        }
+    }
+    add_all(b.exile);
+    for (const auto& entry : b.priority.stack)
+        if (entry.kind == stack_entry_kind::spell && !entry.copy && entry.physical_card)
+            add(entry.adventure || entry.back_face ? *entry.whole_card : *entry.source, entry.physical_card->owner);
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
 }
 
 int zone_choice_player(const Battle& b) {
@@ -412,6 +500,23 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
             if (rule->exile_copied) plan.move.destination.exile_copied_card = copied;
         }
         plan.payment.reset();
+    } else if (batch.choice->kind == zone_choice_kind::entry_choice) {
+        // Lane V: one of the options must be chosen.
+        const auto& options = batch.choice->options;
+        if (static_cast<std::size_t>(selection) >= options.size()) return false;
+        const auto& picked = options[static_cast<std::size_t>(selection)];
+        if (batch.choice->entry_kind == entry_choice_kind::player) plan.move.destination.chosen_player = picked.source_id;
+        else plan.move.destination.chosen_name = picked.source_name;
+        plan.move.destination.entry_chosen = true;
+        // "Look at an opponent's hand, then choose any card name": they have seen that hand.
+        const auto* rule = entry_rule(b, plan);
+        if (rule && rule->look_opponent_hand) {
+            auto& opponent = b.players[1 - player];
+            for (const auto& each : opponent.hand)
+                if (std::find(opponent.hand_seen_by_opponent.begin(), opponent.hand_seen_by_opponent.end(), each.id) ==
+                    opponent.hand_seen_by_opponent.end())
+                    opponent.hand_seen_by_opponent.push_back(each.id);
+        }
     } else if (batch.choice->kind == zone_choice_kind::discard_land) {
         const auto& lands = batch.choice->options;
         if (static_cast<std::size_t>(selection) > lands.size()) return false;

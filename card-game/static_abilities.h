@@ -76,6 +76,12 @@ bool cant_cast_spells(const Battle& b, int player);
 // this permanent, or (source null) of a card in hand or a graveyard. Lane U: a reduction without
 // object_filter (Zirda) applies to every ability its controller activates.
 int ability_cost_reduction(const Battle& b, int player, const permanent* source);
+// Lane V (Phyrexian Revoker): whether activated abilities (mana and loyalty abilities included) of
+// a source with this name can't be activated: a cant_activate_named static that chose this name.
+bool activation_forbidden(const Battle& b, const std::string& source_name);
+// Lane V (Anointed Peacekeeper): how much more the activated abilities (not mana abilities) of a
+// source with this name cost: the ability_cost_increase statics that chose this name.
+int ability_cost_increase(const Battle& b, const std::string& source_name);
 
 // Lane U (Lurrus): a permanent `player` controls whose grant_graveyard_cast lets them cast this card
 // from their graveyard now (during their turn, not used yet this turn): its object id, or 0.

@@ -9,7 +9,10 @@
 // cards in the player's hand (source_id: the card's object ID).
 // copy (lane S): "you may have this enter as a copy of ...": the options are what it may copy
 // (source_id: the permanent's or graveyard card's object ID).
-enum class zone_choice_kind { order, pay_life, discard_land, copy };
+// entry_choice (lane V): "as this enters, choose ..." (rule 614.12): one of the options must be
+// chosen (selection: a zero-based option index). entry_kind says what they are: players (source_id
+// the player index, source_name "Player N"), card names or basic land types (source_name).
+enum class zone_choice_kind { order, pay_life, discard_land, copy, entry_choice };
 
 struct zone_replacement_option {
     zone_replacement_kind kind;
@@ -24,6 +27,7 @@ struct zone_replacement_choice {
     std::string moving_card_name;
     std::vector<zone_replacement_option> options;
     int life_cost = 0;
+    entry_choice_kind entry_kind = entry_choice_kind::player;   // lane V: entry_choice only
 };
 
 int zone_choice_player(const Battle& b);
@@ -33,6 +37,12 @@ std::optional<zone_replacement_choice> zone_choice_for(const Battle& b, int view
 // graveyard) and N to discard the Nth listed land card. A copy choice uses 0 to enter as itself
 // and N to enter as a copy of the Nth listed object. A stale choice ID is rejected.
 bool choose_zone_replacement(Battle& b, int player, int request_id, int selection);
+// Lane V: the card names a player may name ("choose a card name"): the names of the cards in this
+// game (every zone; both faces of a double-faced card; no tokens) matching `filter` (empty: any),
+// sorted and each once.
+std::vector<std::string> card_names_in_game(const Battle& b, const target_filter& filter);
+// The five basic land types, in WUBRG order.
+const std::vector<std::string>& basic_land_type_names();
 
 namespace engine_detail {
 struct replacement_source {

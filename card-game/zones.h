@@ -42,6 +42,11 @@ struct zone_destination {
     // copy of"), and then "when you do, exile that card": this graveyard card (object ID, 0: none).
     std::shared_ptr<const card> copy_of{};
     int exile_copied_card = 0;
+    // Lane V, battlefield: "as this enters, choose ..." has been answered (rule 614.12), with this
+    // player (-1: none) or card name / basic land type.
+    bool entry_chosen = false;
+    int chosen_player = -1;
+    std::string chosen_name{};
 };
 
 struct zone_move {

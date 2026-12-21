@@ -189,6 +189,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
         return false;
     }
 
+    if (activation_forbidden(b, source_name)) return false;   // lane V: Phyrexian Revoker
     const auto ability = std::find_if(abilities.begin(), abilities.end(), [&](const mana_ability& item) {
         return item.index == ability_index;
     });

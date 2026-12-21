@@ -141,6 +141,16 @@ INSERT INTO card_types VALUES (1020, 'Creature');
 INSERT INTO card_supertypes VALUES (1020, 'Legendary');
 INSERT INTO card_subtypes VALUES (1020, 'Human'), (1020, 'Soldier');
 
+-- Anointed Peacekeeper (CubeList.txt line 21) https://scryfall.com/card/dmu/2/anointed-peacekeeper
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1021, 'Anointed Peacekeeper', '{2}{W}', 'Vigilance
+As this creature enters, look at an opponent''s hand, then choose any card name.
+Spells your opponents cast with the chosen name cost {2} more to cast.
+Activated abilities of sources with the chosen name cost {2} more to activate unless they''re mana abilities.', 3, 3, NULL);
+INSERT INTO card_types VALUES (1021, 'Creature');
+INSERT INTO card_subtypes VALUES (1021, 'Human'), (1021, 'Cleric');
+INSERT INTO card_keywords VALUES (1021, 'vigilance');
+
 -- Cosmogrand Zenith (CubeList.txt line 22) https://scryfall.com/card/eoe/9/cosmogrand-zenith
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1022, 'Cosmogrand Zenith', '{2}{W}', 'Whenever you cast your second spell each turn, choose one —
@@ -518,6 +528,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1079, 'Trinket Mage', '{2}{U}', 'When this creature enters, you may search your library for an artifact card with mana value 1 or less, reveal that card, put it into your hand, then shuffle.', 2, 2, NULL);
 INSERT INTO card_types VALUES (1079, 'Creature');
 INSERT INTO card_subtypes VALUES (1079, 'Human'), (1079, 'Wizard');
+
+-- True-Name Nemesis (CubeList.txt line 80) https://scryfall.com/card/bbd/136/true-name-nemesis
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1080, 'True-Name Nemesis', '{1}{U}{U}', 'As this creature enters, choose a player.
+This creature has protection from the chosen player.', 3, 1, NULL);
+INSERT INTO card_types VALUES (1080, 'Creature');
+INSERT INTO card_subtypes VALUES (1080, 'Merfolk'), (1080, 'Rogue');
 
 -- Displacer Kitten (CubeList.txt line 81) https://scryfall.com/card/clb/63/displacer-kitten
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -1893,6 +1910,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Remove a +1/+1 counter from this creature: It deals 1 damage to any target.', 0, 0, NULL);
 INSERT INTO card_types VALUES (1307, 'Artifact'), (1307, 'Creature');
 INSERT INTO card_subtypes VALUES (1307, 'Construct');
+
+-- Phyrexian Revoker (CubeList.txt line 308) https://scryfall.com/card/clb/868/phyrexian-revoker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1308, 'Phyrexian Revoker', '{2}', 'As this creature enters, choose a nonland card name.
+Activated abilities of sources with the chosen name can''t be activated.', 2, 1, NULL);
+INSERT INTO card_types VALUES (1308, 'Artifact'), (1308, 'Creature');
+INSERT INTO card_subtypes VALUES (1308, 'Phyrexian'), (1308, 'Horror');
 
 -- Ultron, Artificial Malevolence (CubeList.txt line 309) https://scryfall.com/card/msh/252/ultron-artificial-malevolence
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -3372,6 +3396,12 @@ INSERT INTO card_types VALUES (1535, 'Land');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1536, 'Misty Rainforest', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1536, 'Land');
+
+-- Multiversal Passage (CubeList.txt line 537) https://scryfall.com/card/spm/180/multiversal-passage
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1537, 'Multiversal Passage', '', 'As this land enters, choose a basic land type. Then you may pay 2 life. If you don''t, it enters tapped.
+This land is the chosen type.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1537, 'Land');
 
 -- Otawara, Soaring City (CubeList.txt line 538) https://scryfall.com/card/neo/271/otawara-soaring-city
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

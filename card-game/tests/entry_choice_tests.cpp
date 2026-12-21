@@ -1,0 +1,186 @@
+// Engine tests for Stage 7 part 6 (lane V): choices made as a permanent enters (rule 614.12), with
+// original fixture cards 620-639 (cards.sql). A player (protection from the chosen player), a card
+// name (abilities that can't be activated or cost more, spells that cost more) and a basic land
+// type ("this land is the chosen type").
+#include "abilities.h"
+#include "continuous_effects.h"
+#include "game_actions.h"
+#include "mana_abilities.h"
+#include "protection.h"
+#include "static_abilities.h"
+#include "test_support.h"
+#include "zones.h"
+
+#include <algorithm>
+
+namespace {
+struct fixture : game_fixture {
+    using game_fixture::game_fixture;
+    const permanent* object(int id) const { return find_permanent(b, id); }
+    // Passes priority until player 0 has an entry choice to make.
+    std::optional<zone_replacement_choice> until_entry_choice() {
+        for (int i = 0; i < 6; ++i) {
+            if (auto choice = zone_choice_for(b, 0); choice && choice->kind == zone_choice_kind::entry_choice) return choice;
+            if (b.priority.stack.empty() || !pass_pair(b)) break;
+        }
+        return std::nullopt;
+    }
+    // The option index of this name (or player, as "Player N"); -1 if it isn't listed.
+    static int option_named(const zone_replacement_choice& choice, const std::string& name) {
+        for (std::size_t i = 0; i < choice.options.size(); ++i)
+            if (choice.options[i].source_name == name) return static_cast<int>(i);
+        return -1;
+    }
+    // Casts `name` for player 0 and chooses the option named `pick` as it enters; its object ID.
+    int enter_choosing(const std::string& name, const mana_pool& pool, const std::string& pick) {
+        if (!start(0, name, pool)) return 0;
+        const auto choice = until_entry_choice();
+        if (!choice) return 0;
+        const int index = option_named(*choice, pick);
+        if (index < 0 || !choose_zone_replacement(b, 0, choice->id, index)) return 0;
+        resolve_pending(b);
+        return first(0, name);
+    }
+};
+
+void test_choose_player(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: as this enters, choose a player\n";
+    fixture f(deck, all);
+    const int theirs = f.field(1, "Grizzly Bear");
+    const int mine = f.field(0, "Grizzly Bear");
+    CHECK(f.start(0, "Chosen Warden", pool_of(1, 0, 0, 0, 0, 1)));
+    const auto choice = f.until_entry_choice();
+    CHECK(choice && choice->entry_kind == entry_choice_kind::player && choice->options.size() == 2);
+    // A choice must be made: no "none", and no option past the list.
+    CHECK(choice && !choose_zone_replacement(f.b, 0, choice->id, 2));
+    CHECK(choice && !choose_zone_replacement(f.b, 1, choice->id, 1));
+    // The legal actions list both players.
+    int listed = 0;
+    for (const auto& action : legal_game_actions(f.b, 0))
+        if (std::holds_alternative<replacement_action>(action.payload)) ++listed;
+    CHECK(listed == 2);
+    CHECK(choice && choose_zone_replacement(f.b, 0, choice->id, fixture::option_named(*choice, "Player 1")));
+    resolve_pending(f.b);
+    const int warden = f.first(0, "Chosen Warden");
+    CHECK(warden && f.object(warden)->chosen_player == 1);
+    CHECK(has_protection_from(f.b, *f.object(warden), permanent_qualities(f.b, *f.object(theirs))));
+    CHECK(!has_protection_from(f.b, *f.object(warden), permanent_qualities(f.b, *f.object(mine))));
+    // A new object chooses again: put onto the battlefield from the graveyard, choosing yourself.
+    CHECK(engine_detail::request_card_move(f.b, warden, {zone::graveyard}));
+    const int card = f.b.players[0].graveyard.back().id;
+    CHECK(engine_detail::request_card_move(f.b, card, {zone::battlefield}));
+    const auto again = zone_choice_for(f.b, 0);
+    CHECK(again && again->kind == zone_choice_kind::entry_choice);
+    CHECK(again && choose_zone_replacement(f.b, 0, again->id, fixture::option_named(*again, "Player 0")));
+    const int back = f.first(0, "Chosen Warden");
+    CHECK(back && f.object(back)->chosen_player == 0);
+    CHECK(!has_protection_from(f.b, *f.object(back), permanent_qualities(f.b, *f.object(theirs))));
+    CHECK(has_protection_from(f.b, *f.object(back), permanent_qualities(f.b, *f.object(mine))));
+    // Put onto the battlefield by a test (no choice): protection from no one.
+    fixture g(deck, all);
+    const int bare = g.field(0, "Chosen Warden");
+    const int bear = g.field(1, "Grizzly Bear");
+    CHECK(!has_protection_from(g.b, *g.object(bare), permanent_qualities(g.b, *g.object(bear))));
+}
+
+void test_choose_card_name(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: as this enters, choose a card name\n";
+    {   // Name Lock: "choose a nonland card name"; abilities of sources with it can't be activated.
+        fixture f(deck, all);
+        const int ring = f.field(1, "Sol Ring");
+        const int my_ring = f.field(0, "Sol Ring");
+        f.field(1, "Forest");
+        CHECK(f.start(0, "Name Lock", pool_of(0, 0, 0, 0, 0, 1)));
+        const auto choice = f.until_entry_choice();
+        CHECK(choice && choice->entry_kind == entry_choice_kind::card_name);
+        // Card names in the game: Sol Ring is one, a land (Forest) and a card not in the game aren't.
+        CHECK(choice && fixture::option_named(*choice, "Sol Ring") >= 0);
+        CHECK(choice && fixture::option_named(*choice, "Forest") < 0);
+        CHECK(choice && fixture::option_named(*choice, "Toll Keeper") < 0);
+        CHECK(choice && std::is_sorted(choice->options.begin(), choice->options.end(),
+                                       [](const auto& x, const auto& y) { return x.source_name < y.source_name; }));
+        CHECK(choice && choose_zone_replacement(f.b, 0, choice->id, fixture::option_named(*choice, "Sol Ring")));
+        resolve_pending(f.b);
+        const int lock = f.first(0, "Name Lock");
+        CHECK(lock && f.object(lock)->chosen_name == "Sol Ring");
+        CHECK(activation_forbidden(f.b, "Sol Ring") && !activation_forbidden(f.b, "Grizzly Bear"));
+        CHECK(!tap_for_mana(f.b, 0, f.index_of(0, my_ring)));   // its controller's too: a mana ability
+        engine_detail::grant_priority(f.b, 1);
+        CHECK(!tap_for_mana(f.b, 1, f.index_of(1, ring)));
+        // Once the lock leaves, it works again.
+        CHECK(engine_detail::request_card_move(f.b, lock, {zone::graveyard}));
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(tap_for_mana(f.b, 0, f.index_of(0, my_ring)) && f.b.players[0].mana.colorless == 2);
+    }
+    {   // Toll Keeper: looks at the opponent's hand, then names any card (a land too).
+        fixture f(deck, all);
+        set_hand(f.b, 1, {f.get("Lightning Bolt"), f.get("Forest")});
+        const int ring = f.field(1, "Sol Ring");
+        CHECK(f.start(0, "Toll Keeper", pool_of(1, 0, 0, 0, 0, 2)));
+        const auto choice = f.until_entry_choice();
+        CHECK(choice && fixture::option_named(*choice, "Forest") >= 0);
+        CHECK(choice && choose_zone_replacement(f.b, 0, choice->id, fixture::option_named(*choice, "Lightning Bolt")));
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].hand_seen_by_opponent.size() == 2);
+        const auto& bolt = f.b.players[1].hand.front().source.get();
+        CHECK(adjusted_spell_cost(f.b, 1, bolt, bolt.cost).mana_value() == 2);   // their Bolt costs {1} more
+        CHECK(adjusted_spell_cost(f.b, 0, bolt, bolt.cost).mana_value() == 1);   // not yours
+        // An ability of a source with another name costs the same.
+        const auto& ring_ability = f.object(ring)->source->activated_abilities;
+        CHECK(ring_ability.empty() || activation_mana_cost(f.b, 1, ring_ability.front(), f.object(ring)).mana_value() ==
+                                          ring_ability.front().mana.mana_value());
+    }
+    {   // Toll Keeper naming a source with an activated ability: it costs {1} more; mana abilities don't.
+        fixture f(deck, all);
+        const int keeper = f.field(0, "Toll Keeper");
+        f.b.players[0].battlefield[f.index_of(0, keeper)].chosen_name = "Name Lock";
+        CHECK(ability_cost_increase(f.b, "Name Lock") == 1 && ability_cost_increase(f.b, "Sol Ring") == 0);
+        activated_ability ability;
+        ability.mana = parse_mana_cost("{2}");
+        const card lock = f.get("Name Lock");
+        CHECK(activation_mana_cost(f.b, 0, ability, nullptr, &lock).mana_value() == 3);
+    }
+}
+
+void test_choose_land_type(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: as this land enters, choose a basic land type\n";
+    fixture f(deck, all);
+    const int index = put_in_hand(f.b, 0, f.get("Shifting Ground"));
+    CHECK(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, {}}}));
+    const auto choice = zone_choice_for(f.b, 0);
+    CHECK(choice && choice->kind == zone_choice_kind::entry_choice &&
+          choice->entry_kind == entry_choice_kind::basic_land_type && choice->options.size() == 5);
+    CHECK(choice && choose_zone_replacement(f.b, 0, choice->id, fixture::option_named(*choice, "Island")));
+    const int land = f.first(0, "Shifting Ground");
+    CHECK(land && current_has_subtype(f.b, *f.object(land), "Island"));
+    CHECK(!current_has_subtype(f.b, *f.object(land), "Forest"));
+    CHECK(tap_for_mana(f.b, 0, f.index_of(0, land)) && f.b.players[0].mana.blue == 1);   // rule 305.6
+}
+
+void test_rejected_rows() {
+    const bad_row rows[] = {
+        {"UPDATE card_entry_choices SET kind = 'card_name' WHERE card_id = 620", "protection from a chosen name"},
+        {"UPDATE card_entry_choices SET kind = 'player' WHERE card_id = 623", "a chosen player's land type"},
+        {"UPDATE card_entry_choices SET kind = 'basic_land_type' WHERE card_id = 621", "a land type to lock"},
+        {"UPDATE card_entry_choices SET name_filter = 'nonland' WHERE card_id = 620", "a name filter on a player"},
+        {"UPDATE card_entry_choices SET name_filter = 'creature you_control' WHERE card_id = 621", "a controller in a name"},
+        {"UPDATE card_entry_choices SET look_opponent_hand = 1 WHERE card_id = 623", "looking at a hand for a land type"},
+        {"UPDATE card_entry_choices SET card_id = 5 WHERE card_id = 620", "an instant that chooses as it enters"},
+        {"DELETE FROM card_entry_choices WHERE card_id = 621", "a lock with no name"},
+        {"UPDATE card_static_abilities SET chosen_name = 0 WHERE card_id = 622 AND position = 2", "a cost increase for any name"},
+        {"UPDATE card_static_abilities SET chosen_name = 1 WHERE card_id = 620", "a chosen name on protection"},
+        {"UPDATE card_static_abilities SET condition = 'your_turn' WHERE card_id = 621", "a lock only on your turn"},
+        {"UPDATE card_static_abilities SET affects = NULL, filter = 'creature' WHERE card_id = 620", "chosen protection for others"},
+        {"UPDATE card_static_abilities SET affects = NULL, filter = 'land' WHERE card_id = 623", "every land the chosen type"},
+        {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 622 AND position = 2", "an increase of nothing"},
+    };
+    expect_rejected_rows(rows, "lane V entry choice rows");
+}
+}
+
+void run_entry_choice_tests(const std::vector<card>& deck, const std::vector<card>& all) {
+    test_choose_player(deck, all);
+    test_choose_card_name(deck, all);
+    test_choose_land_type(deck, all);
+    test_rejected_rows();
+}

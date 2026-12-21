@@ -111,6 +111,9 @@ static void show_battlefield(const Battle& b, const Player& p){
             std::cout << " (prepared: " << perm.source->face_card->card_name << " "
                       << mana_text(perm.source->face_card->cost) << ")";
         if(perm.transformed) std::cout << " (transformed)";
+        // Lane V: what it chose as it entered.
+        if(perm.chosen_player >= 0) std::cout << " (chose player " << perm.chosen_player << ")";
+        if(!perm.chosen_name.empty()) std::cout << " (chose " << perm.chosen_name << ")";
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
@@ -1143,6 +1146,7 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::exile_instead_of_graveyard: return "exile it instead of putting it into the graveyard";
         case zone_replacement_kind::enter_as_copy: return "enter as a copy";
         case zone_replacement_kind::enter_tapped_unless_control_subtype: return "enter tapped";
+        case zone_replacement_kind::entry_choice: return "choose as it enters";   // lane V
     }
     return "";
 }
@@ -1163,6 +1167,13 @@ static bool do_zone_choice(Battle& b, int player) {
         for (std::size_t i = 0; i < choice->options.size(); ++i)
             std::cout << i + 1 << ". Enter as a copy of " << choice->options[i].source_name << " ["
                       << choice->options[i].source_id << "]\n";
+    } else if (choice->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
+        const char* what = choice->entry_kind == entry_choice_kind::player      ? "a player"
+                           : choice->entry_kind == entry_choice_kind::card_name ? "a card name"
+                                                                                 : "a basic land type";
+        std::cout << "Choose " << what << ":\n";
+        for (std::size_t i = 0; i < choice->options.size(); ++i)
+            std::cout << i << ". " << choice->options[i].source_name << "\n";
     } else {
         for (std::size_t i = 0; i < choice->options.size(); ++i) {
             const auto& option = choice->options[i];

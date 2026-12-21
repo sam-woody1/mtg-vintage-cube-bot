@@ -20,6 +20,7 @@ DROP TABLE IF EXISTS card_ability_modes;
 DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
 DROP TABLE IF EXISTS card_copy_entries;
+DROP TABLE IF EXISTS card_entry_choices;
 DROP TABLE IF EXISTS card_draw_replacements;
 DROP TABLE IF EXISTS card_subtypes;
 DROP TABLE IF EXISTS card_supertypes;
@@ -374,6 +375,25 @@ CREATE TABLE card_copy_entries (
     exile_copied INTEGER NOT NULL DEFAULT 0 CHECK (exile_copied IN (0, 1))
 );
 
+-- Lane V: "As this enters, choose ..." (rule 614.12; a replacement effect on how it enters). As the
+-- permanent card would enter the battlefield (cast or put there; as a copy or transformed, the
+-- characteristics it enters with), its controller chooses one option (zone_choice_kind::entry_choice),
+-- and the permanent keeps the choice while it stays there. kind:
+--   player         : "choose a player" (permanent::chosen_player).
+--   card_name      : "choose a card name": one of the card names in this game (every zone, both faces
+--                    of a double-faced card, no tokens), matching name_filter if given ('nonland':
+--                    "choose a nonland card name") (permanent::chosen_name).
+--   basic_land_type: "choose a basic land type" (permanent::chosen_name).
+-- look_opponent_hand (card_name): "look at an opponent's hand, then choose any card name".
+-- Its static abilities read the choice: grant_protection 'chosen_player', add_subtype 'chosen_type',
+-- cant_activate_named, and chosen_name on cost_increase / ability_cost_increase.
+CREATE TABLE card_entry_choices (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    kind TEXT NOT NULL CHECK (kind IN ('player', 'card_name', 'basic_land_type')),
+    name_filter TEXT,
+    look_opponent_hand INTEGER NOT NULL DEFAULT 0 CHECK (look_opponent_hand IN (0, 1))
+);
+
 CREATE TABLE card_draw_replacements (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
@@ -482,6 +502,16 @@ CREATE TABLE card_draw_replacements (
 --     in all ("can't reduce the mana in that cost to less than one mana"). Lane U: without
 --     object_filter, every such ability its controller activates, from any zone ("Abilities you
 --     activate that aren't mana abilities cost {2} less to activate", Zirda).
+--   cant_activate_named (lane V; affects no permanents, no condition; a card_name entry choice):
+--     activated abilities of sources with the chosen name can't be activated, mana and loyalty abilities
+--     included, from any zone (Phyrexian Revoker).
+--   ability_cost_increase (lane V; affects no permanents; amount N > 0, chosen_name 1, no condition):
+--     activated abilities (not mana abilities) of sources with the chosen name cost {N} more.
+--   cost_increase with chosen_name 1 (lane V): only spells with the chosen name (Anointed Peacekeeper).
+--   grant_keyword 'grant_protection' with continuous_argument 'chosen_player' (affects 'self', a player
+--   entry choice): "protection from the chosen player" (True-Name Nemesis). add_subtype with
+--   continuous_argument 'chosen_type' (affects 'self', a basic_land_type entry choice): "This land is the
+--   chosen type"; it gains that type's mana ability (rule 305.6).
 -- Lane R: adjust_stats with continuous_operation 'adjust_stats_per_count' (affects 'self', 'attached' or
 --   a filter): continuous_power/toughness for each permanent matching object_filter, counted with types
 --   already changed ('artifact you_control|enchantment you_control': "for each artifact and/or
@@ -511,7 +541,8 @@ CREATE TABLE card_static_abilities (
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
         'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
-        'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast')),
+        'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
+        'ability_cost_increase')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -531,6 +562,9 @@ CREATE TABLE card_static_abilities (
     -- Lane R, adjust_stats with continuous_operation 'adjust_stats_per_count': count the counters of
     -- this kind on this permanent instead of the permanents matching object_filter.
     counter_kind TEXT,
+    -- Lane V: 1, only spells (cost_increase) or sources (ability_cost_increase) with the name this
+    -- permanent chose as it entered (card_entry_choices kind 'card_name').
+    chosen_name INTEGER NOT NULL DEFAULT 0 CHECK (chosen_name IN (0, 1)),
     PRIMARY KEY (card_id, position)
 );
 
@@ -3569,4 +3603,41 @@ INSERT INTO card_types VALUES (612, 'Sorcery');
 INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (612, 1, 'miracle', '{U}');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (612, 1, 'cast', 'draw', 2, 'you', 1);
+
+-- Lane V (entry choices, rule 614.12): fixture cards 620-623.
+-- Chosen Warden: "As this creature enters, choose a player. This creature has protection from the
+-- chosen player."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (620, 'Chosen Warden', '{1}{W}', 'As this creature enters, choose a player. This creature has protection from the chosen player.', 2, 2);
+INSERT INTO card_types VALUES (620, 'Creature');
+INSERT INTO card_entry_choices (card_id, kind) VALUES (620, 'player');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
+    VALUES (620, 1, 'grant_keyword', 'self', 'grant_protection', 'chosen_player');
+
+-- Name Lock: "As this artifact enters, choose a nonland card name. Activated abilities of sources
+-- with the chosen name can't be activated."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (621, 'Name Lock', '{1}', 'As this artifact enters, choose a nonland card name. Activated abilities of sources with the chosen name can''t be activated.');
+INSERT INTO card_types VALUES (621, 'Artifact');
+INSERT INTO card_entry_choices (card_id, kind, name_filter) VALUES (621, 'card_name', 'nonland');
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (621, 1, 'cant_activate_named');
+
+-- Toll Keeper: "As this creature enters, look at an opponent's hand, then choose any card name.
+-- Spells your opponents cast with the chosen name cost {1} more to cast. Activated abilities of
+-- sources with the chosen name cost {1} more to activate unless they're mana abilities."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (622, 'Toll Keeper', '{2}{W}', 'As this creature enters, look at an opponent''s hand, then choose any card name. Spells your opponents cast with the chosen name cost {1} more to cast. Activated abilities of sources with the chosen name cost {1} more to activate unless they''re mana abilities.', 2, 2);
+INSERT INTO card_types VALUES (622, 'Creature');
+INSERT INTO card_entry_choices (card_id, kind, look_opponent_hand) VALUES (622, 'card_name', 1);
+INSERT INTO card_static_abilities (card_id, position, effect, amount, player, chosen_name) VALUES
+    (622, 1, 'cost_increase', 1, 'opponent', 1),
+    (622, 2, 'ability_cost_increase', 1, NULL, 1);
+
+-- Shifting Ground: "As this land enters, choose a basic land type. This land is the chosen type."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (623, 'Shifting Ground', '', 'As this land enters, choose a basic land type. This land is the chosen type.');
+INSERT INTO card_types VALUES (623, 'Land');
+INSERT INTO card_entry_choices (card_id, kind) VALUES (623, 'basic_land_type');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
+    VALUES (623, 1, 'add_subtype', 'self', 'add_subtype', 'chosen_type');
 COMMIT;

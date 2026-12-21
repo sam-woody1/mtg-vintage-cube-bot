@@ -117,6 +117,8 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.kicked = to.kicked;
             incoming.was_cast = to.was_cast;   // lane U
             incoming.escaped = to.escaped;
+            incoming.chosen_player = to.chosen_player;   // lane V: "as this enters, choose ..."
+            incoming.chosen_name = to.chosen_name;
             if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;   // "with a -1/-1 counter on it"
             incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
             if (incoming.x > 0)

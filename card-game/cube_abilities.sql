@@ -4106,3 +4106,32 @@ INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1148,
 INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1148, 1, 'enters', 'self');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_optional, counter_kind)
     VALUES (1148, 1, 'triggered', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 1, 1, 'lifelink');
+
+-- Stage 7 part 6 (lane V): choices made as a permanent enters (rule 614.12; card_entry_choices).
+
+-- True-Name Nemesis: As this creature enters, choose a player. / This creature has protection from
+-- the chosen player.
+INSERT INTO card_entry_choices (card_id, kind) VALUES (1080, 'player');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
+    VALUES (1080, 1, 'grant_keyword', 'self', 'grant_protection', 'chosen_player');
+
+-- Phyrexian Revoker: As this creature enters, choose a nonland card name. / Activated abilities of
+-- sources with the chosen name can't be activated.
+INSERT INTO card_entry_choices (card_id, kind, name_filter) VALUES (1308, 'card_name', 'nonland');
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1308, 1, 'cant_activate_named');
+
+-- Anointed Peacekeeper: Vigilance / As this creature enters, look at an opponent's hand, then choose
+-- any card name. / Spells your opponents cast with the chosen name cost {2} more to cast. /
+-- Activated abilities of sources with the chosen name cost {2} more to activate unless they're mana
+-- abilities.
+INSERT INTO card_entry_choices (card_id, kind, look_opponent_hand) VALUES (1021, 'card_name', 1);
+INSERT INTO card_static_abilities (card_id, position, effect, amount, player, chosen_name) VALUES
+    (1021, 1, 'cost_increase', 2, 'opponent', 1),
+    (1021, 2, 'ability_cost_increase', 2, NULL, 1);
+
+-- Multiversal Passage: As this land enters, choose a basic land type. Then you may pay 2 life. If you
+-- don't, it enters tapped. / This land is the chosen type.
+INSERT INTO card_entry_choices (card_id, kind) VALUES (1537, 'basic_land_type');
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (1537, 1, 'pay_life_or_enter_tapped', 2);
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
+    VALUES (1537, 1, 'add_subtype', 'self', 'add_subtype', 'chosen_type');

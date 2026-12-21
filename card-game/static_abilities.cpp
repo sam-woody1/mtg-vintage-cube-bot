@@ -128,6 +128,9 @@ mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, co
         if (!ability.spell_filter.empty() &&
             !matches_filter(ability.spell_filter, card_filter_subject(spell, caster), active.source->controller))
             continue;
+        // Lane V: "spells with the chosen name" (nothing named: none).
+        if (ability.chosen_name && (active.source->chosen_name.empty() || spell.card_name != active.source->chosen_name))
+            continue;
         result.generic_cost += ability.amount;
     }
     // The spell's own reduction, after the increases (rule 601.2f): generic mana only, never below 0.
@@ -293,6 +296,23 @@ int ability_cost_reduction(const Battle& b, int player, const permanent* source)
              matches_filter(active.ability->object_filter, permanent_filter_subject(b, *source), player)))
             total += active.ability->amount;
     }
+    return total;
+}
+
+bool activation_forbidden(const Battle& b, const std::string& source_name) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::cant_activate_named && !active.source->chosen_name.empty() &&
+            active.source->chosen_name == source_name)
+            return true;
+    return false;
+}
+
+int ability_cost_increase(const Battle& b, const std::string& source_name) {
+    int total = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::ability_cost_increase && !active.source->chosen_name.empty() &&
+            active.source->chosen_name == source_name)
+            total += active.ability->amount;
     return total;
 }
 

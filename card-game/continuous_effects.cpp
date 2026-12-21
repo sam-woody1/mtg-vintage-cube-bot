@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <limits>
 #include <utility>
 
@@ -385,6 +386,7 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         return std::move(base.view);
     }
     std::vector<layered> effects;
+    std::deque<continuous_change> chosen_changes;   // lane V: statics filled in with their source's choice
     std::vector<active_static> defining;   // characteristic-defining power (rule 604.3, layer 7a)
     for (const auto& active : active_statics(b)) {
         const auto& ability = *active.ability;
@@ -396,6 +398,23 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             ability.effect != static_effect::add_subtype)
             continue;
         layered effect{&ability.change, nullptr};
+        // Lane V: "protection from the chosen player" and "is the chosen type" read what the source
+        // chose as it entered; with nothing chosen, there is nothing to apply.
+        if (ability.change.shield.from_chosen_player || ability.change.chosen_subtype) {
+            auto filled = ability.change;
+            if (filled.shield.from_chosen_player) {
+                if (active.source->chosen_player < 0) continue;
+                filled.shield.player = active.source->chosen_player;
+                filled.shield.from_chosen_player = false;
+            }
+            if (filled.chosen_subtype) {
+                if (active.source->chosen_name.empty()) continue;
+                filled.subtypes = {active.source->chosen_name};
+                filled.chosen_subtype = false;
+            }
+            chosen_changes.push_back(std::move(filled));
+            effect.change = &chosen_changes.back();
+        }
         effect.count_source = active.source;
         if (ability.affects_self) {
             effect.target_id = active.source->id;

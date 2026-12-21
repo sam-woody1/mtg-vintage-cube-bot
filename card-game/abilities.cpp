@@ -48,8 +48,11 @@ bool cards_fit(const std::vector<card_instance>& zone_cards, const std::vector<i
 }
 
 mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
-                               const permanent* source) {
+                               const permanent* source, const card* definition) {
     mana_cost cost = ability.mana;
+    // Lane V (Anointed Peacekeeper): "cost {2} more to activate", before any reduction.
+    if (const card* named = source ? &source->source.get() : definition)
+        cost.generic_cost += ability_cost_increase(b, named->card_name);
     // Lane T (Forensic Gadgeteer): "can't reduce the mana in that cost to less than one mana".
     {   // lane U: abilities activated from hand or a graveyard too (Zirda)
         const int reduction = std::min({ability_cost_reduction(b, player, source), cost.generic_cost,
@@ -82,6 +85,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     } else {
         return false;
     }
+    if (activation_forbidden(b, definition.card_name)) return false;   // lane V: Phyrexian Revoker
     const auto& definitions = definition.activated_abilities;
     const auto ability = std::find_if(definitions.begin(), definitions.end(), [ability_index](const auto& item) {
         return item.index == ability_index;
@@ -171,7 +175,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->loyalty_x) mana_choice.x = 0;
     if (ability->life > state.life) return false;   // rule 119.4
     const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life,
-                                                       activation_mana_cost(b, player, *ability, source), mana_choice,
+                                                       activation_mana_cost(b, player, *ability, source, &definition),
+                                                       mana_choice,
                                                        payment.mana);
     if (!cost) return false;
 
