@@ -189,6 +189,38 @@ void test_spell_becomes_target(const std::vector<card>& deck, const std::vector<
     }
 }
 
+void test_counter_spell_or_ability(const std::vector<card>& deck, const std::vector<card>& all) {
+    {   // An activated ability.
+        fixture f(deck, all);
+        const int lens = f.field(1, "Spinning Lens");
+        const std::size_t before = f.hand(1);
+        CHECK(f.activate(1, lens, 1, {}));
+        const int ability = f.b.priority.stack.back().id;
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(f.start(0, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(ability)}) > 0);
+        resolve_pending(f.b);
+        CHECK(f.b.priority.stack.empty() && f.object(lens) != nullptr);   // countered: the Lens stays
+        CHECK(f.hand(1) == before + 1);   // its controller drew one (from Stack Snap)
+    }
+    {   // A spell.
+        fixture f(deck, all);
+        engine_detail::grant_priority(f.b, 1);
+        const int bolt = f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(0)});
+        CHECK(bolt > 0);
+        const std::size_t before = f.hand(1);
+        engine_detail::grant_priority(f.b, 0);
+        CHECK(f.start(0, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(bolt)}) > 0);
+        resolve_pending(f.b);
+        CHECK(f.b.players[0].life == 20 && f.b.players[1].graveyard.size() == 1 && f.hand(1) == before + 1);
+    }
+    {   // Not a permanent or a player; nothing on the stack: no legal target.
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        CHECK(!f.start(0, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {at(bear)}));
+        CHECK(!f.start(0, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {player_target(1)}));
+    }
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -217,6 +249,15 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 664 AND event = 'activated'",
          "assigns_damage_by_toughness on a player"},
         {"UPDATE card_triggers SET subject = 'self' WHERE card_id = 665", "spell_becomes_target about itself"},
+        {"UPDATE card_effects SET target_filter = 'creature' WHERE card_id = 666 AND position = 1",
+         "spell_or_ability with a target_filter"},
+        {"UPDATE card_effects SET unless_pays = '{1}' WHERE card_id = 666 AND position = 1",
+         "spell_or_ability unless its controller pays"},
+        {"UPDATE card_effects SET target = 'spell_or_ability' WHERE card_id = 666 AND position = 2",
+         "spell_or_ability on a draw"},
+        {"UPDATE card_effects SET mode = 2 WHERE card_id = 1384 AND position = 2",
+         "a modal target_controller after another mode's target"},
+        {"UPDATE card_ability_modes SET choose_min = 0 WHERE card_id = 464", "choose up to one on an activated ability"},
     };
     expect_rejected_rows(rows, "lane X one-off rows");
 }
@@ -229,5 +270,6 @@ void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& a
     test_cost_reduction_to_zero(deck, all);
     test_toughness_over_power(deck, all);
     test_spell_becomes_target(deck, all);
+    test_counter_spell_or_ability(deck, all);
     test_rejected_rows();
 }

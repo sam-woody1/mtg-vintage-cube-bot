@@ -2581,6 +2581,17 @@ Exile three cards from your graveyard: This creature gains flying until end of t
 INSERT INTO card_types VALUES (1383, 'Creature');
 INSERT INTO card_subtypes VALUES (1383, 'Frog');
 
+-- Ertai Resurrected (CubeList.txt line 384) https://scryfall.com/card/dmu/199/ertai-resurrected
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1384, 'Ertai Resurrected', '{2}{U}{B}', 'Flash
+When Ertai Resurrected enters, choose up to one —
+• Counter target spell, activated ability, or triggered ability. Its controller draws a card.
+• Destroy another target creature or planeswalker. Its controller draws a card.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1384, 'Creature');
+INSERT INTO card_supertypes VALUES (1384, 'Legendary');
+INSERT INTO card_subtypes VALUES (1384, 'Phyrexian'), (1384, 'Human'), (1384, 'Wizard');
+INSERT INTO card_keywords VALUES (1384, 'flash');
+
 -- Superior Spider-Man (CubeList.txt line 386) https://scryfall.com/card/spm/155/superior-spider-man
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1386, 'Superior Spider-Man', '{2}{U}{B}', 'Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior Spider-Man and he''s a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.', 4, 4, NULL);

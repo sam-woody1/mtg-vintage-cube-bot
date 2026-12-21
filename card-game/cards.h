@@ -288,7 +288,9 @@ enum class target_kind {
                        // of this ability countered, if it is still on the battlefield
     created_token,     // "it": a token this ability's earlier create_token instruction created
     event_targets,     // "those permanents": the permanents the spell that triggered this targets
-    attached           // "equipped creature": the permanent the source Equipment is attached to as it resolves
+    attached,          // "equipped creature": the permanent the source Equipment is attached to as it resolves
+    // Lane X: "target spell, activated ability, or triggered ability": anything on the stack (counter).
+    spell_or_ability
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {

@@ -3925,5 +3925,12 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, playe
     VALUES (665, 1, 'spell_becomes_target', 'any', 'creature you_control', 'opponent');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (665, 1, 'triggered', 'draw', 1, 'you', 1);
+-- Stack Snap: "Counter target spell, activated ability, or triggered ability. Its controller draws a card."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (666, 'Stack Snap', '{1}{U}', 'Counter target spell, activated ability, or triggered ability. Its controller draws a card.');
+INSERT INTO card_types VALUES (666, 'Instant');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (666, 1, 'cast', 'counter', 0, 'spell_or_ability'),
+    (666, 2, 'cast', 'draw', 1, 'target_controller');
 -- (lane X fixtures end)
 COMMIT;

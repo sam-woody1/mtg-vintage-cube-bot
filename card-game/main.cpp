@@ -201,8 +201,10 @@ static void show_board(const Battle& b, int acting){
 static bool read_target_specs(const std::vector<target_spec>& specs, std::vector<target>& targets) {
     for(const target_spec& spec : specs){
         const target_kind kind = spec.kind;
-        if (kind == target_kind::spell || kind == target_kind::ability) {
-            std::cout << (kind == target_kind::spell ? "Target spell ID: " : "Target ability ID: ");
+        if (kind == target_kind::spell || kind == target_kind::ability || kind == target_kind::spell_or_ability) {
+            std::cout << (kind == target_kind::spell     ? "Target spell ID: "
+                          : kind == target_kind::ability ? "Target ability ID: "
+                                                         : "Target spell or ability ID: ");
             int id;
             if (!read_int(id)) return false;
             targets.push_back({-1, -1, id});

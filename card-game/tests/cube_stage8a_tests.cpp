@@ -20,7 +20,7 @@
 
 const std::vector<std::string> cube_stage8a_cards_with_tests = {
     "Impractical Joke", "Chaos Defiler", "Mutagen Man, Living Ooze", "The Ooze", "Plagon, Lord of the Beach",
-    "Surrak, Elusive Hunter"};
+    "Surrak, Elusive Hunter", "Ertai Resurrected"};
 
 namespace {
 target spell_target(int id) {
@@ -208,6 +208,47 @@ void test_surrak(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
+void test_ertai_resurrected(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Ertai Resurrected";
+    const mana_pool cost = pool_of(0, 1, 1, 0, 0, 2);
+    {   // Flash, in response to an activated ability: counter it.
+        fixture f(deck, all);
+        const int lens = f.field(1, "Spinning Lens");
+        const std::size_t before = f.hand(1);
+        report(f.activate(1, lens, 1, {}), name, "the opponent activates an ability");
+        const int ability = f.b.priority.stack.back().id;
+        engine_detail::grant_priority(f.b, 0);
+        report(f.start(0, name, cost) > 0, name, "flash: cast for {2}{U}{B} in response");
+        report(f.until_trigger(0), name, "enters: the trigger");
+        report(apply_game_action(f.b, {0, trigger_action{0, {spell_target(ability)}, {}, {1}}}), name,
+               "mode 1: counter target activated ability");
+        resolve_pending(f.b);
+        report(f.b.priority.stack.empty() && f.object(lens) != nullptr && f.hand(1) == before + 1, name,
+               "countered; its controller draws a card");
+    }
+    {   // Mode 2: destroy another creature; its controller draws.
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        const std::size_t before = f.hand(1);
+        report(f.start(0, name, cost) > 0, name, "cast");
+        report(f.until_trigger(0), name, "the trigger");
+        const int ertai = f.first(0, name);
+        report(!apply_game_action(f.b, {0, trigger_action{0, {at(ertai)}, {}, {2}}}), name, "another creature");
+        report(apply_game_action(f.b, {0, trigger_action{0, {at(bear)}, {}, {2}}}), name,
+               "mode 2: destroy target creature");
+        resolve_pending(f.b);
+        report(f.object(bear) == nullptr && f.hand(1) == before + 1, name, "destroyed; its controller draws a card");
+    }
+    {   // Up to one: no mode.
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        report(f.start(0, name, cost) > 0 && f.until_trigger(0), name, "the trigger again");
+        report(apply_game_action(f.b, {0, trigger_action{0, {}, {}, {}}}), name, "choose up to one: none");
+        resolve_pending(f.b);
+        report(f.object(bear) != nullptr, name, "nothing happens");
+    }
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
@@ -215,4 +256,5 @@ void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<car
     test_the_ooze(deck, all);
     test_plagon(deck, all);
     test_surrak(deck, all);
+    test_ertai_resurrected(deck, all);
 }

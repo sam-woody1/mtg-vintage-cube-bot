@@ -358,6 +358,7 @@ static target_kind parse_target(std::string_view text) {
     if (text == "each_opponent") return target_kind::each_opponent;
     if (text == "spell") return target_kind::spell;
     if (text == "ability") return target_kind::ability;
+    if (text == "spell_or_ability") return target_kind::spell_or_ability;   // lane X
     if (text == "countered_source") return target_kind::countered_source;
     if (text == "graveyard_card") return target_kind::graveyard_card;
     if (text == "own_graveyard_card") return target_kind::own_graveyard_card;
@@ -1489,8 +1490,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             // A modal spell's, or a modal triggered or activated ability's (card_ability_modes).
             if (e.mode < 1 || e.event == effect_event::reflexive || e.event == effect_event::delayed)
                 throw std::runtime_error("mode belongs to a spell's own effects or a triggered or activated ability's");
+            // Lane X: 'target_controller' may follow a chosen target in the same mode (checked with the card).
             if (e.condition == effect_condition::if_you_did || e.condition == effect_condition::if_you_didnt ||
-                e.target == target_kind::target_controller ||
                 e.target == target_kind::previous_target)
                 throw std::runtime_error("a modal instruction can't depend on an earlier instruction");
         }
@@ -1933,7 +1934,8 @@ static void validate_graveyard_effect(const card& c, const effect& e, bool hits_
 static bool is_chosen_target_kind(target_kind kind) {
     return kind == target_kind::any || kind == target_kind::creature || kind == target_kind::player ||
            kind == target_kind::spell || kind == target_kind::permanent || kind == target_kind::exile_card ||
-           kind == target_kind::target_opponent || is_graveyard_card_target(kind) || kind == target_kind::ability;
+           kind == target_kind::target_opponent || is_graveyard_card_target(kind) || kind == target_kind::ability ||
+           kind == target_kind::spell_or_ability;
 }
 static bool one_player(target_kind kind) {
     return kind == target_kind::player || kind == target_kind::you || kind == target_kind::opponent ||
@@ -2435,9 +2437,13 @@ static void validate_effect_action(const card& c, const effect& e) {
             fail("adjust_stats on 'self' needs a creature");
     }
     if (e.action == effect_action::counter && t != target_kind::spell && t != target_kind::targeting_object &&
-        t != target_kind::ability)
+        t != target_kind::ability && t != target_kind::spell_or_ability)
         fail("counter requires a spell or ability target, or targeting_object");
     if (t == target_kind::ability && e.action != effect_action::counter) fail("target 'ability' is for counter");
+    if (t == target_kind::spell_or_ability &&   // lane X (Ertai Resurrected)
+        (e.action != effect_action::counter || !e.filter.alternatives.empty() || e.counter().unless_pays ||
+         e.counter().unless_pays_life != 0 || e.counter().destination != spell_destination::graveyard))
+        fail("target 'spell_or_ability' is for a plain counter, with no target_filter");
     if (t == target_kind::countered_source) {
         // "that permanent": an earlier counter instruction of the same ability targets an ability.
         const bool after_counter = std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
@@ -4304,8 +4310,10 @@ static void validate_ability_modes(const card& c) {
             (rule.choose_min != 0 || rule.choose_max != rule.count || modal.event != effect_event::triggered ||
              !permanent_has_x(c)))
             fail("max_x is a permanent with X's triggered ability, choosing 0 up to every mode");
-        if ((rule.choose_min < 1 && !rule.max_is_x) || rule.choose_max < rule.choose_min)
-            fail("choose_max is below choose_min");
+        // Lane X (Ertai Resurrected): a triggered ability may "choose up to one": choose_min 0.
+        if (rule.choose_min < 1 && !rule.max_is_x && (modal.event != effect_event::triggered || rule.choose_max != 1))
+            fail("choose_min 0 without max_x is a triggered ability's 'choose up to one'");
+        if (rule.choose_max < rule.choose_min || rule.choose_max < 1) fail("choose_max is below choose_min");
         if (rule.choose_max > rule.count) fail("more modes chosen than there are");
     }
     for (const effect& e : c.effects) {
@@ -4322,6 +4330,15 @@ static void validate_ability_modes(const card& c) {
                        (earlier.action == effect_action::discard || earlier.action == effect_action::discard_chosen);
             }))
             fail("a modal amount_from 'discarded' reads a discard in the same mode");
+        // Lane X (Ertai Resurrected): "Its controller draws a card" right after the same mode's chosen target.
+        if (e.target == target_kind::target_controller) {
+            const effect* previous = nullptr;
+            for (const effect& earlier : c.effects)
+                if (&earlier < &e && earlier.event == e.event && earlier.ability_index == e.ability_index)
+                    previous = &earlier;
+            if (!previous || previous->mode != e.mode || !is_chosen_target_kind(previous->target))
+                fail("a modal 'target_controller' follows a chosen target in the same mode");
+        }
     }
 }
 

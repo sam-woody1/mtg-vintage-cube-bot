@@ -4416,6 +4416,17 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, playe
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1281, 1, 'triggered', 'draw', 1, 'you', 1),
     (1281, 2, 'triggered', 'draw', 1, 'you', 2);
+
+-- Ertai Resurrected: Flash / When Ertai Resurrected enters, choose up to one — • Counter target spell,
+-- activated ability, or triggered ability. Its controller draws a card. • Destroy another target creature or
+-- planeswalker. Its controller draws a card.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1384, 1, 'enters', 'self');
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max) VALUES (1384, 'triggered', 1, 0, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mode, target_filter) VALUES
+    (1384, 1, 'triggered', 'counter', 0, 'spell_or_ability', 1, 1, NULL),
+    (1384, 2, 'triggered', 'draw', 1, 'target_controller', 1, 1, NULL),
+    (1384, 3, 'triggered', 'destroy', 0, 'permanent', 1, 2, 'creature|planeswalker another'),
+    (1384, 4, 'triggered', 'draw', 1, 'target_controller', 1, 2, NULL);
 -- (lane X cube rows end)
 
 COMMIT;
