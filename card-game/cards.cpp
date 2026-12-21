@@ -811,14 +811,24 @@ static draw_rule read_draw_rule(const named_row& row) {
         if (name == "draw_two") return draw_rule_kind::draw_two;
         if (name == "mill_and_return") return draw_rule_kind::mill_and_return;
         if (name == "win_with_empty_library") return draw_rule_kind::win_with_empty_library;
+        if (name == "create_token") return draw_rule_kind::create_token;   // lane W
         throw std::runtime_error("Unknown draw replacement: " + name);
     }();
-    const bool requires_amount = kind == draw_rule_kind::gain_life || kind == draw_rule_kind::mill_and_return;
+    const bool requires_amount = kind == draw_rule_kind::gain_life || kind == draw_rule_kind::mill_and_return ||
+                                 kind == draw_rule_kind::create_token;
     if ((requires_amount ? amount <= 0 : amount != 0) || opponent < 0 || opponent > 1 ||
         empty_hand < 0 || empty_hand > 1 ||
         (kind == draw_rule_kind::mill_and_return && (opponent != 0 || empty_hand != 0)))
         throw std::runtime_error("Invalid draw replacement parameters for " + name);
-    return {kind, amount, opponent == 1, empty_hand == 1};
+    draw_rule rule{kind, amount, opponent == 1, empty_hand == 1};
+    // Lane W (Hullbreacher): a token for the source's controller, and the draw-step exception.
+    rule.except_first_draw_step = row.flag("except_first_draw_step");
+    if (row.supplied("token_card_id")) rule.token_card_id = row.integer("token_card_id");
+    if ((kind == draw_rule_kind::create_token) != (rule.token_card_id > 0))
+        throw std::runtime_error("create_token, and only it, needs a token_card_id");
+    if (rule.except_first_draw_step && kind == draw_rule_kind::mill_and_return)
+        throw std::runtime_error("except_first_draw_step is for a battlefield source's replacement");
+    return rule;
 }
 
 static std::optional<temporary_cast_spec> read_temporary_cast(const named_row& row, effect_action action) {
@@ -1529,6 +1539,12 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             throw std::runtime_error("copy_no_mana_cost, copy_colors and copy_subtype are for create_token_copy");
         if (e.copy_colors && !e.copy_no_mana_cost)
             throw std::runtime_error("copy_colors needs copy_no_mana_cost (its mana cost would color it too)");
+        // Lane W: a connive's draw (rule 701.50), which "if a creature you control would connive" replaces.
+        if (row.supplied("connive")) {
+            e.connive = row.flag("connive");
+            if (e.connive && (e.action != effect_action::draw || e.target != target_kind::you))
+                throw std::runtime_error("connive marks a draw for 'you'");
+        }
     } catch (const std::exception& error) {
         throw std::runtime_error(card_name + ": " + error.what());
     }
@@ -3449,7 +3465,10 @@ static static_ability read_static_row(const named_row& row) {
         {"cant_cast_spells", static_effect::cant_cast_spells},
         {"ability_cost_reduction", static_effect::ability_cost_reduction},   // lane T
         {"cant_activate_named", static_effect::cant_activate_named},          // lane V
-        {"ability_cost_increase", static_effect::ability_cost_increase}};     // lane V
+        {"ability_cost_increase", static_effect::ability_cost_increase},      // lane V
+        {"extra_draws", static_effect::extra_draws},                          // lane W
+        {"connive_extra_draw", static_effect::connive_extra_draw},
+        {"damage_heals", static_effect::damage_heals}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -3470,7 +3489,8 @@ static static_ability read_static_row(const named_row& row) {
                                     ability.effect == static_effect::power_equals_count ||
                                     ability.effect == static_effect::domain_cost_reduction ||
                                     ability.effect == static_effect::stats_equal_domain ||
-                                    ability.effect == static_effect::stats_equal_graveyard_types;
+                                    ability.effect == static_effect::stats_equal_graveyard_types ||
+                                    ability.effect == static_effect::damage_heals;   // lane W
     if (row.supplied("affects")) {
         const auto affects = row.text("affects");
         if (affects == "self") ability.affects_self = true;
@@ -3487,7 +3507,7 @@ static static_ability read_static_row(const named_row& row) {
         fail("this effect affects no permanents");
     if ((ability.effect == static_effect::doesnt_untap || ability.effect == static_effect::instant_speed_loyalty ||
          ability.effect == static_effect::crew_bonus || ability.effect == static_effect::blocks_only_flying ||
-         ability.effect == static_effect::prevent_damage_to_self) &&
+         ability.effect == static_effect::prevent_damage_to_self || ability.effect == static_effect::damage_heals) &&
         !ability.affects_self)
         fail("doesnt_untap, instant_speed_loyalty, crew_bonus, blocks_only_flying and prevent_damage_to_self "
              "affect 'self'");
@@ -3597,6 +3617,12 @@ static static_ability read_static_row(const named_row& row) {
             if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
                 fail("ability_cost_reduction's object_filter names its controller's permanents: no tapped, "
                      "attacking or controller terms");
+    // Lane W: "that many cards plus one"; the replacements' own conditions only.
+    if (ability.effect == static_effect::extra_draws && ability.amount <= 0)
+        fail("extra_draws needs a positive amount");
+    if ((ability.effect == static_effect::connive_extra_draw || ability.effect == static_effect::damage_heals) &&
+        row.supplied("condition"))
+        fail("connive_extra_draw and damage_heals have no condition");
     // Lane Q: escape's "exile N other cards from your graveyard".
     if (ability.effect == static_effect::grant_escape && ability.amount <= 0)
         fail("grant_escape needs the number of other cards exiled");
@@ -3605,7 +3631,8 @@ static static_ability read_static_row(const named_row& row) {
         ability.effect != static_effect::min_blockers && ability.effect != static_effect::grant_escape &&
         ability.effect != static_effect::stats_equal_graveyard_types &&
         ability.effect != static_effect::ability_cost_reduction &&
-        ability.effect != static_effect::ability_cost_increase && ability.amount != 0)
+        ability.effect != static_effect::ability_cost_increase && ability.effect != static_effect::extra_draws &&
+        ability.amount != 0)
         fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers, grant_escape and "
              "stats_equal_graveyard_types");
     const bool graveyard_grant =
@@ -4412,12 +4439,15 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
         building.pop_back();
         return built[id] = std::make_shared<const card>(std::move(copy));
     };
-    for (card& c : cards)
+    for (card& c : cards) {
         for (effect& e : c.effects)
             if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
                 e.action == effect_action::create_token_attach ||
                 e.action == effect_action::endure || e.action == effect_action::amass)
                 e.token = definition(c, e.token_card_id);
+        for (draw_rule& rule : c.draw_replacements)   // lane W: "instead you create a Treasure token"
+            if (rule.kind == draw_rule_kind::create_token) rule.token = definition(c, rule.token_card_id);
+    }
 }
 
 std::vector<card> load_all_cards(const std::string& database_path) {

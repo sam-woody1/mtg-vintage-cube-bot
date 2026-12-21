@@ -650,6 +650,8 @@ struct effect {
     bool amount_is_energy_paid = false;
     // Lane T (boast): the amount plus the mana value of what the activation cost sacrificed.
     bool amount_plus_sacrificed = false;
+    // Lane W: this draw is a connive's (rule 701.50a); connive_extra_draw statics add to it.
+    bool connive = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -896,7 +898,17 @@ enum class static_effect {
     cant_activate_named,
     // Lane V: "Activated abilities of sources with the chosen name cost {amount} more to activate
     // unless they're mana abilities" (Anointed Peacekeeper; chosen_name).
-    ability_cost_increase
+    ability_cost_increase,
+    // Lane W (Quantum Riddler; condition hand_at_most): "if you would draw one or more cards, you draw
+    // that many cards plus `amount` instead": each draw of its controller's, as a whole.
+    extra_draws,
+    // Lane W (Leader, Super-Genius): "If a creature you control would connive, instead you draw a
+    // card, then that creature connives": a connive draw (card_effects.connive) of its controller's
+    // draws one card more.
+    connive_extra_draw,
+    // Lane W (Wolverine; affects 'self'): "If damage would be dealt to it, instead that damage is
+    // dealt, but all other damage already dealt to it is healed."
+    damage_heals
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);

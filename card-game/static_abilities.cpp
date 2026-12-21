@@ -230,6 +230,27 @@ int token_doublings(const Battle& b, int player) {
     return count;
 }
 
+int extra_draws(const Battle& b, int player) {
+    int count = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::extra_draws && active.source->controller == player)
+            count += active.ability->amount;
+    return count;
+}
+
+int connive_extra_draws(const Battle& b, int player) {
+    int count = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::connive_extra_draw && active.source->controller == player) ++count;
+    return count;
+}
+
+bool damage_heals(const Battle& b, const permanent& object) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::damage_heals && static_affects(b, active, object)) return true;
+    return false;
+}
+
 bool combat_damage_unpreventable(const Battle& b, const permanent& source) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::combat_damage_unpreventable && static_affects(b, active, source))

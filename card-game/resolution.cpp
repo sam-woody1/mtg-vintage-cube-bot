@@ -351,9 +351,12 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         const int count = instruction.amount_is_over_fewest ? over_fewest(b, instruction, player) : count_for_all;
         switch (instruction.action) {
             case effect_action::draw:
-                engine_detail::draw_cards(b, player, instruction.amount_is_half_library ? half_library
-                                                     : instruction.amount_is_discarded  ? progress.discarded
-                                                                                        : count);
+                engine_detail::draw_cards(b, player,
+                                          (instruction.amount_is_half_library ? half_library
+                                           : instruction.amount_is_discarded  ? progress.discarded
+                                                                              : count) +
+                                              // Lane W: "instead you draw a card, then that creature connives"
+                                              (instruction.connive ? connive_extra_draws(b, player) : 0));
                 break;
             case effect_action::put_from_hand:
                 if (engine_detail::start_hand_put(b, player, count, filter)) return true;

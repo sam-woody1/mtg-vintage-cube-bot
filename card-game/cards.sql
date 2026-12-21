@@ -394,15 +394,22 @@ CREATE TABLE card_entry_choices (
     look_opponent_hand INTEGER NOT NULL DEFAULT 0 CHECK (look_opponent_hand IN (0, 1))
 );
 
+-- Lane W: create_token (amount N, token_card_id): "If an opponent would draw a card ..., instead you
+-- create a Treasure token": the source's controller creates N of the token instead of the draw.
+-- except_first_draw_step = 1: "except the first one they draw in each of their draw steps" (a
+-- battlefield source's replacement only).
 CREATE TABLE card_draw_replacements (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
-    kind TEXT NOT NULL CHECK (kind IN ('skip', 'gain_life', 'draw_two', 'mill_and_return', 'win_with_empty_library')),
+    kind TEXT NOT NULL CHECK (kind IN ('skip', 'gain_life', 'draw_two', 'mill_and_return', 'win_with_empty_library',
+                                       'create_token')),
     amount INTEGER NOT NULL DEFAULT 0 CHECK (
-        (kind IN ('gain_life', 'mill_and_return') AND amount > 0) OR
+        (kind IN ('gain_life', 'mill_and_return', 'create_token') AND amount > 0) OR
         (kind IN ('skip', 'draw_two', 'win_with_empty_library') AND amount = 0)),
     opponent INTEGER NOT NULL DEFAULT 0 CHECK (opponent IN (0, 1)),
     only_empty_hand INTEGER NOT NULL DEFAULT 0 CHECK (only_empty_hand IN (0, 1)),
+    except_first_draw_step INTEGER NOT NULL DEFAULT 0 CHECK (except_first_draw_step IN (0, 1)),
+    token_card_id INTEGER REFERENCES cards(id),
     CHECK (kind <> 'mill_and_return' OR (opponent = 0 AND only_empty_hand = 0)),
     PRIMARY KEY (card_id, position)
 );
@@ -532,6 +539,15 @@ CREATE TABLE card_draw_replacements (
 -- (target filter terms, read from printed characteristics; no tapped, attacking or controller
 -- terms): "As long as you control an artifact creature". condition 'hand_at_most': only while its
 -- controller has condition_count or fewer cards in hand ("one or fewer": 1).
+-- Lane W (replacement effects; they affect no permanents unless said):
+--   extra_draws (amount N > 0; condition 'hand_at_most' optional): "if you would draw one or more
+--     cards, you draw that many cards plus N instead" (Quantum Riddler): each draw of its controller's
+--     (an instruction's draw, or the draw step's) draws N more cards, once per such ability.
+--   connive_extra_draw (no amount or condition): "If a creature you control would connive, instead you
+--     draw a card, then that creature connives": a connive's draw (card_effects.connive) of its
+--     controller's draws one card more (Leader, Super-Genius).
+--   damage_heals (affects 'self', no amount or condition): "If damage would be dealt to it, instead
+--     that damage is dealt, but all other damage already dealt to it is healed" (Wolverine).
 CREATE TABLE card_static_abilities (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
@@ -542,7 +558,7 @@ CREATE TABLE card_static_abilities (
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
         'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
-        'ability_cost_increase')),
+        'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals')),
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
     continuous_operation TEXT,
@@ -1245,6 +1261,9 @@ CREATE TABLE card_effects (
     copy_no_mana_cost INTEGER CHECK (copy_no_mana_cost IN (0, 1)),
     copy_colors TEXT,
     copy_subtype TEXT,
+    -- Lane W: 1 on a draw for 'you' that is part of a connive (rule 701.50: "draw X cards, then discard
+    -- X cards ..."); a connive_extra_draw static of the drawing player adds a card to it.
+    connive INTEGER CHECK (connive IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -3690,4 +3709,41 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           optional, condition, condition_count) VALUES
     (629, 1, 'triggered', 'look_take', 3, 'you', 1, 1, 'hideaway', NULL, NULL, 0),
     (629, 1, 'activated', 'play_hidden', 0, 'you', 1, NULL, NULL, 1, 'library_at_most', 5);
+
+-- Lane W (replacement effects, linked exile and the library): fixture cards 640-659.
+-- Toll Diver: "If an opponent would draw a card except the first one they draw in each of their draw
+-- steps, instead you create a Squire token."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (640, 'Toll Diver', '{1}{U}', 'If an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a Squire token.', 1, 1);
+INSERT INTO card_types VALUES (640, 'Creature');
+INSERT INTO card_draw_replacements (card_id, position, kind, amount, opponent, except_first_draw_step, token_card_id)
+    VALUES (640, 1, 'create_token', 1, 1, 1, 109);
+
+-- Riddle Owl: "As long as you have one or fewer cards in hand, if you would draw one or more cards,
+-- you draw that many cards plus one instead."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (641, 'Riddle Owl', '{2}{U}', 'As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one instead.', 1, 2);
+INSERT INTO card_types VALUES (641, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect, amount, condition, condition_count)
+    VALUES (641, 1, 'extra_draws', 1, 'hand_at_most', 1);
+
+-- Scheme Mentor: "If a creature you control would connive, instead you draw a card, then that
+-- creature connives. {T}: Target creature you control connives."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (642, 'Scheme Mentor', '{1}{U}', 'If a creature you control would connive, instead you draw a card, then that creature connives. {T}: Target creature you control connives.', 1, 1);
+INSERT INTO card_types VALUES (642, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (642, 1, 'connive_extra_draw');
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES (642, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from,
+                          target_filter, counter_kind, connive) VALUES
+    (642, 1, 'activated', 'draw', 1, 'you', 1, NULL, NULL, NULL, 1),
+    (642, 2, 'activated', 'discard', 1, 'you', 1, NULL, NULL, NULL, NULL),
+    (642, 3, 'activated', 'put_counters', 0, 'creature', 1, 'discarded_nonland', 'you_control', '+1/+1', NULL);
+
+-- Mending Brute: "If damage would be dealt to this creature, instead that damage is dealt, but all
+-- other damage already dealt to it is healed."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (643, 'Mending Brute', '{2}{R}', 'If damage would be dealt to this creature, instead that damage is dealt, but all other damage already dealt to it is healed.', 2, 4);
+INSERT INTO card_types VALUES (643, 'Creature');
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (643, 1, 'damage_heals', 'self');
 COMMIT;

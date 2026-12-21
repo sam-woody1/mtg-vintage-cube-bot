@@ -94,6 +94,8 @@ for (const name of ["proliferate", "hideaway"]) handWrittenKeywords.add(name);
 // Day and night: engine keywords on a transforming card's two faces.
 supportedKeywords.set("daybound", "daybound");
 supportedKeywords.set("nightbound", "nightbound");
+// Stage 7 part 6 (lane W): replacement effects and keyword actions written by hand in cube_abilities.sql.
+for (const name of ["heal", "adapt"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

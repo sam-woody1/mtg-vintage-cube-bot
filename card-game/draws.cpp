@@ -34,12 +34,16 @@ std::vector<draw_candidate> candidates(const Battle& b, const draw_batch& batch)
     };
     for (const auto& timed : b.timed_draw_rules)
         if (timed.player == player) add({draw_rule_location::timed, timed.id}, timed.rule, timed.source);
+    // Lane W: this draw would be the first card the player draws in their own draw step.
+    const bool first_draw_step_draw = b.step == turn_step::draw && b.active_player == player &&
+                                      drawing.draw_step_draw_turn != b.turn_number;
     for (int controller : {0, 1}) {
         for (const auto& object : b.players[controller].battlefield) {
             const auto& rules = object.source->draw_replacements;
             if (rules.empty() || !has_printed_abilities(b, object)) continue;
             for (std::size_t i = 0; i < rules.size(); ++i) {
-                const auto rule = rules[i];
+                const auto& rule = rules[i];
+                if (rule.except_first_draw_step && first_draw_step_draw) continue;
                 if (rule.kind != draw_rule_kind::mill_and_return && (player != controller) == rule.opponent)
                     add({draw_rule_location::battlefield, object.id, i}, rule, object.source->card_name);
             }
@@ -96,6 +100,10 @@ void apply_replacement(Battle& b, const draw_candidate& candidate) {
         case draw_rule_kind::win_with_empty_library:
             finish_game(b, player);
             break;
+        case draw_rule_kind::create_token:   // lane W: the source's controller creates the tokens
+            if (const permanent* source = find_permanent(b, candidate.key.source_id))
+                create_tokens(b, source->controller, candidate.rule.token, candidate.rule.amount, false, false, true);
+            break;
         case draw_rule_kind::draw_two:
             // Keep the history on each child. Sibling draws resolve in order
             // and may see changes from the first draw.
@@ -122,6 +130,9 @@ std::string description(const draw_candidate& candidate) {
             return candidate.source + " (gain " + std::to_string(candidate.rule.amount) + " life instead)";
         case draw_rule_kind::draw_two: return candidate.source + " (draw two instead)";
         case draw_rule_kind::win_with_empty_library: return candidate.source + " (win the game instead)";
+        case draw_rule_kind::create_token:
+            return candidate.source + " (its controller creates " + std::to_string(candidate.rule.amount) + " " +
+                   (candidate.rule.token ? candidate.rule.token->card_name : std::string("token")) + " instead)";
         case draw_rule_kind::mill_and_return:
             return candidate.source + " (mill " + std::to_string(candidate.rule.amount) + " and return it to hand)";
     }
@@ -141,6 +152,9 @@ bool replace_next_draw(Battle& b, int player, draw_rule rule, std::string source
 
 void engine_detail::draw_cards(Battle& b, int player, int count) {
     if (!valid_player(player) || count <= 0 || pending_game_event(b) || b.step == turn_step::game_over) return;
+    // Lane W (Quantum Riddler): "if you would draw one or more cards, you draw that many cards plus
+    // one instead", judged as the draw begins.
+    count += extra_draws(b, player);
     b.pending_draws = draw_batch{player, count};
     resume_draws(b);
 }

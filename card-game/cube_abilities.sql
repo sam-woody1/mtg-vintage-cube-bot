@@ -3454,11 +3454,12 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUE
     (1440, 1, 'becomes_target', 'self', 'opponent'),
     (1440, 2, 'player_attacks', 'any', 'you');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays,
-                          amount_from, count_filter, target_filter, counter_kind) VALUES
-    (1440, 1, 'triggered', 'counter', 0, 'targeting_object', 1, '{1}', NULL, NULL, NULL, NULL),
-    (1440, 1, 'triggered', 'draw', 0, 'you', 2, NULL, 'count', 'attacking creature', NULL, NULL),
-    (1440, 2, 'triggered', 'discard', 0, 'you', 2, NULL, 'count', 'attacking creature', NULL, NULL),
-    (1440, 3, 'triggered', 'put_counters', 0, 'creature', 2, NULL, 'discarded_nonland', NULL, 'attacking', '+1/+1');
+                          amount_from, count_filter, target_filter, counter_kind, connive) VALUES
+    (1440, 1, 'triggered', 'counter', 0, 'targeting_object', 1, '{1}', NULL, NULL, NULL, NULL, NULL),
+    (1440, 1, 'triggered', 'draw', 0, 'you', 2, NULL, 'count', 'attacking creature', NULL, NULL, 1),
+    (1440, 2, 'triggered', 'discard', 0, 'you', 2, NULL, 'count', 'attacking creature', NULL, NULL, NULL),
+    (1440, 3, 'triggered', 'put_counters', 0, 'creature', 2, NULL, 'discarded_nonland', NULL, 'attacking', '+1/+1',
+     NULL);
 
 -- Orcish Bowmasters: Flash / When this creature enters and whenever an opponent draws a card except
 -- the first one they draw in each of their draw steps, this creature deals 1 damage to any target.
@@ -4209,5 +4210,44 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           optional, condition, condition_count) VALUES
     (1542, 1, 'triggered', 'look_take', 4, 'you', 1, 1, 'hideaway', NULL, NULL, 0),
     (1542, 1, 'activated', 'play_hidden', 0, 'you', 2, NULL, NULL, 1, 'library_at_most', 20);
+
+-- ---------------------------------------------------------------------------
+-- Stage 7 part 6, lane W: replacement effects, linked exile and the library.
+-- ---------------------------------------------------------------------------
+
+-- Hullbreacher: Flash / If an opponent would draw a card except the first one they draw in each of
+-- their draw steps, instead you create a Treasure token.
+INSERT INTO card_draw_replacements (card_id, position, kind, amount, opponent, except_first_draw_step, token_card_id)
+    VALUES (1075, 1, 'create_token', 1, 1, 1, 3013);
+
+-- Quantum Riddler: Flying / When this creature enters, draw a card. / As long as you have one or
+-- fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one
+-- instead. / Warp {1}{U}
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1087, 1, 'warp', '{1}{U}');
+INSERT INTO card_static_abilities (card_id, position, effect, amount, condition, condition_count)
+    VALUES (1087, 1, 'extra_draws', 1, 'hand_at_most', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1087, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1087, 1, 'triggered', 'draw', 1, 'you', 1);
+
+-- Leader, Super-Genius: If a creature you control would connive, instead you draw a card, then that
+-- creature connives. / At the beginning of combat on your turn, target creature you control connives.
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1082, 1, 'connive_extra_draw');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1082, 1, 'step_begins', 'any', 'you', 'begin_combat');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from,
+                          target_filter, counter_kind, connive) VALUES
+    (1082, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, 1),
+    (1082, 2, 'triggered', 'discard', 1, 'you', 1, NULL, NULL, NULL, NULL),
+    (1082, 3, 'triggered', 'put_counters', 0, 'creature', 1, 'discarded_nonland', 'you_control', '+1/+1', NULL);
+
+-- Wolverine, Fierce Fighter: Haste / When Wolverine enters, he fights up to one other target
+-- creature. / If damage would be dealt to Wolverine, instead that damage is dealt, but all other
+-- damage already dealt to him is healed.
+INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (1399, 1, 'damage_heals', 'self');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1399, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          target_optional) VALUES
+    (1399, 1, 'triggered', 'fight', 0, 'creature', 1, 'another', 1);
 
 COMMIT;

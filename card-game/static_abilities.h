@@ -83,6 +83,14 @@ bool activation_forbidden(const Battle& b, const std::string& source_name);
 // source with this name cost: the ability_cost_increase statics that chose this name.
 int ability_cost_increase(const Battle& b, const std::string& source_name);
 
+// Lane W (Quantum Riddler): how many more cards `player` draws whenever they would draw one or more
+// ("you draw that many cards plus one instead"), one amount for each such ability that applies.
+int extra_draws(const Battle& b, int player);
+// Lane W (Leader, Super-Genius): how many more cards `player` draws as a creature they control connives.
+int connive_extra_draws(const Battle& b, int player);
+// Lane W (Wolverine): damage dealt to it heals the damage already marked on it.
+bool damage_heals(const Battle& b, const permanent& object);
+
 // Lane U (Lurrus): a permanent `player` controls whose grant_graveyard_cast lets them cast this card
 // from their graveyard now (during their turn, not used yet this turn): its object id, or 0.
 int graveyard_cast_source(const Battle& b, int player, const card& c);

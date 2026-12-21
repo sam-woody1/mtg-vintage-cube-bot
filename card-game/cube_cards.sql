@@ -500,6 +500,14 @@ INSERT INTO card_types VALUES (1074, 'Creature');
 INSERT INTO card_subtypes VALUES (1074, 'Faerie'), (1074, 'Wizard');
 INSERT INTO card_keywords VALUES (1074, 'flying'), (1074, 'flash');
 
+-- Hullbreacher (CubeList.txt line 75) https://scryfall.com/card/cmr/74/hullbreacher
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1075, 'Hullbreacher', '{2}{U}', 'Flash
+If an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a Treasure token. (It''s an artifact with "{T}, Sacrifice this token: Add one mana of any color.")', 3, 2, NULL);
+INSERT INTO card_types VALUES (1075, 'Creature');
+INSERT INTO card_subtypes VALUES (1075, 'Merfolk'), (1075, 'Pirate');
+INSERT INTO card_keywords VALUES (1075, 'flash');
+
 -- Sicarian Infiltrator (CubeList.txt line 76) https://scryfall.com/card/40k/25%E2%98%85/sicarian-infiltrator
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1076, 'Sicarian Infiltrator', '{2}{U}', 'Flash
@@ -542,6 +550,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1081, 'Creature');
 INSERT INTO card_subtypes VALUES (1081, 'Cat'), (1081, 'Beast');
 
+-- Leader, Super-Genius (CubeList.txt line 82) https://scryfall.com/card/msh/64/leader-super-genius
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1082, 'Leader, Super-Genius', '{2}{U}{U}', 'If a creature you control would connive, instead you draw a card, then that creature connives.
+At the beginning of combat on your turn, target creature you control connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on that creature.)', 1, 3, NULL);
+INSERT INTO card_types VALUES (1082, 'Creature');
+INSERT INTO card_supertypes VALUES (1082, 'Legendary');
+INSERT INTO card_subtypes VALUES (1082, 'Gamma'), (1082, 'Scientist'), (1082, 'Villain');
+
 -- Phyrexian Metamorph (CubeList.txt line 83) https://scryfall.com/card/eoc/75/phyrexian-metamorph
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1083, 'Phyrexian Metamorph', '{3}{U/P}', '({U/P} can be paid with either {U} or 2 life.)
@@ -558,6 +574,16 @@ Evoke—Exile a blue card from your hand.', 3, 3, NULL);
 INSERT INTO card_types VALUES (1084, 'Creature');
 INSERT INTO card_subtypes VALUES (1084, 'Elemental'), (1084, 'Incarnation');
 INSERT INTO card_keywords VALUES (1084, 'flying'), (1084, 'flash');
+
+-- Quantum Riddler (CubeList.txt line 87) https://scryfall.com/card/eoe/72/quantum-riddler
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1087, 'Quantum Riddler', '{3}{U}{U}', 'Flying
+When this creature enters, draw a card.
+As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one instead.
+Warp {1}{U}', 4, 6, NULL);
+INSERT INTO card_types VALUES (1087, 'Creature');
+INSERT INTO card_subtypes VALUES (1087, 'Sphinx');
+INSERT INTO card_keywords VALUES (1087, 'flying');
 
 -- Kappa Cannoneer (CubeList.txt line 89) https://scryfall.com/card/eoc/74/kappa-cannoneer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2546,6 +2572,16 @@ Minsc & Boo, Timeless Heroes can be your commander.', NULL, NULL, NULL, 3);
 INSERT INTO card_types VALUES (1398, 'Planeswalker');
 INSERT INTO card_supertypes VALUES (1398, 'Legendary');
 INSERT INTO card_subtypes VALUES (1398, 'Minsc');
+
+-- Wolverine, Fierce Fighter (CubeList.txt line 399) https://scryfall.com/card/msh/240/wolverine-fierce-fighter
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1399, 'Wolverine, Fierce Fighter', '{2}{R}{G}', 'Haste
+When Wolverine enters, he fights up to one other target creature.
+If damage would be dealt to Wolverine, instead that damage is dealt, but all other damage already dealt to him is healed.', 3, 5, NULL);
+INSERT INTO card_types VALUES (1399, 'Creature');
+INSERT INTO card_supertypes VALUES (1399, 'Legendary');
+INSERT INTO card_subtypes VALUES (1399, 'Mutant'), (1399, 'Berserker'), (1399, 'Hero');
+INSERT INTO card_keywords VALUES (1399, 'haste');
 
 -- Bloodbraid Challenger (CubeList.txt line 400) https://scryfall.com/card/m3c/70/bloodbraid-challenger
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

@@ -69,6 +69,15 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                                                                        std::int64_t{found->second} + amount));
     };
     int combat_batch = 0;   // combat damage dealt to players at the same time ("one or more creatures")
+    // Lane W (Wolverine): "instead that damage is dealt, but all other damage already dealt to him is
+    // healed": the damage dealt at the same time replaces what was marked before it.
+    for (const auto& hit : hits) {
+        if (hit.amount <= 0 || hit.recipient.permanent_id == 0) continue;
+        if (auto* object = find_permanent(b, hit.recipient.permanent_id); object && damage_heals(b, *object)) {
+            object->damage_marked = 0;
+            object->hit_by_deathtouch = false;
+        }
+    }
     for (const auto& hit : hits) {
         if (hit.amount <= 0) continue;
         const bool dealt = hit.recipient.permanent_id == 0 ? valid_player(hit.recipient.player)
