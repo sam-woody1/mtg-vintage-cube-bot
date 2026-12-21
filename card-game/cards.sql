@@ -655,6 +655,9 @@ CREATE TABLE card_triggers (
     -- Lane U: 1, "if you cast it": a permanent's own enters trigger, only when it entered as a spell
     -- that was cast (not put onto the battlefield, and not a copy; Lutri).
     if_cast INTEGER NOT NULL DEFAULT 0 CHECK (if_cast IN (0, 1)),
+    -- Lane V: 1, "Do this only once each turn": the permanent's ability triggers at most once each
+    -- turn (The Sensational She-Hulk; declining its "you may" still uses that turn's once).
+    once_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_each_turn IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -1158,7 +1161,9 @@ CREATE TABLE card_effects (
     look_filter TEXT,
     look_optional INTEGER CHECK (look_optional IN (0, 1)),
     look_shuffle INTEGER CHECK (look_shuffle IN (0, 1)),
-    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top')),
+    -- Lane V: 'mill_battlefield' is 'mill' whose picks go onto the battlefield ("Mill seven cards. Then
+    -- put a creature card from among them onto the battlefield"; a look_filter of permanent types).
+    look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top', 'mill_battlefield')),
     -- Lane Q (Atraxa), an optional look_take into the hand: 1 lets each card taken be of a different
     -- card type ("for each card type, you may put a card of that type ... into your hand").
     look_one_per_type INTEGER CHECK (look_one_per_type IN (0, 1)),
@@ -3640,4 +3645,22 @@ INSERT INTO card_types VALUES (623, 'Land');
 INSERT INTO card_entry_choices (card_id, kind) VALUES (623, 'basic_land_type');
 INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
     VALUES (623, 1, 'add_subtype', 'self', 'add_subtype', 'chosen_type');
+
+-- Lane V: Grave Harvest: "Mill four cards. Then put a creature card from among them onto the
+-- battlefield."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES
+    (624, 'Grave Harvest', '{3}{G}', 'Mill four cards. Then put a creature card from among them onto the battlefield.');
+INSERT INTO card_types VALUES (624, 'Sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_filter, look_rest)
+    VALUES (624, 1, 'cast', 'look_take', 4, 'you', 1, 1, 'creature', 'mill_battlefield');
+
+-- Lane V: Watchful Sentry: "Whenever a creature you control is dealt damage, you may have this
+-- creature deal that much damage to any target. Do this only once each turn."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (625, 'Watchful Sentry', '{2}{R}', 'Whenever a creature you control is dealt damage, you may have this creature deal that much damage to any target. Do this only once each turn.', 2, 4);
+INSERT INTO card_types VALUES (625, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, once_each_turn)
+    VALUES (625, 1, 'dealt_damage', 'any', 'creature you_control', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, optional)
+    VALUES (625, 1, 'triggered', 'damage', 0, 'any', 1, 'event_amount', 1);
 COMMIT;

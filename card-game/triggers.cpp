@@ -136,6 +136,15 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
                    (source_id >= 0 || &waiting.source.get() == &source.get());
         }))
         return;
+    // Lane V: "Do this only once each turn": it triggers once each turn for each permanent (its turn
+    // is kept under the negative ability index in permanent::ability_turns).
+    if (ability.condition.once_each_turn) {
+        permanent* object = find_permanent(b, source_id);
+        if (!object) return;
+        int& turn = object->ability_turns[-ability_index];
+        if (turn == b.turn_number) return;
+        turn = b.turn_number;
+    }
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
     entry.event_batch = event.batch;

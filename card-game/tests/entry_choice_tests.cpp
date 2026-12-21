@@ -5,7 +5,10 @@
 #include "abilities.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
+#include "library_look.h"
 #include "mana_abilities.h"
+#include "optional_choice.h"
+#include "triggers.h"
 #include "protection.h"
 #include "static_abilities.h"
 #include "test_support.h"
@@ -157,6 +160,65 @@ void test_choose_land_type(const std::vector<card>& deck, const std::vector<card
     CHECK(tap_for_mana(f.b, 0, f.index_of(0, land)) && f.b.players[0].mana.blue == 1);   // rule 305.6
 }
 
+void test_mill_to_battlefield(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: mill, then put a creature card from among them onto the battlefield\n";
+    fixture f(deck, all);
+    f.b.players[0].library.clear();
+    for (int i = 0; i < 3; ++i) put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    CHECK(f.start(0, "Grave Harvest", pool_of(0, 0, 0, 0, 1, 3)));
+    for (int i = 0; i < 4 && !library_look_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto look = library_look_for(f.b, 0);
+    CHECK(look && look->cards.size() == 4 && look->must_take == 1 && look->spec.take_to_battlefield);
+    library_look_choice choice;
+    if (look)
+        for (const auto& each : look->cards)
+            (each.name == "Grizzly Bear" ? choice.hand : choice.graveyard).push_back(each.object_id);
+    // A Lightning Bolt can't be put onto the battlefield.
+    library_look_choice wrong;
+    if (look)
+        for (const auto& each : look->cards)
+            (each.name == "Grizzly Bear" ? wrong.graveyard : wrong.hand).push_back(each.object_id);
+    wrong.hand.resize(1);
+    CHECK(look && !choose_library_look(f.b, 0, look->request_id, wrong));
+    CHECK(look && choose_library_look(f.b, 0, look->request_id, choice));
+    resolve_pending(f.b);
+    CHECK(f.first(0, "Grizzly Bear") != 0 && f.b.players[0].library.size() == 1);
+    CHECK(std::count_if(f.b.players[0].graveyard.begin(), f.b.players[0].graveyard.end(), [](const card_instance& each) {
+              return each.source->card_name == "Lightning Bolt";
+          }) == 3);
+}
+
+void test_once_each_turn_trigger(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: a creature you control is dealt damage, only once each turn\n";
+    fixture f(deck, all);
+    const int sentry = f.field(0, "Watchful Sentry");
+    const int bear = f.field(0, "Grizzly Bear");
+    const auto bolt_at = [&](int id) {
+        engine_detail::grant_priority(f.b, 1);
+        const int bolt = f.b.players[1].hand[put_in_hand(f.b, 1, f.get("Lightning Bolt"))].id;
+        f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
+        target t;
+        t.permanent_id = id;
+        CHECK(apply_game_action(f.b, {1, play_action{bolt, {t}}}));
+        CHECK(pass_pair(f.b));
+    };
+    bolt_at(sentry);
+    CHECK(trigger_choice_player(f.b) == 0);
+    target opponent;
+    opponent.player_index = 1;
+    CHECK(apply_game_action(f.b, {0, trigger_action{0, {opponent}}}));
+    for (int i = 0; i < 4 && !optional_choice_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto may = optional_choice_for(f.b, 0);
+    CHECK(may && apply_game_action(f.b, {0, optional_action{may->request_id, true}}));
+    resolve_pending(f.b);
+    CHECK(f.b.players[1].life == 17);
+    // Another creature of yours is dealt damage the same turn: no trigger.
+    bolt_at(bear);
+    CHECK(trigger_choice_player(f.b) < 0 && !find_permanent(f.b, bear) && f.b.players[1].life == 17);
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_entry_choices SET kind = 'card_name' WHERE card_id = 620", "protection from a chosen name"},
@@ -173,6 +235,9 @@ void test_rejected_rows() {
         {"UPDATE card_static_abilities SET affects = NULL, filter = 'creature' WHERE card_id = 620", "chosen protection for others"},
         {"UPDATE card_static_abilities SET affects = NULL, filter = 'land' WHERE card_id = 623", "every land the chosen type"},
         {"UPDATE card_static_abilities SET amount = 0 WHERE card_id = 622 AND position = 2", "an increase of nothing"},
+        {"UPDATE card_effects SET look_filter = 'instant' WHERE card_id = 624", "an instant onto the battlefield"},
+        {"UPDATE card_effects SET look_filter = NULL WHERE card_id = 624", "any card onto the battlefield"},
+        {"UPDATE card_triggers SET granted = 1 WHERE card_id = 625", "a granted once-each-turn trigger"},
     };
     expect_rejected_rows(rows, "lane V entry choice rows");
 }
@@ -182,5 +247,7 @@ void run_entry_choice_tests(const std::vector<card>& deck, const std::vector<car
     test_choose_player(deck, all);
     test_choose_card_name(deck, all);
     test_choose_land_type(deck, all);
+    test_mill_to_battlefield(deck, all);
+    test_once_each_turn_trigger(deck, all);
     test_rejected_rows();
 }

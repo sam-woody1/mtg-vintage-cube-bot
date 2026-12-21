@@ -2,7 +2,9 @@
 // cards and the rest of the lane.
 #include "abilities.h"
 #include "continuous_effects.h"
+#include "damage.h"
 #include "game_actions.h"
+#include "library_look.h"
 #include "mana_abilities.h"
 #include "optional_choice.h"
 #include "permanent_choice.h"
@@ -15,7 +17,8 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage7y_cards_with_tests = {
-    "True-Name Nemesis", "Phyrexian Revoker", "Anointed Peacekeeper", "Multiversal Passage"};
+    "True-Name Nemesis", "Phyrexian Revoker", "Anointed Peacekeeper", "Multiversal Passage",
+    "Jennifer Walters // The Sensational She-Hulk", "Vastlands Scavenger // Bind to Life"};
 
 namespace {
 target at(int id) {
@@ -53,6 +56,28 @@ struct fixture : game_fixture {
     }
     // Player 1 gets priority (player 0 passes with an empty stack in their main phase).
     void opponent_priority() { engine_detail::grant_priority(b, 1); }
+    bool activate(int player, int source, int index, std::vector<target> targets, const mana_pool& pool) {
+        engine_detail::grant_priority(b, player);
+        b.players[player].mana = pool;
+        return apply_game_action(b, {player, activate_action{source, index, std::move(targets), {}}});
+    }
+    bool prepared_cast(int source, const mana_pool& pool, std::vector<target> targets = {}) {
+        b.players[0].mana = pool;
+        return apply_game_action(b, {0, prepared_cast_action{source, std::move(targets)}});
+    }
+    // Deals `amount` noncombat damage to a permanent from an outside source.
+    void hurt(int id, int amount) {
+        engine_detail::deal_damage(b,{damage_hit{damage_recipient{object(id)->controller, id}, amount, 0, "test"}});
+        engine_detail::grant_priority(b, b.active_player);   // its triggers wait to be put on the stack
+    }
+    // Passes priority until `who` has a trigger to put on the stack.
+    bool until_trigger(int who) {
+        for (int i = 0; i < 6; ++i) {
+            if (trigger_choice_player(b) == who) return true;
+            if (b.priority.stack.empty() || !pass_pair(b)) break;
+        }
+        return trigger_choice_player(b) == who;
+    }
 };
 
 void test_true_name_nemesis(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -134,6 +159,74 @@ void test_multiversal_passage(const std::vector<card>& deck, const std::vector<c
     report(g.choose_entry("Forest") && g.object(g.first(0, name))->tapped && g.b.players[0].life == 20, name,
            "without paying it enters tapped");
 }
+
+void test_jennifer_walters(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Jennifer Walters // The Sensational She-Hulk";
+    fixture f(deck, all);
+    const int jen = f.field(0, "Jennifer Walters");
+    const int bear = f.field(0, "Grizzly Bear");
+    // Opponents can't cast spells during your turn.
+    f.opponent_priority();
+    const int bolt = f.b.players[1].hand[put_in_hand(f.b, 1, f.get("Lightning Bolt"))].id;
+    f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
+    report(!apply_game_action(f.b, {1, play_action{bolt, {at(bear)}}}), name, "the opponent can't cast on your turn");
+    f.b.players[1].hand.clear();
+    report(!f.activate(0, jen, 1, {}, pool_of(2, 0, 0, 0, 1, 2)), name, "transforming costs {3}{G}{W}{W}");
+    report(f.activate(0, jen, 1, {}, pool_of(2, 0, 0, 0, 1, 3)), name, "{3}{G}{W}{W}: transform");
+    resolve_pending(f.b);
+    const permanent* hulk = f.object(jen);
+    report(hulk && hulk->source->card_name == "The Sensational She-Hulk" && f.power(jen) == 6 &&
+               current_has_keyword(f.b, *hulk, keyword::reach) && current_has_keyword(f.b, *hulk, keyword::trample),
+           name, "The Sensational She-Hulk: a 6/6 with reach and trample");
+    // A creature you control is dealt damage: She-Hulk may deal that much to any target.
+    f.hurt(bear, 1);
+    report(f.until_trigger(0), name, "a creature you control is dealt damage");
+    target opponent;
+    opponent.player_index = 1;
+    CHECK(apply_game_action(f.b, {0, trigger_action{0, {opponent}}}));
+    for (int i = 0; i < 4 && !optional_choice_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto may = optional_choice_for(f.b, 0);
+    report(may && apply_game_action(f.b, {0, optional_action{may->request_id, true}}), name, "you may");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == 19, name, "that much damage to any target");
+    f.hurt(jen, 2);
+    resolve_pending(f.b);
+    report(trigger_choice_player(f.b) < 0 && f.b.players[1].life == 19, name, "only once each turn");
+    f.next_upkeep_of(1);
+    f.hurt(jen, 2);
+    report(f.until_trigger(0), name, "again in a later turn");
+}
+
+void test_vastlands_scavenger(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Vastlands Scavenger // Bind to Life";
+    fixture f(deck, all);
+    report(f.cast("Vastlands Scavenger", pool_of(0, 0, 0, 0, 2, 1)), name, "cast for {1}{G}{G}");
+    const int scavenger = f.first(0, "Vastlands Scavenger");
+    report(scavenger && f.object(scavenger)->prepared &&
+               current_has_keyword(f.b, *f.object(scavenger), keyword::deathtouch),
+           name, "deathtouch; enters prepared");
+    f.b.players[0].library.clear();
+    for (int i = 0; i < 5; ++i) put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    put_on_library_top(f.b, 0, f.get("Sol Ring"));
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    report(!f.prepared_cast(scavenger, pool_of(0, 0, 0, 0, 1, 3)), name, "Bind to Life costs {4}{G}");
+    report(f.prepared_cast(scavenger, pool_of(0, 0, 0, 0, 1, 4)) && !f.object(scavenger)->prepared, name,
+           "Bind to Life: cast from the prepared creature");
+    for (int i = 0; i < 4 && !library_look_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto look = library_look_for(f.b, 0);
+    report(look && look->cards.size() == 7 && look->spec.take_to_battlefield &&
+               std::count_if(look->cards.begin(), look->cards.end(), [](const auto& each) { return each.can_take; }) == 1,
+           name, "mill seven: only the creature card can be put onto the battlefield");
+    library_look_choice choice;
+    if (look)
+        for (const auto& each : look->cards) (each.can_take ? choice.hand : choice.graveyard).push_back(each.object_id);
+    report(look && choose_library_look(f.b, 0, look->request_id, choice), name, "chooses Grizzly Bear");
+    resolve_pending(f.b);
+    report(f.first(0, "Grizzly Bear") != 0 && f.b.players[0].library.size() == 1 &&
+               f.b.players[0].graveyard.size() >= 6,
+           name, "Grizzly Bear onto the battlefield; the rest milled");
+}
 }
 
 void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -141,4 +234,6 @@ void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<car
     test_phyrexian_revoker(deck, all);
     test_anointed_peacekeeper(deck, all);
     test_multiversal_passage(deck, all);
+    test_jennifer_walters(deck, all);
+    test_vastlands_scavenger(deck, all);
 }

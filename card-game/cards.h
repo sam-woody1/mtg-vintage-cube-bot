@@ -428,6 +428,9 @@ struct library_look_spec {
     // Lane Q (look_one_per_type, Atraxa): "for each card type, you may put a card of that type from
     // among them into your hand": the cards taken can each be matched to a different card type.
     bool one_per_card_type = false;
+    // Lane V (look_rest 'mill_battlefield', with mill_first): "mill seven cards, then put a creature
+    // card from among them onto the battlefield": the picks go onto the battlefield, not to hand.
+    bool take_to_battlefield = false;
 };
 
 struct temporary_cast_spec {

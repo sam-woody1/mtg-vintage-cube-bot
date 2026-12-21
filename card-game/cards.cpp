@@ -1143,11 +1143,20 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
             if (rest == "bottom_random") look.bottom_random = true;
             else if (rest == "graveyard") look.rest_to_graveyard = true;
             else if (rest == "mill") look.rest_to_graveyard = look.mill_first = true;   // lane O (Barrowgoyf)
+            else if (rest == "mill_battlefield")   // lane V (Bind to Life)
+                look.rest_to_graveyard = look.mill_first = look.take_to_battlefield = true;
             else if (rest == "keep_top") look.take_to_top = look.bottom_random = true;   // lane Q (Thassa's Oracle)
             else if (rest != "bottom") throw std::runtime_error("Unknown look_rest: " + rest);
         }
     }
     if (row.supplied("look_shuffle")) look.may_shuffle = row.flag("look_shuffle");
+    // Lane V: only permanent cards can be put onto the battlefield.
+    if (look.take_to_battlefield &&
+        (look.filter.empty() || std::any_of(look.filter.alternatives.begin(), look.filter.alternatives.end(),
+                                            [](const target_alternative& each) {
+                                                return each.types.empty() || !std::all_of(each.types.begin(), each.types.end(), is_battlefield_type);
+                                            })))
+        throw std::runtime_error("look_rest 'mill_battlefield' needs a look_filter of permanent card types");
     // Lane Q (Atraxa): one card of each card type, "you may" for each.
     if (row.supplied("look_one_per_type")) {
         look.one_per_card_type = row.flag("look_one_per_type");
@@ -3313,6 +3322,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (condition.cast && (condition.event != trigger_event::enters || condition.subject != trigger_subject::self ||
                            ability.granted))
         throw std::runtime_error("if_cast is for a permanent's own enters trigger");
+    // Lane V: "Do this only once each turn": a permanent's own (not granted) ability.
+    if (row.supplied("once_each_turn")) condition.once_each_turn = row.flag("once_each_turn");
+    if (condition.once_each_turn && (ability.granted || condition.chapter > 0))
+        throw std::runtime_error("once_each_turn is for a permanent's own triggered ability");
     return ability;
 }
 

@@ -1739,6 +1739,19 @@ Whenever you sacrifice a Clue, put a +1/+1 counter on this creature.', 3, 2, NUL
 INSERT INTO card_types VALUES (1282, 'Creature');
 INSERT INTO card_subtypes VALUES (1282, 'Human'), (1282, 'Scout');
 
+-- Vastlands Scavenger // Bind to Life (CubeList.txt line 284) https://scryfall.com/card/sos/166/vastlands-scavenger-bind-to-life
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1284, 'Vastlands Scavenger', '{1}{G}{G}', 'Deathtouch
+This creature enters prepared. (While it''s prepared, you may cast a copy of its spell. Doing so unprepares it.)', 4, 4, NULL);
+INSERT INTO card_types VALUES (1284, 'Creature');
+INSERT INTO card_subtypes VALUES (1284, 'Bear'), (1284, 'Druid');
+INSERT INTO card_keywords VALUES (1284, 'deathtouch');
+-- Vastlands Scavenger // Bind to Life, face Bind to Life (CubeList.txt line 284) https://scryfall.com/card/sos/166/vastlands-scavenger-bind-to-life
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4284, 'Bind to Life', '{4}{G}', 'Mill seven cards. Then put a creature card from among them onto the battlefield.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4284, 'Instant');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1284, 4284, 'prepare');
+
 -- Baloth Prime (CubeList.txt line 285) https://scryfall.com/card/eoc/13/baloth-prime
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1285, 'Baloth Prime', '{3}{G}', 'This creature enters tapped with six stun counters on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)
@@ -2508,6 +2521,24 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {3}{G/W}{G/W}{G/W}: If this creature is a Soldier, it becomes a Kithkin Avatar with base power and toughness 7/8 and protection from each of your opponents.', 1, 1, NULL);
 INSERT INTO card_types VALUES (1401, 'Creature');
 INSERT INTO card_subtypes VALUES (1401, 'Kithkin');
+
+-- Jennifer Walters // The Sensational She-Hulk (CubeList.txt line 402) https://scryfall.com/card/msh/18/jennifer-walters-the-sensational-she-hulk
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1402, 'Jennifer Walters', '{1}{W}', 'Your opponents can''t cast spells during your turn.
+{3}{G}{W}{W}: Transform Jennifer Walters. Activate only as a sorcery.', 2, 3, NULL);
+INSERT INTO card_types VALUES (1402, 'Creature');
+INSERT INTO card_supertypes VALUES (1402, 'Legendary');
+INSERT INTO card_subtypes VALUES (1402, 'Human'), (1402, 'Advisor'), (1402, 'Hero');
+-- Jennifer Walters // The Sensational She-Hulk, face The Sensational She-Hulk (CubeList.txt line 402) https://scryfall.com/card/msh/18/jennifer-walters-the-sensational-she-hulk
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4402, 'The Sensational She-Hulk', '{3}{G}{W}{W}', 'Reach, trample
+Your opponents can''t cast spells during your turn.
+Whenever a creature you control is dealt damage, you may have The Sensational She-Hulk deal that much damage to any target. Do this only once each turn.', 6, 6, NULL, 1);
+INSERT INTO card_types VALUES (4402, 'Creature');
+INSERT INTO card_supertypes VALUES (4402, 'Legendary');
+INSERT INTO card_subtypes VALUES (4402, 'Gamma'), (4402, 'Hero');
+INSERT INTO card_keywords VALUES (4402, 'reach'), (4402, 'trample');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1402, 4402, 'modal');
 
 -- Arwen, Mortal Queen (CubeList.txt line 403) https://scryfall.com/card/ltr/193/arwen-mortal-queen
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

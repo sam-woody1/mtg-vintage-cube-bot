@@ -86,4 +86,7 @@ struct trigger_condition {
     // Lane U: "if you cast it": an enters trigger about the permanent itself, which entered as a
     // spell that was cast (Lutri).
     bool cast = false;
+    // Lane V: "Do this only once each turn" (The Sensational She-Hulk): a permanent's ability triggers
+    // at most once each turn.
+    bool once_each_turn = false;
 };

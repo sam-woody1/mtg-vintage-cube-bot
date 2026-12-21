@@ -520,3 +520,5 @@ True-Name Nemesis
 Phyrexian Revoker
 Anointed Peacekeeper
 Multiversal Passage
+Jennifer Walters
+Vastlands Scavenger

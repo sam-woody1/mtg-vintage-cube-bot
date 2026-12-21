@@ -162,7 +162,7 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
         std::vector<zone_move> to_hand;
         for (const auto& each : b.players[player].graveyard)
             if (std::find(chosen.begin(), chosen.end(), each.identity.id) != chosen.end())
-                to_hand.push_back({each.id, {zone::hand}});
+                to_hand.push_back({each.id, {spec.take_to_battlefield ? zone::battlefield : zone::hand}});   // lane V
         if (!to_hand.empty()) engine_detail::move_cards_simultaneously(b, to_hand);
     }
     if (choice.shuffle)

@@ -4135,3 +4135,25 @@ INSERT INTO card_entry_choices (card_id, kind) VALUES (1537, 'basic_land_type');
 INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (1537, 1, 'pay_life_or_enter_tapped', 2);
 INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
     VALUES (1537, 1, 'add_subtype', 'self', 'add_subtype', 'chosen_type');
+
+-- Jennifer Walters: Your opponents can't cast spells during your turn. / {3}{G}{W}{W}: Transform
+-- Jennifer Walters. Activate only as a sorcery.
+-- The Sensational She-Hulk: Reach, trample / Your opponents can't cast spells during your turn. /
+-- Whenever a creature you control is dealt damage, you may have The Sensational She-Hulk deal that
+-- much damage to any target. Do this only once each turn.
+INSERT INTO card_static_abilities (card_id, position, effect, player, condition) VALUES
+    (1402, 1, 'cant_cast_spells', 'opponent', 'your_turn'),
+    (4402, 1, 'cant_cast_spells', 'opponent', 'your_turn');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1402, 1, '{3}{G}{W}{W}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, once_each_turn)
+    VALUES (4402, 1, 'dealt_damage', 'any', 'creature you_control', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, optional) VALUES
+    (1402, 1, 'activated', 'transform', 0, 'self', 1, NULL, NULL),
+    (4402, 1, 'triggered', 'damage', 0, 'any', 1, 'event_amount', 1);
+
+-- Vastlands Scavenger: Deathtouch / This creature enters prepared.
+-- Bind to Life: Mill seven cards. Then put a creature card from among them onto the battlefield.
+UPDATE card_faces SET enters_prepared = 1 WHERE card_id = 1284;
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_filter,
+                          look_rest)
+    VALUES (4284, 1, 'cast', 'look_take', 7, 'you', 1, 1, 'creature', 'mill_battlefield');
