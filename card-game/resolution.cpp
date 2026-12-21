@@ -1145,6 +1145,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::win_game:   // rule 104.2a
             finish_game(b, entry.controller);
             return true;
+        case effect_action::roll_for_red_mana: {   // lane Y ("Name Sticker" Goblin)
+            if (!sticker_goblin_applies(b, entry.controller, entry.source_object_id)) return false;
+            const int roll = static_cast<int>(engine_rng::below(b.rng, 20)) + 1;
+            b.players[entry.controller].mana.red += roll <= 6 ? 4 : roll <= 14 ? 5 : 6;
+            return false;
+        }
         case effect_action::return_it_tapped: {   // lane Y (earthbend)
             const auto location = locate_card(b, entry.event_moved_id);
             if (!location || (location->area != zone::graveyard && location->area != zone::exile)) return false;

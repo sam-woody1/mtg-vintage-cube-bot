@@ -71,6 +71,9 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     if (ability.if_graveyard_count > 0 &&
         static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
     if (ability.if_delirium && !has_delirium(b, controller)) return;   // lane Y
+    if (ability.sticker_goblin && (event.from == trigger_zone::graveyard || event.from == trigger_zone::exile ||
+                                   !engine_detail::sticker_goblin_applies(b, controller, source_id)))
+        return;   // lane Y
     if (ability.if_gained_life && !b.players[controller].gained_life_this_turn) return;   // lane Y
     if (ability.condition.first_attack) {   // lane Y: "attacks for the first time each turn"
         const permanent* object = find_permanent(b, source_id);
@@ -219,6 +222,15 @@ void trigger_from(Battle& b, const card_ref& source, int controller, int source_
         if (!repeat) trigger_one(b, source, controller, source_id, event, *preset, effects[i].ability_index, self_only);
     }
 }
+}
+
+bool engine_detail::sticker_goblin_applies(const Battle& b, int player, int source_id) {
+    const permanent* source = find_permanent(b, source_id);
+    if (!source) return false;
+    const auto& field = b.players[player].battlefield;
+    return std::count_if(field.begin(), field.end(), [&](const permanent& each) {
+               return each.source->card_name == source->source->card_name && current_has_type(b, each, card_type::creature);
+           }) <= 9;
 }
 
 void engine_detail::fire_delayed_triggers(Battle& b, trigger_step step) {

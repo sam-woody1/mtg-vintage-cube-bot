@@ -1437,6 +1437,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1205, 'Artifact'), (1205, 'Creature');
 INSERT INTO card_subtypes VALUES (1205, 'Robot');
 
+-- "Name Sticker" Goblin (CubeList.txt line 206) https://scryfall.com/card/unf/107m/name-sticker-goblin
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1206, '"Name Sticker" Goblin', '{2}{R}', 'When this creature enters from anywhere other than a graveyard or exile, if it''s on the battlefield and you control 9 or fewer creatures named "Name Sticker" Goblin, roll a 20-sided die.
+1-6 | Add {R}{R}{R}{R}.
+7-14 | Add {R}{R}{R}{R}{R}.
+15-20 | Add {R}{R}{R}{R}{R}{R}.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1206, 'Creature');
+INSERT INTO card_subtypes VALUES (1206, 'Goblin'), (1206, 'Guest');
+
 -- Broadside Bombardiers (CubeList.txt line 207) https://scryfall.com/card/lcc/86/broadside-bombardiers
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1207, 'Broadside Bombardiers', '{2}{R}', 'Menace, haste

@@ -337,6 +337,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"copy_new_tokens", effect_action::copy_new_tokens},                                    // lane Y
     {"reveal_top_land", effect_action::reveal_top_land},                                    // lane Y
     {"return_it_tapped", effect_action::return_it_tapped},   // lane Y
+    {"roll_for_red_mana", effect_action::roll_for_red_mana},   // lane Y
     {"grant_lasting_trigger", effect_action::grant_lasting_trigger},   // lane Y
     {"copy_chosen_token", effect_action::copy_chosen_token},                                // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
@@ -2234,6 +2235,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::copy_chosen_token ||
+                           e.action == effect_action::roll_for_red_mana ||
                            e.action == effect_action::return_it_tapped ||
                            e.action == effect_action::additional_combat;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
@@ -3208,6 +3210,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::roll_for_red_mana:
         case effect_action::return_it_tapped:
         case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
             if (e.optional) fail("this action isn't optional");
@@ -3705,6 +3708,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
         (condition.object_limit > 0 && (condition.event != trigger_event::becomes_target || ability.granted ||
                                         condition.once_each_turn)))
         throw std::runtime_error("object_times_each_turn is for a permanent's own becomes_target trigger");
+    ability.sticker_goblin = row.flag("sticker_goblin");   // lane Y
+    if (ability.sticker_goblin && (condition.event != trigger_event::enters ||
+                                   condition.subject != trigger_subject::self || ability.granted))
+        throw std::runtime_error("sticker_goblin is for a creature's own enters trigger");
     ability.if_gained_life = row.flag("if_gained_life");   // lane Y
     if (ability.if_gained_life && ability.granted)
         throw std::runtime_error("if_gained_life is for a permanent's own trigger");

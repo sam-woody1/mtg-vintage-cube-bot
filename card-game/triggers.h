@@ -43,6 +43,10 @@ trigger_zone trigger_zone_of(zone area);
 // targeted (rule 702.16b: not one with protection from everything).
 bool oath_applies(const Battle& b, int player);
 
+// Lane Y ("Name Sticker" Goblin): the permanent is on the battlefield and the player controls 9 or fewer creatures
+// with its name.
+bool sticker_goblin_applies(const Battle& b, int player, int source_id);
+
 // Lane Y: taps the permanent, raising becomes_tapped if it was untapped.
 void tap_permanent(Battle& b, int object_id);
 void raise_becomes_tapped(Battle& b, int object_id);   // it has just been tapped

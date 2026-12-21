@@ -733,6 +733,9 @@ CREATE TABLE card_triggers (
     -- Lane Y (becomes_target): at most this many times each turn for each permanent that becomes a target (0: no
     -- limit). "Creatures you control have 'Whenever this creature becomes the target ... only twice each turn'".
     object_times_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (object_times_each_turn >= 0),
+    -- Lane Y: 1, an enters trigger of the permanent's own "from anywhere other than a graveyard or exile, if it's on
+    -- the battlefield and you control 9 or fewer creatures" with its name.
+    sticker_goblin INTEGER NOT NULL DEFAULT 0 CHECK (sticker_goblin IN (0, 1)),
     -- Lane Y: 1, an intervening "if you gained life this turn" (which can't stop being true that turn).
     if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
     -- Lane Y: 1, "whenever this creature attacks for the first time each turn" (attacks, subject 'self').
@@ -1245,6 +1248,8 @@ CREATE TABLE card_triggers (
 --   that object exists. return_it_tapped (target 'none', amount 0; its granted trigger's effect): the card that died
 --   or was exiled returns to the battlefield tapped under its owner's control. Together they are the end of
 --   earthbend (Badgermole Cub).
+--   roll_for_red_mana (target 'none', amount 0): roll a 20-sided die: 1-6 adds {R}{R}{R}{R}, 7-14 {R}{R}{R}{R}{R},
+--   15-20 {R}{R}{R}{R}{R}{R}, if the trigger's sticker_goblin condition still holds.
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

@@ -39,7 +39,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Ocelot Pride",
     "Nadu, Winged Wisdom",
     "Summon: Good King Mog XII",
-    "Badgermole Cub"};
+    "Badgermole Cub",
+    "\"Name Sticker\" Goblin"};
 
 namespace {
 target player_target(int player) {
@@ -1009,6 +1010,23 @@ void test_badgermole_cub(const std::vector<card>& deck, const std::vector<card>&
     resolve_pending(h.b);
     report(h.count(0, "Forest") == 0, name, "returned to hand: it stays there");
 }
+
+void test_name_sticker_goblin(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "\"Name Sticker\" Goblin";
+    fixture f(deck, all);
+    bool in_range = true;
+    int seen = 0;
+    for (int i = 0; i < 10; ++i) {
+        CHECK(f.cast(name, pool_of(0, 0, 0, 1, 0, 2)));
+        resolve_pending(f.b);
+        const int red = f.b.players[0].mana.red;
+        in_range = in_range && (i < 9 ? red >= 4 && red <= 6 : true);
+        if (red > 0) ++seen;
+        f.b.players[0].mana = {};
+    }
+    report(in_range, name, "enters from the stack: four, five or six {R}");
+    report(seen == 9, name, "with ten of them there is no roll");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1033,4 +1051,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_nadu(deck, all);
     test_good_king_mog(deck, all);
     test_badgermole_cub(deck, all);
+    test_name_sticker_goblin(deck, all);
 }

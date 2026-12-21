@@ -301,7 +301,9 @@ enum class effect_action {
     // Earthbend: "when it dies or is exiled, return it to the battlefield tapped": the event's card, where it went.
     return_it_tapped,
     // Lane Y: as grant_trigger about an earlier target, for as long as that object exists (earthbend).
-    grant_lasting_trigger
+    grant_lasting_trigger,
+    // "Name Sticker" Goblin: roll a 20-sided die: 1-6 adds {R}{R}{R}{R}, 7-14 five and 15-20 six {R}.
+    roll_for_red_mana
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -975,6 +977,9 @@ struct triggered_ability {
     int gained = 0;
     // Lane Y (Oath of Druids, step_begins): only if the player whose step it is controls fewer creatures than
     // their opponent, who can be targeted (engine_detail::oath_applies).
+    // Lane Y ("Name Sticker" Goblin): "from anywhere other than a graveyard or exile, if it's on the battlefield and
+    // you control 9 or fewer creatures named" as it is.
+    bool sticker_goblin = false;
     bool if_gained_life = false;   // lane Y: "if you gained life this turn"
     bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
     bool fewer_creatures = false;

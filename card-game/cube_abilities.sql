@@ -4752,6 +4752,13 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1262, 6, 'triggered', 'grant_lasting_trigger', 3, 'previous_target', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (1262, 1, 'triggered', 'return_it_tapped', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (1262, 1, 'triggered', 'return_it_tapped', 0, 'none', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- "Name Sticker" Goblin: When this creature enters from anywhere other than a graveyard or exile, if it's on the
+-- battlefield and you control 9 or fewer creatures named "Name Sticker" Goblin, roll a 20-sided die. 1-6 | Add
+-- {R}{R}{R}{R}. 7-14 | Add {R}{R}{R}{R}{R}. 15-20 | Add {R}{R}{R}{R}{R}{R}.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, sticker_goblin) VALUES (1206, 1, 'enters', 'self', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1206, 1, 'triggered', 'roll_for_red_mana', 0, 'none', 1);
 -- (lane Y cube rows end)
 
 COMMIT;
