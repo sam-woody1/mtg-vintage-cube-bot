@@ -1352,6 +1352,15 @@ INSERT INTO card_supertypes VALUES (1203, 'Legendary');
 INSERT INTO card_subtypes VALUES (1203, 'Vampire'), (1203, 'Warrior');
 INSERT INTO card_keywords VALUES (1203, 'trample');
 
+-- Magda, Brazen Outlaw (CubeList.txt line 204) https://scryfall.com/card/khm/142/magda-brazen-outlaw
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1204, 'Magda, Brazen Outlaw', '{1}{R}', 'Other Dwarves you control get +1/+0.
+Whenever a Dwarf you control becomes tapped, create a Treasure token.
+Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle.', 2, 1, NULL);
+INSERT INTO card_types VALUES (1204, 'Creature');
+INSERT INTO card_supertypes VALUES (1204, 'Legendary');
+INSERT INTO card_subtypes VALUES (1204, 'Dwarf'), (1204, 'Berserker');
+
 -- Ravenous Robots (CubeList.txt line 205) https://scryfall.com/card/tmt/106/ravenous-robots
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1205, 'Ravenous Robots', '{1}{R}', 'Whenever you cast an artifact spell, create a 1/1 colorless Robot artifact creature token.

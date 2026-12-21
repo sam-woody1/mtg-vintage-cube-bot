@@ -468,7 +468,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.modes = *modes;
     p.mana = payment->mana;
     p.restricted_mana = payment->restricted;
-    for (int id : choice.tap_ids) find_permanent(b, id)->tapped = true;   // lane U: improvise
+    for (int id : choice.tap_ids) engine_detail::tap_permanent(b, id);   // lane U: improvise
     if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
     // The costs that move objects are paid together (rule 601.2h).
     std::vector<zone_move> moves;

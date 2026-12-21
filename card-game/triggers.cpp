@@ -245,6 +245,21 @@ bool engine_detail::oath_applies(const Battle& b, int player) {
     return creatures(player) < creatures(1 - player);
 }
 
+void engine_detail::raise_becomes_tapped(Battle& b, int object_id) {
+    const permanent* object = find_permanent(b, object_id);
+    if (!object) return;
+    game_event event{trigger_event::becomes_tapped, object_id, object->controller};
+    event.object = permanent_filter_subject(b, *object);
+    raise_event(b, event);
+}
+
+void engine_detail::tap_permanent(Battle& b, int object_id) {
+    permanent* object = find_permanent(b, object_id);
+    if (!object || object->tapped) return;
+    object->tapped = true;
+    raise_becomes_tapped(b, object_id);
+}
+
 trigger_zone engine_detail::trigger_zone_of(zone area) {
     switch (area) {
         case zone::library: return trigger_zone::library;

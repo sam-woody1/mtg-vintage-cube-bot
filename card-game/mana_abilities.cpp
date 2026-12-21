@@ -4,6 +4,7 @@
 #include "effects.h"
 #include "sacrifice_costs.h"
 #include "static_abilities.h"
+#include "triggers.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -238,8 +239,8 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     // Pay every cost, then produce the mana and apply the rest of the ability.
     state.mana = cost->mana;
     state.restricted_mana = cost->restricted;
-    if (ability->tap_source) source->tapped = true;
-    if (tapping) tapping->tapped = true;   // lane W
+    if (ability->tap_source) engine_detail::tap_permanent(b, object_id);
+    if (tapping) engine_detail::tap_permanent(b, tapping->id);   // lane W
     if (ability->exhaust) source->exhausted_mana_abilities.push_back(ability_index);
     if (ability->once_per_turn) source->mana_ability_turns[ability_index] = b.turn_number;
     if (ability->remove_counter_count > 0) {
@@ -292,7 +293,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
 
     // Paying for something mid-resolution: triggers wait until a player next gets priority.
     if (b.priority.resolving) return true;
-    if (moved || ability->life > 0 || ability->self_damage > 0) engine_detail::grant_priority(b, player);
+    if (moved || ability->life > 0 || ability->self_damage > 0 || !b.priority.pending.empty()) engine_detail::grant_priority(b, player);
     else b.priority.one_pass = false;
     return true;
 }

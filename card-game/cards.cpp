@@ -3427,6 +3427,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"becomes_monstrous", trigger_event::becomes_monstrous},   // lane T
         {"dealt_damage", trigger_event::dealt_damage},             // lane T
         {"spell_becomes_target", trigger_event::spell_becomes_target},   // lane X
+        {"becomes_tapped", trigger_event::becomes_tapped},               // lane Y
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
         {"chapter", trigger_event::lore_counters},
         {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
@@ -3972,6 +3973,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                            event == trigger_event::leaves_battlefield ||
                                            event == trigger_event::attacks ||
                                            event == trigger_event::attacks_alone ||
+                                           event == trigger_event::becomes_tapped ||   // lane Y
                                            event == trigger_event::deals_combat_damage ||
                                            event == trigger_event::sacrificed ||
                                            event == trigger_event::blocks ||

@@ -39,7 +39,10 @@ enum class trigger_event {
     dealt_damage,
     // Lane X: a spell becomes the target of a spell or ability (`player` controls that one; the object is
     // the targeted spell, with its card's characteristics): "or a creature spell you control" (Surrak).
-    spell_becomes_target
+    spell_becomes_target,
+    // Lane Y: an untapped permanent on the battlefield becomes tapped, as a cost, by attacking or by an
+    // effect (rule 603.2e: not one that enters tapped).
+    becomes_tapped
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

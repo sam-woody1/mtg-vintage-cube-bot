@@ -5,6 +5,7 @@
 #include "mana_abilities.h"
 #include "sacrifice_costs.h"
 #include "static_abilities.h"
+#include "triggers.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -195,8 +196,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
     if (ability->once_each_turn && source) source->ability_turns[ability_index] = b.turn_number;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
-    if (ability->tap_source) source->tapped = true;
-    for (const int id : payment.choice.tap_ids) find_permanent(b, id)->tapped = true;
+    if (ability->tap_source) engine_detail::tap_permanent(b, source_id);
+    for (const int id : payment.choice.tap_ids) engine_detail::tap_permanent(b, id);
     if (ability->remove_counter_count > 0) remove_cost_counters(*source, ability->remove_counter_kind,
                                                                 ability->remove_counter_count);
     if (ability->loyalty) {

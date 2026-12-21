@@ -613,7 +613,9 @@ CREATE TABLE card_triggers (
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
         'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
-        'dealt_damage', 'spell_becomes_target')),
+        'dealt_damage', 'spell_becomes_target', 'becomes_tapped')),
+    -- becomes_tapped (lane Y): an untapped permanent becomes tapped: as a cost (its own {T}, crew, improvise),
+    -- by attacking or by an effect; not one that enters tapped (Magda).
     -- spell_becomes_target (lane X): subject 'any'; a spell becomes the target of a spell or ability
     -- (player: who controls that one); filter on the spell's card, controller its caster (Surrak).
     -- becomes_monstrous (lane T): subject 'self'; its monstrosity instruction made it monstrous.

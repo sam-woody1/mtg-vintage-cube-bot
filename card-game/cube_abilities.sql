@@ -4516,6 +4516,21 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_sou
                                       sacrifice_count) VALUES (1187, 1, '', 1, 'permanent', 'nonland', 10);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1187, 1, 'activated', 'lose_life', 10, 'opponent', 1);
+
+-- Magda, Brazen Outlaw: Other Dwarves you control get +1/+0. / Whenever a Dwarf you control becomes tapped, create
+-- a Treasure token. / Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card
+-- onto the battlefield, then shuffle. (Every Dragon card in the cube is a creature card.)
+INSERT INTO card_static_abilities (card_id, position, effect, filter, continuous_operation, continuous_power,
+                                   continuous_toughness)
+    VALUES (1204, 1, 'adjust_stats', 'Dwarf you_control another', 'adjust_stats', 1, 0);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter)
+    VALUES (1204, 1, 'becomes_tapped', 'any', 'Dwarf you_control');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice, sacrifice_filter, sacrifice_count)
+    VALUES (1204, 2, '', 'permanent', 'Treasure', 5);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
+                          search_filter, search_destination) VALUES
+    (1204, 1, 'triggered', 'create_token', 1, 'you', 1, 3013, NULL, NULL),
+    (1204, 2, 'activated', 'search_library', 0, 'you', 2, NULL, 'artifact|creature Dragon', 'battlefield');
 -- (lane Y cube rows end)
 
 COMMIT;

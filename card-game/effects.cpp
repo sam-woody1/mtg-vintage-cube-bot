@@ -518,7 +518,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                     const bool untapping = e.action == effect_action::untap ||
                                            (e.action == effect_action::tap_or_untap && object->tapped);
                     if (untapping) engine_detail::untap_permanent(*object);
-                    else object->tapped = true;
+                    else engine_detail::tap_permanent(b, id);
                 }
             break;
         case effect_action::explore:

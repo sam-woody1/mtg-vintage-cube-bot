@@ -56,13 +56,18 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
         if (std::find(attacker_indexes.begin(), attacker_indexes.end(), required) == attacker_indexes.end())
             return false;
 
+    std::vector<int> tapped;   // lane Y: raised once every attacker is declared
     for (std::size_t i = 0; i < attacker_indexes.size(); ++i) {
         permanent& perm = p.battlefield[attacker_indexes[i]];
         perm.attacking = true;
         perm.attacked_turn = b.turn_number;   // lane T (boast)
         perm.attacking_planeswalker = planeswalker_ids.empty() ? 0 : planeswalker_ids[i];
-        if(!current_has_keyword(b, perm, keyword::vigilance)) perm.tapped = true;
+        if(!current_has_keyword(b, perm, keyword::vigilance)) {
+            perm.tapped = true;
+            tapped.push_back(perm.id);
+        }
     }
+    for (const int id : tapped) engine_detail::raise_becomes_tapped(b, id);
 
     for (const int index : attacker_indexes) {
         const auto& attacker = p.battlefield[index];

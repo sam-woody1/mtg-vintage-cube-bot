@@ -21,7 +21,8 @@
 
 const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Oath of Druids", "Goblin Welder", "Doomsday",
-    "Bolas's Citadel"};
+    "Bolas's Citadel",
+    "Magda, Brazen Outlaw"};
 
 namespace {
 target player_target(int player) {
@@ -244,6 +245,60 @@ void test_bolass_citadel(const std::vector<card>& deck, const std::vector<card>&
         report(g.b.players[1].life == 10 && g.b.players[0].battlefield.size() == 1, name, "the opponent loses 10 life");
     }
 }
+
+void test_magda(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Magda, Brazen Outlaw";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 0, 0, 1, 0, 1)), name, "cast for {1}{R}");
+    const int magda = f.first(0, name);
+    card dwarf = f.get("Grizzly Bear");
+    dwarf.subtypes = {"Dwarf"};
+    const auto dwarf_at = [&](Battle& b, int player) {
+        put_in_hand(b, player, dwarf);
+        const int id = b.players[player].hand.back().id;
+        return *engine_detail::move_card(b, id, {zone::battlefield, player});
+    };
+    const int mine = dwarf_at(f.b, 0), theirs = dwarf_at(f.b, 1), bear = f.field(0, "Grizzly Bear");
+    report(f.power(mine) == 3 && f.toughness(mine) == 2 && f.power(theirs) == 2 && f.power(bear) == 2 &&
+               f.power(magda) == 2,
+           name, "other Dwarves you control get +1/+0");
+    engine_detail::tap_permanent(f.b, bear);
+    engine_detail::tap_permanent(f.b, theirs);
+    report(f.b.priority.pending.empty(), name, "not for another creature or an opponent's Dwarf");
+    engine_detail::tap_permanent(f.b, mine);
+    engine_detail::tap_permanent(f.b, mine);   // already tapped: it doesn't become tapped
+    report(f.b.priority.pending.size() == 1, name, "once as a Dwarf you control becomes tapped");
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    report(f.count(0, "Treasure") == 1, name, "a Treasure token");
+    f.find(mine)->tapped = false;
+    f.find(mine)->summoning_sick = false;
+    f.find(magda)->summoning_sick = false;
+    advance_to(f.b, turn_step::declare_attackers);
+    report(declare_attackers(f.b, {f.index_of(0, magda), f.index_of(0, mine)}), name, "Magda and a Dwarf attack");
+    resolve_pending(f.b);
+    report(f.count(0, "Treasure") == 3, name, "attacking taps them: a Treasure for each");
+    for (int i = 0; i < 2; ++i) f.field(0, "Treasure");
+    put_on_library_top(f.b, 0, f.get("Spinning Lens"));
+    std::vector<int> treasures;
+    for (const auto& each : f.b.players[0].battlefield)
+        if (each.source->card_name == "Treasure") treasures.push_back(each.id);
+    activation_payment payment;
+    payment.choice.sacrifice_ids = {treasures.begin(), treasures.begin() + 4};
+    report(!activate_ability(f.b, 0, magda, 2, {}, payment), name, "four Treasures aren't enough");
+    payment.choice.sacrifice_ids = treasures;
+    report(activate_ability(f.b, 0, magda, 2, {}, payment) && f.count(0, "Treasure") == 0, name, "sacrifice five Treasures");
+    resolve_pending(f.b);
+    const auto view = library_search_for(f.b, 0);
+    report(view && !view->options.empty() &&
+               std::all_of(view->options.begin(), view->options.end(),
+                           [](const auto& each) { return each.name != "Forest" && each.name != "Grizzly Bear"; }),
+           name, "an artifact or Dragon card");
+    if (!view) return;
+    report(choose_library_card(f.b, 0, view->request_id, view->options.front().object_id), name, "found");
+    resolve_pending(f.b);
+    report(f.count(0, "Spinning Lens") == 1, name, "onto the battlefield");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -251,4 +306,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_goblin_welder(deck, all);
     test_doomsday(deck, all);
     test_bolass_citadel(deck, all);
+    test_magda(deck, all);
 }
