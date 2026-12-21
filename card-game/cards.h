@@ -239,8 +239,9 @@ enum class effect_action {
                              // and then_power/then_toughness)
     linked_to_graveyard,     // put a card exiled with the source (the controller chooses one) into its owner's
                              // graveyard; target_card_matches rows after it read that card
-    play_marked_exiled       // choose an exiled card an opponent owns with a counter_kind counter on it; you
+    play_marked_exiled,      // choose an exiled card an opponent owns with a counter_kind counter on it; you
                              // may play it this turn without paying its mana cost
+    shuffle_library          // the player shuffles their library (Urza: "Shuffle your library, then ...")
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -820,6 +821,10 @@ struct mana_ability {
     bool exhaust = false;         // activated only once per permanent (permanent::exhausted_mana_abilities)
     bool once_per_turn = false;   // "Activate only once each turn" (permanent::mana_ability_turns)
     int gained = 0;               // lane R: as activated_ability::gained ("This Saga gains '{T}: Add {C}.'")
+    // Lane W: "Tap an untapped artifact you control": tapping one untapped permanent its controller
+    // controls that matches this is the cost (cost_choice::tap_ids, one ID). Not a {T} cost of that
+    // permanent, so summoning sickness doesn't matter (rule 302.6) and it isn't tapped for mana (106.12).
+    std::optional<target_filter> tap_cost{};
 };
 
 // A triggered ability: when its condition matches a game event, the effect rows with event

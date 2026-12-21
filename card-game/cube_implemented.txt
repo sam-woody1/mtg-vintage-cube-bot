@@ -536,3 +536,4 @@ Ghost Vacuum
 Dauthi Voidwalker
 Once Upon a Time
 Occult Epiphany
+Urza, Lord High Artificer

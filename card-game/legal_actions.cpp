@@ -604,12 +604,22 @@ struct lister {
     void mana_activations(int object_id, const std::vector<mana_ability>& abilities) const {
         for (const auto& ability : abilities) {
             const auto sacrifices = sacrifice_choices(b, player, object_id, ability.sacrifices);
+            // Lane W: "Tap an untapped artifact you control": each one that could be tapped.
+            std::vector<std::vector<int>> taps{{}};
+            if (ability.tap_cost) {
+                taps.clear();
+                for (const auto& each : b.players[player].battlefield)
+                    if (!each.tapped && matches_filter(*ability.tap_cost, permanent_filter_subject(b, each), player))
+                        taps.push_back({each.id});
+            }
             for (std::size_t option = 0; option < ability.options.size(); ++option)
-                for (const auto& sacrificed : sacrifices) {
-                    cost_choice choice;
-                    choice.sacrifice_ids = sacrificed;
-                    probe(mana_action{object_id, ability.index, static_cast<int>(option), std::nullopt, choice});
-                }
+                for (const auto& sacrificed : sacrifices)
+                    for (const auto& tapped : taps) {
+                        cost_choice choice;
+                        choice.sacrifice_ids = sacrificed;
+                        choice.tap_ids = tapped;
+                        probe(mana_action{object_id, ability.index, static_cast<int>(option), std::nullopt, choice});
+                    }
         }
     }
 

@@ -938,7 +938,18 @@ static std::optional<bool> do_mana_command(Battle& b, int player, const std::str
             return true;
         }
         const int id = from_hand ? p.hand[index].id : p.battlefield[index].id;
-        if (!activate_mana_ability(b, player, id, ability, option)) std::cout << "Can't activate that.\n";
+        cost_choice choice;
+        if (!from_hand)   // lane W: "Tap an untapped artifact you control"
+            for (const auto& each : mana_abilities_of(b, p.battlefield[index]))
+                if (each.index == ability && each.tap_cost) {
+                    std::cout << "Battlefield index of the permanent to tap > ";
+                    int tapped;
+                    if (!read_int(tapped)) return false;
+                    const bool exists = tapped >= 0 && static_cast<std::size_t>(tapped) < p.battlefield.size();
+                    choice.tap_ids.push_back(exists ? p.battlefield[tapped].id : 0);
+                }
+        if (!activate_mana_ability(b, player, id, ability, option, std::nullopt, choice))
+            std::cout << "Can't activate that.\n";
         return true;
     }
     if(cmd == "tap"){

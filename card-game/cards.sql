@@ -219,6 +219,9 @@ CREATE TABLE card_mana_abilities (
     exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
     once_per_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_per_turn IN (0, 1)),
     gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),   -- lane R: as card_activated_abilities.gained
+    -- Lane W: "Tap an untapped artifact you control: Add {U}": the cost taps one untapped permanent
+    -- you control matching this ('artifact'; cost_choice::tap_ids), not the source (tap_source 0).
+    tap_filter TEXT,
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -3831,4 +3834,14 @@ VALUES
     (649, 1, 'cast', 'draw', 0, 'you', 1, NULL, NULL),
     (649, 2, 'cast', 'discard', 0, 'you', 1, NULL, NULL),
     (649, 3, 'cast', 'create_token', 0, 'you', NULL, 'discarded_card_types', 109);
+
+-- Tinker Adept: "Tap an untapped artifact you control: Add {U}. {1}: Shuffle your library."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (650, 'Tinker Adept', '{1}{U}', 'Tap an untapped artifact you control: Add {U}. {1}: Shuffle your library.', 1, 1);
+INSERT INTO card_types VALUES (650, 'Creature');
+INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, produces, tap_filter)
+    VALUES (650, 1, 0, '{U}', 'artifact');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (650, 2, '{1}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (650, 1, 'activated', 'shuffle_library', 0, 'you', 2);
 COMMIT;

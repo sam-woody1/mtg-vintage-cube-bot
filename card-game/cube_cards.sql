@@ -575,6 +575,15 @@ INSERT INTO card_types VALUES (1084, 'Creature');
 INSERT INTO card_subtypes VALUES (1084, 'Elemental'), (1084, 'Incarnation');
 INSERT INTO card_keywords VALUES (1084, 'flying'), (1084, 'flash');
 
+-- Urza, Lord High Artificer (CubeList.txt line 85) https://scryfall.com/card/cmm/130/urza-lord-high-artificer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1085, 'Urza, Lord High Artificer', '{2}{U}{U}', 'When Urza enters, create a 0/0 colorless Construct artifact creature token with "This token gets +1/+1 for each artifact you control."
+Tap an untapped artifact you control: Add {U}.
+{5}: Shuffle your library, then exile the top card. Until end of turn, you may play that card without paying its mana cost.', 1, 4, NULL);
+INSERT INTO card_types VALUES (1085, 'Creature');
+INSERT INTO card_supertypes VALUES (1085, 'Legendary');
+INSERT INTO card_subtypes VALUES (1085, 'Human'), (1085, 'Artificer');
+
 -- Quantum Riddler (CubeList.txt line 87) https://scryfall.com/card/eoe/72/quantum-riddler
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1087, 'Quantum Riddler', '{3}{U}{U}', 'Flying

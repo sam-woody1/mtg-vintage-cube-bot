@@ -8,6 +8,7 @@
 #include "event_choice.h"
 #include "game_actions.h"
 #include "hand_choice.h"
+#include "mana_abilities.h"
 #include "library_look.h"
 #include "optional_choice.h"
 #include "permanent_choice.h"
@@ -365,6 +366,44 @@ void test_discarded_card_types(const std::vector<card>& deck, const std::vector<
     }
 }
 
+void test_tap_artifact_for_mana(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int adept = f.field(0, "Tinker Adept");
+    const int ring = f.field(0, "Sol Ring");
+    const int bear = f.field(0, "Grizzly Bear");
+    const int theirs = f.field(1, "Sol Ring");
+    f.find(adept)->summoning_sick = true;   // its ability has no {T}: summoning sickness doesn't matter
+    engine_detail::grant_priority(f.b, 0);
+    cost_choice none;
+    CHECK(!activate_mana_ability(f.b, 0, adept, 1, 0, std::nullopt, none));   // something must be tapped
+    cost_choice creature;
+    creature.tap_ids = {bear};
+    CHECK(!activate_mana_ability(f.b, 0, adept, 1, 0, std::nullopt, creature));   // not an artifact
+    cost_choice other;
+    other.tap_ids = {theirs};
+    CHECK(!activate_mana_ability(f.b, 0, adept, 1, 0, std::nullopt, other));   // not one you control
+    cost_choice two;
+    two.tap_ids = {ring, ring};
+    CHECK(!activate_mana_ability(f.b, 0, adept, 1, 0, std::nullopt, two));
+    cost_choice artifact;
+    artifact.tap_ids = {ring};
+    CHECK(activate_mana_ability(f.b, 0, adept, 1, 0, std::nullopt, artifact));
+    CHECK(f.b.players[0].mana.blue == 1 && f.find(ring)->tapped && !f.find(adept)->tapped);
+    CHECK(!activate_mana_ability(f.b, 0, adept, 1, 0, std::nullopt, artifact));   // it's tapped now
+    // Legal actions offer one mana action for each untapped artifact.
+    std::size_t offered = 0;
+    f.find(ring)->tapped = false;
+    for (const auto& action : legal_game_actions(f.b, 0))
+        if (const auto* mana = std::get_if<mana_action>(&action.payload); mana && mana->object_id == adept)
+            offered += mana->choice.tap_ids == std::vector<int>{ring} ? 1 : 100;
+    CHECK(offered == 1);
+    // {1}: Shuffle your library.
+    const int before = f.b.players[0].times_shuffled;
+    CHECK(f.activate(0, adept, 2, {}, pool_of(0, 0, 0, 0, 0, 1)));
+    resolve_pending(f.b);
+    CHECK(f.b.players[0].times_shuffled == before + 1);
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_draw_replacements SET token_card_id = NULL WHERE card_id = 640", "a token replacement with no token"},
@@ -421,6 +460,13 @@ void test_rejected_rows() {
          "drawing for each card type"},
         {"DELETE FROM card_effects WHERE card_id = 649 AND position = 2", "card types of no discard"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 649 AND position = 3", "an amount and card types"},
+        {"UPDATE card_mana_abilities SET tap_source = 1 WHERE card_id = 650", "tapping the source and an artifact"},
+        {"UPDATE card_mana_abilities SET tap_filter = 'tapped artifact' WHERE card_id = 650", "tapping a tapped artifact"},
+        {"UPDATE card_mana_abilities SET tap_filter = 'artifact opponent_controls' WHERE card_id = 650",
+         "tapping an opponent's artifact"},
+        {"UPDATE card_mana_abilities SET sacrifice_source = 1 WHERE card_id = 650", "tapping and sacrificing"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 650", "shuffling an amount"},
+        {"UPDATE card_effects SET target = 'creature' WHERE card_id = 650", "shuffling a creature"},
     };
     expect_rejected_rows(rows, "lane W replacement rows");
 }
@@ -437,5 +483,6 @@ void run_replacement_exile_tests(const std::vector<card>& deck, const std::vecto
     test_marked_exile(deck, all);
     test_first_spell_this_game(deck, all);
     test_discarded_card_types(deck, all);
+    test_tap_artifact_for_mana(deck, all);
     test_rejected_rows();
 }

@@ -306,6 +306,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (library.size() > 1) std::rotate(library.begin(), library.end() - 1, library.end());
             }
             break;
+        case effect_action::shuffle_library:   // lane W
+            for (const auto& each : targets)
+                if (each.player_index >= 0 && each.permanent_index == -1) engine_detail::shuffle_library(b, each.player_index);
+            break;
         case effect_action::shuffle_hand_into_library: {
             std::vector<zone_move> moves;
             std::vector<int> players;

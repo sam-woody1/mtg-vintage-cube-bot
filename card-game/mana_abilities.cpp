@@ -209,6 +209,17 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (ability->remove_counter_count > 0 &&
         (!source || source->counter_count(ability->remove_counter_kind) < ability->remove_counter_count))
         return false;
+    // Lane W: "Tap an untapped artifact you control": exactly one, chosen in tap_ids.
+    permanent* tapping = nullptr;
+    if (ability->tap_cost) {
+        if (choice.tap_ids.size() != 1) return false;
+        tapping = find_permanent(b, choice.tap_ids.front());
+        if (!tapping || tapping->controller != player || tapping->tapped ||
+            !matches_filter(*ability->tap_cost, permanent_filter_subject(b, *tapping), player))
+            return false;
+    } else if (!choice.tap_ids.empty()) {
+        return false;
+    }
     const auto sacrifices = engine_detail::check_sacrifices(b, player, object_id, ability->sacrifices,
                                                            choice.sacrifice_ids);
     if (!sacrifices) return false;
@@ -222,6 +233,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     state.mana = cost->mana;
     state.restricted_mana = cost->restricted;
     if (ability->tap_source) source->tapped = true;
+    if (tapping) tapping->tapped = true;   // lane W
     if (ability->exhaust) source->exhausted_mana_abilities.push_back(ability_index);
     if (ability->once_per_turn) source->mana_ability_turns[ability_index] = b.turn_number;
     if (ability->remove_counter_count > 0) {

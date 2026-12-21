@@ -4321,4 +4321,18 @@ VALUES
     (1096, 2, 'cast', 'discard', 0, 'you', 1, NULL, NULL),
     (1096, 3, 'cast', 'create_token', 0, 'you', NULL, 'discarded_card_types', 3009);
 
+-- Urza, Lord High Artificer: When Urza enters, create a 0/0 colorless Construct artifact creature
+-- token with "This token gets +1/+1 for each artifact you control." / Tap an untapped artifact you
+-- control: Add {U}. / {5}: Shuffle your library, then exile the top card. Until end of turn, you may
+-- play that card without paying its mana cost.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1085, 1, 'enters', 'self');
+INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, produces, tap_filter)
+    VALUES (1085, 1, 0, '{U}', 'artifact');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1085, 2, '{5}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, then_play,
+                          then_play_free) VALUES
+    (1085, 1, 'triggered', 'create_token', 1, 'you', 1, 3541, NULL, NULL),
+    (1085, 1, 'activated', 'shuffle_library', 0, 'you', 2, NULL, NULL, NULL),
+    (1085, 2, 'activated', 'exile_library_top', 1, 'you', 2, NULL, 'play', 1);
+
 COMMIT;

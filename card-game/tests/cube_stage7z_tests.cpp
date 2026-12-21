@@ -21,7 +21,7 @@
 const std::vector<std::string> cube_stage7z_cards_with_tests = {
     "Hullbreacher", "Quantum Riddler", "Leader, Super-Genius", "Wolverine, Fierce Fighter",
     "Keen-Eyed Curator", "Currency Converter", "Ghost Vacuum", "Dauthi Voidwalker",
-    "Once Upon a Time", "Occult Epiphany"};
+    "Once Upon a Time", "Occult Epiphany", "Urza, Lord High Artificer"};
 
 namespace {
 target at(int id) {
@@ -380,6 +380,50 @@ void test_once_upon_a_time(const std::vector<card>& deck, const std::vector<card
     report(f.cast_with(name, pool_of(0, 0, 0, 0, 1, 1), {}), name, "{1}{G}");
 }
 
+void test_urza(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Urza, Lord High Artificer";
+    fixture f(deck, all);
+    const int ring = f.field(0, "Sol Ring");
+    report(f.cast(name, pool_of(0, 2, 0, 0, 0, 2)), name, "cast for {2}{U}{U}");
+    for (int i = 0; i < 4 && f.first(0, "Artifact Construct") == 0; ++i) {
+        if (trigger_choice_player(f.b) == 0) CHECK(choose_trigger(f.b, 0, 0));
+        else if (!pass_pair(f.b)) break;
+    }
+    resolve_pending(f.b);
+    const int urza = f.first(0, name);
+    const int construct = f.first(0, "Artifact Construct");
+    report(construct != 0 && f.power(construct) == 2 && f.toughness(construct) == 2, name,
+           "a 0/0 Construct with +1/+1 for each artifact you control (it and Sol Ring)");
+    // Tap an untapped artifact you control: Add {U}. Even the new Construct (no {T} in the cost).
+    f.b.players[0].mana = {};
+    engine_detail::grant_priority(f.b, 0);
+    cost_choice tap;
+    tap.tap_ids = {construct};
+    report(activate_mana_ability(f.b, 0, urza, 1, 0, std::nullopt, tap) && f.b.players[0].mana.blue == 1 &&
+               f.find(construct)->tapped && !f.find(urza)->tapped,
+           name, "tap the Construct: add {U}");
+    tap.tap_ids = {ring};
+    report(activate_mana_ability(f.b, 0, urza, 1, 0, std::nullopt, tap) && f.b.players[0].mana.blue == 2, name,
+           "tap Sol Ring: add {U}");
+    report(!activate_mana_ability(f.b, 0, urza, 1, 0, std::nullopt, tap), name, "only untapped artifacts");
+    // {5}: shuffle, exile the top card; you may play it this turn without paying its mana cost.
+    const int shuffles = f.b.players[0].times_shuffled;
+    for (auto& card_in_library : f.b.players[0].library) card_in_library = engine_detail::make_card_instance(f.b, 0, f.get("Grizzly Bear"));
+    report(f.activate(0, urza, 2, {}, pool_of(0, 0, 0, 0, 0, 5)), name, "{5}");
+    resolve_pending(f.b);
+    const int bear = exiled(f.b, "Grizzly Bear");
+    report(f.b.players[0].times_shuffled == shuffles + 1 && bear != 0, name, "shuffle, then exile the top card");
+    const auto options = temporary_cast_options(f.b, 0, bear);
+    report(options.size() == 1, name, "you may play it this turn");
+    if (options.empty()) return;
+    f.b.players[0].mana = {};
+    engine_detail::grant_priority(f.b, 0);
+    report(apply_game_action(f.b, {0, permitted_cast_action{bear, options.front().id, {}, std::nullopt, {}}}), name,
+           "without paying its mana cost");
+    resolve_pending(f.b);
+    report(f.first(0, "Grizzly Bear") != 0, name, "it resolves");
+}
+
 void test_occult_epiphany(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Occult Epiphany";
     fixture f(deck, all);
@@ -409,4 +453,5 @@ void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<car
     test_dauthi_voidwalker(deck, all);
     test_once_upon_a_time(deck, all);
     test_occult_epiphany(deck, all);
+    test_urza(deck, all);
 }

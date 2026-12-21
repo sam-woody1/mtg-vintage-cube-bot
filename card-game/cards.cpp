@@ -314,6 +314,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"linked_to_battlefield", effect_action::linked_to_battlefield},                        // lane W
     {"linked_to_graveyard", effect_action::linked_to_graveyard},                            // lane W
     {"play_marked_exiled", effect_action::play_marked_exiled},                              // lane W
+    {"shuffle_library", effect_action::shuffle_library},                                    // lane W
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1791,6 +1792,17 @@ static mana_ability read_mana_ability_row(const named_row& row, const std::strin
             throw std::runtime_error("a mana ability sacrifices either its source or sacrifice_filter");
         if (ability.exile_from_hand && (ability.tap_source || ability.sacrifice_source || !ability.sacrifices.empty()))
             throw std::runtime_error("a hand mana ability cannot also tap or sacrifice its source");
+        if (row.supplied("tap_filter")) {   // lane W: "Tap an untapped artifact you control"
+            ability.tap_cost = parse_target_filter(row.text("tap_filter"));
+            if (ability.tap_cost->empty() || ability.tap_source || ability.exile_from_hand || ability.sacrifice_source ||
+                !ability.sacrifices.empty())
+                throw std::runtime_error("tap_filter names what is tapped instead of the source ({T}), and the "
+                                         "source stays");
+            for (const auto& alternative : ability.tap_cost->alternatives)
+                if (alternative.tapped || alternative.attacking || alternative.controller != filter_controller::any)
+                    throw std::runtime_error("tap_filter is an untapped permanent you control: no tapped, attacking "
+                                             "or controller terms");
+        }
         // "Remove a charge counter from this artifact": a named kind, from the source itself.
         if (row.supplied("remove_counter_kind")) {
             ability.remove_counter_kind = parse_counter_kind(row.text("remove_counter_kind"));
@@ -3140,8 +3152,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::top_to_bottom:
         case effect_action::exile_library:
         case effect_action::shuffle_hand_into_library:
+        case effect_action::shuffle_library:   // lane W
             if (!one_player(t) || e.amount != 0)
-                fail("top_to_bottom, exile_library and shuffle_hand_into_library need one player and amount 0");
+                fail("top_to_bottom, exile_library, shuffle_hand_into_library and shuffle_library need one player and amount 0");
             break;
         case effect_action::separate_piles:
             if (t != target_kind::player || e.amount != 0) fail("separate_piles needs target 'player' and amount 0");
