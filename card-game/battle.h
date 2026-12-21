@@ -151,6 +151,12 @@ struct Battle {
     };
     std::map<int, known_copiable> last_known_copiable;
     int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
+    // Lane V: day and night (rule 726). Neither until a daybound or nightbound permanent is on the
+    // battlefield; then it changes as each untap step begins, by the spells the previous turn's
+    // active player cast (last_turn_player).
+    enum class day_night { neither, day, night };
+    day_night time_of_day = day_night::neither;
+    int last_turn_player = -1;
 };
 // The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
 inline std::size_t hand_size_limit(const Battle& b, int player) {
@@ -200,6 +206,8 @@ namespace engine_detail {
 // Your main phase with an empty stack: when sorceries are cast (rule 307.1).
 bool sorcery_timing(const Battle& b, int player);
 void complete_cleanup(Battle& b);
+// Lane V: it becomes day or night; daybound or nightbound permanents transform (rule 726.1).
+void set_time_of_day(Battle& b, Battle::day_night time);
 void finish_game(Battle& b, int winner);
 
 // How a cost that isn't a spell's (an ability's, "you may pay {4}") is paid: the player's pools

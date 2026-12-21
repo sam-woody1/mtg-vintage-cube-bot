@@ -695,7 +695,30 @@ bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<ta
                       allocation, choice, false, {nullptr, permanent_id});
 }
 
+// Lane V: it becomes day or night (rule 726.1): daybound permanents transform as it becomes night,
+// nightbound ones as it becomes day (rule 702.145c, f).
+void engine_detail::set_time_of_day(Battle& b, Battle::day_night time) {
+    if (b.time_of_day == time) return;
+    b.time_of_day = time;
+    const keyword bound = time == Battle::day_night::night ? keyword::daybound : keyword::nightbound;
+    std::vector<int> turning;
+    for (const auto& player : b.players)
+        for (const auto& object : player.battlefield)
+            if (!object.copied && object.source->has_keyword(bound)) turning.push_back(object.id);
+    for (int id : turning) engine_detail::transform_permanent(b, id);
+}
+
 static void untap_step(Battle& b){
+    // Lane V (rule 726.3a): as the untap step begins, day becomes night if the previous turn's active
+    // player cast no spells that turn, and night becomes day if they cast two or more.
+    if (b.last_turn_player >= 0 && b.time_of_day != Battle::day_night::neither) {
+        const int spells = b.players[b.last_turn_player].spells_cast_this_turn;
+        if (b.time_of_day == Battle::day_night::day && spells == 0)
+            engine_detail::set_time_of_day(b, Battle::day_night::night);
+        else if (b.time_of_day == Battle::day_night::night && spells >= 2)
+            engine_detail::set_time_of_day(b, Battle::day_night::day);
+    }
+    b.last_turn_player = b.active_player;
     b.turn_number++; 
     b.players[b.active_player].turns_started++;
     expire_until_turn_of(b, b.active_player);   // "until your next turn" ends as it begins

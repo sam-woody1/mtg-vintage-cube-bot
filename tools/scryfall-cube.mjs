@@ -91,6 +91,9 @@ const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah", "
 for (const name of laneUKeywords) handWrittenKeywords.add(name);
 // Stage 7 part 6 (lane V): keyword actions written by hand in cube_abilities.sql.
 for (const name of ["proliferate"]) handWrittenKeywords.add(name);
+// Day and night: engine keywords on a transforming card's two faces.
+supportedKeywords.set("daybound", "daybound");
+supportedKeywords.set("nightbound", "nightbound");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

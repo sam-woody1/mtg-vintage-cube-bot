@@ -21,6 +21,13 @@ namespace {
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
     const permanent* object(int id) const { return find_permanent(b, id); }
+    // `player` casts `name` (it's their main phase) and it resolves.
+    bool cast_for(int player, const std::string& name, const mana_pool& pool, std::vector<target> targets) {
+        engine_detail::grant_priority(b, player);
+        if (!start(player, name, pool, std::move(targets))) return false;
+        resolve_pending(b);
+        return true;
+    }
     // Passes priority until player 0 has an entry choice to make.
     std::optional<zone_replacement_choice> until_entry_choice() {
         for (int i = 0; i < 6; ++i) {
@@ -249,6 +256,43 @@ void test_proliferate(const std::vector<card>& deck, const std::vector<card>& al
     CHECK(g.cast("Spread the Growth", pool_of(0, 0, 0, 0, 1, 1)) && !permanent_choice_for(g.b, 0));
 }
 
+void test_day_and_night(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: day and night\n";
+    fixture f(deck, all);
+    CHECK(f.b.time_of_day == Battle::day_night::neither);
+    const int prowler = f.field(0, "Dusk Prowler");
+    check_state_based_actions(f.b);
+    CHECK(f.b.time_of_day == Battle::day_night::day);
+    // Player 0 casts no spells this turn: it becomes night as player 1's turn begins.
+    f.next_upkeep_of(1);
+    const permanent* wolf = find_permanent(f.b, prowler);
+    CHECK(f.b.time_of_day == Battle::day_night::night && wolf && wolf->transformed &&
+          wolf->source->card_name == "Midnight Prowler" && current_power(f.b, *wolf) == 4);
+    // A daybound permanent enters transformed while it's night.
+    const int second = put_in_hand(f.b, 1, f.get("Dusk Prowler"));
+    const int moved = f.b.players[1].hand[second].id;
+    engine_detail::move_card(f.b, moved, zone_destination{zone::battlefield});
+    const permanent* entered = f.b.players[1].battlefield.empty() ? nullptr : &f.b.players[1].battlefield.back();
+    CHECK(entered && entered->transformed && entered->source->card_name == "Midnight Prowler");
+    // Player 1 casts one spell: still night.
+    advance_to(f.b, turn_step::main1);
+    target face;
+    face.player_index = 0;
+    CHECK(f.cast_for(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {face}));
+    f.next_upkeep_of(0);
+    CHECK(f.b.time_of_day == Battle::day_night::night);
+    // Player 0 casts two: it becomes day, and the nightbound permanents transform back.
+    advance_to(f.b, turn_step::main1);
+    target other;
+    other.player_index = 1;
+    CHECK(f.cast_for(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {other}) &&
+          f.cast_for(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {other}));
+    f.next_upkeep_of(1);
+    wolf = find_permanent(f.b, prowler);
+    CHECK(f.b.time_of_day == Battle::day_night::day && wolf && !wolf->transformed &&
+          wolf->source->card_name == "Dusk Prowler");
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_entry_choices SET kind = 'card_name' WHERE card_id = 620", "protection from a chosen name"},
@@ -269,6 +313,8 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET look_filter = NULL WHERE card_id = 624", "any card onto the battlefield"},
         {"UPDATE card_triggers SET granted = 1 WHERE card_id = 625", "a granted once-each-turn trigger"},
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 626", "proliferate with an amount"},
+        {"INSERT INTO card_keywords VALUES (625, 'daybound')", "daybound on a card that doesn't transform"},
+        {"DELETE FROM card_keywords WHERE card_id = 628", "daybound with a back face that isn't nightbound"},
         {"UPDATE card_effects SET target = 'player' WHERE card_id = 626", "proliferate for a target player"},
     };
     expect_rejected_rows(rows, "lane V entry choice rows");
@@ -282,5 +328,6 @@ void run_entry_choice_tests(const std::vector<card>& deck, const std::vector<car
     test_mill_to_battlefield(deck, all);
     test_once_each_turn_trigger(deck, all);
     test_proliferate(deck, all);
+    test_day_and_night(deck, all);
     test_rejected_rows();
 }

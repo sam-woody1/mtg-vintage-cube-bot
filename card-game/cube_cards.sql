@@ -1291,6 +1291,22 @@ INSERT INTO card_supertypes VALUES (1211, 'Legendary');
 INSERT INTO card_subtypes VALUES (1211, 'Spirit'), (1211, 'Warrior');
 INSERT INTO card_keywords VALUES (1211, 'haste');
 
+-- Reckless Stormseeker // Storm-Charged Slasher (CubeList.txt line 212) https://scryfall.com/card/mid/157/reckless-stormseeker-storm-charged-slasher
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1212, 'Reckless Stormseeker', '{2}{R}', 'At the beginning of combat on your turn, target creature you control gets +1/+0 and gains haste until end of turn.
+Daybound (If a player casts no spells during their own turn, it becomes night next turn.)', 2, 3, NULL);
+INSERT INTO card_types VALUES (1212, 'Creature');
+INSERT INTO card_subtypes VALUES (1212, 'Human'), (1212, 'Werewolf');
+INSERT INTO card_keywords VALUES (1212, 'daybound');
+-- Reckless Stormseeker // Storm-Charged Slasher, face Storm-Charged Slasher (CubeList.txt line 212) https://scryfall.com/card/mid/157/reckless-stormseeker-storm-charged-slasher
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4212, 'Storm-Charged Slasher', '', 'At the beginning of combat on your turn, target creature you control gets +2/+0 and gains trample and haste until end of turn.
+Nightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)', 3, 4, NULL, 1);
+INSERT INTO card_types VALUES (4212, 'Creature');
+INSERT INTO card_subtypes VALUES (4212, 'Werewolf');
+INSERT INTO card_keywords VALUES (4212, 'nightbound');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1212, 4212, 'transform', 'R');
+
 -- Screaming Nemesis (CubeList.txt line 213) https://scryfall.com/card/dsk/157/screaming-nemesis
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1213, 'Screaming Nemesis', '{2}{R}', 'Haste
@@ -1663,6 +1679,23 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1268, 'Lotus Cobra', '{1}{G}', 'Landfall — Whenever a land you control enters, add one mana of any color.', 2, 1, NULL);
 INSERT INTO card_types VALUES (1268, 'Creature');
 INSERT INTO card_subtypes VALUES (1268, 'Snake');
+
+-- Outland Liberator // Frenzied Trapbreaker (CubeList.txt line 270) https://scryfall.com/card/mid/190/outland-liberator-frenzied-trapbreaker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1270, 'Outland Liberator', '{1}{G}', '{1}, Sacrifice this creature: Destroy target artifact or enchantment.
+Daybound (If a player casts no spells during their own turn, it becomes night next turn.)', 2, 2, NULL);
+INSERT INTO card_types VALUES (1270, 'Creature');
+INSERT INTO card_subtypes VALUES (1270, 'Human'), (1270, 'Werewolf');
+INSERT INTO card_keywords VALUES (1270, 'daybound');
+-- Outland Liberator // Frenzied Trapbreaker, face Frenzied Trapbreaker (CubeList.txt line 270) https://scryfall.com/card/mid/190/outland-liberator-frenzied-trapbreaker
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4270, 'Frenzied Trapbreaker', '', '{1}, Sacrifice this creature: Destroy target artifact or enchantment.
+Whenever this creature attacks, destroy target artifact or enchantment defending player controls.
+Nightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)', 3, 3, NULL, 1);
+INSERT INTO card_types VALUES (4270, 'Creature');
+INSERT INTO card_subtypes VALUES (4270, 'Werewolf');
+INSERT INTO card_keywords VALUES (4270, 'nightbound');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1270, 4270, 'transform', 'G');
 
 -- Scythecat Cub (CubeList.txt line 271) https://scryfall.com/card/j25/24/scythecat-cub
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

@@ -1,6 +1,7 @@
 #include "cards.h"
 #include "sqlite3.h"
 #include <algorithm>
+#include <set>
 #include <bitset>
 #include <cctype>
 #include <charconv>
@@ -402,6 +403,8 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "devoid") return keyword::devoid;             // lane T
     if (text == "cascade") return keyword::cascade;           // lane U
     if (text == "improvise") return keyword::improvise;       // lane U
+    if (text == "daybound") return keyword::daybound;         // lane V
+    if (text == "nightbound") return keyword::nightbound;     // lane V
 
     throw std::runtime_error("Unknown keyword: " + std::string(text));
 }
@@ -4916,6 +4919,18 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             front.face_card = std::make_shared<const card>(cards[index_by_id.at(sqlite3_column_int(rows.get(), 1))]);
         }
     }
+    // Lane V: daybound is a transforming card's front face whose back face is nightbound; nightbound
+    // is only such a back face.
+    std::set<int> nightbound_backs;
+    for (const card& c : cards)
+        if (c.has_keyword(keyword::daybound)) {
+            if (!c.transforms() || c.face != face_kind::transform || !c.face_card->has_keyword(keyword::nightbound))
+                throw std::runtime_error(c.card_name + ": daybound is the front face of a card with a nightbound back face");
+            nightbound_backs.insert(c.face_card_id);
+        }
+    for (const card& c : cards)
+        if (c.has_keyword(keyword::nightbound) && !nightbound_backs.count(c.id))
+            throw std::runtime_error(c.card_name + ": nightbound is the back face of a daybound card");
     return cards;
 }
 

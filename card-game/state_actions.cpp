@@ -45,6 +45,16 @@ bool check_state_based_actions(Battle& b) {
         return true;
     }
 
+    // Lane V (rule 726.2): if it's neither day nor night, a daybound permanent makes it day and a
+    // nightbound one night.
+    if (b.time_of_day == Battle::day_night::neither)
+        for (const auto& player : b.players)
+            for (const auto& object : player.battlefield)
+                if (b.time_of_day == Battle::day_night::neither) {
+                    if (object.source->has_keyword(keyword::daybound)) b.time_of_day = Battle::day_night::day;
+                    else if (object.source->has_keyword(keyword::nightbound)) b.time_of_day = Battle::day_night::night;
+                }
+
     bool changed = false;
     // A token that has left the battlefield ceases to exist (rule 704.5d).
     const auto gone = [](const card_instance& object) { return object.source->token; };

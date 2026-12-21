@@ -99,7 +99,10 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         case zone::battlefield: {
             permanent incoming{std::move(object), controller};
             incoming.tapped = to.enters_tapped;
-            if (to.transformed && incoming.source->transforms()) {
+            // Lane V: a daybound permanent enters transformed while it's night (rule 702.145e).
+            const bool night = b.time_of_day == Battle::day_night::night &&
+                               incoming.source->has_keyword(keyword::daybound);
+            if ((to.transformed || night) && incoming.source->transforms()) {
                 incoming.whole_card = incoming.source;
                 incoming.source = card_ref{incoming.source->face_card};
                 incoming.transformed = true;

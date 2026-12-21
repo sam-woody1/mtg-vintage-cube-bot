@@ -3668,4 +3668,13 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (626, 'Spread the Growth', '{1}{G}', 'Proliferate.');
 INSERT INTO card_types VALUES (626, 'Instant');
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (626, 1, 'cast', 'proliferate', 0, 'you');
+
+-- Lane V: day and night. Dusk Prowler (daybound) // Midnight Prowler (nightbound).
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (627, 'Dusk Prowler', '{1}{G}', 'Daybound', 2, 2),
+    (628, 'Midnight Prowler', '', 'Nightbound', 4, 4);
+UPDATE cards SET is_face = 1 WHERE id = 628;
+INSERT INTO card_types VALUES (627, 'Creature'), (628, 'Creature');
+INSERT INTO card_keywords VALUES (627, 'daybound'), (628, 'nightbound');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (627, 628, 'transform', 'G');
 COMMIT;

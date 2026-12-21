@@ -4166,3 +4166,33 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1264, 1, 'activated', 'destroy', 0, 'permanent', 1, 'artifact'),
     (1264, 1, 'activated', 'destroy', 0, 'permanent', 2, 'enchantment'),
     (1264, 1, 'activated', 'proliferate', 0, 'you', 3, NULL);
+
+-- Day and night (rule 726): daybound and nightbound are generated keywords; the engine transforms
+-- the permanents as it becomes night or day.
+
+-- Reckless Stormseeker: At the beginning of combat on your turn, target creature you control gets
+-- +1/+0 and gains haste until end of turn. / Daybound
+-- Storm-Charged Slasher: At the beginning of combat on your turn, target creature you control gets
+-- +2/+0 and gains trample and haste until end of turn. / Nightbound
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
+    (1212, 1, 'step_begins', 'any', 'you', 'begin_combat'),
+    (4212, 1, 'step_begins', 'any', 'you', 'begin_combat');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, continuous_power, continuous_toughness) VALUES
+    (1212, 1, 'triggered', 'apply_continuous', 0, 'creature', 1, 'you_control', 'adjust_stats', NULL, 1, 0),
+    (1212, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'grant_keyword', 'haste', NULL, NULL),
+    (4212, 1, 'triggered', 'apply_continuous', 0, 'creature', 1, 'you_control', 'adjust_stats', NULL, 2, 0),
+    (4212, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'grant_keyword', 'trample', NULL, NULL),
+    (4212, 3, 'triggered', 'apply_continuous', 0, 'previous_target', 1, NULL, 'grant_keyword', 'haste', NULL, NULL);
+
+-- Outland Liberator: {1}, Sacrifice this creature: Destroy target artifact or enchantment. / Daybound
+-- Frenzied Trapbreaker: {1}, Sacrifice this creature: Destroy target artifact or enchantment. /
+-- Whenever this creature attacks, destroy target artifact or enchantment defending player controls.
+-- / Nightbound
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice) VALUES
+    (1270, 1, '{1}', 'source'), (4270, 1, '{1}', 'source');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (4270, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1270, 1, 'activated', 'destroy', 0, 'permanent', 1, 'artifact|enchantment'),
+    (4270, 1, 'activated', 'destroy', 0, 'permanent', 1, 'artifact|enchantment'),
+    (4270, 1, 'triggered', 'destroy', 0, 'permanent', 1, 'artifact opponent_controls|enchantment opponent_controls');

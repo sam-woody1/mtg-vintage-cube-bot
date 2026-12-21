@@ -147,7 +147,11 @@ static void show_permission_ids(const Battle& b, int viewer, int object) {
 
 static void show_board(const Battle& b, int acting){
     std::cout << "\n=== Turn " << b.turn_number << " | Player " << b.active_player
-              << "'s turn | " << step_name(b.step) << " ===\n";
+              << "'s turn | " << step_name(b.step)
+              << (b.time_of_day == Battle::day_night::day     ? " | day"     // lane V
+                  : b.time_of_day == Battle::day_night::night ? " | night"
+                                                              : "")
+              << " ===\n";
     for(int i = 0; i < 2; ++i){
         std::cout << "Player " << i << " (life " << b.players[i].life << ", "
                   << (b.players[i].poison > 0 ? std::to_string(b.players[i].poison) + " poison, " : std::string{})

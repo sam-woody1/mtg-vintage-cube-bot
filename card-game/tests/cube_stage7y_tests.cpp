@@ -18,7 +18,8 @@
 
 const std::vector<std::string> cube_stage7y_cards_with_tests = {
     "True-Name Nemesis", "Phyrexian Revoker", "Anointed Peacekeeper", "Multiversal Passage",
-    "Jennifer Walters // The Sensational She-Hulk", "Vastlands Scavenger // Bind to Life", "Cankerbloom"};
+    "Jennifer Walters // The Sensational She-Hulk", "Vastlands Scavenger // Bind to Life", "Cankerbloom",
+    "Reckless Stormseeker // Storm-Charged Slasher", "Outland Liberator // Frenzied Trapbreaker"};
 
 namespace {
 target at(int id) {
@@ -251,6 +252,63 @@ void test_cankerbloom(const std::vector<card>& deck, const std::vector<card>& al
     report(g.object(bear)->counter_count("+1/+1") == 2 && g.b.players[1].poison == 2, name,
            "another +1/+1 counter, and another poison counter for the opponent");
 }
+
+// Night falls as player 1's turn begins (player 0 casts nothing), then player 0's turn comes round.
+void night_then_my_turn(fixture& f) {
+    check_state_based_actions(f.b);
+    f.next_upkeep_of(1);
+    f.next_upkeep_of(0);
+}
+
+void test_reckless_stormseeker(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Reckless Stormseeker // Storm-Charged Slasher";
+    fixture f(deck, all);
+    const int wolf = f.field(0, "Reckless Stormseeker");
+    const int bear = f.field(0, "Grizzly Bear");
+    find_permanent(f.b, bear)->summoning_sick = true;
+    check_state_based_actions(f.b);
+    report(f.b.time_of_day == Battle::day_night::day, name, "daybound: it becomes day");
+    advance_to(f.b, turn_step::begin_combat);
+    report(f.until_trigger(0) && apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}), name,
+           "beginning of combat: target creature you control");
+    resolve_pending(f.b);
+    report(f.power(bear) == 3 && current_has_keyword(f.b, *f.object(bear), keyword::haste), name,
+           "+1/+0 and haste until end of turn");
+    // No spells this turn: night, and it transforms.
+    f.next_upkeep_of(1);
+    report(f.b.time_of_day == Battle::day_night::night && f.object(wolf)->transformed && f.power(wolf) == 3,
+           name, "night: Storm-Charged Slasher, a 3/4");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::begin_combat);
+    report(f.until_trigger(0) && apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}), name, "nightbound trigger");
+    resolve_pending(f.b);
+    report(f.power(bear) == 4 && current_has_keyword(f.b, *f.object(bear), keyword::trample), name,
+           "+2/+0, trample and haste");
+}
+
+void test_outland_liberator(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Outland Liberator // Frenzied Trapbreaker";
+    fixture f(deck, all);
+    const int wolf = f.field(0, "Outland Liberator");
+    const int ring = f.field(1, "Sol Ring");
+    report(f.activate(0, wolf, 1, {at(ring)}, pool_of(0, 0, 0, 0, 0, 1)) && !f.object(wolf), name,
+           "{1}, sacrifice: destroy target artifact or enchantment");
+    resolve_pending(f.b);
+    report(!f.object(ring), name, "Sol Ring destroyed");
+    fixture g(deck, all);
+    const int other = g.field(0, "Outland Liberator");
+    const int theirs = g.field(1, "Sol Ring");
+    const int mine = g.field(0, "Sol Ring");
+    night_then_my_turn(g);
+    report(g.object(other)->transformed && g.power(other) == 3, name, "night: Frenzied Trapbreaker, a 3/3");
+    advance_to(g.b, turn_step::declare_attackers);
+    report(apply_game_action(g.b, {0, attack_action{{other}}}), name, "attacks");
+    report(g.until_trigger(0) && !apply_game_action(g.b, {0, trigger_action{0, {at(mine)}}}), name,
+           "not your own artifact");
+    report(apply_game_action(g.b, {0, trigger_action{0, {at(theirs)}}}), name, "the defending player's Sol Ring");
+    resolve_pending(g.b);
+    report(!g.object(theirs) && g.object(mine), name, "destroyed");
+}
 }
 
 void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -261,4 +319,6 @@ void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<car
     test_jennifer_walters(deck, all);
     test_vastlands_scavenger(deck, all);
     test_cankerbloom(deck, all);
+    test_reckless_stormseeker(deck, all);
+    test_outland_liberator(deck, all);
 }

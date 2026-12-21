@@ -304,7 +304,12 @@ enum class keyword {
     reconfigure,
     devoid,          // lane T: "This card has no color" (rule 702.114): its mana cost gives it no colors
     cascade,         // lane U: the loader adds its cast trigger (rule 702.85)
-    improvise        // lane U: tap artifacts you control to pay for generic mana (rule 702.126; cost_choice::tap_ids)
+    improvise,       // lane U: tap artifacts you control to pay for generic mana (rule 702.126; cost_choice::tap_ids)
+    // Lane V: daybound and nightbound (rule 702.145), on a transforming card's front and back face:
+    // the permanent transforms as it becomes night (daybound) or day (nightbound), and a daybound
+    // permanent enters transformed while it's night. See Battle::time_of_day.
+    daybound,
+    nightbound
 };
 
 enum class card_type {
