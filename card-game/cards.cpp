@@ -1304,6 +1304,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
                 throw std::runtime_error("then_power and then_toughness go together, 0 or more");
             e.then_stats = combat_stats{row.integer("then_power"), row.integer("then_toughness")};
         }
+        if (row.supplied("then_not_creature")) e.then_not_creature = row.flag("then_not_creature");   // lane X
         if (row.supplied("duration")) {
             const auto duration = row.text("duration");
             if (duration == "indefinite") e.duration = continuous_duration::indefinite;
@@ -4054,6 +4055,11 @@ static void validate_follow_ups(const card& c) {
                                     e.action == effect_action::create_token_copy ||
                                     e.action == effect_action::linked_to_battlefield;   // lane W
         const bool to_exile = e.action == effect_action::exile && e.target == target_kind::permanent;
+        // Lane X: "return it to the battlefield ... It's an enchantment. (It's not a creature.)"
+        if (e.then_not_creature &&
+            (e.action != effect_action::return_it_from_graveyard || !c.has_type(card_type::creature) ||
+             !c.has_type(card_type::enchantment)))
+            fail("then_not_creature is an enchantment creature's return_it_from_graveyard");
         if (e.then_stats && !to_battlefield)
             fail("then_power and then_toughness need an instruction that puts a card onto the battlefield");
         if (e.then_gains && !to_battlefield) fail("then_gains needs an instruction that puts a card onto the battlefield");

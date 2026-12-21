@@ -167,6 +167,15 @@ INSERT INTO card_types VALUES (1023, 'Creature');
 INSERT INTO card_subtypes VALUES (1023, 'Human'), (1023, 'Cleric');
 INSERT INTO card_keywords VALUES (1023, 'flying');
 
+-- Enduring Innocence (CubeList.txt line 24) https://scryfall.com/card/dsk/6/enduring-innocence
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1024, 'Enduring Innocence', '{1}{W}{W}', 'Lifelink
+Whenever one or more other creatures you control with power 2 or less enter, draw a card. This ability triggers only once each turn.
+When Enduring Innocence dies, if it was a creature, return it to the battlefield under its owner''s control. It''s an enchantment. (It''s not a creature.)', 2, 1, NULL);
+INSERT INTO card_types VALUES (1024, 'Enchantment'), (1024, 'Creature');
+INSERT INTO card_subtypes VALUES (1024, 'Sheep'), (1024, 'Glimmer');
+INSERT INTO card_keywords VALUES (1024, 'lifelink');
+
 -- Flickerwisp (CubeList.txt line 25) https://scryfall.com/card/2x2/11/flickerwisp
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1025, 'Flickerwisp', '{1}{W}{W}', 'Flying

@@ -1294,6 +1294,9 @@ CREATE TABLE card_effects (
     -- each stays. Both or neither.
     then_power INTEGER,
     then_toughness INTEGER,
+    -- Lane X: 1 on an enchantment creature's return_it_from_graveyard: "It's an enchantment. (It's not a
+    -- creature.)": the returned permanent loses the creature type for as long as it stays.
+    then_not_creature INTEGER CHECK (then_not_creature IN (0, 1)),
     PRIMARY KEY (card_id, event, ability_index, position)
 );
 
@@ -3932,5 +3935,14 @@ INSERT INTO card_types VALUES (666, 'Instant');
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (666, 1, 'cast', 'counter', 0, 'spell_or_ability'),
     (666, 2, 'cast', 'draw', 1, 'target_controller');
+-- Lasting Lamb: "When this creature dies, if it was a creature, return it to the battlefield under its
+-- owner's control. It's an enchantment. (It's not a creature.)"
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (667, 'Lasting Lamb', '{1}{W}', 'When this creature dies, if it was a creature, return it to the battlefield under its owner''s control. It''s an enchantment. (It''s not a creature.)', 2, 1);
+INSERT INTO card_types VALUES (667, 'Enchantment'), (667, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_zone)
+    VALUES (667, 1, 'put_into_graveyard', 'self', 'creature', 'battlefield');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_not_creature)
+    VALUES (667, 1, 'triggered', 'return_it_from_graveyard', 0, 'none', 1, 1);
 -- (lane X fixtures end)
 COMMIT;

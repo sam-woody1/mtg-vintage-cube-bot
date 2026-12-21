@@ -20,7 +20,8 @@
 
 const std::vector<std::string> cube_stage8a_cards_with_tests = {
     "Impractical Joke", "Chaos Defiler", "Mutagen Man, Living Ooze", "The Ooze", "Plagon, Lord of the Beach",
-    "Surrak, Elusive Hunter", "Ertai Resurrected"};
+    "Surrak, Elusive Hunter", "Ertai Resurrected",
+    "Enduring Innocence"};
 
 namespace {
 target spell_target(int id) {
@@ -249,6 +250,36 @@ void test_ertai_resurrected(const std::vector<card>& deck, const std::vector<car
     }
 }
 
+void test_enduring_innocence(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Enduring Innocence";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(2, 0, 0, 0, 0, 1)), name, "cast for {1}{W}{W}");
+    const int innocence = f.first(0, name);
+    report(innocence && current_has_keyword(f.b, *f.object(innocence), keyword::lifelink), name, "lifelink");
+    const std::size_t before = f.hand(0);
+    report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)), name, "a 2/2 enters");
+    report(f.hand(0) == before + 1, name, "another creature with power 2 or less: draw a card");
+    report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)), name, "another 2/2");
+    report(f.hand(0) == before + 1, name, "only once each turn");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    const std::size_t later = f.hand(0);
+    f.field(1, "Grizzly Bear");
+    report(f.hand(0) == later, name, "not an opponent's creature");
+    report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) && f.hand(0) == later + 1, name, "again the next turn");
+    report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(innocence)}), name, "it dies");
+    resolve_pending(f.b);
+    const int back = f.first(0, name);
+    report(back != 0 && !current_has_type(f.b, *f.object(back), card_type::creature) &&
+               current_has_type(f.b, *f.object(back), card_type::enchantment),
+           name, "returned: an enchantment, not a creature");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    const std::size_t now = f.hand(0);
+    report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) && f.hand(0) == now + 1, name,
+           "the enchantment still draws");
+}
+
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
     test_chaos_defiler(deck, all);
@@ -257,4 +288,5 @@ void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<car
     test_plagon(deck, all);
     test_surrak(deck, all);
     test_ertai_resurrected(deck, all);
+    test_enduring_innocence(deck, all);
 }

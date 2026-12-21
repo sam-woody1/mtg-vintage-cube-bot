@@ -4427,6 +4427,17 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1384, 2, 'triggered', 'draw', 1, 'target_controller', 1, 1, NULL),
     (1384, 3, 'triggered', 'destroy', 0, 'permanent', 1, 2, 'creature|planeswalker another'),
     (1384, 4, 'triggered', 'draw', 1, 'target_controller', 1, 2, NULL);
+
+-- Enduring Innocence: Lifelink / Whenever one or more other creatures you control with power 2 or less
+-- enter, draw a card. This ability triggers only once each turn. / When Enduring Innocence dies, if it was a
+-- creature, return it to the battlefield under its owner's control. It's an enchantment. (It's not a
+-- creature.) (Once each turn, "one or more" is any one of them.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, from_zone, once_each_turn) VALUES
+    (1024, 1, 'enters', 'another', 'creature you_control power<=2', NULL, 1),
+    (1024, 2, 'put_into_graveyard', 'self', 'creature', 'battlefield', 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_not_creature) VALUES
+    (1024, 1, 'triggered', 'draw', 1, 'you', 1, NULL),
+    (1024, 1, 'triggered', 'return_it_from_graveyard', 0, 'none', 2, 1);
 -- (lane X cube rows end)
 
 COMMIT;

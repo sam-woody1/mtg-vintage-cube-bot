@@ -221,6 +221,21 @@ void test_counter_spell_or_ability(const std::vector<card>& deck, const std::vec
     }
 }
 
+void test_then_not_creature(const std::vector<card>& deck, const std::vector<card>& all) {
+    fixture f(deck, all);
+    const int lamb = f.field(0, "Lasting Lamb");
+    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(lamb)}));
+    resolve_pending(f.b);
+    const int back = f.first(0, "Lasting Lamb");
+    CHECK(back != 0 && back != lamb);   // returned: a new object
+    CHECK(!current_has_type(f.b, *f.object(back), card_type::creature) &&
+          current_has_type(f.b, *f.object(back), card_type::enchantment));
+    // Not a creature now: destroyed again, it stays in the graveyard ("if it was a creature").
+    CHECK(f.cast("Vindicate", pool_of(1, 0, 1, 0, 0, 1), {at(back)}));
+    resolve_pending(f.b);
+    CHECK(f.first(0, "Lasting Lamb") == 0 && f.b.players[0].graveyard.size() >= 1);
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
@@ -258,6 +273,8 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET mode = 2 WHERE card_id = 1384 AND position = 2",
          "a modal target_controller after another mode's target"},
         {"UPDATE card_ability_modes SET choose_min = 0 WHERE card_id = 464", "choose up to one on an activated ability"},
+        {"DELETE FROM card_types WHERE card_id = 667 AND type = 'Enchantment'", "then_not_creature: not an enchantment"},
+        {"UPDATE card_effects SET then_not_creature = 1 WHERE card_id = 661", "then_not_creature on another action"},
     };
     expect_rejected_rows(rows, "lane X one-off rows");
 }
@@ -271,5 +288,6 @@ void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& a
     test_toughness_over_power(deck, all);
     test_spell_becomes_target(deck, all);
     test_counter_spell_or_ability(deck, all);
+    test_then_not_creature(deck, all);
     test_rejected_rows();
 }

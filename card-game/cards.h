@@ -683,6 +683,9 @@ struct effect {
     // Lane W: "Each of them is a 1/1 ...": the objects this instruction puts onto the battlefield have
     // this base power and toughness (layer 7b) for as long as they stay there (then_power, then_toughness).
     std::optional<combat_stats> then_stats{};
+    // Lane X (then_not_creature): "It's an enchantment. (It's not a creature.)": the object the instruction
+    // returns loses the creature type for as long as it stays (Enduring Innocence).
+    bool then_not_creature = false;
     // Lane X (amount_from 'event_counters', with counter_kind): the number of counter_kind counters on the
     // trigger's event object, as it last existed if it has left ("for each +1/+1 counter on it").
     bool amount_is_event_counters = false;

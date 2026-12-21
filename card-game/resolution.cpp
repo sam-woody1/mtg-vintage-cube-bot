@@ -140,7 +140,7 @@ std::vector<int> recipients(const Battle& b, const stack_entry& entry, const eff
 
 bool has_follow_ups(const effect& instruction) {
     return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
-           !instruction.then_subtypes.empty() || instruction.then_stats ||
+           !instruction.then_subtypes.empty() || instruction.then_stats || instruction.then_not_creature ||
            instruction.then_play != impulse_play::none;
 }
 
@@ -225,6 +225,14 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
             sized.change.stats = *instruction.then_stats;
             sized.expires_at_cleanup = false;
             add_continuous_effect(b, sized);
+        }
+        if (instruction.then_not_creature) {   // lane X: "It's an enchantment. (It's not a creature.)"
+            continuous_effect plain;
+            plain.target_id = object_id;
+            plain.change.operation = continuous_operation::remove_type;
+            plain.change.type = card_type::creature;
+            plain.expires_at_cleanup = false;
+            add_continuous_effect(b, plain);
         }
         if (instruction.then_delayed)
             b.delayed_triggers.push_back({entry.source, entry.controller, entry.ability_index, entry.source_object_id,
@@ -1052,7 +1060,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 zone_destination back{zone::battlefield};   // under its owner's control
                 back.counter_kind = instruction.counter_kind;
                 back.counters = instruction.counter_kind.empty() ? 0 : instruction.amount;
+                if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, {identity_of(b, id)});
                 move_card(b, id, back);
+                apply_follow_ups(b, entry, progress);   // lane X: then_not_creature
                 return must_wait();
             }
             // The library is shuffled even if the card is no longer there to go in (rule 701.24c).
