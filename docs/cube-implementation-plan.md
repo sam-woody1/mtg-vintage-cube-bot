@@ -1548,6 +1548,57 @@ worktrees and are merged, tested and mutation-checked together.
   not).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane V): entry choices, day and night, and other double-faced cards (done, 486 playable)
+
+- Cards: True-Name Nemesis, Phyrexian Revoker, Anointed Peacekeeper, Multiversal Passage, Jennifer
+  Walters, Vastlands Scavenger, Cankerbloom, Reckless Stormseeker, Outland Liberator, Shelldock
+  Isle. Tests are in `tests/cube_stage7y_tests.cpp`.
+- Engine, entry choices (rule 614.12): table `card_entry_choices` (`kind` `player`, `card_name`
+  with an optional `name_filter`, or `basic_land_type`; `look_opponent_hand` for "look at an
+  opponent's hand, then choose any card name"). The entering permanent's controller is asked as
+  the last of its zone replacement choices (`zone_choice_kind::entry_choice`, options in
+  `zone_replacement_choice::options`, a card name from the cards in the game); the answer is kept
+  on the permanent (`chosen_player`, `chosen_name`). Statics read it: `grant_protection` with
+  argument `chosen_player`, `add_subtype` with `chosen_type`, the new `cant_activate_named`
+  (Revoker; mana abilities too) and `ability_cost_increase` (not mana abilities), and
+  `cost_increase` with the new `card_static_abilities.chosen_name` flag (spells with that name).
+- Engine, triggers: `card_triggers.once_each_turn` ("Do this only once each turn"; per permanent,
+  in `permanent::ability_turns`). Library looks: `look_rest` `mill_battlefield` ("mill seven,
+  then put a creature card from among them onto the battlefield") and `hideaway` (one card exiled
+  face down and linked to the source, `permanent::hidden_cards`; the rest on the bottom in a
+  random order). Action `play_hidden` (an activated "you may"): cast the hidden card free during
+  the resolution (`cast_during_resolution`), with the new effect condition `library_at_most`.
+- Engine, proliferate (rule 701.34): action `proliferate`, a resolution choice of any number of
+  permanents with counters on either battlefield (`permanent_choice_purpose::proliferate`); each
+  opponent with poison counters and the controller with energy counters get one more as well.
+- Engine, day and night (rules 726, 702.145): keywords `daybound` and `nightbound` (the loader
+  checks they are a transforming card's front and back faces) and `Battle::time_of_day`. It
+  becomes day when a daybound permanent is on the battlefield (night for nightbound); as each
+  untap step begins, day becomes night if the previous turn's active player cast no spells, and
+  night becomes day if they cast two or more. Permanents transform as it changes; a daybound
+  permanent enters transformed at night.
+- Decisions: the entry choice is a zone replacement choice (legal actions probe each option, the
+  CLI lists them; the replay policy picks the opponent or a name an opponent's permanent has);
+  proliferate is a permanent choice (the replay policy proliferates its own permanents only); the
+  hidden card's cast is an optional choice with `cast_object_id`. The CLI shows day or night and
+  each permanent's choice.
+- Fixture cards 620-629 (Chosen Warden, Name Lock, Toll Keeper, Shifting Ground, Grave Harvest,
+  Watchful Sentry, Spread the Growth, Dusk Prowler // Midnight Prowler, Hidden Grotto) and engine
+  tests, with rejected rows, in `tests/entry_choice_tests.cpp`.
+- Known limits: Multiversal Passage asks for its 2 life before the land type (the printed order
+  is the reverse; the outcome is the same). A hideaway land card can't be played by `play_hidden`.
+  Proliferate's player counters are not a choice: opponents' poison and your own energy always
+  grow (the only player counters, and never worse for you). Cankerbloom's modes are three
+  abilities with the same cost, like Umezawa's Jitte.
+- Not yet: Tamiyo, Collector of Tales (naming a card as an ability resolves, and protection from
+  opponents' discard and sacrifice effects); Emeritus of Ideation (choosing eight cards of your
+  graveyard to exile as a "you may"); Etali, Primal Conqueror (each player exiles until a nonland
+  card, then any number of free casts; poison counters from combat damage; {G/P} in an
+  activation); Goben, Gene-Splice Savant (= Norman Osborn // Green Goblin: graveyard cost reduction
+  and mayhem); Aang, Swift Savior (airbend and waterbend); Life // Death (the generator has no
+  `split` layout).
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
