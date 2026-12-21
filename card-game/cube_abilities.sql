@@ -4632,6 +4632,19 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_from, token_card_id) VALUES
     (1052, 1, 'cast', 'exile', 0, 'each_permanent', 'creature', NULL, NULL),
     (1052, 2, 'cast', 'incubate', 0, 'you', NULL, 'exiled_this_way', 3690);
+
+-- Winds of Abandon: Exile target creature you don't control. For each creature exiled this way, its controller
+-- searches their library for a basic land card. Those players put those cards onto the battlefield tapped, then
+-- shuffle. / Overload {4}{W}{W}
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1050, 1, 'overload', '{4}{W}{W}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_from,
+                          search_type, search_supertype, search_destination, search_enters_tapped) VALUES
+    (1050, 1, 'cast', 'exile', 0, 'creature', 'opponent_controls', NULL, NULL, NULL, NULL, NULL),
+    (1050, 2, 'cast', 'search_library', 0, 'target_controller', NULL, 'exiled_this_way', 'Land', 'Basic',
+     'battlefield', 1),
+    (1050, 1, 'overloaded', 'exile', 0, 'each_permanent', 'creature opponent_controls', NULL, NULL, NULL, NULL, NULL),
+    (1050, 2, 'overloaded', 'search_library', 0, 'opponent', NULL, 'exiled_this_way', 'Land', 'Basic',
+     'battlefield', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -31,7 +31,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Otharri, Suns' Glory",
     "Malcolm, Alluring Scoundrel",
     "Fear of Missing Out",
-    "Sunfall"};
+    "Sunfall",
+    "Winds of Abandon"};
 
 namespace {
 target player_target(int player) {
@@ -669,6 +670,48 @@ void test_sunfall(const std::vector<card>& deck, const std::vector<card>& all) {
     report(g.cast(name, pool_of(2, 0, 0, 0, 0, 3)) && g.first(0, "Incubator") && g.counters(g.first(0, "Incubator"), "+1/+1") == 0,
            name, "nothing exiled: an Incubator without counters");
 }
+
+void test_winds_of_abandon(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Winds of Abandon";
+    const auto find_land = [](fixture& f, int player) {
+        const auto view = library_search_for(f.b, player);
+        return view && !view->options.empty() &&
+               choose_library_card(f.b, player, view->request_id, view->options.front().object_id);
+    };
+    fixture f(deck, all);
+    const int mine = f.field(0, "Grizzly Bear"), theirs = f.field(1, "Grizzly Bear"), other = f.field(1, "Grizzly Bear");
+    put_on_library_top(f.b, 1, f.get("Forest"));
+    put_on_library_top(f.b, 1, f.get("Forest"));
+    report(!f.start(0, name, pool_of(1, 0, 0, 0, 0, 1), {at(mine)}), name, "not your own creature");
+    report(f.cast(name, pool_of(1, 0, 0, 0, 0, 1), {at(theirs)}), name, "cast for {1}{W}");
+    report(!f.object(theirs) && f.object(other), name, "exiles the target");
+    report(find_land(f, 1) && !library_search_for(f.b, 1), name, "its controller searches for one basic land");
+    report(f.b.players[1].battlefield.back().tapped &&
+               f.b.players[1].battlefield.back().source->has_type(card_type::land), name, "put onto the battlefield tapped");
+
+    fixture g(deck, all);
+    const int own = g.field(0, "Grizzly Bear");
+    g.field(1, "Grizzly Bear");
+    g.field(1, "Grizzly Bear");
+    for (int i = 0; i < 3; ++i) put_on_library_top(g.b, 1, g.get("Forest"));
+    const int index = put_in_hand(g.b, 0, g.get(name));
+    const int id = g.b.players[0].hand[index].id;
+    g.b.players[0].mana = pool_of(2, 0, 0, 0, 0, 4);
+    int overloads = 0;
+    for (const auto& each : legal_game_actions(g.b))
+        if (const auto* action = std::get_if<play_action>(&each.payload))
+            overloads += action->object_id == id && action->choice.option == 1;
+    report(overloads == 1, name, "the overload is listed once, without targets");
+    cost_choice choice;
+    choice.option = 1;
+    report(play_card(g.b, 0, index, {}, choice), name, "overload {4}{W}{W}, without a target");
+    resolve_pending(g.b);
+    report(g.object(own) && g.count(1, "Grizzly Bear") == 0, name, "exiles each creature you don't control");
+    report(find_land(g, 1) && find_land(g, 1) && !library_search_for(g.b, 1), name, "a basic land for each");
+    report(g.count(1, "Forest") == 2 && g.b.players[0].graveyard.size() == 1 &&
+               !g.b.players[0].graveyard.front().source->overloaded,
+           name, "two lands; the card itself goes to the graveyard");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -685,4 +728,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_malcolm(deck, all);
     test_fear_of_missing_out(deck, all);
     test_sunfall(deck, all);
+    test_winds_of_abandon(deck, all);
 }

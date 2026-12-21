@@ -1091,7 +1091,9 @@ const triggered_ability* preset_trigger(effect_event event);
 // could cast a sorcery, paying this mana cost and exiling the card from their hand; on a later turn
 // they may cast it from exile without paying its mana cost, as a sorcery.
 enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad, warp,
-                              plot, miracle, splice };
+                              plot, miracle, splice, overload };
+// Lane Y: overload (rule 702.96): an alternative cost; the spell is then cast as overloaded_definition(card),
+// whose instructions are the card's 'overloaded' effect rows ("each" for "target").
 // Lane Y: splice onto Arcane (rule 702.47): the splice cost, paid while casting another Arcane spell
 // with this card revealed in hand (cost_choice::splice_ids); never a way to cast this card.
 // Lane U: miracle (rule 702.94): the loader adds "when you draw this card, if it's the first card you
@@ -1160,6 +1162,8 @@ struct card{
     bool transforms() const {
         return (face == face_kind::transform || face == face_kind::modal) && face_card && face_card->is_permanent();
     }
+    std::vector<effect> overload_effects{};   // lane Y: its instructions when cast for its overload cost
+    bool overloaded = false;                  // lane Y: this is the overloaded form of the card
     color_mask color_indicator = 0;  // colors it has besides its mana cost's (rule 204)
 
     mana_cost cost;
@@ -1315,6 +1319,8 @@ card load_card(const std::string& database_path,
                const std::string& card_name);
 
 // Load every card in the database, ordered by id, using one connection.
+// Lane Y: a card with overload as it is on the stack once its overload cost is paid.
+card overloaded_definition(const card& definition);
 std::vector<card> load_all_cards(const std::string& database_path);
 // Parses a cost such as "{2}{U/B}{G/P}"; throws on an unknown symbol.
 mana_cost parse_mana_cost(std::string_view text);

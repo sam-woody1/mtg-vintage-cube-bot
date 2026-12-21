@@ -359,6 +359,15 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         for (int id : choice.splice_ids) p.hand_seen_by_opponent.push_back(id);   // revealed
         return true;
     }
+    // Lane Y: overload: cast it as its overloaded form (rule 702.96b).
+    if (const cost_option* overload = choice.option != 0 ? definition.cost_option_at(choice.option) : nullptr;
+        overload && overload->kind == cost_option_kind::overload && !definition.overloaded) {
+        if (form.whole_card || form.prepared_id > 0 || form.spliced) return false;
+        form.spliced = object.source;
+        const card_instance spell{card_ref{overloaded_definition(definition)}, object.id, object.identity};
+        return cast_spell(b, player_index, from, spell, cost, exile_on_leave_stack, targets, allocation, choice,
+                          alternatives, form);
+    }
     // Only play_card casts adventures and back faces.
     if ((choice.adventure || choice.back_face) && !form.whole_card) return false;
 
@@ -367,7 +376,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         option = definition.cost_option_at(choice.option);
         if (!alternatives || !option ||
             (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke &&
-             option->kind != cost_option_kind::dash && option->kind != cost_option_kind::warp) ||
+             option->kind != cost_option_kind::dash && option->kind != cost_option_kind::warp &&
+             option->kind != cost_option_kind::overload) ||
             (option->kind == cost_option_kind::warp && from.area != zone::hand) ||   // lane U: from the hand only
             !cost_option_allowed(b, player_index, *option))
             return false;

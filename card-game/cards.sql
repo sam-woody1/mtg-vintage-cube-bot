@@ -293,7 +293,10 @@ CREATE TABLE card_cost_options (
     position INTEGER NOT NULL CHECK (position > 0),
     kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate',
                                        'multikicker', 'squad', 'warp', 'plot', 'miracle',
-                                       'splice')),   -- lane Y: splice onto Arcane, for mana_cost
+                                       'splice',       -- lane Y: splice onto Arcane, for mana_cost
+                                       -- Lane Y: overload (rule 702.96), an alternative cost: the spell's effect
+                                       -- rows are then its rows with event 'overloaded' instead of 'cast'.
+                                       'overload')),
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -1212,6 +1215,8 @@ CREATE TABLE card_triggers (
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
 --   amount_from 'one_plus_sacrificed' (search_library, amount 0, condition 'if_you_did', after a sacrifice of
 --   one permanent in the same ability): only cards with mana value 1 plus the sacrificed permanent's.
+--   search_library with amount_from 'exiled_this_way': up to one card for each permanent the ability's earlier
+--   exile exiled (none: no search); with it target 'opponent' may search (an overloaded spell).
 --   incubate (target 'you', amount N, or amount_from 'exiled_this_way' after an exile of the same ability: one
 --   for each permanent it exiled; token_card_id): create that transforming token (a card_faces row of kind
 --   'transform') with N +1/+1 counters on it.

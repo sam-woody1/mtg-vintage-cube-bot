@@ -1323,11 +1323,16 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // controller of the earlier target, who chose `chosen` as resolution reached it.
             const int searcher = instruction.target == target_kind::you ? entry.controller
                                : instruction.target == target_kind::target_controller ? chosen.player_index
+                               : instruction.target == target_kind::opponent ? 1 - entry.controller   // lane Y
                                                                                       : -1;
             if (searcher < 0 || !instruction.search() || !instruction.search()->valid_destination())
                 return false;
             library_search_spec spec = *instruction.search();
             spec.filter = spec.filter.with_x(entry.x);   // "with mana value X or less"
+            if (instruction.amount_is_exiled) {   // lane Y: "for each creature exiled this way"
+                if (progress.exiled_count == 0) return false;
+                spec.count = progress.exiled_count;
+            }
             if (instruction.amount_is_one_plus_sacrificed) {   // lane Y
                 if (!progress.sacrificed) return false;
                 spec.mana_value = progress.sacrificed->mana_value + 1;

@@ -12,6 +12,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 
@@ -167,6 +168,7 @@ static std::string read_subtype(sqlite3_stmt* statement, int column) {
 // in the database stops the game at startup instead of silently doing nothing.
 static effect_event parse_event(std::string_view text) {
     if (text == "cast")    return effect_event::cast;
+    if (text == "overloaded") return effect_event::cast;   // lane Y: kept apart, in card::overload_effects
     if (text == "enters")  return effect_event::enters;
     if (text == "enters_tapped") return effect_event::enters_tapped;
     if (text == "dies")    return effect_event::dies;
@@ -2559,12 +2561,12 @@ static void validate_effect_action(const card& c, const effect& e) {
         fail("amount_from 'one_plus_sacrificed' is an if_you_did search_library for one card after a sacrifice of one "
              "permanent in the same ability");
     if (e.amount_is_exiled &&
-        (e.action != effect_action::incubate || e.amount != 0 ||
+        ((e.action != effect_action::incubate && e.action != effect_action::search_library) || e.amount != 0 ||
          std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
              return &earlier < &e && earlier.action == effect_action::exile && earlier.event == e.event &&
                     earlier.ability_index == e.ability_index;
          })))
-        fail("amount_from 'exiled_this_way' is an incubate with amount 0 after an exile in the same ability");
+        fail("amount_from 'exiled_this_way' is an incubate or search_library with amount 0 after an exile in the same ability");
     if (e.amount_is_experience && (e.action != effect_action::create_token || t != target_kind::you || e.amount != 0))
         fail("amount_from 'experience' is a create_token for 'you' with amount 0");
     // Lane Y: "You lose half your life, rounded up."
@@ -2659,7 +2661,9 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::search_library:
             // amount N (2 or more): "search for up to N cards"; -1: "any number of cards"; 0 is one card.
-            if (!e.search() || (t != target_kind::you && t != target_kind::target_controller) || e.amount == 1 ||
+            // Lane Y: 'opponent' for an overloaded "their controllers search", one card for each exiled.
+            if (!e.search() || (t != target_kind::you && t != target_kind::target_controller &&
+                                !(t == target_kind::opponent && e.amount_is_exiled)) || e.amount == 1 ||
                 e.amount < -1 || e.amount_is_x)
                 fail("search_library requires target 'you' or 'target_controller' and amount 0 (or 2 or more: up to "
                      "N cards; -1: any number)");
@@ -3691,6 +3695,7 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "plot") option.kind = cost_option_kind::plot;   // lane U
     else if (kind == "miracle") option.kind = cost_option_kind::miracle;   // lane U
     else if (kind == "splice") option.kind = cost_option_kind::splice;     // lane Y
+    else if (kind == "overload") option.kind = cost_option_kind::overload;   // lane Y
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else if (kind == "multikicker") option.kind = cost_option_kind::multikicker;   // lane U
     else if (kind == "squad") option.kind = cost_option_kind::squad;               // lane U
@@ -3741,8 +3746,9 @@ static cost_option read_cost_option_row(const named_row& row) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
     } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp ||
                option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle ||   // lane U
-               option.kind == cost_option_kind::splice) {   // lane Y
-        if (option.mana.is_free() || !only_mana) fail("a dash, warp, plot, miracle or splice cost is a mana cost and nothing else");
+               option.kind == cost_option_kind::splice || option.kind == cost_option_kind::overload) {   // lane Y
+        if (option.mana.is_free() || !only_mana)
+            fail("a dash, warp, plot, miracle, splice or overload cost is a mana cost and nothing else");
     } else if (option.condition == cost_option_condition::first_spell_this_game) {
         // Lane W: "If this spell is the first spell you've cast this game, you may cast it without
         // paying its mana cost": an alternative cost of nothing.
@@ -4853,6 +4859,13 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
     }
 }
 
+card overloaded_definition(const card& definition) {
+    card result = definition;
+    result.effects = std::exchange(result.overload_effects, {});
+    result.overloaded = true;
+    return result;
+}
+
 std::vector<card> load_all_cards(const std::string& database_path) {
     database_handle db = open_database(database_path);
 
@@ -5156,7 +5169,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
     while (next_row(db.get(), effect_query.get())) {
         const int card_id = sqlite3_column_int(effect_query.get(), effect_row.index("card_id"));
         card& c = card_for_id(cards, index_by_id, card_id, "card_effects");
-        c.effects.push_back(read_effect_row(effect_row, c.card_name));
+        const bool overloaded = effect_row.text("event") == "overloaded";   // lane Y
+        (overloaded ? c.overload_effects : c.effects).push_back(read_effect_row(effect_row, c.card_name));
     }
     if (require_table(db.get(), "card_triggers")) {
         auto rows = prepare(db.get(), "SELECT * FROM card_triggers ORDER BY card_id, ability_index;");
@@ -5365,6 +5379,14 @@ std::vector<card> load_all_cards(const std::string& database_path) {
     }
     for (const card& c : cards) {
         validate_card(c);
+        const auto overload = std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+            return option.kind == cost_option_kind::overload;   // lane Y
+        });
+        if (overload > 1 || (overload == 1) == c.overload_effects.empty() ||
+            (overload == 1 && !c.has_type(card_type::instant) && !c.has_type(card_type::sorcery)))
+            throw std::runtime_error(c.card_name + ": an instant or sorcery's one overload cost and its 'overloaded' "
+                                                   "effect rows go together");
+        if (overload == 1) validate_card(overloaded_definition(c));
     }
     resolve_token_definitions(cards, index_by_id);
     // Each front carries its face's definition (tokens it creates included).

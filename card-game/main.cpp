@@ -1119,6 +1119,16 @@ static bool do_priority(Battle& b, int player){
                 choice.splice_ids.push_back(each.id);
                 spell = *merged;
             }
+        if (!spell.overload_effects.empty()) {   // lane Y
+            std::cout << "Overload it? 1 = yes, 0 = no > ";
+            int overload;
+            if (!read_int(overload)) return false;
+            if (overload == 1) {
+                for (const auto& option : spell.cost_options)
+                    if (option.kind == cost_option_kind::overload) choice.option = option.position;
+                spell = overloaded_definition(spell);
+            }
+        }
         if (!read_modes(b, player, *p.hand[i].source, choice)) return false;
         if (!read_targets(spell, effect_event::cast, targets, 1, choice.modes, &choice.division, &choice.x, true))
             return false;
@@ -1130,7 +1140,7 @@ static bool do_priority(Battle& b, int player){
         }
         if (!read_sacrifices(b, player, p.hand[i].source->additional_sacrifices.size(), choice)) return false;
         if (!read_additional_costs(b, player, *p.hand[i].source, choice)) return false;
-        if (!read_cost_options(b, player, *p.hand[i].source, choice)) return false;
+        if (!spell.overloaded && !read_cost_options(b, player, *p.hand[i].source, choice)) return false;
         if(!play_card(b, player, i, targets, choice)) std::cout << "Can't play that.\n";
     } else {
         std::cout << "Unknown command.\n";

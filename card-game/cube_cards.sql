@@ -337,6 +337,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1049, 'Exorcise', '{1}{W}', 'Exile target artifact, enchantment, or creature with power 4 or greater.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1049, 'Sorcery');
 
+-- Winds of Abandon (CubeList.txt line 50) https://scryfall.com/card/mh1/37/winds-of-abandon
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1050, 'Winds of Abandon', '{1}{W}', 'Exile target creature you don''t control. For each creature exiled this way, its controller searches their library for a basic land card. Those players put those cards onto the battlefield tapped, then shuffle.
+Overload {4}{W}{W} (You may cast this spell for its overload cost. If you do, change "target" in its text to "each.")', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1050, 'Sorcery');
+
 -- Council's Judgment (CubeList.txt line 51) https://scryfall.com/card/otc/79/councils-judgment
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1051, 'Council''s Judgment', '{1}{W}{W}', 'Will of the council — Starting with you, each player votes for a nonland permanent you don''t control. Exile each permanent with the most votes or tied for most votes.', NULL, NULL, NULL);
