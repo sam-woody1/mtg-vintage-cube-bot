@@ -221,7 +221,12 @@ enum class effect_action {
     // Lane U: cascade (rule 702.85a; the loader adds the cast trigger): exile cards from the top of
     // the controller's library until a nonland card with lesser mana value than the source; they
     // may cast it without paying its mana cost; the rest go on the bottom in a random order.
-    cascade
+    cascade,
+    // Lane V: proliferate (rule 701.34): the controller chooses any number of permanents with
+    // counters, and each gets another counter of each kind already there. Of the players, each
+    // opponent with poison counters and the controller with energy counters get one more too (the
+    // only player counters in the engine; choosing them never hurts the controller).
+    proliferate
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

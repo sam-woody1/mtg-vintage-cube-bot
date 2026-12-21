@@ -1635,6 +1635,15 @@ INSERT INTO card_types VALUES (1263, 'Creature');
 INSERT INTO card_supertypes VALUES (1263, 'Legendary');
 INSERT INTO card_subtypes VALUES (1263, 'Plant'), (1263, 'Druid');
 
+-- Cankerbloom (CubeList.txt line 264) https://scryfall.com/card/one/161/cankerbloom
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1264, 'Cankerbloom', '{1}{G}', '{1}, Sacrifice this creature: Choose one —
+• Destroy target artifact.
+• Destroy target enchantment.
+• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)', 3, 2, NULL);
+INSERT INTO card_types VALUES (1264, 'Creature');
+INSERT INTO card_subtypes VALUES (1264, 'Phyrexian'), (1264, 'Fungus');
+
 -- Environmental Scientist (CubeList.txt line 265) https://scryfall.com/card/sos/147/environmental-scientist
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1265, 'Environmental Scientist', '{1}{G}', 'When this creature enters, you may search your library for a basic land card, reveal it, put it into your hand, then shuffle.', 2, 2, NULL);

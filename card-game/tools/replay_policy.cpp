@@ -227,7 +227,15 @@ std::optional<game_action> play_demo_action(Battle& b) {
         }
         case decision_kind::permanent_choice: {
             const auto choice = permanent_choice_for(b, player);
-            action.payload = permanent_choice_action{choice->request_id, default_permanent_choice(*choice)};
+            auto picks = default_permanent_choice(*choice);
+            // Lane V: proliferate only its own permanents.
+            if (choice->purpose == permanent_choice_purpose::proliferate)
+                picks.erase(std::remove_if(picks.begin(), picks.end(), [&](int id) {
+                                const permanent* object = find_permanent(b, id);
+                                return !object || object->controller != player;
+                            }),
+                            picks.end());
+            action.payload = permanent_choice_action{choice->request_id, std::move(picks)};
             break;
         }
         case decision_kind::trigger: {

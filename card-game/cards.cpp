@@ -307,6 +307,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"become_saddled", effect_action::become_saddled},                                      // lane T
     {"cascade", effect_action::cascade},                                                    // lane U
     {"miracle", effect_action::miracle},                                                    // lane U
+    {"proliferate", effect_action::proliferate},                                            // lane V
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -2893,6 +2894,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::flip_coin:   // "Flip a coin": 'won_flip' and 'lost_flip' rows follow it
             if (t != target_kind::you || e.amount != 0 || e.optional || e.condition != effect_condition::none)
                 fail("flip_coin has target 'you', amount 0 and no condition");
+            break;
+        case effect_action::proliferate:   // lane V
+            if (t != target_kind::you || e.amount != 0 || e.optional || e.amount_is_x)
+                fail("proliferate needs target 'you' and amount 0");
             break;
         case effect_action::miracle:   // lane U: only the loader writes it (a miracle cost)
             if (t != target_kind::you || e.amount != 0 || e.event != effect_event::triggered || e.optional ||

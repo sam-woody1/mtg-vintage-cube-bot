@@ -18,7 +18,7 @@
 
 const std::vector<std::string> cube_stage7y_cards_with_tests = {
     "True-Name Nemesis", "Phyrexian Revoker", "Anointed Peacekeeper", "Multiversal Passage",
-    "Jennifer Walters // The Sensational She-Hulk", "Vastlands Scavenger // Bind to Life"};
+    "Jennifer Walters // The Sensational She-Hulk", "Vastlands Scavenger // Bind to Life", "Cankerbloom"};
 
 namespace {
 target at(int id) {
@@ -227,6 +227,30 @@ void test_vastlands_scavenger(const std::vector<card>& deck, const std::vector<c
                f.b.players[0].graveyard.size() >= 6,
            name, "Grizzly Bear onto the battlefield; the rest milled");
 }
+
+void test_cankerbloom(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Cankerbloom";
+    fixture f(deck, all);
+    const int bloom = f.field(0, name);
+    const int ring = f.field(1, "Sol Ring");
+    report(!f.activate(0, bloom, 2, {at(ring)}, pool_of(0, 0, 0, 0, 0, 1)), name, "the enchantment mode can't hit an artifact");
+    report(f.activate(0, bloom, 1, {at(ring)}, pool_of(0, 0, 0, 0, 0, 1)) && !f.object(bloom), name,
+           "{1}, sacrifice: destroy target artifact");
+    resolve_pending(f.b);
+    report(!f.object(ring), name, "Sol Ring destroyed");
+    fixture g(deck, all);
+    const int other = g.field(0, name);
+    const int bear = g.field(0, "Grizzly Bear");
+    find_permanent(g.b, bear)->counters["+1/+1"] = 1;
+    g.b.players[1].poison = 1;
+    report(g.activate(0, other, 3, {}, pool_of(0, 0, 0, 0, 0, 1)), name, "{1}, sacrifice: proliferate");
+    for (int i = 0; i < 4 && !permanent_choice_for(g.b, 0); ++i) pass_pair(g.b);
+    const auto choice = permanent_choice_for(g.b, 0);
+    report(choice && choose_permanents(g.b, 0, choice->request_id, {bear}), name, "chooses the creature");
+    resolve_pending(g.b);
+    report(g.object(bear)->counter_count("+1/+1") == 2 && g.b.players[1].poison == 2, name,
+           "another +1/+1 counter, and another poison counter for the opponent");
+}
 }
 
 void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -236,4 +260,5 @@ void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<car
     test_multiversal_passage(deck, all);
     test_jennifer_walters(deck, all);
     test_vastlands_scavenger(deck, all);
+    test_cankerbloom(deck, all);
 }

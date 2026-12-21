@@ -41,6 +41,14 @@ std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_c
                     found.push_back(&object);
         return found;
     }
+    if (purpose == permanent_choice_purpose::proliferate) {   // lane V: anything with a counter on it
+        for (const auto& player : b.players)
+            for (const auto& object : player.battlefield)
+                if (std::any_of(object.counters.begin(), object.counters.end(),
+                                [](const auto& kind) { return kind.second > 0; }))
+                    found.push_back(&object);
+        return found;
+    }
     for (const auto& object : b.players[chooser].battlefield) {
         if (purpose == permanent_choice_purpose::pile) {   // every permanent of that player
             found.push_back(&object);
@@ -95,7 +103,8 @@ int minimum(const Battle& b, const permanent_choice_request& request) {
         case permanent_choice_purpose::counters:
         case permanent_choice_purpose::vote: return request.count;
         case permanent_choice_purpose::untap: return 0;
-        case permanent_choice_purpose::pile: return 0;
+        case permanent_choice_purpose::pile:
+        case permanent_choice_purpose::proliferate: return 0;
         case permanent_choice_purpose::keep:
             return static_cast<int>(
                 best_keep(b, request.chooser, request.filter,
@@ -123,7 +132,8 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
     }
     const int picks = std::min(static_cast<int>(found.size()), std::max(count, 0));
     if (picks == 0) return false;
-    if (picks == static_cast<int>(found.size())) {   // no choice to make
+    // Lane V: proliferate is "any number": even all of them is a choice.
+    if (picks == static_cast<int>(found.size()) && purpose != permanent_choice_purpose::proliferate) {   // no choice to make
         std::vector<int> ids;
         for (const auto* object : found) ids.push_back(object->id);
         hold(b, ids);

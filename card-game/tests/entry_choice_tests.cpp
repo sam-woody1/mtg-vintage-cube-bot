@@ -8,6 +8,7 @@
 #include "library_look.h"
 #include "mana_abilities.h"
 #include "optional_choice.h"
+#include "permanent_choice.h"
 #include "triggers.h"
 #include "protection.h"
 #include "static_abilities.h"
@@ -219,6 +220,35 @@ void test_once_each_turn_trigger(const std::vector<card>& deck, const std::vecto
     CHECK(trigger_choice_player(f.b) < 0 && !find_permanent(f.b, bear) && f.b.players[1].life == 17);
 }
 
+void test_proliferate(const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << "Lane V: proliferate\n";
+    fixture f(deck, all);
+    const int mine = f.field(0, "Grizzly Bear");
+    const int theirs = f.field(1, "Grizzly Bear");
+    const int plain = f.field(0, "Sol Ring");
+    find_permanent(f.b, mine)->counters["+1/+1"] = 1;
+    find_permanent(f.b, mine)->counters["charge"] = 2;
+    find_permanent(f.b, theirs)->counters["+1/+1"] = 1;
+    f.b.players[1].poison = 2;
+    f.b.players[0].poison = 1;
+    f.b.players[0].energy = 3;
+    CHECK(f.start(0, "Spread the Growth", pool_of(0, 0, 0, 0, 1, 1)));
+    for (int i = 0; i < 4 && !permanent_choice_for(f.b, 0); ++i) pass_pair(f.b);
+    const auto choice = permanent_choice_for(f.b, 0);
+    CHECK(choice && choice->purpose == permanent_choice_purpose::proliferate && choice->min == 0 &&
+          choice->options.size() == 2);
+    CHECK(choice && !choose_permanents(f.b, 0, choice->request_id, {plain}));   // no counters on it
+    CHECK(choice && choose_permanents(f.b, 0, choice->request_id, {mine}));
+    resolve_pending(f.b);
+    const permanent* bear = find_permanent(f.b, mine);
+    CHECK(bear && bear->counter_count("+1/+1") == 2 && bear->counter_count("charge") == 3);
+    CHECK(find_permanent(f.b, theirs)->counter_count("+1/+1") == 1);
+    CHECK(f.b.players[1].poison == 3 && f.b.players[0].poison == 1 && f.b.players[0].energy == 4);
+    // With nothing to choose, it just resolves.
+    fixture g(deck, all);
+    CHECK(g.cast("Spread the Growth", pool_of(0, 0, 0, 0, 1, 1)) && !permanent_choice_for(g.b, 0));
+}
+
 void test_rejected_rows() {
     const bad_row rows[] = {
         {"UPDATE card_entry_choices SET kind = 'card_name' WHERE card_id = 620", "protection from a chosen name"},
@@ -238,6 +268,8 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET look_filter = 'instant' WHERE card_id = 624", "an instant onto the battlefield"},
         {"UPDATE card_effects SET look_filter = NULL WHERE card_id = 624", "any card onto the battlefield"},
         {"UPDATE card_triggers SET granted = 1 WHERE card_id = 625", "a granted once-each-turn trigger"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 626", "proliferate with an amount"},
+        {"UPDATE card_effects SET target = 'player' WHERE card_id = 626", "proliferate for a target player"},
     };
     expect_rejected_rows(rows, "lane V entry choice rows");
 }
@@ -249,5 +281,6 @@ void run_entry_choice_tests(const std::vector<card>& deck, const std::vector<car
     test_choose_land_type(deck, all);
     test_mill_to_battlefield(deck, all);
     test_once_each_turn_trigger(deck, all);
+    test_proliferate(deck, all);
     test_rejected_rows();
 }

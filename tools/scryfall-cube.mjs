@@ -89,6 +89,8 @@ supportedKeywords.set("cascade", "cascade");
 supportedKeywords.set("improvise", "improvise");
 const laneUKeywords = ["multikicker", "squad", "benediction of the omnissiah", "companion", "level up", "warp", "plot", "miracle"];
 for (const name of laneUKeywords) handWrittenKeywords.add(name);
+// Stage 7 part 6 (lane V): keyword actions written by hand in cube_abilities.sql.
+for (const name of ["proliferate"]) handWrittenKeywords.add(name);
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

@@ -24,7 +24,9 @@ enum class permanent_choice_purpose {
     // the spell's controller (vote_controller) doesn't control, on either battlefield.
     vote,
     // Lane Q, amass: exactly `count` (one) Army creature the chooser controls, to put counters on.
-    counters
+    counters,
+    // Lane V, proliferate: any number of permanents with counters, on either battlefield.
+    proliferate
 };
 
 // A paused choice of permanents the chooser controls, while a spell or ability resolves.

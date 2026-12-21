@@ -3663,4 +3663,9 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, once_
     VALUES (625, 1, 'dealt_damage', 'any', 'creature you_control', 1);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, optional)
     VALUES (625, 1, 'triggered', 'damage', 0, 'any', 1, 'event_amount', 1);
+
+-- Lane V: Spread the Growth: "Proliferate."
+INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (626, 'Spread the Growth', '{1}{G}', 'Proliferate.');
+INSERT INTO card_types VALUES (626, 'Instant');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (626, 1, 'cast', 'proliferate', 0, 'you');
 COMMIT;

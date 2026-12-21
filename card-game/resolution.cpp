@@ -12,8 +12,10 @@
 #include "triggers.h"
 #include "monarch.h"
 #include "auras.h"
+#include "sagas.h"
 
 #include <algorithm>
+#include <limits>
 #include <map>
 #include <utility>
 
@@ -373,6 +375,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             case effect_action::hand_to_library_top:
                 if (engine_detail::start_hand_to_library(b, player, count)) return true;
                 break;
+            case effect_action::proliferate:   // lane V: any number of permanents with counters
+                if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::proliferate,
+                                                          std::numeric_limits<int>::max(), {}))
+                    return true;
+                break;
             case effect_action::amass:   // lane Q: one Army to put the counters on
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::counters, 1,
                                                           army_filter()))
@@ -437,6 +444,16 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             case effect_action::untap_chosen:
                 for (int id : held)
                     if (auto* object = find_permanent(b, id)) engine_detail::untap_permanent(*object);
+                break;
+            case effect_action::proliferate:   // lane V: one more of each kind already there
+                for (int id : held)
+                    if (permanent* object = find_permanent(b, id))
+                        for (auto& [kind, number] : object->counters)
+                            if (number > 0) {
+                                const int before = number;
+                                ++number;
+                                if (kind == "lore") engine_detail::raise_lore_counters(b, id, before);
+                            }
                 break;
             case effect_action::amass:
                 // Lane Q: the counters. (An Army that isn't already of the amassed type would become
@@ -763,6 +780,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             destination.library_bottom = !top;
             move_card(b, chosen.stack_id, destination);
             return must_wait();
+        }
+        case effect_action::proliferate: {
+            // Lane V (rule 701.34a): the players first (see effect_action::proliferate), then the
+            // permanents the controller chooses (continue_per_player).
+            for (auto& player : b.players)
+                if (&player == &b.players[entry.controller] ? player.energy > 0 : player.poison > 0)
+                    ++(&player == &b.players[entry.controller] ? player.energy : player.poison);
+            progress.players_left = {entry.controller};
+            return continue_per_player(b, entry, progress);
         }
         case effect_action::amass: {
             // Lane Q (rule 701.47a): an Army token if the controller has no Army, then the counters

@@ -4157,3 +4157,12 @@ UPDATE card_faces SET enters_prepared = 1 WHERE card_id = 1284;
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_take, look_filter,
                           look_rest)
     VALUES (4284, 1, 'cast', 'look_take', 7, 'you', 1, 1, 'creature', 'mill_battlefield');
+
+-- Cankerbloom: {1}, Sacrifice this creature: Choose one — • Destroy target artifact. • Destroy target
+-- enchantment. • Proliferate. (Written as one ability for each mode, like Umezawa's Jitte.)
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice) VALUES
+    (1264, 1, '{1}', 'source'), (1264, 2, '{1}', 'source'), (1264, 3, '{1}', 'source');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1264, 1, 'activated', 'destroy', 0, 'permanent', 1, 'artifact'),
+    (1264, 1, 'activated', 'destroy', 0, 'permanent', 2, 'enchantment'),
+    (1264, 1, 'activated', 'proliferate', 0, 'you', 3, NULL);
