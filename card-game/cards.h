@@ -255,7 +255,18 @@ enum class effect_action {
     attacks_player_this_combat,
     // "Until end of turn, lands you control gain 'Sacrifice this land: Add {B}.'" (Rain of Filth; target 'you',
     // choice_filter the permanents, mana what each adds; Battle::granted_mana_abilities).
-    grant_sacrifice_mana
+    grant_sacrifice_mana,
+    // Lane Y (rules-heavy cards):
+    // Oath of Druids (a trigger with fewer_creatures; optional, target 'none'): the player whose upkeep it is
+    // may reveal cards from the top of their library until a creature card, which goes onto the battlefield;
+    // the other cards revealed go to their graveyard at the same time.
+    oath_reveal,
+    // Goblin Welder: two rows of one ability, target 'permanent' and then 'graveyard_card' in the graveyard of
+    // that permanent's controller, who sacrifices the one and returns the other at the same time.
+    weld,
+    // Doomsday (target 'you', amount N): search your library and graveyard for N cards, exile the rest and put
+    // the chosen cards on top of the library in the order chosen (the first on top).
+    keep_cards_exile_rest
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -431,6 +442,9 @@ struct library_search_spec {
     bool enters_tapped = false;
     int count = 1;           // "up to N cards": the searcher picks up to this many, which move together
     target_filter filter{};  // further restrictions, using the target filter terms
+    // Lane Y (Doomsday): `count` cards from the library and the graveyard, as many as there are; the rest of
+    // both are exiled and the chosen ones become the library, the first on top.
+    bool keep_exile_rest = false;
 
     // Only a card that is certainly a permanent can be put onto the battlefield.
     bool finds_only_permanents() const {
@@ -698,6 +712,8 @@ struct effect {
     // Lane X (amount_from 'graveyard_card_types'; apply_continuous adjust_stats): "+1/+1 for each card type among
     // cards in your graveyard", counted as it resolves.
     bool amount_is_graveyard_types = false;
+    // Lane Y (amount_from 'half_life'; lose_life for you): half the controller's life, rounded up.
+    bool amount_is_half_life = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -899,6 +915,9 @@ struct triggered_ability {
     // Lane X: 0, or a key N: the permanent has this ability only once a gain_ability instruction of its own
     // with amount N has resolved (The Mind Stone: "Once harnessed, its ∞ ability is active").
     int gained = 0;
+    // Lane Y (Oath of Druids, step_begins): only if the player whose step it is controls fewer creatures than
+    // their opponent, who can be targeted (engine_detail::oath_applies).
+    bool fewer_creatures = false;
 };
 
 // What a static ability does (see docs/static-abilities-design.md). The first two change
@@ -1232,6 +1251,8 @@ struct target_spec {
     bool optional = false;   // "up to": may be left unchosen
     int group = 0;           // targets sharing a group must be different objects
     bool source_instant = false;   // lane U: the targets are an instant spell's (protection from instants)
+    // Lane Y (weld): a card in the graveyard of the previous target's controller.
+    bool owner_controls_previous = false;
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.

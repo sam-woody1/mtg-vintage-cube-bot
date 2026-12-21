@@ -696,6 +696,9 @@ CREATE TABLE card_triggers (
     -- Lane X: 0, or a key N: the permanent has this ability only once its own gain_ability instruction with
     -- amount N has resolved (harness: "Once harnessed, its ∞ ability is active").
     gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),
+    -- Lane Y: 1, a step_begins trigger only when the player whose step it is controls fewer creatures than
+    -- their opponent (who can be targeted; Oath of Druids). oath_reveal checks it again as it resolves.
+    if_fewer_creatures INTEGER NOT NULL DEFAULT 0 CHECK (if_fewer_creatures IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -1173,6 +1176,16 @@ CREATE TABLE card_triggers (
 --   such counter its event object had; 'graveyard_card_types' (apply_continuous adjust_stats): once per
 --   card type among cards in your graveyard.
 --   Filter terms '+1/+1_counter' ("with a +1/+1 counter on it") and 'toughness>power'.
+-- Lane Y (rules-heavy cards):
+--   oath_reveal (target 'none', amount 0, optional 1; a trigger with if_fewer_creatures): the player whose
+--   upkeep it is may reveal cards from the top of their library until a creature card; it goes onto the
+--   battlefield and the others into their graveyard, together (Oath of Druids). That player is asked.
+--   weld (two consecutive rows, amount 0: target 'permanent', then 'graveyard_card', each with a
+--   target_filter): the card must be in the graveyard of the permanent's controller, who sacrifices the
+--   permanent and returns the card to the battlefield at the same time (Goblin Welder).
+--   keep_cards_exile_rest (target 'you', amount N): search your library and graveyard for N cards, exile
+--   the rest and put the chosen ones on top in the order chosen, the first on top (Doomsday).
+--   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -1237,7 +1250,8 @@ CREATE TABLE card_effects (
                                             'source_counters',
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
                                             'energy_paid', 'plus_sacrificed', 'discarded_card_types',
-                                            'event_counters', 'graveyard_card_types')),   -- lane X
+                                            'event_counters', 'graveyard_card_types',   -- lane X
+                                            'half_life')),                              -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"

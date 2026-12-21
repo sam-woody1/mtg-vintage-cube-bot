@@ -4483,4 +4483,30 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, mana
     VALUES (1157, 1, 'cast', 'grant_sacrifice_mana', 0, 'you', '{B}', 'land');
 -- (lane X cube rows end)
 
+-- Stage 7 part 6, lane Y: rules-heavy cards.
+
+-- Oath of Druids: At the beginning of each player's upkeep, that player chooses target player who controls more
+-- creatures than they do and is their opponent. The first player may reveal cards from the top of their library
+-- until they reveal a creature card. If the first player does, that player puts that card onto the battlefield
+-- and all other cards revealed this way into their graveyard. (Two players: the target is automatic.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, if_fewer_creatures)
+    VALUES (1306, 1, 'step_begins', 'any', 'any', 'upkeep', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional)
+    VALUES (1306, 1, 'triggered', 'oath_reveal', 0, 'none', 1, 1);
+
+-- Goblin Welder: {T}: Choose target artifact a player controls and target artifact card in that player's
+-- graveyard. If both targets are still legal as this ability resolves, that player simultaneously sacrifices the
+-- artifact and returns the artifact card to the battlefield.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1192, 1, '', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter) VALUES
+    (1192, 1, 'activated', 'weld', 0, 'permanent', 1, 'artifact'),
+    (1192, 2, 'activated', 'weld', 0, 'graveyard_card', 1, 'artifact');
+
+-- Doomsday: Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of
+-- your library in any order. You lose half your life, rounded up.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, amount_from) VALUES
+    (1181, 1, 'cast', 'keep_cards_exile_rest', 5, 'you', NULL),
+    (1181, 2, 'cast', 'lose_life', 0, 'you', 'half_life');
+-- (lane Y cube rows end)
+
 COMMIT;

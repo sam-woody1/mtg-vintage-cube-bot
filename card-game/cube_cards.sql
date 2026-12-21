@@ -1198,6 +1198,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1180, 'Night''s Whisper', '{1}{B}', 'You draw two cards and lose 2 life.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1180, 'Sorcery');
 
+-- Doomsday (CubeList.txt line 181) https://scryfall.com/card/msc/796/doomsday
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1181, 'Doomsday', '{B}{B}{B}', 'Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order. You lose half your life, rounded up.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1181, 'Sorcery');
+
 -- Toxic Deluge (CubeList.txt line 183) https://scryfall.com/card/trc/448/toxic-deluge
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1183, 'Toxic Deluge', '{2}{B}', 'As an additional cost to cast this spell, pay X life.
@@ -1248,6 +1253,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Delirium — As long as there are four or more card types among cards in your graveyard, this creature gets +2/+2, has flying, and attacks each combat if able.', 1, 1, NULL);
 INSERT INTO card_types VALUES (1191, 'Creature');
 INSERT INTO card_subtypes VALUES (1191, 'Human'), (1191, 'Shaman');
+
+-- Goblin Welder (CubeList.txt line 192) https://scryfall.com/card/cm2/101/goblin-welder
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1192, 'Goblin Welder', '{R}', '{T}: Choose target artifact a player controls and target artifact card in that player''s graveyard. If both targets are still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the battlefield.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1192, 'Creature');
+INSERT INTO card_subtypes VALUES (1192, 'Goblin'), (1192, 'Artificer');
 
 -- Orcish Lumberjack (CubeList.txt line 193) https://scryfall.com/card/vma/179/orcish-lumberjack
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -2095,6 +2106,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1305, 'Fastbond', '{G}', 'You may play any number of lands on each of your turns.
 Whenever you play a land, if it wasn''t the first land you played this turn, this enchantment deals 1 damage to you.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1305, 'Enchantment');
+
+-- Oath of Druids (CubeList.txt line 306) https://scryfall.com/card/c16/159/oath-of-druids
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1306, 'Oath of Druids', '{1}{G}', 'At the beginning of each player''s upkeep, that player chooses target player who controls more creatures than they do and is their opponent. The first player may reveal cards from the top of their library until they reveal a creature card. If the first player does, that player puts that card onto the battlefield and all other cards revealed this way into their graveyard.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1306, 'Enchantment');
 
 -- Walking Ballista (CubeList.txt line 307) https://scryfall.com/card/2xm/306/walking-ballista
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

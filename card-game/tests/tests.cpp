@@ -771,6 +771,7 @@ int main() {
         run_cube_stage7y_tests(deck, all);   // lane V
         run_cube_stage7z_tests(deck, all);   // lane W
         run_cube_stage8a_tests(deck, all);   // lane X
+        run_cube_stage8b_tests(deck, all);   // lane Y
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";

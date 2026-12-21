@@ -710,6 +710,46 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             change_control(b, id, first_controller);
             return must_wait();
         }
+        case effect_action::weld: {
+            // Lane Y (Goblin Welder): the first row remembers the artifact. "If both targets are still legal
+            // ..., that player simultaneously sacrifices the artifact and returns the artifact card".
+            if (!progress.exchange_first) {
+                progress.exchange_first = chosen.player_index >= 0 && chosen.permanent_index >= 0
+                    ? b.players[chosen.player_index].battlefield[chosen.permanent_index].id : 0;
+                return false;
+            }
+            const int first = *std::exchange(progress.exchange_first, std::nullopt);
+            const permanent* artifact = first > 0 ? find_permanent(b, first) : nullptr;
+            const auto location = chosen.graveyard_id > 0 ? locate_card(b, chosen.graveyard_id) : std::nullopt;
+            if (!artifact || !location || location->area != zone::graveyard || location->player != artifact->controller)
+                return false;
+            move_cards_simultaneously(b, {{first, sacrifice_destination()},
+                                          {chosen.graveyard_id, {zone::battlefield, artifact->controller}}});
+            return must_wait();
+        }
+        case effect_action::oath_reveal: {   // lane Y (Oath of Druids): the player whose upkeep it is
+            const int player = b.active_player;
+            if (!oath_applies(b, player)) return false;   // the target is no longer legal
+            const auto& library = b.players[player].library;
+            std::vector<zone_move> moves;
+            for (auto it = library.rbegin(); it != library.rend(); ++it) {
+                const bool creature = it->source->has_type(card_type::creature);
+                moves.push_back({it->id, creature ? zone_destination{zone::battlefield, player}
+                                                  : zone_destination{zone::graveyard}});
+                if (creature) break;
+            }
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            return must_wait();
+        }
+        case effect_action::keep_cards_exile_rest: {   // lane Y (Doomsday)
+            const auto& state = b.players[entry.controller];
+            if (state.library.empty() && state.graveyard.empty()) return false;
+            library_search_spec spec;
+            spec.count = instruction.amount;
+            spec.keep_exile_rest = true;
+            progress.choice = library_search_request{b.priority.next_search_id++, entry.controller, spec, {}};
+            return true;
+        }
         case effect_action::become_copy: {
             // Lane S (rule 707.2): "<it> becomes a copy of <target> until end of turn". A first row
             // (amount 1) names the permanent that becomes the copy; otherwise it is the source.
@@ -1273,6 +1313,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         with_amount.amount = source_counters(b, entry.event_object_id, instruction.counter_kind);
         if (with_amount.amount > 0)
             apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_half_life) {   // lane Y: "half your life, rounded up"
+        effect with_amount = instruction;
+        with_amount.amount = (std::max(b.players[entry.controller].life, 0) + 1) / 2;
+        apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_source_counters) {   // "for each burden counter on this"
         effect with_amount = instruction;
         with_amount.amount = source_counters(b, entry.source_object_id, instruction.counter_kind);
@@ -1935,9 +1979,12 @@ void engine_detail::resume_resolution(Battle& b) {
         // (the target was illegal) nothing is asked and nothing happens.
         const bool for_target_controller = instruction.target == target_kind::target_controller;
         // ("You may put that card on the bottom of that player's library" is still your choice.)
+        // Lane Y (Oath of Druids): the player whose upkeep it is decides.
+        const bool oath = instruction.action == effect_action::oath_reveal;
         const int decider = for_target_controller && instruction.action != effect_action::top_to_bottom
-                                ? progress.target_controller : entry.controller;
-        const bool nothing_to_do = instruction.target == target_kind::created_token && created_token == 0;
+                                ? progress.target_controller : oath ? b.active_player : entry.controller;
+        const bool nothing_to_do = (instruction.target == target_kind::created_token && created_token == 0) ||
+                                   (oath && !oath_applies(b, b.active_player));
         if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice &&
             !nothing_to_do) {
             if (!progress.optional_answer) {

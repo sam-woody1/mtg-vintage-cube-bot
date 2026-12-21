@@ -1,0 +1,198 @@
+// Behaviour tests for the Stage 7 part 6 (lane Y) cube cards: rules-heavy cards.
+#include "abilities.h"
+#include "casting_permissions.h"
+#include "combat.h"
+#include "continuous_effects.h"
+#include "damage.h"
+#include "event_choice.h"
+#include "game_actions.h"
+#include "hand_choice.h"
+#include "library_look.h"
+#include "library_search.h"
+#include "mana_abilities.h"
+#include "optional_choice.h"
+#include "permanent_choice.h"
+#include "static_abilities.h"
+#include "test_support.h"
+#include "triggers.h"
+#include "zones.h"
+
+#include <algorithm>
+
+const std::vector<std::string> cube_stage8b_cards_with_tests = {
+    "Oath of Druids", "Goblin Welder", "Doomsday"};
+
+namespace {
+target player_target(int player) {
+    target t;
+    t.player_index = player;
+    return t;
+}
+
+target at(int id) {
+    target t;
+    t.permanent_id = id;
+    return t;
+}
+
+struct fixture : game_fixture {
+    using game_fixture::game_fixture;
+    const permanent* object(int id) const { return find_permanent(b, id); }
+    permanent* find(int id) { return find_permanent(b, id); }
+    int power(int id) const { return object(id) ? current_power(b, *object(id)) : -100; }
+    int toughness(int id) const { return object(id) ? current_toughness(b, *object(id)) : -100; }
+    std::size_t hand(int player) const { return b.players[player].hand.size(); }
+    bool activate(int player, int source, int index, std::vector<target> targets, const mana_pool& pool = {}) {
+        engine_detail::grant_priority(b, player);
+        b.players[player].mana = pool;
+        return apply_game_action(b, {player, activate_action{source, index, std::move(targets), {}}});
+    }
+    // Passes priority until `who` has a trigger to put on the stack.
+    bool until_trigger(int who) {
+        for (int i = 0; i < 6; ++i) {
+            if (trigger_choice_player(b) == who) return true;
+            if (b.priority.stack.empty() || !pass_pair(b)) break;
+        }
+        return trigger_choice_player(b) == who;
+    }
+};
+
+target card_target(int id) {
+    target t;
+    t.graveyard_id = id;
+    return t;
+}
+
+bool answer(Battle& b, int player, bool yes) {
+    const auto view = optional_choice_for(b, player);
+    return view && choose_optional(b, player, view->request_id, yes);
+}
+
+void test_oath_of_druids(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Oath of Druids";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 0, 0, 0, 1, 1)), name, "cast for {1}{G}");
+    f.next_upkeep_of(1);
+    report(f.b.priority.stack.empty() && !optional_choice_for(f.b, 1), name, "nobody has more creatures: no trigger");
+    f.field(0, "Grizzly Bear");
+    f.next_upkeep_of(0);
+    report(!optional_choice_for(f.b, 0) && f.b.players[0].graveyard.empty(), name, "you have more: nothing in your upkeep");
+    const int creature = put_on_library_top(f.b, 1, f.get("Grizzly Bear"));
+    put_on_library_top(f.b, 1, f.get("Lightning Bolt"));
+    put_on_library_top(f.b, 1, f.get("Forest"));
+    CHECK(creature > 0);
+    const std::size_t library = f.b.players[1].library.size();
+    f.next_upkeep_of(1);
+    report(optional_choice_player(f.b) == 1, name, "the opponent's upkeep: that player decides, not Oath's controller");
+    report(answer(f.b, 1, true), name, "yes");
+    resolve_pending(f.b);
+    report(f.count(1, "Grizzly Bear") == 1 && f.b.players[1].graveyard.size() == 2 &&
+               f.b.players[1].library.size() == library - 3,
+           name, "the first creature card onto the battlefield, the other revealed cards into the graveyard");
+    {   // Declined; and no longer legal as it resolves.
+        fixture g(deck, all);
+        g.field(0, name);
+        g.field(0, "Grizzly Bear");
+        g.next_upkeep_of(1);
+        report(answer(g.b, 1, false) && g.b.players[1].graveyard.empty() && g.count(1, "Grizzly Bear") == 0, name,
+               "no: nothing is revealed");
+        fixture h(deck, all);
+        h.field(0, name);
+        const int bear = h.field(0, "Grizzly Bear");
+        h.b.players[0].hand.clear();
+        h.b.players[1].hand.clear();
+        advance_to(h.b, turn_step::cleanup);
+        advance_to(h.b, turn_step::upkeep);
+        report(h.b.active_player == 1 && h.b.priority.stack.size() == 1, name, "the trigger waits on the stack");
+        engine_detail::move_battlefield_to_graveyard(h.b, {bear});
+        resolve_pending(h.b);
+        report(!optional_choice_for(h.b, 1) && h.b.priority.stack.empty() && h.b.players[1].battlefield.empty(), name,
+               "the target no longer has more creatures: nothing happens");
+    }
+    {   // No creature card in the library: every card is revealed.
+        fixture g(deck, all);
+        g.field(0, name);
+        g.field(0, "Grizzly Bear");
+        g.b.players[1].library.clear();
+        put_on_library_top(g.b, 1, g.get("Forest"));
+        put_on_library_top(g.b, 1, g.get("Forest"));
+        g.b.players[0].hand.clear();
+        g.b.players[1].hand.clear();
+        advance_to(g.b, turn_step::cleanup);
+        advance_to(g.b, turn_step::upkeep);
+        resolve_pending(g.b);
+        report(answer(g.b, 1, true) && g.b.players[1].library.empty() && g.b.players[1].graveyard.size() == 2, name,
+               "no creature card: they all go to the graveyard");
+    }
+}
+
+void test_goblin_welder(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Goblin Welder";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 0, 0, 1, 0, 0)), name, "cast for {R}");
+    const int welder = f.first(0, name);
+    f.find(welder)->summoning_sick = false;
+    const int lens = f.field(1, "Spinning Lens");
+    const int mine = f.field(0, "Spinning Lens");
+    const int card_id = add_to_graveyard(f.b, 1, f.get("Dormant Lantern"));
+    report(!f.activate(0, welder, 1, {at(mine), card_target(card_id)}), name, "the card must be in that player's graveyard");
+    report(!f.activate(0, welder, 1, {at(welder), card_target(card_id)}), name, "a creature isn't an artifact");
+    const auto legal = legal_game_actions(f.b);
+    int listed = 0;
+    for (const auto& each : legal)
+        if (const auto* action = std::get_if<activate_action>(&each.payload)) listed += action->object_id == welder;
+    report(listed == 1, name, "one legal pair of targets is listed");
+    report(f.activate(0, welder, 1, {at(lens), card_target(card_id)}), name, "{T}: an artifact and an artifact card");
+    report(f.object(welder)->tapped, name, "tapped");
+    resolve_pending(f.b);
+    report(f.object(lens) == nullptr && f.first(1, "Dormant Lantern") != 0 && f.b.players[1].graveyard.size() == 1 &&
+               f.b.players[1].graveyard.front().source->card_name == "Spinning Lens",
+           name, "the two change places");
+    {   // One target illegal: nothing at all.
+        fixture g(deck, all);
+        const int source = g.field(0, name);
+        const int artifact = g.field(1, "Spinning Lens");
+        const int gone = add_to_graveyard(g.b, 1, g.get("Dormant Lantern"));
+        report(g.activate(0, source, 1, {at(artifact), card_target(gone)}), name, "activated");
+        engine_detail::move_card(g.b, gone, {zone::exile});
+        resolve_pending(g.b);
+        report(g.object(artifact) != nullptr, name, "the card left the graveyard: the artifact isn't sacrificed");
+    }
+}
+
+void test_doomsday(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Doomsday";
+    fixture f(deck, all);
+    f.b.players[0].life = 13;
+    const int bolt = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    const int squire = put_on_library_top(f.b, 0, f.get("Lanky Sage"));
+    const std::size_t cards = f.b.players[0].library.size() + f.b.players[0].graveyard.size();
+    report(f.cast(name, pool_of(0, 0, 3, 0, 0, 0)), name, "cast for {B}{B}{B}");
+    auto view = library_search_for(f.b, 0);
+    report(view && view->options.size() == cards, name, "search the library and the graveyard");
+    if (!view) return;
+    report(!choose_library_card(f.b, 0, view->request_id, std::nullopt), name, "five cards: no stopping early");
+    std::vector<int> picks{bolt, squire};
+    for (const auto& option : view->options)
+        if (picks.size() < 5 && option.object_id != bolt && option.object_id != squire) picks.push_back(option.object_id);
+    for (std::size_t i = 0; i < picks.size(); ++i) {
+        report(choose_library_card(f.b, 0, view->request_id, picks[i]), name, "a card picked");
+        if (i == 0) report(!choose_library_card(f.b, 0, view->request_id, picks[0]), name, "each card once");
+    }
+    const auto& state = f.b.players[0];
+    report(state.library.size() == 5 && state.library.back().source->card_name == "Lightning Bolt" &&
+               state.library[3].source->card_name == "Lanky Sage",
+           name, "the five on top in the order chosen");
+    report(f.b.exile.size() == cards - 5, name, "the rest exiled");
+    report(state.graveyard.size() == 1 && state.graveyard.front().source->card_name == name, name,
+           "Doomsday itself goes to the graveyard");
+    report(state.life == 6, name, "lose half your life, rounded up: 13 to 6");
+}
+}
+
+void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
+    test_oath_of_druids(deck, all);
+    test_goblin_welder(deck, all);
+    test_doomsday(deck, all);
+}

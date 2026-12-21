@@ -320,6 +320,9 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"assigns_damage_by_toughness", effect_action::assigns_damage_by_toughness},            // lane X
     {"attacks_player_this_combat", effect_action::attacks_player_this_combat},              // lane X
     {"grant_sacrifice_mana", effect_action::grant_sacrifice_mana},                          // lane X
+    {"oath_reveal", effect_action::oath_reveal},                                            // lane Y
+    {"weld", effect_action::weld},                                                          // lane Y
+    {"keep_cards_exile_rest", effect_action::keep_cards_exile_rest},                        // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1296,6 +1299,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "plus_sacrificed") e.amount_plus_sacrificed = true;   // lane T (boast)
             else if (from == "event_counters") e.amount_is_event_counters = true;   // lane X (The Ooze)
             else if (from == "graveyard_card_types") e.amount_is_graveyard_types = true;   // lane X (Ursine)
+            else if (from == "half_life") e.amount_is_half_life = true;                    // lane Y (Doomsday)
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -1914,7 +1918,8 @@ static void validate_graveyard_effect(const card& c, const effect& e, bool hits_
     const bool grants_cast = e.action == effect_action::grant_temporary_cast;
     // An Aura's "enchant creature card in a graveyard", and Necromancy's return (checked with their action).
     const bool aura = e.action == effect_action::enchant || e.action == effect_action::return_and_attach;
-    const bool copied = e.action == effect_action::become_copy;   // lane S: "a copy of target ... card in your graveyard"
+    const bool copied = e.action == effect_action::become_copy ||   // lane S: "a copy of target ... card in your graveyard"
+                        e.action == effect_action::weld;            // lane Y (checked with its action)
     if ((card_move && !takes_graveyard_target) ||
         (takes_graveyard_target && !card_move && !grants_cast && !aura && !copied))
         throw std::runtime_error(c.card_name + ": graveyard card moves require a graveyard card target");
@@ -2177,7 +2182,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::exile_it_from_graveyard ||
                            e.action == effect_action::linked_to_graveyard ||
                            e.action == effect_action::play_marked_exiled ||
-                           e.action == effect_action::damage_cant_be_prevented;   // lane X
+                           e.action == effect_action::damage_cant_be_prevented ||   // lane X
+                           e.action == effect_action::oath_reveal;   // lane Y
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
@@ -2214,7 +2220,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::untap && e.action != effect_action::tap_or_untap &&
         e.action != effect_action::change_control && e.action != effect_action::exile_return &&
         e.action != effect_action::create_token_copy && e.action != effect_action::exchange_control &&
-        e.action != effect_action::become_copy)
+        e.action != effect_action::become_copy && e.action != effect_action::weld)
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
              "return_to_hand, tap, untap, tap_or_untap, change_control, exile_return, create_token_copy and "
              "become_copy");
@@ -2500,6 +2506,9 @@ static void validate_effect_action(const card& c, const effect& e) {
                     earlier.ability_index == e.ability_index;
          })))
         fail("sacrifice_put_unless_pays follows a put_from_hand of one card for 'you', with the reduction as amount");
+    // Lane Y: "You lose half your life, rounded up."
+    if (e.amount_is_half_life && (e.action != effect_action::lose_life || t != target_kind::you || e.amount != 0 || e.amount_is_x))
+        fail("amount_from 'half_life' is lose_life for you with amount 0");
     validate_graveyard_effect(c, e, reaches_players(t));
 
     switch (e.action) {
@@ -2522,7 +2531,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::lose_life:
             if (e.amount_is_half_library && (e.action != effect_action::draw || t != target_kind::you || e.amount != 0))
                 fail("amount_from 'half_library' is a draw for you with amount 0");
-            if (e.amount <= 0 && !e.amount_is_x && !e.amount_is_half_library && !e.amount_is_discarded &&
+            if (e.amount <= 0 && !e.amount_is_half_life && !e.amount_is_x && !e.amount_is_half_library && !e.amount_is_discarded &&
                 !e.amount_is_target_mana_value && !e.amount_is_target_power &&
                 !e.amount_is_moved_mana_value && !e.amount_is_colors_spent && !e.amount_is_event_amount &&
                 !e.amount_is_source_counters && !(e.amount_is_count && e.action == effect_action::draw))
@@ -3137,6 +3146,33 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::self || e.amount != 0 || e.optional || !c.has_type(card_type::creature))
                 fail("attacks_player_this_combat is a creature's own: target 'self', amount 0");
             break;
+        case effect_action::oath_reveal:   // lane Y (Oath of Druids)
+            if (!e.optional || e.condition != effect_condition::none || e.event != effect_event::triggered ||
+                std::none_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& ability) {
+                    return ability.ability_index == e.ability_index && ability.fewer_creatures;
+                }))
+                fail("oath_reveal is the 'you may' (optional 1) of a trigger with if_fewer_creatures, with no condition");
+            break;
+        case effect_action::weld: {   // lane Y (Goblin Welder)
+            const auto same = [&](const effect& other) {
+                return other.action == effect_action::weld && other.event == e.event &&
+                       other.ability_index == e.ability_index;
+            };
+            const bool first_row = &e == &*std::find_if(c.effects.begin(), c.effects.end(), same);
+            const auto next = first_row ? static_cast<std::size_t>(&e - c.effects.data()) + 1 : 0;
+            if (t != (first_row ? target_kind::permanent : target_kind::graveyard_card) || e.filter.empty() ||
+                e.amount != 0 || e.optional || e.target_optional || e.target_group != 0 || e.mode != 0 ||
+                e.condition != effect_condition::none ||
+                (first_row && (next >= c.effects.size() || !same(c.effects[next]))) ||
+                std::count_if(c.effects.begin(), c.effects.end(), same) != 2)
+                fail("weld is two consecutive rows of one ability, target 'permanent' and then 'graveyard_card', each "
+                     "with a target_filter and amount 0, with no option, group, mode or condition");
+            break;
+        }
+        case effect_action::keep_cards_exile_rest:   // lane Y (Doomsday)
+            if (t != target_kind::you || e.amount <= 0 || e.amount_is_x || e.optional)
+                fail("keep_cards_exile_rest needs target 'you' and how many cards, and is not optional");
+            break;
         case effect_action::assigns_damage_by_toughness:   // lane X (Plagon)
             if ((t != target_kind::creature && t != target_kind::self) || e.amount != 0 || e.optional)
                 fail("assigns_damage_by_toughness needs a creature target or 'self' and amount 0");
@@ -3510,6 +3546,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (row.supplied("once_each_turn")) condition.once_each_turn = row.flag("once_each_turn");
     if (condition.once_each_turn && (ability.granted || condition.chapter > 0))
         throw std::runtime_error("once_each_turn is for a permanent's own triggered ability");
+    // Lane Y (Oath of Druids): "target player who controls more creatures than they do and is their opponent".
+    ability.fewer_creatures = row.flag("if_fewer_creatures");
+    if (ability.fewer_creatures && (condition.event != trigger_event::step_begins || ability.granted))
+        throw std::runtime_error("if_fewer_creatures is for a permanent's own step_begins trigger");
     ability.gained = row.integer("gained");   // lane X (harness)
     if (ability.gained < 0 || (ability.gained > 0 && (ability.granted || ability.from_graveyard)))
         throw std::runtime_error("gained is a positive key, on a permanent's own triggered ability");

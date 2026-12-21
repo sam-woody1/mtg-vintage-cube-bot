@@ -67,6 +67,46 @@ bool finish_multiple(Battle& b, int player) {
 }
 }
 
+namespace {
+// Lane Y (Doomsday): the cards not chosen are exiled while the chosen ones from the graveyard join
+// those left in the library, all at once; then the library is put in the order chosen.
+bool finish_keep_exile_rest(Battle& b, int player) {
+    const auto chosen = std::get<library_search_request>(*b.priority.resolving->choice).chosen;
+    std::vector<int> cards;   // physical cards: a graveyard card is a new object in the library
+    for (int id : chosen) cards.push_back(engine_detail::identity_at(b, *engine_detail::locate_card(b, id)).id);
+    const auto picked = [&](int id) { return std::find(chosen.begin(), chosen.end(), id) != chosen.end(); };
+    std::vector<zone_move> moves;
+    for (const auto& object : b.players[player].library)
+        if (!picked(object.id)) moves.push_back({object.id, {zone::exile}});
+    for (const auto& object : b.players[player].graveyard)
+        moves.push_back({object.id, {picked(object.id) ? zone::library : zone::exile}});
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+    auto& library = b.players[player].library;
+    for (auto card = cards.rbegin(); card != cards.rend(); ++card) {
+        const auto found = std::find_if(library.begin(), library.end(),
+                                        [&](const card_instance& each) { return each.identity.id == *card; });
+        if (found == library.end()) continue;
+        b.players[player].library_seen_by[player].push_back(found->id);   // they know the order
+        std::rotate(found, found + 1, library.end());
+    }
+    engine_detail::finish_resolution_choice(b);
+    return true;
+}
+
+bool choose_kept_card(Battle& b, int player, std::optional<int> object_id) {
+    if (!object_id) return false;   // "for five cards": it can't fail to find while there are more
+    const auto location = engine_detail::locate_card(b, *object_id);
+    if (!location || location->player != player || (location->area != zone::library && location->area != zone::graveyard))
+        return false;
+    auto& request = std::get<library_search_request>(*b.priority.resolving->choice);
+    if (std::find(request.chosen.begin(), request.chosen.end(), *object_id) != request.chosen.end()) return false;
+    request.chosen.push_back(*object_id);
+    const auto cards = b.players[player].library.size() + b.players[player].graveyard.size();
+    if (request.chosen.size() < std::min(cards, static_cast<std::size_t>(request.spec.count))) return true;
+    return finish_keep_exile_rest(b, player);
+}
+}
+
 int library_search_player(const Battle& b) {
     const auto* request = pending_search(b);
     return request ? request->player : -1;
@@ -83,6 +123,10 @@ std::optional<library_search_view> library_search_for(const Battle& b, int viewe
         if (!picked && matches(object.source, request->spec, viewer))
             view.options.push_back({object.id, object.source->card_name});
     }
+    if (request->spec.keep_exile_rest)   // lane Y: the graveyard is searched too
+        for (const auto& object : b.players[viewer].graveyard)
+            if (std::find(request->chosen.begin(), request->chosen.end(), object.id) == request->chosen.end())
+                view.options.push_back({object.id, object.source->card_name});
     std::sort(view.inspected_names.begin(), view.inspected_names.end());
     std::sort(view.options.begin(), view.options.end(), [](const auto& left, const auto& right) {
         if (left.name != right.name) return left.name < right.name;
@@ -94,6 +138,7 @@ std::optional<library_search_view> library_search_for(const Battle& b, int viewe
 bool choose_library_card(Battle& b, int player, int request_id, std::optional<int> object_id) {
     const auto* request = pending_search(b);
     if (!request || request->player != player || request->id != request_id) return false;
+    if (request->spec.keep_exile_rest) return choose_kept_card(b, player, object_id);   // lane Y
     if (!object_id && request->spec.count > 1) return finish_multiple(b, player);
     if (object_id) {
         const auto location = engine_detail::locate_card(b, *object_id);

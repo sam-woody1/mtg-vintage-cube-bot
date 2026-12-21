@@ -1,6 +1,7 @@
 #include "effects.h"
 #include "continuous_effects.h"
 #include "protection.h"
+#include "zones.h"
 
 #include <algorithm>
 #include <functional>
@@ -87,6 +88,7 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
         target_spec spec{e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
                          printed_colors(c), when == effect_event::cast, e.target_optional, e.target_group};
         spec.source_instant = when == effect_event::cast && c.has_type(card_type::instant);   // lane U
+        spec.owner_controls_previous = e.action == effect_action::weld && is_graveyard_card_target(e.target);   // lane Y
         if (e.targets_x) {
             // "X target lands": X of them (`divided_targets` carries X), all different.
             spec.group = divided_target_group;
@@ -409,6 +411,12 @@ std::optional<std::vector<stack_target>> capture_targets(
             const auto& object = b.players[selection.player_index].battlefield[selection.permanent_index];
             captured.push_back({-1, object.id});
         }
+        // Lane Y (Goblin Welder): "target artifact card in that player's graveyard".
+        if (specs[i].owner_controls_previous) {
+            const permanent* previous = i > 0 ? find_permanent(b, captured[i - 1].permanent_id) : nullptr;
+            const auto location = engine_detail::locate_card(b, captured[i].graveyard_id);
+            if (!previous || !location || location->player != previous->controller) return std::nullopt;
+        }
         // One word "target" can't name the same object twice (rule 115.3).
         for (std::size_t j = 0; j < i; ++j)
             if (specs[j].group != 0 && specs[j].group == specs[i].group && !engine_detail::no_target(captured[j]) &&
@@ -421,6 +429,19 @@ std::optional<std::vector<stack_target>> capture_targets(
 }
 
 bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, int controller) {
+    // Lane Y (Goblin Welder): one player needs both the permanent and the card in their graveyard.
+    for (std::size_t i = 1; i < specs.size(); ++i) {
+        if (!specs[i].owner_controls_previous) continue;
+        const bool found = std::any_of(std::begin(b.players), std::end(b.players), [&](const Player& player) {
+            return std::any_of(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+                       return permanent_qualifies(b, specs[i - 1], object, controller);
+                   }) &&
+                   std::any_of(player.graveyard.begin(), player.graveyard.end(), [&](const card_instance& object) {
+                       return finds_graveyard_card(b, specs[i], controller, object.id);
+                   });
+        });
+        if (!found) return false;
+    }
     return std::all_of(specs.begin(), specs.end(), [&](const target_spec& spec) {
         if (spec.optional) return true;   // "up to": none is a legal choice
         const target_kind kind = spec.kind;

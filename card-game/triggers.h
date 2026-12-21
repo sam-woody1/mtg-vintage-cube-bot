@@ -39,6 +39,10 @@ void raise_event(Battle& b, const game_event& event);
 
 trigger_zone trigger_zone_of(zone area);
 
+// Lane Y (Oath of Druids): the player controls fewer creatures than their opponent, who can be
+// targeted (rule 702.16b: not one with protection from everything).
+bool oath_applies(const Battle& b, int player);
+
 // The player gains life (nothing for 0 or less) and a gains_life event is raised.
 void player_gains_life(Battle& b, int player, int amount);
 

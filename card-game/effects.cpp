@@ -269,6 +269,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::event_object_damage:   // lane O: resolution knows the event's object
         case effect_action::vote_exile:            // lane O: resolution asks each player to vote
         case effect_action::destroy_chosen_random: // lane X: resolution asks and destroys
+        case effect_action::oath_reveal:           // lane Y: resolution moves the cards
+        case effect_action::weld:
+        case effect_action::keep_cards_exile_rest:
         case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
         case effect_action::return_and_attach:   // auras.cpp
         case effect_action::sacrifice_returned:

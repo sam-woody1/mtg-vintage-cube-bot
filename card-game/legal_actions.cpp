@@ -249,6 +249,13 @@ std::vector<std::vector<target>> target_choices(const Battle& b, int controller,
                         // A divided amount's targets in one order only: their shares are listed separately.
                         (specs[i].group == divided_target_group && specs[j].group == divided_target_group &&
                          !target_before(row[j], row[i]));
+        // Lane Y (Goblin Welder): a card in the graveyard of the previous target's controller.
+        for (std::size_t i = 1; i < row.size() && !clash; ++i)
+            if (specs[i].owner_controls_previous) {
+                const permanent* previous = find_permanent(b, row[i - 1].permanent_id);
+                const auto location = engine_detail::locate_card(b, row[i].graveyard_id);
+                clash = !previous || !location || location->player != previous->controller;
+            }
         if (!clash) result.push_back(std::move(row));
         if (result.size() >= target_sets) break;
     }

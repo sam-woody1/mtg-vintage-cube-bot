@@ -69,6 +69,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
     if (ability.if_graveyard_count > 0 &&
         static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
+    if (ability.fewer_creatures && !engine_detail::oath_applies(b, event.player)) return;   // lane Y
     if (!ability.if_source_filter.empty()) {   // "if this artifact is tapped"
         const permanent* object = find_permanent(b, source_id);
         if (!object || !matches_filter(ability.if_source_filter, permanent_filter_subject(b, *object), controller))
@@ -231,6 +232,17 @@ void engine_detail::player_gains_life(Battle& b, int player, int amount) {
     game_event gained{trigger_event::gains_life, 0, player};
     gained.amount = amount;
     raise_event(b, gained);
+}
+
+bool engine_detail::oath_applies(const Battle& b, int player) {
+    if (player < 0 || player > 1 || b.players[1 - player].protection_from_everything) return false;
+    const auto creatures = [&b](int who) {
+        const auto& field = b.players[who].battlefield;
+        return std::count_if(field.begin(), field.end(), [&b](const permanent& object) {
+            return current_has_type(b, object, card_type::creature);
+        });
+    };
+    return creatures(player) < creatures(1 - player);
 }
 
 trigger_zone engine_detail::trigger_zone_of(zone area) {

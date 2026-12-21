@@ -552,3 +552,8 @@ Hexing Squelcher
 Ursine Monstrosity
 The Mind Stone
 Rain of Filth
+
+# Stage 7 part 6, lane Y: rules-heavy cards
+Oath of Druids
+Goblin Welder
+Doomsday
