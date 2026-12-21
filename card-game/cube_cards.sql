@@ -1333,6 +1333,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (4197, 'Instant');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1197, 4197, 'prepare');
 
+-- Fear of Missing Out (CubeList.txt line 198) https://scryfall.com/card/dsk/136/fear-of-missing-out
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1198, 'Fear of Missing Out', '{1}{R}', 'When this creature enters, discard a card, then draw a card.
+Delirium — Whenever this creature attacks for the first time each turn, if there are four or more card types among cards in your graveyard, untap target creature. After this phase, there is an additional combat phase.', 2, 3, NULL);
+INSERT INTO card_types VALUES (1198, 'Enchantment'), (1198, 'Creature');
+INSERT INTO card_subtypes VALUES (1198, 'Nightmare');
+
 -- Generous Plunderer (CubeList.txt line 199) https://scryfall.com/card/big/11/generous-plunderer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1199, 'Generous Plunderer', '{1}{R}', 'Menace

@@ -29,7 +29,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Fallen Shinobi",
     "Iron Man, Titan of Innovation",
     "Otharri, Suns' Glory",
-    "Malcolm, Alluring Scoundrel"};
+    "Malcolm, Alluring Scoundrel",
+    "Fear of Missing Out"};
 
 namespace {
 target player_target(int player) {
@@ -591,6 +592,54 @@ void test_malcolm(const std::vector<card>& deck, const std::vector<card>& all) {
     report(answer(g.b, 0, false) && g.b.players[0].graveyard.size() == 1 && g.b.cast_permissions.empty(), name,
            "declined: it stays in the graveyard");
 }
+
+void test_fear_of_missing_out(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Fear of Missing Out";
+    {
+        fixture f(deck, all);
+        const auto hand = set_hand(f.b, 0, {f.get("Lightning Bolt")});
+        put_on_library_top(f.b, 0, f.get("Forest"));
+        report(f.cast(name, pool_of(0, 0, 0, 1, 0, 1)), name, "cast for {1}{R}");
+        resolve_pending(f.b);
+        report(f.b.players[0].hand.size() == 1 && f.b.players[0].hand.front().source->card_name == "Forest" &&
+                   f.b.players[0].graveyard.size() == 1,
+               name, "entering: discard a card, then draw a card");
+    }
+    const auto finish_combat = [](fixture& f) {
+        for (int i = 0; i < 12 && f.b.step != turn_step::begin_combat && f.b.step != turn_step::main2; ++i) {
+            if (!pending_combat_damage(f.b).empty()) assign_default_damage(f.b);
+            else if (f.b.step == turn_step::declare_blockers && !f.b.combat_declared) CHECK(declare_blockers(f.b, {}));
+            else if (!pass_pair(f.b)) break;
+        }
+    };
+    const auto attack = [](fixture& f, int id) {
+        advance_to(f.b, turn_step::declare_attackers);
+        CHECK(declare_attackers(f.b, {f.index_of(0, id)}));
+        const int trigger = trigger_choice_player(f.b);
+        if (trigger >= 0) CHECK(choose_trigger(f.b, trigger, 0, {target{0, f.index_of(0, id)}}));
+        resolve_pending(f.b);
+    };
+    {   // No delirium: an ordinary attack.
+        fixture f(deck, all);
+        const int fear = f.field(0, name);
+        attack(f, fear);
+        report(f.object(fear)->tapped, name, "without delirium it doesn't trigger");
+        finish_combat(f);
+        report(f.b.step == turn_step::main2, name, "... and there is one combat phase");
+    }
+    fixture f(deck, all);
+    for (const char* each : {"Lightning Bolt", "Forest", "Grizzly Bear", "Sol Ring"}) add_to_graveyard(f.b, 0, f.get(each));
+    const int fear = f.field(0, name);
+    attack(f, fear);
+    report(!f.object(fear)->tapped && f.object(fear)->attacking, name, "delirium: untap target creature");
+    finish_combat(f);
+    report(f.b.step == turn_step::begin_combat && !f.object(fear)->attacking && f.b.players[1].life == 18, name,
+           "an additional combat phase follows this one");
+    attack(f, fear);
+    report(f.object(fear)->tapped, name, "the second attack of the turn doesn't trigger");
+    finish_combat(f);
+    report(f.b.step == turn_step::main2 && f.b.players[1].life == 16, name, "then the main phase");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -605,4 +654,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_iron_man(deck, all);
     test_otharri(deck, all);
     test_malcolm(deck, all);
+    test_fear_of_missing_out(deck, all);
 }

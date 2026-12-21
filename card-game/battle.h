@@ -106,6 +106,7 @@ struct Battle {
     std::map<int, int> last_known_power;
     // Extra turns still to come; the last one added is taken first (rule 500.7).
     std::vector<int> extra_turns;
+    int extra_combats = 0;   // lane Y: combat phases still to come right after this one (rule 500.8)
     std::vector<turn_trigger> turn_triggers;   // granted "this turn" triggers; they end at cleanup
     // Emblems' triggered abilities (rule 114): in the command zone for the rest of the game.
     // source_object_id is -1: an emblem is no permanent.

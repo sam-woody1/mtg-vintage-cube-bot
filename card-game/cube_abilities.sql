@@ -4602,6 +4602,18 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1064, 2, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, 0),
     (1064, 3, 'triggered', 'discard', 1, 'you', 1, NULL, NULL, NULL, 0),
     (1064, 4, 'triggered', 'cast_discarded', 0, 'you', 1, 'chorus', 1, 'source_counters_at_least', 4);
+
+-- Fear of Missing Out: When this creature enters, discard a card, then draw a card. / Delirium — Whenever this
+-- creature attacks for the first time each turn, if there are four or more card types among cards in your
+-- graveyard, untap target creature. After this phase, there is an additional combat phase.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_delirium, first_attack_each_turn) VALUES
+    (1198, 1, 'enters', 'self', 0, 0),
+    (1198, 2, 'attacks', 'self', 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, condition) VALUES
+    (1198, 1, 'triggered', 'discard', 1, 'you', 1, NULL),
+    (1198, 2, 'triggered', 'draw', 1, 'you', 1, NULL),
+    (1198, 3, 'triggered', 'untap', 0, 'creature', 2, 'delirium'),
+    (1198, 4, 'triggered', 'additional_combat', 0, 'none', 2, 'delirium');
 -- (lane Y cube rows end)
 
 COMMIT;

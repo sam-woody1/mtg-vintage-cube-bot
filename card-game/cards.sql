@@ -718,6 +718,11 @@ CREATE TABLE card_triggers (
     -- Lane Y: 1, a step_begins trigger only when the player whose step it is controls fewer creatures than
     -- their opponent (who can be targeted; Oath of Druids). oath_reveal checks it again as it resolves.
     if_fewer_creatures INTEGER NOT NULL DEFAULT 0 CHECK (if_fewer_creatures IN (0, 1)),
+    -- Lane Y: 1, an intervening "if there are four or more card types among cards in your graveyard"; each of
+    -- its effect rows checks it again with condition 'delirium'.
+    if_delirium INTEGER NOT NULL DEFAULT 0 CHECK (if_delirium IN (0, 1)),
+    -- Lane Y: 1, "whenever this creature attacks for the first time each turn" (attacks, subject 'self').
+    first_attack_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (first_attack_each_turn IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -1207,6 +1212,8 @@ CREATE TABLE card_triggers (
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
 --   amount_from 'one_plus_sacrificed' (search_library, amount 0, condition 'if_you_did', after a sacrifice of
 --   one permanent in the same ability): only cards with mana value 1 plus the sacrificed permanent's.
+--   additional_combat (target 'none', amount 0; an attack trigger's): after this combat phase there is an
+--   additional combat phase (no main phase between them).
 --   cast_discarded (target 'you', amount 0, optional 1; after the ability's discard of one card by you): you
 --   may cast that card now without paying its mana cost, as the ability resolves (as cast_exiled).
 --   condition 'source_counters_at_least' (counter_kind, condition_count): this permanent has that many

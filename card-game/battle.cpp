@@ -959,7 +959,12 @@ void engine_detail::next_step(Battle& b){
     } else{
         if (b.step == turn_step::end_combat) end_combat_step(b);
         if (b.step == turn_step::combat_damage) b.combat_damage_step = Battle::damage_step::only;
-        b.step = static_cast<turn_step>(static_cast<int>(b.step) + 1);
+        if (b.step == turn_step::end_combat && b.extra_combats > 0) {   // lane Y: "an additional combat phase"
+            --b.extra_combats;
+            b.step = turn_step::begin_combat;
+        } else {
+            b.step = static_cast<turn_step>(static_cast<int>(b.step) + 1);
+        }
     }
     
     enter_step(b);

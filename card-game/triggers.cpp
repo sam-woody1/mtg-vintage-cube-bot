@@ -1,4 +1,5 @@
 #include "triggers.h"
+#include "static_abilities.h"
 #include "battle.h"
 #include "continuous_effects.h"
 #include "zones.h"
@@ -69,6 +70,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
     if (ability.if_graveyard_count > 0 &&
         static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
+    if (ability.if_delirium && !has_delirium(b, controller)) return;   // lane Y
+    if (ability.condition.first_attack) {   // lane Y: "attacks for the first time each turn"
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || object->attack_count != 1) return;
+    }
     if (ability.fewer_creatures && !engine_detail::oath_applies(b, event.player)) return;   // lane Y
     if (!ability.if_source_filter.empty()) {   // "if this artifact is tapped"
         const permanent* object = find_permanent(b, source_id);

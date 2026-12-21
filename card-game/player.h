@@ -29,6 +29,7 @@ struct permanent : card_instance {
     bool was_cast = false; // lane U: it entered as its own resolving spell, which was cast ("if you cast it")
     bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)
     int attacked_turn = 0;    // lane T: Battle::turn_number when it was last declared as an attacker (boast)
+    int attack_count = 0;     // lane Y: how many times it was declared as an attacker in that turn
     int saddled_turn = 0;     // lane T: Battle::turn_number when it became saddled (until end of turn)
     int graveyard_cast_turn = 0;   // lane U: the turn its grant_graveyard_cast was used (Lurrus)
     // Lane T: "Activate only once each turn" for an activated ability: its index and the turn it was

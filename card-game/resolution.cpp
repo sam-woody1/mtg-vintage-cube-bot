@@ -735,6 +735,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                                           {chosen.graveyard_id, {zone::battlefield, artifact->controller}}});
             return must_wait();
         }
+        case effect_action::additional_combat:   // lane Y (Fear of Missing Out): after this combat phase
+            if (b.step >= turn_step::begin_combat && b.step <= turn_step::end_combat) ++b.extra_combats;
+            return false;
         case effect_action::return_this_card: {   // lane Y (Otharri)
             const auto location = locate_card(b, entry.hand_card_id);
             if (!location || location->area != zone::graveyard) return false;

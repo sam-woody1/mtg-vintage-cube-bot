@@ -326,6 +326,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"let_controller_draw", effect_action::let_controller_draw},                            // lane Y
     {"mill_for_life_loss", effect_action::mill_for_life_loss},                              // lane Y
     {"enter_attacking", effect_action::enter_attacking},                                    // lane Y
+    {"additional_combat", effect_action::additional_combat},                                // lane Y
     {"cast_discarded", effect_action::cast_discarded},                                      // lane Y
     {"get_experience", effect_action::get_experience},                                      // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
@@ -2214,7 +2215,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::damage_cant_be_prevented ||   // lane X
                            e.action == effect_action::oath_reveal ||   // lane Y
                            e.action == effect_action::enter_attacking ||
-                           e.action == effect_action::return_this_card;
+                           e.action == effect_action::return_this_card ||
+                           e.action == effect_action::additional_combat;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
     const bool amount_no_target = e.action == effect_action::grant_trigger || e.action == effect_action::reflexive_trigger ||
@@ -3138,6 +3140,14 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (t != target_kind::you || e.amount <= 0 || e.optional || e.condition == effect_condition::if_you_didnt)
                 fail("get_energy has target 'you' and a positive amount");
             break;
+        case effect_action::additional_combat:   // lane Y: during combat
+            if (e.event != effect_event::triggered || e.optional ||
+                std::none_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& each) {
+                    return each.ability_index == e.ability_index && (each.condition.event == trigger_event::attacks ||
+                                                                     each.condition.event == trigger_event::player_attacks);
+                }))
+                fail("additional_combat belongs to an attack trigger");
+            break;
         case effect_action::cast_discarded:   // lane Y (Malcolm)
             if (t != target_kind::you || e.amount != 0 || !e.optional || e.event == effect_event::cast ||
                 std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
@@ -3639,6 +3649,12 @@ static triggered_ability read_trigger_row(const named_row& row) {
     ability.fewer_creatures = row.flag("if_fewer_creatures");
     if (ability.fewer_creatures && (condition.event != trigger_event::step_begins || ability.granted))
         throw std::runtime_error("if_fewer_creatures is for a permanent's own step_begins trigger");
+    ability.if_delirium = row.flag("if_delirium");   // lane Y
+    if (ability.if_delirium && ability.granted) throw std::runtime_error("if_delirium is for a permanent's own trigger");
+    condition.first_attack = row.flag("first_attack_each_turn");
+    if (condition.first_attack && (condition.event != trigger_event::attacks ||
+                                   condition.subject != trigger_subject::self || ability.granted))
+        throw std::runtime_error("first_attack_each_turn is for a creature's own attacks trigger");
     ability.gained = row.integer("gained");   // lane X (harness)
     if (ability.gained < 0 || (ability.gained > 0 && (ability.granted || ability.from_graveyard)))
         throw std::runtime_error("gained is a positive key, on a permanent's own triggered ability");
@@ -4128,6 +4144,11 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                     (e.condition != effect_condition::graveyard_at_least ||
                      e.condition_count != ability.if_graveyard_count))
                     fail("an intervening if's effect rows check it again with the same graveyard_at_least");
+        if (ability.if_delirium)   // lane Y
+            for (const effect& e : c.effects)
+                if (e.event == effect_event::triggered && e.ability_index == ability.ability_index &&
+                    e.condition != effect_condition::delirium)
+                    fail("an intervening if's effect rows check it again with condition 'delirium'");
         // "If this artifact is tapped": checked again as the ability resolves (rule 603.4).
         if (!ability.if_source_filter.empty()) {
             if (ability.granted || is_spell || (!is_land && !c.is_permanent()))
@@ -4727,8 +4748,10 @@ static void validate_card(const card& c) {
                                                        "target (or any target, for damage) in the same ability");
         }
         if ((e.condition == effect_condition::delirium || e.condition == effect_condition::no_delirium ||
-             e.condition == effect_condition::alternative_paid) && e.event != effect_event::cast)
-            throw std::runtime_error(c.card_name + ": delirium and alternative_paid conditions are for a spell's own effects");
+             e.condition == effect_condition::alternative_paid) && e.event != effect_event::cast &&
+            (e.condition == effect_condition::alternative_paid || e.event != effect_event::triggered))   // lane Y
+            throw std::runtime_error(c.card_name + ": delirium conditions are for a spell's own effects or a trigger's, "
+                                                   "and alternative_paid for a spell's own effects");
         if (e.condition == effect_condition::alternative_paid &&
             std::none_of(c.cost_options.begin(), c.cost_options.end(),
                          [](const cost_option& option) { return option.kind == cost_option_kind::alternative; }))

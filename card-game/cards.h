@@ -279,6 +279,7 @@ enum class effect_action {
     // "You may cast the discarded card without paying its mana cost", now, as the ability resolves (optional;
     // after a discard of one card in the same ability).
     cast_discarded,
+    additional_combat,   // "after this phase, there is an additional combat phase" (target 'none')
     get_experience,     // "you get an experience counter": `amount` of them
     // "Return this card from your graveyard to the battlefield tapped" (target 'none'; the effect of a
     // stays_in_graveyard ability).
@@ -950,6 +951,7 @@ struct triggered_ability {
     int gained = 0;
     // Lane Y (Oath of Druids, step_begins): only if the player whose step it is controls fewer creatures than
     // their opponent, who can be targeted (engine_detail::oath_applies).
+    bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
     bool fewer_creatures = false;
 };
 

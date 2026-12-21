@@ -95,4 +95,6 @@ struct trigger_condition {
     // Lane V: "Do this only once each turn" (The Sensational She-Hulk): a permanent's ability triggers
     // at most once each turn.
     bool once_each_turn = false;
+    // Lane Y: "attacks for the first time each turn": an attacks trigger about the permanent itself.
+    bool first_attack = false;
 };
