@@ -4591,6 +4591,17 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1432, 1, 'triggered', 'get_experience', 1, 'you', 1, NULL, NULL, NULL, NULL),
     (1432, 2, 'triggered', 'create_token', 0, 'you', 1, 'experience', 3440, 1, 1),
     (1432, 3, 'activated', 'return_this_card', 0, 'none', 2, NULL, NULL, NULL, NULL);
+
+-- Malcolm, Alluring Scoundrel: Flash / Flying / Whenever Malcolm deals combat damage to a player, put a chorus
+-- counter on it. Draw a card, then discard a card. If there are four or more chorus counters on Malcolm, you may
+-- cast the discarded card without paying its mana cost.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1064, 1, 'deals_combat_damage', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, optional,
+                          condition, condition_count) VALUES
+    (1064, 1, 'triggered', 'put_counters', 1, 'self', 1, 'chorus', NULL, NULL, 0),
+    (1064, 2, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, 0),
+    (1064, 3, 'triggered', 'discard', 1, 'you', 1, NULL, NULL, NULL, 0),
+    (1064, 4, 'triggered', 'cast_discarded', 0, 'you', 1, 'chorus', 1, 'source_counters_at_least', 4);
 -- (lane Y cube rows end)
 
 COMMIT;

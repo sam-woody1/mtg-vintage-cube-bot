@@ -276,6 +276,9 @@ enum class effect_action {
     // Ninjutsu's effect (target 'none'): the card from hand onto the battlefield tapped and attacking what the
     // returned creature was attacking.
     enter_attacking,
+    // "You may cast the discarded card without paying its mana cost", now, as the ability resolves (optional;
+    // after a discard of one card in the same ability).
+    cast_discarded,
     get_experience,     // "you get an experience counter": `amount` of them
     // "Return this card from your graveyard to the battlefield tapped" (target 'none'; the effect of a
     // stays_in_graveyard ability).
@@ -528,6 +531,7 @@ enum class effect_condition {
     delirium,       // its controller has delirium as it resolves (four or more card types in their graveyard)
     no_delirium,
     alternative_paid,   // the spell was cast for its alternative cost ("If the {1}{B} cost was paid")
+    source_counters_at_least,   // lane Y: the source has condition_count or more counter_kind counters
     no_source_counters, // the source has no counters of counter_kind ("if there are no charge counters on it")
     controls_at_least,  // its controller controls condition_count or more permanents matching condition_filter
                         // ('another': other than the source)

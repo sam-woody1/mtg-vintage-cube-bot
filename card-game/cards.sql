@@ -1207,6 +1207,10 @@ CREATE TABLE card_triggers (
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
 --   amount_from 'one_plus_sacrificed' (search_library, amount 0, condition 'if_you_did', after a sacrifice of
 --   one permanent in the same ability): only cards with mana value 1 plus the sacrificed permanent's.
+--   cast_discarded (target 'you', amount 0, optional 1; after the ability's discard of one card by you): you
+--   may cast that card now without paying its mana cost, as the ability resolves (as cast_exiled).
+--   condition 'source_counters_at_least' (counter_kind, condition_count): this permanent has that many
+--   counters of the kind, or had as it left the battlefield.
 --   get_experience (target 'you', amount N): you get N experience counters; amount_from 'experience'
 --   (create_token, target 'you', amount 0): one for each you have.
 --   return_this_card (target 'none', amount 0; a stays_in_graveyard ability's effect): the card returns from
@@ -1247,7 +1251,8 @@ CREATE TABLE card_effects (
                                         'lost_flip', 'won_flip', 'no_target_chosen',
                                         'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches',
                                         'looked_at_library', 'another_target', 'source_saddled',
-                                        'source_not_saddled', 'library_at_most')),   -- lane V: a library has condition_count or fewer cards
+                                        'source_not_saddled', 'source_counters_at_least',   -- lane Y
+                                        'library_at_most')),   -- lane V: a library has condition_count or fewer cards
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
                              -- as resolution began) must be, for an instruction after it

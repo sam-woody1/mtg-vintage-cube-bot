@@ -431,6 +431,16 @@ INSERT INTO card_supertypes VALUES (4063, 'Legendary');
 INSERT INTO card_subtypes VALUES (4063, 'Jace');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1063, 4063, 'transform', 'U');
 
+-- Malcolm, Alluring Scoundrel (CubeList.txt line 64) https://scryfall.com/card/lci/63/malcolm-alluring-scoundrel
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1064, 'Malcolm, Alluring Scoundrel', '{1}{U}', 'Flash
+Flying
+Whenever Malcolm deals combat damage to a player, put a chorus counter on it. Draw a card, then discard a card. If there are four or more chorus counters on Malcolm, you may cast the discarded card without paying its mana cost.', 2, 1, NULL);
+INSERT INTO card_types VALUES (1064, 'Creature');
+INSERT INTO card_supertypes VALUES (1064, 'Legendary');
+INSERT INTO card_subtypes VALUES (1064, 'Siren'), (1064, 'Pirate');
+INSERT INTO card_keywords VALUES (1064, 'flying'), (1064, 'flash');
+
 -- Snapcaster Mage (CubeList.txt line 65) https://scryfall.com/card/inr/478/snapcaster-mage
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1065, 'Snapcaster Mage', '{1}{U}', 'Flash

@@ -28,7 +28,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Through the Breach",
     "Fallen Shinobi",
     "Iron Man, Titan of Innovation",
-    "Otharri, Suns' Glory"};
+    "Otharri, Suns' Glory",
+    "Malcolm, Alluring Scoundrel"};
 
 namespace {
 target player_target(int player) {
@@ -547,6 +548,49 @@ void test_otharri(const std::vector<card>& deck, const std::vector<card>& all) {
     report(back && g.object(back)->tapped && g.b.players[0].graveyard.empty(), name, "it returns tapped");
     if (back) report(!use({token}), name, "only from the graveyard");
 }
+
+// Malcolm hits with `counters` chorus counters on it and Lightning Bolt is discarded.
+void malcolm_hits(fixture& f, int counters) {
+    const int malcolm = f.field(0, "Malcolm, Alluring Scoundrel");
+    if (counters > 0) find_permanent(f.b, malcolm)->counters["chorus"] = counters;
+    const auto hand = set_hand(f.b, 0, {f.get("Lightning Bolt")});
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    advance_to(f.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(f.b, {f.index_of(0, malcolm)}));
+    for (int i = 0; i < 8 && f.b.players[1].life == 20; ++i) {
+        if (!pending_combat_damage(f.b).empty()) assign_default_damage(f.b);
+        else if (f.b.step == turn_step::declare_blockers && !f.b.combat_declared) CHECK(declare_blockers(f.b, {}));
+        else if (!pass_pair(f.b)) break;
+    }
+    resolve_pending(f.b);
+    const auto view = hand_choice_for(f.b, 0);
+    CHECK(view.has_value());
+    if (view) CHECK(choose_hand_cards(f.b, 0, view->request_id, {hand.front()}));
+}
+
+void test_malcolm(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Malcolm, Alluring Scoundrel";
+    {
+        fixture f(deck, all);
+        malcolm_hits(f, 0);
+        report(f.object(f.first(0, name))->counter_count("chorus") == 1 && f.b.players[0].hand.size() == 1 &&
+                   f.b.players[0].graveyard.size() == 1 && !optional_choice_for(f.b, 0),
+               name, "a chorus counter, draw and discard; no free spell before the fourth counter");
+    }
+    fixture f(deck, all);
+    malcolm_hits(f, 3);
+    const auto view = optional_choice_for(f.b, 0);
+    report(view && view->cast_object_id > 0, name, "with four counters: you may cast the discarded card");
+    if (!view) return;
+    const int life = f.b.players[1].life;
+    report(cast_during_resolution(f.b, 0, view->cast_object_id, {player_target(1)}), name, "for free");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == life - 3, name, "the spell resolves");
+    fixture g(deck, all);
+    malcolm_hits(g, 3);
+    report(answer(g.b, 0, false) && g.b.players[0].graveyard.size() == 1 && g.b.cast_permissions.empty(), name,
+           "declined: it stays in the graveyard");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -560,4 +604,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_fallen_shinobi(deck, all);
     test_iron_man(deck, all);
     test_otharri(deck, all);
+    test_malcolm(deck, all);
 }

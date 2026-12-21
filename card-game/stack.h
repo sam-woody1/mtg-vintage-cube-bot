@@ -161,6 +161,7 @@ struct resolution_progress {
     bool spell_to_exile = false;     // exile_self
     std::vector<int> target_powers;   // each target's power as resolution began; -1 if not a permanent
     int discarded = 0;                // the cards this ability's discard instructions have discarded so far
+    std::vector<int> discarded_cards{};   // lane Y: the identities of the cards the last discard instruction discarded
     int discarded_nonland = 0;        // ... and how many of them weren't land cards
     unsigned discarded_types = 0;     // lane W: the card types (bits by card_type) among them
     int moved_mana_value = 0;         // the total mana value of the cards the last top_to_hand moved

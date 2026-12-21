@@ -20,6 +20,8 @@
 #include <utility>
 
 namespace {
+int source_counters(const Battle& b, int source_object_id, const std::string& kind);
+
 bool condition_holds(const Battle& b, const stack_entry& entry, const resolution_progress& progress,
                      const effect& instruction) {
     const effect_condition condition = instruction.condition;
@@ -35,6 +37,8 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::delirium: return has_delirium(b, entry.controller);
         case effect_condition::no_delirium: return !has_delirium(b, entry.controller);
         case effect_condition::alternative_paid: return entry.alternative;
+        case effect_condition::source_counters_at_least:   // lane Y (Malcolm)
+            return source_counters(b, entry.source_object_id, instruction.counter_kind) >= instruction.condition_count;
         case effect_condition::no_source_counters: return true;   // resolution checks the source
         case effect_condition::controls_at_least: return true;    // resolution counts with the filter
         case effect_condition::graveyard_at_least: return true;   // resolution counts with condition_count
@@ -515,6 +519,8 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                         for (int kind = 0; kind <= static_cast<int>(card_type::planeswalker); ++kind)
                             if (engine_detail::definition_at(b, *location).has_type(static_cast<card_type>(kind)))
                                 progress.discarded_types |= 1u << kind;
+                progress.discarded_cards.clear();   // lane Y: "the discarded card"
+                for (int id : held) progress.discarded_cards.push_back(identity_of(b, id));
                 engine_detail::discard_cards(b, held);
                 progress.discarded += static_cast<int>(held.size());   // "then draw that many"
                 break;
@@ -1470,6 +1476,38 @@ bool resolve_cast_exiled(Battle& b, const stack_entry& entry, resolution_progres
     return true;
 }
 
+// Lane Y (Malcolm): "you may cast the discarded card without paying its mana cost": the card the ability's
+// last discard put into a graveyard (or, by a replacement, exile), cast now (cast_during_resolution). True
+// if resolution has to wait for the answer.
+bool resolve_cast_discarded(Battle& b, const stack_entry& entry, resolution_progress& progress,
+                            const effect& instruction) {
+    int id = 0;
+    if (!progress.discarded_cards.empty()) {
+        const auto find = [&](const auto& cards) {
+            for (const auto& each : cards)
+                if (each.identity.id == progress.discarded_cards.front()) id = each.id;
+        };
+        for (const auto& player : b.players) find(player.graveyard);
+        find(b.exile);
+    }
+    if (progress.optional_answer) {   // cast, or declined
+        progress.did_optional = *progress.optional_answer;
+        progress.optional_answer.reset();
+        if (id > 0) engine_detail::revoke_cast_permissions(b, id);
+        return false;
+    }
+    progress.did_optional = false;
+    if (id == 0 || !condition_holds(b, entry, progress, instruction)) return false;
+    // A land card can't be cast.
+    if (!grant_temporary_cast_permission(b, entry.controller, id, mana_cost{}, false, false, {})) return false;
+    optional_choice_request request{b.priority.next_search_id++, entry.controller, entry.source->card_name,
+                                    "cast " + engine_detail::definition_at(b, *engine_detail::locate_card(b, id)).card_name +
+                                        " without paying its mana cost"};
+    request.cast_object_id = id;
+    progress.choice = std::move(request);
+    return true;
+}
+
 // Lane V, hideaway: "you may play the exiled card without paying its mana cost": the card the
 // source's hideaway exiled, if it is still in exile, cast now (cast_during_resolution). True if
 // resolution has to wait for the answer.
@@ -1877,6 +1915,12 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         if (instruction.action == effect_action::cascade) {   // lane U
             if (resolve_cascade(b, entry, progress)) return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::cast_discarded) {   // lane Y
+            if (resolve_cast_discarded(b, entry, progress, instruction)) return;
             ++progress.next_effect;
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;

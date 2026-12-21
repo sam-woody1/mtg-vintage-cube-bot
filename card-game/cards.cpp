@@ -326,6 +326,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"let_controller_draw", effect_action::let_controller_draw},                            // lane Y
     {"mill_for_life_loss", effect_action::mill_for_life_loss},                              // lane Y
     {"enter_attacking", effect_action::enter_attacking},                                    // lane Y
+    {"cast_discarded", effect_action::cast_discarded},                                      // lane Y
     {"get_experience", effect_action::get_experience},                                      // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
@@ -1440,6 +1441,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "delirium") e.condition = effect_condition::delirium;
             else if (condition == "no_delirium") e.condition = effect_condition::no_delirium;
             else if (condition == "alternative_paid") e.condition = effect_condition::alternative_paid;
+            else if (condition == "source_counters_at_least")   // lane Y (Malcolm)
+                e.condition = effect_condition::source_counters_at_least;
             else if (condition == "no_source_counters") e.condition = effect_condition::no_source_counters;
             else if (condition == "controls_at_least") e.condition = effect_condition::controls_at_least;
             else if (condition == "graveyard_at_least") e.condition = effect_condition::graveyard_at_least;
@@ -1480,10 +1483,11 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         const bool nth = e.condition == effect_condition::nth_resolution ||
                          e.condition == effect_condition::not_nth_resolution;
         if ((e.condition_count > 0) != (counts || e.condition == effect_condition::graveyard_at_least || nth ||
+                                        e.condition == effect_condition::source_counters_at_least ||
                                         e.condition == effect_condition::library_at_most))
             throw std::runtime_error(
-                "controls_at_least, graveyard_at_least, nth_resolution, not_nth_resolution and library_at_most need a "
-                "positive condition_count, and only they have one");
+                "controls_at_least, graveyard_at_least, nth_resolution, not_nth_resolution, source_counters_at_least and "
+                "library_at_most need a positive condition_count, and only they have one");
         // "If this is the second time this ability has resolved this turn": a permanent's ability.
         if (nth && e.event != effect_event::activated && e.event != effect_event::triggered)
             throw std::runtime_error("nth_resolution and not_nth_resolution are for activated and triggered abilities");
@@ -2378,9 +2382,15 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::return_it_from_graveyard &&
         e.action != effect_action::return_graveyard_to_battlefield &&   // lane U: "with a lifelink counter on it"
         e.action != effect_action::linked_to_battlefield && e.action != effect_action::play_marked_exiled &&   // lane W
-        e.action != effect_action::mill_for_life_loss)   // lane Y
+        e.action != effect_action::mill_for_life_loss &&   // lane Y
+        e.condition != effect_condition::source_counters_at_least)
         fail("counter_kind is for put_counters, double_counters, remove_counters, remove_counter_or_sacrifice "
              "and the no_source_counters condition");
+    if (e.condition == effect_condition::source_counters_at_least &&   // lane Y
+        (e.counter_kind.empty() || !c.is_permanent() || e.event == effect_event::cast ||
+         e.action == effect_action::put_counters || e.action == effect_action::double_counters ||
+         e.action == effect_action::remove_counters || e.action == effect_action::remove_counter_or_sacrifice))
+        fail("source_counters_at_least needs counter_kind, on a permanent's ability whose action doesn't use counters");
     if (e.condition == effect_condition::no_source_counters &&
         (e.counter_kind.empty() || !c.is_permanent() || e.event != effect_event::activated ||
          e.action == effect_action::put_counters || e.action == effect_action::double_counters ||
@@ -3127,6 +3137,15 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::get_energy:   // lane T: "you get {E}{E}"
             if (t != target_kind::you || e.amount <= 0 || e.optional || e.condition == effect_condition::if_you_didnt)
                 fail("get_energy has target 'you' and a positive amount");
+            break;
+        case effect_action::cast_discarded:   // lane Y (Malcolm)
+            if (t != target_kind::you || e.amount != 0 || !e.optional || e.event == effect_event::cast ||
+                std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                    return &earlier < &e && earlier.action == effect_action::discard && earlier.target == target_kind::you &&
+                           earlier.amount == 1 && earlier.event == e.event && earlier.ability_index == e.ability_index;
+                }))
+                fail("cast_discarded is an ability's 'you may' (optional 1, target 'you', amount 0) after its discard of "
+                     "one card by 'you'");
             break;
         case effect_action::get_experience:   // lane Y
             if (t != target_kind::you || e.amount <= 0 || e.optional)
