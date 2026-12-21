@@ -75,6 +75,14 @@ bool caster_matches(trigger_player player, int controller, int caster) {
 }
 }
 
+bool has_city_blessing(const Battle& b, int player) {
+    const Player& state = b.players[player];
+    return state.city_blessing ||
+           (state.battlefield.size() >= 10 &&
+            std::any_of(state.battlefield.begin(), state.battlefield.end(),
+                        [&](const permanent& each) { return current_has_keyword(b, each, keyword::ascend); }));
+}
+
 std::vector<active_static> active_statics(const Battle& b) {
     std::vector<active_static> result;
     for (const auto& player : b.players)

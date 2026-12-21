@@ -29,6 +29,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1005, 'Creature');
 INSERT INTO card_subtypes VALUES (1005, 'Human'), (1005, 'Cleric');
 
+-- Ocelot Pride (CubeList.txt line 6) https://scryfall.com/card/mh3/38/ocelot-pride
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1006, 'Ocelot Pride', '{W}', 'First strike, lifelink
+Ascend (If you control ten or more permanents, you get the city''s blessing for the rest of the game.)
+At the beginning of your end step, if you gained life this turn, create a 1/1 white Cat creature token. Then if you have the city''s blessing, for each token you control that entered this turn, create a token that''s a copy of it.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1006, 'Creature');
+INSERT INTO card_subtypes VALUES (1006, 'Cat');
+INSERT INTO card_keywords VALUES (1006, 'lifelink'), (1006, 'ascend'), (1006, 'first_strike');
+
 -- Thraben Inspector (CubeList.txt line 7) https://scryfall.com/card/inr/45/thraben-inspector
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1007, 'Thraben Inspector', '{W}', 'When this creature enters, investigate. (Create a Clue token. It''s an artifact with "{2}, Sacrifice this token: Draw a card.")', 1, 2, NULL);

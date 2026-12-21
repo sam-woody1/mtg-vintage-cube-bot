@@ -290,7 +290,9 @@ enum class effect_action {
     // copy of it; if the exiled card is a land card, repeat.
     random_permanent_copy,
     // "You may exile eight cards from your graveyard" (target 'you', amount N, optional 1): the player picks them.
-    exile_own_graveyard
+    exile_own_graveyard,
+    // Ocelot Pride (target 'none'): for each token you control that entered this turn, create a token that's a copy of it.
+    copy_new_tokens
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -370,6 +372,8 @@ enum class keyword {
     reconfigure,
     devoid,          // lane T: "This card has no color" (rule 702.114): its mana cost gives it no colors
     cascade,         // lane U: the loader adds its cast trigger (rule 702.85)
+    // Lane Y, ascend (rule 702.131): its controller gets the city's blessing with ten or more permanents.
+    ascend,
     improvise,       // lane U: tap artifacts you control to pay for generic mana (rule 702.126; cost_choice::tap_ids)
     // Lane V: daybound and nightbound (rule 702.145), on a transforming card's front and back face:
     // the permanent transforms as it becomes night (daybound) or day (nightbound), and a daybound
@@ -539,6 +543,7 @@ enum class effect_condition {
     delirium,       // its controller has delirium as it resolves (four or more card types in their graveyard)
     no_delirium,
     alternative_paid,   // the spell was cast for its alternative cost ("If the {1}{B} cost was paid")
+    city_blessing,              // lane Y: its controller has the city's blessing (ascend)
     opponent_lost_life,         // lane Y: an opponent lost life this turn
     source_counters_at_least,   // lane Y: the source has condition_count or more counter_kind counters
     no_source_counters, // the source has no counters of counter_kind ("if there are no charge counters on it")
@@ -961,6 +966,7 @@ struct triggered_ability {
     int gained = 0;
     // Lane Y (Oath of Druids, step_begins): only if the player whose step it is controls fewer creatures than
     // their opponent, who can be targeted (engine_detail::oath_applies).
+    bool if_gained_life = false;   // lane Y: "if you gained life this turn"
     bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
     bool fewer_creatures = false;
 };

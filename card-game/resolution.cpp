@@ -37,6 +37,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::delirium: return has_delirium(b, entry.controller);
         case effect_condition::no_delirium: return !has_delirium(b, entry.controller);
         case effect_condition::alternative_paid: return entry.alternative;
+        case effect_condition::city_blessing: return has_city_blessing(b, entry.controller);   // lane Y
         case effect_condition::opponent_lost_life: return b.players[1 - entry.controller].lost_life_this_turn;   // lane Y
         case effect_condition::source_counters_at_least:   // lane Y (Malcolm)
             return source_counters(b, entry.source_object_id, instruction.counter_kind) >= instruction.condition_count;
@@ -750,6 +751,14 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::additional_combat:   // lane Y (Fear of Missing Out): after this combat phase
             if (b.step >= turn_step::begin_combat && b.step <= turn_step::end_combat) ++b.extra_combats;
             return false;
+        case effect_action::copy_new_tokens: {   // lane Y (Ocelot Pride)
+            std::vector<card_ref> copies;
+            for (const auto& each : b.players[entry.controller].battlefield)
+                if (each.source->token && each.entered_turn == b.turn_number)
+                    copies.push_back(card_ref{engine_detail::copiable_values(*each.source, true)});
+            for (const auto& each : copies) create_tokens(b, entry.controller, each, 1);
+            return must_wait();
+        }
         case effect_action::random_permanent_copy: {   // lane Y (Sin)
             std::vector<int> ids;
             for (const auto& each : b.players[entry.controller].graveyard)

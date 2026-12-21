@@ -106,6 +106,8 @@ handWrittenKeywords.add("ninjutsu");
 // So are incubate and overload (a card_cost_options row with 'overloaded' effect rows).
 handWrittenKeywords.add("incubate");
 handWrittenKeywords.add("overload");
+// Ascend is a keyword of the engine.
+supportedKeywords.set("ascend", "ascend");
 // Named abilities.
 handWrittenKeywords.add("genius industrialist");
 

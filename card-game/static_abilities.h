@@ -24,6 +24,9 @@ bool any_characteristic_statics(const Battle& b);
 bool static_affects(const Battle& b, const active_static& active, const permanent& object);
 
 // Four or more card types among the cards in the player's graveyard.
+// Lane Y, ascend (rule 702.131): the player has the city's blessing, or gets it now (a permanent with ascend and ten
+// or more permanents). State-based checks keep it (Player::city_blessing).
+bool has_city_blessing(const Battle& b, int player);
 bool has_delirium(const Battle& b, int player);
 // The number of card types among cards in all graveyards (Lhurgoyfs).
 int graveyard_card_types(const Battle& b);

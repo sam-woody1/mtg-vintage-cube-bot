@@ -4687,6 +4687,19 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1086, 1, 'triggered', 'exile_own_graveyard', 8, 'you', 2, NULL, 1, NULL),
     (1086, 2, 'triggered', 'prepare', 0, 'self', 2, NULL, NULL, 'if_you_did'),
     (4086, 1, 'cast', 'draw', 3, 'player', 1, NULL, NULL, NULL);
+
+-- Ocelot Pride: First strike, lifelink / Ascend / At the beginning of your end step, if you gained life this turn,
+-- create a 1/1 white Cat creature token. Then if you have the city's blessing, for each token you control that
+-- entered this turn, create a token that's a copy of it. (The keywords are generated.)
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3692, 'White Cat', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3692, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3692, 'Cat');
+INSERT INTO token_cards (card_id, colors) VALUES (3692, 'W');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, if_gained_life)
+    VALUES (1006, 1, 'step_begins', 'any', 'you', 'end', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, condition) VALUES
+    (1006, 1, 'triggered', 'create_token', 1, 'you', 1, 3692, NULL),
+    (1006, 2, 'triggered', 'copy_new_tokens', 0, 'none', 1, NULL, 'city_blessing');
 -- (lane Y cube rows end)
 
 COMMIT;

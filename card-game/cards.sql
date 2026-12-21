@@ -730,6 +730,8 @@ CREATE TABLE card_triggers (
     -- Lane Y: 1, an intervening "if there are four or more card types among cards in your graveyard"; each of
     -- its effect rows checks it again with condition 'delirium'.
     if_delirium INTEGER NOT NULL DEFAULT 0 CHECK (if_delirium IN (0, 1)),
+    -- Lane Y: 1, an intervening "if you gained life this turn" (which can't stop being true that turn).
+    if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
     -- Lane Y: 1, "whenever this creature attacks for the first time each turn" (attacks, subject 'self').
     first_attack_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (first_attack_each_turn IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
@@ -1236,6 +1238,8 @@ CREATE TABLE card_triggers (
 --   (create_token, target 'you', amount 0): one for each you have.
 --   exile_own_graveyard (target 'you', amount N, optional 1): "you may exile N cards from your graveyard", offered
 --   only with that many there; the player picks them one at a time. 'if_you_did' rows follow it.
+--   copy_new_tokens (target 'none', amount 0): for each token you control that entered this turn, create a token
+--   that's a copy of it (Ocelot Pride).
 --   random_permanent_copy (target 'none', amount 0): exile a permanent card from your graveyard at random, then
 --   create a tapped token that's a copy of that card; if it was a land card, repeat this (Sin).
 --   return_this_card (target 'none', amount 0; a stays_in_graveyard ability's effect): the card returns from
@@ -1279,6 +1283,7 @@ CREATE TABLE card_effects (
                                         'monarch', 'it_returned_to_you', 'not_escaped', 'sacrificed_matches',
                                         'looked_at_library', 'another_target', 'source_saddled',
                                         'source_not_saddled', 'source_counters_at_least',   -- lane Y
+                                        'city_blessing',            -- lane Y: you have the city's blessing (ascend)
                                         'opponent_lost_life',       -- lane Y: an opponent lost life this turn
                                         'library_at_most')),   -- lane V: a library has condition_count or fewer cards
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;

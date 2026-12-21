@@ -71,6 +71,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     if (ability.if_graveyard_count > 0 &&
         static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
     if (ability.if_delirium && !has_delirium(b, controller)) return;   // lane Y
+    if (ability.if_gained_life && !b.players[controller].gained_life_this_turn) return;   // lane Y
     if (ability.condition.first_attack) {   // lane Y: "attacks for the first time each turn"
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->attack_count != 1) return;

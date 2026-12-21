@@ -334,6 +334,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"get_experience", effect_action::get_experience},                                      // lane Y
     {"random_permanent_copy", effect_action::random_permanent_copy},                        // lane Y
     {"exile_own_graveyard", effect_action::exile_own_graveyard},                            // lane Y
+    {"copy_new_tokens", effect_action::copy_new_tokens},                                    // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
@@ -429,6 +430,7 @@ static keyword parse_keyword(std::string_view text) {
     if (text == "reconfigure") return keyword::reconfigure;   // lane R
     if (text == "devoid") return keyword::devoid;             // lane T
     if (text == "cascade") return keyword::cascade;           // lane U
+    if (text == "ascend") return keyword::ascend;             // lane Y
     if (text == "improvise") return keyword::improvise;       // lane U
     if (text == "daybound") return keyword::daybound;         // lane V
     if (text == "nightbound") return keyword::nightbound;     // lane V
@@ -1448,6 +1450,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "delirium") e.condition = effect_condition::delirium;
             else if (condition == "no_delirium") e.condition = effect_condition::no_delirium;
             else if (condition == "alternative_paid") e.condition = effect_condition::alternative_paid;
+            else if (condition == "city_blessing") e.condition = effect_condition::city_blessing;   // lane Y
             else if (condition == "opponent_lost_life") e.condition = effect_condition::opponent_lost_life;   // lane Y
             else if (condition == "source_counters_at_least")   // lane Y (Malcolm)
                 e.condition = effect_condition::source_counters_at_least;
@@ -2224,6 +2227,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::enter_attacking ||
                            e.action == effect_action::return_this_card ||
                            e.action == effect_action::random_permanent_copy ||
+                           e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::additional_combat;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
@@ -3189,6 +3193,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                 e.condition != effect_condition::none)
                 fail("exile_own_graveyard is a 'you may' (optional 1) with target 'you', a positive amount and no condition");
             break;
+        case effect_action::copy_new_tokens:
         case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
             if (e.optional) fail("this action isn't optional");
             break;
@@ -3680,6 +3685,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
     ability.fewer_creatures = row.flag("if_fewer_creatures");
     if (ability.fewer_creatures && (condition.event != trigger_event::step_begins || ability.granted))
         throw std::runtime_error("if_fewer_creatures is for a permanent's own step_begins trigger");
+    ability.if_gained_life = row.flag("if_gained_life");   // lane Y
+    if (ability.if_gained_life && ability.granted)
+        throw std::runtime_error("if_gained_life is for a permanent's own trigger");
     ability.if_delirium = row.flag("if_delirium");   // lane Y
     if (ability.if_delirium && ability.granted) throw std::runtime_error("if_delirium is for a permanent's own trigger");
     condition.first_attack = row.flag("first_attack_each_turn");

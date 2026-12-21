@@ -35,7 +35,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Winds of Abandon",
     "Kaito, Bane of Nightmares",
     "Sin, Spira's Punishment",
-    "Emeritus of Ideation // Ancestral Recall"};
+    "Emeritus of Ideation // Ancestral Recall",
+    "Ocelot Pride"};
 
 namespace {
 target player_target(int player) {
@@ -857,6 +858,38 @@ void test_emeritus_of_ideation(const std::vector<card>& deck, const std::vector<
                name, "you pick the eight");
     }
 }
+
+void test_ocelot_pride(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Ocelot Pride";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(1, 0, 0, 0, 0, 0)), name, "cast for {W}");
+    const int pride = f.first(0, name);
+    report(pride && current_has_keyword(f.b, *f.object(pride), keyword::lifelink) &&
+               current_has_keyword(f.b, *f.object(pride), keyword::first_strike),
+           name, "first strike, lifelink");
+    const auto end_step = [&](int permanents, bool life) {
+        fixture g(deck, all);
+        g.b.players[0].hand.clear();
+        g.field(0, name);
+        while (static_cast<int>(g.b.players[0].battlefield.size()) < permanents) g.field(0, "Forest");
+        advance_to(g.b, turn_step::main2);
+        if (life) gain_life(g.b.players[0], 1);
+        advance_to(g.b, turn_step::end);
+        resolve_pending(g.b);
+        return std::pair<int, bool>{g.count(0, "White Cat"), g.b.players[0].city_blessing};
+    };
+    report(end_step(3, false).first == 0, name, "no life gained: no Cat");
+    report(end_step(3, true) == std::pair<int, bool>{1, false}, name, "life gained: a Cat");
+    report(end_step(9, true) == std::pair<int, bool>{2, true}, name,
+           "the Cat is the tenth permanent: the city's blessing, and a copy of the Cat");
+    fixture g(deck, all);
+    g.field(0, name);
+    for (int i = 0; i < 9; ++i) g.field(0, "Forest");
+    check_state_based_actions(g.b);
+    g.b.players[0].battlefield.resize(1);
+    check_state_based_actions(g.b);
+    report(g.b.players[0].city_blessing && !g.b.players[1].city_blessing, name, "the blessing lasts for the rest of the game");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -877,4 +910,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_kaito(deck, all);
     test_sin(deck, all);
     test_emeritus_of_ideation(deck, all);
+    test_ocelot_pride(deck, all);
 }
