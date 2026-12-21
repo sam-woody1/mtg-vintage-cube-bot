@@ -3206,6 +3206,15 @@ INSERT INTO card_types VALUES (1445, 'Creature');
 INSERT INTO card_supertypes VALUES (1445, 'Legendary');
 INSERT INTO card_subtypes VALUES (1445, 'Elf'), (1445, 'Advisor');
 
+-- Sin, Spira's Punishment (CubeList.txt line 446) https://scryfall.com/card/fin/242/sin-spiras-punishment
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1446, 'Sin, Spira''s Punishment', '{4}{B}{G}{U}', 'Flying
+Whenever Sin enters or attacks, exile a permanent card from your graveyard at random, then create a tapped token that''s a copy of that card. If the exiled card is a land card, repeat this process.', 7, 7, NULL);
+INSERT INTO card_types VALUES (1446, 'Creature');
+INSERT INTO card_supertypes VALUES (1446, 'Legendary');
+INSERT INTO card_subtypes VALUES (1446, 'Leviathan'), (1446, 'Avatar');
+INSERT INTO card_keywords VALUES (1446, 'flying');
+
 -- Omnath, Locus of Creation (CubeList.txt line 448) https://scryfall.com/card/znr/232/omnath-locus-of-creation
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1448, 'Omnath, Locus of Creation', '{R}{G}{W}{U}', 'When Omnath enters, draw a card.

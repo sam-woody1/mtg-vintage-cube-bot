@@ -285,7 +285,10 @@ enum class effect_action {
     get_experience,     // "you get an experience counter": `amount` of them
     // "Return this card from your graveyard to the battlefield tapped" (target 'none'; the effect of a
     // stays_in_graveyard ability).
-    return_this_card
+    return_this_card,
+    // Sin (target 'none'): exile a permanent card from your graveyard at random, then create a tapped token that's a
+    // copy of it; if the exiled card is a land card, repeat.
+    random_permanent_copy
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

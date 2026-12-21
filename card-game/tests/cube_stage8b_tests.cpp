@@ -33,7 +33,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Fear of Missing Out",
     "Sunfall",
     "Winds of Abandon",
-    "Kaito, Bane of Nightmares"};
+    "Kaito, Bane of Nightmares",
+    "Sin, Spira's Punishment"};
 
 namespace {
 target player_target(int player) {
@@ -779,6 +780,31 @@ void test_kaito(const std::vector<card>& deck, const std::vector<card>& all) {
     report(ninja && h.object(ninja)->attacking && h.object(ninja)->tapped && h.counters(ninja, "loyalty") == 4, name,
            "he enters tapped and attacking");
 }
+
+void test_sin(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Sin, Spira's Punishment";
+    fixture f(deck, all);
+    add_to_graveyard(f.b, 0, f.get("Forest"));
+    add_to_graveyard(f.b, 0, f.get("Forest"));
+    add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
+    const std::size_t exile = f.b.exile.size();
+    report(f.cast(name, pool_of(0, 1, 1, 0, 1, 4)), name, "cast for {4}{B}{G}{U}");
+    resolve_pending(f.b);
+    report(f.count(0, "Forest") == 2 && f.b.exile.size() == exile + 2 && f.b.players[0].graveyard.size() == 1, name,
+           "each exiled land repeats the process; the instant stays in the graveyard");
+    const int forest = f.first(0, "Forest");
+    report(forest && f.object(forest)->tapped && f.object(forest)->source->token, name, "the copies are tapped tokens");
+
+    fixture g(deck, all);
+    const int sin = g.field(0, name);
+    add_to_graveyard(g.b, 0, g.get("Grizzly Bear"));
+    add_to_graveyard(g.b, 0, g.get("Grizzly Bear"));
+    advance_to(g.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(g.b, {g.index_of(0, sin)}));
+    resolve_pending(g.b);
+    report(g.count(0, "Grizzly Bear") == 1 && g.b.players[0].graveyard.size() == 1, name,
+           "attacks: one creature card, and no repeat");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -797,4 +823,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_sunfall(deck, all);
     test_winds_of_abandon(deck, all);
     test_kaito(deck, all);
+    test_sin(deck, all);
 }

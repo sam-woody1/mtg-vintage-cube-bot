@@ -750,6 +750,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::additional_combat:   // lane Y (Fear of Missing Out): after this combat phase
             if (b.step >= turn_step::begin_combat && b.step <= turn_step::end_combat) ++b.extra_combats;
             return false;
+        case effect_action::random_permanent_copy: {   // lane Y (Sin)
+            std::vector<int> ids;
+            for (const auto& each : b.players[entry.controller].graveyard)
+                if (each.source->is_permanent() || each.source->has_type(card_type::land)) ids.push_back(each.id);
+            if (ids.empty()) return false;
+            engine_rng::shuffle(ids, b.rng);
+            const card_ref exiled = definition_at(b, *locate_card(b, ids.front()));
+            if (!move_card(b, ids.front(), {zone::exile})) return must_wait();
+            create_tokens(b, entry.controller, card_ref{engine_detail::copiable_values(*exiled, true)}, 1, true);
+            if (exiled->has_type(card_type::land)) --progress.next_effect;   // "repeat this process"
+            return must_wait();
+        }
         case effect_action::return_this_card: {   // lane Y (Otharri)
             const auto location = locate_card(b, entry.hand_card_id);
             if (!location || location->area != zone::graveyard) return false;

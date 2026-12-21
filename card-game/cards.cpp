@@ -332,6 +332,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"additional_combat", effect_action::additional_combat},                                // lane Y
     {"cast_discarded", effect_action::cast_discarded},                                      // lane Y
     {"get_experience", effect_action::get_experience},                                      // lane Y
+    {"random_permanent_copy", effect_action::random_permanent_copy},                        // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
@@ -2221,6 +2222,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::oath_reveal ||   // lane Y
                            e.action == effect_action::enter_attacking ||
                            e.action == effect_action::return_this_card ||
+                           e.action == effect_action::random_permanent_copy ||
                            e.action == effect_action::additional_combat;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
@@ -3180,6 +3182,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::get_experience:   // lane Y
             if (t != target_kind::you || e.amount <= 0 || e.optional)
                 fail("get_experience has target 'you' and a positive amount");
+            break;
+        case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
+            if (e.optional) fail("this action isn't optional");
             break;
         case effect_action::return_this_card:   // lane Y (Otharri)
             if (e.event != effect_event::activated || e.optional || e.condition != effect_condition::none ||

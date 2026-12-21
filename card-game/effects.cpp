@@ -279,6 +279,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::additional_combat:
         case effect_action::incubate:
         case effect_action::return_this_card:
+        case effect_action::random_permanent_copy:
         case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
         case effect_action::return_and_attach:   // auras.cpp
         case effect_action::sacrifice_returned:

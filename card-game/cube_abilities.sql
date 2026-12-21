@@ -4666,6 +4666,15 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1385, 2, 'activated', 'draw', 1, 'you', 3, NULL, NULL, NULL, NULL, 'opponent_lost_life', NULL),
     (1385, 1, 'activated', 'tap', 0, 'creature', 4, NULL, NULL, NULL, NULL, NULL, NULL),
     (1385, 2, 'activated', 'put_counters', 2, 'previous_target', 4, NULL, NULL, NULL, NULL, NULL, 'stun');
+
+-- Sin, Spira's Punishment: Flying / Whenever Sin enters or attacks, exile a permanent card from your graveyard at
+-- random, then create a tapped token that's a copy of that card. If the exiled card is a land card, repeat this
+-- process. (Two triggers with the same instruction.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1446, 1, 'enters', 'self'), (1446, 2, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1446, 1, 'triggered', 'random_permanent_copy', 0, 'none', 1),
+    (1446, 1, 'triggered', 'random_permanent_copy', 0, 'none', 2);
 -- (lane Y cube rows end)
 
 COMMIT;
