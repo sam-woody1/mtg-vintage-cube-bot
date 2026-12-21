@@ -4700,6 +4700,14 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, condition) VALUES
     (1006, 1, 'triggered', 'create_token', 1, 'you', 1, 3692, NULL),
     (1006, 2, 'triggered', 'copy_new_tokens', 0, 'none', 1, NULL, 'city_blessing');
+
+-- Nadu, Winged Wisdom: Flying / Creatures you control have "Whenever this creature becomes the target of a spell or
+-- ability, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it
+-- into your hand. This ability triggers only twice each turn." (One trigger of Nadu's, limited for each creature.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player, object_times_each_turn)
+    VALUES (1435, 1, 'becomes_target', 'any', 'creature you_control', 'any', 2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1435, 1, 'triggered', 'reveal_top_land', 0, 'none', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

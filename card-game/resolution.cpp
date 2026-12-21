@@ -751,6 +751,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::additional_combat:   // lane Y (Fear of Missing Out): after this combat phase
             if (b.step >= turn_step::begin_combat && b.step <= turn_step::end_combat) ++b.extra_combats;
             return false;
+        case effect_action::reveal_top_land: {   // lane Y (Nadu)
+            Player& player = b.players[entry.controller];
+            if (player.library.empty()) return false;
+            const int id = player.library.back().id;
+            if (player.library.back().source->has_type(card_type::land)) {
+                move_card(b, id, {zone::battlefield, entry.controller});
+            } else if (const auto in_hand = move_card(b, id, {zone::hand})) {   // it was revealed
+                auto& seen = b.players[entry.controller].hand_seen_by_opponent;
+                if (std::find(seen.begin(), seen.end(), *in_hand) == seen.end()) seen.push_back(*in_hand);
+            }
+            return must_wait();
+        }
         case effect_action::copy_new_tokens: {   // lane Y (Ocelot Pride)
             std::vector<card_ref> copies;
             for (const auto& each : b.players[entry.controller].battlefield)

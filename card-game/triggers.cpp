@@ -163,6 +163,17 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         if (turn == b.turn_number) return;
         turn = b.turn_number;
     }
+    if (ability.condition.object_limit > 0) {   // lane Y (Nadu)
+        permanent* object = find_permanent(b, event.object_id);
+        if (!object) return;
+        auto& [turn, times] = object->limited_triggers[{source_id, ability_index}];
+        if (turn != b.turn_number) {
+            turn = b.turn_number;
+            times = 0;
+        }
+        if (times >= ability.condition.object_limit) return;
+        ++times;
+    }
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
     entry.event_batch = event.batch;

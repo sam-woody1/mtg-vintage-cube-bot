@@ -335,6 +335,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"random_permanent_copy", effect_action::random_permanent_copy},                        // lane Y
     {"exile_own_graveyard", effect_action::exile_own_graveyard},                            // lane Y
     {"copy_new_tokens", effect_action::copy_new_tokens},                                    // lane Y
+    {"reveal_top_land", effect_action::reveal_top_land},                                    // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
@@ -2228,6 +2229,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::return_this_card ||
                            e.action == effect_action::random_permanent_copy ||
                            e.action == effect_action::copy_new_tokens ||
+                           e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::additional_combat;
     if (no_target && (t != target_kind::none || e.amount != 0)) fail("this action takes no targets and amount 0");
     // These two take no target but have an amount, checked with their action.
@@ -3194,6 +3196,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("exile_own_graveyard is a 'you may' (optional 1) with target 'you', a positive amount and no condition");
             break;
         case effect_action::copy_new_tokens:
+        case effect_action::reveal_top_land:
         case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
             if (e.optional) fail("this action isn't optional");
             break;
@@ -3685,6 +3688,11 @@ static triggered_ability read_trigger_row(const named_row& row) {
     ability.fewer_creatures = row.flag("if_fewer_creatures");
     if (ability.fewer_creatures && (condition.event != trigger_event::step_begins || ability.granted))
         throw std::runtime_error("if_fewer_creatures is for a permanent's own step_begins trigger");
+    condition.object_limit = row.integer("object_times_each_turn");   // lane Y (Nadu)
+    if (condition.object_limit < 0 ||
+        (condition.object_limit > 0 && (condition.event != trigger_event::becomes_target || ability.granted ||
+                                        condition.once_each_turn)))
+        throw std::runtime_error("object_times_each_turn is for a permanent's own becomes_target trigger");
     ability.if_gained_life = row.flag("if_gained_life");   // lane Y
     if (ability.if_gained_life && ability.granted)
         throw std::runtime_error("if_gained_life is for a permanent's own trigger");

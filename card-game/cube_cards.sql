@@ -3162,6 +3162,15 @@ INSERT INTO card_supertypes VALUES (4434, 'Legendary');
 INSERT INTO card_subtypes VALUES (4434, 'Tamiyo');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1434, 4434, 'transform', 'GU');
 
+-- Nadu, Winged Wisdom (CubeList.txt line 435) https://scryfall.com/card/mh3/193/nadu-winged-wisdom
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1435, 'Nadu, Winged Wisdom', '{1}{G}{U}', 'Flying
+Creatures you control have "Whenever this creature becomes the target of a spell or ability, reveal the top card of your library. If it''s a land card, put it onto the battlefield. Otherwise, put it into your hand. This ability triggers only twice each turn."', 3, 4, NULL);
+INSERT INTO card_types VALUES (1435, 'Creature');
+INSERT INTO card_supertypes VALUES (1435, 'Legendary');
+INSERT INTO card_subtypes VALUES (1435, 'Bird'), (1435, 'Wizard');
+INSERT INTO card_keywords VALUES (1435, 'flying');
+
 -- Oko, Thief of Crowns (CubeList.txt line 436) https://scryfall.com/card/eld/197/oko-thief-of-crowns
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1436, 'Oko, Thief of Crowns', '{1}{G}{U}', '+2: Create a Food token. (It''s an artifact with "{2}, {T}, Sacrifice this token: You gain 3 life.")

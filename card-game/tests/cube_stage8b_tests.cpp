@@ -36,7 +36,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Kaito, Bane of Nightmares",
     "Sin, Spira's Punishment",
     "Emeritus of Ideation // Ancestral Recall",
-    "Ocelot Pride"};
+    "Ocelot Pride",
+    "Nadu, Winged Wisdom"};
 
 namespace {
 target player_target(int player) {
@@ -890,6 +891,41 @@ void test_ocelot_pride(const std::vector<card>& deck, const std::vector<card>& a
     check_state_based_actions(g.b);
     report(g.b.players[0].city_blessing && !g.b.players[1].city_blessing, name, "the blessing lasts for the rest of the game");
 }
+
+void test_nadu(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Nadu, Winged Wisdom";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 1, 0, 0, 1, 1)), name, "cast for {1}{G}{U}");
+    const int nadu = f.first(0, name);
+    const int bear = f.field(0, "Grizzly Bear");
+    const int theirs = f.field(1, "Grizzly Bear");
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    put_on_library_top(f.b, 0, f.get("Sol Ring"));
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    const auto bolt = [&](int id) {
+        const bool cast = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(id)}) != 0;
+        return cast;
+    };
+    const std::size_t library = f.b.players[0].library.size();
+    const std::size_t hand = f.hand(0);
+    report(bolt(nadu) && bolt(nadu) && bolt(nadu), name, "Nadu becomes a target three times");
+    resolve_pending(f.b);
+    report(f.count(0, "Forest") == 1 && f.hand(0) == hand + 1 && f.b.players[0].library.size() == library - 2, name,
+           "twice only: a land onto the battlefield, another card into your hand");
+    fixture g(deck, all);
+    g.field(0, name);
+    const int first = g.field(0, "Grizzly Bear");
+    const int second = g.field(0, "Grizzly Bear");
+    const int other = g.field(1, "Grizzly Bear");
+    for (int i = 0; i < 4; ++i) put_on_library_top(g.b, 0, g.get("Forest"));
+    for (int id : {first, second, other}) {
+        CHECK(g.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(id)}) != 0);
+        resolve_pending(g.b);
+    }
+    report(g.count(0, "Forest") == 2, name, "each creature you control has the ability; the opponent's don't");
+    CHECK(bear > 0 && theirs > 0);
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -911,4 +947,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_sin(deck, all);
     test_emeritus_of_ideation(deck, all);
     test_ocelot_pride(deck, all);
+    test_nadu(deck, all);
 }

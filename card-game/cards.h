@@ -292,7 +292,10 @@ enum class effect_action {
     // "You may exile eight cards from your graveyard" (target 'you', amount N, optional 1): the player picks them.
     exile_own_graveyard,
     // Ocelot Pride (target 'none'): for each token you control that entered this turn, create a token that's a copy of it.
-    copy_new_tokens
+    copy_new_tokens,
+    // Nadu (target 'none'): reveal the top card of your library: a land card goes onto the battlefield, another card
+    // into your hand.
+    reveal_top_land
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

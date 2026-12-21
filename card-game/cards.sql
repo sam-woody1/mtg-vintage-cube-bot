@@ -730,6 +730,9 @@ CREATE TABLE card_triggers (
     -- Lane Y: 1, an intervening "if there are four or more card types among cards in your graveyard"; each of
     -- its effect rows checks it again with condition 'delirium'.
     if_delirium INTEGER NOT NULL DEFAULT 0 CHECK (if_delirium IN (0, 1)),
+    -- Lane Y (becomes_target): at most this many times each turn for each permanent that becomes a target (0: no
+    -- limit). "Creatures you control have 'Whenever this creature becomes the target ... only twice each turn'".
+    object_times_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (object_times_each_turn >= 0),
     -- Lane Y: 1, an intervening "if you gained life this turn" (which can't stop being true that turn).
     if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
     -- Lane Y: 1, "whenever this creature attacks for the first time each turn" (attacks, subject 'self').
@@ -1238,6 +1241,8 @@ CREATE TABLE card_triggers (
 --   (create_token, target 'you', amount 0): one for each you have.
 --   exile_own_graveyard (target 'you', amount N, optional 1): "you may exile N cards from your graveyard", offered
 --   only with that many there; the player picks them one at a time. 'if_you_did' rows follow it.
+--   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it
+--   onto the battlefield, otherwise into your hand (Nadu).
 --   copy_new_tokens (target 'none', amount 0): for each token you control that entered this turn, create a token
 --   that's a copy of it (Ocelot Pride).
 --   random_permanent_copy (target 'none', amount 0): exile a permanent card from your graveyard at random, then
