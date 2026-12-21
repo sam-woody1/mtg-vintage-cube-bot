@@ -41,6 +41,12 @@ std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_c
                     found.push_back(&object);
         return found;
     }
+    if (purpose == permanent_choice_purpose::opponent_permanent) {   // lane X: `chooser` is whose permanents
+        for (const auto& object : b.players[chooser].battlefield)
+            if (object.controller == chooser && matches_filter(filter, permanent_filter_subject(b, object), chooser))
+                found.push_back(&object);
+        return found;
+    }
     if (purpose == permanent_choice_purpose::proliferate) {   // lane V: anything with a counter on it
         for (const auto& player : b.players)
             for (const auto& object : player.battlefield)
@@ -101,6 +107,7 @@ int minimum(const Battle& b, const permanent_choice_request& request) {
     switch (request.purpose) {
         case permanent_choice_purpose::sacrifice:
         case permanent_choice_purpose::counters:
+        case permanent_choice_purpose::opponent_permanent:   // lane X
         case permanent_choice_purpose::vote: return request.count;
         case permanent_choice_purpose::untap: return 0;
         case permanent_choice_purpose::pile:
@@ -121,8 +128,9 @@ void hold(Battle& b, const std::vector<int>& ids) {
 }
 
 bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_choice_purpose purpose, int count,
-                                           const target_filter& filter, int excluded_id, int vote_controller) {
-    const auto found = eligible(b, chooser, purpose, filter, excluded_id, vote_controller);
+                                           const target_filter& filter, int excluded_id, int vote_controller,
+                                           int owner) {
+    const auto found = eligible(b, owner >= 0 ? owner : chooser, purpose, filter, excluded_id, vote_controller);
     if (purpose == permanent_choice_purpose::keep) {
         // Nothing is sacrificed if every nonland permanent can be kept.
         if (best_keep(b, chooser, filter, found).size() == found.size()) return false;
@@ -140,7 +148,7 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
         return false;
     }
     b.priority.resolving->choice =
-        permanent_choice_request{b.priority.next_search_id++, chooser, purpose, picks, filter, excluded_id, -1,
+        permanent_choice_request{b.priority.next_search_id++, chooser, purpose, picks, filter, excluded_id, owner,
                                 vote_controller};
     return true;
 }

@@ -688,6 +688,8 @@ static bool do_permanent_choice(Battle& b, int player) {
     } else if (choice->purpose == permanent_choice_purpose::proliferate) {   // lane V
         std::cout << "Player " << player << ", proliferate: choose any number of permanents (-1 to stop). Each "
                      "gets another counter of each kind already there.\n";
+    } else if (choice->purpose == permanent_choice_purpose::opponent_permanent) {   // lane X: Chaos Defiler
+        std::cout << "Player " << player << ", choose " << choice->count << " of that player's permanent(s).\n";
     } else if (choice->purpose == permanent_choice_purpose::counters) {   // lane Q: amass
         std::cout << "Player " << player << ", choose " << choice->count << " permanent(s) to put the counters on.\n";
     } else

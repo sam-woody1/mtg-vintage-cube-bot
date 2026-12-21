@@ -383,6 +383,12 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::keep, 0, filter))
                     return true;
                 break;
+            case effect_action::destroy_chosen_random:   // lane X: you choose one of that opponent's permanents
+                if (engine_detail::start_permanent_choice(b, entry.controller,
+                                                          permanent_choice_purpose::opponent_permanent, 1, filter,
+                                                          0, -1, player))
+                    return true;
+                break;
             case effect_action::vote_exile:   // lane O: one vote each, for a permanent you don't control
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::vote, 1, filter, 0,
                                                           entry.controller))
@@ -461,6 +467,14 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 for (int id : held)
                     if (auto* object = find_permanent(b, id)) engine_detail::untap_permanent(*object);
                 break;
+            case effect_action::destroy_chosen_random: {
+                // Lane X: "Destroy one of them chosen at random" (indestructible stays, rule 702.12b).
+                const int id = held[engine_rng::below(b.rng, static_cast<std::uint32_t>(held.size()))];
+                if (const permanent* object = find_permanent(b, id);
+                    object && !current_has_keyword(b, *object, keyword::indestructible))
+                    engine_detail::move_battlefield_to_graveyard(b, {id});
+                break;
+            }
             case effect_action::proliferate:   // lane V: one more of each kind already there
                 for (int id : held)
                     if (permanent* object = find_permanent(b, id))
@@ -1155,6 +1169,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             }
             return must_wait();
         }
+        case effect_action::destroy_chosen_random:   // lane X: each opponent (the one opponent)
+            progress.players_left = {1 - entry.controller};
+            return continue_per_player(b, entry, progress);
         case effect_action::vote_exile:
             // Lane O: will of the council. Starting with you, each player votes (rule 701.38).
             progress.players_left = {entry.controller, 1 - entry.controller};

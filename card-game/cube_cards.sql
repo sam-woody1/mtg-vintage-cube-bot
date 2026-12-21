@@ -2594,6 +2594,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 • Kolaghan''s Command deals 2 damage to any target.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1392, 'Instant');
 
+-- Chaos Defiler (CubeList.txt line 393) https://scryfall.com/card/40k/110%E2%98%85/chaos-defiler
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1393, 'Chaos Defiler', '{3}{B}{R}', 'Trample
+Battle Cannon — When this creature enters or dies, for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at random.', 5, 4, NULL);
+INSERT INTO card_types VALUES (1393, 'Artifact'), (1393, 'Creature');
+INSERT INTO card_subtypes VALUES (1393, 'Demon'), (1393, 'Construct');
+INSERT INTO card_keywords VALUES (1393, 'trample');
+
 -- Manamorphose (CubeList.txt line 394) https://scryfall.com/card/2xm/208/manamorphose
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1394, 'Manamorphose', '{1}{R/G}', 'Add two mana in any combination of colors.

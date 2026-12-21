@@ -316,6 +316,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"play_marked_exiled", effect_action::play_marked_exiled},                              // lane W
     {"shuffle_library", effect_action::shuffle_library},                                    // lane W
     {"damage_cant_be_prevented", effect_action::damage_cant_be_prevented},                  // lane X
+    {"destroy_chosen_random", effect_action::destroy_chosen_random},                        // lane X
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -1239,12 +1240,13 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         const bool chooses = e.action == effect_action::put_from_hand || e.action == effect_action::sacrifice ||
                              e.action == effect_action::untap_chosen || e.action == effect_action::sacrifice_unchosen ||
                              e.action == effect_action::vote_exile ||
-                             e.action == effect_action::linked_to_battlefield;   // lane W: which linked cards
+                             e.action == effect_action::linked_to_battlefield ||   // lane W: which linked cards
+                             e.action == effect_action::destroy_chosen_random;    // lane X
         if (row.supplied("choice_filter")) {
             if (!chooses)
                 throw std::runtime_error(
                     "choice_filter is only valid on put_from_hand, sacrifice, sacrifice_unchosen, untap_chosen, "
-                    "vote_exile and linked_to_battlefield");
+                    "vote_exile, linked_to_battlefield and destroy_chosen_random");
             // 'another' ("sacrifice another creature"): not the ability's source.
             card_choice_spec choice{parse_target_filter(row.text("choice_filter"), e.action == effect_action::sacrifice)};
             for (const auto& alternative : choice.filter.alternatives)
@@ -3075,6 +3077,12 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::become_monarch:
             if (t != target_kind::you || e.amount != 0) fail("become_monarch needs target 'you' and amount 0");
+            break;
+        case effect_action::destroy_chosen_random:   // lane X: "for each opponent, choose a nonland permanent"
+            if (t != target_kind::each_opponent || e.amount != 0 || e.card_choice().empty() || e.optional ||
+                e.condition != effect_condition::none)
+                fail("destroy_chosen_random needs target 'each_opponent', amount 0 and a choice_filter, with no "
+                     "option or condition");
             break;
         case effect_action::damage_cant_be_prevented:   // lane X: a spell's or ability's rule for the turn
             if (e.optional || e.condition != effect_condition::none || e.mode != 0)

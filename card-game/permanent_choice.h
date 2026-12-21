@@ -26,7 +26,10 @@ enum class permanent_choice_purpose {
     // Lane Q, amass: exactly `count` (one) Army creature the chooser controls, to put counters on.
     counters,
     // Lane V, proliferate: any number of permanents with counters, on either battlefield.
-    proliferate
+    proliferate,
+    // Lane X (Chaos Defiler): exactly one permanent matching the filter that `owner` controls, chosen by
+    // another player ("for each opponent, choose a nonland permanent that player controls").
+    opponent_permanent
 };
 
 // A paused choice of permanents the chooser controls, while a spell or ability resolves.
@@ -70,6 +73,8 @@ namespace engine_detail {
 // once when there is nothing to choose, otherwise after the choice) are held in
 // resolution_progress::held_objects. True only if it paused for the choice.
 // `excluded_id`: a permanent that can't be chosen ("sacrifice another creature": the source).
+// `owner` (lane X, opponent_permanent): whose permanents are chosen from (-1: the chooser's).
 bool start_permanent_choice(Battle& b, int chooser, permanent_choice_purpose purpose, int count,
-                            const target_filter& filter, int excluded_id = 0, int vote_controller = -1);
+                            const target_filter& filter, int excluded_id = 0, int vote_controller = -1,
+                            int owner = -1);
 }

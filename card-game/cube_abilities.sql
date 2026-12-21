@@ -4355,6 +4355,13 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, target_optional) VALUES
     (1240, 1, 'cast', 'damage_cant_be_prevented', 0, 'none', NULL, NULL),
     (1240, 2, 'cast', 'damage', 3, 'permanent', 'creature|planeswalker', 1);
+-- Chaos Defiler: Trample / Battle Cannon — When this creature enters or dies, for each opponent, choose
+-- a nonland permanent that player controls. Destroy one of them chosen at random.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, from_zone) VALUES
+    (1393, 1, 'enters', 'self', NULL), (1393, 2, 'put_into_graveyard', 'self', 'battlefield');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter) VALUES
+    (1393, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 1, 'nonland'),
+    (1393, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 2, 'nonland');
 -- (lane X cube rows end)
 
 COMMIT;

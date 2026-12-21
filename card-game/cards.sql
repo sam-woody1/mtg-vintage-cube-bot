@@ -3874,5 +3874,13 @@ INSERT INTO card_types VALUES (660, 'Instant');
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (660, 1, 'cast', 'damage_cant_be_prevented', 0, 'none'),
     (660, 2, 'cast', 'damage', 2, 'any');
+-- Grudge Totem: "When this creature enters, for each opponent, choose a nonland permanent that player
+-- controls. Destroy one of them chosen at random."
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
+    (661, 'Grudge Totem', '{3}{B}', 'When this creature enters, for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at random.', 2, 2);
+INSERT INTO card_types VALUES (661, 'Creature');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (661, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter)
+    VALUES (661, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 1, 'nonland');
 -- (lane X fixtures end)
 COMMIT;

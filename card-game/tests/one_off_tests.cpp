@@ -64,12 +64,47 @@ void test_damage_cant_be_prevented(const std::vector<card>& deck, const std::vec
     CHECK(f.object(other) != nullptr && f.object(other)->damage_marked == 0);
 }
 
+void test_destroy_chosen_random(const std::vector<card>& deck, const std::vector<card>& all) {
+    {
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        const int other = f.field(1, "Grizzly Bear");
+        const int land = f.field(1, "Forest");
+        const int mine = f.field(0, "Grizzly Bear");
+        CHECK(f.cast("Grudge Totem", pool_of(0, 0, 1, 0, 0, 3)));
+        const auto view = permanent_choice_for(f.b, 0);
+        CHECK(view && view->purpose == permanent_choice_purpose::opponent_permanent && view->count == 1 &&
+              view->min == 1 && view->options.size() == 2);   // the opponent's nonland permanents only
+        CHECK(!choose_permanents(f.b, 0, view->request_id, {land}));
+        CHECK(!choose_permanents(f.b, 0, view->request_id, {mine}));
+        CHECK(choose_permanents(f.b, 0, view->request_id, {other}));
+        resolve_pending(f.b);
+        CHECK(f.object(other) == nullptr && f.object(bear) && f.object(land) && f.object(mine));
+    }
+    {
+        fixture f(deck, all);   // one choice: no question
+        const int bear = f.field(1, "Grizzly Bear");
+        CHECK(f.cast("Grudge Totem", pool_of(0, 0, 1, 0, 0, 3)));
+        CHECK(!permanent_choice_for(f.b, 0) && f.object(bear) == nullptr);
+    }
+    {
+        fixture f(deck, all);   // nothing to choose
+        f.field(1, "Forest");
+        CHECK(f.cast("Grudge Totem", pool_of(0, 0, 1, 0, 0, 3)));
+        CHECK(f.first(0, "Grudge Totem") != 0 && f.b.priority.stack.empty());
+    }
+}
+
 void test_rejected_rows() {
     static const bad_row rows[] = {
         {"UPDATE card_effects SET target = 'you' WHERE card_id = 660 AND position = 1",
          "damage_cant_be_prevented with a target"},
         {"UPDATE card_effects SET optional = 1 WHERE card_id = 660 AND position = 1",
          "a may on damage_cant_be_prevented"},
+        {"UPDATE card_effects SET target = 'you' WHERE card_id = 661", "choosing your own permanent"},
+        {"UPDATE card_effects SET choice_filter = NULL WHERE card_id = 661", "choosing with no filter"},
+        {"UPDATE card_effects SET amount = 1 WHERE card_id = 661", "an amount on the random destroy"},
+        {"UPDATE card_effects SET optional = 1 WHERE card_id = 661", "a may on the random destroy"},
     };
     expect_rejected_rows(rows, "lane X one-off rows");
 }
@@ -77,5 +112,6 @@ void test_rejected_rows() {
 
 void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_damage_cant_be_prevented(deck, all);
+    test_destroy_chosen_random(deck, all);
     test_rejected_rows();
 }

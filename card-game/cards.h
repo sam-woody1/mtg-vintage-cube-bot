@@ -243,7 +243,10 @@ enum class effect_action {
                              // may play it this turn without paying its mana cost
     shuffle_library,         // the player shuffles their library (Urza: "Shuffle your library, then ...")
     // Lane X (one-off pieces):
-    damage_cant_be_prevented // "Damage can't be prevented this turn" (Battle::damage_unpreventable_turn)
+    damage_cant_be_prevented, // "Damage can't be prevented this turn" (Battle::damage_unpreventable_turn)
+    // "For each opponent, choose a <choice_filter> permanent that player controls. Destroy one of them
+    // chosen at random" (Chaos Defiler; target 'each_opponent'): not targeted.
+    destroy_chosen_random
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

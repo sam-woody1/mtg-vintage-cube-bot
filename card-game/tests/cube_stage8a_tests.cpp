@@ -18,7 +18,7 @@
 #include <algorithm>
 
 const std::vector<std::string> cube_stage8a_cards_with_tests = {
-    "Impractical Joke"};
+    "Impractical Joke", "Chaos Defiler"};
 
 namespace {
 target at(int id) {
@@ -71,8 +71,29 @@ void test_impractical_joke(const std::vector<card>& deck, const std::vector<card
         report(!f.start(0, name, pool_of(0, 0, 0, 1, 0, 0), {at(land)}), name, "not a land");
     }
 }
+
+void test_chaos_defiler(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Chaos Defiler";
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    const int other = f.field(1, "Grizzly Bear");
+    f.field(1, "Forest");
+    report(f.cast(name, pool_of(0, 0, 1, 1, 0, 3)), name, "cast for {3}{B}{R}");
+    const int defiler = f.first(0, name);
+    report(defiler && current_has_keyword(f.b, *f.object(defiler), keyword::trample), name, "trample");
+    const auto view = permanent_choice_for(f.b, 0);
+    report(view && view->options.size() == 2, name, "enters: choose a nonland permanent the opponent controls");
+    report(view && choose_permanents(f.b, 0, view->request_id, {bear}), name, "the choice");
+    resolve_pending(f.b);
+    report(f.object(bear) == nullptr && f.object(other) != nullptr, name, "that one is destroyed");
+    report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(defiler)}) && f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(defiler)}),
+           name, "two Lightning Bolts");
+    resolve_pending(f.b);
+    report(f.object(defiler) == nullptr && f.object(other) == nullptr, name, "dies: the other one is destroyed");
+}
 }
 
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_impractical_joke(deck, all);
+    test_chaos_defiler(deck, all);
 }
