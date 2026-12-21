@@ -1212,6 +1212,9 @@ CREATE TABLE card_triggers (
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
 --   amount_from 'one_plus_sacrificed' (search_library, amount 0, condition 'if_you_did', after a sacrifice of
 --   one permanent in the same ability): only cards with mana value 1 plus the sacrificed permanent's.
+--   incubate (target 'you', amount N, or amount_from 'exiled_this_way' after an exile of the same ability: one
+--   for each permanent it exiled; token_card_id): create that transforming token (a card_faces row of kind
+--   'transform') with N +1/+1 counters on it.
 --   additional_combat (target 'none', amount 0; an attack trigger's): after this combat phase there is an
 --   additional combat phase (no main phase between them).
 --   cast_discarded (target 'you', amount 0, optional 1; after the ability's discard of one card by you): you
@@ -1294,7 +1297,8 @@ CREATE TABLE card_effects (
                                             'recipient_hand', 'discarded_nonland', 'over_fewest', 'devotion',
                                             'energy_paid', 'plus_sacrificed', 'discarded_card_types',
                                             'event_counters', 'graveyard_card_types',   -- lane X
-                                            'half_life', 'one_plus_sacrificed', 'experience')),   -- lane Y
+                                            'half_life', 'one_plus_sacrificed', 'experience',
+                                            'exiled_this_way')),   -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
     -- apply_continuous, adjust_stats and grant_trigger: the change lasts "until your next turn"

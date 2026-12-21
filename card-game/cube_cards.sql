@@ -342,6 +342,11 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1051, 'Council''s Judgment', '{1}{W}{W}', 'Will of the council — Starting with you, each player votes for a nonland permanent you don''t control. Exile each permanent with the most votes or tied for most votes.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1051, 'Sorcery');
 
+-- Sunfall (CubeList.txt line 52) https://scryfall.com/card/frc/36/sunfall
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1052, 'Sunfall', '{3}{W}{W}', 'Exile all creatures. Incubate X, where X is the number of creatures exiled this way. (Create an Incubator token with X +1/+1 counters on it and "{2}: Transform this token." It transforms into a 0/0 Phyrexian artifact creature.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1052, 'Sorcery');
+
 -- Portable Hole (CubeList.txt line 53) https://scryfall.com/card/afr/33/portable-hole
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1053, 'Portable Hole', '{W}', 'When this artifact enters, exile target nonland permanent an opponent controls with mana value 2 or less until this artifact leaves the battlefield.', NULL, NULL, NULL);

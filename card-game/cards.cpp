@@ -326,6 +326,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"let_controller_draw", effect_action::let_controller_draw},                            // lane Y
     {"mill_for_life_loss", effect_action::mill_for_life_loss},                              // lane Y
     {"enter_attacking", effect_action::enter_attacking},                                    // lane Y
+    {"incubate", effect_action::incubate},                                                  // lane Y
     {"additional_combat", effect_action::additional_combat},                                // lane Y
     {"cast_discarded", effect_action::cast_discarded},                                      // lane Y
     {"get_experience", effect_action::get_experience},                                      // lane Y
@@ -1307,6 +1308,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "event_counters") e.amount_is_event_counters = true;   // lane X (The Ooze)
             else if (from == "graveyard_card_types") e.amount_is_graveyard_types = true;   // lane X (Ursine)
             else if (from == "half_life") e.amount_is_half_life = true;                    // lane Y (Doomsday)
+            else if (from == "exiled_this_way") e.amount_is_exiled = true;                    // lane Y (Sunfall)
             else if (from == "experience") e.amount_is_experience = true;                     // lane Y (Otharri)
             else if (from == "one_plus_sacrificed") e.amount_is_one_plus_sacrificed = true;   // lane Y (Iron Man)
             else throw std::runtime_error("unknown amount_from: " + from);
@@ -2259,7 +2261,8 @@ static void validate_effect_action(const card& c, const effect& e) {
              "become_copy");
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token &&
         ((e.action != effect_action::create_linked_token && e.action != effect_action::create_token_attach &&
-          e.action != effect_action::endure && e.action != effect_action::amass) ||
+          e.action != effect_action::endure && e.action != effect_action::amass &&
+          e.action != effect_action::incubate) ||
          e.token_tapped || e.token_attacking))
         fail("token_card_id, token_tapped and token_attacking are for create_token");
     if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
@@ -2555,6 +2558,13 @@ static void validate_effect_action(const card& c, const effect& e) {
          })))
         fail("amount_from 'one_plus_sacrificed' is an if_you_did search_library for one card after a sacrifice of one "
              "permanent in the same ability");
+    if (e.amount_is_exiled &&
+        (e.action != effect_action::incubate || e.amount != 0 ||
+         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+             return &earlier < &e && earlier.action == effect_action::exile && earlier.event == e.event &&
+                    earlier.ability_index == e.ability_index;
+         })))
+        fail("amount_from 'exiled_this_way' is an incubate with amount 0 after an exile in the same ability");
     if (e.amount_is_experience && (e.action != effect_action::create_token || t != target_kind::you || e.amount != 0))
         fail("amount_from 'experience' is a create_token for 'you' with amount 0");
     // Lane Y: "You lose half your life, rounded up."
@@ -3139,6 +3149,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::get_energy:   // lane T: "you get {E}{E}"
             if (t != target_kind::you || e.amount <= 0 || e.optional || e.condition == effect_condition::if_you_didnt)
                 fail("get_energy has target 'you' and a positive amount");
+            break;
+        case effect_action::incubate:   // lane Y
+            if (t != target_kind::you || (e.amount_is_exiled ? e.amount != 0 : e.amount <= 0) || e.token_card_id <= 0)
+                fail("incubate needs target 'you', an amount and its token_card_id");
             break;
         case effect_action::additional_combat:   // lane Y: during combat
             if (e.event != effect_event::triggered || e.optional ||
@@ -4819,8 +4833,11 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
         for (effect& e : copy.effects)
             if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
                 e.action == effect_action::create_token_attach ||
-                e.action == effect_action::endure || e.action == effect_action::amass)
+                e.action == effect_action::endure || e.action == effect_action::amass ||
+                e.action == effect_action::incubate)
                 e.token = definition(copy, e.token_card_id);
+        if (copy.face_card_id > 0)   // lane Y: a transforming token (Incubator)
+            copy.face_card = std::make_shared<const card>(cards[index_by_id.at(copy.face_card_id)]);
         building.pop_back();
         return built[id] = std::make_shared<const card>(std::move(copy));
     };
@@ -4828,7 +4845,8 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
         for (effect& e : c.effects)
             if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
                 e.action == effect_action::create_token_attach ||
-                e.action == effect_action::endure || e.action == effect_action::amass)
+                e.action == effect_action::endure || e.action == effect_action::amass ||
+                e.action == effect_action::incubate)
                 e.token = definition(c, e.token_card_id);
         for (draw_rule& rule : c.draw_replacements)   // lane W: "instead you create a Treasure token"
             if (rule.kind == draw_rule_kind::create_token) rule.token = definition(c, rule.token_card_id);
@@ -5277,7 +5295,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             const auto fail = [&](const std::string& why) { throw std::runtime_error(front.card_name + ": " + why); };
             if (!face.is_face) fail(face.card_name + " is a face: its cards row needs is_face 1");
             if (front.id == face.id) fail("a card isn't its own face");
-            if (front.token || face.token) fail("tokens have no faces");
+            // Lane Y: a transforming token (Incubator): its back face is up on a token too.
+            if (face.token || (front.token && front.face != face_kind::transform)) fail("a token's face is a transforming one's");
             const bool double_faced = front.face == face_kind::transform || front.face == face_kind::modal;
             const bool colored = sqlite3_column_type(rows.get(), 4) != SQLITE_NULL;
             if (colored != (front.face == face_kind::transform))
@@ -5295,6 +5314,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                 if (front.face == face_kind::transform) face.front_mana_value = front.cost.mana_value();
                 if (face.has_subtype("Adventure")) fail("only an adventure face has the subtype Adventure");
                 if (front.enters_prepared) fail("enters_prepared is for prepare faces");
+                face.token = front.token;
                 continue;
             }
             if (!front.has_type(card_type::creature)) fail("adventurer and preparation cards are creatures");

@@ -160,6 +160,7 @@ struct resolution_progress {
     bool spell_to_library = false;   // shuffle_self_into_library: where the spell goes as it finishes
     bool spell_to_exile = false;     // exile_self
     std::vector<int> target_powers;   // each target's power as resolution began; -1 if not a permanent
+    int exiled_count = 0;             // lane Y: how many permanents the last exile instruction exiled
     int discarded = 0;                // the cards this ability's discard instructions have discarded so far
     std::vector<int> discarded_cards{};   // lane Y: the identities of the cards the last discard instruction discarded
     int discarded_nonland = 0;        // ... and how many of them weren't land cards

@@ -103,6 +103,9 @@ for (const name of laneXKeywords) handWrittenKeywords.add(name);
 handWrittenKeywords.add("splice");
 // So is ninjutsu, a card_activated_abilities row.
 handWrittenKeywords.add("ninjutsu");
+// So are incubate and overload (a card_cost_options row with 'overloaded' effect rows).
+handWrittenKeywords.add("incubate");
+handWrittenKeywords.add("overload");
 // Named abilities.
 handWrittenKeywords.add("genius industrialist");
 

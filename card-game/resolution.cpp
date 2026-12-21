@@ -538,7 +538,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                          const effect& instruction, const target& chosen) {
     using namespace engine_detail;
     const auto must_wait = [&b] { return b.step == turn_step::game_over || pending_game_event(b); };
+    std::vector<int> exiling;   // lane Y: what was on the battlefield, to count what this exiles
+    if (instruction.action == effect_action::exile)
+        for (const auto& player : b.players)
+            for (const auto& each : player.battlefield) exiling.push_back(each.id);
     switch (instruction.action) {
+        case effect_action::incubate: {   // lane Y (rule 701.53)
+            const int counters = instruction.amount_is_exiled ? progress.exiled_count : instruction.amount;
+            if (!instruction.token) return false;
+            for (int id : create_tokens(b, entry.controller, instruction.token, 1))
+                if (permanent* token = find_permanent(b, id); token && counters > 0) token->counters["+1/+1"] += counters;
+            return must_wait();
+        }
         case effect_action::untap_source:
             if (auto* source = find_permanent(b, entry.source_object_id)) untap_permanent(*source);
             return false;
@@ -1440,6 +1451,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     } else {
         apply_effect(b, entry.controller, instruction, chosen, entry.id, entry.source->card_name);
     }
+    if (instruction.action == effect_action::exile)
+        progress.exiled_count = static_cast<int>(std::count_if(exiling.begin(), exiling.end(),
+                                                              [&](int id) { return !find_permanent(b, id); }));
     if (instruction.action == effect_action::create_token) {
         progress.created_tokens = b.last_created_tokens;
         // Lane Q (mobilize): "Sacrifice them at the beginning of the next end step".

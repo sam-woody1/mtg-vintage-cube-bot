@@ -30,7 +30,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Iron Man, Titan of Innovation",
     "Otharri, Suns' Glory",
     "Malcolm, Alluring Scoundrel",
-    "Fear of Missing Out"};
+    "Fear of Missing Out",
+    "Sunfall"};
 
 namespace {
 target player_target(int player) {
@@ -640,6 +641,34 @@ void test_fear_of_missing_out(const std::vector<card>& deck, const std::vector<c
     finish_combat(f);
     report(f.b.step == turn_step::main2 && f.b.players[1].life == 16, name, "then the main phase");
 }
+
+void test_sunfall(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Sunfall";
+    fixture f(deck, all);
+    f.field(0, "Grizzly Bear");
+    f.field(1, "Grizzly Bear");
+    f.field(1, "Fear of Missing Out");
+    f.field(1, "Sol Ring");
+    report(f.cast(name, pool_of(2, 0, 0, 0, 0, 3)), name, "cast for {3}{W}{W}");
+    report(f.b.exile.size() == 3 && f.b.players[1].battlefield.size() == 1, name, "exiles every creature");
+    const int token = f.first(0, "Incubator");
+    report(token && f.counters(token, "+1/+1") == 3 && !current_has_type(f.b, *f.object(token), card_type::creature), name,
+           "an Incubator with a +1/+1 counter for each");
+    if (!token) return;
+    report(f.activate(0, token, 1, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "{2}: transform");
+    resolve_pending(f.b);
+    report(f.object(token) && current_has_type(f.b, *f.object(token), card_type::creature) && f.power(token) == 3 &&
+               f.toughness(token) == 3 && f.object(token)->source->token,
+           name, "a 0/0 Phyrexian artifact creature token with the counters: 3/3");
+    engine_detail::move_card(f.b, token, {zone::hand});
+    check_state_based_actions(f.b);
+    report(f.first(0, "Incubator") == 0 && std::none_of(f.b.players[0].hand.begin(), f.b.players[0].hand.end(),
+                                                         [](const card_instance& each) { return each.source->token; }),
+           name, "a token that leaves the battlefield ceases to exist");
+    fixture g(deck, all);
+    report(g.cast(name, pool_of(2, 0, 0, 0, 0, 3)) && g.first(0, "Incubator") && g.counters(g.first(0, "Incubator"), "+1/+1") == 0,
+           name, "nothing exiled: an Incubator without counters");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -655,4 +684,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_otharri(deck, all);
     test_malcolm(deck, all);
     test_fear_of_missing_out(deck, all);
+    test_sunfall(deck, all);
 }

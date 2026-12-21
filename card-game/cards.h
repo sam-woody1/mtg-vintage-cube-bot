@@ -279,6 +279,8 @@ enum class effect_action {
     // "You may cast the discarded card without paying its mana cost", now, as the ability resolves (optional;
     // after a discard of one card in the same ability).
     cast_discarded,
+    // Incubate N (rule 701.53): an Incubator token (token_card_id, a transforming token) with N +1/+1 counters.
+    incubate,
     additional_combat,   // "after this phase, there is an additional combat phase" (target 'none')
     get_experience,     // "you get an experience counter": `amount` of them
     // "Return this card from your graveyard to the battlefield tapped" (target 'none'; the effect of a
@@ -735,6 +737,8 @@ struct effect {
     bool amount_is_graveyard_types = false;
     // Lane Y (amount_from 'half_life'; lose_life for you): half the controller's life, rounded up.
     bool amount_is_half_life = false;
+    // Lane Y (amount_from 'exiled_this_way'): the permanents the ability's earlier exile instruction exiled.
+    bool amount_is_exiled = false;
     bool amount_is_experience = false;   // lane Y: "for each experience counter you have"
     // Lane Y (amount_from 'one_plus_sacrificed'; search_library after a sacrifice of the same ability): only
     // cards with mana value 1 plus the sacrificed permanent's.

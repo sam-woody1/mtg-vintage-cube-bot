@@ -4614,6 +4614,24 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1198, 2, 'triggered', 'draw', 1, 'you', 1, NULL),
     (1198, 3, 'triggered', 'untap', 0, 'creature', 2, 'delirium'),
     (1198, 4, 'triggered', 'additional_combat', 0, 'none', 2, 'delirium');
+
+-- Incubator: a colorless artifact token with "{2}: Transform this token." Its back face is a 0/0 Phyrexian
+-- artifact creature (rule 111.10i).
+INSERT INTO cards (id, name, rules_text, power, toughness, is_face) VALUES
+    (3690, 'Incubator', '{2}: Transform this token.', NULL, NULL, 0),
+    (3691, 'Phyrexian Incubator', '', 0, 0, 1);
+INSERT INTO card_types (card_id, type) VALUES (3690, 'Artifact'), (3691, 'Artifact'), (3691, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3690, 'Incubator'), (3691, 'Phyrexian');
+INSERT INTO token_cards (card_id, colors) VALUES (3690, '');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (3690, 3691, 'transform', '');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (3690, 1, '{2}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (3690, 1, 'activated', 'transform', 0, 'self', 1);
+
+-- Sunfall: Exile all creatures. Incubate X, where X is the number of creatures exiled this way.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_from, token_card_id) VALUES
+    (1052, 1, 'cast', 'exile', 0, 'each_permanent', 'creature', NULL, NULL),
+    (1052, 2, 'cast', 'incubate', 0, 'you', NULL, 'exiled_this_way', 3690);
 -- (lane Y cube rows end)
 
 COMMIT;
