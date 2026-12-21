@@ -295,7 +295,9 @@ enum class effect_action {
     copy_new_tokens,
     // Nadu (target 'none'): reveal the top card of your library: a land card goes onto the battlefield, another card
     // into your hand.
-    reveal_top_land
+    reveal_top_land,
+    // Good King Mog (target 'none'): create a token that's a copy of a non-Saga token you control, which you choose.
+    copy_chosen_token
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

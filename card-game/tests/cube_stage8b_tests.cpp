@@ -37,7 +37,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Sin, Spira's Punishment",
     "Emeritus of Ideation // Ancestral Recall",
     "Ocelot Pride",
-    "Nadu, Winged Wisdom"};
+    "Nadu, Winged Wisdom",
+    "Summon: Good King Mog XII"};
 
 namespace {
 target player_target(int player) {
@@ -926,6 +927,37 @@ void test_nadu(const std::vector<card>& deck, const std::vector<card>& all) {
     report(g.count(0, "Forest") == 2, name, "each creature you control has the ability; the opponent's don't");
     CHECK(bear > 0 && theirs > 0);
 }
+
+void test_good_king_mog(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Summon: Good King Mog XII";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(1, 0, 0, 0, 0, 4)), name, "cast for {4}{W}");
+    resolve_pending(f.b);
+    const int mog = f.first(0, name);
+    report(f.count(0, "Moogle") == 2 && f.power(mog) == 4, name, "I: two Moogles");
+    const auto bolt = [&] {
+        const bool cast = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}) != 0;
+        resolve_pending(f.b);
+        const auto view = event_choice_for(f.b, 0);
+        if (view) CHECK(choose_game_event(f.b, 0, view->id, 0));
+        resolve_pending(f.b);
+        return cast;
+    };
+    report(bolt() && f.count(0, "Moogle") == 2, name, "a noncreature spell before chapter II: nothing");
+    const auto next_main = [&] {
+        f.next_upkeep_of(0);
+        advance_to(f.b, turn_step::main1);
+        resolve_pending(f.b);
+    };
+    next_main();
+    report(f.counters(mog, "lore") == 2 && bolt() && f.count(0, "Moogle") == 3, name, "II: a noncreature spell copies a Moogle");
+    next_main();
+    report(bolt() && bolt() && f.count(0, "Moogle") == 5, name, "III: each noncreature spell that turn");
+    next_main();
+    const int moogle = f.first(0, "Moogle");
+    report(f.power(moogle) == 3 && f.toughness(moogle) == 4, name, "IV: two +1/+1 counters on each other Moogle");
+    report(!f.object(mog), name, "sacrificed after IV");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -948,4 +980,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_emeritus_of_ideation(deck, all);
     test_ocelot_pride(deck, all);
     test_nadu(deck, all);
+    test_good_king_mog(deck, all);
 }

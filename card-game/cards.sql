@@ -1241,6 +1241,8 @@ CREATE TABLE card_triggers (
 --   (create_token, target 'you', amount 0): one for each you have.
 --   exile_own_graveyard (target 'you', amount N, optional 1): "you may exile N cards from your graveyard", offered
 --   only with that many there; the player picks them one at a time. 'if_you_did' rows follow it.
+--   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
+--   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it
 --   onto the battlefield, otherwise into your hand (Nadu).
 --   copy_new_tokens (target 'none', amount 0): for each token you control that entered this turn, create a token

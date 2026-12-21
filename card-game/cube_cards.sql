@@ -265,6 +265,17 @@ INSERT INTO card_types VALUES (1035, 'Creature');
 INSERT INTO card_subtypes VALUES (1035, 'Elemental'), (1035, 'Incarnation');
 INSERT INTO card_keywords VALUES (1035, 'lifelink'), (1035, 'flash');
 
+-- Summon: Good King Mog XII (CubeList.txt line 36) https://scryfall.com/card/fic/194/summon:-good-king-mog-xii
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1036, 'Summon: Good King Mog XII', '{4}{W}', '(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)
+I — Create two 1/2 white Moogle creature tokens with lifelink.
+II, III — Whenever you cast a noncreature spell this turn, create a token that''s a copy of a non-Saga token you control.
+IV — Put two +1/+1 counters on each other Moogle you control.
+Flying, lifelink', 4, 4, NULL);
+INSERT INTO card_types VALUES (1036, 'Enchantment'), (1036, 'Creature');
+INSERT INTO card_subtypes VALUES (1036, 'Saga'), (1036, 'Moogle');
+INSERT INTO card_keywords VALUES (1036, 'flying'), (1036, 'lifelink');
+
 -- Eagles of the North (CubeList.txt line 37) https://scryfall.com/card/hoc/164/eagles-of-the-north
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1037, 'Eagles of the North', '{5}{W}', 'Flying

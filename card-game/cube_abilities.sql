@@ -4708,6 +4708,27 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, playe
     VALUES (1435, 1, 'becomes_target', 'any', 'creature you_control', 'any', 2);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1435, 1, 'triggered', 'reveal_top_land', 0, 'none', 1);
+
+-- Summon: Good King Mog XII: I — Create two 1/2 white Moogle creature tokens with lifelink. II, III — Whenever you
+-- cast a noncreature spell this turn, create a token that's a copy of a non-Saga token you control. IV — Put two
+-- +1/+1 counters on each other Moogle you control. Flying, lifelink
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3693, 'Moogle', 'Lifelink', 1, 2);
+INSERT INTO card_types (card_id, type) VALUES (3693, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3693, 'Moogle');
+INSERT INTO token_cards (card_id, colors) VALUES (3693, 'W');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3693, 'lifelink');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, chapter) VALUES
+    (1036, 1, 'chapter', 'self', 1), (1036, 2, 'chapter', 'self', 2), (1036, 3, 'chapter', 'self', 3),
+    (1036, 4, 'chapter', 'self', 4);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, granted)
+    VALUES (1036, 5, 'cast', 'any', 'you', 'noncreature', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, target_filter,
+                          counter_kind) VALUES
+    (1036, 1, 'triggered', 'create_token', 2, 'you', 1, 3693, NULL, NULL),
+    (1036, 1, 'triggered', 'grant_trigger', 5, 'none', 2, NULL, NULL, NULL),
+    (1036, 1, 'triggered', 'grant_trigger', 5, 'none', 3, NULL, NULL, NULL),
+    (1036, 1, 'triggered', 'put_counters', 2, 'each_creature', 4, NULL, 'another Moogle you_control', '+1/+1'),
+    (1036, 1, 'triggered', 'copy_chosen_token', 0, 'none', 5, NULL, NULL, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -1996,6 +1996,23 @@ void engine_detail::resume_resolution(Battle& b) {
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
+        if (instruction.action == effect_action::copy_chosen_token) {   // lane Y (Good King Mog)
+            std::vector<int> tokens;
+            for (const auto& each : b.players[entry.controller].battlefield)
+                if (each.source->token && !current_has_subtype(b, each, "Saga")) tokens.push_back(each.id);
+            if (tokens.size() > 1 && !progress.exiled_choice) {
+                start_exiled_card_choice(b, entry.controller, tokens);
+                return;
+            }
+            const int copied = progress.exiled_choice ? *std::exchange(progress.exiled_choice, std::nullopt)
+                             : tokens.empty()         ? 0
+                                                      : tokens.front();
+            ++progress.next_effect;
+            if (const permanent* token = copied > 0 ? find_permanent(b, copied) : nullptr)
+                create_tokens(b, entry.controller, card_ref{copiable_values(*token->source, true)}, 1);
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
         if (instruction.action == effect_action::exile_own_graveyard) {   // lane Y (Emeritus of Ideation)
             const auto& graveyard = b.players[entry.controller].graveyard;
             const auto need = static_cast<std::size_t>(instruction.amount);
