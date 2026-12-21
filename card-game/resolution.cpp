@@ -235,8 +235,9 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
             add_continuous_effect(b, plain);
         }
         if (instruction.then_delayed)
-            b.delayed_triggers.push_back({entry.source, entry.controller, entry.ability_index, entry.source_object_id,
-                                          object_id});
+            b.delayed_triggers.push_back({entry.source, entry.controller,
+                                          instruction.delayed_index > 0 ? instruction.delayed_index : entry.ability_index,
+                                          entry.source_object_id, object_id});
         if (instruction.link != exile_link::none)
             b.linked_exiles.push_back({entry.source_object_id, card,
                                        instruction.action == effect_action::exile_chosen ||

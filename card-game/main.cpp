@@ -1076,8 +1076,22 @@ static bool do_priority(Battle& b, int player){
         }
         std::vector<target> targets;
         cost_choice choice;
+        // Lane Y: splice onto Arcane: the added effects' targets are asked with the spell's own.
+        card spell = p.hand[i].source;
+        if (spell.has_subtype("Arcane"))
+            for (const auto& each : p.hand) {
+                mana_cost cost;
+                const auto merged = spliced_definition(b, player, p.hand[i].id, spell, {each.id}, cost);
+                if (!merged) continue;
+                std::cout << "Splice " << each.source->card_name << " onto it? 1 = yes, 0 = no > ";
+                int splice;
+                if (!read_int(splice)) return false;
+                if (splice != 1) continue;
+                choice.splice_ids.push_back(each.id);
+                spell = *merged;
+            }
         if (!read_modes(b, player, *p.hand[i].source, choice)) return false;
-        if (!read_targets(p.hand[i].source, effect_event::cast, targets, 1, choice.modes, &choice.division, &choice.x, true))
+        if (!read_targets(spell, effect_event::cast, targets, 1, choice.modes, &choice.division, &choice.x, true))
             return false;
         // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
         if ((p.hand[i].source->cost.x_count > 0 || p.hand[i].source->x_life_cost) &&

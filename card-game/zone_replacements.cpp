@@ -465,7 +465,7 @@ std::vector<std::string> card_names_in_game(const Battle& b, const target_filter
     add_all(b.exile);
     for (const auto& entry : b.priority.stack)
         if (entry.kind == stack_entry_kind::spell && !entry.copy && entry.physical_card)
-            add(entry.adventure || entry.back_face ? *entry.whole_card : *entry.source, entry.physical_card->owner);
+            add(entry.uses_whole_card() ? *entry.whole_card : *entry.source, entry.physical_card->owner);
     std::sort(names.begin(), names.end());
     names.erase(std::unique(names.begin(), names.end()), names.end());
     return names;

@@ -79,6 +79,10 @@ struct stack_entry {
     // It resolves onto the battlefield with that face up.
     bool back_face = false;
     card_ref whole_card{};
+    // Lane Y: spliced onto (rule 702.47): `source` is the card with the spliced effects added, and the
+    // card itself is `whole_card`.
+    bool spliced = false;
+    bool uses_whole_card() const { return adventure || back_face || spliced; }
     // A copy of a spell (a prepared permanent's prepare spell): no physical card. It ceases to
     // exist when it leaves the stack (rule 707.10a).
     bool copy = false;

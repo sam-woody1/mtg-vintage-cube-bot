@@ -642,6 +642,7 @@ struct effect {
     bool until_your_next_turn = false;  // apply_continuous, adjust_stats, grant_trigger: lasts until its
                                         // controller's next turn instead of until end of turn
     bool then_delayed = false;   // this ability's 'delayed' rows trigger for it at the next end step
+    int delayed_index = 0;       // lane Y (a spliced instruction): those rows' ability index (0: this ability's)
     exile_link link = exile_link::none;            // exile, exile_chosen: linked to the source
     trigger_step delay_step = trigger_step::end;   // schedule: when the 'delayed' rows trigger
     bool delay_your_main = false;                  // schedule: at your next main phase instead
@@ -1059,7 +1060,9 @@ const triggered_ability* preset_trigger(effect_event event);
 // could cast a sorcery, paying this mana cost and exiling the card from their hand; on a later turn
 // they may cast it from exile without paying its mana cost, as a sorcery.
 enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad, warp,
-                              plot, miracle };
+                              plot, miracle, splice };
+// Lane Y: splice onto Arcane (rule 702.47): the splice cost, paid while casting another Arcane spell
+// with this card revealed in hand (cost_choice::splice_ids); never a way to cast this card.
 // Lane U: miracle (rule 702.94): the loader adds "when you draw this card, if it's the first card you
 // drew this turn, you may cast it by paying its miracle cost" (the miracle action).
 // Lane U: the cost option paid any number of times (replicate, multikicker or squad), if any.

@@ -284,7 +284,8 @@ CREATE TABLE card_cost_options (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL CHECK (position > 0),
     kind TEXT NOT NULL CHECK (kind IN ('alternative', 'evoke', 'kicker', 'delve', 'buyback', 'dash', 'replicate',
-                                       'multikicker', 'squad', 'warp', 'plot', 'miracle')),
+                                       'multikicker', 'squad', 'warp', 'plot', 'miracle',
+                                       'splice')),   -- lane Y: splice onto Arcane, for mana_cost
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),

@@ -99,6 +99,8 @@ for (const name of ["heal", "adapt"]) handWrittenKeywords.add(name);
 // Stage 7 part 6 (lane X): one-off pieces written by hand in cube_abilities.sql.
 const laneXKeywords = ["battle cannon"];
 for (const name of laneXKeywords) handWrittenKeywords.add(name);
+// Stage 7 part 6 (lane Y): splice is a card_cost_options row written by hand in cube_abilities.sql.
+handWrittenKeywords.add("splice");
 
 const [command, flag, ...extra] = process.argv.slice(2);
 if (!["fetch", "generate"].includes(command) || extra.length ||

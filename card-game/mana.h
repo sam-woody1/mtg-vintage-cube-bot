@@ -66,6 +66,9 @@ struct cost_choice {
     // from your graveyard (Yawgmoth's Will), rather than by the card's own flashback or escape. Only
     // matters to a card with both; one with neither is always cast this way.
     bool graveyard_play = false;
+    // Lane Y: splice onto Arcane (rule 702.47): the hand cards whose effects an Arcane spell gets, in
+    // order, each for its splice cost. They stay in the hand; their targets follow the spell's own.
+    std::vector<int> splice_ids{};
 };
 
 // A cost after its choices: plain mana plus life.

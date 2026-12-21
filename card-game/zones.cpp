@@ -35,7 +35,7 @@ card_instance remove_card(Battle& b, zone_location location) {
     if (location.area == zone::exile) return extract(b.exile, index);
     if (location.area == zone::stack) {
         auto spell = extract(b.priority.stack, index);
-        const bool face = spell.adventure || spell.back_face;
+        const bool face = spell.uses_whole_card();
         return {face ? std::move(spell.whole_card) : std::move(spell.source), spell.id, *spell.physical_card};
     }
     auto& player = b.players[location.player];

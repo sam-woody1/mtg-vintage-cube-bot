@@ -195,6 +195,11 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id,
                          const std::vector<target>& targets = {},
                          const std::optional<mana_pool>& allocation = std::nullopt,
                          const cost_choice& choice = {});
+// Lane Y: splice onto Arcane (rule 702.47): `definition`, the Arcane spell `spell_id` being cast, with the
+// effects of the hand cards `ids` added in order. Each splice cost is added to `cost`. Empty if they
+// can't be spliced onto it.
+std::optional<card> spliced_definition(const Battle& b, int player, int spell_id, const card& definition,
+                                       const std::vector<int>& ids, mana_cost& cost);
 // "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will):
 // cast_from_graveyard then takes any card there, for its own cost (cost_choice::graveyard_play
 // picks that over the card's own flashback or escape).

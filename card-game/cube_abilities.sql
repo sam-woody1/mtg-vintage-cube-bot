@@ -4544,6 +4544,20 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1367, 2, 'triggered', 'scry', 2, 'you', 1, NULL, NULL, NULL),
     (1367, 3, 'triggered', 'let_controller_draw', 1, 'target_opponent', 1, NULL, 1, NULL),
     (1367, 4, 'triggered', 'mill_for_life_loss', 0, 'opponent', 1, 'influence', NULL, 'if_you_didnt');
+
+-- Goryo's Vengeance: Return target legendary creature card from your graveyard to the battlefield. That creature
+-- gains haste. Exile it at the beginning of the next end step. / Splice onto Arcane {2}{B}
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, then_gains, then_delayed) VALUES
+    (1161, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 'legendary', 'haste', 1),
+    (1161, 1, 'delayed', 'exile_it', 0, 'none', NULL, NULL, NULL);
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1161, 1, 'splice', '{2}{B}');
+
+-- Through the Breach: You may put a creature card from your hand onto the battlefield. That creature gains haste.
+-- Sacrifice that creature at the beginning of the next end step. / Splice onto Arcane {2}{R}{R}
+INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter, then_gains, then_delayed) VALUES
+    (1234, 1, 'cast', 'put_from_hand', 1, 'you', 'creature', 'haste', 1),
+    (1234, 1, 'delayed', 'sacrifice_it', 0, 'none', NULL, NULL, NULL);
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1234, 1, 'splice', '{2}{R}{R}');
 -- (lane Y cube rows end)
 
 COMMIT;

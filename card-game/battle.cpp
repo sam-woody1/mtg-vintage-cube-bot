@@ -70,7 +70,8 @@ static bool plain_land_play(const std::vector<target>& targets, const std::optio
     return targets.empty() && !allocation && choice.x == 0 &&
            choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
            choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
-           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face;
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face &&
+           choice.splice_ids.empty();
 }
 
 namespace {
@@ -305,7 +306,37 @@ struct cast_form {
     bool retrace = false;
     int escape_exiles = 0;    // escape: this many other graveyard cards are exiled as a cost
     int life = 0;             // lane Y (Bolas's Citadel): life paid rather than the mana cost
+    // Lane Y: splice: the card itself (the spell has other cards' effects added) and the splice costs.
+    std::optional<card_ref> spliced{};
+    mana_cost splice_cost{};
 };
+
+std::optional<card> spliced_definition(const Battle& b, int player, int spell_id, const card& definition,
+                                       const std::vector<int>& ids, mana_cost& cost) {
+    if (player < 0 || player > 1 || !definition.has_subtype("Arcane")) return std::nullopt;
+    card merged = definition;
+    const auto& hand = b.players[player].hand;
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        const auto found = std::find_if(hand.begin(), hand.end(),
+                                        [&](const card_instance& each) { return each.id == ids[i]; });
+        if (found == hand.end() || ids[i] == spell_id || std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)
+            return std::nullopt;
+        const card& added = found->source;
+        const auto option = std::find_if(added.cost_options.begin(), added.cost_options.end(),
+            [](const cost_option& each) { return each.kind == cost_option_kind::splice; });
+        if (option == added.cost_options.end()) return std::nullopt;
+        cost += option->mana;
+        // Its instructions follow the spell's own; its delayed triggers keep a number of their own.
+        const int shift = 1000 * static_cast<int>(i + 1);
+        for (effect each : added.effects) {
+            if (each.event == effect_event::delayed) each.ability_index += shift;
+            else if (each.event != effect_event::cast) continue;
+            else if (each.then_delayed) each.delayed_index = shift + each.ability_index;
+            merged.effects.push_back(std::move(each));
+        }
+    }
+    return merged;
+}
 
 // `alternatives`: whether an alternative or evoke cost may replace `cost` (only when casting a
 // card from hand for its own mana cost; rule 118.9a allows one alternative cost per spell).
@@ -315,6 +346,19 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
                        const cost_choice& choice = {}, bool alternatives = false, cast_form form = {}){
     Player& p = b.players[player_index];
     const card& definition = object.source;
+    // Lane Y: splice: cast it as the card with the revealed cards' effects added (rule 702.47).
+    if (!choice.splice_ids.empty() && !form.spliced) {
+        if (form.whole_card || form.prepared_id > 0) return false;
+        const auto merged = spliced_definition(b, player_index, object.id, definition, choice.splice_ids, form.splice_cost);
+        if (!merged) return false;
+        form.spliced = object.source;
+        const card_instance spell{card_ref{*merged}, object.id, object.identity};
+        if (!cast_spell(b, player_index, from, spell, cost, exile_on_leave_stack, targets, allocation, choice, alternatives,
+                        form))
+            return false;
+        for (int id : choice.splice_ids) p.hand_seen_by_opponent.push_back(id);   // revealed
+        return true;
+    }
     // Only play_card casts adventures and back faces.
     if ((choice.adventure || choice.back_face) && !form.whole_card) return false;
 
@@ -368,6 +412,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (kicker) base += kicker->mana;
     if (buyback) base += buyback->mana;
     base.generic_cost += form.cost_increase;
+    base += form.splice_cost;   // lane Y
     // Replicate: its cost once for each copy (rule 702.56a). Lane U: multikicker and squad too.
     if (choice.replicate != 0) {
         const auto replicate = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
@@ -449,6 +494,11 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         entry.whole_card = *form.whole_card;
         entry.source = object.source;   // on the stack it has only that face's characteristics
     }
+    if (form.spliced) {   // lane Y
+        entry.spliced = true;
+        entry.whole_card = *form.spliced;
+        entry.source = object.source;
+    }
     entry.x = x;
     entry.division = choice.division;
     entry.replicate = counted_x ? 0 : choice.replicate;   // lane U: a multikicker count is X instead
@@ -528,7 +578,7 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() &&
                choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback && choice.tap_ids.empty() &&
-               choice.division.empty() && choice.replicate == 0 && play_land(b, player_index, hand_index);
+               choice.division.empty() && choice.replicate == 0 && choice.splice_ids.empty() && play_land(b, player_index, hand_index);
     const auto& object = p.hand[hand_index];
     return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
                       object, object.source->cost, false, targets, allocation, choice, true);
@@ -699,7 +749,7 @@ bool cast_with_permission(Battle& b, int player, int object_id, const std::vecto
                        choice.phyrexian_life.empty() && choice.sacrifice_ids.empty() && choice.discard_ids.empty() &&
                        choice.exile_ids.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                        choice.return_ids.empty() && choice.modes.empty() && choice.tap_ids.empty() &&
-                       !choice.adventure && !choice.back_face;
+                       !choice.adventure && !choice.back_face && choice.splice_ids.empty();
     for (const auto& option : options) {
         if (permission_id != 0 && permission_id != option.id) continue;
         if (land) {   // "You may play that card": a land play (rule 305.1)

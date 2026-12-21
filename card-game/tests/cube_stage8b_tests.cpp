@@ -23,7 +23,9 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Oath of Druids", "Goblin Welder", "Doomsday",
     "Bolas's Citadel",
     "Magda, Brazen Outlaw",
-    "Palantír of Orthanc"};
+    "Palantír of Orthanc",
+    "Goryo's Vengeance",
+    "Through the Breach"};
 
 namespace {
 target player_target(int player) {
@@ -335,6 +337,92 @@ void test_palantir(const std::vector<card>& deck, const std::vector<card>& all) 
     report(f.b.players[0].graveyard.size() == 2 && f.b.players[1].life == 17, name,
            "mill two cards; that player loses 2 + 1 life");
 }
+
+void test_splice(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string goryo = "Goryo's Vengeance", breach = "Through the Breach";
+    const auto put_creature = [](Battle& b, const std::string& name) {
+        const auto view = hand_choice_for(b, 0);
+        if (!view) return false;
+        for (const auto& each : view->cards)
+            if (each.name == name && each.eligible) return choose_hand_cards(b, 0, view->request_id, {each.object_id});
+        return false;
+    };
+    {   // Each on its own.
+        fixture f(deck, all);
+        const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+        const int legend = add_to_graveyard(f.b, 0, f.get("Magda, Brazen Outlaw"));
+        report(!f.cast(goryo, pool_of(0, 0, 1, 0, 0, 1), {card_target(bear)}), goryo, "a legendary creature card only");
+        f.b.players[0].hand.clear();
+        report(f.cast(goryo, pool_of(0, 0, 1, 0, 0, 1), {card_target(legend)}), goryo, "cast for {1}{B}");
+        resolve_pending(f.b);
+        const int back = f.first(0, "Magda, Brazen Outlaw");
+        report(back && current_has_keyword(f.b, *f.object(back), keyword::haste), goryo, "returned with haste");
+        f.b.players[0].hand.clear();
+        put_in_hand(f.b, 0, f.get("Ashen Hound"));
+        report(f.cast(breach, pool_of(0, 0, 0, 1, 0, 4)), breach, "cast for {4}{R}");
+        resolve_pending(f.b);
+        report(put_creature(f.b, "Ashen Hound"), breach, "a creature card from your hand");
+        resolve_pending(f.b);
+        const int hound = f.first(0, "Ashen Hound");
+        report(hound && current_has_keyword(f.b, *f.object(hound), keyword::haste), breach, "it gains haste");
+        advance_to(f.b, turn_step::end);
+        resolve_pending(f.b);
+        report(f.count(0, "Magda, Brazen Outlaw") == 0 && f.b.exile.size() == 1, goryo, "exiled at the next end step");
+        report(f.count(0, "Ashen Hound") == 0, breach, "sacrificed at the next end step");
+    }
+    {   // Through the Breach spliced onto Goryo's Vengeance.
+        fixture f(deck, all);
+        const int legend = add_to_graveyard(f.b, 0, f.get("Magda, Brazen Outlaw"));
+        const auto hand = set_hand(f.b, 0, {f.get(goryo), f.get(breach), f.get("Ashen Hound"), f.get("Lightning Bolt")});
+        cost_choice choice;
+        choice.splice_ids = {hand[1]};
+        f.b.players[0].mana = pool_of(0, 0, 1, 2, 0, 2);
+        report(!play_card(f.b, 0, 0, {card_target(legend)}, choice), breach, "the splice cost is paid too");
+        f.b.players[0].mana = pool_of(0, 0, 1, 2, 0, 3);
+        cost_choice wrong;
+        wrong.splice_ids = {hand[3]};
+        report(!play_card(f.b, 0, 0, {card_target(legend)}, wrong), breach, "only a card with splice");
+        wrong.splice_ids = {hand[0]};
+        report(!play_card(f.b, 0, 0, {card_target(legend)}, wrong), goryo, "not the spell itself");
+        wrong.splice_ids = {hand[1], hand[1]};
+        report(!play_card(f.b, 0, 0, {card_target(legend)}, wrong), breach, "each card once");
+        bool listed = false;
+        for (const auto& each : legal_game_actions(f.b))
+            if (const auto* action = std::get_if<play_action>(&each.payload)) listed |= !action->choice.splice_ids.empty();
+        report(listed, breach, "splicing is listed");
+        report(play_card(f.b, 0, 0, {card_target(legend)}, choice), breach, "spliced onto an Arcane spell for {2}{R}{R}");
+        report(f.b.players[0].hand.size() == 3 && known_hand_cards(f.b, 1) == std::vector<int>{hand[1]}, breach,
+               "it stays in your hand, revealed");
+        resolve_pending(f.b);
+        report(f.first(0, "Magda, Brazen Outlaw") != 0, goryo, "the spell's own effect first");
+        report(put_creature(f.b, "Ashen Hound"), breach, "then the added effect");
+        resolve_pending(f.b);
+        report(f.first(0, "Ashen Hound") != 0 && f.b.players[0].graveyard.size() == 1 &&
+                   f.b.players[0].graveyard.front().source->effects.size() == f.get(goryo).effects.size(),
+               goryo, "the card itself goes to the graveyard, without the added effects");
+        advance_to(f.b, turn_step::end);
+        resolve_pending(f.b);
+        report(f.b.exile.size() == 1 && f.b.exile.front().source->card_name == "Magda, Brazen Outlaw" &&
+                   f.count(0, "Ashen Hound") == 0 && f.b.players[0].graveyard.size() == 2,
+               breach, "one is exiled and the other sacrificed at the next end step");
+    }
+    {   // Goryo's Vengeance spliced: its target is chosen with the spell; the spell isn't an Arcane one otherwise.
+        fixture f(deck, all);
+        const int legend = add_to_graveyard(f.b, 0, f.get("Magda, Brazen Outlaw"));
+        const auto hand = set_hand(f.b, 0, {f.get(breach), f.get(goryo), f.get("Lightning Bolt")});
+        cost_choice choice;
+        choice.splice_ids = {hand[1]};
+        f.b.players[0].mana = pool_of(0, 0, 1, 2, 0, 6);
+        report(!play_card(f.b, 0, 2, {player_target(1)}, choice), goryo, "Lightning Bolt isn't Arcane");
+        report(!play_card(f.b, 0, 0, {}, choice), goryo, "the added effect needs its target");
+        report(play_card(f.b, 0, 0, {card_target(legend)}, choice), goryo, "spliced for {2}{B}");
+        resolve_pending(f.b);
+        report(!hand_choice_for(f.b, 0), breach, "no creature card in hand: nothing to choose");
+        report(f.first(0, "Magda, Brazen Outlaw") != 0, goryo, "the added effect follows");
+        report(parse_game_action(format_game_action({0, play_action{hand[0], {}, choice}})).has_value(), goryo,
+               "the choice survives as text");
+    }
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -344,4 +432,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_bolass_citadel(deck, all);
     test_magda(deck, all);
     test_palantir(deck, all);
+    test_splice(deck, all);
 }

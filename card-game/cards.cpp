@@ -3593,6 +3593,7 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "warp") option.kind = cost_option_kind::warp;   // lane U
     else if (kind == "plot") option.kind = cost_option_kind::plot;   // lane U
     else if (kind == "miracle") option.kind = cost_option_kind::miracle;   // lane U
+    else if (kind == "splice") option.kind = cost_option_kind::splice;     // lane Y
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else if (kind == "multikicker") option.kind = cost_option_kind::multikicker;   // lane U
     else if (kind == "squad") option.kind = cost_option_kind::squad;               // lane U
@@ -3642,8 +3643,9 @@ static cost_option read_cost_option_row(const named_row& row) {
     } else if (option.kind == cost_option_kind::delve) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
     } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp ||
-               option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle) {   // lane U
-        if (option.mana.is_free() || !only_mana) fail("a dash, warp, plot or miracle cost is a mana cost and nothing else");
+               option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle ||   // lane U
+               option.kind == cost_option_kind::splice) {   // lane Y
+        if (option.mana.is_free() || !only_mana) fail("a dash, warp, plot, miracle or splice cost is a mana cost and nothing else");
     } else if (option.condition == cost_option_condition::first_spell_this_game) {
         // Lane W: "If this spell is the first spell you've cast this game, you may cast it without
         // paying its mana cost": an alternative cost of nothing.
@@ -4484,7 +4486,13 @@ static void validate_card(const card& c) {
                      [](const cost_option& option) { return option.kind == cost_option_kind::kicker; })))
         throw std::runtime_error(c.card_name + ": multikicker or squad is a permanent spell's, once, without X in its "
                                  "cost or a kicker");
-    for (const auto kind : {cost_option_kind::delve, cost_option_kind::buyback})
+    // Lane Y: only plain instructions can be added to another spell's.
+    if (std::any_of(c.cost_options.begin(), c.cost_options.end(),
+                    [](const cost_option& option) { return option.kind == cost_option_kind::splice; }) &&
+        (c.is_permanent() || c.modes || !c.additional_sacrifices.empty() || !c.additional_costs.empty() ||
+         !c.additional_choices.empty() || c.cost.x_count > 0 || c.x_life_cost))
+        throw std::runtime_error(c.card_name + ": splice is for an instant or sorcery with no modes, additional costs or X");
+    for (const auto kind : {cost_option_kind::delve, cost_option_kind::buyback, cost_option_kind::splice})
         if (std::count_if(c.cost_options.begin(), c.cost_options.end(),
                           [kind](const cost_option& option) { return option.kind == kind; }) > 1)
             throw std::runtime_error(c.card_name + ": one delve and one buyback at most");

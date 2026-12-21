@@ -1089,6 +1089,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Threshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1160, 'Instant');
 
+-- Goryo's Vengeance (CubeList.txt line 161) https://scryfall.com/card/uma/99/goryos-vengeance
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1161, 'Goryo''s Vengeance', '{1}{B}', 'Return target legendary creature card from your graveyard to the battlefield. That creature gains haste. Exile it at the beginning of the next end step.
+Splice onto Arcane {2}{B} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card''s effects to that spell.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1161, 'Instant');
+INSERT INTO card_subtypes VALUES (1161, 'Arcane');
+
 -- Shallow Grave (CubeList.txt line 162) https://scryfall.com/card/mir/141/shallow-grave
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1162, 'Shallow Grave', '{1}{B}', 'Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.', NULL, NULL, NULL);
@@ -1572,6 +1579,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1233, 'Mine Collapse', '{3}{R}', 'If it''s your turn, you may sacrifice a Mountain rather than pay this spell''s mana cost.
 Mine Collapse deals 5 damage to target creature or planeswalker.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1233, 'Instant');
+
+-- Through the Breach (CubeList.txt line 234) https://scryfall.com/card/inr/404/through-the-breach
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1234, 'Through the Breach', '{4}{R}', 'You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice that creature at the beginning of the next end step.
+Splice onto Arcane {2}{R}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card''s effects to that spell.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1234, 'Instant');
+INSERT INTO card_subtypes VALUES (1234, 'Arcane');
 
 -- Pyrokinesis (CubeList.txt line 235) https://scryfall.com/card/ema/143/pyrokinesis
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

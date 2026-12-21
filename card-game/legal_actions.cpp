@@ -339,7 +339,8 @@ struct lister {
             if (option.kind == cost_option_kind::kicker) kicker = kicker ? kicker : &option;
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
-            else if (option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle)
+            else if (option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle ||
+                     option.kind == cost_option_kind::splice)   // lane Y: paid while casting another spell
                 continue;   // lane U: a special action, or only as the miracle trigger resolves
             else if (option.kind == cost_option_kind::warp &&   // lane U: warp only from the hand
                      std::none_of(state.hand.begin(), state.hand.end(),
@@ -494,7 +495,18 @@ struct lister {
     template <class Make>
     void spells(const card& definition, int spell_id, bool alternatives, cost_choice base, Make make,
                 const mana_cost* paid = nullptr, int escape = 0, bool retrace = false) const {
+        // Lane Y: an Arcane spell may have one other card's effects spliced onto it.
+        if (base.splice_ids.empty() && definition.has_subtype("Arcane"))
+            for (const auto& object : b.players[player].hand) {
+                mana_cost cost;
+                const auto merged = spliced_definition(b, player, spell_id, definition, {object.id}, cost);
+                if (!merged) continue;
+                cost_choice spliced = base;
+                spliced.splice_ids = {object.id};
+                spells(*merged, spell_id, alternatives, spliced, make, paid, escape, retrace);
+            }
         for (auto choice : spell_costs(definition, spell_id, alternatives, paid, escape, retrace)) {
+            choice.splice_ids = base.splice_ids;
             choice.adventure = base.adventure;
             choice.back_face = base.back_face;
             choice.graveyard_play = base.graveyard_play;
