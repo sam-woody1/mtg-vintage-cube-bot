@@ -288,7 +288,9 @@ enum class effect_action {
     return_this_card,
     // Sin (target 'none'): exile a permanent card from your graveyard at random, then create a tapped token that's a
     // copy of it; if the exiled card is a land card, repeat.
-    random_permanent_copy
+    random_permanent_copy,
+    // "You may exile eight cards from your graveyard" (target 'you', amount N, optional 1): the player picks them.
+    exile_own_graveyard
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

@@ -1975,6 +1975,46 @@ void engine_detail::resume_resolution(Battle& b) {
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
+        if (instruction.action == effect_action::exile_own_graveyard) {   // lane Y (Emeritus of Ideation)
+            const auto& graveyard = b.players[entry.controller].graveyard;
+            const auto need = static_cast<std::size_t>(instruction.amount);
+            if (!progress.picking) {
+                const auto agreed = std::exchange(progress.optional_answer, std::nullopt);
+                if (graveyard.size() >= need && !agreed) {
+                    progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                                                              entry.source->card_name, "exile " + std::to_string(need) +
+                                                              " cards from your graveyard"};
+                    return;
+                }
+                if (graveyard.size() < need || !*agreed) {
+                    progress.did_optional = false;
+                    ++progress.next_effect;
+                    continue;
+                }
+                progress.picking = true;
+                progress.picked.clear();
+            }
+            if (progress.exiled_choice) progress.picked.push_back(*std::exchange(progress.exiled_choice, std::nullopt));
+            std::vector<int> left;
+            for (const auto& each : graveyard)
+                if (std::find(progress.picked.begin(), progress.picked.end(), each.id) == progress.picked.end())
+                    left.push_back(each.id);
+            if (progress.picked.size() < need && progress.picked.size() + left.size() > need) {
+                start_exiled_card_choice(b, entry.controller, left);
+                return;
+            }
+            if (progress.picked.size() < need)   // no more cards than it takes
+                progress.picked.insert(progress.picked.end(), left.begin(), left.end());
+            std::vector<zone_move> moves;
+            for (int id : progress.picked) moves.push_back({id, {zone::exile}});
+            progress.picking = false;
+            progress.picked.clear();
+            progress.did_optional = true;
+            ++progress.next_effect;
+            move_cards_simultaneously(b, moves);
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
         if (instruction.action == effect_action::cast_exiled) {
             if (resolve_cast_exiled(b, entry, progress)) return;
             ++progress.next_effect;

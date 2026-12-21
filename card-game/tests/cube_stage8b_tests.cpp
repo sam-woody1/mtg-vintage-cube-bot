@@ -34,7 +34,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Sunfall",
     "Winds of Abandon",
     "Kaito, Bane of Nightmares",
-    "Sin, Spira's Punishment"};
+    "Sin, Spira's Punishment",
+    "Emeritus of Ideation // Ancestral Recall"};
 
 namespace {
 target player_target(int player) {
@@ -805,6 +806,57 @@ void test_sin(const std::vector<card>& deck, const std::vector<card>& all) {
     report(g.count(0, "Grizzly Bear") == 1 && g.b.players[0].graveyard.size() == 1, name,
            "attacks: one creature card, and no repeat");
 }
+
+void test_emeritus_of_ideation(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Emeritus of Ideation";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 2, 0, 0, 0, 3)), name, "cast for {3}{U}{U}");
+    const int emeritus = f.first(0, name);
+    report(emeritus && f.object(emeritus)->prepared, name, "enters prepared");
+    const std::size_t hand = f.hand(0);
+    f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 0);
+    report(apply_game_action(f.b, {0, prepared_cast_action{emeritus, {player_target(0)}}}), name, "cast Ancestral Recall for {U}");
+    resolve_pending(f.b);
+    report(f.hand(0) == hand + 3 && !f.object(emeritus)->prepared, name, "draw three cards; no longer prepared");
+    const auto attack = [&](int cards) {
+        fixture g(deck, all);
+        const int id = g.field(0, name);
+        for (int i = 0; i < cards; ++i) add_to_graveyard(g.b, 0, g.get("Forest"));
+        advance_to(g.b, turn_step::declare_attackers);
+        CHECK(declare_attackers(g.b, {g.index_of(0, id)}));
+        resolve_pending(g.b);
+        return std::pair<Battle, int>{g.b, id};
+    };
+    {
+        auto [b, id] = attack(7);
+        report(!optional_choice_for(b, 0) && !find_permanent(b, id)->prepared && b.players[0].graveyard.size() == 7, name,
+               "attacks with seven cards in the graveyard: nothing to exile");
+    }
+    {
+        auto [b, id] = attack(8);
+        report(answer(b, 0, false) && b.players[0].graveyard.size() == 8 && !find_permanent(b, id)->prepared, name, "no: nothing");
+    }
+    {
+        auto [b, id] = attack(8);
+        report(answer(b, 0, true), name, "eight cards: yes");
+        resolve_pending(b);
+        report(b.players[0].graveyard.empty() && find_permanent(b, id)->prepared, name, "they are exiled, and it is prepared");
+    }
+    {
+        auto [b, id] = attack(10);
+        report(answer(b, 0, true), name, "ten cards: yes");
+        const int kept = b.players[0].graveyard.front().id;
+        int picks = 0;
+        for (; picks < 20 && event_choice_player(b) == 0; ++picks) {
+            const auto view = event_choice_for(b, 0);
+            if (!view || !choose_game_event(b, 0, view->id, static_cast<int>(view->options.size()) - 1)) break;
+        }
+        resolve_pending(b);
+        report(picks == 8 && b.players[0].graveyard.size() == 2 && b.players[0].graveyard.front().id == kept &&
+                   find_permanent(b, id)->prepared,
+               name, "you pick the eight");
+    }
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -824,4 +876,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_winds_of_abandon(deck, all);
     test_kaito(deck, all);
     test_sin(deck, all);
+    test_emeritus_of_ideation(deck, all);
 }

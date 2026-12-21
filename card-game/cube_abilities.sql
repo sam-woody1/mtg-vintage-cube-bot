@@ -4675,6 +4675,18 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1446, 1, 'triggered', 'random_permanent_copy', 0, 'none', 1),
     (1446, 1, 'triggered', 'random_permanent_copy', 0, 'none', 2);
+
+-- Emeritus of Ideation: Flying, ward {2} / This creature enters prepared. / Whenever this creature attacks, you may
+-- exile eight cards from your graveyard. If you do, this creature becomes prepared.
+-- Ancestral Recall: Target player draws three cards.
+UPDATE card_faces SET enters_prepared = 1 WHERE card_id = 1086;
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES
+    (1086, 1, 'becomes_target', 'self', 'opponent'), (1086, 2, 'attacks', 'self', 'any');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_pays, optional, condition) VALUES
+    (1086, 1, 'triggered', 'counter', 0, 'targeting_object', 1, '{2}', NULL, NULL),
+    (1086, 1, 'triggered', 'exile_own_graveyard', 8, 'you', 2, NULL, 1, NULL),
+    (1086, 2, 'triggered', 'prepare', 0, 'self', 2, NULL, NULL, 'if_you_did'),
+    (4086, 1, 'cast', 'draw', 3, 'player', 1, NULL, NULL, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

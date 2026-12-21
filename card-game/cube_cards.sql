@@ -625,6 +625,20 @@ INSERT INTO card_types VALUES (1085, 'Creature');
 INSERT INTO card_supertypes VALUES (1085, 'Legendary');
 INSERT INTO card_subtypes VALUES (1085, 'Human'), (1085, 'Artificer');
 
+-- Emeritus of Ideation // Ancestral Recall (CubeList.txt line 86) https://scryfall.com/card/sos/45/emeritus-of-ideation-ancestral-recall
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1086, 'Emeritus of Ideation', '{3}{U}{U}', 'Flying, ward {2}
+This creature enters prepared.
+Whenever this creature attacks, you may exile eight cards from your graveyard. If you do, this creature becomes prepared.', 5, 5, NULL);
+INSERT INTO card_types VALUES (1086, 'Creature');
+INSERT INTO card_subtypes VALUES (1086, 'Human'), (1086, 'Wizard');
+INSERT INTO card_keywords VALUES (1086, 'flying');
+-- Emeritus of Ideation // Ancestral Recall, face Ancestral Recall (CubeList.txt line 86) https://scryfall.com/card/sos/45/emeritus-of-ideation-ancestral-recall
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4086, 'Ancestral Recall', '{U}', 'Target player draws three cards.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4086, 'Instant');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1086, 4086, 'prepare');
+
 -- Quantum Riddler (CubeList.txt line 87) https://scryfall.com/card/eoe/72/quantum-riddler
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1087, 'Quantum Riddler', '{3}{U}{U}', 'Flying

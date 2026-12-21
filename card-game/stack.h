@@ -200,6 +200,9 @@ struct resolution_progress {
     // Lane W: the exiled card (object ID) the controller chose for the current instruction (linked_to_graveyard,
     // play_marked_exiled), once chosen.
     std::optional<int> exiled_choice;
+    // Lane Y, exile_own_graveyard: whether the player is picking cards, and those picked so far (object IDs).
+    bool picking = false;
+    std::vector<int> picked{};
     // The physical card (card_identity::id) the last return_it instruction returned to the
     // battlefield ("If it entered under your control"); 0: none.
     int returned_card = 0;

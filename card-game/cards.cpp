@@ -333,6 +333,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"cast_discarded", effect_action::cast_discarded},                                      // lane Y
     {"get_experience", effect_action::get_experience},                                      // lane Y
     {"random_permanent_copy", effect_action::random_permanent_copy},                        // lane Y
+    {"exile_own_graveyard", effect_action::exile_own_graveyard},                            // lane Y
     {"return_this_card", effect_action::return_this_card},                                  // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
@@ -3182,6 +3183,11 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::get_experience:   // lane Y
             if (t != target_kind::you || e.amount <= 0 || e.optional)
                 fail("get_experience has target 'you' and a positive amount");
+            break;
+        case effect_action::exile_own_graveyard:   // lane Y (Emeritus of Ideation)
+            if (t != target_kind::you || e.amount <= 0 || !e.optional || e.amount_is_x ||
+                e.condition != effect_condition::none)
+                fail("exile_own_graveyard is a 'you may' (optional 1) with target 'you', a positive amount and no condition");
             break;
         case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
             if (e.optional) fail("this action isn't optional");

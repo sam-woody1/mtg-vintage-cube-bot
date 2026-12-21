@@ -1234,6 +1234,8 @@ CREATE TABLE card_triggers (
 --   counters of the kind, or had as it left the battlefield.
 --   get_experience (target 'you', amount N): you get N experience counters; amount_from 'experience'
 --   (create_token, target 'you', amount 0): one for each you have.
+--   exile_own_graveyard (target 'you', amount N, optional 1): "you may exile N cards from your graveyard", offered
+--   only with that many there; the player picks them one at a time. 'if_you_did' rows follow it.
 --   random_permanent_copy (target 'none', amount 0): exile a permanent card from your graveyard at random, then
 --   create a tapped token that's a copy of that card; if it was a land card, repeat this (Sin).
 --   return_this_card (target 'none', amount 0; a stays_in_graveyard ability's effect): the card returns from
