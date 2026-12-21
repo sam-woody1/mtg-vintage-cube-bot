@@ -559,3 +559,4 @@ Goblin Welder
 Doomsday
 Bolas's Citadel
 Magda, Brazen Outlaw
+Palantír of Orthanc

@@ -266,7 +266,13 @@ enum class effect_action {
     weld,
     // Doomsday (target 'you', amount N): search your library and graveyard for N cards, exile the rest and put
     // the chosen cards on top of the library in the order chosen (the first on top).
-    keep_cards_exile_rest
+    keep_cards_exile_rest,
+    // Palantír of Orthanc: "target opponent may have you draw a card": the target is asked (target
+    // 'target_opponent', optional, amount N) and on a yes the controller draws N. Then, if_you_didnt:
+    // mill as many cards as this permanent's counter_kind counters, and that player (target 'opponent')
+    // loses life equal to the milled cards' total mana value.
+    let_controller_draw,
+    mill_for_life_loss
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

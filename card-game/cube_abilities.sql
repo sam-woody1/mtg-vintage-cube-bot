@@ -4531,6 +4531,19 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           search_filter, search_destination) VALUES
     (1204, 1, 'triggered', 'create_token', 1, 'you', 1, 3013, NULL, NULL),
     (1204, 2, 'activated', 'search_library', 0, 'you', 2, NULL, 'artifact|creature Dragon', 'battlefield');
+
+-- Palantír of Orthanc: At the beginning of your end step, put an influence counter on Palantír of Orthanc and scry
+-- 2. Then target opponent may have you draw a card. If that player doesn't, you mill X cards, where X is the number
+-- of influence counters on Palantír of Orthanc, and that player loses life equal to the total mana value of those
+-- cards.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1367, 1, 'step_begins', 'any', 'you', 'end');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, optional,
+                          condition) VALUES
+    (1367, 1, 'triggered', 'put_counters', 1, 'self', 1, 'influence', NULL, NULL),
+    (1367, 2, 'triggered', 'scry', 2, 'you', 1, NULL, NULL, NULL),
+    (1367, 3, 'triggered', 'let_controller_draw', 1, 'target_opponent', 1, NULL, 1, NULL),
+    (1367, 4, 'triggered', 'mill_for_life_loss', 0, 'opponent', 1, 'influence', NULL, 'if_you_didnt');
 -- (lane Y cube rows end)
 
 COMMIT;

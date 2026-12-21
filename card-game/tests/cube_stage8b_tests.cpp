@@ -22,7 +22,8 @@
 const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Oath of Druids", "Goblin Welder", "Doomsday",
     "Bolas's Citadel",
-    "Magda, Brazen Outlaw"};
+    "Magda, Brazen Outlaw",
+    "Palantír of Orthanc"};
 
 namespace {
 target player_target(int player) {
@@ -299,6 +300,41 @@ void test_magda(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     report(f.count(0, "Spinning Lens") == 1, name, "onto the battlefield");
 }
+
+void test_palantir(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Palantír of Orthanc";
+    fixture f(deck, all);
+    report(f.cast(name, pool_of(0, 0, 0, 0, 0, 3)), name, "cast for {3}");
+    const int palantir = f.first(0, name);
+    const auto end_step = [&] {
+        advance_to(f.b, turn_step::end);
+        if (trigger_choice_player(f.b) == 0) choose_trigger(f.b, 0, 0, {player_target(1)});
+        resolve_pending(f.b);
+        const auto look = library_look_for(f.b, 0);
+        if (!look) return false;
+        library_look_choice keep;
+        for (const auto& each : look->cards) keep.top.push_back(each.object_id);
+        return choose_library_look(f.b, 0, look->request_id, keep);
+    };
+    report(end_step(), name, "your end step: scry 2");
+    report(f.object(palantir)->counter_count("influence") == 1, name, "an influence counter first");
+    report(optional_choice_player(f.b) == 1, name, "the opponent is asked");
+    const std::size_t hand = f.b.players[0].hand.size();
+    report(answer(f.b, 1, true) && f.b.players[0].hand.size() == hand + 1 && f.b.players[0].graveyard.empty() &&
+               f.b.players[1].life == 20,
+           name, "yes: you draw a card");
+    f.b.players[0].hand.clear();
+    f.b.players[1].hand.clear();
+    advance_to(f.b, turn_step::cleanup);
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main2);
+    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
+    put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
+    report(end_step(), name, "the next one");
+    report(answer(f.b, 1, false), name, "no");
+    report(f.b.players[0].graveyard.size() == 2 && f.b.players[1].life == 17, name,
+           "mill two cards; that player loses 2 + 1 life");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -307,4 +343,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_doomsday(deck, all);
     test_bolass_citadel(deck, all);
     test_magda(deck, all);
+    test_palantir(deck, all);
 }

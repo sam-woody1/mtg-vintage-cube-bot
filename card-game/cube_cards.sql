@@ -2523,6 +2523,12 @@ Equip {2}', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1366, 'Artifact');
 INSERT INTO card_subtypes VALUES (1366, 'Equipment');
 
+-- Palantír of Orthanc (CubeList.txt line 367) https://scryfall.com/card/ltr/247/palant%C3%ADr-of-orthanc
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1367, 'Palantír of Orthanc', '{3}', 'At the beginning of your end step, put an influence counter on Palantír of Orthanc and scry 2. Then target opponent may have you draw a card. If that player doesn''t, you mill X cards, where X is the number of influence counters on Palantír of Orthanc, and that player loses life equal to the total mana value of those cards.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1367, 'Artifact');
+INSERT INTO card_supertypes VALUES (1367, 'Legendary');
+
 -- The Fantasticar (CubeList.txt line 368) https://scryfall.com/card/msc/104/the-fantasticar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1368, 'The Fantasticar', '{3}', 'Flying

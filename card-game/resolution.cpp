@@ -367,6 +367,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
         // only held until every player has chosen, so the numbers don't change between them.
         const int count = instruction.amount_is_over_fewest ? over_fewest(b, instruction, player) : count_for_all;
         switch (instruction.action) {
+            case effect_action::let_controller_draw:   // lane Y
             case effect_action::draw:
                 engine_detail::draw_cards(b, player,
                                           (instruction.amount_is_half_library ? half_library
@@ -725,6 +726,23 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 return false;
             move_cards_simultaneously(b, {{first, sacrifice_destination()},
                                           {chosen.graveyard_id, {zone::battlefield, artifact->controller}}});
+            return must_wait();
+        }
+        case effect_action::let_controller_draw:   // lane Y: the target said yes
+            progress.players_left = {entry.controller};
+            return continue_per_player(b, entry, progress);
+        case effect_action::mill_for_life_loss: {   // lane Y (Palantír of Orthanc)
+            const int count = source_counters(b, entry.source_object_id, instruction.counter_kind);
+            const auto& library = b.players[entry.controller].library;
+            std::vector<zone_move> moves;
+            effect loss = instruction;
+            loss.action = effect_action::lose_life;
+            for (auto it = library.rbegin(); it != library.rend() && static_cast<int>(moves.size()) < count; ++it) {
+                moves.push_back({it->id, {zone::graveyard}});
+                loss.amount += it->source->mana_value();
+            }
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            if (loss.amount > 0) apply_effect(b, entry.controller, loss, chosen, entry.id, entry.source->card_name);
             return must_wait();
         }
         case effect_action::oath_reveal: {   // lane Y (Oath of Druids): the player whose upkeep it is
@@ -1982,7 +2000,10 @@ void engine_detail::resume_resolution(Battle& b) {
         // Lane Y (Oath of Druids): the player whose upkeep it is decides.
         const bool oath = instruction.action == effect_action::oath_reveal;
         const int decider = for_target_controller && instruction.action != effect_action::top_to_bottom
-                                ? progress.target_controller : oath ? b.active_player : entry.controller;
+                                ? progress.target_controller : oath ? b.active_player
+                                // Lane Y (Palantír): "target opponent may have you draw a card".
+                                : instruction.action == effect_action::let_controller_draw ? 1 - entry.controller
+                                                                                            : entry.controller;
         const bool nothing_to_do = (instruction.target == target_kind::created_token && created_token == 0) ||
                                    (oath && !oath_applies(b, b.active_player));
         if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice &&

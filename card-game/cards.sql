@@ -1196,6 +1196,10 @@ CREATE TABLE card_triggers (
 --   keep_cards_exile_rest (target 'you', amount N): search your library and graveyard for N cards, exile
 --   the rest and put the chosen ones on top in the order chosen, the first on top (Doomsday).
 --   amount_from 'half_life' (lose_life, target 'you', amount 0): half your life, rounded up.
+--   let_controller_draw (target 'target_opponent', optional 1, amount N): that player may have you draw N
+--   cards. mill_for_life_loss (target 'opponent', that player, amount 0, counter_kind, condition 'if_you_didnt'):
+--   mill as many cards as this permanent has counters of that kind; the player loses life equal to the
+--   milled cards' total mana value (Palantír of Orthanc).
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,

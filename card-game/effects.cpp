@@ -272,6 +272,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::oath_reveal:           // lane Y: resolution moves the cards
         case effect_action::weld:
         case effect_action::keep_cards_exile_rest:
+        case effect_action::let_controller_draw:
+        case effect_action::mill_for_life_loss:
         case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
         case effect_action::return_and_attach:   // auras.cpp
         case effect_action::sacrifice_returned:

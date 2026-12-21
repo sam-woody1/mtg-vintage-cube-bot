@@ -323,6 +323,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"oath_reveal", effect_action::oath_reveal},                                            // lane Y
     {"weld", effect_action::weld},                                                          // lane Y
     {"keep_cards_exile_rest", effect_action::keep_cards_exile_rest},                        // lane Y
+    {"let_controller_draw", effect_action::let_controller_draw},                            // lane Y
+    {"mill_for_life_loss", effect_action::mill_for_life_loss},                              // lane Y
     {"attach_to_source", effect_action::attach_to_source},       // lane R
     {"return_self_attach", effect_action::return_self_attach},
     {"gain_ability", effect_action::gain_ability},
@@ -2358,7 +2360,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::remove_counter_or_sacrifice && e.condition != effect_condition::no_source_counters &&
         e.action != effect_action::return_it_from_graveyard &&
         e.action != effect_action::return_graveyard_to_battlefield &&   // lane U: "with a lifelink counter on it"
-        e.action != effect_action::linked_to_battlefield && e.action != effect_action::play_marked_exiled)   // lane W
+        e.action != effect_action::linked_to_battlefield && e.action != effect_action::play_marked_exiled &&   // lane W
+        e.action != effect_action::mill_for_life_loss)   // lane Y
         fail("counter_kind is for put_counters, double_counters, remove_counters, remove_counter_or_sacrifice "
              "and the no_source_counters condition");
     if (e.condition == effect_condition::no_source_counters &&
@@ -3153,6 +3156,16 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::attacks_player_this_combat:   // lane X (Ursine Monstrosity)
             if (t != target_kind::self || e.amount != 0 || e.optional || !c.has_type(card_type::creature))
                 fail("attacks_player_this_combat is a creature's own: target 'self', amount 0");
+            break;
+        case effect_action::let_controller_draw:   // lane Y (Palantír of Orthanc)
+            if (t != target_kind::target_opponent || e.amount <= 0 || !e.optional || e.amount_is_x)
+                fail("let_controller_draw is optional, with target 'target_opponent' and how many cards");
+            break;
+        case effect_action::mill_for_life_loss:   // lane Y
+            if (t != target_kind::opponent || e.amount != 0 || e.counter_kind.empty() || !c.is_permanent() ||
+                e.event != effect_event::triggered || e.condition != effect_condition::if_you_didnt)
+                fail("mill_for_life_loss is a permanent's trigger with target 'opponent', amount 0, a "
+                     "counter_kind and condition 'if_you_didnt'");
             break;
         case effect_action::oath_reveal:   // lane Y (Oath of Druids)
             if (!e.optional || e.condition != effect_condition::none || e.event != effect_event::triggered ||
