@@ -49,7 +49,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "The Super Hero Civil War",
     "Hawkeye, Master Marksman",
     "Arena of Glory",
-    "Gemstone Caverns"};
+    "Gemstone Caverns",
+    "Serra Paragon"};
 
 namespace {
 target player_target(int player) {
@@ -1351,6 +1352,38 @@ void test_gemstone_caverns(const std::vector<card>& deck, const std::vector<card
     report(keep_hand(declined, 0) && declined.players[0].battlefield.empty() && declined.players[0].hand.size() == 7 &&
                declined.step != turn_step::opening_hand, name, "you may decline");
 }
+
+void test_serra_paragon(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Serra Paragon";
+    fixture f(deck, all);
+    f.field(0, name);
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    const int angel = add_to_graveyard(f.b, 0, f.get(name));
+    const int forest = add_to_graveyard(f.b, 0, f.get("Forest"));
+    f.b.players[0].mana = pool_of(3, 0, 0, 0, 2, 3);
+    report(!cast_from_graveyard(f.b, 0, angel, {}), name, "mana value 4 is too much");
+    report(cast_from_graveyard(f.b, 0, bear, {}), name, "a permanent spell with mana value 3 or less");
+    resolve_pending(f.b);
+    report(f.count(0, "Grizzly Bear") == 1, name, "it resolves");
+    report(!cast_from_graveyard(f.b, 0, forest, {}), name, "once each turn");
+    const int life = f.b.players[0].life;
+    const std::size_t exiled = f.b.exile.size();
+    engine_detail::move_card(f.b, f.first(0, "Grizzly Bear"), {zone::graveyard});
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    report(f.b.exile.size() == exiled + 1 && f.b.players[0].life == life + 2, name, "put into a graveyard: exiled, gain 2 life");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    report(cast_from_graveyard(f.b, 0, forest, {}) && f.b.players[0].lands_played_this_turn == 1, name, "or a land play");
+    const int land = f.first(0, "Forest");
+    CHECK(land != 0);
+    engine_detail::move_card(f.b, land, {zone::graveyard});
+    engine_detail::grant_priority(f.b, 0);
+    resolve_pending(f.b);
+    report(f.b.exile.size() == exiled + 2 && f.b.players[0].life == life + 4, name, "the land gains it too");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1385,4 +1418,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_hawkeye(deck, all);
     test_arena_of_glory(deck, all);
     test_gemstone_caverns(deck, all);
+    test_serra_paragon(deck, all);
 }

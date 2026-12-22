@@ -4077,6 +4077,7 @@ static static_ability read_static_row(const named_row& row) {
         ability.effect != static_effect::stats_equal_graveyard_types &&
         ability.effect != static_effect::ability_cost_reduction &&
         ability.effect != static_effect::ability_cost_increase && ability.effect != static_effect::extra_draws &&
+        ability.effect != static_effect::grant_graveyard_cast &&   // lane Y: a granted trigger's index (Serra Paragon)
         ability.amount != 0)
         fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers, grant_escape and "
              "stats_equal_graveyard_types");
@@ -4096,7 +4097,10 @@ static static_ability read_static_row(const named_row& row) {
     if (graveyard_grant) {
         const auto& alternatives = ability.spell_filter.alternatives;
         if (alternatives.empty() ||
-            std::any_of(alternatives.begin(), alternatives.end(), [](const target_alternative& each) {
+            std::any_of(alternatives.begin(), alternatives.end(), [&ability](const target_alternative& each) {
+                if (ability.effect == static_effect::grant_graveyard_cast &&   // lane Y: "play a land"
+                    std::find(each.types.begin(), each.types.end(), card_type::land) != each.types.end())
+                    return false;
                 return std::find(each.excluded_types.begin(), each.excluded_types.end(), card_type::land) ==
                        each.excluded_types.end();
             }))
@@ -4249,6 +4253,10 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         if (ability.granted && std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
                 return (e.action == effect_action::grant_trigger || e.action == effect_action::grant_lasting_trigger || e.action == effect_action::create_emblem) &&
                        e.amount == ability.ability_index;
+            }) &&
+            // Lane Y (Serra Paragon): or what a card played from the graveyard gains.
+            std::none_of(c.statics.begin(), c.statics.end(), [&](const static_ability& each) {
+                return each.effect == static_effect::grant_graveyard_cast && each.amount == ability.ability_index;
             }))
             fail("a granted trigger needs a grant_trigger or create_emblem instruction");
         if (ability.granted && condition.subject == trigger_subject::self)

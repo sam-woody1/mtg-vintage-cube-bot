@@ -255,6 +255,14 @@ When this creature enters, exile target creature an opponent controls until an o
 INSERT INTO card_types VALUES (1033, 'Creature');
 INSERT INTO card_subtypes VALUES (1033, 'Human'), (1033, 'Soldier');
 
+-- Serra Paragon (CubeList.txt line 34) https://scryfall.com/card/soc/169/serra-paragon
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1034, 'Serra Paragon', '{2}{W}{W}', 'Flying
+Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains "When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life."', 3, 4, NULL);
+INSERT INTO card_types VALUES (1034, 'Creature');
+INSERT INTO card_subtypes VALUES (1034, 'Angel');
+INSERT INTO card_keywords VALUES (1034, 'flying');
+
 -- Solitude (CubeList.txt line 35) https://scryfall.com/card/mh2/32/solitude
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1035, 'Solitude', '{3}{W}{W}', 'Flash

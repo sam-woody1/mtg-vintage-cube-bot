@@ -734,7 +734,7 @@ struct lister {
             // So does one played or cast because of "you may play lands and cast spells from your graveyard".
             const bool any_card = may_play_from_graveyard(b, player);
             if (object.source->has_type(card_type::land)) {
-                if (any_card || may_play_lands_from_graveyard(b, player))
+                if (any_card || may_play_lands_from_graveyard(b, player) || graveyard_cast_source(b, player, object.source))
                     probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
                 continue;
             }

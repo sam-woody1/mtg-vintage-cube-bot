@@ -652,6 +652,16 @@ static bool play_library_top(Battle& b, int player_index, zone_location from, co
                       choice, false, form);
 }
 
+// Lane Y (Serra Paragon): what the card played with `grant`'s permission gains (its granted trigger, the static
+// ability's amount). Nothing for a grant without one (Lurrus).
+static void add_gained_ability(Battle& b, int player, int grant, int card_id) {
+    const permanent* source = find_permanent(b, grant);
+    if (!source) return;
+    for (const auto& ability : source->source->statics)
+        if (ability.effect == static_effect::grant_graveyard_cast && ability.amount > 0)
+            b.gains_as_permanent.push_back({card_id, {source->source, player, ability.amount, grant}});
+}
+
 bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::vector<target>& targets,
                          const std::optional<mana_pool>& allocation, const cost_choice& choice){
     if (player_index < 0 || player_index > 1 || priority_player(b) != player_index) return false;
@@ -662,6 +672,20 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     const auto& object = b.players[player_index].graveyard[location->index];
     if (object.source->has_type(card_type::land)) {   // "You may play lands from your graveyard"
         const card_ref land = object.source;
+        if (const int grant = graveyard_cast_source(b, player_index, land);   // lane Y (Serra Paragon)
+            grant != 0 && object.identity.owner == player_index && !may_play_lands_from_graveyard(b, player_index) &&
+            !may_play_from_graveyard(b, player_index)) {
+            if (!plain_land_play(targets, allocation, choice)) return false;
+            const int card_id = object.identity.id;
+            const auto before = b.gains_as_permanent;
+            add_gained_ability(b, player_index, grant, card_id);
+            if (!play_land_object(b, player_index, object_id, land)) {
+                b.gains_as_permanent = before;
+                return false;
+            }
+            if (permanent* source = find_permanent(b, grant)) source->graveyard_cast_turn = b.turn_number;
+            return true;
+        }
         return object.identity.owner == player_index &&
                (may_play_lands_from_graveyard(b, player_index) || may_play_from_graveyard(b, player_index)) &&
                plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, object_id, land);
@@ -692,6 +716,7 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
                             false))
                 return false;
             if (permanent* source = find_permanent(b, grant)) source->graveyard_cast_turn = b.turn_number;
+            add_gained_ability(b, player_index, grant, spell.identity.id);   // lane Y
             return true;
         }
     // Retrace from an emblem or a static ability (rule 702.81a): its mana cost, and a land card

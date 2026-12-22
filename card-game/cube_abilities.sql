@@ -4860,6 +4860,18 @@ INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, produces, sp
 INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1529, 1, 'begins_on_battlefield');
 INSERT INTO card_mana_abilities (card_id, ability_index, produces, variable)
     VALUES (1529, 1, '{C}|{W}|{U}|{B}|{R}|{G}', 'luck_counter');
+
+-- Serra Paragon: Flying / Once during each of your turns, you may play a land from your graveyard or cast a permanent
+-- spell with mana value 3 or less from your graveyard. If you do, it gains "When this permanent is put into a graveyard
+-- from the battlefield, exile it and you gain 2 life." (The static ability's amount: the granted trigger it gains.)
+INSERT INTO card_static_abilities (card_id, position, effect, amount, spell_filter, condition) VALUES
+    (1034, 1, 'grant_graveyard_cast', 1,
+         'land|artifact nonland mv<=3|creature nonland mv<=3|enchantment nonland mv<=3|planeswalker nonland mv<=3',
+         'your_turn');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, from_zone, granted)
+    VALUES (1034, 1, 'put_into_graveyard', 'any', 'battlefield', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1034, 1, 'triggered', 'exile_it_from_graveyard', 0, 'none', 1), (1034, 2, 'triggered', 'gain_life', 2, 'you', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

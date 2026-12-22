@@ -334,8 +334,8 @@ int granted_escape_exiles(const Battle& b, int player, const card& c) {
     return fewest;
 }
 
+// (Lane Y, Serra Paragon: a land too, if the filter names lands: it is played, not cast.)
 int graveyard_cast_source(const Battle& b, int player, const card& c) {
-    if (c.has_type(card_type::land)) return 0;
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::grant_graveyard_cast && active.source->controller == player &&
             active.source->graveyard_cast_turn != b.turn_number &&

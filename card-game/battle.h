@@ -114,6 +114,9 @@ struct Battle {
     // left, state-based checks give each permanent back to the player who controlled it before.
     struct borrowed_permanent { int permanent_id; int source_id; int borrower; int previous; };
     std::vector<borrowed_permanent> borrowed;
+    // Lane Y (Serra Paragon): a card played from the graveyard gains an ability as a permanent: kept here by card
+    // identity while the spell is on the stack, and with the emblems once it has entered.
+    std::vector<std::pair<int, turn_trigger>> gains_as_permanent;
     bool begin_choice = false;   // lane Y: opening_hand's last question (begin_with_card)
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order

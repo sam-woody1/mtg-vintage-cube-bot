@@ -81,6 +81,18 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
     card_instance object = remove_card(b, from);
     engine_detail::revoke_cast_permissions(b, object.id);
     const int new_id = b.next_object_id++;
+    // Lane Y (Serra Paragon): the ability the played card gains goes with it onto the battlefield, and nowhere else.
+    if (to.area != zone::stack)
+        for (std::size_t i = 0; i < b.gains_as_permanent.size();) {
+            auto& [card_id, gained] = b.gains_as_permanent[i];
+            if (card_id != object.identity.id) {
+                ++i;
+                continue;
+            }
+            gained.object_id = new_id;
+            if (to.area == zone::battlefield) b.emblems.push_back(gained);
+            b.gains_as_permanent.erase(b.gains_as_permanent.begin() + static_cast<std::ptrdiff_t>(i));
+        }
     // Lane S: a dies trigger knows its source by the card's new ID ("a copy of it": as it last existed).
     if (from.area == zone::battlefield) b.last_known_copiable[new_id] = b.last_known_copiable[object.id];
     object.id = new_id;
