@@ -3236,6 +3236,15 @@ INSERT INTO card_supertypes VALUES (1432, 'Legendary');
 INSERT INTO card_subtypes VALUES (1432, 'Phoenix');
 INSERT INTO card_keywords VALUES (1432, 'flying'), (1432, 'lifelink'), (1432, 'haste');
 
+-- The Super Hero Civil War (CubeList.txt line 433) https://scryfall.com/card/msh/231/the-super-hero-civil-war
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1433, 'The Super Hero Civil War', '{3}{R}{W}', '(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)
+I — Gain control of up to two target creatures with total mana value 6 or less for as long as this Saga remains on the battlefield.
+II — Creatures you control get +1/+1 and gain vigilance until end of turn.
+III — Target creature you control fights up to one other target creature.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1433, 'Enchantment');
+INSERT INTO card_subtypes VALUES (1433, 'Saga');
+
 -- Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar (CubeList.txt line 434) https://scryfall.com/card/mh3/242/tamiyo-inquisitive-student-tamiyo-seasoned-scholar
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1434, 'Tamiyo, Inquisitive Student', '{U}', 'Flying

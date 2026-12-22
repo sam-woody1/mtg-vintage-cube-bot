@@ -339,6 +339,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"return_it_tapped", effect_action::return_it_tapped},   // lane Y
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
+    {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"fighters_fight", effect_action::fighters_fight},   // lane Y
     {"animate_lands", effect_action::animate_lands},   // lane Y
     {"airbend", effect_action::airbend},   // lane Y
     {"silver_to_hand", effect_action::silver_to_hand},   // lane Y
@@ -1346,13 +1348,20 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             if (duration == "indefinite") e.duration = continuous_duration::indefinite;
             else if (duration == "while_source") e.duration = continuous_duration::while_source;
             else throw std::runtime_error("unknown duration: " + duration);
-            if (e.action != effect_action::apply_continuous) throw std::runtime_error("duration is for apply_continuous");
+            if (e.action != effect_action::apply_continuous &&
+                !(e.action == effect_action::change_control && e.duration == continuous_duration::while_source))   // lane Y
+                throw std::runtime_error("duration is for apply_continuous, or 'while_source' for change_control");
         }
         if (row.supplied("counter_kind")) e.counter_kind = parse_counter_kind(row.text("counter_kind"));
         if (row.supplied("token_card_id")) e.token_card_id = row.integer("token_card_id");
         if (row.supplied("token_tapped")) e.token_tapped = row.flag("token_tapped");
         if (row.supplied("token_attacking")) e.token_attacking = row.flag("token_attacking");
         if (row.supplied("target_optional")) e.target_optional = row.flag("target_optional");
+        if (row.supplied("group_mana_value")) {   // lane Y
+            e.group_mana_value = row.integer("group_mana_value");
+            if (e.group_mana_value < 0 || !row.supplied("target_group"))
+                throw std::runtime_error("group_mana_value is 0 or more, for the targets of a target_group");
+        }
         if (row.supplied("target_group")) e.target_group = row.integer("target_group");
         if (row.supplied("divided")) e.divided = row.flag("divided");
         if (row.supplied("targets_x")) e.targets_x = row.flag("targets_x");
@@ -2753,6 +2762,17 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::extra_turn:
             if (!one_player(t) || e.amount != 0) fail("extra_turn needs one player and amount 0");
+            break;
+        case effect_action::choose_fighter:   // lane Y
+        case effect_action::fighters_fight:
+            if (t != target_kind::creature || e.amount != 0 || e.optional)
+                fail("choose_fighter and fighters_fight each have a chosen creature target and amount 0");
+            if (e.action == effect_action::fighters_fight &&
+                std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                    return &earlier < &e && earlier.action == effect_action::choose_fighter && earlier.event == e.event &&
+                           earlier.ability_index == e.ability_index;
+                }))
+                fail("fighters_fight follows choose_fighter in the same ability");
             break;
         case effect_action::airbend:   // lane Y
             if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::spell) || e.amount != 0 ||

@@ -315,7 +315,11 @@ enum class effect_action {
     // Airbend (a chosen creature or spell): exile it; while it is exiled, its owner may cast it for {2} rather than its mana cost.
     airbend,
     // Life: all lands you control become 1/1 creatures until end of turn; they are still lands.
-    animate_lands
+    animate_lands,
+    // The Super Hero Civil War III: the creature that a later fighters_fight row of the ability has fight its target.
+    choose_fighter,
+    // The choose_fighter creature fights this target.
+    fighters_fight
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -771,6 +775,7 @@ struct effect {
     bool amount_is_graveyard_types = false;
     // Lane Y (amount_from 'half_life'; lose_life for you): half the controller's life, rounded up.
     bool amount_is_half_life = false;
+    int group_mana_value = -1;   // lane Y: "up to two target creatures with total mana value 6 or less"
     // Lane Y (amount_from 'exiled_this_way'): the permanents the ability's earlier exile instruction exiled.
     bool amount_is_exiled = false;
     bool amount_is_experience = false;   // lane Y: "for each experience counter you have"
@@ -1352,6 +1357,8 @@ struct target_spec {
     bool source_instant = false;   // lane U: the targets are an instant spell's (protection from instants)
     // Lane Y (weld): a card in the graveyard of the previous target's controller.
     bool owner_controls_previous = false;
+    // Lane Y: "with total mana value N or less": the limit for the chosen targets of its group (-1: none).
+    int group_mana_value = -1;
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.

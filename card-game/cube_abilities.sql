@@ -4815,6 +4815,23 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (1182, 1, 'cast', 'animate_lands', 0, 'none', NULL, NULL),
     (4182, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', NULL, NULL),
     (4182, 2, 'cast', 'lose_life', 0, 'you', NULL, 'target_mana_value');
+
+-- The Super Hero Civil War: I — Gain control of up to two target creatures with total mana value 6 or less for as long
+-- as this Saga remains on the battlefield. II — Creatures you control get +1/+1 and gain vigilance until end of turn.
+-- III — Target creature you control fights up to one other target creature.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, chapter) VALUES
+    (1433, 1, 'chapter', 'self', 1), (1433, 2, 'chapter', 'self', 2), (1433, 3, 'chapter', 'self', 3);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional,
+                          target_group, group_mana_value, duration, continuous_operation, continuous_argument,
+                          continuous_power, continuous_toughness) VALUES
+    (1433, 1, 'triggered', 'change_control', 0, 'creature', 1, NULL, 1, 1, 6, 'while_source', NULL, NULL, NULL, NULL),
+    (1433, 2, 'triggered', 'change_control', 0, 'creature', 1, NULL, 1, 1, 6, 'while_source', NULL, NULL, NULL, NULL),
+    (1433, 1, 'triggered', 'apply_continuous', 0, 'each_creature', 2, 'you_control', NULL, NULL, NULL, NULL,
+         'adjust_stats', NULL, 1, 1),
+    (1433, 2, 'triggered', 'apply_continuous', 0, 'each_creature', 2, 'you_control', NULL, NULL, NULL, NULL,
+         'grant_keyword', 'vigilance', NULL, NULL),
+    (1433, 1, 'triggered', 'choose_fighter', 0, 'creature', 3, 'you_control', NULL, 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1433, 2, 'triggered', 'fighters_fight', 0, 'creature', 3, NULL, 1, 1, NULL, NULL, NULL, NULL, NULL, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

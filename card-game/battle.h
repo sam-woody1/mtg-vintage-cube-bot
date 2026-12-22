@@ -110,6 +110,10 @@ struct Battle {
     std::vector<turn_trigger> turn_triggers;   // granted "this turn" triggers; they end at cleanup
     // Emblems' triggered abilities (rule 114): in the command zone for the rest of the game.
     // source_object_id is -1: an emblem is no permanent.
+    // Lane Y: "gain control of ... for as long as <this permanent> remains on the battlefield": once the source has
+    // left, state-based checks give each permanent back to the player who controlled it before.
+    struct borrowed_permanent { int permanent_id; int source_id; int borrower; int previous; };
+    std::vector<borrowed_permanent> borrowed;
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order
     std::optional<engine_detail::zone_move_batch> zone_moves;

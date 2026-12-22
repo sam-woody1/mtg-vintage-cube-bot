@@ -1266,6 +1266,8 @@ CREATE TABLE card_triggers (
 --   cast it for {2} rather than its mana cost.
 --   animate_lands (target 'none', amount 0): all lands you control become 1/1 creatures until end of turn, and are
 --   still lands (Life // Death).
+--   choose_fighter (a chosen 'creature' target, amount 0), then fighters_fight (a chosen 'creature' target, amount 0):
+--   "Target creature you control fights up to one other target creature".
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it
@@ -1382,6 +1384,8 @@ CREATE TABLE card_effects (
     token_attacking INTEGER CHECK (token_attacking IN (0, 1)),
     target_optional INTEGER CHECK (target_optional IN (0, 1)),
     target_group INTEGER,
+    -- Lane Y: the chosen targets of the row's target_group have total mana value this or less.
+    group_mana_value INTEGER CHECK (group_mana_value >= 0),
     link TEXT,
     delay_step TEXT,
     count_filter TEXT,

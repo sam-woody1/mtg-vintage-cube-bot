@@ -1184,6 +1184,24 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             }
             return false;
         }
+        case effect_action::choose_fighter:   // lane Y (The Super Hero Civil War)
+            progress.exchange_first = chosen.player_index >= 0 && chosen.permanent_index >= 0
+                ? b.players[chosen.player_index].battlefield[chosen.permanent_index].id : 0;
+            return false;
+        case effect_action::fighters_fight: {
+            const permanent* fighter = progress.exchange_first ? find_permanent(b, *progress.exchange_first) : nullptr;
+            progress.exchange_first.reset();
+            if (!fighter || chosen.player_index < 0 || chosen.permanent_index < 0) return false;
+            const permanent& other = b.players[chosen.player_index].battlefield[chosen.permanent_index];
+            if (!current_has_type(b, *fighter, card_type::creature) || !current_has_type(b, other, card_type::creature))
+                return false;
+            const auto hit = [&b](const permanent& from, const permanent& to) {
+                return damage_hit{{to.controller, to.id}, std::max(current_power(b, from), 0), from.id,
+                                  from.source->card_name, current_has_keyword(b, from, keyword::deathtouch)};
+            };
+            deal_damage(b, {hit(*fighter, other), hit(other, *fighter)});
+            return must_wait();
+        }
         case effect_action::return_it_tapped: {   // lane Y (earthbend)
             const auto location = locate_card(b, entry.event_moved_id);
             if (!location || (location->area != zone::graveyard && location->area != zone::exile)) return false;
@@ -2457,6 +2475,9 @@ void engine_detail::resume_resolution(Battle& b) {
             if (instruction.duration == continuous_duration::while_source)
                 adjusted.while_source_id = entry.source_object_id;
         }
+        if (instruction.action == effect_action::change_control &&   // lane Y
+            instruction.duration == continuous_duration::while_source)
+            adjusted.while_source_id = entry.source_object_id;
         if (instruction.action == effect_action::counter && instruction.target == target_kind::ability) {
             // "If an ability of ... is countered this way, that permanent ...": its source.
             const auto* countered = countered_id > 0 && !declined ? find_stack_entry(b, countered_id) : nullptr;

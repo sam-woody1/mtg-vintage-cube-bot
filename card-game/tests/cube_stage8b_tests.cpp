@@ -45,7 +45,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Karn, Scion of Urza",
     "Aang's Iceberg",
     "Aang, Swift Savior // Aang and La, Ocean's Fury",
-    "Life // Death"};
+    "Life // Death",
+    "The Super Hero Civil War"};
 
 namespace {
 target player_target(int player) {
@@ -1224,6 +1225,38 @@ void test_life_death(const std::vector<card>& deck, const std::vector<card>& all
     report(g.b.players[0].graveyard.size() == 1 && g.b.players[0].graveyard.front().source->card_name == "Life", name,
            "Death's card is the whole card");
 }
+
+void test_super_hero_civil_war(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "The Super Hero Civil War";
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    const int second = f.field(1, "Grizzly Bear");
+    const int big = f.field(1, "Sin, Spira's Punishment");
+    CHECK(f.start(0, name, pool_of(1, 0, 0, 1, 0, 3)) != 0);
+    pass_pair(f.b);
+    CHECK(trigger_choice_player(f.b) == 0);
+    const auto on = [&](int player, int id) { return target{player, f.index_of(player, id)}; };
+    report(!choose_trigger(f.b, 0, 0, {on(1, bear), on(1, big)}), name, "I: total mana value over 6 is refused");
+    report(!choose_trigger(f.b, 0, 0, {on(1, bear), on(1, bear)}), name, "and one creature twice");
+    report(choose_trigger(f.b, 0, 0, {on(1, bear), on(1, second)}), name, "two creatures with total mana value 4");
+    resolve_pending(f.b);
+    report(f.object(bear)->controller == 0 && f.object(second)->controller == 0 && f.object(big)->controller == 1, name,
+           "you gain control of both");
+    const int saga = f.first(0, name);
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    resolve_pending(f.b);
+    report(f.power(bear) == 3 && current_has_keyword(f.b, *f.object(bear), keyword::vigilance) && f.object(bear)->controller == 0,
+           name, "II: +1/+1 and vigilance; still yours");
+    const int target_bear = f.field(1, "Grizzly Bear");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    CHECK(trigger_choice_player(f.b) == 0);
+    report(choose_trigger(f.b, 0, 0, {on(0, bear), on(1, target_bear)}), name, "III: yours fights another");
+    resolve_pending(f.b);
+    report(!f.object(bear) && !f.object(target_bear), name, "both deal damage");
+    report(!f.object(saga) && f.object(second)->controller == 1, name, "the Saga leaves: the creature goes back");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1254,4 +1287,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_aangs_iceberg(deck, all);
     test_aang(deck, all);
     test_life_death(deck, all);
+    test_super_hero_civil_war(deck, all);
 }

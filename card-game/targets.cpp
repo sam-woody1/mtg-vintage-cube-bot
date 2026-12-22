@@ -88,6 +88,7 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
         target_spec spec{e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
                          printed_colors(c), when == effect_event::cast, e.target_optional, e.target_group};
         spec.source_instant = when == effect_event::cast && c.has_type(card_type::instant);   // lane U
+        spec.group_mana_value = e.group_mana_value;   // lane Y
         spec.owner_controls_previous = e.action == effect_action::weld && is_graveyard_card_target(e.target);   // lane Y
         if (e.targets_x) {
             // "X target lands": X of them (`divided_targets` carries X), all different.
@@ -416,6 +417,13 @@ std::optional<std::vector<stack_target>> capture_targets(
             const permanent* previous = i > 0 ? find_permanent(b, captured[i - 1].permanent_id) : nullptr;
             const auto location = engine_detail::locate_card(b, captured[i].graveyard_id);
             if (!previous || !location || location->player != previous->controller) return std::nullopt;
+        }
+        if (specs[i].group_mana_value >= 0) {   // lane Y: "with total mana value N or less"
+            int total = 0;
+            for (std::size_t j = 0; j <= i; ++j)
+                if (specs[j].group == specs[i].group)
+                    if (const permanent* each = find_permanent(b, captured[j].permanent_id)) total += each->source->mana_value();
+            if (total > specs[i].group_mana_value) return std::nullopt;
         }
         // One word "target" can't name the same object twice (rule 115.3).
         for (std::size_t j = 0; j < i; ++j)

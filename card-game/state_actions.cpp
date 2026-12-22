@@ -122,6 +122,17 @@ bool check_state_based_actions(Battle& b) {
                     deaths.push_back(object.id);
             }
         }
+        // Lane Y: borrowed permanents go back once what borrowed them has left.
+        for (std::size_t i = 0; i < b.borrowed.size();) {
+            if (find_permanent(b, b.borrowed[i].source_id)) {
+                ++i;
+                continue;
+            }
+            const auto loan = b.borrowed[i];
+            b.borrowed.erase(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i));
+            if (const permanent* object = find_permanent(b, loan.permanent_id); object && object->controller == loan.borrower)
+                engine_detail::change_control(b, loan.permanent_id, loan.previous);
+        }
         // A Saga past its last chapter is sacrificed (rule 714.4), with the rest.
         std::vector<int> sagas;
         for (int id : engine_detail::sagas_to_sacrifice(b))

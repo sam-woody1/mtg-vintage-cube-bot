@@ -283,6 +283,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::choose_fighter:
+        case effect_action::fighters_fight:
         case effect_action::animate_lands:
         case effect_action::airbend:
         case effect_action::reveal_two_opponent_chooses:
@@ -467,8 +469,14 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         }
         case effect_action::change_control:
-            for (int id : permanent_ids(b, targets))
+            for (int id : permanent_ids(b, targets)) {
+                if (e.duration == continuous_duration::while_source) {   // lane Y: not if the source has left already
+                    const permanent* object = find_permanent(b, id);
+                    if (!object || object->controller == controller || !find_permanent(b, e.while_source_id)) continue;
+                    b.borrowed.push_back({id, e.while_source_id, controller, object->controller});
+                }
                 engine_detail::change_control(b, id, controller);
+            }
             break;
         case effect_action::return_graveyard_to_battlefield:
         case effect_action::return_graveyard_to_owner_battlefield:
