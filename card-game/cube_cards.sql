@@ -3347,6 +3347,15 @@ INSERT INTO card_types VALUES (1437, 'Creature');
 INSERT INTO card_supertypes VALUES (1437, 'Legendary');
 INSERT INTO card_subtypes VALUES (1437, 'Elder'), (1437, 'Giant');
 
+-- Tamiyo, Collector of Tales (CubeList.txt line 438) https://scryfall.com/card/war/220/tamiyo-collector-of-tales
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1438, 'Tamiyo, Collector of Tales', '{2}{G}{U}', 'Spells and abilities your opponents control can''t cause you to discard cards or sacrifice permanents.
++1: Choose a nonland card name, then reveal the top four cards of your library. Put all cards with the chosen name from among them into your hand and the rest into your graveyard.
+−3: Return target card from your graveyard to your hand.', NULL, NULL, NULL, 5);
+INSERT INTO card_types VALUES (1438, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1438, 'Legendary');
+INSERT INTO card_subtypes VALUES (1438, 'Tamiyo');
+
 -- Thopter Foundry (CubeList.txt line 439) https://scryfall.com/card/2xm/222/thopter-foundry
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1439, 'Thopter Foundry', '{W/B}{U}', '{1}, Sacrifice a nontoken artifact: Create a 1/1 blue Thopter artifact creature token with flying. You gain 1 life.', NULL, NULL, NULL);

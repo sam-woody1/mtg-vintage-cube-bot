@@ -369,6 +369,14 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
     while (!progress.players_left.empty()) {
         const int player = progress.players_left.front();
         progress.players_left.erase(progress.players_left.begin());
+        // Lane Y (Tamiyo): an opponent's spell or ability can't make this player discard or sacrifice.
+        if ((instruction.action == effect_action::discard || instruction.action == effect_action::discard_chosen ||
+             instruction.action == effect_action::sacrifice || instruction.action == effect_action::sacrifice_unchosen) &&
+            cant_be_forced(b, player, entry.controller)) {
+            if (instruction.action == effect_action::discard_chosen)
+                engine_detail::reveal_hand(b, entry.controller, player);
+            continue;
+        }
         const auto& filter = instruction.card_choice();
         // Lane Q (Balance): how many more than the player with the fewest. Earlier players' picks are
         // only held until every player has chosen, so the numbers don't change between them.
@@ -2207,6 +2215,48 @@ void engine_detail::resume_resolution(Battle& b) {
                                                 terms);
             }
             ++progress.next_effect;
+            continue;
+        }
+        if (instruction.action == effect_action::name_card_reveal) {   // lane Y (Tamiyo)
+            Player& player = b.players[entry.controller];
+            if (!progress.exiled_choice) {
+                std::map<std::string, int> names;   // by name, so the order tells nothing
+                const auto offer = [&](const auto& objects) {
+                    for (const auto& each : objects)
+                        if (each.identity.owner == entry.controller && !each.source->token &&
+                            !each.source->has_type(card_type::land))
+                            names.emplace(each.source->card_name, each.id);
+                };
+                offer(player.hand);
+                offer(player.graveyard);
+                offer(b.exile);
+                offer(b.players[0].battlefield);
+                offer(b.players[1].battlefield);
+                offer(player.library);
+                std::vector<int> ids;
+                for (const auto& [name, id] : names) ids.push_back(id);
+                if (!ids.empty()) {
+                    start_exiled_card_choice(b, entry.controller, ids);
+                    return;
+                }
+            }
+            const int named_id = std::exchange(progress.exiled_choice, std::nullopt).value_or(0);
+            const auto location = locate_card(b, named_id);
+            const std::string name = location ? definition_at(b, *location).card_name : std::string{};
+            ++progress.next_effect;
+            std::vector<zone_move> moves;
+            std::vector<int> taken;
+            for (auto it = player.library.rbegin(); it != player.library.rend() &&
+                                                    static_cast<int>(moves.size()) < instruction.amount; ++it) {
+                const bool match = it->source->card_name == name;
+                if (match) taken.push_back(it->identity.id);
+                moves.push_back({it->id, {match ? zone::hand : zone::graveyard}});
+            }
+            if (!moves.empty()) move_cards_simultaneously(b, moves);
+            for (const auto& each : player.hand)   // everyone saw them
+                if (std::find(taken.begin(), taken.end(), each.identity.id) != taken.end())
+                    player.hand_seen_by_opponent.push_back(each.id);
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
         if (instruction.action == effect_action::reveal_two_opponent_chooses ||

@@ -331,7 +331,10 @@ enum class effect_action {
     exile_hand_or_chosen,
     // Black Widow: that player exiles from the top of their library until a nonland card; you may put a +1/+1 counter
     // on the source; if you don't, you may cast that card this turn, with mana of any type.
-    widow_exile
+    widow_exile,
+    // Tamiyo: choose a nonland card name, then reveal the top `amount` cards of your library: those with that name go
+    // to your hand, the rest to your graveyard.
+    name_card_reveal
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -1094,6 +1097,9 @@ enum class static_effect {
     // play lands and cast spells from there; a spell cast this way costs life equal to its mana value
     // rather than its mana cost.
     play_from_library_top,
+    // Lane Y (Tamiyo): spells and abilities its controller's opponents control can't cause that player to discard cards
+    // or sacrifice permanents.
+    no_forced_discard,
     blocks_with_spirits,   // lane Y: this creature can't block or be blocked by non-Spirit creatures
     graveyard_spell_reduction,   // lane Y (Green Goblin): spells its controller casts from their graveyard cost {amount} less
     // Lane Y (Green Goblin): each nonland card in its controller's graveyard has mayhem for its mana cost: castable

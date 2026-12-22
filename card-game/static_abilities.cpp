@@ -334,6 +334,13 @@ int granted_escape_exiles(const Battle& b, int player, const card& c) {
     return fewest;
 }
 
+bool cant_be_forced(const Battle& b, int player, int controller) {
+    if (player == controller) return false;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::no_forced_discard && active.source->controller == player) return true;
+    return false;
+}
+
 int graveyard_spell_reduction(const Battle& b, int player) {
     int total = 0;
     for (const auto& active : active_statics(b))

@@ -4933,6 +4933,16 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1135, 1, 'deals_combat_damage', 'self');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1135, 1, 'triggered', 'widow_exile', 0, 'none', 1);
+
+-- Tamiyo, Collector of Tales: Spells and abilities your opponents control can't cause you to discard cards or sacrifice
+-- permanents. / +1: Choose a nonland card name, then reveal the top four cards of your library. Put all cards with the
+-- chosen name from among them into your hand and the rest into your graveyard. / -3: Return target card from your
+-- graveyard to your hand.
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1438, 1, 'no_forced_discard');
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES (1438, 1, 1), (1438, 2, -3);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1438, 1, 'activated', 'name_card_reveal', 4, 'none', 1),
+    (1438, 1, 'activated', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 2);
 -- (lane Y cube rows end)
 
 COMMIT;

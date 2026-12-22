@@ -1,4 +1,5 @@
 #include "effects.h"
+#include "static_abilities.h"
 #include "rng.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
@@ -177,6 +178,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             std::vector<zone_move> moves;
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
+                if (cant_be_forced(b, each.player_index, controller)) continue;   // lane Y (Tamiyo)
                 std::vector<int> hand;
                 for (const auto& card_in_hand : b.players[each.player_index].hand) hand.push_back(card_in_hand.id);
                 engine_rng::shuffle(hand, b.rng);
@@ -202,6 +204,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             std::vector<zone_move> moves;
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
+                if (cant_be_forced(b, each.player_index, controller)) continue;   // lane Y (Tamiyo)
                 for (const auto& card_in_hand : b.players[each.player_index].hand)
                     moves.push_back({card_in_hand.id, {zone::graveyard}, true});
             }
@@ -283,6 +286,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::name_card_reveal:
         case effect_action::widow_exile:
         case effect_action::exile_hand_or_chosen:
         case effect_action::adapt:

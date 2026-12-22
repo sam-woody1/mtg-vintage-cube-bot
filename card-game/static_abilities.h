@@ -109,4 +109,6 @@ int graveyard_cast_source(const Battle& b, int player, const card& c);
 // Lane Y (Green Goblin): how much less spells cast from the player's graveyard cost, and whether this card there may
 // be cast for mayhem (it was discarded this turn).
 int graveyard_spell_reduction(const Battle& b, int player);
+// Lane Y (Tamiyo): what `controller` controls can't cause `player` to discard cards or sacrifice permanents.
+bool cant_be_forced(const Battle& b, int player, int controller);
 bool has_mayhem(const Battle& b, int player, const card_instance& object);

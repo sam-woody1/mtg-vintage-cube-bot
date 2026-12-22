@@ -598,6 +598,7 @@ CREATE TABLE card_static_abilities (
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
         'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
+        'no_forced_discard',            -- lane Y (Tamiyo): opponents can't make you discard or sacrifice
         'blocks_with_spirits',          -- lane Y: this can't block or be blocked by non-Spirit creatures
         'graveyard_spell_reduction',    -- lane Y (Green Goblin): spells you cast from your graveyard cost {amount} less
         'grant_mayhem',                 -- lane Y: nonland cards in your graveyard have mayhem for their mana costs
@@ -1290,6 +1291,9 @@ CREATE TABLE card_triggers (
 --   widow_exile (target 'none', amount 0): the opponent exiles cards from the top of their library until they exile a
 --   nonland card. You may put a +1/+1 counter on the source. If you don't, you may cast that card until end of turn, and
 --   mana of any type can be spent to cast it (Black Widow).
+--   name_card_reveal (target 'none', amount N): choose a nonland card name, then reveal the top N cards of your library.
+--   Put all cards with that name into your hand and the rest into your graveyard. The names offered are those of the
+--   nonland cards the player owns (Tamiyo, Collector of Tales).
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

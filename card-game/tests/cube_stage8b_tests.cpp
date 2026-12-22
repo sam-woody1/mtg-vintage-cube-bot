@@ -55,7 +55,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Wan Shi Tong, All-Knowing",
     "Emperor of Bones",
     "Cloak and Dagger, Entwined",
-    "Black Widow, Super Spy"};
+    "Black Widow, Super Spy",
+    "Tamiyo, Collector of Tales"};
 
 namespace {
 target player_target(int player) {
@@ -1529,6 +1530,52 @@ void test_black_widow(const std::vector<card>& deck, const std::vector<card>& al
         report(f.count(0, "Grizzly Bear") == 1, name, "and resolves");
     }
 }
+
+void test_tamiyo_collector(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Tamiyo, Collector of Tales";
+    fixture f(deck, all);
+    const int tamiyo = f.field(0, name);
+    f.find(tamiyo)->counters["loyalty"] = 5;
+    for (const char* each : {"Grizzly Bear", "Forest", "Lightning Bolt", "Grizzly Bear"}) put_on_library_top(f.b, 0, f.get(each));
+    f.b.players[0].hand.clear();
+    CHECK(activate_ability(f.b, 0, tamiyo, 1, {}));
+    pass_pair(f.b);
+    const auto view = event_choice_for(f.b, 0);
+    CHECK(view.has_value());
+    if (!view) return;
+    int bear = -1;
+    bool land = false;
+    for (std::size_t i = 0; i < view->options.size(); ++i) {
+        if (view->options[i].description.rfind("Grizzly Bear", 0) == 0) bear = static_cast<int>(i);
+        land |= view->options[i].description.rfind("Forest", 0) == 0;
+    }
+    report(bear >= 0 && !land, name, "choose a nonland card name");
+    CHECK(choose_game_event(f.b, 0, view->id, bear));
+    resolve_pending(f.b);
+    report(f.b.players[0].hand.size() == 2 && f.b.players[0].graveyard.size() == 2, name,
+           "cards with that name go to the hand, the rest to the graveyard");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    const int back = f.b.players[0].graveyard.front().id;
+    const std::size_t hand = f.hand(0);
+    report(activate_ability(f.b, 0, tamiyo, 2, {card_target(back)}), name, "-3");
+    resolve_pending(f.b);
+    report(f.hand(0) == hand + 1, name, "return a card to your hand");
+
+    fixture g(deck, all);
+    g.find(g.field(1, name))->counters["loyalty"] = 5;
+    g.field(1, "Grizzly Bear");
+    const std::size_t before = g.hand(1);
+    CHECK(g.cast("Hymn to Tourach", pool_of(0, 0, 2, 0, 0, 0), {player_target(1)}));
+    report(g.hand(1) == before, name, "an opponent can't make you discard");
+    const int edict = static_cast<int>(put_in_hand(g.b, 0, g.get("Sheoldred's Edict")));
+    g.b.players[0].mana = pool_of(0, 0, 1, 0, 0, 1);
+    cost_choice first_mode;
+    first_mode.modes = {1};
+    CHECK(play_card(g.b, 0, edict, {}, first_mode));
+    resolve_pending(g.b);
+    report(g.count(1, "Grizzly Bear") == 1, name, "or sacrifice");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1569,4 +1616,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_emperor_of_bones(deck, all);
     test_cloak_and_dagger(deck, all);
     test_black_widow(deck, all);
+    test_tamiyo_collector(deck, all);
 }

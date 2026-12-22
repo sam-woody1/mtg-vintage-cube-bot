@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"name_card_reveal", effect_action::name_card_reveal},   // lane Y
     {"widow_exile", effect_action::widow_exile},   // lane Y
     {"exile_hand_or_chosen", effect_action::exile_hand_or_chosen},   // lane Y
     {"adapt", effect_action::adapt},   // lane Y
@@ -2291,6 +2292,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                                   e.action == effect_action::return_it_from_graveyard ||
                                   e.action == effect_action::return_and_attach ||
                                   // Lane R: these check their target 'none' with their action.
+                                  e.action == effect_action::name_card_reveal ||        // lane Y
                                   e.action == effect_action::attach_to_source ||
                                   e.action == effect_action::return_self_attach || e.action == effect_action::unattach ||
                                   e.action == effect_action::linked_to_battlefield;   // lane W
@@ -2793,6 +2795,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::adapt:   // lane Y
             if (t != target_kind::self || e.amount <= 0 || e.event != effect_event::activated)
                 fail("adapt is an activated ability's instruction with target 'self' and amount N > 0");
+            break;
+        case effect_action::name_card_reveal:   // lane Y (Tamiyo)
+            if (t != target_kind::none || e.amount <= 0 || e.optional)
+                fail("name_card_reveal has target 'none' and how many cards to reveal");
             break;
         case effect_action::choose_fighter:   // lane Y
         case effect_action::fighters_fight:
@@ -3931,6 +3937,7 @@ static static_ability read_static_row(const named_row& row) {
         {"spells_cant_be_countered", static_effect::spells_cant_be_countered},   // lane X
         {"play_from_library_top", static_effect::play_from_library_top},         // lane Y
         {"blocks_with_spirits", static_effect::blocks_with_spirits},
+        {"no_forced_discard", static_effect::no_forced_discard},
         {"graveyard_spell_reduction", static_effect::graveyard_spell_reduction},
         {"grant_mayhem", static_effect::grant_mayhem},
         {"begins_on_battlefield", static_effect::begins_on_battlefield}};
