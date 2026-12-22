@@ -404,6 +404,14 @@ INSERT INTO card_supertypes VALUES (1056, 'Legendary');
 INSERT INTO card_subtypes VALUES (1056, 'Infinity'), (1056, 'Stone');
 INSERT INTO card_keywords VALUES (1056, 'indestructible');
 
+-- Aang's Iceberg (CubeList.txt line 57) https://scryfall.com/card/tla/5/aangs-iceberg
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1057, 'Aang''s Iceberg', '{2}{W}', 'Flash
+When this enchantment enters, exile up to one other target nonland permanent until this enchantment leaves the battlefield.
+Waterbend {3}: Sacrifice this enchantment. If you do, scry 2. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1057, 'Enchantment');
+INSERT INTO card_keywords VALUES (1057, 'flash');
+
 -- Parallax Wave (CubeList.txt line 58) https://scryfall.com/card/vma/37/parallax-wave
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1058, 'Parallax Wave', '{2}{W}{W}', 'Fading 5 (This enchantment enters with five fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can''t, sacrifice it.)

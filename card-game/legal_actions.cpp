@@ -608,6 +608,14 @@ struct lister {
         }
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
+        if (ability.waterbend) {   // lane Y: none, and as many as can help (those without mana abilities first)
+            std::vector<int> plain, producing;
+            for (int id : waterbend_candidates(b, player, ability.tap_source ? source_id : 0))
+                (mana_abilities_of(b, *find_permanent(b, id)).empty() ? plain : producing).push_back(id);
+            plain.insert(plain.end(), producing.begin(), producing.end());
+            const int most = std::min(ability.mana.generic_cost, static_cast<int>(plain.size()));
+            if (most > 0) crews.emplace_back(plain.begin(), plain.begin() + most);
+        }
         if (ability.tap_filter) {   // lane Y
             crews.clear();
             for (int id : tap_cost_candidates(b, player, *ability.tap_filter)) crews.push_back({id});

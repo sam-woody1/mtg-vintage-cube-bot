@@ -145,7 +145,7 @@ std::vector<ability_cost> printed_costs(const card& c) {
         if (colon == std::string::npos) continue;
         const std::string cost = line.substr(0, colon);
         if (cost.find('.') != std::string::npos) continue;
-        static const std::regex starts(R"(^(\{|Pay |Sacrifice |Discard |Exile |Remove |Tap ))");
+        static const std::regex starts(R"(^(\{|Waterbend |Pay |Sacrifice |Discard |Exile |Remove |Tap ))");
         if (!std::regex_search(cost, starts)) continue;
         ability_cost printed{false, cost.find("{T}") != std::string::npos, mana_in(cost)};
         if (std::regex_search(cost, match, pay_life)) printed.life = std::stoi(match[1].str());

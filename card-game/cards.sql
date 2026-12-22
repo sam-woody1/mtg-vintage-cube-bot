@@ -153,6 +153,9 @@ CREATE TABLE card_activated_abilities (
     -- stays_in_graveyard 1 (with from_graveyard 1): the card isn't exiled as a cost; its one effect row is
     -- 'return_this_card' ("Return this card from your graveyard to the battlefield tapped").
     tap_filter TEXT,
+    -- Lane Y: waterbend 1 ("Waterbend {3}"): while paying the cost you can tap your artifacts and creatures to help;
+    -- each one pays for {1}.
+    waterbend INTEGER NOT NULL DEFAULT 0 CHECK (waterbend IN (0, 1)),
     stays_in_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (stays_in_graveyard IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );

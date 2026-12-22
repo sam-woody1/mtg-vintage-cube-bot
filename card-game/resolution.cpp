@@ -593,9 +593,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::sacrifice_source:   // only one its controller still controls (rule 701.21a)
             if (const permanent* source = find_permanent(b, entry.source_object_id);
                 source && source->controller == entry.controller) {
+                progress.did_optional = true;   // "If you do"
                 move_card(b, source->id, sacrifice_destination());
                 return must_wait();
             }
+            progress.did_optional = false;
             return false;
         case effect_action::source_to_opponent:
             if (find_permanent(b, entry.source_object_id))

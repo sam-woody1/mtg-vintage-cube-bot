@@ -4782,6 +4782,16 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1315, 1, 'activated', 'reveal_two_opponent_chooses', 0, 'none', 1, NULL),
     (1315, 1, 'activated', 'silver_to_hand', 0, 'none', 2, NULL),
     (1315, 1, 'activated', 'create_token', 1, 'you', 3, 3541);
+
+-- Aang's Iceberg: Flash / When this enchantment enters, exile up to one other target nonland permanent until this
+-- enchantment leaves the battlefield. / Waterbend {3}: Sacrifice this enchantment. If you do, scry 2.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1057, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, waterbend) VALUES (1057, 2, '{3}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional,
+                          link, condition) VALUES
+    (1057, 1, 'triggered', 'exile', 0, 'permanent', 1, 'nonland another', 1, 'until_source_leaves', NULL),
+    (1057, 1, 'activated', 'sacrifice_source', 0, 'none', 2, NULL, NULL, NULL, NULL),
+    (1057, 2, 'activated', 'scry', 2, 'you', 2, NULL, NULL, NULL, 'if_you_did');
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -849,6 +849,9 @@ struct activated_ability {
     // (cost_choice::tap_ids); and, with from_graveyard, the card isn't exiled as a cost: its return_this_card
     // effect returns it.
     std::optional<target_filter> tap_filter{};
+    // Lane Y, waterbend: untapped artifacts and creatures you control may be tapped (cost_choice::tap_ids), each
+    // paying for {1} of the cost's generic mana.
+    bool waterbend = false;
     bool stays_in_graveyard = false;
     // Lane Y: ninjutsu (rule 702.49; with from_hand): the cost returns an unblocked attacker you control to
     // its owner's hand (cost_choice::return_ids) and the card stays in hand, revealed.

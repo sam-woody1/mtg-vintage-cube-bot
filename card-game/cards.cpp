@@ -1742,6 +1742,10 @@ static activated_ability read_activation_row(const named_row& row, const std::st
         ability.stays_in_graveyard = row.flag("stays_in_graveyard");   // lane Y
         if (ability.stays_in_graveyard && !ability.from_graveyard)
             throw std::runtime_error("stays_in_graveyard goes with from_graveyard 1");
+        ability.waterbend = row.flag("waterbend");   // lane Y
+        if (ability.waterbend && (ability.mana.generic_cost == 0 || row.supplied("tap_filter") || row.integer("crew") > 0 ||
+                                  ability.from_hand || ability.from_graveyard))
+            throw std::runtime_error("waterbend is a permanent's ability with generic mana, and no crew or tap_filter");
         if (row.supplied("tap_filter")) {   // lane Y: "Tap an untapped Rebel you control"
             ability.tap_filter = parse_target_filter(row.text("tap_filter"));
             if (ability.tap_filter->empty() || ability.tap_filter->uses_x() || row.integer("crew") > 0)
@@ -2322,7 +2326,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         std::none_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
             return &earlier < &e &&
                    (earlier.optional || earlier.action == effect_action::pay_mana ||
-                    earlier.action == effect_action::sacrifice || earlier.action == effect_action::pay_energy) &&
+                    earlier.action == effect_action::sacrifice || earlier.action == effect_action::pay_energy ||
+                    earlier.action == effect_action::sacrifice_source) &&   // lane Y
                    earlier.event == e.event && earlier.ability_index == e.ability_index;
         }))
         fail("if_you_did and if_you_didnt need an earlier 'you may' instruction or sacrifice in the same ability");
@@ -2853,8 +2858,9 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("remove_counter_or_sacrifice is a permanent's trigger: target 'none', amount 1, a counter_kind");
             break;
         case effect_action::sacrifice_source:
-            if (e.event != effect_event::triggered || (!c.is_permanent() && !c.has_type(card_type::land)))
-                fail("sacrifice_source belongs to a permanent's triggered ability");
+            if ((e.event != effect_event::triggered && e.event != effect_event::activated) ||   // lane Y: activated
+                (!c.is_permanent() && !c.has_type(card_type::land)))
+                fail("sacrifice_source belongs to a permanent's triggered or activated ability");
             break;
         case effect_action::return_it_from_graveyard:
         case effect_action::shuffle_it_into_library: {

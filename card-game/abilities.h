@@ -10,6 +10,8 @@ struct activation_payment {
 
 // `source_id` is a battlefield object, or for an ability activated from hand (such as
 // cycling) a card in the player's hand.
+// Lane Y, waterbend: the untapped artifacts and creatures the player could tap to help pay (not `except`).
+std::vector<int> waterbend_candidates(const Battle& b, int player, int except);
 // Lane Y: the untapped permanents the player controls that an ability's tap_filter cost could tap.
 std::vector<int> tap_cost_candidates(const Battle& b, int player, const target_filter& filter);
 // Lane Y: attacking creatures the player controls that ninjutsu could return: unblocked, once blockers have

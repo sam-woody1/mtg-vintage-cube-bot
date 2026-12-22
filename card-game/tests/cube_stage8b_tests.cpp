@@ -42,7 +42,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Badgermole Cub",
     "\"Name Sticker\" Goblin",
     "Etali, Primal Conqueror // Etali, Primal Sickness",
-    "Karn, Scion of Urza"};
+    "Karn, Scion of Urza",
+    "Aang's Iceberg"};
 
 namespace {
 target player_target(int player) {
@@ -1101,6 +1102,41 @@ void test_karn_scion(const std::vector<card>& deck, const std::vector<card>& all
     const int construct = f.first(0, "Artifact Construct");
     report(construct && f.power(construct) == 1, name, "a Construct that counts itself");
 }
+
+void test_aangs_iceberg(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Aang's Iceberg";
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    const int own = f.field(0, "Grizzly Bear");
+    const int ring = f.field(0, "Sol Ring");
+    const int land = f.field(0, "Forest");
+    CHECK(f.start(0, name, pool_of(1, 0, 0, 0, 0, 2)) != 0);
+    pass_pair(f.b);
+    CHECK(trigger_choice_player(f.b) == 0 && choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}));
+    resolve_pending(f.b);
+    report(!f.object(bear) && f.b.exile.size() == 1, name, "enters: exile another nonland permanent");
+    const int iceberg = f.first(0, name);
+    const auto use = [&](std::vector<int> tapped, int mana) {
+        engine_detail::grant_priority(f.b, 0);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, mana);
+        activation_payment payment;
+        payment.choice.tap_ids = std::move(tapped);
+        return activate_ability(f.b, 0, iceberg, 2, {}, payment);
+    };
+    report(!use({land}, 2), name, "waterbend: a land can't help");
+    report(!use({own, own}, 1), name, "nor one creature twice");
+    report(!use({own}, 1), name, "each pays for {1} only");
+    report(use({own, ring}, 1) && f.object(own)->tapped && f.object(ring)->tapped, name,
+           "waterbend {3}: a creature, an artifact and one mana");
+    resolve_pending(f.b);
+    report(!f.object(iceberg) && f.count(1, "Grizzly Bear") == 1, name, "sacrificed: the exiled permanent returns");
+    report(library_look_for(f.b, 0).has_value(), name, "then scry 2");
+    fixture g(deck, all);
+    const int other = g.field(0, name);
+    engine_detail::grant_priority(g.b, 0);
+    g.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 3);
+    report(activate_ability(g.b, 0, other, 2, {}, {}), name, "or all mana");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1128,4 +1164,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_name_sticker_goblin(deck, all);
     test_etali(deck, all);
     test_karn_scion(deck, all);
+    test_aangs_iceberg(deck, all);
 }

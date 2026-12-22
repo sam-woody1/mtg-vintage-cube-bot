@@ -538,6 +538,17 @@ static bool do_activation(Battle& b, int player) {
         std::cout << "X (loyalty to remove) > ";
         if (!read_int(payment.choice.x)) return false;
     }
+    if (ability->waterbend) {   // lane Y
+        std::cout << "Waterbend: how many untapped artifacts and creatures to tap? > ";
+        int count;
+        if (!read_int(count)) return false;
+        for (int i = 0; i < count; ++i) {
+            std::cout << "Battlefield index of a permanent to tap > ";
+            int tapped;
+            if (!read_int(tapped)) return false;
+            payment.choice.tap_ids.push_back(tapped >= 0 && static_cast<std::size_t>(tapped) < field.size() ? field[tapped].id : 0);
+        }
+    }
     if (ability->tap_filter) {   // lane Y
         std::cout << "Battlefield index of the permanent to tap > ";
         int tapped;

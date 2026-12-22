@@ -70,6 +70,15 @@ mana_cost activation_mana_cost(const Battle& b, int player, const activated_abil
     return cost;
 }
 
+std::vector<int> waterbend_candidates(const Battle& b, int player, int except) {
+    std::vector<int> ids;
+    for (const auto& each : b.players[player].battlefield)
+        if (!each.tapped && each.id != except &&
+            (current_has_type(b, each, card_type::artifact) || current_has_type(b, each, card_type::creature)))
+            ids.push_back(each.id);
+    return ids;
+}
+
 std::vector<int> tap_cost_candidates(const Battle& b, int player, const target_filter& filter) {
     std::vector<int> ids;
     for (const auto& each : b.players[player].battlefield)
@@ -153,7 +162,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     }
     // Crew N (rule 702.122): distinct untapped creatures you control, total power N or more.
     // Summoning sickness doesn't matter: they aren't paying a {T} cost of their own.
-    if (ability->crew == 0 && !ability->tap_filter && !payment.choice.tap_ids.empty()) return false;
+    if (ability->crew == 0 && !ability->tap_filter && !ability->waterbend && !payment.choice.tap_ids.empty()) return false;
     if (ability->tap_filter) {   // lane Y: exactly one, and not the source it taps for {T}
         const auto& ids = payment.choice.tap_ids;
         const auto candidates = tap_cost_candidates(b, player, *ability->tap_filter);
@@ -213,8 +222,18 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     cost_choice mana_choice = payment.choice;
     if (ability->loyalty_x) mana_choice.x = 0;
     if (ability->life > state.life) return false;   // rule 119.4
-    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life,
-                                                       activation_mana_cost(b, player, *ability, source, &definition),
+    mana_cost total = activation_mana_cost(b, player, *ability, source, &definition);
+    if (ability->waterbend) {   // lane Y: each untapped artifact or creature tapped pays for {1}
+        const auto& ids = payment.choice.tap_ids;
+        const auto candidates = waterbend_candidates(b, player, ability->tap_source ? source_id : 0);
+        if (static_cast<int>(ids.size()) > total.generic_cost) return false;
+        for (std::size_t i = 0; i < ids.size(); ++i)
+            if (std::find(candidates.begin(), candidates.end(), ids[i]) == candidates.end() ||
+                std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)
+                return false;
+        total.generic_cost -= static_cast<int>(ids.size());
+    }
+    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, total,
                                                        mana_choice,
                                                        payment.mana);
     if (!cost) return false;
