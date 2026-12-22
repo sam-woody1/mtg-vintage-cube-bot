@@ -323,7 +323,9 @@ enum class effect_action {
     // Hawkeye: "you may pay {1} up to three times" (target you, amount: the most times); if_you_did rows follow, and a reflexive ability it sets up has X = the times paid.
     pay_one_repeatedly,
     // Wan Shi Tong: the target permanent's owner puts it into their library second from the top or on the bottom.
-    permanent_to_library
+    permanent_to_library,
+    // Lane Y, adapt N (rule 701.46): if the source creature has no +1/+1 counters on it, put N on it.
+    adapt
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -779,6 +781,7 @@ struct effect {
     bool amount_is_graveyard_types = false;
     // Lane Y (amount_from 'half_life'; lose_life for you): half the controller's life, rounded up.
     bool amount_is_half_life = false;
+    bool linked_one = false;     // lane Y (Emperor of Bones), linked_to_battlefield: one card, its controller's choice
     int group_mana_value = -1;   // lane Y: "up to two target creatures with total mana value 6 or less"
     // Lane Y (amount_from 'exiled_this_way'): the permanents the ability's earlier exile instruction exiled.
     bool amount_is_exiled = false;

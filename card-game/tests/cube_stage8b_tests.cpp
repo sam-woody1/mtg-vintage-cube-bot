@@ -52,7 +52,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Gemstone Caverns",
     "Serra Paragon",
     "Norman Osborn // Green Goblin",
-    "Wan Shi Tong, All-Knowing"};
+    "Wan Shi Tong, All-Knowing",
+    "Emperor of Bones"};
 
 namespace {
 target player_target(int player) {
@@ -1440,6 +1441,34 @@ void test_wan_shi_tong(const std::vector<card>& deck, const std::vector<card>& a
         report(!declare_blockers(f.b, {block{f.index_of(1, wall), spirit}}), name, "can't be blocked by a non-Spirit");
     }
 }
+
+void test_emperor_of_bones(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Emperor of Bones";
+    fixture f(deck, all);
+    f.next_upkeep_of(0);
+    const int emperor = f.field(0, name);
+    const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
+    advance_to(f.b, turn_step::begin_combat);
+    CHECK(trigger_choice_player(f.b) == 0);
+    CHECK(choose_trigger(f.b, 0, 0, {card_target(bear)}));
+    resolve_pending(f.b);
+    report(f.b.players[1].graveyard.empty() && f.b.exile.size() == 1, name, "exiles a card from a graveyard");
+    f.b.players[0].mana = pool_of(0, 0, 2, 0, 0, 2);
+    report(activate_ability(f.b, 0, emperor, 1, {}), name, "{1}{B}: adapt 2");
+    resolve_pending(f.b);
+    report(f.power(emperor) == 4, name, "two +1/+1 counters");
+    const int returned = f.first(0, "Grizzly Bear");
+    report(returned != 0 && f.object(returned)->counter_count("finality") == 1 &&
+               current_has_keyword(f.b, *f.object(returned), keyword::haste) && f.b.exile.empty(),
+           name, "the exiled creature enters with a finality counter and haste");
+    CHECK(activate_ability(f.b, 0, emperor, 1, {}));
+    resolve_pending(f.b);
+    report(f.power(emperor) == 4, name, "adapt does nothing with counters on it");
+    advance_to(f.b, turn_step::end);
+    resolve_pending(f.b);
+    report(!f.object(returned) && f.b.exile.size() == 1 && f.b.players[1].graveyard.empty(), name,
+           "sacrificed at the next end step, and exiled instead of dying");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1477,4 +1506,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_serra_paragon(deck, all);
     test_norman_osborn(deck, all);
     test_wan_shi_tong(deck, all);
+    test_emperor_of_bones(deck, all);
 }

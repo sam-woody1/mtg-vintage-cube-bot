@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"adapt", effect_action::adapt},   // lane Y
     {"permanent_to_library", effect_action::permanent_to_library},   // lane Y
     {"pay_one_repeatedly", effect_action::pay_one_repeatedly},   // lane Y
     {"fighters_fight", effect_action::fighters_fight},   // lane Y
@@ -1359,6 +1360,11 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (row.supplied("token_tapped")) e.token_tapped = row.flag("token_tapped");
         if (row.supplied("token_attacking")) e.token_attacking = row.flag("token_attacking");
         if (row.supplied("target_optional")) e.target_optional = row.flag("target_optional");
+        if (row.supplied("linked_one")) {   // lane Y
+            e.linked_one = row.flag("linked_one");
+            if (e.linked_one && e.action != effect_action::linked_to_battlefield)
+                throw std::runtime_error("linked_one is for linked_to_battlefield");
+        }
         if (row.supplied("group_mana_value")) {   // lane Y
             e.group_mana_value = row.integer("group_mana_value");
             if (e.group_mana_value < 0 || !row.supplied("target_group"))
@@ -2539,6 +2545,7 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::prepare && e.action != effect_action::transform &&
             e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
             e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
+            e.action != effect_action::adapt &&   // lane Y
             e.action != effect_action::monstrosity && e.action != effect_action::become_saddled &&   // lane T
             e.action != effect_action::endure && e.action != effect_action::gain_ability &&
             e.action != effect_action::create_token_copy &&   // lane S: "a copy of it" (Vaultborn Tyrant)
@@ -2778,6 +2785,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::permanent_to_library:   // lane Y (Wan Shi Tong)
             if (t != target_kind::permanent || e.amount != 0 || e.optional)
                 fail("permanent_to_library has a chosen permanent target and amount 0");
+            break;
+        case effect_action::adapt:   // lane Y
+            if (t != target_kind::self || e.amount <= 0 || e.event != effect_event::activated)
+                fail("adapt is an activated ability's instruction with target 'self' and amount N > 0");
             break;
         case effect_action::choose_fighter:   // lane Y
         case effect_action::fighters_fight:
@@ -3181,7 +3192,9 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         }
         case effect_action::linked_to_battlefield:   // lane W
-            if (!c.is_permanent() || e.event != effect_event::activated || e.optional ||
+            // (Lane Y: or a triggered one, for one card.)
+            if (!c.is_permanent() || e.optional ||
+                (e.event != effect_event::activated && !(e.event == effect_event::triggered && e.linked_one)) ||
                 e.condition != effect_condition::none || e.card_choice().empty() ||
                 (e.amount > 0) == e.counter_kind.empty() || e.amount < 0)
                 fail("linked_to_battlefield is a permanent's activated ability with a choice_filter, and an amount "
@@ -3640,6 +3653,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"spell_becomes_target", trigger_event::spell_becomes_target},   // lane X
         {"becomes_tapped", trigger_event::becomes_tapped},               // lane Y
         {"cards_into_library", trigger_event::cards_into_library},       // lane Y
+        {"plus_counters_put", trigger_event::plus_counters_put},         // lane Y
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
         {"chapter", trigger_event::lore_counters},
         {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
@@ -4219,6 +4233,9 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         const trigger_event event = condition.event;
         const bool zone_change = event == trigger_event::enters || event == trigger_event::leaves_battlefield ||
                                  event == trigger_event::put_into_graveyard || event == trigger_event::put_into_exile;
+        if (event == trigger_event::plus_counters_put &&   // lane Y
+            (condition.subject != trigger_subject::self || ability.granted || ability.once_per_batch))
+            fail("plus_counters_put is about the permanent itself");
         if (event == trigger_event::cards_into_library &&   // lane Y
             (condition.subject != trigger_subject::any || condition.player != trigger_player::any || !ability.filter.empty() ||
              ability.granted || ability.once_per_batch))
@@ -4235,6 +4252,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                            event == trigger_event::attacks ||
                                            event == trigger_event::attacks_alone ||
                                            event == trigger_event::becomes_tapped ||   // lane Y
+                                           event == trigger_event::plus_counters_put ||
                                            event == trigger_event::deals_combat_damage ||
                                            event == trigger_event::sacrificed ||
                                            event == trigger_event::blocks ||

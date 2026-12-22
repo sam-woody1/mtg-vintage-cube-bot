@@ -4903,6 +4903,21 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, token_card_id)
     VALUES (1088, 1, 'triggered', 'permanent_to_library', 0, 'permanent', 1, 'nonland', NULL),
            (1088, 1, 'triggered', 'create_token', 2, 'you', 2, NULL, 3694);
+
+-- Emperor of Bones: At the beginning of combat on your turn, exile up to one target card from a graveyard. / {1}{B}:
+-- Adapt 2. / Whenever one or more +1/+1 counters are put on this creature, put a creature card exiled with this creature
+-- onto the battlefield under your control with a finality counter on it. It gains haste. Sacrifice it at the beginning of
+-- the next end step.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
+    (1140, 1, 'step_begins', 'any', 'you', 'begin_combat'), (1140, 2, 'plus_counters_put', 'self', 'any', NULL);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1140, 1, '{1}{B}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_optional, link,
+                          choice_filter, linked_one, counter_kind, then_gains, then_delayed) VALUES
+    (1140, 1, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 1, 1, 'exiled_with_source', NULL, NULL, NULL,
+         NULL, NULL),
+    (1140, 1, 'activated', 'adapt', 2, 'self', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1140, 1, 'triggered', 'linked_to_battlefield', 1, 'none', 2, NULL, NULL, 'creature', 1, 'finality', 'haste', 1),
+    (1140, 1, 'delayed', 'sacrifice_it', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

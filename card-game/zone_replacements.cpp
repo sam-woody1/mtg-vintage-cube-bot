@@ -242,6 +242,9 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
             current_has_type(b, dying, card_type::creature))
             add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
+        // Lane Y: a finality counter (rule 122.1h): exiled instead, whatever kind of permanent it is.
+        else if (dying.counter_count("finality") > 0)
+            add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
     }
     for (const auto& player : b.players) {
         for (const auto& source : player.battlefield) {

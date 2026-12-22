@@ -7,6 +7,7 @@
 #include "sagas.h"
 
 #include <algorithm>
+#include <utility>
 
 void engine_detail::finish_game(Battle& b, int winner) {
     b.winner = winner;
@@ -66,6 +67,17 @@ bool check_state_based_actions(Battle& b) {
         b.library_grew = false;
         engine_detail::raise_event(b, {trigger_event::cards_into_library, 0, -1});
     }
+
+    for (int player = 0; player < 2; ++player)   // lane Y (Emperor of Bones)
+        for (std::size_t i = 0; i < b.players[player].battlefield.size(); ++i) {
+            auto& object = b.players[player].battlefield[i];
+            const int now = object.counter_count("+1/+1");
+            const int before = std::exchange(object.plus_counters_seen, now);
+            if (now <= before) continue;
+            engine_detail::game_event event{trigger_event::plus_counters_put, object.id, player};
+            event.object = permanent_filter_subject(b, object);
+            engine_detail::raise_event(b, event);
+        }
 
     bool changed = false;
     // A token that has left the battlefield ceases to exist (rule 704.5d).

@@ -45,7 +45,10 @@ enum class trigger_event {
     becomes_tapped,
     // Lane Y (Wan Shi Tong): one or more cards were put into a library from anywhere: once each time state-based
     // actions are checked, however many and into whichever library.
-    cards_into_library
+    cards_into_library,
+    // Lane Y (Emperor of Bones): one or more +1/+1 counters were put on a permanent, seen as state-based actions are
+    // checked (once for all since the last check).
+    plus_counters_put
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

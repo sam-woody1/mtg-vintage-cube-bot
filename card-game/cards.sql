@@ -643,7 +643,9 @@ CREATE TABLE card_triggers (
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
         'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
-        'dealt_damage', 'spell_becomes_target', 'becomes_tapped', 'cards_into_library')),
+        'dealt_damage', 'spell_becomes_target', 'becomes_tapped', 'cards_into_library',
+        'plus_counters_put')),
+    -- plus_counters_put (lane Y; subject 'self'): one or more +1/+1 counters were put on it.
     -- cards_into_library (lane Y; subject 'any'): one or more cards were put into a library from anywhere.
     -- becomes_tapped (lane Y): an untapped permanent becomes tapped: as a cost (its own {T}, crew, improvise),
     -- by attacking or by an effect; not one that enters tapped (Magda).
@@ -1282,6 +1284,7 @@ CREATE TABLE card_triggers (
 --   follow a payment, and a reflexive_trigger row's ability has X = the times paid ("choose up to that many").
 --   permanent_to_library (a chosen 'permanent' target, amount 0): its owner puts it into their library second from the
 --   top or on the bottom, their choice as it resolves (Wan Shi Tong).
+--   adapt (target 'self', amount N > 0): if this creature has no +1/+1 counters on it, put N +1/+1 counters on it.
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it
@@ -1398,6 +1401,8 @@ CREATE TABLE card_effects (
     token_attacking INTEGER CHECK (token_attacking IN (0, 1)),
     target_optional INTEGER CHECK (target_optional IN (0, 1)),
     target_group INTEGER,
+    -- Lane Y: 1, linked_to_battlefield puts only one of the cards, its controller's choice (Emperor of Bones).
+    linked_one INTEGER CHECK (linked_one IN (0, 1)),
     -- Lane Y: the chosen targets of the row's target_group have total mana value this or less.
     group_mana_value INTEGER CHECK (group_mana_value >= 0),
     link TEXT,

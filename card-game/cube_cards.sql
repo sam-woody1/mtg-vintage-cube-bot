@@ -1022,6 +1022,14 @@ INSERT INTO card_types VALUES (1139, 'Creature');
 INSERT INTO card_subtypes VALUES (1139, 'Bat');
 INSERT INTO card_keywords VALUES (1139, 'flying'), (1139, 'lifelink');
 
+-- Emperor of Bones (CubeList.txt line 140) https://scryfall.com/card/mh3/90/emperor-of-bones
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1140, 'Emperor of Bones', '{1}{B}', 'At the beginning of combat on your turn, exile up to one target card from a graveyard.
+{1}{B}: Adapt 2.
+Whenever one or more +1/+1 counters are put on this creature, put a creature card exiled with this creature onto the battlefield under your control with a finality counter on it. It gains haste. Sacrifice it at the beginning of the next end step.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1140, 'Creature');
+INSERT INTO card_subtypes VALUES (1140, 'Skeleton'), (1140, 'Noble');
+
 -- Orcish Bowmasters (CubeList.txt line 141) https://scryfall.com/card/ltr/103/orcish-bowmasters
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1141, 'Orcish Bowmasters', '{1}{B}', 'Flash

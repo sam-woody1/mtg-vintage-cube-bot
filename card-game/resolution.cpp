@@ -1213,6 +1213,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             move_card(b, b.players[chosen.player_index].battlefield[chosen.permanent_index].id, destination);
             return must_wait();
         }
+        case effect_action::adapt:   // lane Y (rule 701.46a)
+            if (permanent* source = find_permanent(b, entry.source_object_id);
+                source && source->counter_count("+1/+1") == 0)
+                source->counters["+1/+1"] += instruction.amount;
+            return false;
         case effect_action::return_it_tapped: {   // lane Y (earthbend)
             const auto location = locate_card(b, entry.event_moved_id);
             if (!location || (location->area != zone::graveyard && location->area != zone::exile)) return false;
@@ -1249,12 +1254,13 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // control with a flying counter on it": they move together, and the link ends for them.
             std::vector<zone_move> moves;
             std::vector<int> cards;
+            const auto only = std::exchange(progress.exiled_choice, std::nullopt);   // lane Y: linked_one
             auto& links = b.linked_exiles;
             for (auto it = links.begin(); it != links.end();) {
                 bool moved = false;
                 if (it->source_object_id == entry.source_object_id && !it->on_leave && it->until_monarch_opponent_of < 0)
                     for (const auto& each : b.exile)
-                        if (each.identity.id == it->card &&
+                        if (each.identity.id == it->card && (!only || *only == each.id) &&
                             matches_filter(instruction.card_choice(), card_filter_subject(each.source, entry.controller),
                                            entry.controller)) {
                             zone_destination to{zone::battlefield, entry.controller};
@@ -2129,6 +2135,21 @@ void engine_detail::resume_resolution(Battle& b) {
             ++progress.next_effect;
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
+        }
+        if (instruction.action == effect_action::linked_to_battlefield && instruction.linked_one &&
+            !progress.exiled_choice) {   // lane Y (Emperor of Bones): which one
+            std::vector<int> ids;
+            for (const auto& link : b.linked_exiles)
+                if (link.source_object_id == entry.source_object_id && !link.on_leave)
+                    for (const auto& each : b.exile)
+                        if (each.identity.id == link.card &&
+                            matches_filter(instruction.card_choice(), card_filter_subject(each.source, entry.controller),
+                                           entry.controller))
+                            ids.push_back(each.id);
+            if (ids.size() > 1) {
+                start_exiled_card_choice(b, entry.controller, ids);
+                return;
+            }
         }
         if (instruction.action == effect_action::reveal_two_opponent_chooses ||
             instruction.action == effect_action::silver_to_hand) {   // lane Y (Karn, Scion of Urza)
