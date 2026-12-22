@@ -1920,6 +1920,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         if (to_library) destination = zone_destination{zone::library};
         if (to_exile) destination = zone_destination{zone::exile};
         destination.x = entry.x;
+        destination.bestowed = entry.source->bestowed && resolved && !entry.copy;   // lane Y
         destination.evoked = entry.evoked;
         destination.colors_spent = entry.colors_spent;
         destination.dashed = entry.dashed;
@@ -1933,7 +1934,8 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
         if (entry.copy && entry.source->is_permanent() && resolved) {
             // A copy of a permanent spell becomes a token as it resolves (rule 608.3f): a token with
             // the spell's characteristics, which enters without being "created".
-            card as_token = entry.source;
+            // (Lane Y: a copy of a bestowed spell simply becomes the creature.)
+            card as_token = entry.source->bestowed ? entry.whole_card : entry.source;
             as_token.token = true;
             const int controller = entry.controller;
             engine_detail::move_card(b, entry.id, destination);
@@ -2007,6 +2009,14 @@ void engine_detail::resolve_top(Battle& b) {
             legal = specs.size() == entry.targets.size();
             for (std::size_t i = 0; legal && i < specs.size(); ++i)
                 legal = is_valid_target(b, specs[i], locate_target(b, entry.targets[i]), entry.controller);
+        }
+        if (!legal && entry.source->bestowed) {   // lane Y: it resolves as a creature spell instead (702.103e)
+            auto& spell = b.priority.stack.back();
+            spell.source = spell.whole_card;
+            spell.whole_card = card_ref{};
+            spell.spliced = false;
+            spell.targets.clear();
+            legal = true;
         }
         finish_resolution(b, entry, legal);
         return;
@@ -2281,6 +2291,26 @@ void engine_detail::resume_resolution(Battle& b) {
                 moves.push_back({id, to});
             }
             move_cards_simultaneously(b, moves);
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
+        if (instruction.action == effect_action::nantuko_landfall) {   // lane Y (Springheart Nantuko)
+            const permanent* source = find_permanent(b, entry.source_object_id);
+            const permanent* host = source && source->attached_to != 0 ? find_permanent(b, source->attached_to) : nullptr;
+            if (host && (host->controller != entry.controller || !current_has_type(b, *host, card_type::creature)))
+                host = nullptr;
+            if (host && !progress.payment_answer) {
+                mana_cost cost;
+                cost.generic_cost = 1;
+                cost.g_cost = 1;
+                progress.choice = mana_payment_request{b.priority.next_search_id++, entry.controller,
+                                                       entry.source->card_name, {}, cost};
+                return;
+            }
+            const bool paid = progress.payment_answer.value_or(false) && host;
+            progress.payment_answer.reset();
+            ++progress.next_effect;
+            create_tokens(b, entry.controller, paid ? card_ref{copiable_values(*host->source, true)} : card_ref{instruction.token}, 1);
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }

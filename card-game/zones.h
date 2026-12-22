@@ -25,6 +25,7 @@ struct zone_destination {
     int library_depth = 0;   // library: how many cards stay above it (0: on top)
     int x = 0;               // battlefield: the value of X its spell was cast with
     bool face_down = false;  // exile: face down; battlefield (lane Y): as a face-down 2/2 creature
+    bool bestowed = false;   // battlefield (lane Y): its spell was cast for its bestow cost
     bool evoked = false;     // battlefield: its spell was cast for its evoke cost
     bool sacrificed = false; // from the battlefield: it is being sacrificed (raises a sacrificed event)
     bool transformed = false; // battlefield: a double-faced card enters with its back face up

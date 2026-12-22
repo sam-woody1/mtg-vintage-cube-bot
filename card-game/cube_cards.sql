@@ -2032,6 +2032,14 @@ INSERT INTO card_types VALUES (1271, 'Creature');
 INSERT INTO card_subtypes VALUES (1271, 'Cat');
 INSERT INTO card_keywords VALUES (1271, 'trample');
 
+-- Springheart Nantuko (CubeList.txt line 272) https://scryfall.com/card/mh3/171/springheart-nantuko
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1272, 'Springheart Nantuko', '{1}{G}', 'Bestow {1}{G}
+Enchanted creature gets +1/+1.
+Landfall — Whenever a land you control enters, you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token that''s a copy of that creature. If you didn''t create a token this way, create a 1/1 green Insect creature token.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1272, 'Enchantment'), (1272, 'Creature');
+INSERT INTO card_subtypes VALUES (1272, 'Insect'), (1272, 'Monk');
+
 -- Sylvan Caryatid (CubeList.txt line 273) https://scryfall.com/card/tdc/272/sylvan-caryatid
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1273, 'Sylvan Caryatid', '{1}{G}', 'Defender, hexproof

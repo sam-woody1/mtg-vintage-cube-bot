@@ -304,7 +304,8 @@ CREATE TABLE card_cost_options (
                                        'splice',       -- lane Y: splice onto Arcane, for mana_cost
                                        -- Lane Y: overload (rule 702.96), an alternative cost: the spell's effect
                                        -- rows are then its rows with event 'overloaded' instead of 'cast'.
-                                       'overload')),
+                                       'overload',
+                                       'bestow')),     -- lane Y: rule 702.103, an enchantment creature's
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
     exile_from_hand INTEGER NOT NULL DEFAULT 0 CHECK (exile_from_hand >= 0),
@@ -1301,6 +1302,9 @@ CREATE TABLE card_triggers (
 --   manifest_dread (target 'none', amount 0): look at the top two cards of your library. Put one onto the battlefield
 --   face down as a 2/2 creature and the other into your graveyard. If it's a creature card, its controller may turn it
 --   face up any time they have priority for its mana cost (turn_face_up).
+--   nantuko_landfall (target 'none', amount 0, a token_card_id): you may pay {1}{G} if the source is attached to a
+--   creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this
+--   way, create the row's token (Springheart Nantuko).
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

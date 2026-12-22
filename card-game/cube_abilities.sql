@@ -4960,6 +4960,20 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
     VALUES (1071, 1, 'step_begins', 'any', 'opponent', 'upkeep');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1071, 1, 'triggered', 'manifest_dread', 0, 'none', 1);
+
+-- Springheart Nantuko: Bestow {1}{G} / Enchanted creature gets +1/+1. / Landfall — Whenever a land you control enters,
+-- you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token that's a copy of
+-- that creature. If you didn't create a token this way, create a 1/1 green Insect creature token.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3695, 'Insect', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3695, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3695, 'Insect');
+INSERT INTO token_cards (card_id, colors) VALUES (3695, 'G');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1272, 1, 'bestow', '{1}{G}');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness) VALUES (1272, 1, 'adjust_stats', 'attached', 'adjust_stats', 1, 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter) VALUES (1272, 1, 'enters', 'any', 'land you_control');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
+    VALUES (1272, 1, 'triggered', 'nantuko_landfall', 0, 'none', 1, 3695);
 -- (lane Y cube rows end)
 
 COMMIT;

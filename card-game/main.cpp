@@ -1151,6 +1151,16 @@ static bool do_priority(Battle& b, int player){
                 choice.splice_ids.push_back(each.id);
                 spell = *merged;
             }
+        for (const auto& option : std::vector<cost_option>(spell.cost_options))
+            if (option.kind == cost_option_kind::bestow) {   // lane Y
+                std::cout << "Bestow it (cast it as an Aura for " << mana_text(option.mana) << ")? 1 = yes, 0 = no > ";
+                int bestow;
+                if (!read_int(bestow)) return false;
+                if (bestow == 1) {
+                    choice.option = option.position;
+                    spell = bestowed_definition(spell);
+                }
+            }
         if (!spell.overload_effects.empty()) {   // lane Y
             std::cout << "Overload it? 1 = yes, 0 = no > ";
             int overload;

@@ -42,6 +42,7 @@ struct permanent : card_instance {
     // Lane Y (rule 708): face down: `source` is a 2/2 creature with nothing else and `whole_card` the card, which is
     // what leaves the battlefield. Only its controller may look at it.
     bool manifested = false;
+    bool bestowed = false;   // lane Y: `source` is the bestowed_definition of `whole_card`, until it is unattached
     int exerted_by = -1;   // lane Y: it won't untap during this player's next untap step (exert)
     int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
     int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)

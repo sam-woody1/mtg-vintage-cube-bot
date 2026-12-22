@@ -389,6 +389,15 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         return cast_spell(b, player_index, from, spell, cost, exile_on_leave_stack, targets, allocation, choice,
                           alternatives, form);
     }
+    // Lane Y: bestow: cast it as an Aura (rule 702.103b).
+    if (const cost_option* bestow = choice.option != 0 ? definition.cost_option_at(choice.option) : nullptr;
+        bestow && bestow->kind == cost_option_kind::bestow && !definition.bestowed) {
+        if (form.whole_card || form.prepared_id > 0 || form.spliced) return false;
+        form.spliced = object.source;
+        const card_instance spell{card_ref{bestowed_definition(definition)}, object.id, object.identity};
+        return cast_spell(b, player_index, from, spell, cost, exile_on_leave_stack, targets, allocation, choice,
+                          alternatives, form);
+    }
     // Only play_card casts adventures and back faces.
     if ((choice.adventure || choice.back_face) && !form.whole_card) return false;
 
@@ -398,7 +407,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         if (!alternatives || !option ||
             (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke &&
              option->kind != cost_option_kind::dash && option->kind != cost_option_kind::warp &&
-             option->kind != cost_option_kind::overload) ||
+             option->kind != cost_option_kind::overload && option->kind != cost_option_kind::bestow) ||
             (option->kind == cost_option_kind::warp && from.area != zone::hand) ||   // lane U: from the hand only
             !cost_option_allowed(b, player_index, *option))
             return false;

@@ -119,6 +119,17 @@ bool check_state_based_actions(Battle& b) {
                     changed = true;
                 }
             }
+        // Lane Y: a bestowed Aura that isn't attached to a creature it can enchant is a creature again (702.103f).
+        for (auto& player : b.players)
+            for (auto& object : player.battlefield)
+                if (object.bestowed && !aura_legally_attached(b, object)) {
+                    if (object.copied) object.uncopied = object.whole_card;
+                    else object.source = object.whole_card;
+                    object.whole_card = card_ref{};
+                    object.bestowed = false;
+                    object.attached_to = 0;
+                    changed = true;
+                }
         // Evaluate both battlefields before applying this batch.
         std::vector<int> deaths;
         for (int controller = 0; controller < 2; ++controller) {

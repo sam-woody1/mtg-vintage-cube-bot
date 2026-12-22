@@ -107,6 +107,7 @@ handWrittenKeywords.add("ninjutsu");
 handWrittenKeywords.add("incubate");
 handWrittenKeywords.add("overload");
 handWrittenKeywords.add("exert");
+handWrittenKeywords.add("bestow");
 for (const name of ["manifest dread", "manifest"]) handWrittenKeywords.add(name);
 for (const name of ["mayhem", "goblin formula"]) handWrittenKeywords.add(name);
 for (const name of ["trick arrows", "net", "explosive", "boomerang"]) handWrittenKeywords.add(name);

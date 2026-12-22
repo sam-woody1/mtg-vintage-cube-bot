@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"nantuko_landfall", effect_action::nantuko_landfall},   // lane Y
     {"manifest_dread", effect_action::manifest_dread},   // lane Y
     {"copy_trigger", effect_action::copy_trigger},   // lane Y
     {"name_card_reveal", effect_action::name_card_reveal},   // lane Y
@@ -2275,6 +2276,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::copy_chosen_token ||
+                           e.action == effect_action::nantuko_landfall ||
                            e.action == effect_action::manifest_dread ||
                            e.action == effect_action::widow_exile ||
                            e.action == effect_action::exile_hand_or_chosen ||
@@ -2332,7 +2334,7 @@ static void validate_effect_action(const card& c, const effect& e) {
     if ((e.token_card_id != 0 || e.token_tapped || e.token_attacking) && e.action != effect_action::create_token &&
         ((e.action != effect_action::create_linked_token && e.action != effect_action::create_token_attach &&
           e.action != effect_action::endure && e.action != effect_action::amass &&
-          e.action != effect_action::incubate) ||
+          e.action != effect_action::incubate && e.action != effect_action::nantuko_landfall) ||
          e.token_tapped || e.token_attacking))
         fail("token_card_id, token_tapped and token_attacking are for create_token");
     if (e.token_attacking && !e.token_tapped) fail("tokens that enter attacking here also enter tapped");
@@ -3303,6 +3305,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::nantuko_landfall:
         case effect_action::manifest_dread:
         case effect_action::widow_exile:
         case effect_action::exile_hand_or_chosen:
@@ -3850,6 +3853,7 @@ static cost_option read_cost_option_row(const named_row& row) {
     else if (kind == "miracle") option.kind = cost_option_kind::miracle;   // lane U
     else if (kind == "splice") option.kind = cost_option_kind::splice;     // lane Y
     else if (kind == "overload") option.kind = cost_option_kind::overload;   // lane Y
+    else if (kind == "bestow") option.kind = cost_option_kind::bestow;       // lane Y
     else if (kind == "replicate") option.kind = cost_option_kind::replicate;
     else if (kind == "multikicker") option.kind = cost_option_kind::multikicker;   // lane U
     else if (kind == "squad") option.kind = cost_option_kind::squad;               // lane U
@@ -3900,6 +3904,7 @@ static cost_option read_cost_option_row(const named_row& row) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
     } else if (option.kind == cost_option_kind::dash || option.kind == cost_option_kind::warp ||
                option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle ||   // lane U
+               option.kind == cost_option_kind::bestow ||
                option.kind == cost_option_kind::splice || option.kind == cost_option_kind::overload) {   // lane Y
         if (option.mana.is_free() || !only_mana)
             fail("a dash, warp, plot, miracle, splice or overload cost is a mana cost and nothing else");
@@ -4892,6 +4897,8 @@ static void validate_card(const card& c) {
     // becomes one (return_and_attach).
     const bool attaches_itself = std::any_of(c.effects.begin(), c.effects.end(), [](const effect& e) {
         return e.action == effect_action::return_and_attach;
+    }) || std::any_of(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+        return option.kind == cost_option_kind::bestow;   // lane Y
     });
     for (const auto& ability : c.statics)
         if (ability.affects_attached && !c.has_subtype("Equipment") && !c.has_subtype("Aura") && !attaches_itself)
@@ -5035,7 +5042,7 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
             if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
                 e.action == effect_action::create_token_attach ||
                 e.action == effect_action::endure || e.action == effect_action::amass ||
-                e.action == effect_action::incubate)
+                e.action == effect_action::incubate || e.action == effect_action::nantuko_landfall)
                 e.token = definition(copy, e.token_card_id);
         if (copy.face_card_id > 0)   // lane Y: a transforming token (Incubator)
             copy.face_card = std::make_shared<const card>(cards[index_by_id.at(copy.face_card_id)]);
@@ -5047,11 +5054,22 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
             if (e.action == effect_action::create_token || e.action == effect_action::create_linked_token ||
                 e.action == effect_action::create_token_attach ||
                 e.action == effect_action::endure || e.action == effect_action::amass ||
-                e.action == effect_action::incubate)
+                e.action == effect_action::incubate || e.action == effect_action::nantuko_landfall)
                 e.token = definition(c, e.token_card_id);
         for (draw_rule& rule : c.draw_replacements)   // lane W: "instead you create a Treasure token"
             if (rule.kind == draw_rule_kind::create_token) rule.token = definition(c, rule.token_card_id);
     }
+}
+
+card bestowed_definition(const card& definition) {
+    card result = definition;
+    result.types.erase(std::remove(result.types.begin(), result.types.end(), card_type::creature), result.types.end());
+    result.subtypes = {"Aura"};
+    result.power.reset();
+    result.toughness.reset();
+    result.effects.insert(result.effects.begin(), effect(effect_event::cast, effect_action::enchant, 0, target_kind::creature));
+    result.bestowed = true;
+    return result;
 }
 
 card overloaded_definition(const card& definition) {
@@ -5595,6 +5613,12 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             throw std::runtime_error(c.card_name + ": an instant or sorcery's one overload cost and its 'overloaded' "
                                                    "effect rows go together");
         if (overload == 1) validate_card(overloaded_definition(c));
+        const auto bestow = std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
+            return option.kind == cost_option_kind::bestow;   // lane Y
+        });
+        if (bestow > 1 || (bestow == 1 && (!c.has_type(card_type::enchantment) || !c.has_type(card_type::creature))))
+            throw std::runtime_error(c.card_name + ": bestow is an enchantment creature's one alternative cost");
+        if (bestow == 1) validate_card(bestowed_definition(c));
     }
     resolve_token_definitions(cards, index_by_id);
     // Each front carries its face's definition (tokens it creates included).

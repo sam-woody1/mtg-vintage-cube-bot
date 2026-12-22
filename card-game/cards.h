@@ -339,7 +339,10 @@ enum class effect_action {
     copy_trigger,
     // Abhorrent Oculus: look at the top two cards of your library; one goes onto the battlefield face down as a 2/2
     // creature, the other into your graveyard (rule 701.60).
-    manifest_dread
+    manifest_dread,
+    // Springheart Nantuko: if the source is attached to a creature you control, you may pay {1}{G}: a token copy of
+    // that creature; if no token was made, the row's token (a 1/1 Insect).
+    nantuko_landfall
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -1178,7 +1181,10 @@ const triggered_ability* preset_trigger(effect_event event);
 // could cast a sorcery, paying this mana cost and exiling the card from their hand; on a later turn
 // they may cast it from exile without paying its mana cost, as a sorcery.
 enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, replicate, multikicker, squad, warp,
-                              plot, miracle, splice, overload };
+                              plot, miracle, splice, overload,
+                              // Lane Y: bestow (rule 702.103): an alternative cost; the spell is then cast as
+                              // bestowed_definition(card), an Aura with enchant creature.
+                              bestow };
 // Lane Y: overload (rule 702.96): an alternative cost; the spell is then cast as overloaded_definition(card),
 // whose instructions are the card's 'overloaded' effect rows ("each" for "target").
 // Lane Y: splice onto Arcane (rule 702.47): the splice cost, paid while casting another Arcane spell
@@ -1254,6 +1260,7 @@ struct card{
         return (face == face_kind::transform || face == face_kind::modal) && face_card && face_card->is_permanent();
     }
     std::vector<effect> overload_effects{};   // lane Y: its instructions when cast for its overload cost
+    bool bestowed = false;     // lane Y: a bestowed_definition
     bool overloaded = false;                  // lane Y: this is the overloaded form of the card
     color_mask color_indicator = 0;  // colors it has besides its mana cost's (rule 204)
 
@@ -1415,6 +1422,9 @@ card load_card(const std::string& database_path,
 // Load every card in the database, ordered by id, using one connection.
 // Lane Y: a card with overload as it is on the stack once its overload cost is paid.
 card overloaded_definition(const card& definition);
+// Lane Y: the card cast for its bestow cost: an Aura enchantment with enchant creature, and not a creature. While
+// attached the permanent is this too; unattached, it is the card again (rule 702.103f).
+card bestowed_definition(const card& definition);
 std::vector<card> load_all_cards(const std::string& database_path);
 // Parses a cost such as "{2}{U/B}{G/P}"; throws on an unknown symbol.
 mana_cost parse_mana_cost(std::string_view text);

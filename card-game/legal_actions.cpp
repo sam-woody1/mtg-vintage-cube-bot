@@ -345,12 +345,19 @@ struct lister {
                 continue;   // lane U: a special action, or only as the miracle trigger resolves
             else if (option.kind == cost_option_kind::overload && !definition.overloaded)
                 continue;   // lane Y: listed with the overloaded form
+            else if (option.kind == cost_option_kind::bestow && !definition.bestowed)
+                continue;   // lane Y: listed with the bestowed form
             else if (option.kind == cost_option_kind::warp &&   // lane U: warp only from the hand
                      std::none_of(state.hand.begin(), state.hand.end(),
                                   [spell_id](const card_instance& each) { return each.id == spell_id; }))
                 continue;
             else if (!is_counted_cost(option.kind) && alternatives) options.push_back(&option);
         }
+        if (definition.bestowed)   // lane Y: only for the bestow cost
+            options.erase(std::remove_if(options.begin(), options.end(), [](const cost_option* each) {
+                              return !each || each->kind != cost_option_kind::bestow;
+                          }),
+                          options.end());
         if (definition.overloaded)   // lane Y: only for the overload cost
             options.erase(std::remove_if(options.begin(), options.end(), [](const cost_option* each) {
                               return !each || each->kind != cost_option_kind::overload;
@@ -513,6 +520,10 @@ struct lister {
                 spliced.splice_ids = {object.id};
                 spells(*merged, spell_id, alternatives, spliced, make, paid, escape, retrace);
             }
+        if (alternatives && !definition.bestowed &&   // lane Y: bestow
+            std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
+                        [](const cost_option& option) { return option.kind == cost_option_kind::bestow; }))
+            spells(bestowed_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace);
         if (!definition.overload_effects.empty() && alternatives)   // lane Y: overload
             spells(overloaded_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace);
         for (auto choice : spell_costs(definition, spell_id, alternatives, paid, escape, retrace)) {

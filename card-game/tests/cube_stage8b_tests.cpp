@@ -58,7 +58,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Black Widow, Super Spy",
     "Tamiyo, Collector of Tales",
     "Mister Fantastic",
-    "Abhorrent Oculus"};
+    "Abhorrent Oculus",
+    "Springheart Nantuko"};
 
 namespace {
 target player_target(int player) {
@@ -1681,6 +1682,59 @@ void test_abhorrent_oculus(const std::vector<card>& deck, const std::vector<card
     engine_detail::move_card(g.b, land, {zone::graveyard});
     report(g.b.players[0].graveyard.back().source->card_name == "Forest", name, "it leaves as its card");
 }
+
+void test_springheart_nantuko(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Springheart Nantuko";
+    const auto pay = [](fixture& f, bool yes) {
+        const auto view = mana_payment_for(f.b, 0);
+        return view && choose_mana_payment(f.b, 0, view->request_id, yes);
+    };
+    const auto bestow = [&](fixture& f, int host) {
+        cost_choice choice;
+        choice.option = 1;
+        const int index = static_cast<int>(put_in_hand(f.b, 0, f.get(name)));
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 1);
+        return play_card(f.b, 0, index, {target{0, f.index_of(0, host)}}, choice);
+    };
+    fixture f(deck, all);
+    CHECK(f.cast(name, pool_of(0, 0, 0, 0, 1, 1)));
+    report(current_has_type(f.b, *f.object(f.first(0, name)), card_type::creature), name, "cast as a creature");
+    CHECK(f.start(0, "Forest", {}) != 0);
+    resolve_pending(f.b);
+    report(f.count(0, "Insect") == 1, name, "landfall, not attached: an Insect");
+
+    fixture g(deck, all);
+    const int bear = g.field(0, "Grizzly Bear");
+    report(bestow(g, bear), name, "bestow {1}{G}");
+    resolve_pending(g.b);
+    const int aura = g.first(0, name);
+    CHECK(aura != 0);
+    if (aura == 0) return;
+    report(g.object(aura)->attached_to == bear && !current_has_type(g.b, *g.object(aura), card_type::creature) &&
+               g.power(bear) == 3,
+           name, "an Aura: the enchanted creature gets +1/+1");
+    CHECK(g.start(0, "Forest", {}) != 0);
+    pass_pair(g.b);
+    g.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 1);
+    report(pay(g, true), name, "landfall: pay {1}{G}");
+    resolve_pending(g.b);
+    report(g.count(0, "Grizzly Bear") == 2 && g.count(0, "Insect") == 0, name, "a token copy of the enchanted creature");
+    engine_detail::move_card(g.b, bear, {zone::graveyard});
+    engine_detail::grant_priority(g.b, 0);
+    report(g.object(aura) && current_has_type(g.b, *g.object(aura), card_type::creature) && g.power(aura) == 1, name,
+           "once unattached it is a creature again");
+    engine_detail::move_card(g.b, aura, {zone::graveyard});
+    report(g.b.players[0].graveyard.back().source->has_type(card_type::creature), name, "and its card in the graveyard");
+
+    fixture h(deck, all);
+    const int gone = h.field(0, "Grizzly Bear");
+    CHECK(bestow(h, gone));
+    engine_detail::move_card(h.b, gone, {zone::graveyard});
+    resolve_pending(h.b);
+    const int creature = h.first(0, name);
+    report(creature != 0 && current_has_type(h.b, *h.object(creature), card_type::creature), name,
+           "its target gone, it resolves as a creature");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1724,4 +1778,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_tamiyo_collector(deck, all);
     test_mister_fantastic(deck, all);
     test_abhorrent_oculus(deck, all);
+    test_springheart_nantuko(deck, all);
 }
