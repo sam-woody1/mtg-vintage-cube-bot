@@ -598,6 +598,7 @@ CREATE TABLE card_static_abilities (
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
         'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
+        'blocks_with_spirits',          -- lane Y: this can't block or be blocked by non-Spirit creatures
         'graveyard_spell_reduction',    -- lane Y (Green Goblin): spells you cast from your graveyard cost {amount} less
         'grant_mayhem',                 -- lane Y: nonland cards in your graveyard have mayhem for their mana costs
         'begins_on_battlefield',        -- lane Y (Gemstone Caverns): from the opening hand, not the starting player
@@ -642,7 +643,8 @@ CREATE TABLE card_triggers (
         'deals_combat_damage', 'attacks_alone', 'sacrificed', 'blocks', 'transforms', 'you_become_target',
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
         'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
-        'dealt_damage', 'spell_becomes_target', 'becomes_tapped')),
+        'dealt_damage', 'spell_becomes_target', 'becomes_tapped', 'cards_into_library')),
+    -- cards_into_library (lane Y; subject 'any'): one or more cards were put into a library from anywhere.
     -- becomes_tapped (lane Y): an untapped permanent becomes tapped: as a cost (its own {T}, crew, improvise),
     -- by attacking or by an effect; not one that enters tapped (Magda).
     -- spell_becomes_target (lane X): subject 'any'; a spell becomes the target of a spell or ability
@@ -1278,6 +1280,8 @@ CREATE TABLE card_triggers (
 --   "Target creature you control fights up to one other target creature".
 --   pay_one_repeatedly (target 'you', amount N): you may pay {1} up to N times, asked one at a time. 'if_you_did' rows
 --   follow a payment, and a reflexive_trigger row's ability has X = the times paid ("choose up to that many").
+--   permanent_to_library (a chosen 'permanent' target, amount 0): its owner puts it into their library second from the
+--   top or on the bottom, their choice as it resolves (Wan Shi Tong).
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

@@ -81,6 +81,8 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
     card_instance object = remove_card(b, from);
     engine_detail::revoke_cast_permissions(b, object.id);
     const int new_id = b.next_object_id++;
+    if (to.area == zone::library && from.area != zone::library && !object.source->token && b.step != turn_step::opening_hand)
+        b.library_grew = true;   // lane Y (Wan Shi Tong)
     // Lane Y (Serra Paragon): the ability the played card gains goes with it onto the battlefield, and nowhere else.
     if (to.area != zone::stack)
         for (std::size_t i = 0; i < b.gains_as_permanent.size();) {

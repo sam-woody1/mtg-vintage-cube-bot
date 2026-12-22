@@ -1,6 +1,7 @@
 #include "battle.h"
 #include "continuous_effects.h"
 #include "static_abilities.h"
+#include "triggers.h"
 #include "zones.h"
 #include "auras.h"
 #include "sagas.h"
@@ -60,6 +61,11 @@ bool check_state_based_actions(Battle& b) {
     // Lane Y: ascend gives the city's blessing as soon as there are ten permanents (rule 702.131b).
     for (int player = 0; player < 2; ++player)
         if (!b.players[player].city_blessing && has_city_blessing(b, player)) b.players[player].city_blessing = true;
+
+    if (b.library_grew) {   // lane Y (Wan Shi Tong)
+        b.library_grew = false;
+        engine_detail::raise_event(b, {trigger_event::cards_into_library, 0, -1});
+    }
 
     bool changed = false;
     // A token that has left the battlefield ceases to exist (rule 704.5d).

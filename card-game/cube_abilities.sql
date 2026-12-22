@@ -4888,6 +4888,21 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1441, 1, 'activated', 'transform', 0, 'self', 1, NULL, NULL, NULL);
 INSERT INTO card_static_abilities (card_id, position, effect, amount) VALUES
     (4441, 1, 'graveyard_spell_reduction', 2), (4441, 2, 'grant_mayhem', 0);
+
+-- Wan Shi Tong, All-Knowing: Flying / When Wan Shi Tong enters, target nonland permanent's owner puts it into their
+-- library second from the top or on the bottom. / Whenever one or more cards are put into a library from anywhere,
+-- create two 1/1 colorless Spirit creature tokens with "This token can't block or be blocked by non-Spirit creatures."
+INSERT INTO cards (id, name, rules_text, power, toughness)
+    VALUES (3694, 'Colorless Spirit', 'This token can''t block or be blocked by non-Spirit creatures.', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3694, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3694, 'Spirit');
+INSERT INTO token_cards (card_id, colors) VALUES (3694, '');
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (3694, 1, 'blocks_with_spirits');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1088, 1, 'enters', 'self'), (1088, 2, 'cards_into_library', 'any');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, token_card_id)
+    VALUES (1088, 1, 'triggered', 'permanent_to_library', 0, 'permanent', 1, 'nonland', NULL),
+           (1088, 1, 'triggered', 'create_token', 2, 'you', 2, NULL, 3694);
 -- (lane Y cube rows end)
 
 COMMIT;

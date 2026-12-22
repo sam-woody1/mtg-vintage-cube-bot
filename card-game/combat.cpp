@@ -98,6 +98,13 @@ static bool restricted(const Battle& b, const permanent& object, bool cant_block
     });
 }
 
+// Lane Y: "This token can't block or be blocked by non-Spirit creatures."
+static bool only_with_spirits(const Battle& b, const permanent& object) {
+    return std::any_of(object.source->statics.begin(), object.source->statics.end(), [](const static_ability& ability) {
+               return ability.effect == static_effect::blocks_with_spirits;
+           }) && has_printed_abilities(b, object);
+}
+
 static bool can_block(const Battle& b, const permanent& blocker, const permanent& attacker){
     if(!current_has_type(b, blocker, card_type::creature)) return false;
     if (restricted(b, blocker, true) || restricted(b, attacker, false)) return false;
@@ -112,6 +119,9 @@ static bool can_block(const Battle& b, const permanent& blocker, const permanent
     if (current_has_keyword(b, attacker, keyword::shadow) != current_has_keyword(b, blocker, keyword::shadow))
         return false;
     if (cant_be_blocked_by(b, attacker, blocker)) return false;
+    if ((only_with_spirits(b, attacker) && !current_has_subtype(b, blocker, "Spirit")) ||
+        (only_with_spirits(b, blocker) && !current_has_subtype(b, attacker, "Spirit")))
+        return false;
     return true;
 }
 bool declare_blockers(Battle& b, const std::vector<block>& blocks){

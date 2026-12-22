@@ -1203,6 +1203,16 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             deal_damage(b, {hit(*fighter, other), hit(other, *fighter)});
             return must_wait();
         }
+        case effect_action::permanent_to_library: {   // lane Y (Wan Shi Tong)
+            const bool second = progress.spell_to_top.value_or(true);
+            progress.spell_to_top.reset();
+            if (chosen.player_index < 0 || chosen.permanent_index < 0) return false;
+            zone_destination destination{zone::library};
+            destination.library_bottom = !second;
+            if (second) destination.library_depth = 1;
+            move_card(b, b.players[chosen.player_index].battlefield[chosen.permanent_index].id, destination);
+            return must_wait();
+        }
         case effect_action::return_it_tapped: {   // lane Y (earthbend)
             const auto location = locate_card(b, entry.event_moved_id);
             if (!location || (location->area != zone::graveyard && location->area != zone::exile)) return false;
@@ -2423,6 +2433,21 @@ void engine_detail::resume_resolution(Battle& b) {
             }
         }
         // Lane Q (Subtlety): the targeted spell's owner chooses the top or the bottom of their library.
+        if (instruction.action == effect_action::permanent_to_library && chosen_target && target_legal &&
+            !progress.spell_to_top) {   // lane Y (Wan Shi Tong): its owner chooses
+            const auto location = engine_detail::locate_card(b, entry.targets[progress.next_target].permanent_id);
+            if (location) {
+                if (!progress.optional_answer) {
+                    progress.choice = optional_choice_request{b.priority.next_search_id++,
+                        engine_detail::identity_at(b, *location).owner, entry.source->card_name,
+                        "put " + engine_detail::definition_at(b, *location).card_name +
+                            " into your library second from the top (no: on the bottom)"};
+                    return;
+                }
+                progress.spell_to_top = *progress.optional_answer;
+                progress.optional_answer.reset();
+            }
+        }
         if (instruction.action == effect_action::spell_to_library && chosen_target && target_legal &&
             !progress.spell_to_top) {
             const int spell_id = entry.targets[progress.next_target].stack_id;

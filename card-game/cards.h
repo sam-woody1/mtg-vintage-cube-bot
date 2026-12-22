@@ -321,7 +321,9 @@ enum class effect_action {
     // The choose_fighter creature fights this target.
     fighters_fight,
     // Hawkeye: "you may pay {1} up to three times" (target you, amount: the most times); if_you_did rows follow, and a reflexive ability it sets up has X = the times paid.
-    pay_one_repeatedly
+    pay_one_repeatedly,
+    // Wan Shi Tong: the target permanent's owner puts it into their library second from the top or on the bottom.
+    permanent_to_library
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -1083,6 +1085,7 @@ enum class static_effect {
     // play lands and cast spells from there; a spell cast this way costs life equal to its mana value
     // rather than its mana cost.
     play_from_library_top,
+    blocks_with_spirits,   // lane Y: this creature can't block or be blocked by non-Spirit creatures
     graveyard_spell_reduction,   // lane Y (Green Goblin): spells its controller casts from their graveyard cost {amount} less
     // Lane Y (Green Goblin): each nonland card in its controller's graveyard has mayhem for its mana cost: castable
     // from there if it was discarded this turn.

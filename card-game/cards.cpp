@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"permanent_to_library", effect_action::permanent_to_library},   // lane Y
     {"pay_one_repeatedly", effect_action::pay_one_repeatedly},   // lane Y
     {"fighters_fight", effect_action::fighters_fight},   // lane Y
     {"animate_lands", effect_action::animate_lands},   // lane Y
@@ -2308,7 +2309,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::untap && e.action != effect_action::tap_or_untap &&
         e.action != effect_action::change_control && e.action != effect_action::exile_return &&
         e.action != effect_action::create_token_copy && e.action != effect_action::exchange_control &&
-        e.action != effect_action::become_copy && e.action != effect_action::weld)
+        e.action != effect_action::become_copy && e.action != effect_action::weld &&
+        e.action != effect_action::permanent_to_library)   // lane Y
         fail("target 'permanent' is for apply_continuous, destroy, exile, counters, into_library, damage, "
              "return_to_hand, tap, untap, tap_or_untap, change_control, exile_return, create_token_copy and "
              "become_copy");
@@ -2772,6 +2774,10 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::extra_turn:
             if (!one_player(t) || e.amount != 0) fail("extra_turn needs one player and amount 0");
+            break;
+        case effect_action::permanent_to_library:   // lane Y (Wan Shi Tong)
+            if (t != target_kind::permanent || e.amount != 0 || e.optional)
+                fail("permanent_to_library has a chosen permanent target and amount 0");
             break;
         case effect_action::choose_fighter:   // lane Y
         case effect_action::fighters_fight:
@@ -3633,6 +3639,7 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"dealt_damage", trigger_event::dealt_damage},             // lane T
         {"spell_becomes_target", trigger_event::spell_becomes_target},   // lane X
         {"becomes_tapped", trigger_event::becomes_tapped},               // lane Y
+        {"cards_into_library", trigger_event::cards_into_library},       // lane Y
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
         {"chapter", trigger_event::lore_counters},
         {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
@@ -3903,6 +3910,7 @@ static static_ability read_static_row(const named_row& row) {
         {"damage_heals", static_effect::damage_heals},
         {"spells_cant_be_countered", static_effect::spells_cant_be_countered},   // lane X
         {"play_from_library_top", static_effect::play_from_library_top},         // lane Y
+        {"blocks_with_spirits", static_effect::blocks_with_spirits},
         {"graveyard_spell_reduction", static_effect::graveyard_spell_reduction},
         {"grant_mayhem", static_effect::grant_mayhem},
         {"begins_on_battlefield", static_effect::begins_on_battlefield}};
@@ -4211,7 +4219,11 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
         const trigger_event event = condition.event;
         const bool zone_change = event == trigger_event::enters || event == trigger_event::leaves_battlefield ||
                                  event == trigger_event::put_into_graveyard || event == trigger_event::put_into_exile;
-        const bool player_event = event == trigger_event::cast || event == trigger_event::step_begins ||
+        if (event == trigger_event::cards_into_library &&   // lane Y
+            (condition.subject != trigger_subject::any || condition.player != trigger_player::any || !ability.filter.empty() ||
+             ability.granted || ability.once_per_batch))
+            fail("cards_into_library has subject 'any' and no player, filter or once_per_batch");
+        const bool player_event = event == trigger_event::cast || event == trigger_event::cards_into_library || event == trigger_event::step_begins ||
                                   event == trigger_event::draws || event == trigger_event::discards ||
                                   event == trigger_event::plays_land || event == trigger_event::creates_tokens ||
                                   event == trigger_event::you_become_target ||

@@ -118,6 +118,7 @@ struct Battle {
     // identity while the spell is on the stack, and with the emblems once it has entered.
     std::vector<std::pair<int, turn_trigger>> gains_as_permanent;
     std::vector<int> discarded_this_turn;   // lane Y (mayhem): the graveyard cards discarded this turn, by object ID
+    bool library_grew = false;   // lane Y: a card went into a library since state-based actions were last checked
     bool begin_choice = false;   // lane Y: opening_hand's last question (begin_with_card)
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order

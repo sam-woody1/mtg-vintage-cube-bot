@@ -42,7 +42,10 @@ enum class trigger_event {
     spell_becomes_target,
     // Lane Y: an untapped permanent on the battlefield becomes tapped, as a cost, by attacking or by an
     // effect (rule 603.2e: not one that enters tapped).
-    becomes_tapped
+    becomes_tapped,
+    // Lane Y (Wan Shi Tong): one or more cards were put into a library from anywhere: once each time state-based
+    // actions are checked, however many and into whichever library.
+    cards_into_library
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

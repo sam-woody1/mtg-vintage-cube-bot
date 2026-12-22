@@ -51,7 +51,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Arena of Glory",
     "Gemstone Caverns",
     "Serra Paragon",
-    "Norman Osborn // Green Goblin"};
+    "Norman Osborn // Green Goblin",
+    "Wan Shi Tong, All-Knowing"};
 
 namespace {
 target player_target(int player) {
@@ -1411,6 +1412,34 @@ void test_norman_osborn(const std::vector<card>& deck, const std::vector<card>& 
     resolve_pending(f.b);
     report(f.b.players[1].life == 17 && f.b.players[0].graveyard.size() == 2, name, "it goes back to the graveyard");
 }
+
+void test_wan_shi_tong(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Wan Shi Tong, All-Knowing";
+    for (const bool second : {true, false}) {
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        CHECK(f.start(0, name, pool_of(0, 2, 0, 0, 0, 3)) != 0);
+        pass_pair(f.b);
+        CHECK(trigger_choice_player(f.b) == 0);
+        CHECK(choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}));
+        pass_pair(f.b);
+        report(optional_choice_player(f.b) == 1, name, "the permanent's owner chooses");
+        CHECK(answer(f.b, 1, second));
+        const auto& library = f.b.players[1].library;
+        report((second ? library[library.size() - 2] : library.front()).source->card_name == "Grizzly Bear", name,
+               second ? "second from the top" : "or on the bottom");
+        resolve_pending(f.b);
+        report(f.count(0, "Colorless Spirit") == 2, name, "a card went into a library: two Spirits");
+        if (!second) continue;
+        const int wall = f.field(1, "Grizzly Bear");
+        const int spirit = f.first(0, "Colorless Spirit");
+        f.next_upkeep_of(0);
+        advance_to(f.b, turn_step::declare_attackers);
+        CHECK(declare_attackers(f.b, {f.index_of(0, spirit)}));
+        advance_to(f.b, turn_step::declare_blockers);
+        report(!declare_blockers(f.b, {block{f.index_of(1, wall), spirit}}), name, "can't be blocked by a non-Spirit");
+    }
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1447,4 +1476,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_gemstone_caverns(deck, all);
     test_serra_paragon(deck, all);
     test_norman_osborn(deck, all);
+    test_wan_shi_tong(deck, all);
 }

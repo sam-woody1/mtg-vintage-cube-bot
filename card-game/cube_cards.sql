@@ -685,6 +685,16 @@ INSERT INTO card_types VALUES (1087, 'Creature');
 INSERT INTO card_subtypes VALUES (1087, 'Sphinx');
 INSERT INTO card_keywords VALUES (1087, 'flying');
 
+-- Wan Shi Tong, All-Knowing (CubeList.txt line 88) https://scryfall.com/card/tle/98/wan-shi-tong-all-knowing
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1088, 'Wan Shi Tong, All-Knowing', '{3}{U}{U}', 'Flying
+When Wan Shi Tong enters, target nonland permanent''s owner puts it into their library second from the top or on the bottom.
+Whenever one or more cards are put into a library from anywhere, create two 1/1 colorless Spirit creature tokens with "This token can''t block or be blocked by non-Spirit creatures."', 4, 4, NULL);
+INSERT INTO card_types VALUES (1088, 'Creature');
+INSERT INTO card_supertypes VALUES (1088, 'Legendary');
+INSERT INTO card_subtypes VALUES (1088, 'Bird'), (1088, 'Spirit');
+INSERT INTO card_keywords VALUES (1088, 'flying');
+
 -- Kappa Cannoneer (CubeList.txt line 89) https://scryfall.com/card/eoc/74/kappa-cannoneer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1089, 'Kappa Cannoneer', '{5}{U}', 'Improvise (Your artifacts can help cast this spell. Each artifact you tap after you''re done activating mana abilities pays for {1}.)
