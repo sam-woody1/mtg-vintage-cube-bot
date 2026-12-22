@@ -2176,6 +2176,39 @@ void engine_detail::resume_resolution(Battle& b) {
             }
             continue;
         }
+        if (instruction.action == effect_action::widow_exile) {   // lane Y (Black Widow)
+            if (!progress.picking) {
+                progress.picking = true;
+                progress.picked.clear();
+                auto& library = b.players[1 - entry.controller].library;
+                for (bool found = false; !found && !library.empty();) {
+                    found = !library.back().source->has_type(card_type::land);
+                    const auto moved = move_card(b, library.back().id, zone_destination{zone::exile});
+                    if (!moved) break;
+                    if (found) progress.picked.push_back(*moved);
+                }
+                if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            }
+            permanent* source = find_permanent(b, entry.source_object_id);
+            if (source && !progress.optional_answer) {
+                progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                    entry.source->card_name, "put a +1/+1 counter on it (no: you may cast the exiled card this turn)"};
+                return;
+            }
+            const bool counter = progress.optional_answer.value_or(false);
+            progress.optional_answer.reset();
+            progress.picking = false;
+            if (counter && source) {
+                ++source->counters["+1/+1"];
+            } else if (!progress.picked.empty()) {
+                play_permission_terms terms;
+                terms.any_mana = true;
+                grant_temporary_cast_permission(b, entry.controller, progress.picked.front(), std::nullopt, false, false,
+                                                terms);
+            }
+            ++progress.next_effect;
+            continue;
+        }
         if (instruction.action == effect_action::reveal_two_opponent_chooses ||
             instruction.action == effect_action::silver_to_hand) {   // lane Y (Karn, Scion of Urza)
             Player& player = b.players[entry.controller];

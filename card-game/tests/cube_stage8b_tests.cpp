@@ -54,7 +54,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Norman Osborn // Green Goblin",
     "Wan Shi Tong, All-Knowing",
     "Emperor of Bones",
-    "Cloak and Dagger, Entwined"};
+    "Cloak and Dagger, Entwined",
+    "Black Widow, Super Spy"};
 
 namespace {
 target player_target(int player) {
@@ -1499,6 +1500,35 @@ void test_cloak_and_dagger(const std::vector<card>& deck, const std::vector<card
                "until they leave: it returns to where it was");
     }
 }
+
+void test_black_widow(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Black Widow, Super Spy";
+    for (const bool counter : {true, false}) {
+        fixture f(deck, all);
+        const int widow = f.field(0, name);
+        f.next_upkeep_of(0);
+        put_on_library_top(f.b, 1, f.get("Grizzly Bear"));
+        put_on_library_top(f.b, 1, f.get("Forest"));
+        advance_to(f.b, turn_step::declare_attackers);
+        CHECK(declare_attackers(f.b, {f.index_of(0, widow)}));
+        advance_to(f.b, turn_step::declare_blockers);
+        CHECK(declare_blockers(f.b, {}));
+        while (f.b.players[1].life == 20) pass_pair(f.b);
+        pass_pair(f.b);
+        report(optional_choice_player(f.b) == 0 && f.b.exile.size() == 2, name, "exiles down to a nonland card");
+        CHECK(answer(f.b, 0, counter));
+        resolve_pending(f.b);
+        const int bear = f.b.exile.back().id;
+        report(f.object(widow)->counter_count("+1/+1") == (counter ? 1 : 0), name, counter ? "a +1/+1 counter" : "no counter");
+        advance_to(f.b, turn_step::main2);
+        f.b.players[0].mana = pool_of(0, 0, 0, 2, 0, 0);
+        report(cast_with_permission(f.b, 0, bear) != counter, name,
+               counter ? "then the card can't be cast" : "the card can be cast with mana of any type");
+        if (counter) continue;
+        resolve_pending(f.b);
+        report(f.count(0, "Grizzly Bear") == 1, name, "and resolves");
+    }
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1538,4 +1568,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_wan_shi_tong(deck, all);
     test_emperor_of_bones(deck, all);
     test_cloak_and_dagger(deck, all);
+    test_black_widow(deck, all);
 }

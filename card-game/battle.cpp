@@ -329,6 +329,7 @@ struct cast_form {
     // Lane Y: splice: the card itself (the spell has other cards' effects added) and the splice costs.
     std::optional<card_ref> spliced{};
     mana_cost splice_cost{};
+    bool any_mana = false;    // lane Y (Black Widow): mana of any type can be spent on it
 };
 
 std::optional<card> spliced_definition(const Battle& b, int player, int spell_id, const card& definition,
@@ -498,7 +499,26 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         }
         total.generic_cost -= static_cast<int>(choice.tap_ids.size());
     }
-    const auto payment = plan_spell_payment(p, definition, total, choice, allocation);
+    cost_choice paying = choice;
+    if (form.any_mana) {   // lane Y: every symbol not paid with life takes one mana of any type
+        total.generic_cost += total.w_cost + total.u_cost + total.b_cost + total.r_cost + total.g_cost +
+                              total.colorless_cost + static_cast<int>(total.hybrid.size());
+        total.w_cost = total.u_cost = total.b_cost = total.r_cost = total.g_cost = total.colorless_cost = 0;
+        total.hybrid.clear();
+        paying.hybrid.clear();
+        paying.phyrexian_life.clear();
+        std::size_t symbol = 0;
+        for (auto& count : total.phyrexian)
+            for (int left = std::exchange(count, 0); left > 0; --left, ++symbol) {
+                if (symbol < choice.phyrexian_life.size() && choice.phyrexian_life[symbol]) {
+                    ++count;
+                    paying.phyrexian_life.push_back(true);
+                } else {
+                    ++total.generic_cost;
+                }
+            }
+    }
+    const auto payment = plan_spell_payment(p, definition, total, paying, allocation);
     if (!payment) return false;
     const int option_life = (option ? option->life : 0) + extra->life + form.life;
     if (option_life > p.life - payment->life) return false;   // rule 119.4
@@ -830,6 +850,7 @@ bool cast_with_permission(Battle& b, int player, int object_id, const std::vecto
         const mana_cost& cost = option.alternate_cost ? *option.alternate_cost : object->source->cost;
         cast_form form;
         form.cost_increase = option.terms.cost_increase;
+        form.any_mana = option.terms.any_mana;   // lane Y
         if (cast_spell(b, player, *location, *object, cost, option.exile_on_leave_stack, targets, allocation, choice,
                        option.terms.alternatives && !option.alternate_cost, form))
             return true;

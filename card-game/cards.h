@@ -328,7 +328,10 @@ enum class effect_action {
     adapt,
     // Cloak and Dagger: the opponent reveals their hand; you may exile a nonland card from it, or the creature a
     // choose_fighter row chose, until the source leaves the battlefield.
-    exile_hand_or_chosen
+    exile_hand_or_chosen,
+    // Black Widow: that player exiles from the top of their library until a nonland card; you may put a +1/+1 counter
+    // on the source; if you don't, you may cast that card this turn, with mana of any type.
+    widow_exile
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

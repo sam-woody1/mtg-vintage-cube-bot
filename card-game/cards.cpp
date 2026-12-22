@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"widow_exile", effect_action::widow_exile},   // lane Y
     {"exile_hand_or_chosen", effect_action::exile_hand_or_chosen},   // lane Y
     {"adapt", effect_action::adapt},   // lane Y
     {"permanent_to_library", effect_action::permanent_to_library},   // lane Y
@@ -2271,6 +2272,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::copy_chosen_token ||
+                           e.action == effect_action::widow_exile ||
                            e.action == effect_action::exile_hand_or_chosen ||
                            e.action == effect_action::animate_lands ||
                            e.action == effect_action::reveal_two_opponent_chooses ||
@@ -3287,6 +3289,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::widow_exile:
         case effect_action::exile_hand_or_chosen:
         case effect_action::animate_lands:
         case effect_action::reveal_two_opponent_chooses:

@@ -992,6 +992,15 @@ INSERT INTO card_types VALUES (1134, 'Creature');
 INSERT INTO card_subtypes VALUES (1134, 'Elemental');
 INSERT INTO card_keywords VALUES (1134, 'menace');
 
+-- Black Widow, Super Spy (CubeList.txt line 135) https://scryfall.com/card/msh/89/black-widow-super-spy
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1135, 'Black Widow, Super Spy', '{1}{B}', 'Menace
+Whenever Black Widow deals combat damage to a player, that player exiles cards from the top of their library until they exile a nonland card. You may put a +1/+1 counter on Black Widow. If you don''t, you may cast the exiled nonland card until end of turn and mana of any type can be spent to cast that spell.', 2, 1, NULL);
+INSERT INTO card_types VALUES (1135, 'Creature');
+INSERT INTO card_supertypes VALUES (1135, 'Legendary');
+INSERT INTO card_subtypes VALUES (1135, 'Human'), (1135, 'Spy'), (1135, 'Hero');
+INSERT INTO card_keywords VALUES (1135, 'menace');
+
 -- Caustic Bronco (CubeList.txt line 136) https://scryfall.com/card/otj/82/caustic-bronco
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1136, 'Caustic Bronco', '{1}{B}', 'Whenever this creature attacks, reveal the top card of your library and put it into your hand. You lose life equal to that card''s mana value if this creature isn''t saddled. Otherwise, each opponent loses that much life.

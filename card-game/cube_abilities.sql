@@ -4926,6 +4926,13 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1408,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional)
     VALUES (1408, 1, 'triggered', 'choose_fighter', 0, 'creature', 1, 'opponent_controls', 1),
            (1408, 2, 'triggered', 'exile_hand_or_chosen', 0, 'none', 1, NULL, NULL);
+
+-- Black Widow, Super Spy: Menace / Whenever Black Widow deals combat damage to a player, that player exiles cards from
+-- the top of their library until they exile a nonland card. You may put a +1/+1 counter on Black Widow. If you don't,
+-- you may cast the exiled nonland card until end of turn and mana of any type can be spent to cast that spell.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1135, 1, 'deals_combat_damage', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1135, 1, 'triggered', 'widow_exile', 0, 'none', 1);
 -- (lane Y cube rows end)
 
 COMMIT;
