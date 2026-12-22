@@ -4846,6 +4846,13 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1200, 2, 'reflexive', 'damage', 2, 'player', 2, 2, NULL),
     (1200, 3, 'reflexive', 'discard', 1, 'you', 2, 3, NULL),
     (1200, 4, 'reflexive', 'draw', 1, 'you', 2, 3, NULL);
+
+-- Arena of Glory: This land enters tapped unless you control a Mountain. / {T}: Add {R}. / {R}, {T}, Exert this land:
+-- Add {R}{R}. If any of that mana is spent on a creature spell, it gains haste until end of turn.
+INSERT INTO card_zone_replacements (card_id, position, kind, subtype)
+    VALUES (1521, 1, 'enter_tapped_unless_control_subtype', 'Mountain');
+INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, produces, spend_restriction, exert) VALUES
+    (1521, 1, '', '{R}', 'none', 0), (1521, 2, '{R}', '{R}{R}', 'creature_spells_haste', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

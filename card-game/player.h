@@ -38,6 +38,7 @@ struct permanent : card_instance {
     // Lane Y ("Creatures you control have '... This ability triggers only twice each turn'"): by the granting
     // permanent's ID and ability index, the last turn the ability triggered for this one and how many times.
     std::map<std::pair<int, int>, std::pair<int, int>> limited_triggers{};
+    int exerted_by = -1;   // lane Y: it won't untap during this player's next untap step (exert)
     int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
     int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)
     bool prepared = false;

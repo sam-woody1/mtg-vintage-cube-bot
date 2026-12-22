@@ -68,6 +68,7 @@ struct stack_entry {
     bool kicked = false;         // a spell cast with its kicker paid
     bool evoked = false;         // a spell cast for its evoke cost
     bool dashed = false;         // a spell cast for its dash cost (rule 702.109)
+    bool gains_haste = false;    // lane Y: haste until end of turn, from the mana spent on it (Arena of Glory)
     bool warped = false;         // lane U: a spell cast for its warp cost (rule 702.185)
     bool escaped = false;        // a spell cast with escape (rule 702.138); so is the permanent it becomes
     bool alternative = false;    // a spell cast for an alternative cost (card_cost_options kind 'alternative')

@@ -911,6 +911,7 @@ enum class mana_restriction {
     legendary_spells_uncounterable,   // only legendary spells, which then can't be countered
     not_nonartifact_spells,           // "can't be spent to cast nonartifact spells": artifact spells, and
                                       // anything that isn't casting a spell (ability costs, "unless you pay")
+    creature_spells_haste,            // lane Y: spend on anything; a creature spell it's spent on gains haste
 };
 
 // A mana ability whose output isn't fixed by its `options` alone.
@@ -936,6 +937,7 @@ struct mana_ability {
     int self_damage = 0;            // the source deals this much damage to its controller
     bool discard_hand = false;      // discarding your hand is part of the cost
     std::vector<mana_cost> options;
+    bool exert = false;   // lane Y (rule 701.39): "Exert this land": it won't untap during your next untap step
     mana_multiplier multiplier = mana_multiplier::one;
     mana_restriction restriction = mana_restriction::none;
     activation_condition condition{};

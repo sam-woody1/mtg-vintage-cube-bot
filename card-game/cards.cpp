@@ -1877,7 +1877,11 @@ static mana_ability read_mana_ability_row(const named_row& row, const std::strin
         else if (restriction == "legendary_spells_uncounterable")
             ability.restriction = mana_restriction::legendary_spells_uncounterable;
         else if (restriction == "not_nonartifact_spells") ability.restriction = mana_restriction::not_nonartifact_spells;
+        else if (restriction == "creature_spells_haste") ability.restriction = mana_restriction::creature_spells_haste;   // lane Y
         else if (restriction != "none") throw std::runtime_error("Unknown spend restriction: " + restriction);
+        ability.exert = row.flag("exert");
+        if (ability.exert && (ability.exile_from_hand || ability.sacrifice_source))
+            throw std::runtime_error("exert is for a permanent that stays on the battlefield");
         if (ability.cost.x_count > 0 || ability.cost.phyrexian_count() > 0)
             throw std::runtime_error("{X} and Phyrexian symbols in mana ability costs are not supported");
         if (ability.sacrifice_source && !ability.sacrifices.empty())

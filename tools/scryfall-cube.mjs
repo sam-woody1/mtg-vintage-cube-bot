@@ -106,6 +106,7 @@ handWrittenKeywords.add("ninjutsu");
 // So are incubate and overload (a card_cost_options row with 'overloaded' effect rows).
 handWrittenKeywords.add("incubate");
 handWrittenKeywords.add("overload");
+handWrittenKeywords.add("exert");
 for (const name of ["trick arrows", "net", "explosive", "boomerang"]) handWrittenKeywords.add(name);
 for (const name of ["earthbend", "waterbend", "airbend"]) handWrittenKeywords.add(name);
 // Ascend is a keyword of the engine.

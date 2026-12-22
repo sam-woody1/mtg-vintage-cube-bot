@@ -1925,6 +1925,7 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             const int controller = entry.controller;
             const bool dashed = entry.dashed;
             const bool warped = entry.warped;   // lane U
+            const bool hasty = entry.gains_haste;   // lane Y
             const bool cleanup_sacrifice = entry.without_sorcery_timing && resolved;
             const std::optional<stack_target> enchanted = resolved && enchant_row(entry.source) && !entry.targets.empty()
                 ? std::optional<stack_target>{entry.targets.front()}
@@ -1942,6 +1943,13 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             if (id && cleanup_sacrifice && cleanup != sacrifice_rows.end() && find_permanent(b, *id))
                 b.delayed_triggers.push_back({source, controller, cleanup->ability_index, *id, *id,
                                               trigger_step::cleanup});
+            if (id && hasty && find_permanent(b, *id)) {   // lane Y (Arena of Glory): "it gains haste until end of turn"
+                continuous_effect gains;
+                gains.target_id = *id;
+                gains.change.operation = continuous_operation::grant_keyword;
+                gains.change.ability = keyword::haste;
+                add_continuous_effect(b, gains);
+            }
             // Dash: "return the permanent this spell becomes to its owner's hand at the beginning of
             // the next end step" (rule 702.109a), with the delayed row the loader added.
             const auto& rows = source->effects;

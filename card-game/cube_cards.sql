@@ -3858,6 +3858,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1520, 'Ancient Tomb', '', '{T}: Add {C}{C}. This land deals 2 damage to you.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1520, 'Land');
 
+-- Arena of Glory (CubeList.txt line 521) https://scryfall.com/card/mh3/215/arena-of-glory
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1521, 'Arena of Glory', '', 'This land enters tapped unless you control a Mountain.
+{T}: Add {R}.
+{R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent on a creature spell, it gains haste until end of turn. (An exerted permanent won''t untap during your next untap step.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1521, 'Land');
+
 -- Arid Mesa (CubeList.txt line 522) https://scryfall.com/card/mh2/244/arid-mesa
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1522, 'Arid Mesa', '', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.', NULL, NULL, NULL);

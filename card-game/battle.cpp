@@ -78,7 +78,8 @@ namespace {
 // `spell`: the spell the mana pays for; null for a cost that isn't a spell's.
 bool may_spend_on(mana_restriction restriction, const card* spell) {
     switch (restriction) {
-        case mana_restriction::none: return true;
+        case mana_restriction::none:
+        case mana_restriction::creature_spells_haste: return true;
         case mana_restriction::artifact_spells: return spell && spell->has_type(card_type::artifact);
         case mana_restriction::legendary_spells_uncounterable:
             return spell && spell->has_supertype(card_supertype::legendary);
@@ -98,6 +99,7 @@ struct spell_payment {
     std::vector<restricted_mana> restricted;
     int life = 0;
     bool uncounterable = false;
+    bool gains_haste = false;   // lane Y (Arena of Glory)
     int colors = 0;   // how many colors of mana it spends (converge, sunburst)
 };
 
@@ -122,9 +124,27 @@ std::optional<spell_payment> plan_payment(const Player& p, const card* spell, in
     for (int i = 0; i < 6; ++i) {
         int used = *pool_slots(combined, i) - *pool_slots(after, i);
         if (i < 5 && used > 0) ++result.colors;   // WUBRG; colorless mana has no color
+        // Lane Y: mana that gives a creature spell haste goes first to a creature spell, last to anything else.
+        const bool haste_last = !spell || !spell->has_type(card_type::creature);
+        if (haste_last) {
+            int others = *pool_slots(result.mana, i);
+            for (auto& extra : result.restricted)
+                if (extra.restriction != mana_restriction::creature_spells_haste && may_spend_on(extra.restriction, spell))
+                    others += *pool_slots(extra.mana, i);
+            for (auto& extra : result.restricted)
+                if (extra.restriction == mana_restriction::creature_spells_haste && used > others) {
+                    const int spent = std::min(*pool_slots(extra.mana, i), used - others);
+                    *pool_slots(extra.mana, i) -= spent;
+                    used -= spent;
+                }
+        }
         for (auto& extra : result.restricted) {
             if (used == 0) break;
             if (!may_spend_on(extra.restriction, spell)) continue;
+            if (extra.restriction == mana_restriction::creature_spells_haste) {
+                if (haste_last) continue;
+                if (*pool_slots(extra.mana, i) > 0) result.gains_haste = true;
+            }
             int& have = *pool_slots(extra.mana, i);
             const int spent = std::min(have, used);
             if (spent > 0 && extra.restriction == mana_restriction::legendary_spells_uncounterable)
@@ -514,6 +534,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.replicate = counted_x ? 0 : choice.replicate;   // lane U: a multikicker count is X instead
     entry.storm_count = b.players[0].spells_cast_this_turn + b.players[1].spells_cast_this_turn;
     entry.uncounterable = payment->uncounterable || definition.has_keyword(keyword::cant_be_countered);
+    entry.gains_haste = payment->gains_haste;   // lane Y
     entry.escaped = form.escape_exiles > 0;
     entry.colors_spent = payment->colors;
     entry.kicked = kicker != nullptr || (counted_x && choice.replicate > 0 &&
@@ -825,7 +846,9 @@ static void untap_step(Battle& b){
     b.players[b.active_player].turns_started++;
     expire_until_turn_of(b, b.active_player);   // "until your next turn" ends as it begins
     for(permanent& c : b.players[b.active_player].battlefield){
-        if (untaps_during_untap(b, c) && c.tapped) engine_detail::untap_permanent(c);
+        const bool exerted = c.exerted_by == b.active_player;   // lane Y: "during your next untap step" only
+        if (exerted) c.exerted_by = -1;
+        if (!exerted && untaps_during_untap(b, c) && c.tapped) engine_detail::untap_permanent(c);
         c.summoning_sick = false; 
     }
     b.players[b.active_player].lands_played_this_turn = 0;

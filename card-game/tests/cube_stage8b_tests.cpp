@@ -47,7 +47,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Aang, Swift Savior // Aang and La, Ocean's Fury",
     "Life // Death",
     "The Super Hero Civil War",
-    "Hawkeye, Master Marksman"};
+    "Hawkeye, Master Marksman",
+    "Arena of Glory"};
 
 namespace {
 target player_target(int player) {
@@ -1295,6 +1296,28 @@ void test_hawkeye(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture h(deck, all);
     report(pay(h, 0, 3) == 1 && trigger_choice_player(h.b) != 0 && h.b.priority.stack.empty(), name, "nothing paid: nothing more");
 }
+
+void test_arena_of_glory(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Arena of Glory";
+    fixture f(deck, all);
+    const int arena = f.field(0, name);
+    f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
+    report(activate_mana_ability(f.b, 0, arena, 2, 0) && f.object(arena)->tapped, name, "{R}, {T}, exert");
+    report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}) &&
+               f.b.players[0].restricted_mana.size() == 1 && f.b.players[0].restricted_mana.front().mana.red == 2,
+           name, "other mana pays for a noncreature spell first");
+    report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 0)) && f.b.players[0].restricted_mana.size() == 1, name,
+           "one of the {R} pays for a creature spell");
+    const int bear = f.first(0, "Grizzly Bear");
+    report(bear != 0 && current_has_keyword(f.b, *f.object(bear), keyword::haste), name, "which gains haste");
+    f.next_upkeep_of(1);
+    report(!current_has_keyword(f.b, *f.object(bear), keyword::haste), name, "until end of turn");
+    f.next_upkeep_of(0);
+    report(f.object(arena)->tapped, name, "it doesn't untap during your next untap step");
+    f.next_upkeep_of(1);
+    f.next_upkeep_of(0);
+    report(!f.object(arena)->tapped, name, "but it does the one after");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1327,4 +1350,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_life_death(deck, all);
     test_super_hero_civil_war(deck, all);
     test_hawkeye(deck, all);
+    test_arena_of_glory(deck, all);
 }

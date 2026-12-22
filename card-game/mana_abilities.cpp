@@ -240,6 +240,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     state.mana = cost->mana;
     state.restricted_mana = cost->restricted;
     if (ability->tap_source) engine_detail::tap_permanent(b, object_id);
+    if (ability->exert) source->exerted_by = player;   // lane Y
     if (tapping) engine_detail::tap_permanent(b, tapping->id);   // lane W
     if (ability->exhaust) source->exhausted_mana_abilities.push_back(ability_index);
     if (ability->once_per_turn) source->mana_ability_turns[ability_index] = b.turn_number;

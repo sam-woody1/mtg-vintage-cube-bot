@@ -225,7 +225,11 @@ CREATE TABLE card_mana_abilities (
         CHECK (multiplier IN ('one', 'creatures_you_control', 'artifacts_you_control')),
     spend_restriction TEXT NOT NULL DEFAULT 'none'
         CHECK (spend_restriction IN ('none', 'artifact_spells', 'legendary_spells_uncounterable',
-                                     'not_nonartifact_spells')),
+                                     'not_nonartifact_spells',
+                                     -- Lane Y: spendable on anything; a creature spell it is spent on gains haste
+                                     -- until end of turn (Arena of Glory).
+                                     'creature_spells_haste')),
+    exert INTEGER NOT NULL DEFAULT 0 CHECK (exert IN (0, 1)),   -- lane Y: "Exert this land" is part of the cost
     remove_counter_kind TEXT,
     remove_counter_count INTEGER NOT NULL DEFAULT 0,
     sacrifice_if_no_counters INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_if_no_counters IN (0, 1)),
