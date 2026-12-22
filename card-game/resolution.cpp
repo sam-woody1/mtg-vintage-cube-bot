@@ -1168,6 +1168,22 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             if (exiled && owner >= 0) grant_temporary_cast_permission(b, owner, *exiled, two, false, true);
             return must_wait();
         }
+        case effect_action::animate_lands: {   // lane Y (Life // Death)
+            std::vector<int> lands;
+            for (const auto& each : b.players[entry.controller].battlefield)
+                if (current_has_type(b, each, card_type::land)) lands.push_back(each.id);
+            for (int id : lands) {
+                continuous_effect creature;
+                creature.target_id = id;
+                creature.change.operation = continuous_operation::add_type;
+                creature.change.type = card_type::creature;
+                add_continuous_effect(b, creature);
+                creature.change.operation = continuous_operation::set_stats;
+                creature.change.stats = {1, 1};
+                add_continuous_effect(b, creature);
+            }
+            return false;
+        }
         case effect_action::return_it_tapped: {   // lane Y (earthbend)
             const auto location = locate_card(b, entry.event_moved_id);
             if (!location || (location->area != zone::graveyard && location->area != zone::exile)) return false;

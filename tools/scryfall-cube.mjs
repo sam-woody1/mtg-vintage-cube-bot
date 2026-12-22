@@ -180,8 +180,8 @@ const optionalNumber = value => value === undefined ? "NULL" : String(value);
 
 // Layouts whose second face is an instant or sorcery that is never on the battlefield: written
 // as a cards row of its own (ID faceOffset + line) and linked by card_faces.
-const faceLayouts = new Set(["adventure", "prepare", "transform", "modal_dfc"]);
-const faceKind = { adventure: "adventure", prepare: "prepare", transform: "transform", modal_dfc: "modal" };
+const faceLayouts = new Set(["adventure", "prepare", "transform", "modal_dfc", "split"]);
+const faceKind = { adventure: "adventure", prepare: "prepare", transform: "transform", modal_dfc: "modal", split: "split" };
 const faceOffset = 4000;
 
 function printedRows(entry) {

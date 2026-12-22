@@ -1273,6 +1273,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1181, 'Doomsday', '{B}{B}{B}', 'Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order. You lose half your life, rounded up.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1181, 'Sorcery');
 
+-- Life // Death (CubeList.txt line 182) https://scryfall.com/card/dmr/216/life-death
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1182, 'Life', '{G}', 'All lands you control become 1/1 creatures until end of turn. They''re still lands.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1182, 'Sorcery');
+-- Life // Death, face Death (CubeList.txt line 182) https://scryfall.com/card/dmr/216/life-death
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4182, 'Death', '{1}{B}', 'Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4182, 'Sorcery');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1182, 4182, 'split');
+
 -- Toxic Deluge (CubeList.txt line 183) https://scryfall.com/card/trc/448/toxic-deluge
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1183, 'Toxic Deluge', '{2}{B}', 'As an additional cost to cast this spell, pay X life.

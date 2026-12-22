@@ -1264,6 +1264,8 @@ CREATE TABLE card_triggers (
 --   hand, chosen as it resolves.
 --   airbend (a chosen 'creature', 'permanent' or 'spell' target, amount 0): exile it; while it's exiled, its owner may
 --   cast it for {2} rather than its mana cost.
+--   animate_lands (target 'none', amount 0): all lands you control become 1/1 creatures until end of turn, and are
+--   still lands (Life // Death).
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it
@@ -1441,13 +1443,15 @@ CREATE TABLE card_effects (
 --         be cast from exile) or 'prepare' (while the permanent is prepared, its controller may
 --         cast a copy of this spell); 'transform' (a transforming double-faced card's back face,
 --         rule 712: no mana cost, up only after transforming) or 'modal' (a modal double-faced
---         card's back face: castable from hand for its own cost, and it can transform too).
+--         card's back face: castable from hand for its own cost, and it can transform too);
+--         'split' (lane Y, rule 709: a split card's right half; the card itself is the left half, with both
+--         halves' colors and mana value while it isn't a spell. From other zones only the left half is castable).
 --   enters_prepared: "This creature enters prepared." (prepare only)
 -- A face's name may repeat a real card's ("Lightning Bolt"); the cube catalog never links faces.
 CREATE TABLE card_faces (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
     face_card_id INTEGER NOT NULL UNIQUE REFERENCES cards(id),
-    kind TEXT NOT NULL CHECK (kind IN ('adventure', 'prepare', 'transform', 'modal')),
+    kind TEXT NOT NULL CHECK (kind IN ('adventure', 'prepare', 'transform', 'modal', 'split')),
     enters_prepared INTEGER NOT NULL DEFAULT 0 CHECK (enters_prepared IN (0, 1)),
     face_colors TEXT   -- transform: the back face's color indicator (it has no mana cost)
 );

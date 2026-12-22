@@ -313,7 +313,9 @@ enum class effect_action {
     // Karn -1: put a card you own with a silver counter on it from exile into your hand (you choose which).
     silver_to_hand,
     // Airbend (a chosen creature or spell): exile it; while it is exiled, its owner may cast it for {2} rather than its mana cost.
-    airbend
+    airbend,
+    // Life: all lands you control become 1/1 creatures until end of turn; they are still lands.
+    animate_lands
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -1186,7 +1188,11 @@ struct graveyard_casting {
 };
 
 // A card's second face (card_faces): an adventure (rule 715) or a prepare spell.
-enum class face_kind { none, adventure, prepare, transform, modal };
+// Lane Y: split: a split card (rule 709): `face` is its right half, cast with cost_choice::back_face; the card itself
+// is its left half, with both halves' colors and mana value while it isn't a spell (split_left_half).
+enum class face_kind { none, adventure, prepare, transform, modal, split };
+// A second face castable for its own cost from hand (cost_choice::back_face).
+inline bool castable_back(face_kind kind) { return kind == face_kind::modal || kind == face_kind::split; }
 
 struct card{
     int id = 0;

@@ -713,11 +713,11 @@ struct lister {
                 });
             }
             // An adventure (rule 715.3) or a modal double-faced card's back face.
-            if (definition.face_card && (definition.face == face_kind::adventure || definition.face == face_kind::modal) &&
+            if (definition.face_card && (definition.face == face_kind::adventure || castable_back(definition.face)) &&
                 !definition.face_card->has_type(card_type::land)) {
                 cost_choice form;
                 form.adventure = definition.face == face_kind::adventure;
-                form.back_face = definition.face == face_kind::modal;
+                form.back_face = castable_back(definition.face);
                 spells(*definition.face_card, object.id, true, form,
                        [&](const std::vector<target>& targets, const cost_choice& choice) {
                            return play_action{object.id, targets, choice};
@@ -773,11 +773,11 @@ struct lister {
             };
             if (definition.has_type(card_type::land)) probe(graveyard_cast_action{top.id, {}, std::nullopt, {}});
             else spells(definition, top.id, false, {}, make, &no_mana);
-            if (definition.face_card && (definition.face == face_kind::adventure || definition.face == face_kind::modal) &&
+            if (definition.face_card && (definition.face == face_kind::adventure || castable_back(definition.face)) &&
                 !definition.face_card->has_type(card_type::land)) {
                 cost_choice form;
                 form.adventure = definition.face == face_kind::adventure;
-                form.back_face = definition.face == face_kind::modal;
+                form.back_face = castable_back(definition.face);
                 spells(*definition.face_card, top.id, false, form, make, &no_mana);
             }
         }

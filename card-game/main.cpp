@@ -47,6 +47,7 @@ static void show_hand(const Player& p){
         if (definition.face_card) {
             std::cout << (definition.face == face_kind::adventure ? " // Adventure "
                           : definition.face == face_kind::prepare ? " // Prepare "
+                          : definition.face == face_kind::split ? " // Other half (cast with back-face) "
                           : definition.face == face_kind::modal ? " // Back face (cast with back-face) "
                                                                  : " // Transforms into ")
                       << definition.face_card->card_name << " " << mana_text(definition.face_card->cost);
@@ -855,12 +856,12 @@ static bool do_play_top(Battle& b, int player) {
     const int id = top.id;
     const card_ref whole = top.source;
     cost_choice choice;
-    if (whole->face_card && (whole->face == face_kind::adventure || whole->face == face_kind::modal)) {
+    if (whole->face_card && (whole->face == face_kind::adventure || castable_back(whole->face))) {
         std::cout << "Cast it as: 0 = " << whole->card_name << ", 1 = " << whole->face_card->card_name << " > ";
         int face;
         if (!read_int(face)) return false;
         choice.adventure = face == 1 && whole->face == face_kind::adventure;
-        choice.back_face = face == 1 && whole->face == face_kind::modal;
+        choice.back_face = face == 1 && castable_back(whole->face);
     }
     const card& definition = choice.adventure || choice.back_face ? *whole->face_card : whole.get();
     std::vector<target> targets;
@@ -944,7 +945,7 @@ static bool do_back_face(Battle& b, int player) {
     int i;
     if (!read_int(i)) return false;
     const Player& p = b.players[player];
-    if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || p.hand[i].source->face != face_kind::modal) {
+    if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || !castable_back(p.hand[i].source->face)) {
         std::cout << "No modal double-faced card at " << i << ".\n";
         return true;
     }

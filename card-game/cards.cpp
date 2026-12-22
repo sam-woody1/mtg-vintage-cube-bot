@@ -339,6 +339,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"return_it_tapped", effect_action::return_it_tapped},   // lane Y
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
+    {"animate_lands", effect_action::animate_lands},   // lane Y
     {"airbend", effect_action::airbend},   // lane Y
     {"silver_to_hand", effect_action::silver_to_hand},   // lane Y
     {"poison_event_amount", effect_action::poison_event_amount},   // lane Y
@@ -2244,6 +2245,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::copy_chosen_token ||
+                           e.action == effect_action::animate_lands ||
                            e.action == effect_action::reveal_two_opponent_chooses ||
                            e.action == effect_action::silver_to_hand ||
                            e.action == effect_action::exile_until_nonland_cast ||
@@ -3230,6 +3232,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::animate_lands:
         case effect_action::reveal_two_opponent_chooses:
         case effect_action::silver_to_hand:
         case effect_action::exile_until_nonland_cast:
@@ -5387,7 +5390,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             card& face = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 1), "card_faces");
             const std::string kind = column_string(rows.get(), 2);
             front.face = kind == "adventure" ? face_kind::adventure : kind == "prepare" ? face_kind::prepare
-                       : kind == "transform" ? face_kind::transform : face_kind::modal;
+                       : kind == "transform" ? face_kind::transform : kind == "split" ? face_kind::split : face_kind::modal;
             face.face_of = front.face;
             front.face_card_id = face.id;
             front.enters_prepared = sqlite3_column_int(rows.get(), 3) != 0;
@@ -5414,6 +5417,17 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                 if (face.has_subtype("Adventure")) fail("only an adventure face has the subtype Adventure");
                 if (front.enters_prepared) fail("enters_prepared is for prepare faces");
                 face.token = front.token;
+                continue;
+            }
+            if (front.face == face_kind::split) {   // lane Y (rule 709): two instant or sorcery halves
+                for (const card* half : {&front, &face})
+                    if ((!half->has_type(card_type::instant) && !half->has_type(card_type::sorcery)) ||
+                        half->cost.mana_value() == 0 || half->cost.x_count > 0)
+                        fail("a split card's halves are instants or sorceries with a mana cost and no {X}");
+                if (front.enters_prepared) fail("enters_prepared is for prepare faces");
+                // While it isn't a spell, the card has both halves' characteristics (rule 709.4).
+                front.front_mana_value = front.cost.mana_value() + face.cost.mana_value();
+                front.color_indicator = printed_colors(face);
                 continue;
             }
             if (!front.has_type(card_type::creature)) fail("adventurer and preparation cards are creatures");

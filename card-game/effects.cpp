@@ -283,6 +283,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::animate_lands:
         case effect_action::airbend:
         case effect_action::reveal_two_opponent_chooses:
         case effect_action::silver_to_hand:

@@ -44,7 +44,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Etali, Primal Conqueror // Etali, Primal Sickness",
     "Karn, Scion of Urza",
     "Aang's Iceberg",
-    "Aang, Swift Savior // Aang and La, Ocean's Fury"};
+    "Aang, Swift Savior // Aang and La, Ocean's Fury",
+    "Life // Death"};
 
 namespace {
 target player_target(int player) {
@@ -1191,6 +1192,38 @@ void test_aang(const std::vector<card>& deck, const std::vector<card>& all) {
     report(h.counters(aang, "+1/+1") == 1 && h.counters(resting, "+1/+1") == 1 && h.counters(idle, "+1/+1") == 0, name,
            "attack: a +1/+1 counter on each tapped creature you control");
 }
+
+void test_life_death(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Life // Death";
+    fixture f(deck, all);
+    const card& whole = f.get("Life");
+    report(whole.mana_value() == 3 && whole.color_indicator != 0, name, "in hand: mana value 3, green and black");
+    const int land = f.field(0, "Forest");
+    const int other = f.field(1, "Forest");
+    report(f.cast("Life", pool_of(0, 0, 0, 0, 1, 0)), name, "Life for {G}");
+    report(current_has_type(f.b, *f.object(land), card_type::creature) && f.power(land) == 1 &&
+               current_has_type(f.b, *f.object(land), card_type::land) &&
+               !current_has_type(f.b, *f.object(other), card_type::creature),
+           name, "your lands are 1/1 creatures, and still lands");
+    report(f.b.players[0].graveyard.size() == 1 && f.b.players[0].graveyard.front().source->mana_value() == 3, name,
+           "the whole card is in the graveyard");
+    f.next_upkeep_of(1);
+    report(!current_has_type(f.b, *f.object(land), card_type::creature), name, "until end of turn");
+
+    fixture g(deck, all);
+    const int bear = add_to_graveyard(g.b, 0, g.get("Grizzly Bear"));
+    g.b.players[0].hand.clear();
+    const int at_index = static_cast<int>(put_in_hand(g.b, 0, g.get("Life")));
+    engine_detail::grant_priority(g.b, 0);
+    g.b.players[0].mana = pool_of(0, 0, 1, 0, 0, 1);
+    cost_choice right;
+    right.back_face = true;
+    report(play_card(g.b, 0, at_index, {card_target(bear)}, right), name, "Death for {1}{B}");
+    resolve_pending(g.b);
+    report(g.count(0, "Grizzly Bear") == 1 && g.b.players[0].life == 18, name, "the creature returns; lose life equal to its mana value");
+    report(g.b.players[0].graveyard.size() == 1 && g.b.players[0].graveyard.front().source->card_name == "Life", name,
+           "Death's card is the whole card");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1220,4 +1253,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_karn_scion(deck, all);
     test_aangs_iceberg(deck, all);
     test_aang(deck, all);
+    test_life_death(deck, all);
 }

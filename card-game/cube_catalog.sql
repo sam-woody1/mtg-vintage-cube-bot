@@ -566,10 +566,15 @@ INSERT INTO cube_cards (source_line, list_name, oracle_id, canonical_name, layou
     (553, 'Yavimaya, Cradle of Growth', '8dd5f5af-d2d8-4356-8617-8381081b930c', 'Yavimaya, Cradle of Growth', 'normal', 'https://scryfall.com/card/mh2/261/yavimaya-cradle-of-growth');
 
 CREATE VIEW cube_catalog AS
-SELECT cube_cards.*, coalesce(list_card.id, canonical_card.id) AS gameplay_card_id
+SELECT cube_cards.*, coalesce(list_card.id, canonical_card.id, split_card.id) AS gameplay_card_id
 FROM cube_cards
 LEFT JOIN cards AS list_card ON list_card.name = cube_cards.list_name
     AND list_card.id NOT IN (SELECT face_card_id FROM card_faces)
 LEFT JOIN cards AS canonical_card ON canonical_card.name = cube_cards.canonical_name
-    AND canonical_card.id NOT IN (SELECT face_card_id FROM card_faces);
+    AND canonical_card.id NOT IN (SELECT face_card_id FROM card_faces)
+-- A split card is listed by both halves' names ("Life // Death"); its gameplay card is the left half.
+LEFT JOIN (SELECT left_half.id, left_half.name || ' // ' || right_half.name AS name
+           FROM card_faces JOIN cards AS left_half ON left_half.id = card_faces.card_id
+           JOIN cards AS right_half ON right_half.id = card_faces.face_card_id
+           WHERE card_faces.kind = 'split') AS split_card ON split_card.name = cube_cards.canonical_name;
 COMMIT;

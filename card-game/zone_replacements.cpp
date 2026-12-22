@@ -447,7 +447,7 @@ std::vector<std::string> card_names_in_game(const Battle& b, const target_filter
         };
         consider(whole);
         // Both faces of a double-faced card are card names.
-        if ((whole.face == face_kind::transform || whole.face == face_kind::modal) && whole.face_card)
+        if ((whole.face == face_kind::transform || castable_back(whole.face)) && whole.face_card)
             consider(*whole.face_card);
     };
     const auto add_all = [&](const std::vector<card_instance>& cards) {

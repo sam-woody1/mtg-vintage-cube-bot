@@ -568,7 +568,7 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     if (choice.back_face) {
         // A modal double-faced card as its back face: that face's cost and timing (rule 712.11).
         const card_ref whole = p.hand[hand_index].source;
-        if (choice.adventure || whole->face != face_kind::modal || !whole->face_card) return false;
+        if (choice.adventure || !castable_back(whole->face) || !whole->face_card) return false;
         const card_instance face{card_ref{whole->face_card}, p.hand[hand_index].id, p.hand[hand_index].identity};
         cast_form form{&whole, 0, true};
         return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
@@ -582,6 +582,15 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
         const card_instance adventure{card_ref{whole->face_card}, p.hand[hand_index].id, p.hand[hand_index].identity};
         return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
                           adventure, adventure.source->cost, false, targets, allocation, choice, true, {&whole, 0});
+    }
+    if (p.hand[hand_index].source->face == face_kind::split) {   // lane Y: the left half alone (rule 709.3b)
+        const card_ref whole = p.hand[hand_index].source;
+        card left = whole;
+        left.front_mana_value = -1;
+        left.color_indicator = 0;
+        const card_instance half{card_ref{std::move(left)}, p.hand[hand_index].id, p.hand[hand_index].identity};
+        return cast_spell(b, player_index, {zone::hand, player_index, static_cast<std::size_t>(hand_index)},
+                          half, half.source->cost, false, targets, allocation, choice, true, {&whole, 0, true});
     }
     if(p.hand[hand_index].source->has_type(card_type::land))
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
@@ -611,7 +620,7 @@ static bool play_library_top(Battle& b, int player_index, zone_location from, co
     card_ref spell = whole;
     if (choice.adventure || choice.back_face) {
         if ((choice.adventure && choice.back_face) || !whole->face_card ||
-            whole->face != (choice.adventure ? face_kind::adventure : face_kind::modal))
+            (choice.adventure ? whole->face != face_kind::adventure : !castable_back(whole->face)))
             return false;
         spell = card_ref{whole->face_card};
         form.whole_card = &whole;

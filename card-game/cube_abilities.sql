@@ -4808,6 +4808,13 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1376, 2, 'triggered', 'airbend', 0, 'spell', 1, 2, NULL, NULL),
     (1376, 1, 'activated', 'transform', 0, 'self', 2, NULL, NULL, NULL),
     (4376, 1, 'triggered', 'put_counters', 1, 'each_creature', 1, NULL, 'tapped you_control', '+1/+1');
+
+-- Life // Death: All lands you control become 1/1 creatures until end of turn. They're still lands. // Return target
+-- creature card from your graveyard to the battlefield. You lose life equal to its mana value.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_from) VALUES
+    (1182, 1, 'cast', 'animate_lands', 0, 'none', NULL, NULL),
+    (4182, 1, 'cast', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', NULL, NULL),
+    (4182, 2, 'cast', 'lose_life', 0, 'you', NULL, 'target_mana_value');
 -- (lane Y cube rows end)
 
 COMMIT;
