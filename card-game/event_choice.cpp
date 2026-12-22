@@ -102,7 +102,8 @@ void engine_detail::start_mana_choice(Battle& b, int player, const std::vector<m
 void engine_detail::start_exiled_card_choice(Battle& b, int player, const std::vector<int>& object_ids) {
     event_choice choice{b.next_event_choice_id++, player, event_choice_kind::exiled_card, {}};
     for (int id : object_ids)
-        if (const auto location = locate_card(b, id))
+        if (id == 0) choice.options.push_back({0, "none"});   // lane Y: "you may"
+        else if (const auto location = locate_card(b, id))
             choice.options.push_back({id, definition_at(b, *location).card_name + " (ID " + std::to_string(id) + ")"});
     b.pending_exiled_choice = exiled_card_choice{player, object_ids};
     b.pending_event_choice = std::move(choice);

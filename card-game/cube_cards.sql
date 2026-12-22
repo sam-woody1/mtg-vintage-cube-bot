@@ -3069,6 +3069,15 @@ When this creature leaves the battlefield, return the exiled card to its owner''
 INSERT INTO card_types VALUES (1407, 'Artifact'), (1407, 'Creature');
 INSERT INTO card_subtypes VALUES (1407, 'Zombie');
 
+-- Cloak and Dagger, Entwined (CubeList.txt line 408) https://scryfall.com/card/msh/211/cloak-and-dagger-entwined
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1408, 'Cloak and Dagger, Entwined', '{1}{W}{B}', 'Deathtouch, lifelink
+When Cloak and Dagger enter, choose target opponent and up to one target creature they control. They reveal their hand. You may exile a nonland card from their hand or the chosen creature until Cloak and Dagger leave the battlefield.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1408, 'Creature');
+INSERT INTO card_supertypes VALUES (1408, 'Legendary');
+INSERT INTO card_subtypes VALUES (1408, 'Human'), (1408, 'Hero');
+INSERT INTO card_keywords VALUES (1408, 'lifelink'), (1408, 'deathtouch');
+
 -- Lingering Souls (CubeList.txt line 409) https://scryfall.com/card/frc/27/lingering-souls
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1409, 'Lingering Souls', '{2}{W}', 'Create two 1/1 white Spirit creature tokens with flying.

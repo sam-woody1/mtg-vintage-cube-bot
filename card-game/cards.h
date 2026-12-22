@@ -325,7 +325,10 @@ enum class effect_action {
     // Wan Shi Tong: the target permanent's owner puts it into their library second from the top or on the bottom.
     permanent_to_library,
     // Lane Y, adapt N (rule 701.46): if the source creature has no +1/+1 counters on it, put N on it.
-    adapt
+    adapt,
+    // Cloak and Dagger: the opponent reveals their hand; you may exile a nonland card from it, or the creature a
+    // choose_fighter row chose, until the source leaves the battlefield.
+    exile_hand_or_chosen
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

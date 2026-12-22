@@ -53,7 +53,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Serra Paragon",
     "Norman Osborn // Green Goblin",
     "Wan Shi Tong, All-Knowing",
-    "Emperor of Bones"};
+    "Emperor of Bones",
+    "Cloak and Dagger, Entwined"};
 
 namespace {
 target player_target(int player) {
@@ -1469,6 +1470,35 @@ void test_emperor_of_bones(const std::vector<card>& deck, const std::vector<card
     report(!f.object(returned) && f.b.exile.size() == 1 && f.b.players[1].graveyard.empty(), name,
            "sacrificed at the next end step, and exiled instead of dying");
 }
+
+void test_cloak_and_dagger(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Cloak and Dagger, Entwined";
+    for (const int pick : {0, 1, 2}) {   // nothing, the hand card, the creature
+        fixture f(deck, all);
+        const int bear = f.field(1, "Grizzly Bear");
+        f.b.players[1].hand.clear();
+        put_in_hand(f.b, 1, f.get("Forest"));
+        put_in_hand(f.b, 1, f.get("Lightning Bolt"));
+        CHECK(f.start(0, name, pool_of(1, 0, 1, 0, 0, 1)) != 0);
+        pass_pair(f.b);
+        CHECK(trigger_choice_player(f.b) == 0);
+        CHECK(choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}));
+        pass_pair(f.b);
+        const auto view = event_choice_for(f.b, 0);
+        CHECK(view.has_value());
+        if (!view) return;
+        report(view->options.size() == 3 && known_hand_cards(f.b, 0).size() == 2, name, "their hand is revealed; nonland cards or the creature");
+        CHECK(choose_game_event(f.b, 0, view->id, pick));
+        resolve_pending(f.b);
+        const std::size_t exiled = f.b.exile.size();
+        report(exiled == (pick == 0 ? 0u : 1u) && f.b.players[1].hand.size() == (pick == 1 ? 1u : 2u) &&
+                   f.count(1, "Grizzly Bear") == (pick == 2 ? 0 : 1),
+               name, pick == 0 ? "you may choose nothing" : pick == 1 ? "the hand card is exiled" : "or the creature");
+        engine_detail::move_card(f.b, f.first(0, name), {zone::graveyard});
+        report(f.b.exile.empty() && f.b.players[1].hand.size() == 2 && f.count(1, "Grizzly Bear") == 1, name,
+               "until they leave: it returns to where it was");
+    }
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1507,4 +1537,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_norman_osborn(deck, all);
     test_wan_shi_tong(deck, all);
     test_emperor_of_bones(deck, all);
+    test_cloak_and_dagger(deck, all);
 }

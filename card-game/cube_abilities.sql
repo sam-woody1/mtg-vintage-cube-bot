@@ -4918,6 +4918,14 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1140, 1, 'activated', 'adapt', 2, 'self', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (1140, 1, 'triggered', 'linked_to_battlefield', 1, 'none', 2, NULL, NULL, 'creature', 1, 'finality', 'haste', 1),
     (1140, 1, 'delayed', 'sacrifice_it', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Cloak and Dagger, Entwined: Deathtouch, lifelink / When Cloak and Dagger enter, choose target opponent and up to one
+-- target creature they control. They reveal their hand. You may exile a nonland card from their hand or the chosen
+-- creature until Cloak and Dagger leave the battlefield. (With two players, the opponent is the only one.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1408, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional)
+    VALUES (1408, 1, 'triggered', 'choose_fighter', 0, 'creature', 1, 'opponent_controls', 1),
+           (1408, 2, 'triggered', 'exile_hand_or_chosen', 0, 'none', 1, NULL, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

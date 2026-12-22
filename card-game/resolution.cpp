@@ -2151,6 +2151,31 @@ void engine_detail::resume_resolution(Battle& b) {
                 return;
             }
         }
+        if (instruction.action == effect_action::exile_hand_or_chosen) {   // lane Y (Cloak and Dagger)
+            const int opponent = 1 - entry.controller;
+            if (!progress.exiled_choice) {
+                reveal_hand(b, entry.controller, opponent);
+                std::vector<int> ids{0};
+                for (const auto& each : b.players[opponent].hand)
+                    if (!each.source->has_type(card_type::land)) ids.push_back(each.id);
+                if (progress.exchange_first && find_permanent(b, *progress.exchange_first))
+                    ids.push_back(*progress.exchange_first);
+                if (ids.size() > 1) {
+                    start_exiled_card_choice(b, entry.controller, ids);
+                    return;
+                }
+            }
+            ++progress.next_effect;
+            const int picked = std::exchange(progress.exiled_choice, std::nullopt).value_or(0);
+            // "Until Cloak and Dagger leave the battlefield": nothing if they already have (rule 611.2b).
+            if (picked != 0 && find_permanent(b, entry.source_object_id)) {
+                const zone from = find_permanent(b, picked) ? zone::battlefield : zone::hand;
+                b.linked_exiles.push_back({entry.source_object_id, identity_of(b, picked), from, true});
+                move_card(b, picked, {zone::exile});
+                if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            }
+            continue;
+        }
         if (instruction.action == effect_action::reveal_two_opponent_chooses ||
             instruction.action == effect_action::silver_to_hand) {   // lane Y (Karn, Scion of Urza)
             Player& player = b.players[entry.controller];

@@ -1285,6 +1285,8 @@ CREATE TABLE card_triggers (
 --   permanent_to_library (a chosen 'permanent' target, amount 0): its owner puts it into their library second from the
 --   top or on the bottom, their choice as it resolves (Wan Shi Tong).
 --   adapt (target 'self', amount N > 0): if this creature has no +1/+1 counters on it, put N +1/+1 counters on it.
+--   exile_hand_or_chosen (target 'none', amount 0; after a choose_fighter row): the opponent reveals their hand; you may
+--   exile a nonland card from it or that creature until the source leaves the battlefield (Cloak and Dagger).
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it
