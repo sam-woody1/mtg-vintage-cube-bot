@@ -76,7 +76,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         // Copy effects end as it leaves (rule 400.7): it is its own card again.
         if (leaving.copied) leaving.source = leaving.uncopied;
         // Off the battlefield it is its whole card again, front face (rule 712.8a).
-        if (leaving.transformed) leaving.source = leaving.whole_card;
+        if (leaving.transformed || leaving.manifested) leaving.source = leaving.whole_card;
     }
     card_instance object = remove_card(b, from);
     engine_detail::revoke_cast_permissions(b, object.id);
@@ -120,7 +120,11 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             // Lane V: a daybound permanent enters transformed while it's night (rule 702.145e).
             const bool night = b.time_of_day == Battle::day_night::night &&
                                incoming.source->has_keyword(keyword::daybound);
-            if ((to.transformed || night) && incoming.source->transforms()) {
+            if (to.face_down) {   // lane Y: manifested
+                incoming.whole_card = incoming.source;
+                incoming.source = engine_detail::face_down_creature();
+                incoming.manifested = true;
+            } else if ((to.transformed || night) && incoming.source->transforms()) {
                 incoming.whole_card = incoming.source;
                 incoming.source = card_ref{incoming.source->face_card};
                 incoming.transformed = true;
@@ -348,6 +352,18 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     // "Until this leaves the battlefield": the linked cards return at once (rule 610.3a).
     for (int source : left_battlefield) return_linked_exiles(b, source, true);
     return ids;
+}
+
+const card_ref& engine_detail::face_down_creature() {
+    static const card_ref face_down = [] {
+        card blank;
+        blank.card_name = "Face-down creature";
+        blank.types = {card_type::creature};
+        blank.power = 2;
+        blank.toughness = 2;
+        return card_ref{std::move(blank)};
+    }();
+    return face_down;
 }
 
 card engine_detail::copiable_values(const card& values, bool token) {

@@ -217,6 +217,10 @@ std::optional<card> spliced_definition(const Battle& b, int player, int spell_id
 bool may_play_from_graveyard(const Battle& b, int player);
 // Lane U: plot (rule 702.170a), a special action: pay a hand card's plot cost and exile it; on a
 // later turn its owner may cast it from exile without paying its mana cost. False if not allowed.
+// Lane Y (rule 708.7): a special action: the controller of a face-down creature card turns it face up for its mana cost
+// any time they have priority ({X} is 0).
+bool turn_face_up(Battle& b, int player, int object_id, const std::optional<mana_pool>& allocation = std::nullopt,
+                  const cost_choice& choice = {});
 bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_pool>& allocation = std::nullopt);
 // While a permanent `player` controls is prepared, cast a copy of its prepare spell (with that
 // spell's mana cost and timing). Doing so makes the permanent unprepared.

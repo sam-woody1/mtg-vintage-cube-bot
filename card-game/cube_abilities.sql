@@ -4952,6 +4952,14 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step,
 INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1447, 1, '{R}{G}{W}{U}', 1);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1447, 1, 'triggered', 'draw', 1, 'you', 1), (1447, 1, 'activated', 'copy_trigger', 2, 'ability', 1);
+
+-- Abhorrent Oculus: As an additional cost to cast this spell, exile six cards from your graveyard. / Flying / At the
+-- beginning of each opponent's upkeep, manifest dread.
+INSERT INTO card_additional_costs (card_id, position, kind, amount) VALUES (1071, 1, 'exile_graveyard', 6);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1071, 1, 'step_begins', 'any', 'opponent', 'upkeep');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1071, 1, 'triggered', 'manifest_dread', 0, 'none', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

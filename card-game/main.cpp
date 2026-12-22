@@ -112,6 +112,7 @@ static void show_battlefield(const Battle& b, const Player& p){
             std::cout << " (prepared: " << perm.source->face_card->card_name << " "
                       << mana_text(perm.source->face_card->cost) << ")";
         if(perm.transformed) std::cout << " (transformed)";
+        if(perm.manifested) std::cout << " (face down)";   // lane Y
         // Lane V: what it chose as it entered.
         if(perm.chosen_player >= 0) std::cout << " (chose player " << perm.chosen_player << ")";
         if(!perm.chosen_name.empty()) std::cout << " (chose " << perm.chosen_name << ")";
@@ -1100,6 +1101,22 @@ static bool do_priority(Battle& b, int player){
         return do_adventure(b, player);
     } else if (cmd == "back-face") {
         return do_back_face(b, player);
+    } else if (cmd == "face-up") {   // lane Y: face-up <object ID>: turn a manifested creature card face up
+        int id;
+        if (!read_int(id)) return false;
+        const permanent* object = find_permanent(b, id);
+        if (object && object->manifested && object->controller == player) {
+            const card& real = object->whole_card;
+            cost_choice choice;
+            choice.hybrid.assign(real.cost.hybrid.size(), 0);
+            choice.phyrexian_life.assign(static_cast<std::size_t>(real.cost.phyrexian_count()), false);
+            const std::string name = real.card_name, cost = mana_text(real.cost);
+            if (!turn_face_up(b, player, id, std::nullopt, choice))
+                std::cout << name << " can't be turned face up now (a creature card, for " << cost << ").\n";
+        } else {
+            std::cout << "That isn't a face-down permanent of yours.\n";
+        }
+        return true;
     } else if (cmd == "plot") {   // lane U: plot <hand index>
         int i;
         if (!read_int(i)) return false;

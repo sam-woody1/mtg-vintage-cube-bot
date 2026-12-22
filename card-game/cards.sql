@@ -1298,6 +1298,9 @@ CREATE TABLE card_triggers (
 --   nonland cards the player owns (Tamiyo, Collector of Tales).
 --   copy_trigger (a chosen 'ability' target, amount N): copy target triggered ability you control N times. You may
 --   choose new targets for the copies (Mister Fantastic).
+--   manifest_dread (target 'none', amount 0): look at the top two cards of your library. Put one onto the battlefield
+--   face down as a 2/2 creature and the other into your graveyard. If it's a creature card, its controller may turn it
+--   face up any time they have priority for its mana cost (turn_face_up).
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

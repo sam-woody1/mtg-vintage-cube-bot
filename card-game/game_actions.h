@@ -26,6 +26,8 @@ struct mulligan_action {};
 // Game actions name cards by object ID, never by position, so a recorded action means the same
 // thing however a zone is ordered. Targets name permanents with target::permanent_id.
 struct bottom_action { std::vector<int> object_ids; };
+// Lane Y: turn_face_up.
+struct turn_up_action { int object_id; std::optional<mana_pool> allocation = std::nullopt; cost_choice choice{}; };
 struct begin_action { int object_id; int exile_id; };   // lane Y: begin_with_card
 struct advance_action {};
 struct replacement_action { int request_id; int choice; };
@@ -107,7 +109,7 @@ using action_payload = std::variant<keep_action, mulligan_action, bottom_action,
     damage_action, discard_action, game_event_action, mana_action, look_action, hand_choice_action, optional_action,
     color_action,
     payment_action, permanent_choice_action, prepared_cast_action, copy_action, plot_action,
-    begin_action>;
+    begin_action, turn_up_action>;
 
 struct game_action {
     int player;

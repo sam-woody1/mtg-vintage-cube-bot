@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"manifest_dread", effect_action::manifest_dread},   // lane Y
     {"copy_trigger", effect_action::copy_trigger},   // lane Y
     {"name_card_reveal", effect_action::name_card_reveal},   // lane Y
     {"widow_exile", effect_action::widow_exile},   // lane Y
@@ -2274,6 +2275,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_new_tokens ||
                            e.action == effect_action::reveal_top_land ||
                            e.action == effect_action::copy_chosen_token ||
+                           e.action == effect_action::manifest_dread ||
                            e.action == effect_action::widow_exile ||
                            e.action == effect_action::exile_hand_or_chosen ||
                            e.action == effect_action::animate_lands ||
@@ -3301,6 +3303,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
+        case effect_action::manifest_dread:
         case effect_action::widow_exile:
         case effect_action::exile_hand_or_chosen:
         case effect_action::animate_lands:
@@ -5135,8 +5138,10 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                 if (kind != "sacrifice" && kind != "x_life" && kind != "discard" && kind != "exile_graveyard" &&
                     kind != "life")
                     throw std::runtime_error("unknown additional cost: " + kind);
-                if (c.is_permanent() || c.has_type(card_type::land))
-                    throw std::runtime_error("additional costs are only for instants and sorceries so far");
+                // Lane Y: a permanent spell may exile cards from its caster's graveyard (Abhorrent Oculus).
+                if (c.has_type(card_type::land) || (c.is_permanent() && kind != "exile_graveyard"))
+                    throw std::runtime_error("additional costs are only for instants and sorceries so far, "
+                                             "except exile_graveyard");
                 const int amount = row.integer("amount");
                 const bool choice = row.flag("choice");
                 if (amount <= 0) throw std::runtime_error("an additional cost's amount is positive");

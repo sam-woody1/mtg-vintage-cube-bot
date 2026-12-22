@@ -105,6 +105,10 @@ struct dispatch {
     bool operator()(mulligan_action) const {
         return decision == decision_kind::opening_hand && mulligan(b, player);
     }
+    bool operator()(const turn_up_action& action) const {
+        return decision == decision_kind::priority &&
+               turn_face_up(b, player, action.object_id, action.allocation, action.choice);
+    }
     bool operator()(const begin_action& action) const {
         return decision == decision_kind::opening_hand && begin_with_card(b, player, action.object_id, action.exile_id);
     }

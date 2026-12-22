@@ -57,7 +57,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Cloak and Dagger, Entwined",
     "Black Widow, Super Spy",
     "Tamiyo, Collector of Tales",
-    "Mister Fantastic"};
+    "Mister Fantastic",
+    "Abhorrent Oculus"};
 
 namespace {
 target player_target(int player) {
@@ -1626,6 +1627,60 @@ void test_mister_fantastic(const std::vector<card>& deck, const std::vector<card
     }
     report(g.count(1, "Grizzly Bear") == 0, name, "each copy has its own target");
 }
+
+void test_abhorrent_oculus(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Abhorrent Oculus";
+    fixture f(deck, all);
+    const int index = static_cast<int>(put_in_hand(f.b, 0, f.get(name)));
+    cost_choice six;
+    for (int i = 0; i < 6; ++i) six.exile_ids.push_back(add_to_graveyard(f.b, 0, f.get("Forest")));
+    f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 2);
+    report(!play_card(f.b, 0, index, {}), name, "exiling six cards is part of the cost");
+    CHECK(play_card(f.b, 0, index, {}, six));
+    resolve_pending(f.b);
+    report(f.count(0, name) == 1 && f.b.exile.size() == 6, name, "cast with six cards exiled");
+
+    advance_to(f.b, turn_step::cleanup);
+    put_on_library_top(f.b, 0, f.get("Forest"));
+    put_on_library_top(f.b, 0, f.get(name));
+    f.next_upkeep_of(1);
+    if (!event_choice_for(f.b, 0)) pass_pair(f.b);
+    const auto view = event_choice_for(f.b, 0);
+    report(view && view->options.size() == 2, name, "each opponent's upkeep: look at the top two cards");
+    if (!view) return;
+    CHECK(choose_game_event(f.b, 0, view->id, 0));
+    const int hidden = f.first(0, "Face-down creature");
+    CHECK(hidden != 0);
+    if (hidden == 0) return;
+    report(f.power(hidden) == 2 && f.toughness(hidden) == 2 && f.object(hidden)->source->cost.mana_value() == 0 &&
+               !current_has_keyword(f.b, *f.object(hidden), keyword::flying) && f.b.players[0].graveyard.size() == 1,
+           name, "one is a face-down 2/2, the other goes to the graveyard");
+    engine_detail::grant_priority(f.b, 0);
+    f.b.players[0].mana = {};
+    report(!apply_game_action(f.b, {0, turn_up_action{hidden}}), name, "its mana cost must be paid");
+    f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 2);
+    report(apply_game_action(f.b, {0, turn_up_action{hidden}}) && f.power(hidden) == 5 &&
+               f.object(hidden)->source->card_name == name && f.b.exile.size() == 6,
+           name, "turned face up for {2}{U}");
+
+    fixture g(deck, all);   // a land can't be turned up; leaving, it is its card again
+    g.field(0, name);
+    advance_to(g.b, turn_step::cleanup);
+    put_on_library_top(g.b, 0, g.get("Grizzly Bear"));
+    put_on_library_top(g.b, 0, g.get("Forest"));
+    g.next_upkeep_of(1);
+    if (!event_choice_for(g.b, 0)) pass_pair(g.b);
+    const auto choice = event_choice_for(g.b, 0);
+    CHECK(choice.has_value());
+    if (!choice) return;
+    CHECK(choose_game_event(g.b, 0, choice->id, 0));
+    const int land = g.first(0, "Face-down creature");
+    engine_detail::grant_priority(g.b, 0);
+    g.b.players[0].mana = pool_of(1, 1, 1, 1, 1, 5);
+    report(!turn_face_up(g.b, 0, land), name, "only a creature card can be turned face up");
+    engine_detail::move_card(g.b, land, {zone::graveyard});
+    report(g.b.players[0].graveyard.back().source->card_name == "Forest", name, "it leaves as its card");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1668,4 +1723,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_black_widow(deck, all);
     test_tamiyo_collector(deck, all);
     test_mister_fantastic(deck, all);
+    test_abhorrent_oculus(deck, all);
 }

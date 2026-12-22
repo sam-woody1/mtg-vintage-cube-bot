@@ -799,6 +799,28 @@ bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_po
     return true;
 }
 
+bool turn_face_up(Battle& b, int player, int object_id, const std::optional<mana_pool>& allocation,
+                  const cost_choice& choice) {
+    if (player < 0 || player > 1 || priority_player(b) != player) return false;
+    permanent* object = find_permanent(b, object_id);
+    if (!object || object->controller != player || !object->manifested) return false;
+    const card& real = object->whole_card;
+    if (!real.has_type(card_type::creature) || real.has_type(card_type::land) || choice.x != 0) return false;
+    Player& state = b.players[player];
+    const auto payment = engine_detail::plan_cost_payment(state, state.life, real.cost, choice, allocation);
+    if (!payment) return false;
+    state.mana = payment->mana;
+    state.restricted_mana = payment->restricted;
+    if (payment->life > 0) lose_life(state, payment->life);
+    // Not a new object: its counters, damage and Auras stay, and nothing enters.
+    if (object->copied) object->uncopied = object->whole_card;
+    else object->source = object->whole_card;
+    object->whole_card = card_ref{};
+    object->manifested = false;
+    engine_detail::grant_priority(b, player);
+    return true;
+}
+
 bool cast_during_resolution(Battle& b, int player, int object_id, const std::vector<target>& targets,
                             const std::optional<mana_pool>& allocation, int permission_id,
                             const cost_choice& choice) {

@@ -785,6 +785,16 @@ struct lister {
         }
         for (const auto& permission : b.cast_permissions) permitted(permission);
         for (const auto& object : state.battlefield) {
+            if (object.manifested) {   // lane Y: each way to pay its mana cost
+                const mana_cost& cost = object.whole_card->cost;
+                const std::size_t hybrids = cost.hybrid.size(), lives = static_cast<std::size_t>(cost.phyrexian_count());
+                for (unsigned picks = 0; picks < (1u << std::min<std::size_t>(hybrids + lives, 6)); ++picks) {
+                    turn_up_action up{object.id};
+                    for (std::size_t i = 0; i < hybrids; ++i) up.choice.hybrid.push_back((picks >> i) & 1u);
+                    for (std::size_t i = 0; i < lives; ++i) up.choice.phyrexian_life.push_back((picks >> (hybrids + i)) & 1u);
+                    probe(up);
+                }
+            }
             if (object.prepared && object.source->face_card)
                 spells(*object.source->face_card, -1, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
                     return prepared_cast_action{object.id, targets, std::nullopt, choice};

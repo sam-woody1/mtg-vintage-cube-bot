@@ -70,6 +70,7 @@ std::vector<int> discardable_lands(const Battle& b, int player) {
 }
 // Lane S, "enter as a copy of": the moving card's rule, if it has one.
 const card::copy_entry_rule* copy_rule(const Battle& b, const planned_zone_move& plan) {
+    if (plan.move.destination.face_down) return nullptr;   // lane Y
     const auto from = engine_detail::locate_card(b, plan.move.object_id);
     if (!from) return nullptr;
     const auto& rule = engine_detail::definition_at(b, *from).enters_as_copy;
@@ -121,7 +122,7 @@ std::shared_ptr<const card> copy_values(const Battle& b, const card& own, const 
 // Lane V: the moving card's "as this enters, choose ..." (rule 614.12), judged as it would enter:
 // as a copy, or with its back face up, if it enters that way.
 const card::entry_choice_rule* entry_rule(const Battle& b, const planned_zone_move& plan) {
-    if (plan.move.destination.area != zone::battlefield) return nullptr;
+    if (plan.move.destination.area != zone::battlefield || plan.move.destination.face_down) return nullptr;
     const auto from = engine_detail::locate_card(b, plan.move.object_id);
     if (!from) return nullptr;
     const card* entering = plan.move.destination.copy_of ? plan.move.destination.copy_of.get()
@@ -222,7 +223,8 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         const auto controller = entry_controller(plan);
         // Use a prospective object ID. Effects on an earlier incarnation
         // do not follow the card onto the battlefield.
-        const permanent object{{card, 0, engine_detail::identity_at(b, from)}, controller};
+        const permanent object{{plan.move.destination.face_down ? engine_detail::face_down_creature() : card_ref{card}, 0,
+                                engine_detail::identity_at(b, from)}, controller};
         entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add);
         return result;
     }

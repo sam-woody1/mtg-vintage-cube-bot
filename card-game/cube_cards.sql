@@ -545,6 +545,15 @@ INSERT INTO card_subtypes VALUES (4070, 'Human'), (4070, 'Hero');
 INSERT INTO card_keywords VALUES (4070, 'flying'), (4070, 'haste');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1070, 4070, 'modal');
 
+-- Abhorrent Oculus (CubeList.txt line 71) https://scryfall.com/card/dsk/42/abhorrent-oculus
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1071, 'Abhorrent Oculus', '{2}{U}', 'As an additional cost to cast this spell, exile six cards from your graveyard.
+Flying
+At the beginning of each opponent''s upkeep, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it''s a creature card.)', 5, 5, NULL);
+INSERT INTO card_types VALUES (1071, 'Creature');
+INSERT INTO card_subtypes VALUES (1071, 'Eye');
+INSERT INTO card_keywords VALUES (1071, 'flying');
+
 -- Brazen Borrower // Petty Theft (CubeList.txt line 72) https://scryfall.com/card/soc/190/brazen-borrower-petty-theft
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1072, 'Brazen Borrower', '{1}{U}{U}', 'Flash

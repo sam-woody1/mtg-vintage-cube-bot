@@ -336,7 +336,10 @@ enum class effect_action {
     // to your hand, the rest to your graveyard.
     name_card_reveal,
     // Mister Fantastic: copy target triggered ability you control `amount` times; you may choose new targets.
-    copy_trigger
+    copy_trigger,
+    // Abhorrent Oculus: look at the top two cards of your library; one goes onto the battlefield face down as a 2/2
+    // creature, the other into your graveyard (rule 701.60).
+    manifest_dread
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

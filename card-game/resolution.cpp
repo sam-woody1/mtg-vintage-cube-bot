@@ -2260,6 +2260,30 @@ void engine_detail::resume_resolution(Battle& b) {
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
+        if (instruction.action == effect_action::manifest_dread) {   // lane Y (rule 701.60a)
+            const auto& library = b.players[entry.controller].library;
+            std::vector<int> ids;
+            for (auto it = library.rbegin(); it != library.rend() && ids.size() < 2; ++it) ids.push_back(it->id);
+            if (ids.size() > 1 && !progress.exiled_choice) {
+                start_exiled_card_choice(b, entry.controller, ids);
+                return;
+            }
+            ++progress.next_effect;
+            if (ids.empty()) continue;
+            const int picked = std::exchange(progress.exiled_choice, std::nullopt).value_or(ids.front());
+            std::vector<zone_move> moves;
+            for (int id : ids) {
+                zone_destination to{id == picked ? zone::battlefield : zone::graveyard};
+                if (id == picked) {
+                    to.controller = entry.controller;
+                    to.face_down = true;
+                }
+                moves.push_back({id, to});
+            }
+            move_cards_simultaneously(b, moves);
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
         if (instruction.action == effect_action::reveal_two_opponent_chooses ||
             instruction.action == effect_action::silver_to_hand) {   // lane Y (Karn, Scion of Urza)
             Player& player = b.players[entry.controller];

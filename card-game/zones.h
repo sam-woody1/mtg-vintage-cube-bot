@@ -24,7 +24,7 @@ struct zone_destination {
     bool enters_tapped = false;
     int library_depth = 0;   // library: how many cards stay above it (0: on top)
     int x = 0;               // battlefield: the value of X its spell was cast with
-    bool face_down = false;  // exile: face down
+    bool face_down = false;  // exile: face down; battlefield (lane Y): as a face-down 2/2 creature
     bool evoked = false;     // battlefield: its spell was cast for its evoke cost
     bool sacrificed = false; // from the battlefield: it is being sacrificed (raises a sacrificed event)
     bool transformed = false; // battlefield: a double-faced card enters with its back face up
@@ -56,6 +56,8 @@ struct zone_move {
 };
 
 namespace engine_detail {
+// Lane Y (rule 708.2a): what a face-down permanent is: a 2/2 creature with no name, cost, types or abilities.
+const card_ref& face_down_creature();
 card_instance make_card_instance(Battle& b, int owner, card source);
 std::optional<zone_location> locate_card(const Battle& b, int object_id);
 // Returns the cards exiled with this permanent (by its battlefield ID). `leaving`: only those
