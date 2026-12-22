@@ -1083,6 +1083,10 @@ enum class static_effect {
     // play lands and cast spells from there; a spell cast this way costs life equal to its mana value
     // rather than its mana cost.
     play_from_library_top,
+    graveyard_spell_reduction,   // lane Y (Green Goblin): spells its controller casts from their graveyard cost {amount} less
+    // Lane Y (Green Goblin): each nonland card in its controller's graveyard has mayhem for its mana cost: castable
+    // from there if it was discarded this turn.
+    grant_mayhem,
     // Lane Y (Gemstone Caverns): "If this card is in your opening hand and you're not the starting player, you may
     // begin the game with it on the battlefield with a luck counter on it. If you do, exile a card from your hand."
     begins_on_battlefield

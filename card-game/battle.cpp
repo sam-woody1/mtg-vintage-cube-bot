@@ -477,6 +477,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         })) return false;
     // Increases from static abilities (rule 601.2f), fixed as the spell is cast.
     mana_cost total = adjusted_spell_cost(b, player_index, definition, base);
+    if (from.area == zone::graveyard)   // lane Y (Green Goblin): generic mana only
+        total.generic_cost = std::max(0, total.generic_cost - graveyard_spell_reduction(b, player_index));
     // Delve (rule 702.66a): each card exiled pays for one generic mana of the total cost.
     const int delved = static_cast<int>(choice.delve_ids.size());
     if (delved > total.generic_cost) return false;
@@ -719,6 +721,10 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
             add_gained_ability(b, player_index, grant, spell.identity.id);   // lane Y
             return true;
         }
+    // Lane Y: mayhem: its mana cost, with no discard or exile to tell it apart.
+    if (choice.discard_ids.empty() && choice.exile_ids.empty() && has_mayhem(b, player_index, spell) &&
+        cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice, false))
+        return true;
     // Retrace from an emblem or a static ability (rule 702.81a): its mana cost, and a land card
     // discarded as well. The discard tells it apart from a granted escape's exiles.
     if (!choice.discard_ids.empty() && has_granted_retrace(b, player_index, spell.source)) {
@@ -876,6 +882,7 @@ static void untap_step(Battle& b){
         if (!exerted && untaps_during_untap(b, c) && c.tapped) engine_detail::untap_permanent(c);
         c.summoning_sick = false; 
     }
+    b.discarded_this_turn.clear();   // lane Y
     b.players[b.active_player].lands_played_this_turn = 0;
     for (Player& each : b.players) each.lost_life_this_turn = each.gained_life_this_turn = false;   // lane Y
     for (Player& each : b.players)

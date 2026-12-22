@@ -107,6 +107,7 @@ handWrittenKeywords.add("ninjutsu");
 handWrittenKeywords.add("incubate");
 handWrittenKeywords.add("overload");
 handWrittenKeywords.add("exert");
+for (const name of ["mayhem", "goblin formula"]) handWrittenKeywords.add(name);
 for (const name of ["trick arrows", "net", "explosive", "boomerang"]) handWrittenKeywords.add(name);
 for (const name of ["earthbend", "waterbend", "airbend"]) handWrittenKeywords.add(name);
 // Ascend is a keyword of the engine.

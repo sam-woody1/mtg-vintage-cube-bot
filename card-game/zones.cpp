@@ -311,6 +311,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             }
             if (plan.move.discard) {
                 // Lane T: "whenever you discard one or more cards": these cards together.
+                b.discarded_this_turn.push_back(id);   // lane Y (mayhem)
                 if (discard_batch == 0) discard_batch = b.next_event_batch++;
                 game_event event{trigger_event::discards, id, player, trigger_zone::hand, trigger_zone::graveyard};
                 event.batch = discard_batch;

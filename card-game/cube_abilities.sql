@@ -4872,6 +4872,22 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, from_zone, gr
     VALUES (1034, 1, 'put_into_graveyard', 'any', 'battlefield', 1);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1034, 1, 'triggered', 'exile_it_from_graveyard', 0, 'none', 1), (1034, 2, 'triggered', 'gain_life', 2, 'you', 1);
+
+-- Norman Osborn: Norman Osborn can't be blocked. / Whenever Norman Osborn deals combat damage to a player, he connives.
+-- / {1}{U}{B}{R}: Transform Norman Osborn. Activate only as a sorcery. // Green Goblin: Flying, menace / Spells you
+-- cast from your graveyard cost {2} less to cast. / Each nonland card in your graveyard has mayhem. The mayhem cost is
+-- equal to its mana cost.
+INSERT INTO card_keywords (card_id, keyword) VALUES (1441, 'unblockable');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1441, 1, 'deals_combat_damage', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1441, 1, '{1}{U}{B}{R}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, amount_from, counter_kind,
+                          connive) VALUES
+    (1441, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, 1),
+    (1441, 2, 'triggered', 'discard', 1, 'you', 1, NULL, NULL, NULL),
+    (1441, 3, 'triggered', 'put_counters', 0, 'self', 1, 'discarded_nonland', '+1/+1', NULL),
+    (1441, 1, 'activated', 'transform', 0, 'self', 1, NULL, NULL, NULL);
+INSERT INTO card_static_abilities (card_id, position, effect, amount) VALUES
+    (4441, 1, 'graveyard_spell_reduction', 2), (4441, 2, 'grant_mayhem', 0);
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -5,6 +5,7 @@
 #include <vector>
 
 struct Battle;
+struct card_instance;
 struct permanent;
 
 // Static abilities of permanents (rule 604; docs/static-abilities-design.md). Every rule they
@@ -105,3 +106,7 @@ bool damage_heals(const Battle& b, const permanent& object);
 // Lane U (Lurrus): a permanent `player` controls whose grant_graveyard_cast lets them cast this card
 // from their graveyard now (during their turn, not used yet this turn): its object id, or 0.
 int graveyard_cast_source(const Battle& b, int player, const card& c);
+// Lane Y (Green Goblin): how much less spells cast from the player's graveyard cost, and whether this card there may
+// be cast for mayhem (it was discarded this turn).
+int graveyard_spell_reduction(const Battle& b, int player);
+bool has_mayhem(const Battle& b, int player, const card_instance& object);

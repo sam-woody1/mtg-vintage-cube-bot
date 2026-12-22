@@ -50,7 +50,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Hawkeye, Master Marksman",
     "Arena of Glory",
     "Gemstone Caverns",
-    "Serra Paragon"};
+    "Serra Paragon",
+    "Norman Osborn // Green Goblin"};
 
 namespace {
 target player_target(int player) {
@@ -1384,6 +1385,32 @@ void test_serra_paragon(const std::vector<card>& deck, const std::vector<card>& 
     resolve_pending(f.b);
     report(f.b.exile.size() == exiled + 2 && f.b.players[0].life == life + 4, name, "the land gains it too");
 }
+
+void test_norman_osborn(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Norman Osborn // Green Goblin";
+    fixture f(deck, all);
+    const int norman = f.field(0, "Norman Osborn");
+    report(current_has_keyword(f.b, *f.object(norman), keyword::unblockable), name, "can't be blocked");
+    f.b.players[0].mana = pool_of(0, 1, 1, 1, 0, 1);
+    report(activate_ability(f.b, 0, norman, 1, {}), name, "{1}{U}{B}{R}");
+    resolve_pending(f.b);
+    report(f.object(norman)->transformed && current_has_keyword(f.b, *f.object(norman), keyword::flying), name, "Green Goblin");
+    const int old = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
+    f.b.players[0].hand.clear();
+    put_in_hand(f.b, 0, f.get("Grizzly Bear"));
+    put_in_hand(f.b, 0, f.get("Lightning Bolt"));
+    engine_detail::discard_cards(f.b, {f.b.players[0].hand[0].id, f.b.players[0].hand[1].id});
+    engine_detail::grant_priority(f.b, 0);
+    const int bear = f.b.players[0].graveyard[1].id, bolt = f.b.players[0].graveyard[2].id;
+    f.b.players[0].mana = pool_of(0, 0, 0, 1, 1, 0);
+    report(!cast_from_graveyard(f.b, 0, old, {}), name, "mayhem: only what was discarded this turn");
+    report(cast_from_graveyard(f.b, 0, bear, {}), name, "for its mana cost, {2} less");
+    resolve_pending(f.b);
+    report(f.count(0, "Grizzly Bear") == 1 && f.b.players[0].mana.red == 1, name, "a creature spell resolves");
+    report(cast_from_graveyard(f.b, 0, bolt, {player_target(1)}), name, "and an instant");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == 17 && f.b.players[0].graveyard.size() == 2, name, "it goes back to the graveyard");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1419,4 +1446,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_arena_of_glory(deck, all);
     test_gemstone_caverns(deck, all);
     test_serra_paragon(deck, all);
+    test_norman_osborn(deck, all);
 }

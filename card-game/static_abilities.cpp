@@ -334,6 +334,23 @@ int granted_escape_exiles(const Battle& b, int player, const card& c) {
     return fewest;
 }
 
+int graveyard_spell_reduction(const Battle& b, int player) {
+    int total = 0;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::graveyard_spell_reduction && active.source->controller == player)
+            total += active.ability->amount;
+    return total;
+}
+
+bool has_mayhem(const Battle& b, int player, const card_instance& object) {
+    if (object.source->has_type(card_type::land) ||
+        std::find(b.discarded_this_turn.begin(), b.discarded_this_turn.end(), object.id) == b.discarded_this_turn.end())
+        return false;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::grant_mayhem && active.source->controller == player) return true;
+    return false;
+}
+
 // (Lane Y, Serra Paragon: a land too, if the filter names lands: it is played, not cast.)
 int graveyard_cast_source(const Battle& b, int player, const card& c) {
     for (const auto& active : active_statics(b))

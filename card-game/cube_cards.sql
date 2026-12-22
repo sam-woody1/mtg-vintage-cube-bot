@@ -3325,6 +3325,25 @@ INSERT INTO card_supertypes VALUES (1440, 'Legendary');
 INSERT INTO card_subtypes VALUES (1440, 'Sphinx'), (1440, 'Demon');
 INSERT INTO card_keywords VALUES (1440, 'flying');
 
+-- Norman Osborn // Green Goblin (CubeList.txt line 441) https://scryfall.com/card/spm/39/norman-osborn-green-goblin
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1441, 'Norman Osborn', '{1}{U}', 'Norman Osborn can''t be blocked.
+Whenever Norman Osborn deals combat damage to a player, he connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)
+{1}{U}{B}{R}: Transform Norman Osborn. Activate only as a sorcery.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1441, 'Creature');
+INSERT INTO card_supertypes VALUES (1441, 'Legendary');
+INSERT INTO card_subtypes VALUES (1441, 'Human'), (1441, 'Scientist'), (1441, 'Villain');
+-- Norman Osborn // Green Goblin, face Green Goblin (CubeList.txt line 441) https://scryfall.com/card/spm/39/norman-osborn-green-goblin
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4441, 'Green Goblin', '{1}{U}{B}{R}', 'Flying, menace
+Spells you cast from your graveyard cost {2} less to cast.
+Goblin Formula — Each nonland card in your graveyard has mayhem. The mayhem cost is equal to its mana cost. (You may cast a card from your graveyard for its mayhem cost if you discarded it this turn. Timing rules still apply.)', 3, 3, NULL, 1);
+INSERT INTO card_types VALUES (4441, 'Creature');
+INSERT INTO card_supertypes VALUES (4441, 'Legendary');
+INSERT INTO card_subtypes VALUES (4441, 'Goblin'), (4441, 'Human'), (4441, 'Villain');
+INSERT INTO card_keywords VALUES (4441, 'flying'), (4441, 'menace');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1441, 4441, 'modal');
+
 -- Relic of Sauron (CubeList.txt line 442) https://scryfall.com/card/ltc/79/relic-of-sauron
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1442, 'Relic of Sauron', '{4}', '{T}: Add two mana in any combination of {U}, {B}, and/or {R}.

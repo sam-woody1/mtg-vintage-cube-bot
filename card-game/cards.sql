@@ -598,6 +598,8 @@ CREATE TABLE card_static_abilities (
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
         'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
+        'graveyard_spell_reduction',    -- lane Y (Green Goblin): spells you cast from your graveyard cost {amount} less
+        'grant_mayhem',                 -- lane Y: nonland cards in your graveyard have mayhem for their mana costs
         'begins_on_battlefield',        -- lane Y (Gemstone Caverns): from the opening hand, not the starting player
         'play_from_library_top',        -- lane Y (Bolas's Citadel)
         'become_creature')),            -- lane Y (Kaito)

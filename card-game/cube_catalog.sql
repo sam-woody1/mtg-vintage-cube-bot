@@ -572,9 +572,9 @@ LEFT JOIN cards AS list_card ON list_card.name = cube_cards.list_name
     AND list_card.id NOT IN (SELECT face_card_id FROM card_faces)
 LEFT JOIN cards AS canonical_card ON canonical_card.name = cube_cards.canonical_name
     AND canonical_card.id NOT IN (SELECT face_card_id FROM card_faces)
--- A split card is listed by both halves' names ("Life // Death"); its gameplay card is the left half.
+-- Some cards are listed by both faces' names ("Life // Death"); the gameplay card has the first one's.
 LEFT JOIN (SELECT left_half.id, left_half.name || ' // ' || right_half.name AS name
            FROM card_faces JOIN cards AS left_half ON left_half.id = card_faces.card_id
-           JOIN cards AS right_half ON right_half.id = card_faces.face_card_id
-           WHERE card_faces.kind = 'split') AS split_card ON split_card.name = cube_cards.canonical_name;
+           JOIN cards AS right_half ON right_half.id = card_faces.face_card_id)
+    AS split_card ON split_card.name = cube_cards.canonical_name;
 COMMIT;

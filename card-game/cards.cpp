@@ -3903,6 +3903,8 @@ static static_ability read_static_row(const named_row& row) {
         {"damage_heals", static_effect::damage_heals},
         {"spells_cant_be_countered", static_effect::spells_cant_be_countered},   // lane X
         {"play_from_library_top", static_effect::play_from_library_top},         // lane Y
+        {"graveyard_spell_reduction", static_effect::graveyard_spell_reduction},
+        {"grant_mayhem", static_effect::grant_mayhem},
         {"begins_on_battlefield", static_effect::begins_on_battlefield}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
@@ -4077,6 +4079,7 @@ static static_ability read_static_row(const named_row& row) {
         ability.effect != static_effect::stats_equal_graveyard_types &&
         ability.effect != static_effect::ability_cost_reduction &&
         ability.effect != static_effect::ability_cost_increase && ability.effect != static_effect::extra_draws &&
+        ability.effect != static_effect::graveyard_spell_reduction &&   // lane Y
         ability.effect != static_effect::grant_graveyard_cast &&   // lane Y: a granted trigger's index (Serra Paragon)
         ability.amount != 0)
         fail("amount is for extra_land_plays, cost_increase, crew_bonus, draw_limit, min_blockers, grant_escape and "

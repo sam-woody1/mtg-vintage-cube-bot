@@ -179,7 +179,8 @@ static void show_board(const Battle& b, int acting){
                 if (const int escape = object.identity.owner == i ? granted_escape_exiles(b, i, object.source) : 0;
                     escape > 0)
                     std::cout << " (escape: its mana cost, exile " << escape << " other cards)";
-                if (object.identity.owner == i && graveyard_cast_source(b, i, object.source))   // lane U (Lurrus)
+                if (object.identity.owner == i &&
+                    (graveyard_cast_source(b, i, object.source) || has_mayhem(b, i, object)))   // lane U (Lurrus)
                     std::cout << " (may be cast from the graveyard this turn)";
                 show_permission_ids(b, acting, object.id);
                 std::cout << '\n';
@@ -792,7 +793,9 @@ static bool do_graveyard_cast(Battle& b, int player) {
     // Retrace from an emblem (Wrenn and Six) or a static ability (Six): a land card is discarded as
     // well. Lane Q: escape from a static ability (Underworld Breach): other cards are exiled.
     // Lane U (Lurrus): once each turn, for its mana cost; used ahead of a granted retrace or escape.
-    const bool lurrus = !definition.cast_from_graveyard && !any_card && graveyard_cast_source(b, player, definition) != 0;
+    const bool lurrus = !definition.cast_from_graveyard && !any_card &&
+        (graveyard_cast_source(b, player, definition) != 0 ||
+         has_mayhem(b, player, b.players[player].graveyard[location->index]));   // lane Y: or mayhem
     bool retrace = !lurrus && !definition.cast_from_graveyard && !any_card && has_granted_retrace(b, player, definition);
     const int granted_escape = !lurrus && !definition.cast_from_graveyard && !any_card
         ? granted_escape_exiles(b, player, definition) : 0;

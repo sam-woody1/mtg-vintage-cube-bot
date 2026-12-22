@@ -758,7 +758,9 @@ struct lister {
                 exiles > 0)
                 spells(object.source, object.id, false, {}, make, nullptr, exiles);
             // Lane U (Lurrus): once during each of your turns, for its mana cost.
-            if (!own && !any_card && object.identity.owner == player && graveyard_cast_source(b, player, object.source))
+            // (Lane Y: or mayhem.)
+            if (!own && !any_card && object.identity.owner == player &&
+                (graveyard_cast_source(b, player, object.source) || has_mayhem(b, player, object)))
                 spells(object.source, object.id, false, {}, make);
             for (const auto& ability : object.source->activated_abilities)
                 if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
