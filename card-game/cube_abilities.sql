@@ -4853,6 +4853,13 @@ INSERT INTO card_zone_replacements (card_id, position, kind, subtype)
     VALUES (1521, 1, 'enter_tapped_unless_control_subtype', 'Mountain');
 INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, produces, spend_restriction, exert) VALUES
     (1521, 1, '', '{R}', 'none', 0), (1521, 2, '{R}', '{R}{R}', 'creature_spells_haste', 1);
+
+-- Gemstone Caverns: If this card is in your opening hand and you're not the starting player, you may begin the game with
+-- Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand. / {T}: Add {C}.
+-- If Gemstone Caverns has a luck counter on it, instead add one mana of any color.
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1529, 1, 'begins_on_battlefield');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, variable)
+    VALUES (1529, 1, '{C}|{W}|{U}|{B}|{R}|{G}', 'luck_counter');
 -- (lane Y cube rows end)
 
 COMMIT;

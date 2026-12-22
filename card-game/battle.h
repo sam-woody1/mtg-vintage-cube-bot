@@ -114,6 +114,7 @@ struct Battle {
     // left, state-based checks give each permanent back to the player who controlled it before.
     struct borrowed_permanent { int permanent_id; int source_id; int borrower; int previous; };
     std::vector<borrowed_permanent> borrowed;
+    bool begin_choice = false;   // lane Y: opening_hand's last question (begin_with_card)
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order
     std::optional<engine_detail::zone_move_batch> zone_moves;
@@ -220,6 +221,11 @@ void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, u
                   int starting_player = 0);
 bool keep_hand(Battle& b, int player_index);
 bool mulligan(Battle& b, int player_index);
+// Lane Y (rule 103.6): once both hands are kept, the player who isn't the starting player may begin the game with a
+// begins_on_battlefield card of their hand on the battlefield (Battle::begin_choice). `exile_id`: the other hand card
+// exiled for it, 0 only with no other card. keep_hand declines.
+bool begin_with_card(Battle& b, int player_index, int card_id, int exile_id);
+bool can_begin_with(const card& c);
 bool put_on_bottom(Battle& b, int player_index, std::vector<int> hand_indexes);
 bool tap_for_mana (Battle& b, int player_index, int permanent_index);
 permanent* find_permanent(Battle& b, int id);   // nullptr if nothing has that id (it left the battlefield)

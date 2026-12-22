@@ -233,7 +233,8 @@ CREATE TABLE card_mana_abilities (
     remove_counter_kind TEXT,
     remove_counter_count INTEGER NOT NULL DEFAULT 0,
     sacrifice_if_no_counters INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_if_no_counters IN (0, 1)),
-    variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power')),
+    -- Lane Y: 'luck_counter': the first option, or any of the others instead while it has a luck counter.
+    variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power', 'luck_counter')),
     exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
     once_per_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_per_turn IN (0, 1)),
     gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),   -- lane R: as card_activated_abilities.gained
@@ -597,6 +598,7 @@ CREATE TABLE card_static_abilities (
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
         'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
+        'begins_on_battlefield',        -- lane Y (Gemstone Caverns): from the opening hand, not the starting player
         'play_from_library_top',        -- lane Y (Bolas's Citadel)
         'become_creature')),            -- lane Y (Kaito)
     affects TEXT CHECK (affects IN ('self', 'attached')),

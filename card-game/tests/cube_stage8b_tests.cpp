@@ -48,7 +48,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Life // Death",
     "The Super Hero Civil War",
     "Hawkeye, Master Marksman",
-    "Arena of Glory"};
+    "Arena of Glory",
+    "Gemstone Caverns"};
 
 namespace {
 target player_target(int player) {
@@ -1318,6 +1319,38 @@ void test_arena_of_glory(const std::vector<card>& deck, const std::vector<card>&
     f.next_upkeep_of(0);
     report(!f.object(arena)->tapped, name, "but it does the one after");
 }
+
+void test_gemstone_caverns(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Gemstone Caverns";
+    fixture f(deck, all);
+    const int plain = f.field(0, name);
+    const auto options = mana_abilities_of(f.b, *f.object(plain));
+    report(options.size() == 1 && options.front().options.size() == 1 && options.front().options.front().colorless_cost == 1,
+           name, "without the counter: {C}");
+    const card caverns = f.get(name);
+    std::vector<card> only(40, caverns);
+    const auto begin = [&](Battle& b, int starting) {
+        start_battle(b, only, only, 5, starting);
+        CHECK(keep_hand(b, starting) && b.step == turn_step::opening_hand);
+        CHECK(keep_hand(b, 1 - starting));
+    };
+    Battle b;
+    begin(b, 0);
+    report(b.step == turn_step::opening_hand && current_decision(b).player == 1, name, "the player who doesn't start is asked");
+    const int first = b.players[1].hand[0].id, second = b.players[1].hand[1].id;
+    report(!begin_with_card(b, 0, b.players[0].hand[0].id, b.players[0].hand[1].id), name, "not the starting player");
+    report(!begin_with_card(b, 1, first, first) && !begin_with_card(b, 1, first, 0), name, "another card must be exiled");
+    report(legal_game_actions(b).size() == 43, name, "each pair of cards, or none, is a legal action");
+    report(apply_game_action(b, {1, begin_action{first, second}}), name, "begins on the battlefield");
+    report(b.players[1].battlefield.size() == 1 && b.players[1].battlefield.front().counter_count("luck") == 1 &&
+               b.exile.size() == 1 && b.players[1].hand.size() == 5 && b.step != turn_step::opening_hand,
+           name, "with a luck counter; a card is exiled");
+    report(mana_abilities_of(b, b.players[1].battlefield.front()).front().options.size() == 5, name, "any color instead");
+    Battle declined;
+    begin(declined, 1);
+    report(keep_hand(declined, 0) && declined.players[0].battlefield.empty() && declined.players[0].hand.size() == 7 &&
+               declined.step != turn_step::opening_hand, name, "you may decline");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1351,4 +1384,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_super_hero_civil_war(deck, all);
     test_hawkeye(deck, all);
     test_arena_of_glory(deck, all);
+    test_gemstone_caverns(deck, all);
 }

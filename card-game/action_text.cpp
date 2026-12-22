@@ -10,7 +10,7 @@ const char* const action_names[] = {
     "keep", "mulligan", "bottom", "advance", "replacement", "search", "trigger", "pass", "play", "tap",
     "graveyard_cast", "permitted_cast", "activate", "attack", "block", "damage", "discard", "game_event",
     "mana", "look", "hand_choice", "optional", "color", "payment", "permanent_choice", "prepared_cast",
-    "copy_targets", "plot"};
+    "copy_targets", "plot", "begin"};
 static_assert(std::size(action_names) == std::variant_size_v<action_payload>, "a name for each action");
 
 struct writer {
@@ -96,6 +96,7 @@ template <class A> bool io(A& a, combat_damage_assignment& d) { return all(a, d.
 template <class A> bool io(A&, keep_action&) { return true; }
 template <class A> bool io(A&, mulligan_action&) { return true; }
 template <class A> bool io(A& a, bottom_action& x) { return all(a, x.object_ids); }
+template <class A> bool io(A& a, begin_action& x) { return all(a, x.object_id, x.exile_id); }
 template <class A> bool io(A&, advance_action&) { return true; }
 template <class A> bool io(A& a, replacement_action& x) { return all(a, x.request_id, x.choice); }
 template <class A> bool io(A& a, search_action& x) { return all(a, x.request_id, x.object_id); }

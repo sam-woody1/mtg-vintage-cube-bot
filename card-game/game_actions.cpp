@@ -3,6 +3,7 @@
 game_decision current_decision(const Battle& b) {
     if (b.step == turn_step::game_over) return {decision_kind::finished, -1};
     if (b.step == turn_step::opening_hand) {
+        // (With both hands kept, that is Battle::begin_choice, lane Y.)
         const int player = b.players[b.active_player].kept_hand ? 1 - b.active_player : b.active_player;
         return {decision_kind::opening_hand, player};
     }
@@ -103,6 +104,9 @@ struct dispatch {
     }
     bool operator()(mulligan_action) const {
         return decision == decision_kind::opening_hand && mulligan(b, player);
+    }
+    bool operator()(const begin_action& action) const {
+        return decision == decision_kind::opening_hand && begin_with_card(b, player, action.object_id, action.exile_id);
     }
     bool operator()(const bottom_action& action) const {
         const auto indexes = positions(action.object_ids, b.players[player].hand);

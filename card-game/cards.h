@@ -919,6 +919,7 @@ enum class mana_variable {
     none,
     imprinted_colors,   // "one mana of any of the exiled card's colors": the options that are a color of a
                         // card exiled with the source (link 'exiled_with_source'); no mana if there is none
+    luck_counter,       // lane Y: its first option, or one of the others instead while it has a luck counter
     source_power        // "X mana in any combination of {U} and/or {R}, where X is its power": its two
                         // options, X in all, option k being X-k of the first and k of the second
 };
@@ -1081,7 +1082,10 @@ enum class static_effect {
     // Lane Y (Bolas's Citadel): its controller may look at the top card of their library any time, and may
     // play lands and cast spells from there; a spell cast this way costs life equal to its mana value
     // rather than its mana cost.
-    play_from_library_top
+    play_from_library_top,
+    // Lane Y (Gemstone Caverns): "If this card is in your opening hand and you're not the starting player, you may
+    // begin the game with it on the battlefield with a luck counter on it. If you do, exile a card from your hand."
+    begins_on_battlefield
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);

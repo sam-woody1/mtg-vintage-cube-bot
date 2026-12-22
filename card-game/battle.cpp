@@ -1120,15 +1120,50 @@ bool put_on_bottom(Battle& b, int player_index, std::vector<int> hand_indexes){
     return true;
 }
 
+static void begin_first_turn(Battle& b) {
+    b.begin_choice = false;
+    b.step = turn_step::untap;
+    enter_step(b);
+}
+
+bool can_begin_with(const card& c) {
+    return std::any_of(c.statics.begin(), c.statics.end(), [](const static_ability& ability) {
+        return ability.effect == static_effect::begins_on_battlefield;
+    });
+}
+
+bool begin_with_card(Battle& b, int player_index, int card_id, int exile_id) {
+    if (!b.begin_choice || player_index != 1 - b.active_player) return false;
+    const auto& hand = b.players[player_index].hand;
+    const auto in_hand = [&hand](int id) {
+        return std::find_if(hand.begin(), hand.end(), [id](const card_instance& each) { return each.id == id; });
+    };
+    const auto chosen = in_hand(card_id);
+    if (chosen == hand.end() || !can_begin_with(chosen->source)) return false;
+    if (hand.size() == 1 ? exile_id != 0 : exile_id == card_id || in_hand(exile_id) == hand.end()) return false;
+    zone_destination destination{zone::battlefield, player_index};
+    destination.counter_kind = "luck";
+    destination.counters = 1;
+    engine_detail::move_card(b, card_id, destination);
+    if (exile_id != 0) engine_detail::move_card(b, exile_id, {zone::exile});
+    begin_first_turn(b);
+    return true;
+}
+
 bool keep_hand(Battle& b, int player_index){
+    if (b.begin_choice && player_index == 1 - b.active_player) {   // lane Y: begins with nothing
+        begin_first_turn(b);
+        return true;
+    }
     if (!is_choosing_hand(b, player_index)) return false; 
     Player& p = b.players[player_index];
     const int required = opening_hand_size - p.mulligans;
     if(p.hand.size() != static_cast<std::size_t>(required)) return false; 
     p.kept_hand = true;
     if (b.players[0].kept_hand && b.players[1].kept_hand){
-        b.step = turn_step::untap;
-        enter_step(b);
+        const auto& hand = b.players[1 - b.active_player].hand;
+        b.begin_choice = std::any_of(hand.begin(), hand.end(), [](const card_instance& each) { return can_begin_with(each.source); });
+        if (!b.begin_choice) begin_first_turn(b);
     }
     return true;
 }

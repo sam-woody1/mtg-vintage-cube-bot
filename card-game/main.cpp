@@ -1384,6 +1384,21 @@ int main(int argc, char* argv[]){
         return 1;
     }
     while(b.step ==turn_step::opening_hand){
+        if (b.begin_choice) {   // lane Y (Gemstone Caverns)
+            const int player = 1 - b.active_player;
+            const auto& hand = b.players[player].hand;
+            const auto card = std::find_if(hand.begin(), hand.end(), [](const auto& each) { return can_begin_with(each.source); });
+            std::cout << "Player " << player << ": begin the game with " << card->source->card_name
+                      << " on the battlefield, exiling another card from your hand? Its hand number, or -1 for no:\n";
+            show_hand(b.players[player]);
+            int index;
+            if (!read_int(index)) return 1;
+            if (index < 0) keep_hand(b, player);
+            else if (static_cast<std::size_t>(index) >= hand.size() ||
+                     !begin_with_card(b, player, card->id, hand.size() == 1 ? 0 : hand[index].id))
+                std::cout << "Invalid choice, try again.\n";
+            continue;
+        }
         for(int player = 0; player < 2; ++player){
             if(b.players[player].kept_hand) continue;
             std::cout << "Player " << player << ":\n";

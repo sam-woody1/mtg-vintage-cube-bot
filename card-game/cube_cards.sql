@@ -3906,6 +3906,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1528, 'Land');
 INSERT INTO card_supertypes VALUES (1528, 'Legendary');
 
+-- Gemstone Caverns (CubeList.txt line 529) https://scryfall.com/card/tsr/280/gemstone-caverns
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1529, 'Gemstone Caverns', '', 'If this card is in your opening hand and you''re not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.
+{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1529, 'Land');
+INSERT INTO card_supertypes VALUES (1529, 'Legendary');
+
 -- Gemstone Mine (CubeList.txt line 530) https://scryfall.com/card/dmr/247/gemstone-mine
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1530, 'Gemstone Mine', '', 'This land enters with three mining counters on it.

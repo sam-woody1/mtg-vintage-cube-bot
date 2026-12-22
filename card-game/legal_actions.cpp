@@ -798,6 +798,15 @@ struct lister {
         probe(keep_action{});
         probe(mulligan_action{});
         const auto& state = b.players[player];
+        if (b.begin_choice) {   // lane Y
+            for (const auto& each : state.hand)
+                if (can_begin_with(each.source)) {
+                    if (state.hand.size() == 1) probe(begin_action{each.id, 0});
+                    for (const auto& other : state.hand)
+                        if (other.id != each.id) probe(begin_action{each.id, other.id});
+                }
+            return;
+        }
         if (state.mulligans == 0 || state.mulligan_bottomed) return;
         std::vector<int> hand;
         for (const auto& object : state.hand) hand.push_back(object.id);

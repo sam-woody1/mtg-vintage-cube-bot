@@ -143,6 +143,9 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
             options.erase(std::remove_if(options.begin(), options.end(), [colors](const mana_cost& option) {
                 return (cost_colors(option) & colors) == 0;
             }), options.end());
+        } else if (ability.variable == mana_variable::luck_counter) {   // lane Y (Gemstone Caverns)
+            if (object.counter_count("luck") > 0) options.erase(options.begin());
+            else options.resize(1);
         } else if (ability.variable == mana_variable::source_power) {
             // "X mana in any combination of {U} and/or {R}, where X is its power": option k is X-k
             // of the first and k of the second. With power 0 or less there is nothing to add.

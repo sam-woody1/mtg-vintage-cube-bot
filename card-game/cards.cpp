@@ -1927,6 +1927,9 @@ static mana_ability read_mana_ability_row(const named_row& row, const std::strin
                         return single(option) && option.colorless_cost == 0;
                     }))
                     throw std::runtime_error("imprinted_colors chooses among single colored mana options");
+            } else if (variable == "luck_counter") {   // lane Y
+                ability.variable = mana_variable::luck_counter;
+                if (ability.options.size() < 2) throw std::runtime_error("luck_counter needs an option without the counter and others with it");
             } else if (variable == "source_power") {
                 // "X mana in any combination of {U} and/or {R}": two single-mana options.
                 ability.variable = mana_variable::source_power;
@@ -3899,7 +3902,8 @@ static static_ability read_static_row(const named_row& row) {
         {"connive_extra_draw", static_effect::connive_extra_draw},
         {"damage_heals", static_effect::damage_heals},
         {"spells_cant_be_countered", static_effect::spells_cant_be_countered},   // lane X
-        {"play_from_library_top", static_effect::play_from_library_top}};        // lane Y
+        {"play_from_library_top", static_effect::play_from_library_top},         // lane Y
+        {"begins_on_battlefield", static_effect::begins_on_battlefield}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -4113,8 +4117,9 @@ static static_ability read_static_row(const named_row& row) {
     } else if (names_players) {
         fail("cost_increase, draw_limit, sorcery_speed_casting and cant_cast_spells need a player");
     }
-    if (ability.effect == static_effect::play_from_library_top && row.supplied("condition"))   // lane Y
-        fail("play_from_library_top has no condition");
+    if ((ability.effect == static_effect::play_from_library_top || ability.effect == static_effect::begins_on_battlefield) &&
+        row.supplied("condition"))   // lane Y
+        fail("play_from_library_top and begins_on_battlefield have no condition");
     if (ability.effect == static_effect::spells_cant_be_countered &&
         (ability.player != trigger_player::you || row.supplied("condition")))
         fail("spells_cant_be_countered is for player 'you', with no condition");
