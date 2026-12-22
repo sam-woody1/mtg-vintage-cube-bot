@@ -200,6 +200,7 @@ struct resolution_progress {
     // Lane W: the exiled card (object ID) the controller chose for the current instruction (linked_to_graveyard,
     // play_marked_exiled), once chosen.
     std::optional<int> exiled_choice;
+    int times_paid = 0;   // lane Y, pay_one_repeatedly
     // Lane Y, exile_own_graveyard: whether the player is picking cards, and those picked so far (object IDs).
     bool picking = false;
     std::vector<int> picked{};

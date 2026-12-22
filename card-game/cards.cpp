@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"pay_one_repeatedly", effect_action::pay_one_repeatedly},   // lane Y
     {"fighters_fight", effect_action::fighters_fight},   // lane Y
     {"animate_lands", effect_action::animate_lands},   // lane Y
     {"airbend", effect_action::airbend},   // lane Y
@@ -1540,7 +1541,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (row.supplied("mode")) {
             e.mode = row.integer("mode");
             // A modal spell's, or a modal triggered or activated ability's (card_ability_modes).
-            if (e.mode < 1 || e.event == effect_event::reflexive || e.event == effect_event::delayed)
+            // (Lane Y: a reflexive ability's too, after pay_one_repeatedly: validate_ability_modes.)
+            if (e.mode < 1 || e.event == effect_event::delayed)
                 throw std::runtime_error("mode belongs to a spell's own effects or a triggered or activated ability's");
             // Lane X: 'target_controller' may follow a chosen target in the same mode (checked with the card).
             if (e.condition == effect_condition::if_you_did || e.condition == effect_condition::if_you_didnt ||
@@ -2339,7 +2341,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             return &earlier < &e &&
                    (earlier.optional || earlier.action == effect_action::pay_mana ||
                     earlier.action == effect_action::sacrifice || earlier.action == effect_action::pay_energy ||
-                    earlier.action == effect_action::sacrifice_source) &&   // lane Y
+                    earlier.action == effect_action::sacrifice_source ||   // lane Y
+                    earlier.action == effect_action::pay_one_repeatedly) &&
                    earlier.event == e.event && earlier.ability_index == e.ability_index;
         }))
         fail("if_you_did and if_you_didnt need an earlier 'you may' instruction or sacrifice in the same ability");
@@ -2773,6 +2776,10 @@ static void validate_effect_action(const card& c, const effect& e) {
                            earlier.ability_index == e.ability_index;
                 }))
                 fail("fighters_fight follows choose_fighter in the same ability");
+            break;
+        case effect_action::pay_one_repeatedly:   // lane Y (Hawkeye)
+            if (t != target_kind::you || e.amount <= 0 || e.optional || e.condition != effect_condition::none)
+                fail("pay_one_repeatedly has target 'you' and the most times to pay (it is a 'may' by itself)");
             break;
         case effect_action::airbend:   // lane Y
             if ((t != target_kind::creature && t != target_kind::permanent && t != target_kind::spell) || e.amount != 0 ||
@@ -4598,7 +4605,12 @@ static void validate_ability_modes(const card& c) {
     const auto fail = [&](const std::string& why) { throw std::runtime_error(c.card_name + ": " + why); };
     for (std::size_t i = 0; i < c.ability_modes.size(); ++i) {
         const auto& modal = c.ability_modes[i];
-        const bool ability = modal.event == effect_event::activated || modal.event == effect_event::triggered ||
+        // Lane Y (Hawkeye): "When you do, choose up to that many": a reflexive ability after pay_one_repeatedly.
+        const bool counted = modal.event == effect_event::reflexive && modal.rule.max_is_x &&
+            std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
+                return e.action == effect_action::pay_one_repeatedly;
+            });
+        const bool ability = counted || modal.event == effect_event::activated || modal.event == effect_event::triggered ||
                              preset_trigger(modal.event) != nullptr;
         if (!ability) fail("card_ability_modes is for a triggered or activated ability");
         for (std::size_t j = 0; j < i; ++j)
@@ -4625,8 +4637,8 @@ static void validate_ability_modes(const card& c) {
             if (belongs(e) && e.mode == 0) fail("every instruction of a modal ability belongs to a mode");
         // Lane U: "choose up to X" (X the source permanent's): choose_min 0, choose_max every mode.
         if (rule.max_is_x &&
-            (rule.choose_min != 0 || rule.choose_max != rule.count || modal.event != effect_event::triggered ||
-             !permanent_has_x(c)))
+            (rule.choose_min != 0 || rule.choose_max != rule.count ||
+             (!counted && (modal.event != effect_event::triggered || !permanent_has_x(c)))))
             fail("max_x is a permanent with X's triggered ability, choosing 0 up to every mode");
         // Lane X (Ertai Resurrected): a triggered ability may "choose up to one": choose_min 0.
         if (rule.choose_min < 1 && !rule.max_is_x && (modal.event != effect_event::triggered || rule.choose_max != 1))

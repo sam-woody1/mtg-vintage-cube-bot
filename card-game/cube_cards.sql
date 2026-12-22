@@ -1412,6 +1412,18 @@ INSERT INTO card_types VALUES (1199, 'Creature');
 INSERT INTO card_subtypes VALUES (1199, 'Human'), (1199, 'Rogue');
 INSERT INTO card_keywords VALUES (1199, 'menace');
 
+-- Hawkeye, Master Marksman (CubeList.txt line 200) https://scryfall.com/card/msh/130/hawkeye-master-marksman
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1200, 'Hawkeye, Master Marksman', '{1}{R}', 'Reach, first strike
+Trick Arrows — Whenever Hawkeye becomes tapped, you may pay {1} up to three times. When you do, choose up to that many —
+• Net — Target creature can''t block this turn.
+• Explosive — Hawkeye deals 2 damage to target player.
+• Boomerang — Discard a card, then draw a card.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1200, 'Creature');
+INSERT INTO card_supertypes VALUES (1200, 'Legendary');
+INSERT INTO card_subtypes VALUES (1200, 'Human'), (1200, 'Archer'), (1200, 'Hero');
+INSERT INTO card_keywords VALUES (1200, 'reach'), (1200, 'first_strike');
+
 -- Hexing Squelcher (CubeList.txt line 201) https://scryfall.com/card/ecl/145/hexing-squelcher
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1201, 'Hexing Squelcher', '{1}{R}', 'This spell can''t be countered.

@@ -4832,6 +4832,20 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
          'grant_keyword', 'vigilance', NULL, NULL),
     (1433, 1, 'triggered', 'choose_fighter', 0, 'creature', 3, 'you_control', NULL, 1, NULL, NULL, NULL, NULL, NULL, NULL),
     (1433, 2, 'triggered', 'fighters_fight', 0, 'creature', 3, NULL, 1, 1, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Hawkeye, Master Marksman: Reach, first strike / Trick Arrows — Whenever Hawkeye becomes tapped, you may pay {1} up to
+-- three times. When you do, choose up to that many — • Net — Target creature can't block this turn. • Explosive —
+-- Hawkeye deals 2 damage to target player. • Boomerang — Discard a card, then draw a card.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1200, 1, 'becomes_tapped', 'self');
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max, max_x)
+    VALUES (1200, 'reflexive', 2, 0, 3, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mode, condition) VALUES
+    (1200, 1, 'triggered', 'pay_one_repeatedly', 3, 'you', 1, NULL, NULL),
+    (1200, 2, 'triggered', 'reflexive_trigger', 2, 'none', 1, NULL, 'if_you_did'),
+    (1200, 1, 'reflexive', 'cant_block', 0, 'creature', 2, 1, NULL),
+    (1200, 2, 'reflexive', 'damage', 2, 'player', 2, 2, NULL),
+    (1200, 3, 'reflexive', 'discard', 1, 'you', 2, 3, NULL),
+    (1200, 4, 'reflexive', 'draw', 1, 'you', 2, 3, NULL);
 -- (lane Y cube rows end)
 
 COMMIT;

@@ -319,7 +319,9 @@ enum class effect_action {
     // The Super Hero Civil War III: the creature that a later fighters_fight row of the ability has fight its target.
     choose_fighter,
     // The choose_fighter creature fights this target.
-    fighters_fight
+    fighters_fight,
+    // Hawkeye: "you may pay {1} up to three times" (target you, amount: the most times); if_you_did rows follow, and a reflexive ability it sets up has X = the times paid.
+    pay_one_repeatedly
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

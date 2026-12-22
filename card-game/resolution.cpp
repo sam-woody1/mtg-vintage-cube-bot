@@ -1119,6 +1119,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             stack_entry reflexive{stack_entry_kind::trigger, entry.controller, entry.source, effect_event::reflexive,
                                   {}, instruction.amount};
             reflexive.source_object_id = entry.source_object_id;
+            reflexive.x = progress.times_paid;   // lane Y (Hawkeye): "choose up to that many"
             // "X is that creature's power": the creature the ability sacrificed.
             reflexive.sacrificed = progress.sacrificed;
             if (progress.sacrificed) reflexive.event_amount = std::max(progress.sacrificed->power, 0);
@@ -2290,6 +2291,26 @@ void engine_detail::resume_resolution(Battle& b) {
                 return;
             }
             progress.did_optional = progress.energy_paid > 0;
+            ++progress.next_effect;
+            continue;
+        }
+        if (instruction.action == effect_action::pay_one_repeatedly) {   // lane Y (Hawkeye)
+            bool done = false;
+            if (progress.payment_answer) {
+                if (*progress.payment_answer) ++progress.times_paid;
+                done = !*progress.payment_answer || progress.times_paid >= instruction.amount;
+                progress.payment_answer.reset();
+            } else {
+                progress.times_paid = 0;
+            }
+            if (!done) {
+                mana_cost one;
+                one.generic_cost = 1;
+                progress.choice = mana_payment_request{b.priority.next_search_id++, entry.controller,
+                                                       entry.source->card_name, {}, one};
+                return;
+            }
+            progress.did_optional = progress.times_paid > 0;
             ++progress.next_effect;
             continue;
         }

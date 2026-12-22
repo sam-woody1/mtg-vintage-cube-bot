@@ -46,7 +46,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Aang's Iceberg",
     "Aang, Swift Savior // Aang and La, Ocean's Fury",
     "Life // Death",
-    "The Super Hero Civil War"};
+    "The Super Hero Civil War",
+    "Hawkeye, Master Marksman"};
 
 namespace {
 target player_target(int player) {
@@ -1257,6 +1258,43 @@ void test_super_hero_civil_war(const std::vector<card>& deck, const std::vector<
     report(!f.object(bear) && !f.object(target_bear), name, "both deal damage");
     report(!f.object(saga) && f.object(second)->controller == 1, name, "the Saga leaves: the creature goes back");
 }
+
+void test_hawkeye(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Hawkeye, Master Marksman";
+    const auto pay = [&](fixture& f, int times, int mana) {
+        const int hawkeye = f.field(0, name);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, mana);
+        engine_detail::tap_permanent(f.b, hawkeye);
+        engine_detail::grant_priority(f.b, 0);
+        f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, mana);
+        resolve_pending(f.b);
+        int asked = 0;
+        for (; asked < 5 && mana_payment_player(f.b) == 0; ++asked) {
+            const auto view = mana_payment_for(f.b, 0);
+            if (!view || !choose_mana_payment(f.b, 0, view->request_id, asked < times)) break;
+        }
+        return asked;
+    };
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    report(pay(f, 3, 3) == 3, name, "becomes tapped: pay {1} three times");
+    CHECK(trigger_choice_player(f.b) == 0);
+    report(choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}, player_target(1)}, {}, {1, 2}), name, "two of up to three modes");
+    resolve_pending(f.b);
+    report(f.b.players[1].life == 18, name, "Explosive: 2 damage to a player");
+    fixture g(deck, all);
+    report(pay(g, 1, 3) == 2, name, "paid once, then declined");
+    CHECK(trigger_choice_player(g.b) == 0);
+    report(!choose_trigger(g.b, 0, 0, {player_target(1)}, {}, {2, 3}), name, "no more modes than payments");
+    const std::size_t hand = g.hand(0);
+    report(choose_trigger(g.b, 0, 0, {}, {}, {3}), name, "Boomerang");
+    resolve_pending(g.b);
+    if (const auto view = hand_choice_for(g.b, 0)) CHECK(choose_hand_cards(g.b, 0, view->request_id, default_hand_choice(*view)));
+    resolve_pending(g.b);
+    report(g.hand(0) == hand && g.b.players[0].graveyard.size() == 1, name, "discard a card, then draw a card");
+    fixture h(deck, all);
+    report(pay(h, 0, 3) == 1 && trigger_choice_player(h.b) != 0 && h.b.priority.stack.empty(), name, "nothing paid: nothing more");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1288,4 +1326,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_aang(deck, all);
     test_life_death(deck, all);
     test_super_hero_civil_war(deck, all);
+    test_hawkeye(deck, all);
 }

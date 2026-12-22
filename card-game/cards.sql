@@ -1268,6 +1268,8 @@ CREATE TABLE card_triggers (
 --   still lands (Life // Death).
 --   choose_fighter (a chosen 'creature' target, amount 0), then fighters_fight (a chosen 'creature' target, amount 0):
 --   "Target creature you control fights up to one other target creature".
+--   pay_one_repeatedly (target 'you', amount N): you may pay {1} up to N times, asked one at a time. 'if_you_did' rows
+--   follow a payment, and a reflexive_trigger row's ability has X = the times paid ("choose up to that many").
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it
