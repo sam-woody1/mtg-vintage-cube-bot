@@ -311,7 +311,9 @@ enum class effect_action {
     // Karn +1: reveal your top two cards; an opponent chooses one for your hand, and the other is exiled with a silver counter on it.
     reveal_two_opponent_chooses,
     // Karn -1: put a card you own with a silver counter on it from exile into your hand (you choose which).
-    silver_to_hand
+    silver_to_hand,
+    // Airbend (a chosen creature or spell): exile it; while it is exiled, its owner may cast it for {2} rather than its mana cost.
+    airbend
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may

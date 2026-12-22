@@ -1156,6 +1156,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             b.players[entry.controller].mana.red += roll <= 6 ? 4 : roll <= 14 ? 5 : 6;
             return false;
         }
+        case effect_action::airbend: {   // lane Y (Aang)
+            int id = chosen.stack_id;
+            if (id > 0 ? !find_spell(b, id) : chosen.player_index < 0 || chosen.permanent_index < 0) return false;
+            if (id <= 0) id = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+            const auto location = locate_card(b, id);
+            const int owner = location ? identity_at(b, *location).owner : -1;
+            const auto exiled = move_card(b, id, {zone::exile});
+            mana_cost two;
+            two.generic_cost = 2;
+            if (exiled && owner >= 0) grant_temporary_cast_permission(b, owner, *exiled, two, false, true);
+            return must_wait();
+        }
         case effect_action::return_it_tapped: {   // lane Y (earthbend)
             const auto location = locate_card(b, entry.event_moved_id);
             if (!location || (location->area != zone::graveyard && location->area != zone::exile)) return false;

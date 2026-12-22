@@ -4792,6 +4792,22 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1057, 1, 'triggered', 'exile', 0, 'permanent', 1, 'nonland another', 1, 'until_source_leaves', NULL),
     (1057, 1, 'activated', 'sacrifice_source', 0, 'none', 2, NULL, NULL, NULL, NULL),
     (1057, 2, 'activated', 'scry', 2, 'you', 2, NULL, NULL, NULL, 'if_you_did');
+
+-- Aang, Swift Savior: Flash / Flying / When Aang enters, airbend up to one other target creature or spell. (Exile it.
+-- While it's exiled, its owner may cast it for {2} rather than its mana cost.) / Waterbend {8}: Transform Aang.
+-- (The one "up to one" target is two modes, as in Ertai Resurrected.)
+-- Aang and La, Ocean's Fury: Reach, trample / Whenever Aang and La attack, put a +1/+1 counter on each tapped creature
+-- you control.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1376, 1, 'enters', 'self'), (4376, 1, 'attacks', 'self');
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max) VALUES (1376, 'triggered', 1, 0, 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, waterbend) VALUES (1376, 2, '{8}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mode, target_filter,
+                          counter_kind) VALUES
+    (1376, 1, 'triggered', 'airbend', 0, 'creature', 1, 1, 'another', NULL),
+    (1376, 2, 'triggered', 'airbend', 0, 'spell', 1, 2, NULL, NULL),
+    (1376, 1, 'activated', 'transform', 0, 'self', 2, NULL, NULL, NULL),
+    (4376, 1, 'triggered', 'put_counters', 1, 'each_creature', 1, NULL, 'tapped you_control', '+1/+1');
 -- (lane Y cube rows end)
 
 COMMIT;

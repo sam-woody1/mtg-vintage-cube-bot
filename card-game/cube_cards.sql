@@ -2722,6 +2722,26 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1375, 'No More Lies', '{W}{U}', 'Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner''s graveyard.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1375, 'Instant');
 
+-- Aang, Swift Savior // Aang and La, Ocean's Fury (CubeList.txt line 376) https://scryfall.com/card/tla/204/aang-swift-savior-aang-and-la-oceans-fury
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1376, 'Aang, Swift Savior', '{1}{W}{U}', 'Flash
+Flying
+When Aang enters, airbend up to one other target creature or spell. (Exile it. While it''s exiled, its owner may cast it for {2} rather than its mana cost.)
+Waterbend {8}: Transform Aang.', 2, 3, NULL);
+INSERT INTO card_types VALUES (1376, 'Creature');
+INSERT INTO card_supertypes VALUES (1376, 'Legendary');
+INSERT INTO card_subtypes VALUES (1376, 'Human'), (1376, 'Avatar'), (1376, 'Ally');
+INSERT INTO card_keywords VALUES (1376, 'flying'), (1376, 'flash');
+-- Aang, Swift Savior // Aang and La, Ocean's Fury, face Aang and La, Ocean's Fury (CubeList.txt line 376) https://scryfall.com/card/tla/204/aang-swift-savior-aang-and-la-oceans-fury
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4376, 'Aang and La, Ocean''s Fury', '', 'Reach, trample
+Whenever Aang and La attack, put a +1/+1 counter on each tapped creature you control.', 5, 5, NULL, 1);
+INSERT INTO card_types VALUES (4376, 'Creature');
+INSERT INTO card_supertypes VALUES (4376, 'Legendary');
+INSERT INTO card_subtypes VALUES (4376, 'Avatar'), (4376, 'Spirit'), (4376, 'Ally');
+INSERT INTO card_keywords VALUES (4376, 'reach'), (4376, 'trample');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1376, 4376, 'transform', '');
+
 -- King T'Challa // Black Panther, Hope Enduring (CubeList.txt line 377) https://scryfall.com/card/msh/219/king-tchalla-black-panther-hope-enduring
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1377, 'King T''Challa', '{1}{W}{U}', 'Flash

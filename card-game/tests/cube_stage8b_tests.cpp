@@ -43,7 +43,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "\"Name Sticker\" Goblin",
     "Etali, Primal Conqueror // Etali, Primal Sickness",
     "Karn, Scion of Urza",
-    "Aang's Iceberg"};
+    "Aang's Iceberg",
+    "Aang, Swift Savior // Aang and La, Ocean's Fury"};
 
 namespace {
 target player_target(int player) {
@@ -1137,6 +1138,59 @@ void test_aangs_iceberg(const std::vector<card>& deck, const std::vector<card>& 
     g.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 3);
     report(activate_ability(g.b, 0, other, 2, {}, {}), name, "or all mana");
 }
+
+void test_aang(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Aang, Swift Savior";
+    fixture f(deck, all);
+    const int bear = f.field(1, "Grizzly Bear");
+    CHECK(f.start(0, name, pool_of(1, 1, 0, 0, 0, 1)) != 0);
+    pass_pair(f.b);
+    CHECK(trigger_choice_player(f.b) == 0);
+    report(choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}, {}, {1}), name, "enters: airbend a creature");
+    resolve_pending(f.b);
+    report(!f.object(bear) && f.b.exile.size() == 1, name, "it is exiled");
+    const int exiled = f.b.exile.empty() ? 0 : f.b.exile.front().id;
+    f.next_upkeep_of(1);
+    advance_to(f.b, turn_step::main1);
+    const auto options = temporary_cast_options(f.b, 1, exiled);
+    report(options.size() == 1 && options.front().alternate_cost && options.front().alternate_cost->generic_cost == 2 &&
+               options.front().alternate_cost->mana_value() == 2 && temporary_cast_options(f.b, 0, exiled).empty(),
+           name, "its owner may cast it for {2}, on a later turn too");
+
+    fixture g(deck, all);
+    const int bolt = g.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
+    CHECK(bolt != 0);
+    CHECK(g.start(0, name, pool_of(1, 1, 0, 0, 0, 1)) != 0);
+    pass_pair(g.b);
+    target spell;
+    spell.stack_id = g.b.priority.stack.empty() ? 0 : g.b.priority.stack.front().id;
+    CHECK(trigger_choice_player(g.b) == 0);
+    report(choose_trigger(g.b, 0, 0, {spell}, {}, {2}), name, "or a spell");
+    resolve_pending(g.b);
+    report(g.b.players[1].life == 20 && g.b.exile.size() == 1 && g.b.players[0].graveyard.empty(), name, "the spell is exiled");
+
+    fixture h(deck, all);
+    const int aang = h.field(0, name);
+    std::vector<int> help;
+    for (int i = 0; i < 7; ++i) help.push_back(h.field(0, "Sol Ring"));
+    help.push_back(aang);
+    engine_detail::grant_priority(h.b, 0);
+    activation_payment payment;
+    payment.choice.tap_ids = help;
+    report(activate_ability(h.b, 0, aang, 2, {}, payment), name, "waterbend {8}, tapping Aang too");
+    resolve_pending(h.b);
+    report(h.power(aang) == 5 && current_has_keyword(h.b, *h.object(aang), keyword::reach), name, "Aang and La: 5/5 with reach");
+    h.find(aang)->tapped = false;
+    h.find(aang)->summoning_sick = false;
+    const int idle = h.field(0, "Grizzly Bear");
+    const int resting = h.field(0, "Grizzly Bear");
+    h.find(resting)->tapped = true;
+    advance_to(h.b, turn_step::declare_attackers);
+    CHECK(declare_attackers(h.b, {h.index_of(0, aang)}));
+    resolve_pending(h.b);
+    report(h.counters(aang, "+1/+1") == 1 && h.counters(resting, "+1/+1") == 1 && h.counters(idle, "+1/+1") == 0, name,
+           "attack: a +1/+1 counter on each tapped creature you control");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1165,4 +1219,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_etali(deck, all);
     test_karn_scion(deck, all);
     test_aangs_iceberg(deck, all);
+    test_aang(deck, all);
 }
