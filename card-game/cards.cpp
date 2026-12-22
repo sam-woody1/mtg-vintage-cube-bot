@@ -340,6 +340,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"exile_until_nonland_cast", effect_action::exile_until_nonland_cast},   // lane Y
     {"reveal_two_opponent_chooses", effect_action::reveal_two_opponent_chooses},   // lane Y
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
+    {"copy_trigger", effect_action::copy_trigger},   // lane Y
     {"name_card_reveal", effect_action::name_card_reveal},   // lane Y
     {"widow_exile", effect_action::widow_exile},   // lane Y
     {"exile_hand_or_chosen", effect_action::exile_hand_or_chosen},   // lane Y
@@ -2566,7 +2567,8 @@ static void validate_effect_action(const card& c, const effect& e) {
     if (e.action == effect_action::counter && t != target_kind::spell && t != target_kind::targeting_object &&
         t != target_kind::ability && t != target_kind::spell_or_ability)
         fail("counter requires a spell or ability target, or targeting_object");
-    if (t == target_kind::ability && e.action != effect_action::counter) fail("target 'ability' is for counter");
+    if (t == target_kind::ability && e.action != effect_action::counter && e.action != effect_action::copy_trigger)
+        fail("target 'ability' is for counter and copy_trigger");
     if (t == target_kind::spell_or_ability &&   // lane X (Ertai Resurrected)
         (e.action != effect_action::counter || !e.filter.alternatives.empty() || e.counter().unless_pays ||
          e.counter().unless_pays_life != 0 || e.counter().destination != spell_destination::graveyard))
@@ -2799,6 +2801,10 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::name_card_reveal:   // lane Y (Tamiyo)
             if (t != target_kind::none || e.amount <= 0 || e.optional)
                 fail("name_card_reveal has target 'none' and how many cards to reveal");
+            break;
+        case effect_action::copy_trigger:   // lane Y
+            if (t != target_kind::ability || e.amount <= 0 || e.optional)
+                fail("copy_trigger has target 'ability' and how many copies to make");
             break;
         case effect_action::choose_fighter:   // lane Y
         case effect_action::fighters_fight:
@@ -3806,6 +3812,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (ability.sticker_goblin && (condition.event != trigger_event::enters ||
                                    condition.subject != trigger_subject::self || ability.granted))
         throw std::runtime_error("sticker_goblin is for a creature's own enters trigger");
+    ability.if_cast_noncreature = row.flag("if_cast_noncreature");   // lane Y
+    if (ability.if_cast_noncreature && ability.granted)
+        throw std::runtime_error("if_cast_noncreature is for a permanent's own trigger");
     ability.if_gained_life = row.flag("if_gained_life");   // lane Y
     if (ability.if_gained_life && ability.granted)
         throw std::runtime_error("if_gained_life is for a permanent's own trigger");

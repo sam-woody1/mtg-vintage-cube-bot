@@ -4943,6 +4943,15 @@ INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES (1
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1438, 1, 'activated', 'name_card_reveal', 4, 'none', 1),
     (1438, 1, 'activated', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 2);
+
+-- Mister Fantastic: Reach, vigilance / At the beginning of combat on your turn, if you've cast a noncreature spell this
+-- turn, draw a card. / {R}{G}{W}{U}, {T}: Copy target triggered ability you control twice. You may choose new targets
+-- for the copies.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, if_cast_noncreature)
+    VALUES (1447, 1, 'step_begins', 'any', 'you', 'begin_combat', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1447, 1, '{R}{G}{W}{U}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1447, 1, 'triggered', 'draw', 1, 'you', 1), (1447, 1, 'activated', 'copy_trigger', 2, 'ability', 1);
 -- (lane Y cube rows end)
 
 COMMIT;

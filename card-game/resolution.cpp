@@ -2101,9 +2101,10 @@ void engine_detail::resume_resolution(Battle& b) {
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
-        if (instruction.action == effect_action::copy_spell) {
+        if (instruction.action == effect_action::copy_spell || instruction.action == effect_action::copy_trigger) {
             if (resolve_copy_spell(b, entry, progress, instruction)) return;
-            if (instruction.target == target_kind::spell) ++progress.next_target;   // lane U (Lutri)
+            if (instruction.target == target_kind::spell || instruction.target == target_kind::ability)
+                ++progress.next_target;   // lane U (Lutri), lane Y
             ++progress.next_effect;
             continue;
         }

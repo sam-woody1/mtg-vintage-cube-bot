@@ -19,6 +19,14 @@ std::shared_ptr<const stack_entry> spell_to_copy(const Battle& b, const stack_en
             return std::make_shared<const stack_entry>(*live);
         return nullptr;
     }
+    if (instruction.action == effect_action::copy_trigger) {   // lane Y (Mister Fantastic)
+        const auto at = progress.next_target;
+        if (at >= entry.targets.size() || at >= progress.legal_targets.size() || !progress.legal_targets[at])
+            return nullptr;
+        if (const auto* live = engine_detail::find_stack_entry(b, entry.targets[at].stack_id))
+            return std::make_shared<const stack_entry>(*live);
+        return nullptr;
+    }
     if (entry.kind == stack_entry_kind::spell) return std::make_shared<const stack_entry>(entry);
     if (const auto* live = engine_detail::find_spell(b, entry.event_object_id))
         return std::make_shared<const stack_entry>(*live);
@@ -26,7 +34,10 @@ std::shared_ptr<const stack_entry> spell_to_copy(const Battle& b, const stack_en
 }
 
 std::vector<target_spec> copy_specs(const stack_entry& copy) {
-    return targets_needed(copy.source, copy.event, copy.ability_index, 0, copy.modes, copy.division.size());
+    // (Lane Y: a triggered ability's own source matters: "another target".)
+    return targets_needed(copy.source, copy.event, copy.ability_index,
+                          copy.kind == stack_entry_kind::spell ? 0 : copy.source_object_id, copy.modes,
+                          copy.kind == stack_entry_kind::spell ? copy.division.size() : engine_detail::counted_targets(copy));
 }
 
 bool same_object(const stack_target& a, const stack_target& b) {
@@ -41,6 +52,10 @@ void put_copy_on_stack(Battle& b, stack_entry copy) {
     auto& stack = b.priority.stack;
     const auto at = b.priority.resolving && !stack.empty() ? stack.end() - 1 : stack.end();
     const stack_entry placed = *stack.insert(at, std::move(copy));
+    if (placed.kind != stack_entry_kind::spell) {   // lane Y: an ability isn't cast
+        engine_detail::raise_targeting_events(b, placed);
+        return;
+    }
     engine_detail::game_event copied{trigger_event::cast, placed.id, placed.controller, {}, trigger_zone::stack};
     copied.object = card_filter_subject(placed.source, placed.controller, placed.x);
     copied.copy = true;
@@ -136,7 +151,7 @@ bool engine_detail::resolve_copy_spell(Battle& b, const stack_entry& entry, reso
         copy.controller = copier;
         copy.copy = true;
         copy.physical_card.reset();
-        copy.cast_spell.reset();
+        if (copy.kind == stack_entry_kind::spell) copy.cast_spell.reset();
         copy.uncounterable = false;   // "can't be countered" came from how the original was paid for
         if (!copy.targets.empty()) {
             progress.choice = copy_target_request{b.priority.next_search_id++, copier, std::move(copy)};

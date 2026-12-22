@@ -334,7 +334,9 @@ enum class effect_action {
     widow_exile,
     // Tamiyo: choose a nonland card name, then reveal the top `amount` cards of your library: those with that name go
     // to your hand, the rest to your graveyard.
-    name_card_reveal
+    name_card_reveal,
+    // Mister Fantastic: copy target triggered ability you control `amount` times; you may choose new targets.
+    copy_trigger
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -1019,6 +1021,7 @@ struct triggered_ability {
     // Lane Y ("Name Sticker" Goblin): "from anywhere other than a graveyard or exile, if it's on the battlefield and
     // you control 9 or fewer creatures named" as it is.
     bool sticker_goblin = false;
+    bool if_cast_noncreature = false;   // lane Y: "if you've cast a noncreature spell this turn"
     bool if_gained_life = false;   // lane Y: "if you gained life this turn"
     bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
     bool fewer_creatures = false;
@@ -1389,6 +1392,7 @@ struct target_spec {
     bool owner_controls_previous = false;
     // Lane Y: "with total mana value N or less": the limit for the chosen targets of its group (-1: none).
     int group_mana_value = -1;
+    bool own_trigger = false;   // lane Y (copy_trigger): only a triggered ability its controller controls
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.

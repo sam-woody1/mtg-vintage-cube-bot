@@ -89,6 +89,7 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
                          printed_colors(c), when == effect_event::cast, e.target_optional, e.target_group};
         spec.source_instant = when == effect_event::cast && c.has_type(card_type::instant);   // lane U
         spec.group_mana_value = e.group_mana_value;   // lane Y
+        spec.own_trigger = e.action == effect_action::copy_trigger;
         spec.owner_controls_previous = e.action == effect_action::weld && is_graveyard_card_target(e.target);   // lane Y
         if (e.targets_x) {
             // "X target lands": X of them (`divided_targets` carries X), all different.
@@ -307,9 +308,11 @@ bool finds_spell(const Battle& b, const target_spec& spec, int controller, int r
 }
 
 // An activated or triggered ability on the stack (mana abilities never are).
-bool finds_ability(const Battle& b, int required_id = 0) {
+// `trigger_of` (lane Y): only a triggered ability this player controls (-1: any ability).
+bool finds_ability(const Battle& b, int required_id = 0, int trigger_of = -1) {
     return std::any_of(b.priority.stack.begin(), b.priority.stack.end(), [&](const stack_entry& entry) {
-        return entry.id > 0 && entry.kind != stack_entry_kind::spell && (required_id == 0 || entry.id == required_id);
+        return entry.id > 0 && entry.kind != stack_entry_kind::spell &&
+               (trigger_of < 0 || (entry.kind == stack_entry_kind::trigger && entry.controller == trigger_of)) && (required_id == 0 || entry.id == required_id);
     });
 }
 
@@ -368,7 +371,8 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
     }
     if (t.exile_id != 0) return false;
     if (kind == target_kind::ability)
-        return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 && finds_ability(b, t.stack_id);
+        return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
+               finds_ability(b, t.stack_id, spec.own_trigger ? controller : -1);
     if (kind == target_kind::spell_or_ability)   // lane X
         return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
                (finds_ability(b, t.stack_id) || finds_spell(b, spec, controller, t.stack_id));
@@ -456,7 +460,7 @@ bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, i
         if (is_graveyard_card_target(kind)) return finds_graveyard_card(b, spec, controller);
         if (kind == target_kind::exile_card) return finds_exiled_card(b, spec, controller);
         if (kind == target_kind::spell) return finds_spell(b, spec, controller);
-        if (kind == target_kind::ability) return finds_ability(b);
+        if (kind == target_kind::ability) return finds_ability(b, 0, spec.own_trigger ? controller : -1);
         if (kind == target_kind::spell_or_ability) return finds_ability(b) || finds_spell(b, spec, controller);
         // A player is a legal choice unless it has protection from everything (rule 702.16b), as
         // is_valid_target decides: "target opponent" with that opponent protected has no legal target.

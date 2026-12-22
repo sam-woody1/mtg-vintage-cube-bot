@@ -753,6 +753,8 @@ CREATE TABLE card_triggers (
     -- the battlefield and you control 9 or fewer creatures" with its name.
     sticker_goblin INTEGER NOT NULL DEFAULT 0 CHECK (sticker_goblin IN (0, 1)),
     -- Lane Y: 1, an intervening "if you gained life this turn" (which can't stop being true that turn).
+    -- Lane Y: 1, an intervening "if you've cast a noncreature spell this turn".
+    if_cast_noncreature INTEGER NOT NULL DEFAULT 0 CHECK (if_cast_noncreature IN (0, 1)),
     if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
     -- Lane Y: 1, "whenever this creature attacks for the first time each turn" (attacks, subject 'self').
     first_attack_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (first_attack_each_turn IN (0, 1)),
@@ -1294,6 +1296,8 @@ CREATE TABLE card_triggers (
 --   name_card_reveal (target 'none', amount N): choose a nonland card name, then reveal the top N cards of your library.
 --   Put all cards with that name into your hand and the rest into your graveyard. The names offered are those of the
 --   nonland cards the player owns (Tamiyo, Collector of Tales).
+--   copy_trigger (a chosen 'ability' target, amount N): copy target triggered ability you control N times. You may
+--   choose new targets for the copies (Mister Fantastic).
 --   copy_chosen_token (target 'none', amount 0): create a token that's a copy of a non-Saga token you control,
 --   chosen as it resolves (Good King Mog).
 --   reveal_top_land (target 'none', amount 0): reveal the top card of your library; if it's a land card, put it

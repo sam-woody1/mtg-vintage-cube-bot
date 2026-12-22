@@ -56,7 +56,8 @@ const std::vector<std::string> cube_stage8b_cards_with_tests = {
     "Emperor of Bones",
     "Cloak and Dagger, Entwined",
     "Black Widow, Super Spy",
-    "Tamiyo, Collector of Tales"};
+    "Tamiyo, Collector of Tales",
+    "Mister Fantastic"};
 
 namespace {
 target player_target(int player) {
@@ -1576,6 +1577,55 @@ void test_tamiyo_collector(const std::vector<card>& deck, const std::vector<card
     resolve_pending(g.b);
     report(g.count(1, "Grizzly Bear") == 1, name, "or sacrifice");
 }
+
+void test_mister_fantastic(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Mister Fantastic";
+    fixture f(deck, all);
+    const int fantastic = f.field(0, name);
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::begin_combat);
+    report(f.b.priority.stack.empty(), name, "no noncreature spell cast: no card");
+    f.next_upkeep_of(0);
+    advance_to(f.b, turn_step::main1);
+    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}));
+    advance_to(f.b, turn_step::begin_combat);
+    report(f.b.priority.stack.size() == 1, name, "having cast one: the trigger");
+    if (f.b.priority.stack.empty()) return;
+    const std::size_t hand = f.hand(0);
+    target trigger{-1, -1};
+    trigger.stack_id = f.b.priority.stack.back().id;
+    f.b.players[0].mana = pool_of(1, 1, 0, 1, 1, 0);
+    report(activate_ability(f.b, 0, fantastic, 1, {trigger}), name, "copy target triggered ability you control");
+    pass_pair(f.b);
+    report(f.b.priority.stack.size() == 3, name, "twice");
+    resolve_pending(f.b);
+    report(f.hand(0) == hand + 3, name, "three cards");
+
+    // Copies of a trigger with a target: Wan Shi Tong's.
+    fixture g(deck, all);
+    const int second = g.field(0, name);
+    std::vector<int> bears;
+    for (int i = 0; i < 3; ++i) bears.push_back(g.field(1, "Grizzly Bear"));
+    CHECK(g.start(0, "Wan Shi Tong, All-Knowing", pool_of(0, 2, 0, 0, 0, 3)) != 0);
+    pass_pair(g.b);
+    CHECK(choose_trigger(g.b, 0, 0, {target{1, g.index_of(1, bears[0])}}));
+    target enters{-1, -1};
+    enters.stack_id = g.b.priority.stack.back().id;
+    g.b.players[0].mana = pool_of(1, 1, 0, 1, 1, 0);
+    CHECK(activate_ability(g.b, 0, second, 1, {enters}));
+    pass_pair(g.b);
+    for (int i = 1; i < 3; ++i) {
+        const auto view = copy_targets_for(g.b, 0);
+        report(view.has_value(), name, "you may choose new targets");
+        if (!view) return;
+        CHECK(choose_copy_targets(g.b, 0, view->request_id, {target{1, g.index_of(1, bears[static_cast<std::size_t>(i)])}}));
+    }
+    for (int i = 0; i < 8 && !g.b.priority.stack.empty(); ++i) {
+        pass_pair(g.b);
+        if (optional_choice_player(g.b) == 1) CHECK(answer(g.b, 1, false));
+    }
+    report(g.count(1, "Grizzly Bear") == 0, name, "each copy has its own target");
+}
 }
 
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -1617,4 +1667,5 @@ void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<car
     test_cloak_and_dagger(deck, all);
     test_black_widow(deck, all);
     test_tamiyo_collector(deck, all);
+    test_mister_fantastic(deck, all);
 }

@@ -74,6 +74,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     if (ability.sticker_goblin && (event.from == trigger_zone::graveyard || event.from == trigger_zone::exile ||
                                    !engine_detail::sticker_goblin_applies(b, controller, source_id)))
         return;   // lane Y
+    if (ability.if_cast_noncreature && b.players[controller].noncreature_spells_cast_this_turn == 0) return;   // lane Y
     if (ability.if_gained_life && !b.players[controller].gained_life_this_turn) return;   // lane Y
     if (ability.condition.first_attack) {   // lane Y: "attacks for the first time each turn"
         const permanent* object = find_permanent(b, source_id);

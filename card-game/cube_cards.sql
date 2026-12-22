@@ -3433,6 +3433,16 @@ INSERT INTO card_supertypes VALUES (1446, 'Legendary');
 INSERT INTO card_subtypes VALUES (1446, 'Leviathan'), (1446, 'Avatar');
 INSERT INTO card_keywords VALUES (1446, 'flying');
 
+-- Mister Fantastic (CubeList.txt line 447) https://scryfall.com/card/msc/876/mister-fantastic
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1447, 'Mister Fantastic', '{2}{U}', 'Reach, vigilance
+At the beginning of combat on your turn, if you''ve cast a noncreature spell this turn, draw a card.
+{R}{G}{W}{U}, {T}: Copy target triggered ability you control twice. You may choose new targets for the copies.', 2, 4, NULL);
+INSERT INTO card_types VALUES (1447, 'Creature');
+INSERT INTO card_supertypes VALUES (1447, 'Legendary');
+INSERT INTO card_subtypes VALUES (1447, 'Human'), (1447, 'Scientist'), (1447, 'Hero');
+INSERT INTO card_keywords VALUES (1447, 'reach'), (1447, 'vigilance');
+
 -- Omnath, Locus of Creation (CubeList.txt line 448) https://scryfall.com/card/znr/232/omnath-locus-of-creation
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1448, 'Omnath, Locus of Creation', '{R}{G}{W}{U}', 'When Omnath enters, draw a card.
