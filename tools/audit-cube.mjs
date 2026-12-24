@@ -99,7 +99,9 @@ function auditCard(entry) {
   const faces = record.card_faces?.length ? record.card_faces : [record];
   const tags = detectMechanics(record, faces);
   const hasFixture = catalogNames.has(key) || catalogNames.has(nameKey(record.name));
-  const implemented = implementedNames.has(key) || implementedNames.has(nameKey(record.name));
+  // A split or modal card, "A // B", is A in cube_cards.sql.
+  const implemented = implementedNames.has(key) || implementedNames.has(nameKey(record.name)) ||
+    implementedNames.has(nameKey(faces[0].name));
   return {
     ...entry,
     match: exact.has(key) ? "exact" : aliases.has(key) ? "face_alias" : "verified_print_name",

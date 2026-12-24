@@ -75,7 +75,9 @@ card_pool load_pool(const options& opts, const std::string& implemented_path) {
     for (const auto& each : all)
         if (!each.is_face && !each.token) pool.by_name.emplace(each.card_name, each);
     for (const auto& name : implemented_names(implemented_path)) {
-        const auto found = pool.by_name.find(name);
+        // A faced card listed as "A // B" is A in the database.
+        auto found = pool.by_name.find(name);
+        if (found == pool.by_name.end()) found = pool.by_name.find(name.substr(0, name.find(" // ")));
         if (found == pool.by_name.end()) throw std::runtime_error("cube card not in the database: " + name);
         pool.cube.push_back(found->second);
     }
