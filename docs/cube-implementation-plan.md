@@ -1713,6 +1713,34 @@ worktrees and are merged, tested and mutation-checked together.
   Gemstone Caverns (opening hand action, luck counters).
 - Not yet: mutation lists for this lane (run on request).
 
+### Part 6 (lane Y): rules-heavy cards (done, 552 playable: the whole cube)
+
+- Cards: the last 42, listed under "lane Y" in `cube_implemented.txt`. Tests are in
+  `tests/cube_stage8b_tests.cpp`; each card's rules text and row notes are in `cube_abilities.sql`.
+- Engine, ways to cast or put a card into play: splice onto Arcane (`spliced_definition`), overload
+  (`overloaded_definition`), bestow (`bestowed_definition`), ninjutsu, mayhem (`grant_mayhem`), split
+  cards (`face_kind::split`), playing the top card of the library for life (`play_from_library_top`),
+  beginning the game on the battlefield (`begins_on_battlefield`), manifest dread and turning a card
+  face up, airbend, and mana of any type for one spell (`any_mana`).
+- Engine, costs: `sacrifice_count`, `tap_filter`, `waterbend`, `exert`, and mana that gives a creature
+  spell haste (`creature_spells_haste`).
+- Engine, triggers: `becomes_tapped`, `cards_into_library`, `plus_counters_put`, a limit for each object
+  (`object_times_each_turn`), the first attack each turn, and `if_delirium`, `if_fewer_creatures` and
+  life-gained conditions.
+- Engine, state: additional combat phases, experience and finality counters, the city's blessing, control
+  while a source remains (`Battle::borrowed`), and a planeswalker that is a creature (`become_creature`).
+- Engine, one-card actions: the lane Y entries of `effect_action` in `cards.h`, each documented there.
+- Decisions: two new actions, `begin_action` and `turn_up_action`; the CLI adds `ninjutsu`, `play-top` and
+  `face-up`. The other choices use the existing decision kinds.
+- Tools: `fuzz_games` and `audit-cube.mjs` find a card listed as "A // B" by its front name.
+- Verified on 2026-12-24: CTest (17,150 engine checks) and 1,008 `fuzz_games` games (seeds 1-504 with
+  each policy) over all 552 cards, with no failures.
+- Known limits: Oath of Druids' target is automatic (there is one opponent). Nadu's granted ability is one
+  trigger of Nadu's own, limited for each creature. Aang, Swift Savior's "up to one" target is two modes.
+  `cards_into_library` and `plus_counters_put` are seen as state-based actions are checked, once for
+  everything since the last check. `legal_game_actions` lists at most one card spliced onto a spell.
+- Not yet: mutation lists for this lane (run on request).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.
