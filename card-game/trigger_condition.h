@@ -103,6 +103,8 @@ struct trigger_condition {
     bool once_each_turn = false;
     // Lane Y: at most this many times each turn for each object the events are about (0: no limit).
     int object_limit = 0;
+    // deals_combat_damage: "to a player or planeswalker" (without it, only damage to a player counts).
+    bool or_planeswalker = false;
     // Lane Y: "attacks for the first time each turn": an attacks trigger about the permanent itself.
     bool first_attack = false;
 };

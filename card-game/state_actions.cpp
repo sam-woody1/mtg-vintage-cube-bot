@@ -4,6 +4,7 @@
 #include "triggers.h"
 #include "zones.h"
 #include "auras.h"
+#include "protection.h"
 #include "sagas.h"
 
 #include <algorithm>
@@ -58,6 +59,7 @@ bool check_state_based_actions(Battle& b) {
                     if (object.source->has_keyword(keyword::daybound)) b.time_of_day = Battle::day_night::day;
                     else if (object.source->has_keyword(keyword::nightbound)) b.time_of_day = Battle::day_night::night;
                 }
+    engine_detail::turn_with_the_time(b);
 
     // Lane Y: ascend gives the city's blessing as soon as there are ten permanents (rule 702.131b).
     for (int player = 0; player < 2; ++player)
@@ -96,25 +98,19 @@ bool check_state_based_actions(Battle& b) {
         erase_tokens(b.exile);
     };
     erase_all_tokens();
-    // A permanent with both +1/+1 and -1/-1 counters loses that many of each (rule 704.5q).
-    for (auto& player : b.players)
-        for (auto& object : player.battlefield) {
-            const int pairs = std::min(object.counter_count("+1/+1"), object.counter_count("-1/-1"));
-            if (pairs == 0) continue;
-            for (const char* kind : {"+1/+1", "-1/-1"})
-                if ((object.counters[kind] -= pairs) == 0) object.counters.erase(kind);
-            changed = true;
-        }
+    // An attacking or blocking permanent that is no longer a creature leaves combat (rule 506.4).
+    engine_detail::remove_noncreatures_from_combat(b);
     for (;;) {
-        // An Equipment attached to something gone or no longer a creature, or that is itself a
-        // creature, becomes unattached (704.5n, 301.5c). Leave events were raised while it was
+        // An Equipment attached to something gone, no longer a creature or protected from it, or
+        // that is itself a creature, becomes unattached (704.5n, 301.5c). Leave events were raised while it was
         // still attached, so "whenever equipped creature dies" has already seen it.
         for (auto& player : b.players)
             for (auto& object : player.battlefield) {
                 if (object.attached_to == 0) continue;
                 const permanent* attached = find_permanent(b, object.attached_to);
                 if (!attached || !current_has_type(b, *attached, card_type::creature) ||
-                    current_has_type(b, object, card_type::creature)) {
+                    current_has_type(b, object, card_type::creature) ||
+                    (!is_aura(b, object) && has_protection_from(b, *attached, permanent_qualities(b, object)))) {
                     object.attached_to = 0;
                     changed = true;
                 }
@@ -136,11 +132,10 @@ bool check_state_based_actions(Battle& b) {
             const auto& field = b.players[controller].battlefield;
             for (const auto& object : field) {
                 // Toughness 0 or less puts a creature into the graveyard (704.5f), indestructible or
-                // not; lethal damage, deathtouch damage and "destroy" destroy it (704.5g-h).
+                // not; lethal damage and deathtouch damage destroy it (704.5g-h).
                 const bool creature = current_has_type(b, object, card_type::creature);
                 const int toughness = creature ? current_toughness(b, object) : 1;
-                const bool destroyed = object.destroyed ||
-                    (creature && (object.damage_marked >= toughness || object.hit_by_deathtouch));
+                const bool destroyed = creature && (object.damage_marked >= toughness || object.hit_by_deathtouch);
                 // A planeswalker with no loyalty counters goes too (704.5i).
                 const bool no_loyalty = current_has_type(b, object, card_type::planeswalker) &&
                                         object.counter_count("loyalty") <= 0;
@@ -151,6 +146,20 @@ bool check_state_based_actions(Battle& b) {
                     deaths.push_back(object.id);
             }
         }
+        // Deathtouch counts only damage dealt since the last check (704.5h): an indestructible
+        // creature that survived it isn't destroyed by losing indestructible later.
+        for (auto& player : b.players)
+            for (auto& object : player.battlefield) object.hit_by_deathtouch = false;
+        // A permanent with both +1/+1 and -1/-1 counters loses that many of each (704.5q), at the
+        // same time as the deaths: one that dies is last known with all its counters (704.8).
+        for (auto& player : b.players)
+            for (auto& object : player.battlefield) {
+                const int pairs = std::min(object.counter_count("+1/+1"), object.counter_count("-1/-1"));
+                if (pairs == 0 || std::find(deaths.begin(), deaths.end(), object.id) != deaths.end()) continue;
+                for (const char* kind : {"+1/+1", "-1/-1"})
+                    if ((object.counters[kind] -= pairs) == 0) object.counters.erase(kind);
+                changed = true;
+            }
         // Lane Y: borrowed permanents go back once what borrowed them has left.
         for (std::size_t i = 0; i < b.borrowed.size();) {
             if (find_permanent(b, b.borrowed[i].source_id)) {

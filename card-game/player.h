@@ -11,12 +11,14 @@
 struct permanent : card_instance {
     int controller = -1;
     int damage_marked = 0;
-    bool hit_by_deathtouch = false;   // took damage from a deathtouch source this turn; reset at cleanup
+    bool hit_by_deathtouch = false;   // dealt deathtouch damage since state-based actions were last checked
     bool tapped = false;
     bool escaped = false;   // its spell was cast with escape (rule 702.138c)
     bool summoning_sick = true;
     int entered_turn = 0;   // Battle::turn_number when it entered the battlefield
-    bool destroyed = false;
+    // Rule 613.7: taken as it enters, becomes attached or changes its face; its static abilities have it.
+    int timestamp = 0;
+    std::map<std::string, int> counter_timestamps{};   // keyword counters: when the last of that kind was put on it
     bool attacking = false;
     int blocking_id = -1;   
     bool blocked = false;   
@@ -111,7 +113,7 @@ struct Player {
     bool drew_from_empty = false;
 
     mana_pool mana;
-    std::vector<restricted_mana> restricted_mana{};   // empties with the main pool
+    std::vector<::restricted_mana> restricted_mana{};   // empties with the main pool
     // Mana in the main pool that lasts until end of combat (firebending): as a combat step ends,
     // up to this much of each type stays in the pool.
     mana_pool combat_mana{};

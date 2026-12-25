@@ -1,0 +1,9 @@
+static void go(int starting,int owner,int mull){ std::cout<<"103.6 Gemstone Caverns: starting player "<<starting<<", owner "<<owner<<", mulligans "<<mull<<"\n";
+ auto d0=deck,d1=deck; auto&d=(owner==0?d0:d1); d.assign(d.size(),C("Gemstone Caverns"));
+ Battle b; start_battle(b,d0,d1,1,starting); for(int i=0;i<mull;++i) mulligan(b,owner);
+ for(int i=0;i<12;++i){ auto x=current_decision(b); if(x.kind==decision_kind::priority) break; auto a=legal_game_actions(b); if(a.empty()){ std::cout<<"  no actions kind "<<(int)x.kind<<"\n"; break;} std::cout<<"  kind "<<(int)x.kind<<" player "<<x.player<<" options "<<a.size()<<": "<<format_game_action(a[0])<<" .. "<<format_game_action(a.back())<<"\n"; size_t pick=0; if(b.begin_choice) pick=a.size()-1; if(!apply_game_action(b,a[pick])) {std::cout<<"  refused\n"; break;} }
+ std::cout<<"  battlefield "<<b.players[owner].battlefield.size()<<" hand "<<b.players[owner].hand.size()<<" exile "<<b.exile.size(); if(b.players[owner].battlefield.size()) std::cout<<" luck "<<b.players[owner].battlefield[0].counter_count("luck"); std::cout<<" step "<<(int)b.step<<"\n"; }
+void probe(){ setup(); go(0,1,0); go(0,0,0); go(1,0,2);
+ std::cout<<"121.9/702.94 Miracle: first card drawn this turn only\n";
+ for(int first:{1,0}){ Battle b=fresh(); if(!first){ cast(b,0,"Ancestral Recall",pool_of(0,1,0,0,0,0),{target{0}}); settle(b);} put_on_library_top(b,0,C("Metamorphosis Fanatic")); int g=add_to_graveyard(b,0,C("Grizzly Bear")); (void)g; cast(b,0,"Ancestral Recall",pool_of(0,1,0,0,0,0),{target{0}}); b.players[0].mana=pool_of(0,0,1,0,0,1); pass_pair(b); bool asked=false; for(int i=0;i<30;++i){ auto d=current_decision(b); if(d.kind==decision_kind::priority){ if(b.priority.stack.empty()) break; pass_priority(b,d.player); continue;} auto a=legal_game_actions(b); size_t p=a.size()-1; if(!asked) show(b,4); asked=true; apply_game_action(b,a[p]); } EX(nbf(b,0,"Metamorphosis Fanatic"),first); EX(nbf(b,0,"Grizzly Bear"),first); }
+ DONE }

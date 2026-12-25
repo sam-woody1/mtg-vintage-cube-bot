@@ -18,12 +18,8 @@ new `card_static_abilities` table has one `effect`.
      `another` leaves out the source. This is the same filter language as everywhere else, so
      "Other Goblin creatures you control" is `another creature Goblin you_control`.
    - **Order:** a static ability's timestamp is when its source entered the battlefield
-     (rule 613.7a), so it applies before any timed effect created later.
-     - The current statics (`adjust_stats`, `grant_keyword`) commute, so for now they apply
-       ahead of the timed effects in each layer.
-     - A card whose result depends on the order (a static that sets P/T, or that adds or
-       removes types) must add real timestamps first. The loader refuses those operations until
-       then.
+     (rule 613.7a), or when it last became attached or changed its face. Within a layer, static
+     abilities, timed effects and keyword counters all apply in timestamp order.
 2. **Rule effects** change a rule the engine checks at one fixed place. Each has a query
    function in `static_abilities.h`:
 

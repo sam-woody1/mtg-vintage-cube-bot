@@ -38,7 +38,7 @@
 === spell cost unmarked
 @ battle.cpp
 <<<
-        for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
+for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
 >>>
         for (int id : *sacrifices) moves.push_back({id, {zone::graveyard}});
 

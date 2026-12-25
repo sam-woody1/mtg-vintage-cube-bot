@@ -15,6 +15,8 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
              int attached_to) {
     const auto& condition = ability.condition;
     if (condition.event != event.kind) return false;
+    if (event.kind == trigger_event::deals_combat_damage && event.recipient_id != 0 && !condition.or_planeswalker)
+        return false;   // dealt to a planeswalker
     if (event.copy && !condition.or_copy) return false;   // a copy isn't cast (rule 707.10)
     switch (condition.subject) {
         case trigger_subject::self:
@@ -55,7 +57,20 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     if (self_only && ability.condition.subject != trigger_subject::self) return;
     const permanent* attached = ability.condition.subject == trigger_subject::attached ? find_permanent(b, source_id)
                                                                                        : nullptr;
+    // "Equipped creature has ward": the creature's ability, so its controller's (rule 702.21a).
+    const bool granted_ward = event.kind == trigger_event::becomes_target &&
+                              (ability.condition.subject == trigger_subject::attached ||
+                               ability.condition.subject == trigger_subject::another ||
+                               ability.condition.object_limit > 0);
+    if (granted_ward && attached)
+        if (const permanent* wearer = find_permanent(b, attached->attached_to)) controller = wearer->controller;
     if (!matches(ability, event, controller, source_id, attached ? attached->attached_to : 0)) return;
+    // An ability granted to the target is gone if that permanent has lost its abilities since (613.7).
+    if (granted_ward) {
+        const permanent* granter = find_permanent(b, source_id);
+        const permanent* object = find_permanent(b, event.object_id);
+        if (granter && object && lost_abilities_since(b, *object, granter->timestamp)) return;
+    }
     if (ability.gained > 0) {   // lane X: only once its own gain_ability has resolved (harness)
         const permanent* object = find_permanent(b, source_id);
         if (!object || std::find(object->gained_abilities.begin(), object->gained_abilities.end(), ability.gained) ==
@@ -158,14 +173,18 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
                    (source_id >= 0 || &waiting.source.get() == &source.get());
         }))
         return;
-    // Lane V: "Do this only once each turn": it triggers once each turn for each permanent (its turn
-    // is kept under the negative ability index in permanent::ability_turns).
+    // "This ability triggers only once each turn": the turn it triggered is kept under the negative
+    // ability index in permanent::ability_turns. "You may ... Do this only once each turn" (rule 603.2h):
+    // the turn its controller last did it, kept as it resolves.
     if (ability.condition.once_each_turn) {
         permanent* object = find_permanent(b, source_id);
         if (!object) return;
         int& turn = object->ability_turns[-ability_index];
         if (turn == b.turn_number) return;
-        turn = b.turn_number;
+        const bool counts_doing = std::any_of(source->effects.begin(), source->effects.end(), [&](const effect& e) {
+            return e.event == ability.effects && e.ability_index == ability_index && e.optional;
+        });
+        if (!counts_doing) turn = b.turn_number;
     }
     if (ability.condition.object_limit > 0) {   // lane Y (Nadu)
         permanent* object = find_permanent(b, event.object_id);
@@ -298,7 +317,8 @@ trigger_zone engine_detail::trigger_zone_of(zone area) {
         case zone::stack: return trigger_zone::stack;
         case zone::battlefield: return trigger_zone::battlefield;
         case zone::graveyard: return trigger_zone::graveyard;
-        case zone::exile: break;
+        case zone::exile:
+        case zone::nowhere: break;
     }
     return trigger_zone::exile;
 }

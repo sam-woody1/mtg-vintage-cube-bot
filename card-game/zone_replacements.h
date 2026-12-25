@@ -12,7 +12,11 @@
 // entry_choice (lane V): "as this enters, choose ..." (rule 614.12): one of the options must be
 // chosen (selection: a zero-based option index). entry_kind says what they are: players (source_id
 // the player index, source_name "Player N"), card names or basic land types (source_name).
-enum class zone_choice_kind { order, pay_life, discard_land, copy, entry_choice };
+// attack_target (rule 508.4): what a token that enters attacking attacks: one of the options must be
+// chosen (source_id 0: the player, otherwise a planeswalker's object ID).
+// enchant (rule 303.4f): what an Aura that wasn't cast enters attached to (source_id: the creature
+// card in a graveyard); one of the options must be chosen.
+enum class zone_choice_kind { order, pay_life, discard_land, copy, entry_choice, attack_target, enchant };
 
 struct zone_replacement_option {
     zone_replacement_kind kind;
@@ -37,10 +41,11 @@ std::optional<zone_replacement_choice> zone_choice_for(const Battle& b, int view
 // graveyard) and N to discard the Nth listed land card. A copy choice uses 0 to enter as itself
 // and N to enter as a copy of the Nth listed object. A stale choice ID is rejected.
 bool choose_zone_replacement(Battle& b, int player, int request_id, int selection);
-// Lane V: the card names a player may name ("choose a card name"): the names of the cards in this
-// game (every zone; both faces of a double-faced card; no tokens) matching `filter` (empty: any),
-// sorted and each once.
-std::vector<std::string> card_names_in_game(const Battle& b, const target_filter& filter);
+// Lane V: the card names `chooser` may name ("choose a card name") matching `filter` (empty: any),
+// sorted and each once: those in Battle::name_pool or, without one, of the cards the chooser knows
+// (their own and every card in a public zone or seen in a hidden one), so the options never give
+// away what is in the opponent's hand or library.
+std::vector<std::string> nameable_cards(const Battle& b, int chooser, const target_filter& filter);
 // The five basic land types, in WUBRG order.
 const std::vector<std::string>& basic_land_type_names();
 
@@ -62,6 +67,7 @@ struct planned_zone_move {
 
 struct zone_move_batch {
     std::vector<planned_zone_move> moves;
+    int token_creator = -1;   // these are tokens this player creates: raises a creates_tokens event
     std::array<int, 2> life_reserved{};
     std::optional<zone_replacement_choice> choice;
     std::size_t chosen_move = 0;

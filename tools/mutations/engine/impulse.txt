@@ -223,7 +223,7 @@
 === draw that many draws none
 @ resolution.cpp
 <<<
-                                                     : instruction.amount_is_discarded  ? progress.discarded
+: instruction.amount_is_discarded  ? progress.discarded
 >>>
                                                      : instruction.amount_is_discarded  ? 0
 
@@ -273,7 +273,7 @@
 === library exile takes one
 @ resolution.cpp
 <<<
-                int count = instruction.amount;
+int count = instruction.amount;
 >>>
                 int count = 1;
 

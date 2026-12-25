@@ -1,0 +1,3 @@
+MAIN(
+for(std::string n:{"Territorial Kavu","Barrowgoyf","Walking Ballista","Baleful Strix"}){ F f(deck,all); f.field(0,"Forest"); f.field(0,"Volcanic Island"); int g=add_to_graveyard(f.b,1,f.get(n)); f.cst(0,"Superior Spider-Man",pool_of(0,1,1,0,0,2)); f.one(); if(n[0]=='T')f.show("copy"); for(auto&a:f.L()) if(format_game_action(a)=="0 replacement 1 1"){apply_game_action(f.b,a);break;} f.show("after"); f.settle(); std::cout<<n<<": exile "<<f.b.exile.size()<<" my gy "<<f.p(0).graveyard.size()<<"\n"; for(auto&x:f.p(0).battlefield) if(!f.ty(x.id,card_type::land)) std::cout<<"  "<<x.source->card_name<<" "<<f.pw(x.id)<<"/"<<f.to(x.id)<<" (expected 4/4)\n"; (void)g; }
+)

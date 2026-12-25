@@ -180,7 +180,7 @@ void test_elite_spellbinder(const std::vector<card>& deck, const std::vector<car
         fixture f(deck, all);
         const auto ids = set_hand(f.b, 1, {f.get("Lightning Bolt"), f.get("Grizzly Bear"), f.get("Mountain")});
         report(f.start(0, name, pool_of(1, 0, 0, 0, 0, 2)) > 0, name, "cast for {2}{W}");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int binder = f.first(0, name);
         report(f.power(binder) == 3 && f.toughness(binder) == 1 && f.has(binder, keyword::flying), name,
                "a 3/1 flier");
@@ -193,7 +193,7 @@ void test_elite_spellbinder(const std::vector<card>& deck, const std::vector<car
         for (const auto& each : ask->cards)
             report(each.eligible == (each.object_id != ids[2]), name, "only a nonland card");
         report(choose_hand_cards(f.b, 0, ask->request_id, {ids[0]}), name, "exile Lightning Bolt");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int bolt = f.exiled("Lightning Bolt");
         report(bolt > 0 && f.options(1, bolt) == 1 && f.options(0, bolt) == 0, name, "its owner may play it");
         f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 1);
@@ -203,7 +203,7 @@ void test_elite_spellbinder(const std::vector<card>& deck, const std::vector<car
         report(f.options(1, bolt) == 1, name, "for as long as it remains exiled");
         f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 2);
         report(f.cast_exiled(1, bolt, {player(0)}), name, "cast for {2}{R}");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.b.players[0].life == 17 && f.in_zone(f.b.players[1].graveyard, "Lightning Bolt"), name,
                "the owner casts it");
     }
@@ -211,9 +211,9 @@ void test_elite_spellbinder(const std::vector<card>& deck, const std::vector<car
         fixture f(deck, all);
         set_hand(f.b, 1, {f.get("Lightning Bolt")});
         report(f.start(0, name, pool_of(1, 0, 0, 0, 0, 2)) > 0, name, "cast again");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.may(0, false), name, "decline to exile");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.b.exile.empty() && f.b.players[1].hand.size() == 1, name, "nothing is exiled");
     }
 }
@@ -225,7 +225,7 @@ void test_practiced_scrollsmith(const std::vector<card>& deck, const std::vector
     const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     const int mountain = add_to_graveyard(f.b, 0, f.get("Mountain"));
     report(f.start(0, name, pool_of(2, 0, 0, 2, 0, 0)) > 0, name, "cast for {R}{R/W}{W}");
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     const int smith = f.first(0, name);
     report(f.power(smith) == 3 && f.toughness(smith) == 2 && f.has(smith, keyword::first_strike), name,
            "a 3/2 with first strike");
@@ -233,7 +233,7 @@ void test_practiced_scrollsmith(const std::vector<card>& deck, const std::vector
     report(!choose_trigger(f.b, 0, 0, {card_in_graveyard(bear)}), name, "not a creature card");
     report(!choose_trigger(f.b, 0, 0, {card_in_graveyard(mountain)}), name, "not a land card");
     report(choose_trigger(f.b, 0, 0, {card_in_graveyard(bolt)}), name, "a noncreature, nonland card");
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     const int exiled = f.exiled("Lightning Bolt");
     report(exiled > 0 && f.options(0, exiled) == 1, name, "exiled; you may cast it");
     f.next_upkeep_of(1);
@@ -243,15 +243,15 @@ void test_practiced_scrollsmith(const std::vector<card>& deck, const std::vector
     report(!f.cast_exiled(0, exiled, {player(1)}), name, "not without paying");
     f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
     report(f.cast_exiled(0, exiled, {player(1)}), name, "cast it during your next turn");
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     report(f.b.players[1].life == 17, name, "it resolves");
     // Unused, the permission ends with your next turn.
     fixture g(deck, all);
     const int other = add_to_graveyard(g.b, 0, g.get("Lightning Bolt"));
     report(g.start(0, name, pool_of(2, 0, 0, 2, 0, 0)) > 0, name, "cast again");
-    resolve_pending(g.b);
+    resolve_pending(g.b, true);
     if (trigger_choice_player(g.b) == 0) CHECK(choose_trigger(g.b, 0, 0, {card_in_graveyard(other)}));
-    resolve_pending(g.b);
+    resolve_pending(g.b, true);
     const int kept = g.exiled("Lightning Bolt");
     g.next_upkeep_of(1);
     g.next_upkeep_of(0);
@@ -267,14 +267,14 @@ void test_tersa(const std::vector<card>& deck, const std::vector<card>& all) {
         const auto hand = set_hand(f.b, 0, {f.get("Lightning Bolt"), f.get("Mountain"), f.get("Grizzly Bear")});
         const auto library = f.b.players[0].library.size();
         report(f.start(0, name, pool_of(0, 0, 0, 1, 0, 2)) > 0, name, "cast for {2}{R}");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int tersa = f.first(0, name);
         report(f.power(tersa) == 3 && f.toughness(tersa) == 3 && f.has(tersa, keyword::haste), name, "a 3/3 with haste");
         const auto ask = hand_choice_for(f.b, 0);
         report(ask && ask->min == 0 && ask->count == 2, name, "discard up to two cards");
         if (!ask) return;
         report(choose_hand_cards(f.b, 0, ask->request_id, {hand[0], hand[1]}), name, "discard two");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.b.players[0].graveyard.size() == 2 && f.b.players[0].hand.size() == 3 &&
                    f.b.players[0].library.size() == library - 2,
                name, "then draw that many");
@@ -284,9 +284,9 @@ void test_tersa(const std::vector<card>& deck, const std::vector<card>& all) {
         set_hand(f.b, 0, {f.get("Lightning Bolt")});
         const auto library = f.b.players[0].library.size();
         report(f.start(0, name, pool_of(0, 0, 0, 1, 0, 2)) > 0, name, "cast again");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         if (const auto ask = hand_choice_for(f.b, 0)) report(choose_hand_cards(f.b, 0, ask->request_id, {}), name, "discard none");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.b.players[0].hand.size() == 1 && f.b.players[0].library.size() == library, name, "draw none");
     }
     for (int cards = 6; cards <= 7; ++cards) {   // attacks: only with seven or more cards in your graveyard

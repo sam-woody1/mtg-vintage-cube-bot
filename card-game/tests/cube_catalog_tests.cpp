@@ -9,6 +9,14 @@ void run_cube_catalog_tests() {
     std::set<std::string> identities;
     std::set<std::string> linked;
     int last_line = 0;
+    // One load for all of them: load_card reads the whole database each call. It is still used for the cards
+    // listed by another name than their own, which it finds through the registry.
+    const auto all = load_all_cards("cards.db");
+    const auto by_name = [&](const std::string& name) {
+        for (const card& c : all)
+            if (c.card_name == name && !c.is_face) return c;
+        return load_card("cards.db", name);
+    };
     for (const auto& row : registry) {
         identities.insert(row.oracle_id);
         CHECK(row.source_line > last_line && row.oracle_id.size() == 36 && !row.reference_url.empty());
@@ -18,7 +26,8 @@ void run_cube_catalog_tests() {
             CHECK(*row.gameplay_card_id == 1000 + row.source_line);
             linked.insert(row.canonical_name);
             // A card with a second face is named for both ("Brazen Borrower // Petty Theft").
-            const card loaded = load_card("cards.db", row.list_name);
+            const card loaded = by_name(row.list_name);
+            CHECK(loaded.id == *row.gameplay_card_id);
             CHECK((loaded.face_card ? loaded.card_name + " // " + loaded.face_card->card_name : loaded.card_name) ==
                   row.canonical_name);
         }

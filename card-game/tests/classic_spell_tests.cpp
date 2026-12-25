@@ -14,11 +14,6 @@
 #include <algorithm>
 
 namespace {
-target at(int id) {
-    target t;
-    t.permanent_id = id;
-    return t;
-}
 target player(int index) {
     target t;
     t.player_index = index;

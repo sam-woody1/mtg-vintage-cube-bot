@@ -5,7 +5,7 @@ treasure two mana | UPDATE card_mana_abilities SET produces='{W}{W}|{U}{U}|{B}{B
 plunderer any upkeep | UPDATE card_triggers SET player='any' WHERE card_id=1199 AND ability_index=1
 plunderer not optional | UPDATE card_effects SET optional=0 WHERE card_id=1199 AND position=1 AND ability_index=1
 plunderer no condition | UPDATE card_effects SET condition=NULL WHERE card_id=1199 AND position=2
-plunderer untapped gift | UPDATE card_effects SET token_tapped=0 WHERE card_id=1199 AND position=2
+plunderer untapped gift | UPDATE card_effects SET token_tapped=0 WHERE card_id=1199 AND event='reflexive'
 plunderer gift to you | UPDATE card_effects SET target='you' WHERE card_id=1199 AND position=2
 plunderer fixed damage | UPDATE card_effects SET amount=2, amount_from=NULL WHERE card_id=1199 AND ability_index=2
 plunderer damages you | UPDATE card_effects SET target='you' WHERE card_id=1199 AND ability_index=2

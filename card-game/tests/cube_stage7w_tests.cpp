@@ -325,7 +325,7 @@ void test_screaming_nemesis(const std::vector<card>& deck, const std::vector<car
     const std::string name = "Screaming Nemesis";
     fixture f(deck, all);
     const int nemesis = f.field(0, name);
-    const int bear = f.field(1, "Grizzly Bear");
+    f.field(1, "Grizzly Bear");
     f.b.players[1].life = 20;
     report(f.has(nemesis, keyword::haste), name, "haste");
     // The opponent bolts it: it deals 3 to any other target.

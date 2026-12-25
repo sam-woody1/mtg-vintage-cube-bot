@@ -91,13 +91,18 @@ void test_generous_plunderer(const std::vector<card>& deck, const std::vector<ca
         fixture f(deck, all);
         const int plunderer = f.field(0, name);
         f.next_turn(turn_step::upkeep);
-        report(f.b.active_player == 0 && trigger_choice_player(f.b) == 0, name, "at the beginning of your upkeep");
-        report(!f.choose(0, {{0, -1}}), name, "target opponent");
-        report(f.choose(0, {{1, -1}}), name, "targets an opponent");
-        resolve_pending(f.b);
+        report(f.b.active_player == 0 && f.b.priority.stack.size() == 1 && f.b.priority.stack[0].targets.empty(), name,
+               "at the beginning of your upkeep, with no target yet");
+        CHECK(pass_pair(f.b));
         const auto ask = optional_choice_for(f.b, 0);
         report(ask.has_value(), name, "you may create a Treasure");
         if (ask) CHECK(choose_optional(f.b, 0, ask->request_id, accept));
+        if (accept) {   // "When you do, target opponent ...": a second trigger
+            report(f.count(0, "Treasure") == 1 && f.count(1, "Treasure") == 0 && trigger_choice_player(f.b) == 0, name,
+                   "when you do: a reflexive trigger");
+            report(!f.choose(0, {{0, -1}}), name, "target opponent");
+            report(f.choose(0, {{1, -1}}), name, "targets an opponent");
+        }
         resolve_pending(f.b);
         if (!accept) {
             report(f.count(0, "Treasure") == 0 && f.count(1, "Treasure") == 0, name, "declined: no Treasures");
@@ -147,8 +152,10 @@ void test_generous_plunderer_protected_opponent(const std::vector<card>& deck, c
     report(has_legal_targets(f.b, {target_spec{target_kind::player}}, 0), name,
            "target player: the unprotected player is still legal");
     advance_to(f.b, turn_step::upkeep);
-    report(f.b.active_player == 0 && trigger_choice_player(f.b) == -1 && f.b.priority.pending.empty() &&
-           f.b.priority.stack.empty(), name, "the upkeep trigger is removed");
+    CHECK(f.b.active_player == 0 && pass_pair(f.b));
+    if (const auto ask = optional_choice_for(f.b, 0)) CHECK(choose_optional(f.b, 0, ask->request_id, true));
+    report(f.count(0, "Treasure") == 1 && trigger_choice_player(f.b) == -1 && f.b.priority.pending.empty() &&
+           f.b.priority.stack.empty(), name, "the reflexive trigger is removed");
     report(!legal_game_actions(f.b).empty(), name, "the game goes on");
 }
 

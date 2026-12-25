@@ -1066,6 +1066,12 @@ void test_etali(const std::vector<card>& deck, const std::vector<card>& all) {
         return view && view->cast_object_id > 0 &&
                cast_during_resolution(f.b, 0, view->cast_object_id, targets);
     };
+    // In the order they choose: the opponent's Grizzly Bear, then their own Sol Ring.
+    const auto order = event_choice_for(f.b, 0);
+    report(order && order->options.size() == 3, name, "asks which to cast first, or neither");
+    if (order) CHECK(choose_game_event(f.b, 0, order->id, 2));
+    const auto asked = optional_choice_for(f.b, 0);
+    report(asked && asked->action.find("Grizzly Bear") != std::string::npos, name, "the card chosen comes first");
     report(cast_offered({}) && cast_offered({}), name, "you may cast both, the opponent's too");
     resolve_pending(f.b);
     report(f.count(0, "Sol Ring") == 1 && f.count(0, "Grizzly Bear") == 1, name, "both under your control");
@@ -1487,7 +1493,8 @@ void test_cloak_and_dagger(const std::vector<card>& deck, const std::vector<card
         CHECK(f.start(0, name, pool_of(1, 0, 1, 0, 0, 1)) != 0);
         pass_pair(f.b);
         CHECK(trigger_choice_player(f.b) == 0);
-        CHECK(choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}));
+        CHECK(!choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}));   // the opponent is a target too
+        CHECK(choose_trigger(f.b, 0, 0, {target{1, -1}, target{1, f.index_of(1, bear)}}));
         pass_pair(f.b);
         const auto view = event_choice_for(f.b, 0);
         CHECK(view.has_value());

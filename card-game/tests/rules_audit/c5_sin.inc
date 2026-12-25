@@ -1,0 +1,24 @@
+static vector<card> A,D;
+static env sin_with(const string&n,function<void(env&)> pre=nullptr){ env e(D,A); e.grave(0,n); if(pre)pre(e); int id=e.hand(0,"Sin, Spira's Punishment"); e.b.players[0].mana=pool_of(0,1,1,0,1,4); if(!e.act(0,play_action{id}))cout<<"cast refused\n"; return e; }
+void probe(){A=all_with_basics();D=load_deck("cards.db","Red Green Starter");
+ { auto e=sin_with("Multiversal Passage"); e.settle(); int t=e.first(0,"Multiversal Passage"); cout<<"field "<<e.field_names(0)<<"\n"; int n=0; if(t)for(auto&a:mana_abilities_of(e.b,*e.o(t)))n+=a.options.size(); EX("Passage token: chosen a type, so it has a mana ability",1,n); }
+ { auto e=sin_with("True-Name Nemesis"); e.settle(); int t=e.first(0,"True-Name Nemesis"); EX("True-Name Nemesis token: a player was chosen",true,t&&e.o(t)->chosen_player>=0); if(t){int bolt=e.hand(0,"Lightning Bolt");(void)bolt;} }
+ { auto e=sin_with("Phyrexian Revoker",[](env&e){e.field(1,"Sol Ring");}); e.settle(); int t=e.first(0,"Phyrexian Revoker"); EX("Phyrexian Revoker token: a name was chosen",true,t&&!e.o(t)->chosen_name.empty()); }
+ { auto e=sin_with("Phyrexian Metamorph",[](env&e){e.field(1,"Grizzly Bear");}); bool asked=false; e.pick=[&](const vector<game_action>&a)->optional<game_action>{asked=true;(void)a;return nullopt;}; e.settle(); cout<<"field "<<e.field_names(0)<<"\n"; EX("Metamorph token: may enter as a copy (asked)",true,asked); EX("Metamorph 0/0 token count on field (dies if nothing is asked)",1,(int)e.b.players[0].battlefield.size()-1); }
+ { auto e=sin_with("Mox Diamond",[](env&e){e.hand(0,"Forest");}); bool asked=false; e.pick=[&](const vector<game_action>&)->optional<game_action>{asked=true;return nullopt;}; e.settle(); cout<<"field "<<e.field_names(0)<<"\n"; EX("Mox Diamond token: asked to discard a land",true,asked); }
+ { auto e=sin_with("Mox Diamond"); e.settle(); EX("Mox Diamond token with no land card in hand",0,e.count(0,"Mox Diamond")); }
+ { auto e=sin_with("Hallowed Fountain"); e.settle(); cout<<"Fountain: "<<e.field_names(0)<<" life "<<e.b.players[0].life<<"\n"; }
+ { auto e=sin_with("Urza's Saga"); e.settle(); int t=e.first(0,"Urza's Saga"); cout<<"Saga: "<<e.field_names(0)<<"\n"; EX("Saga token lore",1,t?e.o(t)->counter_count("lore"):-1); EX("chapter I resolved: mana ability",1,t?(int)mana_abilities_of(e.b,*e.o(t)).size():-1); }
+ { auto e=sin_with("Gemstone Mine"); e.settle(); int t=e.first(0,"Gemstone Mine"); EX("Gemstone Mine token counters",3,t?e.o(t)->counter_count("mining"):-1); }
+ { auto e=sin_with("Oko, Thief of Crowns"); e.settle(); int t=e.first(0,"Oko, Thief of Crowns"); EX("Oko token loyalty",4,t?e.o(t)->counter_count("loyalty"):-1); }
+ { auto e=sin_with("Concealing Curtains"); e.settle(); int t=e.first(0,"Concealing Curtains"); if(t){e.o(t)->tapped=false; e.b.players[0].mana=pool_of(0,0,1,0,0,2); bool ok=e.act(0,activate_action{t,1,{},{}}); e.hand(1,"Forest"); e.settle(); auto*p=e.o(t); cout<<"activated "<<ok<<"\n"; EX("Concealing Curtains token transforms (707.8a double-faced token)",string("Revealing Eye"),p?p->source->card_name:string("gone")); } }
+ { auto e=sin_with("Tamiyo, Inquisitive Student"); e.settle(); int t=e.first(0,"Tamiyo, Inquisitive Student"); EX("Tamiyo token is on the battlefield",true,t!=0); }
+ { auto e=sin_with("Outland Liberator"); e.settle(); int t=e.first(0,"Outland Liberator"); EX("daybound token makes it day",1,(int)e.b.time_of_day); engine_detail::set_time_of_day(e.b,Battle::day_night::night); auto*p=e.o(t); EX("Outland Liberator token turns at night",string("Frenzied Trapbreaker"),p?p->source->card_name:string("gone")); }
+ { auto e=sin_with("Animate Dead",[](env&e){e.grave(1,"Grizzly Bear");}); bool asked=false; e.pick=[&](const vector<game_action>&)->optional<game_action>{asked=true;return nullopt;}; e.settle(); cout<<"Animate Dead: "<<e.field_names(0)<<" / "<<e.field_names(1)<<" opp gy "<<e.b.players[1].graveyard.size()<<" asked "<<asked<<"\n"; EX("Animate Dead token enchants a creature card and returns it (303.4f)",1,e.count(0,"Grizzly Bear")); }
+ { auto e=sin_with("Springheart Nantuko"); e.settle(); cout<<"Nantuko: "<<e.field_names(0)<<"\n"; }
+ { auto e=sin_with("Life"); e.settle(); cout<<"Life//Death in gy: "<<e.field_names(0)<<" gy "<<e.b.players[0].graveyard.size()<<"\n"; }
+ { auto e=sin_with("Vastlands Scavenger"); e.settle(); int t=e.first(0,"Vastlands Scavenger"); cout<<"Scavenger: "<<e.field_names(0)<<" prepared "<<(t&&e.o(t)->prepared)<<"\n"; }
+ { auto e=sin_with("Walking Ballista"); e.settle(); cout<<"Ballista: "<<e.field_names(0)<<"\n"; EX("X/X=0 token dies",0,e.count(0,"Walking Ballista")); }
+ { auto e=sin_with("Containment Priest",nullptr); e.settle(); cout<<e.field_names(0)<<"\n";}
+ { auto e=sin_with("Atraxa, Grand Unifier"); e.settle(); cout<<"Atraxa: "<<e.field_names(0)<<" hand "<<e.hs(0)<<"\n"; }
+ cout<<good<<" ok "<<bad<<" diff\n"; }

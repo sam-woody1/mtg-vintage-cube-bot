@@ -13,6 +13,7 @@ struct stat_modifier {
     stat_operation operation;
     combat_stats value;
     bool expires_at_cleanup = true;
+    int timestamp = 0;   // set: Battle::next_timestamp when it was created
 };
 
 combat_stats current_stats(const permanent& object);

@@ -1,0 +1,117 @@
+# Rules audit, December 2026
+
+Goal: the engine plays by the rules, so training and benchmarks measure play and not engine bugs.
+
+## What was checked
+
+- **Every rule.** All 3,183 numbered rules of the Comprehensive Rules (November 6, 2026) have a verdict and a
+  line of evidence in [rules-audit-rules.tsv](rules-audit-rules.tsv).
+- **Every card.** All 552 cards were compared with their Oracle text, clause by clause:
+  [rules-audit-cards.tsv](rules-audit-cards.tsv).
+- **What a training program sees.** The listed actions, the records of known cards, object IDs, shuffles, replay.
+
+| Verdict | Rules | Cards |
+|---|---|---|
+| Right (`OK`) | 1,018 | 454 |
+| Was wrong, now fixed (`FIXED`) | 101 | 87 |
+| Known limit (`LIMIT`) | 49 | 11 |
+| Only a definition (`DEF`) | 404 | |
+| Can't come up with two players and these cards (`NA`) | 1,611 | |
+
+`OK` means the behaviour was tested, or the code was read against the rule; the evidence says which. IDs such as
+`r2-5` name a finding.
+
+## What was fixed
+
+The ones most likely to have skewed training or a benchmark come first.
+
+**The action list and hidden information**
+- Long lists of targets favoured one seat. Both seats now get the same choices.
+- Half of the ways to put cards back with Brainstorm or Jace were never listed. Attacks split between the
+  player and a planeswalker, many attacks and blocks, most damage splits, and X above 10 were missing too.
+- Delve wasn't offered when a tax raised the cost.
+- An object ID told a client where a hidden card was in the deck list. IDs are now dealt out again at each shuffle.
+- "Choose a card name" listed exactly the names in the two decks. `Battle::name_pool` now sets the list.
+- Revealed and returned cards weren't recorded as known, and Headliner Scarlett exiled its card face up.
+
+**Casting**
+- Adventures, modal back faces and the second half of split cards could be cast only from hand. Now any
+  face can be cast from every zone a permission reaches.
+- Alternative costs work with retrace, Lurrus and Serra Paragon. X counts in mana value on the stack (Mana Drain).
+- Teferi, Time Raveler now stops casting during a resolution. Lion's Eye Diamond needs priority.
+- A trigger from a mana ability no longer blocks the spell the mana was for.
+
+**Copies and tokens**
+- Token copies keep their back face and prepare spell, and make their "as this enters" choices.
+- Tokens that enter attacking may attack a planeswalker.
+- Dauthi Voidwalker no longer exiles tokens, which had stopped them from dying.
+
+**Combat, layers and state-based actions**
+- Equipment falls off a creature with protection from it. Deathtouch damage counts only since the last check.
+- "Player or planeswalker" damage triggers see planeswalkers. Lifelink counts one gain for each source.
+- Effects apply in timestamp order within a layer, and characteristic-defining power and toughness work in every zone.
+- Last known information is used for an object that has left (lifelink, saddled, X, attachments).
+
+**Single cards**
+- "Target opponent" is a real target on Duress, Elite Spellbinder, Deep-Cavern Bat, Tidehollow Sculler and others.
+- An unrestricted tutor can't fail to find. A discard that is exiled instead still counts as a discard.
+- Generous Plunderer, Barrowgoyf, Reckoner Bankbuster, Mana Vault, Etali, Shelldock Isle, Caustic Bronco,
+  The Sensational She-Hulk, Superior Spider-Man, Cloak and Dagger and others: see the card table.
+
+## Known limits
+
+**Things training code must handle**
+- The engine has no turn limit and doesn't detect endless loops, so a harness must cap turns or actions.
+- There is no call that returns only what one player may see. `Battle` holds both hands and libraries. Build the
+  observation from public zones plus `known_hand_cards` and `library_seen_by`, and never give a model the raw state.
+- `legal_game_actions` is capped (`legal_action_caps` in `game_actions.h`). A move outside the caps is legal but
+  never offered. It doesn't list other colours to pay generic or hybrid mana with, or an order for cards put on
+  the bottom by scry.
+- Listing the actions takes most of the running time, and gets slower as the board grows.
+
+**Rules that aren't modelled**
+- Companion: Lurrus, Lutri and Zirda are only main-deck cards.
+- Miracle: the trigger goes on the stack before the player answers, so the opponent sees that one was drawn.
+- Mana must be made before a spell is cast, not during it.
+- Players finish their mulligans one after the other, and there is no concede action.
+- Ocelot Pride copies its tokens one at a time instead of together.
+- Two kinds of token have a slightly different name from the printed one ("Construct" and "White Cat").
+
+## Tests
+
+| Run on the final code | Result |
+|---|---|
+| Release build | no warnings |
+| CTest | 21 of 21 pass |
+| Engine tests | 17,724 checks, 0 failures |
+| Rules audit suite (new, [tests/rules_audit](../card-game/tests/rules_audit/README.md)) | 3,539 checks, 0 failures |
+| Random games | 1,540 games of up to 40 turns, about 1.6 million actions, 0 failures |
+
+The audit suite holds the checks made during the audit, so the fixes stay fixed. It includes 4,000 random combats
+compared with a second combat model, about 130 actions that must be refused, and 56 recorded games in which every
+listed action and every state must stay the same.
+
+## Mutation testing
+
+A mutation breaks one thing on purpose; a test should then fail.
+
+**Card rows** (`tools/mutate-cards.mjs --auto`). 4,270 mutations on the final code, 4,268 caught. Before the audit 66
+of 4,267 went unnoticed. The last two change nothing: they delete the row that makes Nissa's land or Iron Man Armor
+0/0, which a noncreature already is.
+
+**Engine conditions** (`tools/mutate-engine-auto.mjs`, new). 7,455 mutations, one for each part of each condition:
+
+| | |
+|---|---|
+| Noticed by the tests in the full run | 4,931 (66%) |
+| Noticed afterwards by the tests written for the gaps | 44 more |
+| Noticed by the recorded games, tried on 1 in 8 of the rest | 28 of 307 (9%), so about 220 more in all |
+| Not noticed, by that estimate | about 2,250 (30%) |
+
+The source lines of the unnoticed ones were read, except part of the action lister's and a few small files'. Most
+can't change a game: a null check whose caller has already checked, a list that is filtered twice, a shortcut for
+speed. The real gaps found that way got tests, and those tests found no new engine bug. Some gaps surely remain.
+
+Of the 1,103 older handwritten engine mutations, 216 no longer match the changed source and are reported as broken by
+`tools/mutate-engine.mjs`. The handwritten set wasn't run again; the automatic one covers the conditions in the same code.
+

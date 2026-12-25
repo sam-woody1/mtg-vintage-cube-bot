@@ -55,7 +55,8 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::source_saddled:       // lane T
         case effect_condition::source_not_saddled: {
             const permanent* source = find_permanent(b, entry.source_object_id);
-            const bool saddled = source && source->saddled_turn == b.turn_number && b.turn_number > 0;
+            const bool saddled = source ? source->saddled_turn == b.turn_number && b.turn_number > 0
+                                        : b.last_known_saddled.count(entry.source_object_id) != 0;
             return saddled == (instruction.condition == effect_condition::source_saddled);
         }
         case effect_condition::looked_at_library:   // lane Q (Thassa's Oracle)
@@ -118,7 +119,7 @@ bool target_still_matches(const Battle& b, const effect& instruction, const targ
     if (chosen.stack_id > 0) {
         const auto* spell = engine_detail::find_stack_entry(b, chosen.stack_id);
         return spell && matches_filter(instruction.condition_filter,
-                                       card_filter_subject(spell->source, spell->controller, spell->x), controller);
+                                       card_filter_subject(b, spell->source, spell->controller, spell->x), controller);
     }
     if (chosen.player_index >= 0 && chosen.permanent_index >= 0) {
         const auto& object = b.players[chosen.player_index].battlefield[chosen.permanent_index];
@@ -148,6 +149,33 @@ bool has_follow_ups(const effect& instruction) {
     return instruction.then_gains || instruction.then_delayed || instruction.link != exile_link::none ||
            !instruction.then_subtypes.empty() || instruction.then_stats || instruction.then_not_creature ||
            instruction.then_play != impulse_play::none;
+}
+
+// "Each of them is a 1/1 Spirit", "It's an enchantment. (It's not a creature.)": the permanent enters
+// that way (rule 611.2e; zone_destination::as_enters), so these two actions don't apply them afterwards.
+bool changes_as_enters(const effect& instruction) {
+    return instruction.action == effect_action::linked_to_battlefield ||
+           instruction.action == effect_action::return_it_from_graveyard;
+}
+
+std::vector<continuous_change> entering_changes(const effect& instruction) {
+    std::vector<continuous_change> changes;
+    if (!instruction.then_subtypes.empty()) {
+        changes.emplace_back();
+        changes.back().operation = continuous_operation::add_subtype;
+        changes.back().subtypes = instruction.then_subtypes;
+    }
+    if (instruction.then_stats) {
+        changes.emplace_back();
+        changes.back().operation = continuous_operation::set_stats;
+        changes.back().stats = *instruction.then_stats;
+    }
+    if (instruction.then_not_creature) {
+        changes.emplace_back();
+        changes.back().operation = continuous_operation::remove_type;
+        changes.back().type = card_type::creature;
+    }
+    return changes;
 }
 
 // The physical card of an object, or 0 if it can't be found.
@@ -216,7 +244,8 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
             gains.expires_at_cleanup = instruction.then_gains_until_end_of_turn;
             add_continuous_effect(b, gains);
         }
-        if (!instruction.then_subtypes.empty()) {   // "It's a Phyrexian in addition to its other types"
+        const bool entered_so = changes_as_enters(instruction);
+        if (!entered_so && !instruction.then_subtypes.empty()) {   // "It's a Phyrexian in addition to its other types"
             continuous_effect named;
             named.target_id = object_id;
             named.change.operation = continuous_operation::add_subtype;
@@ -224,21 +253,13 @@ void apply_follow_ups(Battle& b, const stack_entry& entry, resolution_progress& 
             named.expires_at_cleanup = false;
             add_continuous_effect(b, named);
         }
-        if (instruction.then_stats) {   // lane W: "Each of them is a 1/1 ..." (layer 7b)
+        if (!entered_so && instruction.then_stats) {   // lane W: "Each of them is a 1/1 ..." (layer 7b)
             continuous_effect sized;
             sized.target_id = object_id;
             sized.change.operation = continuous_operation::set_stats;
             sized.change.stats = *instruction.then_stats;
             sized.expires_at_cleanup = false;
             add_continuous_effect(b, sized);
-        }
-        if (instruction.then_not_creature) {   // lane X: "It's an enchantment. (It's not a creature.)"
-            continuous_effect plain;
-            plain.target_id = object_id;
-            plain.change.operation = continuous_operation::remove_type;
-            plain.change.type = card_type::creature;
-            plain.expires_at_cleanup = false;
-            add_continuous_effect(b, plain);
         }
         if (instruction.then_delayed)
             b.delayed_triggers.push_back({entry.source, entry.controller,
@@ -283,7 +304,12 @@ int count_controlled(const Battle& b, int player, const target_filter& filter, i
 
 // The mana value of a targeted card or permanent, or -1 for a player or a target that is gone.
 int target_mana_value(const Battle& b, const stack_target& stored) {
-    for (int id : {stored.permanent_id, stored.stack_id, stored.graveyard_id, stored.exile_id})
+    // On the stack X is the number chosen for it (rule 202.3e); a copy is there without a card.
+    for (const auto& entry : b.priority.stack)
+        if (stored.stack_id > 0 && entry.id == stored.stack_id)
+            return entry.kind == stack_entry_kind::spell
+                       ? card_filter_subject(entry.source, entry.controller, entry.x).mana_value : 0;
+    for (int id : {stored.permanent_id, stored.graveyard_id, stored.exile_id})
         if (const auto location = engine_detail::locate_card(b, id))
             return engine_detail::definition_at(b, *location).mana_value();
     return -1;
@@ -465,6 +491,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             track(progress, progress.next_effect - 1, cards);
         }
         std::vector<zone_move> moves;
+        int put_back = 0, put_back_player = 0;
         switch (instruction.action) {
             case effect_action::put_from_hand:
                 for (int id : held) moves.push_back({id, {zone::battlefield}});
@@ -518,6 +545,8 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
             case effect_action::hand_to_library_top:
                 // Held top card first; each goes on top in turn, so the first ends on top.
                 for (auto it = held.rbegin(); it != held.rend(); ++it) moves.push_back({*it, {zone::library}});
+                put_back = static_cast<int>(held.size());
+                if (put_back > 0) put_back_player = engine_detail::locate_card(b, held.front())->player;
                 break;
             default:
                 for (int id : held)   // "for each nonland card discarded this way"
@@ -536,6 +565,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 break;
         }
         if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+        if (put_back > 0) {   // they know what they put there
+            auto& owner = b.players[put_back_player];
+            for (auto it = owner.library.rbegin(); it != owner.library.rend() && put_back > 0; ++it, --put_back)
+                owner.library_seen_by[put_back_player].push_back(it->id);
+        }
         apply_follow_ups(b, entry, progress);
         if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
     }
@@ -569,7 +603,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // actions straight after (301.5c).
             if (auto* source = find_permanent(b, entry.source_object_id);
                 source && chosen.player_index >= 0 && chosen.permanent_index >= 0)
-                source->attached_to = b.players[chosen.player_index].battlefield[chosen.permanent_index].id;
+                attach(b, *source, b.players[chosen.player_index].battlefield[chosen.permanent_index].id);
             return false;
         case effect_action::prepare:
             // The same permanent; one already prepared can't become prepared again.
@@ -591,7 +625,8 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             const card_ref whole = source->transformed ? source->whole_card : source->source;
             const auto exiled = move_card(b, source->id, {zone::exile});
             if (!exiled || must_wait()) return must_wait();
-            if (whole->transforms() && locate_card(b, *exiled)) {
+            // A token that has left the battlefield can't come back (rule 111.8).
+            if (!whole->token && whole->transforms() && locate_card(b, *exiled)) {
                 zone_destination back{zone::battlefield};
                 back.transformed = true;
                 move_card(b, *exiled, back);
@@ -671,7 +706,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 int count = instruction.action == effect_action::exile_library ? static_cast<int>(library.size())
                                                                                : instruction.amount;
                 for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count) {
-                    moves.push_back({it->id, {zone::exile}});
+                    zone_destination to{zone::exile};
+                    to.face_down = instruction.exiled_face_down;
+                    moves.push_back({it->id, to});
                     cards.push_back(it->identity.id);
                 }
             }
@@ -774,11 +811,13 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             return must_wait();
         }
         case effect_action::copy_new_tokens: {   // lane Y (Ocelot Pride)
-            std::vector<card_ref> copies;
+            std::vector<engine_detail::token_copy> copies;
             for (const auto& each : b.players[entry.controller].battlefield)
                 if (each.source->token && each.entered_turn == b.turn_number)
-                    copies.push_back(card_ref{engine_detail::copiable_values(*each.source, true)});
-            for (const auto& each : copies) create_tokens(b, entry.controller, each, 1);
+                    copies.push_back(engine_detail::token_copy_of(each));
+            for (auto& each : copies)
+                create_tokens(b, entry.controller, card_ref{std::move(each.definition)}, 1, false, false, true,
+                              each.transformed);
             return must_wait();
         }
         case effect_action::random_permanent_copy: {   // lane Y (Sin)
@@ -789,7 +828,8 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             engine_rng::shuffle(ids, b.rng);
             const card_ref exiled = definition_at(b, *locate_card(b, ids.front()));
             if (!move_card(b, ids.front(), {zone::exile})) return must_wait();
-            create_tokens(b, entry.controller, card_ref{engine_detail::copiable_values(*exiled, true)}, 1, true);
+            create_tokens(b, entry.controller, card_ref{engine_detail::token_copy_of(exiled, exiled, false).definition}, 1,
+                          true);
             if (exiled->has_type(card_type::land)) --progress.next_effect;   // "repeat this process"
             return must_wait();
         }
@@ -899,7 +939,8 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             }
             return must_wait();
         case effect_action::become_monarch:
-            become_monarch(b, entry.controller);
+            // Target 'opponent': the monarch's own ability passes the title to the attacker.
+            become_monarch(b, instruction.target == target_kind::opponent ? 1 - entry.controller : entry.controller);
             return must_wait();
         case effect_action::endure: {
             // Lane Q (rule 701.63): the counters if the controller chose them and the permanent is still
@@ -928,7 +969,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 !current_has_subtype(b, *equipment, "Equipment") ||
                 !current_has_type(b, *creature, card_type::creature))
                 return false;
-            if (permanent* attaching = find_permanent(b, equipment->id)) attaching->attached_to = creature->id;
+            if (permanent* attaching = find_permanent(b, equipment->id)) attach(b, *attaching, creature->id);
             return false;
         }
         case effect_action::return_self_attach: {
@@ -941,7 +982,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             const permanent* creature = find_permanent(b, entry.event_object_id);
             if (equipment && creature && current_has_type(b, *creature, card_type::creature) &&
                 current_has_subtype(b, *equipment, "Equipment"))
-                equipment->attached_to = creature->id;
+                attach(b, *equipment, creature->id);
             return must_wait();
         }
         case effect_action::gain_ability:
@@ -1025,12 +1066,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         }
         case effect_action::create_token_copy: {
             // "Create a token that's a copy of target creature, except it has haste": the copiable
-            // values are the permanent's card as it is now, its face up (rules 707.2, 707.8); the
-            // exception is part of them (707.9b). It isn't a double-faced card, nor prepared.
+            // values are the permanent's card as it is now, both faces of a double-faced one (rules 707.2,
+            // 707.8a); the exception is part of them (707.9b).
             // Lane S: a permanent that has left ("When this creature dies, ... a copy of it"; "Exile
             // target permanent. ... a token that's a copy of it") is copied as it last existed (rule
             // 707.4 / 608.2h).
-            const card* values = nullptr;
+            std::optional<engine_detail::token_copy> copied;
             int original_controller = -1;
             // "It" (self, the event's object, or a 'previous_target' row, which arrives here as its
             // target's kind): by object ID, on the battlefield or as it last existed there.
@@ -1038,50 +1079,51 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                                instruction.target == target_kind::event_object || progress.previous_target;
             if (!by_id && chosen.player_index >= 0 && chosen.permanent_index >= 0) {
                 const permanent& original = b.players[chosen.player_index].battlefield[chosen.permanent_index];
-                values = &*original.source;
+                copied = engine_detail::token_copy_of(original);
                 original_controller = original.controller;
             } else if (instruction.target == target_kind::self && entry.source_object_id == 0 &&
                        entry.kind == stack_entry_kind::activated_ability) {
                 // Lane T (eternalize): an ability activated from a graveyard copies its card, which
                 // its cost exiled.
-                values = &entry.source.get();
+                copied = engine_detail::token_copy_of(entry.source, entry.source, false);
                 original_controller = entry.controller;
             } else if (by_id) {
                 const int id = instruction.target == target_kind::self         ? entry.source_object_id
                              : instruction.target == target_kind::event_object ? entry.event_object_id
                                                                                : progress.previous_target->permanent_id;
                 if (const permanent* still = id > 0 ? find_permanent(b, id) : nullptr) {
-                    values = &*still->source;
+                    copied = engine_detail::token_copy_of(*still);
                     original_controller = still->controller;
                 } else {
                     const auto known = b.last_known_copiable.find(id);
                     if (id <= 0 || known == b.last_known_copiable.end()) return false;
-                    values = &known->second.values.get();
+                    copied = engine_detail::token_copy_of(known->second.values, known->second.whole,
+                                                          known->second.transformed);
                     original_controller = known->second.controller;
                 }
             } else {
                 return false;
             }
-            card copy = engine_detail::copiable_values(*values, true);
-            if (instruction.then_gains && !copy.has_keyword(*instruction.then_gains))
-                copy.keywords.push_back(*instruction.then_gains);
-            if (instruction.copy_add_type && !copy.has_type(*instruction.copy_add_type))
-                copy.types.push_back(*instruction.copy_add_type);
-            if (instruction.copy_power) {   // lane T (offspring): "a 1/1 token copy of it"
-                copy.power = *instruction.copy_power;
-                copy.toughness = *instruction.copy_toughness;
-            }
-            if (instruction.copy_no_mana_cost) copy.cost = mana_cost{};   // lane T (eternalize)
-            if (instruction.copy_colors) copy.color_indicator = *instruction.copy_colors;
-            for (const auto& subtype : instruction.copy_subtypes)
-                if (!copy.has_subtype(subtype)) copy.subtypes.push_back(subtype);
+            copied->modify([&](card& copy) {
+                if (instruction.then_gains && !copy.has_keyword(*instruction.then_gains))
+                    copy.keywords.push_back(*instruction.then_gains);
+                if (instruction.copy_add_type && !copy.has_type(*instruction.copy_add_type))
+                    copy.types.push_back(*instruction.copy_add_type);
+                if (instruction.copy_power)   // lane T (offspring): "a 1/1 token copy of it"
+                    engine_detail::set_copied_stats(copy, *instruction.copy_power, *instruction.copy_toughness);
+                if (instruction.copy_no_mana_cost) copy.cost = mana_cost{};   // lane T (eternalize)
+                if (instruction.copy_colors) copy.color_indicator = *instruction.copy_colors;
+                for (const auto& subtype : instruction.copy_subtypes)
+                    if (!copy.has_subtype(subtype)) copy.subtypes.push_back(subtype);
+            });
             // "Each player other than its controller creates ...": two players, so its controller's opponent.
             const int creator = instruction.copy_for_others ? 1 - original_controller : entry.controller;
             if (creator < 0 || creator > 1) return false;
             // Lane U (squad): "create that many tokens that are copies of it" (amount_x: the source's X).
             const int count = instruction.amount_is_x ? entry.x : 1;
             if (count <= 0) return must_wait();
-            const auto ids = create_tokens(b, creator, card_ref{std::move(copy)}, count);
+            const auto ids = create_tokens(b, creator, card_ref{std::move(copied->definition)}, count, false, false, true,
+                                           copied->transformed);
             progress.created_tokens = ids;   // lane S: "If the token isn't a creature, it becomes ..."
             std::vector<int> cards;
             for (int id : ids) cards.push_back(identity_of(b, id));
@@ -1274,6 +1316,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                             zone_destination to{zone::battlefield, entry.controller};
                             to.counter_kind = instruction.counter_kind;
                             to.counters = instruction.counter_kind.empty() ? 0 : instruction.amount;
+                            to.as_enters = entering_changes(instruction);
                             moves.push_back({each.id, to});
                             cards.push_back(each.identity.id);
                             moved = true;
@@ -1297,9 +1340,10 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 zone_destination back{zone::battlefield};   // under its owner's control
                 back.counter_kind = instruction.counter_kind;
                 back.counters = instruction.counter_kind.empty() ? 0 : instruction.amount;
+                back.as_enters = entering_changes(instruction);
                 if (has_follow_ups(instruction)) track(progress, progress.next_effect - 1, {identity_of(b, id)});
                 move_card(b, id, back);
-                apply_follow_ups(b, entry, progress);   // lane X: then_not_creature
+                apply_follow_ups(b, entry, progress);
                 return must_wait();
             }
             // The library is shuffled even if the card is no longer there to go in (rule 701.24c).
@@ -1357,9 +1401,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             int count = instruction.amount;
             for (auto it = library.rbegin(); count > 0 && it != library.rend(); ++it, --count) {
                 moves.push_back({it->id, {zone::hand}});
-                progress.moved_mana_value += it->source->cost.mana_value();
+                progress.moved_mana_value += it->source->mana_value();
             }
+            std::vector<int> revealed;
+            for (const auto& each : moves) revealed.push_back(identity_of(b, each.object_id));
             if (!moves.empty()) move_cards_simultaneously(b, moves);
+            auto& owner = b.players[entry.controller];
+            for (const auto& each : owner.hand)
+                if (std::find(revealed.begin(), revealed.end(), each.identity.id) != revealed.end())
+                    owner.hand_seen_by_opponent.push_back(each.id);
             return must_wait();
         }
         case effect_action::explore: {
@@ -1411,8 +1461,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 deal_damage(b, {{*recipient, std::max(current_power(b, *object), 0), object->id,
                                  object->source->card_name, current_has_keyword(b, *object, keyword::deathtouch)}});
             } else {
-                deal_damage(b, {{*recipient, source_power(b, entry.event_object_id), entry.id,
-                                 entry.source->card_name}});
+                const auto known = b.last_known_copiable.find(entry.event_object_id);
+                deal_damage(b, {{*recipient, source_power(b, entry.event_object_id), entry.event_object_id,
+                                 known != b.last_known_copiable.end() ? known->second.values->card_name
+                                                                      : entry.source->card_name,
+                                 last_had_keyword(b, entry.event_object_id, keyword::deathtouch)}});
             }
             return must_wait();
         }
@@ -1670,7 +1723,7 @@ bool resolve_play_hidden(Battle& b, const stack_entry& entry, resolution_progres
         progress.did_optional = *progress.optional_answer;
         progress.optional_answer.reset();
         if (!progress.exiled_cards.empty()) engine_detail::revoke_cast_permissions(b, progress.exiled_cards.back());
-        return false;
+        return static_cast<bool>(b.zone_moves);   // a land played may still be entering
     }
     progress.did_optional = false;
     if (!condition_holds(b, entry, progress, instruction)) return false;
@@ -1679,14 +1732,21 @@ bool resolve_play_hidden(Battle& b, const stack_entry& entry, resolution_progres
     int hidden = 0;
     for (const auto& each : b.exile)
         if (std::find(source->hidden_cards.begin(), source->hidden_cards.end(), each.identity.id) !=
-                source->hidden_cards.end() &&
-            !each.source->has_type(card_type::land))
+                source->hidden_cards.end())
             hidden = each.id;
-    if (hidden == 0 || !grant_temporary_cast_permission(b, entry.controller, hidden, mana_cost{}, false, false, {}))
+    if (hidden == 0) return false;
+    // A land may be played only on its player's turn with a land play left (rule 305.2b).
+    const bool land = engine_detail::definition_at(b, *engine_detail::locate_card(b, hidden)).has_type(card_type::land);
+    if (land && (b.active_player != entry.controller ||
+                 b.players[entry.controller].lands_played_this_turn >= land_plays_allowed(b, entry.controller)))
         return false;
+    play_permission_terms terms;
+    terms.lands = true;
+    if (!grant_temporary_cast_permission(b, entry.controller, hidden, mana_cost{}, false, false, terms)) return false;
     progress.exiled_cards = {hidden};
     optional_choice_request request{b.priority.next_search_id++, entry.controller, entry.source->card_name,
-                                    "cast " + engine_detail::definition_at(b, *engine_detail::locate_card(b, hidden)).card_name +
+                                    (land ? "play " : "cast ") +
+                                        engine_detail::definition_at(b, *engine_detail::locate_card(b, hidden)).card_name +
                                         " without paying its mana cost"};
     request.cast_object_id = hidden;
     progress.choice = std::move(request);
@@ -1776,6 +1836,7 @@ void cascade_to_bottom(Battle& b, resolution_progress& progress) {
 // Lane Y (Etali): "each player exiles cards from the top of their library until they exile a nonland card. You may cast
 // any number of spells from among the nonland cards exiled this way". True if resolution has to wait.
 bool resolve_exile_until_nonland(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    bool chosen = false;
     if (!progress.picking) {
         progress.picking = true;
         progress.picked.clear();
@@ -1788,11 +1849,28 @@ bool resolve_exile_until_nonland(Battle& b, const stack_entry& entry, resolution
                 if (found) progress.picked.push_back(*moved);
             }
         }
-    } else if (progress.optional_answer) {   // the first card left was cast, or declined
+    } else if (progress.optional_answer) {   // the card asked about was cast, or declined
         progress.optional_answer.reset();
         if (!progress.picked.empty()) {
             engine_detail::revoke_cast_permissions(b, progress.picked.front());
             progress.picked.erase(progress.picked.begin());
+        }
+    } else if (progress.exiled_choice) {   // which one to cast next (0: no more)
+        const int next = *std::exchange(progress.exiled_choice, std::nullopt);
+        const auto found = std::find(progress.picked.begin(), progress.picked.end(), next);
+        if (found == progress.picked.end()) progress.picked.clear();
+        else std::iter_swap(progress.picked.begin(), found);
+        chosen = true;
+    }
+    // "Any number of spells", in the order they choose: with two or more left, which one is next.
+    if (!chosen) {
+        std::vector<int> ids{0};
+        for (int id : progress.picked)
+            if (const auto location = engine_detail::locate_card(b, id); location && location->area == zone::exile)
+                ids.push_back(id);
+        if (ids.size() > 2) {
+            engine_detail::start_exiled_card_choice(b, entry.controller, ids);
+            return true;
         }
     }
     while (!progress.picked.empty()) {
@@ -1821,7 +1899,7 @@ bool resolve_cascade(Battle& b, const stack_entry& entry, resolution_progress& p
         return false;
     }
     const int player = entry.controller;
-    const int limit = entry.source->mana_value();
+    const int limit = entry.source->mana_value() + entry.x * entry.source->cost.x_count;
     auto& library = b.players[player].library;
     progress.exiled_cards.clear();
     int hit = 0;
@@ -1836,7 +1914,9 @@ bool resolve_cascade(Battle& b, const stack_entry& entry, resolution_progress& p
             break;
         }
     }
-    if (hit > 0 && grant_temporary_cast_permission(b, player, hit, mana_cost{}, false, false, {})) {
+    play_permission_terms lesser;
+    lesser.most_mana_value = limit - 1;   // whichever face or half they cast (rule 702.85a)
+    if (hit > 0 && grant_temporary_cast_permission(b, player, hit, mana_cost{}, false, false, lesser)) {
         optional_choice_request request{b.priority.next_search_id++, player, entry.source->card_name,
                                         "cast " + engine_detail::definition_at(b, *engine_detail::locate_card(b, hit)).card_name +
                                             " without paying its mana cost"};
@@ -1944,7 +2024,10 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             // Exiled instead; its caster may cast the creature while it stays there (rule 715.4).
             const int caster = entry.controller;
             const auto id = engine_detail::move_card(b, entry.id, zone_destination{zone::exile});
-            if (id) grant_temporary_cast_permission(b, caster, *id, std::nullopt, false, true);
+            play_permission_terms creature;
+            creature.front_only = true;
+            creature.alternatives = true;
+            if (id) grant_temporary_cast_permission(b, caster, *id, std::nullopt, false, true, creature);
         } else {
             // The entry is gone once the spell has moved.
             const card_ref source = entry.source;
@@ -1956,40 +2039,10 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
             const std::optional<stack_target> enchanted = resolved && enchant_row(entry.source) && !entry.targets.empty()
                 ? std::optional<stack_target>{entry.targets.front()}
                 : std::nullopt;
-            const auto id = engine_detail::move_card(b, entry.id, destination);
-            // An Aura spell enters attached to its target (rule 303.4a).
-            if (id && enchanted) engine_detail::attach_resolved_aura(b, *id, *enchanted);
-            // flash_sacrifice cast at instant speed: "sacrifices it at the beginning of the next
-            // cleanup step", with the delayed row the loader added.
-            const auto& sacrifice_rows = source->effects;
-            const auto cleanup = std::find_if(sacrifice_rows.begin(), sacrifice_rows.end(), [](const effect& row) {
-                return row.event == effect_event::delayed && row.action == effect_action::sacrifice_it &&
-                       row.delay_step == trigger_step::cleanup;
-            });
-            if (id && cleanup_sacrifice && cleanup != sacrifice_rows.end() && find_permanent(b, *id))
-                b.delayed_triggers.push_back({source, controller, cleanup->ability_index, *id, *id,
-                                              trigger_step::cleanup});
-            if (id && hasty && find_permanent(b, *id)) {   // lane Y (Arena of Glory): "it gains haste until end of turn"
-                continuous_effect gains;
-                gains.target_id = *id;
-                gains.change.operation = continuous_operation::grant_keyword;
-                gains.change.ability = keyword::haste;
-                add_continuous_effect(b, gains);
-            }
-            // Dash: "return the permanent this spell becomes to its owner's hand at the beginning of
-            // the next end step" (rule 702.109a), with the delayed row the loader added.
-            const auto& rows = source->effects;
-            const auto dash = std::find_if(rows.begin(), rows.end(), [](const effect& row) {
-                return row.action == effect_action::return_it_to_hand;
-            });
-            if (id && dashed && dash != rows.end() && find_permanent(b, *id))
-                b.delayed_triggers.push_back({source, controller, dash->ability_index, *id, *id});
-            // Lane U: warp: "exile it at the beginning of the next end step" (rule 702.185a).
-            const auto warp = std::find_if(rows.begin(), rows.end(), [](const effect& row) {
-                return row.action == effect_action::warp_exile;
-            });
-            if (id && warped && warp != rows.end() && find_permanent(b, *id))
-                b.delayed_triggers.push_back({source, controller, warp->ability_index, *id, *id});
+            if (destination.area == zone::battlefield)
+                destination.spell = std::make_shared<const engine_detail::permanent_spell>(
+                    engine_detail::permanent_spell{source, controller, dashed, warped, hasty, cleanup_sacrifice, enchanted});
+            engine_detail::move_card(b, entry.id, destination);
         }
         if (to_library) engine_detail::shuffle_library(b, owner);
     } else {
@@ -1997,6 +2050,36 @@ void finish_resolution(Battle& b, const stack_entry& entry, bool resolved) {
     }
     engine_detail::grant_priority(b, b.active_player);
 }
+}
+void engine_detail::finish_permanent_spell(Battle& b, int object_id, const permanent_spell& spell) {
+    if (!find_permanent(b, object_id)) return;
+    // An Aura spell enters attached to its target (rule 303.4a).
+    if (spell.enchanted) attach_resolved_aura(b, object_id, *spell.enchanted);
+    const auto& rows = spell.source->effects;
+    // The delayed row the loader added for this keyword, as a trigger about this permanent.
+    const auto schedule = [&](auto&& wanted, auto&&... step) {
+        const auto row = std::find_if(rows.begin(), rows.end(), wanted);
+        if (row != rows.end())
+            b.delayed_triggers.push_back({spell.source, spell.controller, row->ability_index, object_id, object_id, step...});
+    };
+    // flash_sacrifice cast at instant speed: "sacrifices it at the beginning of the next cleanup step".
+    if (spell.cleanup_sacrifice)
+        schedule([](const effect& row) {
+            return row.event == effect_event::delayed && row.action == effect_action::sacrifice_it &&
+                   row.delay_step == trigger_step::cleanup;
+        }, trigger_step::cleanup);
+    if (spell.gains_haste) {   // lane Y (Arena of Glory): "it gains haste until end of turn"
+        continuous_effect gains;
+        gains.target_id = object_id;
+        gains.change.operation = continuous_operation::grant_keyword;
+        gains.change.ability = keyword::haste;
+        add_continuous_effect(b, gains);
+    }
+    // Dash: "return the permanent this spell becomes to its owner's hand at the beginning of the next
+    // end step" (rule 702.109a).
+    if (spell.dashed) schedule([](const effect& row) { return row.action == effect_action::return_it_to_hand; });
+    // Lane U: warp: "exile it at the beginning of the next end step" (rule 702.185a).
+    if (spell.warped) schedule([](const effect& row) { return row.action == effect_action::warp_exile; });
 }
 
 void engine_detail::resolve_top(Battle& b) {
@@ -2173,10 +2256,13 @@ void engine_detail::resume_resolution(Battle& b) {
         if (instruction.action == effect_action::exile_hand_or_chosen) {   // lane Y (Cloak and Dagger)
             const int opponent = 1 - entry.controller;
             if (!progress.exiled_choice) {
-                reveal_hand(b, entry.controller, opponent);
+                if (progress.legal_targets.empty() || progress.legal_targets.front())
+                    reveal_hand(b, entry.controller, opponent);
                 std::vector<int> ids{0};
                 for (const auto& each : b.players[opponent].hand)
                     if (!each.source->has_type(card_type::land)) ids.push_back(each.id);
+                // Each part of it is about a target (its first is the opponent): an illegal one is left alone.
+                if (!progress.legal_targets.empty() && !progress.legal_targets.front()) ids.resize(1);
                 if (progress.exchange_first && find_permanent(b, *progress.exchange_first))
                     ids.push_back(*progress.exchange_first);
                 if (ids.size() > 1) {
@@ -2295,8 +2381,12 @@ void engine_detail::resume_resolution(Battle& b) {
             continue;
         }
         if (instruction.action == effect_action::nantuko_landfall) {   // lane Y (Springheart Nantuko)
+            // What it is attached to, or was as it left the battlefield (rule 608.2h).
             const permanent* source = find_permanent(b, entry.source_object_id);
-            const permanent* host = source && source->attached_to != 0 ? find_permanent(b, source->attached_to) : nullptr;
+            const auto known = b.last_known_attachment.find(entry.source_object_id);
+            const int attached_to = source ? source->attached_to
+                                    : known != b.last_known_attachment.end() ? known->second : 0;
+            const permanent* host = attached_to != 0 ? find_permanent(b, attached_to) : nullptr;
             if (host && (host->controller != entry.controller || !current_has_type(b, *host, card_type::creature)))
                 host = nullptr;
             if (host && !progress.payment_answer) {
@@ -2310,7 +2400,13 @@ void engine_detail::resume_resolution(Battle& b) {
             const bool paid = progress.payment_answer.value_or(false) && host;
             progress.payment_answer.reset();
             ++progress.next_effect;
-            create_tokens(b, entry.controller, paid ? card_ref{copiable_values(*host->source, true)} : card_ref{instruction.token}, 1);
+            if (paid) {
+                auto copy = token_copy_of(*host);
+                create_tokens(b, entry.controller, card_ref{std::move(copy.definition)}, 1, false, false, true,
+                              copy.transformed);
+            } else {
+                create_tokens(b, entry.controller, card_ref{instruction.token}, 1);
+            }
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
@@ -2365,8 +2461,11 @@ void engine_detail::resume_resolution(Battle& b) {
                              : tokens.empty()         ? 0
                                                       : tokens.front();
             ++progress.next_effect;
-            if (const permanent* token = copied > 0 ? find_permanent(b, copied) : nullptr)
-                create_tokens(b, entry.controller, card_ref{copiable_values(*token->source, true)}, 1);
+            if (const permanent* token = copied > 0 ? find_permanent(b, copied) : nullptr) {
+                auto copy = token_copy_of(*token);
+                create_tokens(b, entry.controller, card_ref{std::move(copy.definition)}, 1, false, false, true,
+                              copy.transformed);
+            }
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
@@ -2577,8 +2676,26 @@ void engine_detail::resume_resolution(Battle& b) {
                                 // Lane Y (Palantír): "target opponent may have you draw a card".
                                 : instruction.action == effect_action::let_controller_draw ? 1 - entry.controller
                                                                                             : entry.controller;
+        // A player who can't draw can't choose to, nor can another player choose it for them (rule 121.3).
+        const bool no_draw = ((instruction.action == effect_action::draw && instruction.target == target_kind::you) ||
+                              instruction.action == effect_action::let_controller_draw) &&
+                             b.players[entry.controller].cards_drawn_this_turn >= draws_allowed_per_turn(b, entry.controller);
+        // Nor may a player choose to mill more cards than their library has (rule 701.17b).
+        const bool no_mill = instruction.look() && instruction.look()->mill_first &&
+                             (instruction.amount_is_event_amount ? entry.event_amount : instruction.amount) >
+                                 static_cast<int>(b.players[entry.controller].library.size());
+        // "Do this only once each turn" (rule 603.2h): done already, for another of its triggers.
+        permanent* once_source = instruction.optional && entry.kind == stack_entry_kind::trigger &&
+                                         std::any_of(entry.source->triggers.begin(), entry.source->triggers.end(),
+                                                     [&](const triggered_ability& ability) {
+                                                         return ability.condition.once_each_turn &&
+                                                                ability.effects == entry.event &&
+                                                                ability.ability_index == entry.ability_index;
+                                                     })
+                                     ? find_permanent(b, entry.source_object_id)
+                                     : nullptr;
         const bool nothing_to_do = (instruction.target == target_kind::created_token && created_token == 0) ||
-                                   (oath && !oath_applies(b, b.active_player));
+                                   (oath && !oath_applies(b, b.active_player)) || no_draw || no_mill;
         if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice &&
             !nothing_to_do) {
             if (!progress.optional_answer) {
@@ -2588,7 +2705,9 @@ void engine_detail::resume_resolution(Battle& b) {
             }
             declined = !*progress.optional_answer;
             progress.optional_answer.reset();
+            if (once_source && !declined) once_source->ability_turns[-entry.ability_index] = b.turn_number;
         }
+        if (instruction.optional && (no_draw || no_mill)) declined = true;
         // An up-to choice sets it once a card is chosen.
         if (instruction.optional)
             progress.did_optional = target_legal && decider >= 0 && !declined && !choose_up_to && !nothing_to_do;
@@ -2775,9 +2894,8 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         if (declined || !condition_holds(b, entry, progress, instruction)) continue;
         if (instruction.condition == effect_condition::no_source_counters) {
-            // As it is now; a source that has left uses its last known counters (none kept: it had some).
-            const permanent* source = find_permanent(b, entry.source_object_id);
-            if (!source || source->counter_count(instruction.counter_kind) > 0) continue;
+            // As it is now, or as it was when it left the battlefield (rule 608.2h).
+            if (source_counters(b, entry.source_object_id, instruction.counter_kind) > 0) continue;
         }
         if (instruction.condition == effect_condition::target_matches &&
             !target_still_matches(b, instruction, chosen, entry.controller))
@@ -2793,9 +2911,12 @@ void engine_detail::resume_resolution(Battle& b) {
             continue;
         if (instruction.condition == effect_condition::source_matches) {
             const permanent* source = find_permanent(b, entry.source_object_id);
-            if (!source || !matches_filter(instruction.condition_filter, permanent_filter_subject(b, *source),
-                                           entry.controller))
-                continue;
+            const auto known = b.last_known_copiable.find(entry.source_object_id);
+            if (!source && known == b.last_known_copiable.end()) continue;
+            auto subject = source ? permanent_filter_subject(b, *source)
+                                  : card_filter_subject(known->second.values, known->second.controller);
+            if (!source) subject.tapped = b.last_known_tapped.count(entry.source_object_id) != 0;   // rule 608.2h
+            if (!matches_filter(instruction.condition_filter, subject, entry.controller)) continue;
         }
         // "Sacrifice it unless it escaped": the same permanent, which didn't.
         if (instruction.condition == effect_condition::not_escaped) {

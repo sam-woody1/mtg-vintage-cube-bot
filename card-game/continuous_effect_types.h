@@ -92,4 +92,5 @@ struct continuous_effect {
     // "for as long as <this permanent> remains on the battlefield": the effect applies only while
     // this object is on the battlefield (0: no such limit).
     int while_source_id = 0;
+    int timestamp = 0;   // Battle::next_timestamp when it was created (rule 613.7b)
 };

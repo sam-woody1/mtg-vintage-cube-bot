@@ -1,0 +1,4 @@
+MAIN(
+ {std::cout<<"Metamorph + Priest, copy first\n"; F f(deck,all); f.field(1,"Containment Priest"); f.field(0,"Displacer Kitten"); int ring=f.field(0,"Sol Ring"); int m=f.field(0,"Phyrexian Metamorph"); f.o(m)->counters["+1/+1"]=1; f.cst(0,"Ancestral Recall",pool_of(0,1,0,0,0,0),{P(1)}); trig(f,m); f.one();
+  auto v=zone_choice_for(f.b,0); EXP("616.1c: no ordering choice, copy first",v&&v->kind==zone_choice_kind::copy); f.act(0,replacement_action{v->id,1}); v=zone_choice_for(f.b,0); int k=0; if(v){for(size_t i=0;i<v->options.size();i++){std::cout<<"  "<<v->options[i].source_name<<"\n";if(v->options[i].source_id==ring)k=i+1;} f.act(0,replacement_action{v->id,k});} f.settle(); std::cout<<zones_of(f,"Phyrexian Metamorph")<<"\n"; EQ("sol rings (copy isn't a creature, so Priest doesn't apply)",f.count(0,"Sol Ring"),2);}
+)

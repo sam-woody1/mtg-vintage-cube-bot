@@ -1,0 +1,3184 @@
+rule	status	evidence
+100.1	DEF	two-player game; Battle::players[2]
+100.1a	DEF	two-player game; Battle::players[2]
+100.1b	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.2	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.2a	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.2b	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.2c	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.2d	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.3	OK	coin/dice cards: rng effects, src/tests/rng_tests.cpp
+100.4	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.4a	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.4b	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.4c	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.4d	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.5	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.6	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.6a	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.6b	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+100.7	NA	deck construction, sideboards, tournaments, casual variants: outside a two-player engine game
+101.1	DEF	card text over rules; no separate mechanism
+101.2	OK	"can't" beats "can": probe r1_draw (Narset), r1_misc (Revoker/Teferi), static_abilities.cpp
+101.2a	DEF	clarification; ability add/remove handled in continuous_effects.cpp
+101.3	OK	probe r1_priority (partly illegal targets), r1_zone (short library)
+101.4	OK	APNAP choices: tests/each_player_tests.cpp; resolution.cpp continue_per_player; probe r1_zone (Show and Tell)
+101.4a	OK	APNAP choices: tests/each_player_tests.cpp; resolution.cpp continue_per_player; probe r1_zone (Show and Tell)
+101.4b	OK	APNAP choices: tests/each_player_tests.cpp; resolution.cpp continue_per_player; probe r1_zone (Show and Tell)
+101.4c	OK	APNAP choices: tests/each_player_tests.cpp; resolution.cpp continue_per_player; probe r1_zone (Show and Tell)
+101.4d	OK	APNAP choices: tests/each_player_tests.cpp; resolution.cpp continue_per_player; probe r1_zone (Show and Tell)
+101.4e	OK	103.6 action comes after both hands are kept: probe r1_begin
+102.1	DEF	active_player / 1-player
+102.2	DEF	active_player / 1-player
+102.3	NA	multiplayer/variant/tournament rule; engine is two-player only
+102.4	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.1	OK	starting player is an argument of the start function; probe r1_start
+103.1a	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.1b	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.1c	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.2	NA	no sideboards
+103.2a	NA	no sideboards
+103.2b	LIMIT	companions (Lurrus, Lutri, Zirda) are not implemented as companions, only as main-deck cards; documented; no sideboard in scope
+103.2c	NA	Commander/sticker/Conspiracy Draft
+103.2d	NA	Commander/sticker/Conspiracy Draft
+103.2e	NA	Commander/sticker/Conspiracy Draft
+103.3	OK	libraries shuffled by seeded rng at start; tests/rng_tests.cpp, probe r1_start
+103.3a	NA	no supplementary decks
+103.4	OK	20 life: probe r1_start
+103.4a	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.4b	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.4c	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.4d	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.4e	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.5	LIMIT	draw 7, London mulligan, bottom N, keep-0 all right (probe r1_start); each player declares all mulligans before the other instead of in rounds: only the information order differs
+103.5a	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.5b	NA	no card with "any time you could mulligan" (grep Oracle text)
+103.5c	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.5d	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.6	OK	Gemstone Caverns (only opening-hand card): non-starting player only, exiles a card, luck counter: probe r1_begin
+103.6a	OK	Gemstone Caverns (only opening-hand card): non-starting player only, exiles a card, luck counter: probe r1_begin
+103.6b	NA	no reveal-from-opening-hand card (grep "opening hand")
+103.6c	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.7	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.8	OK	first player skips the first draw step, second draws: probe r1_start
+103.8a	OK	first player skips the first draw step, second draws: probe r1_start
+103.8b	NA	multiplayer/variant/tournament rule; engine is two-player only
+103.8c	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.1	OK	game_over step, no legal actions afterwards: probe r1_start, r1_last2
+104.2	DEF	introduction
+104.2a	OK	probe r1_life, r1_last2
+104.2b	OK	Thassa's Oracle, Jace Wielder: probe r1_start
+104.2c	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.2d	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.3	DEF	introduction
+104.3a	LIMIT	no concede action; a bot or harness can stop a game itself
+104.3b	OK	state_actions.cpp; probe r1_life, r1_last2 (also negative life)
+104.3c	OK	probe r1_life (Ancestral, 1 card left), r1_start
+104.3d	OK	probe r1_life (Blightsteel), r1_last2
+104.3e	NA	no cube card says "loses the game" (grep)
+104.3f	OK	no way in the cube to win and lose at once except draw-replacement (Jace), which wins; code read
+104.3g	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.3h	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.3i	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.3j	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.3k	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.4	DEF	introduction
+104.4a	OK	winner -2: probe r1_start (Wheel, both libraries empty), r1_last2 (life+life, poison+life)
+104.4b	LIMIT	mandatory loops are not detected; no mandatory loop with cube cards was found (unproven), a turn/step cap in the harness covers it
+104.4c	NA	no cube card draws the game (grep)
+104.4d	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.4e	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.4f	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.4g	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.4h	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.4i	NA	multiplayer/variant/tournament rule; engine is two-player only
+104.5	OK	game ends for both; two players
+104.6	NA	Karn Liberated not in the cube
+105.1	OK	color_mask; probe r1_x (hybrid, Phyrexian, devoid, land)
+105.2	OK	color_mask; probe r1_x (hybrid, Phyrexian, devoid, land)
+105.2a	OK	color_mask; probe r1_x (hybrid, Phyrexian, devoid, land)
+105.2b	OK	color_mask; probe r1_x (hybrid, Phyrexian, devoid, land)
+105.2c	OK	color_mask; probe r1_x (hybrid, Phyrexian, devoid, land)
+105.3	OK	Oko makes green: probe r1_misc
+105.4	OK	color_choice.cpp; Mother/Giver: probe r1_last
+105.5	DEF	colour pair wording
+106.1	DEF	mana_pool
+106.10	NA	no effect adds hybrid/Phyrexian/generic/snow symbols (grep of "Add {")
+106.11	NA	no effect adds hybrid/Phyrexian/generic/snow symbols (grep of "Add {")
+106.12	OK	Nissa, Badgermole Cub extra mana: probe r1_lands
+106.12a	OK	Nissa, Badgermole Cub extra mana: probe r1_lands
+106.12b	NA	no such replacement; no Drain Power
+106.13	NA	no such replacement; no Drain Power
+106.1a	DEF	mana_pool
+106.1b	DEF	mana_pool
+106.2	DEF	mana_pool
+106.3	OK	mana_abilities.cpp, pool empties per step: probe r1_lands
+106.4	OK	mana_abilities.cpp, pool empties per step: probe r1_lands
+106.4a	OK	mana_abilities.cpp, pool empties per step: probe r1_lands
+106.4b	DEF	announcement rule; pool is public state
+106.5	OK	no type, no mana: mana_abilities.cpp; probe r1_x (Vivi power 0)
+106.6	OK	restricted_mana: Workshop, Halfling (r1_x), Mightstone (r1_last, spell and ability), Arena (haste rider: see r1-2)
+106.6a	NA	no "produces twice as much" replacement in the cube (Nissa/Badgermole are triggers, 106.12a)
+106.7	NA	no "could produce" text (grep)
+106.8	NA	no effect adds hybrid/Phyrexian/generic/snow symbols (grep of "Add {")
+106.9	NA	no effect adds hybrid/Phyrexian/generic/snow symbols (grep of "Add {")
+107.1	DEF	integers
+107.10	DEF	icons
+107.11	NA	Planechase
+107.12	NA	Planechase
+107.13	DEF	see 204
+107.14	OK	energy: optional energy payments in resolution.cpp pay_energy, tests
+107.15	OK	saga_modal_trigger_tests.cpp; Fable: probe r1_lki
+107.15a	OK	saga_modal_trigger_tests.cpp; Fable: probe r1_lki
+107.15b	OK	saga_modal_trigger_tests.cpp; Fable: probe r1_lki
+107.16	OK	Stormchaser's Talent, Does Machines: cube tests
+107.16a	OK	Stormchaser's Talent, Does Machines: cube tests
+107.17	NA	no {TK}/{P} pawprint (grep)
+107.17a	NA	no {TK}/{P} pawprint (grep)
+107.18	NA	no {TK}/{P} pawprint (grep)
+107.1a	OK	half rounded up: probe r1_x (Tamiyo -7), Doomsday tests
+107.1b	OK	negative power treated as 0: probe r1_x (Vivi)
+107.1c	OK	Toxic Deluge X=0: probe r1_x
+107.2	OK	undefined value is 0; code read resolution.cpp first()
+107.3	OK	X announced and paid: probe r1_x
+107.3a	OK	X announced and paid: probe r1_x
+107.3b	OK	free cast X only 0 (Citadel): probe r1_x
+107.3c	DEF	X defined by text / special-action costs
+107.3d	DEF	X defined by text / special-action costs
+107.3e	FIXED	r1-5: Mana Drain reads the X spell's mana value with X=0; Thor reads it right
+107.3f	OK	X from text (Stock Up style counts): tests
+107.3g	OK	X=0 off the stack: probe r1_x
+107.3h	NA	no "pay its mana cost" with X reachable except Flash: X is 0 there
+107.3i	OK	activation X kept on stack_entry::x; code read
+107.3j	OK	activation X kept on stack_entry::x; code read
+107.3k	OK	activation X kept on stack_entry::x; code read
+107.3m	OK	Ballista enters with X counters: probe r1_x
+107.3n	FIXED	r1-5 (delayed trigger amount is captured, but from the wrong value)
+107.3p	NA	no Y (grep)
+107.4	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
+107.4a	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
+107.4b	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
+107.4c	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
+107.4d	OK	mana_cost parsing; {C} needs colourless: probe r1_costs (Mycospawn)
+107.4e	OK	hybrid: probe r1_x
+107.4f	FIXED	r1-13: right when casting (r1_costs), life can't be used in a payment during resolution (Flash + Metamorph)
+107.4g	NA	no {H} text (grep)
+107.4h	NA	no {S} (grep)
+107.5	OK	summoning sickness and tap costs: probe r1_lands
+107.6	NA	no {Q} (grep)
+107.7	OK	loyalty costs: probe r1_zone
+107.8	OK	Hexdrinker only; levels covered by its cube tests
+107.8a	OK	Hexdrinker only; levels covered by its cube tests
+107.8b	OK	Hexdrinker only; levels covered by its cube tests
+107.9	DEF	icons
+108.1	DEF	Oracle text in cube_cards.sql
+108.2	DEF	card wording
+108.2a	DEF	card wording
+108.2b	OK	tokens are not cards: card::token; not in hand/graveyard counts: probe r1_draw (Upheaval)
+108.3	OK	owner kept through control changes: probe r1_zone
+108.3a	NA	no Planechase; no wish effect in scope
+108.3b	NA	no Planechase; no wish effect in scope
+108.4	OK	owner used outside battlefield/stack: probe r1_zone
+108.4a	OK	owner used outside battlefield/stack: probe r1_zone
+108.5	NA	no nontraditional cards
+108.6	DEF	reference
+109.1	DEF	object wording; filters use zone+type (targets.cpp)
+109.2	DEF	object wording; filters use zone+type (targets.cpp)
+109.2a	DEF	object wording; filters use zone+type (targets.cpp)
+109.2b	DEF	object wording; filters use zone+type (targets.cpp)
+109.2c	DEF	object wording; filters use zone+type (targets.cpp)
+109.2d	NA	no schemes
+109.3	DEF	filter_subject holds the characteristics
+109.4	OK	controller on permanent/stack_entry/pending trigger/emblem; probe r1_misc
+109.4a	OK	controller on permanent/stack_entry/pending trigger/emblem; probe r1_misc
+109.4b	OK	controller on permanent/stack_entry/pending trigger/emblem; probe r1_misc
+109.4c	OK	controller on permanent/stack_entry/pending trigger/emblem; probe r1_misc
+109.4d	NA	multiplayer/variant/tournament rule; engine is two-player only
+109.4e	NA	multiplayer/variant/tournament rule; engine is two-player only
+109.4f	NA	multiplayer/variant/tournament rule; engine is two-player only
+109.4g	NA	multiplayer/variant/tournament rule; engine is two-player only
+109.5	OK	"you" is entry.controller; code read
+110.1	DEF	permanent struct
+110.2	OK	probe r1_zone (stolen permanent, reanimated from the opponent)
+110.2a	OK	probe r1_zone (stolen permanent, reanimated from the opponent)
+110.2b	NA	no cube card gains control of a permanent spell (grep)
+110.3	OK	continuous_effects.cpp current_*
+110.4	OK	permanent_card filters: Show and Tell probe r1_zone
+110.4a	OK	permanent_card filters: Show and Tell probe r1_zone
+110.4b	OK	permanent_card filters: Show and Tell probe r1_zone
+110.4c	NA	nothing removes every type from a permanent
+110.5	OK	tapped / face_down on permanent, status kept until changed
+110.5a	OK	tapped / face_down on permanent, status kept until changed
+110.5b	OK	new permanent untapped, fresh: probe r1_zone
+110.5c	OK	tapped / face_down on permanent, status kept until changed
+110.5d	OK	tapped / face_down on permanent, status kept until changed
+111.1	OK	token_tests.cpp; owner = creator zones.cpp:545
+111.10	OK	only Treasure, Food, Blood, Map, Mutagen are made
+111.10a	OK	token rows in cube_abilities.sql match r.txt (read)
+111.10b	OK	token rows in cube_abilities.sql match r.txt (read)
+111.10c	NA	no cube card makes this token (grep of Oracle text)
+111.10d	NA	no cube card makes this token (grep of Oracle text)
+111.10e	NA	no cube card makes this token (grep of Oracle text)
+111.10f	NA	no cube card makes this token (grep of Oracle text)
+111.10g	OK	token rows in cube_abilities.sql match r.txt (read)
+111.10h	NA	no cube card makes this token (grep of Oracle text)
+111.10i	NA	no cube card makes this token (grep of Oracle text)
+111.10j	NA	no cube card makes this token (grep of Oracle text)
+111.10k	NA	no cube card makes this token (grep of Oracle text)
+111.10m	NA	no cube card makes this token (grep of Oracle text)
+111.10n	NA	no cube card makes this token (grep of Oracle text)
+111.10p	NA	no cube card makes this token (grep of Oracle text)
+111.10q	NA	no cube card makes this token (grep of Oracle text)
+111.10r	NA	no cube card makes this token (grep of Oracle text)
+111.10s	OK	token rows in cube_abilities.sql match r.txt (read)
+111.10t	NA	no cube card makes this token (grep of Oracle text)
+111.10u	NA	no cube card makes this token (grep of Oracle text)
+111.10v	OK	token rows in cube_abilities.sql match r.txt (read)
+111.10w	NA	no cube card makes this token (grep of Oracle text)
+111.10x	NA	no cube card makes this token (grep of Oracle text)
+111.11	NA	no such token
+111.12	OK	copy of a gone object: nothing made, copy_token_tests.cpp
+111.13	OK	copied permanent spell becomes a token, not "created": resolution.cpp:1942 (created=false)
+111.2	OK	token_tests.cpp; owner = creator zones.cpp:545
+111.3	OK	token_tests.cpp; owner = creator zones.cpp:545
+111.4	OK	token_tests.cpp; owner = creator zones.cpp:545
+111.5	NA	no "can't enter" static hits a token (Containment Priest is nontoken)
+111.6	FIXED	r1-1: a token copy skips the "as this enters" choices of the copied card
+111.7	OK	probe r1_draw (Upheaval)
+111.8	OK	code read zones.cpp move of a token
+111.9	OK	legendary tokens carry the supertype
+112.1	DEF	stack_entry kinds
+112.1a	DEF	stack_entry kinds
+112.1b	DEF	stack_entry kinds
+112.2	OK	physical_card owner; copies owned by controller
+112.2a	OK	physical_card owner; copies owned by controller
+112.3	FIXED	r1-8: Life cast from a graveyard keeps the whole split card's colours and mana value
+112.4	OK	spell characteristics from entry.source, or whole card per face (see r1-8 for a split card outside the hand)
+113.1	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.10	OK	grants and "loses all abilities": probe r1_misc (Oko)
+113.10a	OK	grants and "loses all abilities": probe r1_misc (Oko)
+113.10b	OK	grants and "loses all abilities": probe r1_misc (Oko)
+113.10c	OK	timestamps: continuous_effect_tests.cpp
+113.11	NA	"can't have" is not on a cube card
+113.12	NA	"can't have" is not on a cube card
+113.1a	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.1b	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.1c	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.2	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.2a	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.2b	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.2c	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.2d	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.3	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.3a	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.3b	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.3c	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.3d	DEF	ability categories; mapped to effects/activated/triggered/static rows
+113.4	OK	mana abilities off the stack: probe r1_priority
+113.5	OK	loyalty timing, once per turn: probe r1_zone
+113.6	OK	default zones: battlefield / stack
+113.6a	OK	devoid and */* read everywhere: probe r1_x (Mycospawn in hand)
+113.6b	OK	hand/graveyard abilities, cost options, uncounterable, entry replacements; probes r1_costs, r1_zone
+113.6c	OK	hand/graveyard abilities, cost options, uncounterable, entry replacements; probes r1_costs, r1_zone
+113.6d	OK	hand/graveyard abilities, cost options, uncounterable, entry replacements; probes r1_costs, r1_zone
+113.6e	OK	hand/graveyard abilities, cost options, uncounterable, entry replacements; probes r1_costs, r1_zone
+113.6f	OK	hand/graveyard abilities, cost options, uncounterable, entry replacements; probes r1_costs, r1_zone
+113.6g	OK	hand/graveyard abilities, cost options, uncounterable, entry replacements; probes r1_costs, r1_zone
+113.6h	OK	hand/graveyard abilities, cost options, uncounterable, entry replacements; probes r1_costs, r1_zone
+113.6i	NA	no such text (grep)
+113.6j	OK	cycling/channel/plot/escape/ninjutsu from their zones: hand_land_ability_tests, graveyard_cast_tests
+113.6k	OK	cycling/channel/plot/escape/ninjutsu from their zones: hand_land_ability_tests, graveyard_cast_tests
+113.6m	OK	cycling/channel/plot/escape/ninjutsu from their zones: hand_land_ability_tests, graveyard_cast_tests
+113.6n	NA	no such text (grep)
+113.6p	OK	emblems: probe r1_life (Dellian)
+113.7	DEF	source
+113.7a	FIXED	r1-10: abilities do survive their source (r1_misc) but lifelink of a source that left is read from its printed keywords
+113.8	OK	activator/controller kept on entry
+113.9	OK	counter spell filters exclude abilities: targets.cpp
+114.1	OK	emblem_spellcount_tests.cpp; probe r1_life
+114.2	OK	emblem_spellcount_tests.cpp; probe r1_life
+114.3	OK	emblem_spellcount_tests.cpp; probe r1_life
+114.4	OK	emblem_spellcount_tests.cpp; probe r1_life
+114.5	OK	emblem_spellcount_tests.cpp; probe r1_life
+115.1	DEF	targets on effect rows; aura enchant target tested in aura_tests.cpp
+115.10	DEF	non-target effects have no target row
+115.10a	DEF	non-target effects have no target row
+115.10b	DEF	non-target effects have no target row
+115.1a	DEF	targets on effect rows; aura enchant target tested in aura_tests.cpp
+115.1b	DEF	targets on effect rows; aura enchant target tested in aura_tests.cpp
+115.1c	DEF	targets on effect rows; aura enchant target tested in aura_tests.cpp
+115.1d	DEF	targets on effect rows; aura enchant target tested in aura_tests.cpp
+115.1e	DEF	targets on effect rows; aura enchant target tested in aura_tests.cpp
+115.2	OK	zone per target kind: targets.cpp; probe r1_priority
+115.3	OK	same target twice refused (Candelabra), two modes may share: probe r1_priority
+115.4	OK	any target / other target: probe r1_life, r1_lki
+115.5	OK	probe r1_priority
+115.6	OK	up to N targets, zero targets: tests; probe r1_last2 (Endurance)
+115.7	OK	change/new targets for copies and redirects: spell_copies.cpp, divided_copy_tests.cpp (code read)
+115.7a	OK	change/new targets for copies and redirects: spell_copies.cpp, divided_copy_tests.cpp (code read)
+115.7b	OK	change/new targets for copies and redirects: spell_copies.cpp, divided_copy_tests.cpp (code read)
+115.7c	OK	change/new targets for copies and redirects: spell_copies.cpp, divided_copy_tests.cpp (code read)
+115.7d	OK	change/new targets for copies and redirects: spell_copies.cpp, divided_copy_tests.cpp (code read)
+115.7e	OK	change/new targets for copies and redirects: spell_copies.cpp, divided_copy_tests.cpp (code read)
+115.7f	OK	change/new targets for copies and redirects: spell_copies.cpp, divided_copy_tests.cpp (code read)
+115.8	OK	modal target sets: modal_spell_tests.cpp, probe r1_priority
+115.9	OK	no "with a single target" card found wrong; becomes-target triggers: probe r1_misc (Leovold, targeted by a triggered ability)
+115.9a	OK	no "with a single target" card found wrong; becomes-target triggers: probe r1_misc (Leovold, targeted by a triggered ability)
+115.9b	OK	no "with a single target" card found wrong; becomes-target triggers: probe r1_misc (Leovold, targeted by a triggered ability)
+115.9c	OK	no "with a single target" card found wrong; becomes-target triggers: probe r1_misc (Leovold, targeted by a triggered ability)
+116.1	DEF	special actions
+116.2	DEF	list
+116.2a	OK	probe r1_priority, r1_lands
+116.2b	OK	manifest dread (Abhorrent Oculus) is the only face-down creature maker; turning up covered by its cube tests
+116.2c	NA	no such text (grep)
+116.2d	NA	no such text (grep)
+116.2e	NA	no such text (grep)
+116.2f	NA	no suspend card (grep)
+116.2g	LIMIT	companion not implemented (see 103.2b)
+116.2h	NA	no foretell card (grep)
+116.2i	NA	no planar die, conspiracy or Room (grep)
+116.2j	NA	no planar die, conspiracy or Room (grep)
+116.2k	OK	plot: probe r1_priority
+116.2m	NA	no planar die, conspiracy or Room (grep)
+116.3	OK	player keeps priority after a land or plot: probe r1_priority
+117.1	OK	timing: probe r1_priority; Teferi: sorcery timing
+117.1a	OK	timing: probe r1_priority; Teferi: sorcery timing
+117.1b	OK	timing: probe r1_priority; Teferi: sorcery timing
+117.1c	OK	timing: probe r1_priority; Teferi: sorcery timing
+117.1d	LIMIT	mana must be in the pool before casting: no mana abilities during a cast; when a payment is asked at resolution they can be used (probe r1_misc, Mana Leak)
+117.2	DEF	automatic things; covered by 117.5
+117.2a	DEF	automatic things; covered by 117.5
+117.2b	DEF	automatic things; covered by 117.5
+117.2c	DEF	automatic things; covered by 117.5
+117.2d	DEF	automatic things; covered by 117.5
+117.2e	DEF	automatic things; covered by 117.5
+117.3	OK	probe r1_priority
+117.3a	OK	probe r1_priority
+117.3b	OK	probe r1_priority
+117.3c	OK	probe r1_priority
+117.3d	OK	probe r1_priority
+117.4	OK	passes reset, one resolution at a time: probe r1_priority
+117.5	OK	SBA then triggers before priority: probe r1_misc, state_actions.cpp
+117.6	NA	multiplayer/variant/tournament rule; engine is two-player only
+117.7	OK	LIFO: probe r1_priority
+118.1	DEF	cost
+118.10	OK	each payment made per action
+118.11	OK	sacrifice/discard costs go through move_card replacements; code read
+118.12	OK	"unless pays" asked at resolution: probe r1_misc (Mana Leak)
+118.12a	OK	"unless pays" asked at resolution: probe r1_misc (Mana Leak)
+118.12b	NA	no such search choice
+118.13	OK	phyrexian/hybrid picks at cast: probe r1_costs
+118.13a	OK	phyrexian/hybrid picks at cast: probe r1_costs
+118.13b	FIXED	r1-13
+118.13c	NA	no special action with such a cost
+118.14	OK	Black Widow is the only card; code read casting_permissions.cpp, not probed
+118.2	LIMIT	as 117.1d
+118.3	OK	probe r1_costs, r1_x (life, partial payment refused)
+118.3a	OK	probe r1_costs, r1_x (life, partial payment refused)
+118.3b	OK	probe r1_costs, r1_x (life, partial payment refused)
+118.3c	OK	nothing taps by itself
+118.4	OK	see 107.3
+118.5	OK	{0} costs still cast: Lotus under Thalia, probe r1_costs
+118.5a	OK	{0} costs still cast: Lotus under Thalia, probe r1_costs
+118.6	OK	no mana cost cannot be cast normally: card_face_tests.cpp / code read battle.cpp cast_spell
+118.6a	OK	no mana cost cannot be cast normally: card_face_tests.cpp / code read battle.cpp cast_spell
+118.7	OK	increase then reduce, generic only: probe r1_costs (Leyline Binding + Thalia)
+118.7a	OK	increase then reduce, generic only: probe r1_costs (Leyline Binding + Thalia)
+118.7b	NA	every cube reduction is generic (grep "cost"/"less")
+118.7c	NA	every cube reduction is generic (grep "cost"/"less")
+118.7d	NA	every cube reduction is generic (grep "cost"/"less")
+118.7e	NA	every cube reduction is generic (grep "cost"/"less")
+118.7f	NA	every cube reduction is generic (grep "cost"/"less")
+118.7g	NA	every cube reduction is generic (grep "cost"/"less")
+118.8	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
+118.8a	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
+118.8b	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
+118.8c	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
+118.8d	OK	kicker, squad, sacrifice costs: probe r1_costs, sacrifice_cost_tests.cpp; mana value unchanged
+118.9	FIXED	r1-12: Lurrus/Serra Paragon permissions refuse alternative costs that the rule allows (dash, bestow)
+118.9a	OK	one cost option; probe r1_costs
+118.9b	OK	one cost option; probe r1_costs
+118.9c	OK	one cost option; probe r1_costs
+118.9d	OK	free Force under Thalia pays {1}: probe r1_costs
+119.1	OK	probe r1_start
+119.10	OK	gain replacements in player_gains_life, once per event (see r1-11)
+119.1a	NA	multiplayer/variant/tournament rule; engine is two-player only
+119.1b	NA	multiplayer/variant/tournament rule; engine is two-player only
+119.1c	NA	multiplayer/variant/tournament rule; engine is two-player only
+119.1d	NA	multiplayer/variant/tournament rule; engine is two-player only
+119.1e	NA	multiplayer/variant/tournament rule; engine is two-player only
+119.2	OK	damage.cpp, player_gains_life; probe r1_life
+119.3	OK	damage.cpp, player_gains_life; probe r1_life
+119.4	OK	pay life only if enough, 0 always: probe r1_costs, r1_x
+119.4a	OK	pay life only if enough, 0 always: probe r1_costs, r1_x
+119.4b	OK	pay life only if enough, 0 always: probe r1_costs, r1_x
+119.5	NA	no "life total becomes" text (grep)
+119.6	OK	probe r1_life
+119.7	OK	Screaming Nemesis / no-gain flag; code read player_gains_life
+119.8	NA	no "can't lose life" (grep)
+119.9	FIXED	r1-11: one source hitting several recipients raises several gain events
+120.1	OK	damage.cpp; Vehicle that is no creature not damaged; probe r1_life
+120.10	OK	note_damaged, damage triggers: damage.cpp:64, Jitte/Nemesis tests
+120.1a	OK	damage.cpp; Vehicle that is no creature not damaged; probe r1_life
+120.2	OK	damage.cpp; Vehicle that is no creature not damaged; probe r1_life
+120.2a	OK	damage.cpp; Vehicle that is no creature not damaged; probe r1_life
+120.2b	OK	damage.cpp; Vehicle that is no creature not damaged; probe r1_life
+120.3	OK	probe r1_life (infect, planeswalker, animated Kaito)
+120.3a	OK	probe r1_life (infect, planeswalker, animated Kaito)
+120.3b	OK	probe r1_life (infect, planeswalker, animated Kaito)
+120.3c	OK	probe r1_life (infect, planeswalker, animated Kaito)
+120.3d	OK	probe r1_life (infect, planeswalker, animated Kaito)
+120.3e	OK	probe r1_life (infect, planeswalker, animated Kaito)
+120.3f	FIXED	r1-10, r1-11
+120.3g	NA	no toxic, no battles (grep)
+120.3h	NA	no toxic, no battles (grep)
+120.4	OK	excess, prevention, results in order: damage.cpp:61, damage_prevention_tests.cpp
+120.4a	OK	excess, prevention, results in order: damage.cpp:61, damage_prevention_tests.cpp
+120.4b	OK	excess, prevention, results in order: damage.cpp:61, damage_prevention_tests.cpp
+120.4c	OK	excess, prevention, results in order: damage.cpp:61, damage_prevention_tests.cpp
+120.4d	OK	excess, prevention, results in order: damage.cpp:61, damage_prevention_tests.cpp
+120.5	OK	state_actions.cpp; indestructible marked damage: probe r1_lki
+120.6	OK	state_actions.cpp; indestructible marked damage: probe r1_lki
+120.7	DEF	source of damage
+120.8	OK	0 damage does nothing: probe r1_life
+120.9	OK	note_damaged, damage triggers: damage.cpp:64, Jitte/Nemesis tests
+121.1	OK	one at a time: probe r1_draw (3 Bowmasters triggers)
+121.2	OK	one at a time: probe r1_draw (3 Bowmasters triggers)
+121.2a	OK	one at a time: probe r1_draw (3 Bowmasters triggers)
+121.2b	OK	Narset, Leovold: probe r1_draw
+121.2c	OK	active player first: each_player_tests.cpp
+121.2d	NA	multiplayer/variant/tournament rule; engine is two-player only
+121.3	OK	optional draws with an empty library allowed; code read
+121.3a	OK	optional draws with an empty library allowed; code read
+121.4	OK	probe r1_life
+121.5	OK	"put into hand" is no draw: Ringleader-style tests, code read
+121.6	OK	Hullbreacher, also with an empty library: probe r1_draw
+121.6a	OK	Hullbreacher, also with an empty library: probe r1_draw
+121.6b	OK	Hullbreacher, also with an empty library: probe r1_draw
+121.6c	NA	no replaced draw with an action on the card
+121.7	OK	draw_replacement_tests.cpp
+121.8	LIMIT	no draw can occur while a spell is being cast (mana first)
+121.9	OK	miracle (Metamorphosis Fanatic): first draw of the turn only: probe r1_begin
+122.1	OK	counters map, keyword counters: probe r1_lki (lifelink counter)
+122.1a	OK	counters map, keyword counters: probe r1_lki (lifelink counter)
+122.1b	OK	counters map, keyword counters: probe r1_lki (lifelink counter)
+122.1c	NA	no shield counter (grep)
+122.1d	OK	stun: probe r1_draw
+122.1e	OK	probe r1_life
+122.1f	OK	probe r1_last2
+122.1g	NA	no defense/rad/hone counters (grep)
+122.1h	OK	Emperor of Bones; code read zone_replacements.cpp, not probed
+122.1i	NA	no defense/rad/hone counters (grep)
+122.1j	NA	no defense/rad/hone counters (grep)
+122.2	OK	probe r1_zone (blink, persist)
+122.3	OK	state_actions.cpp:100
+122.4	NA	no counter cap (grep)
+122.5	OK	counter moves: counter_tests.cpp
+122.6	OK	enters with counters: probe r1_x, r1_zone
+122.6a	OK	enters with counters: probe r1_x, r1_zone
+122.7	OK	saga chapters
+122.8	OK	counter from last known information: counter_variant_tests.cpp / code read
+122.9	OK	counter from last known information: counter_variant_tests.cpp / code read
+123.1	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.2	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.2a	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.2b	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.2c	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.3	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.3a	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.3b	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.3c	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.3d	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.4	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.5	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.5a	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.5b	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.5c	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.6	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.6a	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.6b	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.6c	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.6d	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.6e	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.7	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.7a	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.8	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.8a	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+123.9	NA	no sticker is applied: the only sticker reference is the printed name of "Name Sticker" Goblin
+200.1	DEF	parts of a card
+200.2	DEF	parts of a card
+200.3	DEF	parts of a card
+201.1	OK	names compared as strings; legend rule: probe r1_priority, r1_misc
+201.2	OK	names compared as strings; legend rule: probe r1_priority, r1_misc
+201.2a	OK	names compared as strings; legend rule: probe r1_priority, r1_misc
+201.2b	OK	different names: search_filter_tests.cpp / code read
+201.2c	OK	different names: search_filter_tests.cpp / code read
+201.3	NA	no interchangeable names in the cube list
+201.3a	NA	no interchangeable names in the cube list
+201.3b	NA	no interchangeable names in the cube list
+201.3c	NA	no interchangeable names in the cube list
+201.4	FIXED	r1-3: only names in both decks are offered, which shows hidden cards
+201.4a	OK	nonland filter: probe r1_name
+201.4b	OK	card_names_in_game considers both halves/faces: probe r1_name
+201.4c	NA	no flip/meld cards
+201.4d	OK	card_names_in_game considers both halves/faces: probe r1_name
+201.4e	NA	no flip/meld cards
+201.4f	FIXED	r1-3: adventure names (Petty Theft) are not offered
+201.4g	NA	as 201.3
+201.5	OK	"this object" by id; granted abilities by host: code read
+201.5a	OK	"this object" by id; granted abilities by host: code read
+201.5b	OK	"this object" by id; granted abilities by host: code read
+201.5c	OK	"this object" by id; granted abilities by host: code read
+201.6	DEF	alternate names
+202.1	OK	see 118.6
+202.1a	OK	see 118.6
+202.1b	OK	see 118.6
+202.2	OK	probe r1_x
+202.2a	OK	probe r1_x
+202.2b	OK	probe r1_x
+202.2c	OK	probe r1_x
+202.2d	OK	probe r1_x
+202.2e	OK	colour indicator of back faces: transform_tests.cpp
+202.2f	OK	probe r1_misc (Oko)
+202.3	DEF	sum
+202.3a	OK	lands 0
+202.3b	FIXED	r1-7
+202.3c	NA	no meld
+202.3d	FIXED	r1-6 (also r1-8)
+202.3e	FIXED	r1-5
+202.3f	OK	probe r1_x
+202.3g	OK	probe r1_x
+202.4	OK	additional costs not in mana cost
+203.1	DEF	art
+204.1	OK	back-face colours: transform_tests.cpp
+204.2	OK	back-face colours: transform_tests.cpp
+205.1	DEF	type line
+205.1a	OK	Oko, Kaito, animated lands: probe r1_misc, r1_life, r1_lands
+205.1b	OK	Oko, Kaito, animated lands: probe r1_misc, r1_life, r1_lands
+205.2	DEF	heading
+205.2a	OK	multi-type and token types: probe r1_misc
+205.2b	OK	multi-type and token types: probe r1_misc
+205.2c	OK	multi-type and token types: probe r1_misc
+205.3	DEF	subtypes
+205.3a	DEF	subtypes
+205.3b	OK	subtypes tied to types: subtype_effect_tests.cpp; probe r1_misc (Oko'd Equipment)
+205.3c	OK	subtypes tied to types: subtype_effect_tests.cpp; probe r1_misc (Oko'd Equipment)
+205.3d	OK	subtypes tied to types: subtype_effect_tests.cpp; probe r1_misc (Oko'd Equipment)
+205.3e	OK	subtypes tied to types: subtype_effect_tests.cpp; probe r1_misc (Oko'd Equipment)
+205.3f	DEF	Oracle updates
+205.3g	DEF	lists of subtypes
+205.3h	DEF	lists of subtypes
+205.3i	DEF	lists of subtypes
+205.3j	DEF	lists of subtypes
+205.3k	DEF	lists of subtypes
+205.3m	DEF	lists of subtypes
+205.3n	NA	no planes, dungeon, battles
+205.3p	NA	no planes, dungeon, battles
+205.3q	NA	no planes, dungeon, battles
+205.3r	NA	no planes, dungeon, battles
+205.4	DEF	heading
+205.4a	OK	Wasteland vs basic: probe r1_lands
+205.4b	OK	Wasteland vs basic: probe r1_lands
+205.4c	OK	Wasteland vs basic: probe r1_lands
+205.4d	OK	probe r1_priority
+205.4e	NA	no legendary instant or sorcery (dump)
+205.4f	NA	no world, snow, ongoing (dump)
+205.4g	NA	no world, snow, ongoing (dump)
+205.4h	NA	no world, snow, ongoing (dump)
+206.1	NA	expansion symbols; no such cards
+206.2	NA	expansion symbols; no such cards
+206.3	NA	expansion symbols; no such cards
+206.3a	NA	expansion symbols; no such cards
+206.3b	NA	expansion symbols; no such cards
+206.3c	NA	expansion symbols; no such cards
+206.4	NA	expansion symbols; no such cards
+206.5	NA	expansion symbols; no such cards
+207.1	DEF	text box, reminder text, ability words
+207.2	DEF	text box, reminder text, ability words
+207.2a	DEF	text box, reminder text, ability words
+207.2b	DEF	text box, reminder text, ability words
+207.2c	DEF	text box, reminder text, ability words
+207.2d	DEF	text box, reminder text, ability words
+207.3	DEF	text box, reminder text, ability words
+207.4	NA	no planes; no Cryptic Spires
+207.5	NA	no planes; no Cryptic Spires
+208.1	OK	power/toughness
+208.2	OK	*/* characteristics: static_ability_tests.cpp
+208.2a	OK	*/* characteristics: static_ability_tests.cpp
+208.2b	OK	*/* characteristics: static_ability_tests.cpp
+208.3	OK	Vehicle: probe r1_misc
+208.3a	OK	Vehicle: probe r1_misc
+208.4	OK	base P/T set, counters added on top: probe r1_misc (Oko + counter)
+208.4a	OK	base P/T set, counters added on top: probe r1_misc (Oko + counter)
+208.4b	OK	base P/T set, counters added on top: probe r1_misc (Oko + counter)
+208.5	OK	0 default
+209.1	OK	probe r1_zone
+209.2	OK	probe r1_zone
+210.1	NA	no battles, vanguard
+211.1	NA	no battles, vanguard
+212.1	NA	no battles, vanguard
+213.1	NA	collector information
+213.1a	NA	collector information
+213.1b	NA	collector information
+213.1c	NA	collector information
+213.1d	NA	collector information
+213.1e	NA	collector information
+213.1f	NA	collector information
+213.1g	NA	collector information
+300.1	DEF	types
+300.2	DEF	types
+300.2a	NA	the only land+creature style card enters as a land; none is castable (dump)
+300.2b	OK	kindred is only an extra type; none matters
+301.1	OK	probe r1_priority; artifact cast/resolve
+301.2	OK	probe r1_priority; artifact cast/resolve
+301.3	OK	probe r1_priority; artifact cast/resolve
+301.4	OK	probe r1_priority; artifact cast/resolve
+301.5	FIXED	r1-9: Equipment is not checked against protection
+301.5a	OK	equipment_tests.cpp
+301.5b	OK	equipment_tests.cpp
+301.5c	FIXED	r1-9 (creature Equipment unattaches: right, probe r1_misc)
+301.5d	OK	equipment_tests.cpp
+301.5e	OK	enters unattached: Stoneforge; code read
+301.5f	OK	"equipped creature" by attached_to
+301.6	NA	no Fortification
+301.7	OK	Smuggler's Copter: probe r1_misc, r1_lki
+301.7a	OK	Smuggler's Copter: probe r1_misc, r1_lki
+301.7b	OK	Smuggler's Copter: probe r1_misc, r1_lki
+302.1	OK	cast, resolve, stats; combat is another audit part
+302.2	OK	cast, resolve, stats; combat is another audit part
+302.3	OK	cast, resolve, stats; combat is another audit part
+302.4	OK	cast, resolve, stats; combat is another audit part
+302.4a	OK	cast, resolve, stats; combat is another audit part
+302.4b	OK	cast, resolve, stats; combat is another audit part
+302.4c	OK	cast, resolve, stats; combat is another audit part
+302.5	OK	cast, resolve, stats; combat is another audit part
+302.6	OK	stolen creature is summoning sick: probe r1_misc; lands: r1_lands
+302.7	OK	damage marking: probe r1_lki
+303.1	OK	enchantment cast/resolve
+303.2	OK	enchantment cast/resolve
+303.3	OK	enchantment cast/resolve
+303.4	OK	aura_tests.cpp
+303.4a	OK	aura_tests.cpp
+303.4b	DEF	wording
+303.4c	OK	aura_tests.cpp; state_actions.cpp
+303.4d	OK	aura_tests.cpp; state_actions.cpp
+303.4e	OK	aura_tests.cpp; state_actions.cpp
+303.4f	OK	auras.cpp can_enchant; Animate Dead on Griselbrand attaches (probe r1_pause); as-enters creatures: r1-2
+303.4g	OK	auras.cpp can_enchant; Animate Dead on Griselbrand attaches (probe r1_pause); as-enters creatures: r1-2
+303.4h	OK	auras.cpp can_enchant; Animate Dead on Griselbrand attaches (probe r1_pause); as-enters creatures: r1-2
+303.4i	OK	auras.cpp can_enchant; Animate Dead on Griselbrand attaches (probe r1_pause); as-enters creatures: r1-2
+303.4j	OK	auras.cpp can_enchant; Animate Dead on Griselbrand attaches (probe r1_pause); as-enters creatures: r1-2
+303.4k	NA	no face-down Aura can be made
+303.4m	DEF	wording
+303.5	OK	saga and Class cube tests
+303.6	OK	saga and Class cube tests
+303.7	NA	no Roles (grep)
+303.7a	NA	no Roles (grep)
+304.1	OK	instants; Show and Tell refuses them: probe r1_zone
+304.2	OK	instants; Show and Tell refuses them: probe r1_zone
+304.3	OK	instants; Show and Tell refuses them: probe r1_zone
+304.4	OK	instants; Show and Tell refuses them: probe r1_zone
+304.5	OK	instants; Show and Tell refuses them: probe r1_zone
+305.1	OK	probe r1_priority, r1_lands (Fastbond, Icetill, Crucible, put does not count)
+305.2	OK	probe r1_priority, r1_lands (Fastbond, Icetill, Crucible, put does not count)
+305.2a	OK	probe r1_priority, r1_lands (Fastbond, Icetill, Crucible, put does not count)
+305.2b	OK	probe r1_priority, r1_lands (Fastbond, Icetill, Crucible, put does not count)
+305.3	OK	probe r1_priority, r1_lands (Fastbond, Icetill, Crucible, put does not count)
+305.4	OK	probe r1_priority, r1_lands (Fastbond, Icetill, Crucible, put does not count)
+305.5	OK	probe r1_lands
+305.6	OK	Urborg, Yavimaya mana: probe r1_lands
+305.7	OK	only additive or as-enters type choices exist (no Blood Moon in the cube); Multiversal Passage: probe r1_lands (token copy: r1-1)
+305.8	OK	probe r1_lands
+305.9	NA	see 300.2a
+306.1	OK	planeswalker cast/resolve
+306.2	OK	planeswalker cast/resolve
+306.3	OK	planeswalker cast/resolve
+306.4	DEF	history; legend rule: probe r1_misc (two different Jaces)
+306.5	DEF	loyalty
+306.5a	OK	probe r1_zone (fresh loyalty after a blink), r1_copy (token copy)
+306.5b	OK	probe r1_zone (fresh loyalty after a blink), r1_copy (token copy)
+306.5c	OK	probe r1_zone (fresh loyalty after a blink), r1_copy (token copy)
+306.5d	OK	probe r1_zone (fresh loyalty after a blink), r1_copy (token copy)
+306.6	OK	attack targets: planeswalker_tests.cpp
+306.7	DEF	history
+306.8	OK	probe r1_life
+306.9	OK	probe r1_life
+307.1	OK	sorcery timing: probe r1_priority
+307.2	OK	sorcery timing: probe r1_priority
+307.3	OK	sorcery timing: probe r1_priority
+307.4	OK	sorcery timing: probe r1_priority
+307.5	OK	"any time you could cast a sorcery"; Necromancy cleanup row (paused entry: r1-2)
+307.5a	OK	"any time you could cast a sorcery"; Necromancy cleanup row (paused entry: r1-2)
+308.1	DEF	kindred
+308.2	DEF	kindred
+308.3	DEF	kindred
+309.1	NA	no dungeon/venture (grep)
+309.2	NA	no dungeon/venture (grep)
+309.2a	NA	no dungeon/venture (grep)
+309.2b	NA	no dungeon/venture (grep)
+309.2c	NA	no dungeon/venture (grep)
+309.2d	NA	no dungeon/venture (grep)
+309.3	NA	no dungeon/venture (grep)
+309.4	NA	no dungeon/venture (grep)
+309.4a	NA	no dungeon/venture (grep)
+309.4b	NA	no dungeon/venture (grep)
+309.4c	NA	no dungeon/venture (grep)
+309.5	NA	no dungeon/venture (grep)
+309.5a	NA	no dungeon/venture (grep)
+309.5b	NA	no dungeon/venture (grep)
+309.6	NA	no dungeon/venture (grep)
+309.7	NA	no dungeon/venture (grep)
+310.1	NA	no battles (dump)
+310.10	NA	no battles (dump)
+310.11	NA	no battles (dump)
+310.12	NA	no battles (dump)
+310.12a	NA	no battles (dump)
+310.12b	NA	no battles (dump)
+310.2	NA	no battles (dump)
+310.3	NA	no battles (dump)
+310.4	NA	no battles (dump)
+310.4a	NA	no battles (dump)
+310.4b	NA	no battles (dump)
+310.4c	NA	no battles (dump)
+310.5	NA	no battles (dump)
+310.6	NA	no battles (dump)
+310.7	NA	no battles (dump)
+310.8	NA	no battles (dump)
+310.9	NA	no battles (dump)
+310.9a	NA	no battles (dump)
+310.9b	NA	no battles (dump)
+310.9c	NA	no battles (dump)
+310.9d	NA	no battles (dump)
+310.9e	NA	no battles (dump)
+310.9f	NA	no battles (dump)
+310.9g	NA	no battles (dump)
+311.1	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+311.2	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+311.3	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+311.4	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+311.5	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+311.6	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+311.7	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+312.1	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+312.2	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+312.3	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+312.4	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+312.5	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+312.6	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+312.7	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+313.1	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+313.2	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+313.3	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+313.4	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+313.5	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+313.6	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+313.7	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+314.1	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+314.2	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+314.3	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+314.4	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+314.5	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+314.6	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+314.7	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.1	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.2	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.3	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.4	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.5	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.5a	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.5b	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.6	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+315.7	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
+400.1	DEF	zones
+400.10	NA	only emblems use the command zone
+400.11	LIMIT	nothing outside the game; companions not implemented
+400.11a	LIMIT	nothing outside the game; companions not implemented
+400.11b	LIMIT	nothing outside the game; companions not implemented
+400.11c	LIMIT	nothing outside the game; companions not implemented
+400.12	OK	Timetwister: probe r1_start
+400.2	FIXED	r1-3 (hidden cards shown through the name choice); other views right: probe r1_hidden
+400.3	OK	owner's zone: probe r1_zone
+400.4	DEF	introduction
+400.4a	OK	probe r1_zone
+400.4b	NA	no such cards
+400.5	OK	order kept; random bottom via rng
+400.6	OK	zone_replacements.cpp: replacements then move; zone_event_tests.cpp
+400.7	OK	new id per move: probe r1_zone, r1_last2 (Snapcaster, card left graveyard)
+400.7a	FIXED	r1-2
+400.7b	OK	granted abilities to permanent spells; code read
+400.7c	NA	no prevention on permanent spells in the cube
+400.7d	OK	evoke, kicker, X: probe r1_last2, r1_x
+400.7e	OK	dies triggers find the graveyard card: probe r1_zone (persist)
+400.7f	OK	dies triggers find the graveyard card: probe r1_zone (persist)
+400.7g	OK	casting permissions follow to the stack: casting_permissions.cpp; probe r1_hidden
+400.7h	FIXED	r1-4: a permission to cast a card doesn't reach its adventure, split or back face
+400.7i	OK	casting permissions follow to the stack: casting_permissions.cpp; probe r1_hidden
+400.7j	FIXED	r1-2 (put creature is lost when its entry pauses: Animate Dead, Necromancy)
+400.7k	NA	no madness (grep)
+400.7m	NA	no stickers
+400.8	OK	no exile-from-exile path; code read
+400.9	NA	only emblems use the command zone
+401.1	OK	library; counts public, order hidden: probe r1_hidden
+401.2	OK	library; counts public, order hidden: probe r1_hidden
+401.3	OK	library; counts public, order hidden: probe r1_hidden
+401.4	OK	owner orders cards: library_look; Brainstorm tests
+401.5	OK	Bolas's Citadel top card only for its controller: probe r1_hidden
+401.6	OK	Bolas's Citadel top card only for its controller: probe r1_hidden
+401.7	OK	Teferi -3: probe r1_zone
+402.1	DEF	hand
+402.2	OK	cleanup discard to 7: probe r1_draw
+402.3	FIXED	r1-3; also r1-15 (a revealed or public card that goes to a hand is not recorded as known)
+403.1	DEF	battlefield
+403.2	DEF	battlefield
+403.3	DEF	battlefield
+403.4	OK	new object: probe r1_zone
+403.5	DEF	history
+404.1	OK	graveyard order kept
+404.2	OK	graveyard order kept
+404.3	LIMIT	owner does not choose the order of cards put there together; only Corpse Dance and Shallow Grave (top creature card) could tell
+405.1	OK	stack: probe r1_priority
+405.2	OK	stack: probe r1_priority
+405.3	OK	stack: probe r1_priority
+405.4	OK	stack: probe r1_priority
+405.5	OK	probe r1_priority
+405.6	DEF	introduction
+405.6a	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
+405.6b	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
+405.6c	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
+405.6d	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
+405.6e	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
+405.6f	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
+405.6g	LIMIT	as 104.3a
+405.6h	NA	multiplayer/variant/tournament rule; engine is two-player only
+406.1	DEF	exile
+406.2	DEF	exile
+406.3	FIXED	r1-16: Headliner Scarlett exiles face up; Memory Jar and Shelldock Isle hide the card (probe r1_hidden) but its exiler can't look
+406.3a	FIXED	r1-14: a hideaway land card is never offered
+406.3b	NA	no such permission (grep)
+406.4	LIMIT	ids keep piles apart
+406.5	OK	linked exile: probe r1_misc (Tidehollow Sculler, Portable Hole)
+406.6	OK	linked exile: probe r1_misc (Tidehollow Sculler, Portable Hole)
+406.7	OK	as 400.8
+406.8	DEF	history
+407.1	NA	no ante
+407.2	NA	no ante
+407.3	NA	no ante
+407.4	NA	no ante
+408.1	OK	emblems: emblem_spellcount_tests.cpp
+408.2	OK	emblems: emblem_spellcount_tests.cpp
+408.3	NA	multiplayer/variant/tournament rule; engine is two-player only
+500.1	OK	battle.cpp next_step; r2_turn, r2_model drive every phase
+500.10	NA	no cube card adds a step (Oracle text checked: only Fear of Missing Out adds a phase, only on its controller's attack)
+500.10a	NA	no cube card adds a step (Oracle text checked: only Fear of Missing Out adds a phase, only on its controller's attack)
+500.11	NA	no cube card skips a step, phase or turn (grep "skip")
+500.12	OK	next_step enters the next step directly
+500.2	OK	r2_turn; r2_cards (Emrakul: step stays open after the stack empties)
+500.3	OK	advance_step only for untap and quiet cleanup; r2_turn
+500.4	OK	expire_until_turn_of at the untap step (The One Ring, Teferi); tests of those cards
+500.5	OK	next_step empties pools; r2_turn (firebending)
+500.5a	OK	r2_turn: firebending mana lasts through the end of combat step
+500.5b	FIXED	r2-9 (three "this turn" flags); the rest expire in complete_cleanup, r2_clean
+500.6	OK	raise_step_begins before grant_priority; r2_misc, r2_turn
+500.7	OK	r2_turn: Time Warp on the opponent then Time Walk gives order 0,1,1,0,1
+500.8	OK	r2_misc: Fear of Missing Out
+500.9	NA	no cube card adds a step (Oracle text checked: only Fear of Missing Out adds a phase, only on its controller's attack)
+501.1	OK	turn_step enum order; r2_turn
+502.1	NA	no phasing in the cube
+502.2	OK	r2_misc: day becomes night; tests cube_stage7y
+502.2a	NA	team game
+502.3	OK	untap_step; r2_turn, r2_clean (Mana Vault, stun)
+502.4	OK	no priority in untap; triggers wait for upkeep
+503.1	OK	raise_step_begins + grant_priority
+503.1a	OK	raise_step_begins + grant_priority
+503.2	NA	no such text
+504.1	OK	r2_turn: draw; first player skips it on turn 1 (103.8a)
+504.2	OK	enter_step grants priority
+505.1	OK	main1/main2; r2_misc: main 2 after the extra combat
+505.1a	OK	main1/main2; r2_misc: main 2 after the extra combat
+505.1b	NA	no "first main phase" count text
+505.2	OK	pass_priority/next_step
+505.3	NA	Archenemy
+505.4	OK	add_saga_lore_counters; r2_turn
+505.5	NA	no Attractions
+505.6	OK	play_card timing checks; engine tests (stack_tests)
+505.6a	OK	play_card timing checks; engine tests (stack_tests)
+505.6b	OK	play_card timing checks; engine tests (stack_tests)
+506.1	OK	r2_turn (no attackers), r2_model (two damage steps)
+506.2	OK	declare_attackers uses active player only; r2_misc
+506.2a	NA	multiplayer
+506.2b	NA	multiplayer
+506.3	OK	r2_misc, combat.cpp can_attack
+506.3a	OK	create_tokens needs its controller to be attacking; ninjutsu checks creature type (resolution.cpp enter_attacking)
+506.3b	OK	create_tokens needs its controller to be attacking; ninjutsu checks creature type (resolution.cpp enter_attacking)
+506.3c	OK	ninja_planeswalker gone: unblocked attacker attacking nothing (zones/combat_damage); reading only
+506.3d	OK	r2_combat: ninja in the first-strike step is unblocked
+506.3e	NA	nothing enters blocking; no battles
+506.3f	NA	nothing enters blocking; no battles
+506.3g	NA	nothing enters blocking; no battles
+506.4	FIXED	r2-10 (losing creature type through remove_abilities); leaving, control change and type effects OK
+506.4a	OK	restrictions read only in declare_*
+506.4b	OK	r2_misc: Ocelot untapped by FOMO still attacks
+506.4c	OK	r2_combat: Get Lost on the attacked Jace
+506.4d	LIMIT	a planeswalker creature can only block on its own turn-independent animation; Kaito is a creature only on his own turn, so never blocks
+506.4e	NA	no battles
+506.5	OK	triggers.cpp attacks-alone count; r2_cards (exalted)
+506.6	NA	no such text
+506.7	NA	no "had to attack" text
+506.8	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+506.8a	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+506.8b	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+506.8c	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+506.8d	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+506.8e	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+506.8f	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+506.8g	NA	no cube spell or ability has a "before/after [point in combat]" restriction (grep)
+507.1	NA	two players: the opponent is the defending player
+507.2	OK	enter_step
+508.1	OK	r2_misc: an illegal declaration changes nothing
+508.1a	OK	can_attack; r2_cards (Celestial Colonnade)
+508.1b	FIXED	r2-6: declare_attackers accepts mixed targets, legal_game_actions never lists them
+508.1c	OK	defender, must-attack-player; r2_misc, r2_legal
+508.1d	OK	r2_combat, r2_legal: Rabblemaster, Ursine Monstrosity
+508.1e	NA	no banding
+508.1f	OK	combat.cpp; vigilance r2_cards
+508.1g	NA	no attack costs (Arena of Glory exerts for mana, not for attacking)
+508.1h	NA	no attack costs (Arena of Glory exerts for mana, not for attacking)
+508.1i	NA	no attack costs (Arena of Glory exerts for mana, not for attacking)
+508.1j	NA	no attack costs (Arena of Glory exerts for mana, not for attacking)
+508.1k	OK	combat.cpp declare_attackers
+508.1m	OK	combat.cpp declare_attackers
+508.2	OK	raise_event at declaration; r2_cards
+508.2a	OK	raise_event at declaration; r2_cards
+508.2b	OK	raise_event at declaration; r2_cards
+508.3	DEF	intro
+508.3a	OK	r2_misc: FOMO; tokens entering attacking trigger nothing (r2_cards Hero)
+508.3b	OK	r2_cards: Emberwilde Captain
+508.3c	OK	attacks subject any; Rabblemaster/Hero tests
+508.3d	OK	player_attacks; r2_cards Captain, Inti tests
+508.3e	OK	Captain: triggers.cpp:98-108
+508.3f	NA	no such text
+508.4	FIXED	r2-5
+508.4a	NA	two players: a missing player ends the game
+508.4b	NA	two players: a missing player ends the game
+508.4c	OK	create_tokens checks no attack restriction
+508.4d	OK	r2_combat ninjutsu
+508.4e	NA	no double source
+508.5	OK	defender = other player
+508.5a	NA	multiplayer
+508.6	OK	attacked_turn / had_attackers
+508.7	NA	no cube card reselects an attack target
+508.7a	NA	no cube card reselects an attack target
+508.7b	NA	no cube card reselects an attack target
+508.7c	NA	no cube card reselects an attack target
+508.7d	NA	no cube card reselects an attack target
+508.7e	NA	no cube card reselects an attack target
+508.8	OK	r2_turn
+509.1	OK	r2_combat, r2_model: block legality equals an independent model in 4000 random combats (minus those without attackers)
+509.1a	OK	r2_model, r2_combat (menace, shadow, Troll, Questing Beast, Borrower); r2_cards (Aragorn)
+509.1b	OK	r2_model, r2_combat (menace, shadow, Troll, Questing Beast, Borrower); r2_cards (Aragorn)
+509.1c	NA	no "blocks if able" text
+509.1d	NA	no block costs
+509.1e	NA	no block costs
+509.1f	NA	no block costs
+509.1g	OK	r2_combat (removed blocker stays blocked)
+509.1h	OK	r2_combat (removed blocker stays blocked)
+509.1i	OK	r2_cards: Smuggler's Copter
+509.2	OK	r2_cards: Copter trigger on the stack before priority
+509.2a	OK	r2_cards: Copter trigger on the stack before priority
+509.3	DEF	intro
+509.3a	OK	r2_cards: Copter
+509.3b	NA	no cube text of these forms ("unblocked" only as a ninjutsu cost)
+509.3c	NA	no cube text of these forms ("unblocked" only as a ninjutsu cost)
+509.3d	NA	no cube text of these forms ("unblocked" only as a ninjutsu cost)
+509.3e	NA	no cube text of these forms ("unblocked" only as a ninjutsu cost)
+509.3f	NA	no cube text of these forms ("unblocked" only as a ninjutsu cost)
+509.3g	NA	no cube text of these forms ("unblocked" only as a ninjutsu cost)
+509.4	NA	nothing enters blocking
+509.4a	NA	nothing enters blocking
+509.4b	NA	nothing enters blocking
+510.1	LIMIT	only the attacker ever has a choice (a creature blocks one attacker), so announcing order cannot matter
+510.1a	OK	r2_model, r2_misc (0 power), r2_cards (Plagon: toughness)
+510.1b	OK	r2_combat
+510.1c	FIXED	r2-6: assign_combat_damage follows the rule (r2_combat, r2_model); legal_game_actions still lists lethal damage in block order only
+510.1d	OK	r2_model
+510.1e	OK	assign_combat_damage; r2_cards 1/0/5 refused
+510.2	OK	r2_model; r2_sba lifelink at 1 life
+510.3	OK	r2_cards, r2_turn
+510.3a	OK	r2_cards, r2_turn
+510.4	OK	r2_model; r2_combat (gaining/losing first or double strike between steps)
+511.1	OK	enter_step
+511.2	OK	r2_turn firebending; no "at end of combat" triggers
+511.3	OK	next_step after end_combat; r2_misc second combat
+512.1	OK	turn_step enum
+513.1	OK	enter_step
+513.1a	DEF	history
+513.2	OK	r2_turn: monarch made in the end step draws next turn
+514.1	OK	r2_turn
+514.2	FIXED	r2-9
+514.3	OK	r2_turn
+514.3a	OK	r2_turn (second cleanup with its own discard), r2_clean (Necromancy)
+601.1	DEF	definition or card-frame text; nothing for the engine to do
+601.1a	OK	play_card and temporary_cast_options play lands or cast (battle.cpp); read
+601.2	OK	battle.cpp:cast_spell; probes r3_m r3_p
+601.2a	OK	cast_spell puts the spell on the stack before paying; reading
+601.2b	OK	modes, X, kicker, alternative costs: r3_p, r3_m
+601.2c	OK	r3_p (no duplicate target), r3_m (needs a target), r3_t (no self-target)
+601.2d	OK	division_fits; r3_l (Fury divided trigger), r3_p
+601.2e	OK	cast_spell checks everything before changing anything; r3_m illegal times
+601.2f	OK	Thalia on a free cascade spell r3_m; cost locked before sacrifices (read)
+601.2g	FIXED	r3-6
+601.2h	OK	r3_p Bone Shards sacrifice as cost, delve and escape r3_m
+601.2i	OK	cast trigger goes above the spell: r3_t Emrakul, r3_r Mentor and others
+601.3	FIXED	r3-2 (ordinary timing is right: r3_m)
+601.3a	OK	cast_spell judges the finished proposal, all choices included; reading
+601.3b	OK	can_cast_now is given the chosen face's definition; reading
+601.3c	NA	no cube card grants flash for paying a cost (Oracle text read)
+601.3d	OK	Necromancy flash_sacrifice in cast_spell; reading
+601.3e	FIXED	r3-5 (which face may be cast)
+601.3f	NA	no cube card allows casting from face-down exiled cards by quality; hideaway is a documented separate choice
+601.4	OK	choices are submitted together and judged together; reading
+601.5	OK	as 601.4; reading
+601.6	OK	checked once, atomically, so a cast can't become illegal halfway; reading
+601.6a	OK	as 601.6
+601.7	NA	no cube spell has an opponent choose while it is cast (Oracle text read)
+601.7a	NA	no cube spell has an opponent choose while it is cast (Oracle text read)
+601.7b	NA	no cube spell has an opponent choose while it is cast (Oracle text read)
+601.8	OK	costs are only computed while casting; reading
+602.1	DEF	definition or card-frame text; nothing for the engine to do
+602.1a	DEF	definition or card-frame text; nothing for the engine to do
+602.1b	OK	activation_condition_met (mana_abilities.cpp:80); r3_x sorcery-speed Class and Curtains
+602.1c	DEF	definition or card-frame text; nothing for the engine to do
+602.1d	DEF	definition or card-frame text; nothing for the engine to do
+602.1e	OK	ability_cost_increase in static_abilities.cpp; reading
+602.2	OK	abilities.cpp activate; probes r3_i r3_l
+602.2a	OK	hand and graveyard abilities; reading
+602.2b	OK	r3_u, r3_v, r3_g
+602.3	NA	no cube ability has an opponent choose while it is activated (Oracle text read)
+602.3a	NA	no cube ability has an opponent choose while it is activated (Oracle text read)
+602.3b	NA	no cube ability has an opponent choose while it is activated (Oracle text read)
+602.4	OK	costs computed only on activation; reading
+602.5	OK	cant_activate_named (static_abilities.cpp:388); reading
+602.5a	OK	r3_aa summoning sick Elves
+602.5b	OK	ability_turns kept on the permanent; reading
+602.5c	OK	indexes kept per permanent; reading
+602.5d	OK	r3_x
+602.5e	OK	Lion's Eye Diamond used in response r3_o
+603.1	DEF	definition or card-frame text; nothing for the engine to do
+603.10	OK	zones.cpp raises leaves events before the move
+603.10a	OK	r3_s Skullclamp, Oko; r3_l Super Shredder
+603.10b	NA	no cube card triggers on phasing, unattaching, losing control, a counter, losing the game or planeswalking
+603.10c	NA	no cube card triggers on phasing, unattaching, losing control, a counter, losing the game or planeswalking
+603.10d	NA	no cube card triggers on phasing, unattaching, losing control, a counter, losing the game or planeswalking
+603.10e	NA	no cube card triggers on phasing, unattaching, losing control, a counter, losing the game or planeswalking
+603.10f	NA	no cube card triggers on phasing, unattaching, losing control, a counter, losing the game or planeswalking
+603.10g	NA	no cube card triggers on phasing, unattaching, losing control, a counter, losing the game or planeswalking
+603.11	OK	Superior Spider-Man r3_q; reading
+603.12	OK	reflexive triggers: r3_k Inti, Minsc; r3_v Ajani
+603.12a	OK	Hawkeye pays up to three times for one trigger; reading
+603.1a	DEF	definition or card-frame text; nothing for the engine to do
+603.1b	NA	no cube trigger counts whether all of several conditions happened (Oracle text read)
+603.2	OK	triggers.cpp; many probes
+603.2a	OK	triggers don't check timing; r3_r Bowmasters
+603.2b	OK	r3_v Mana Vault; r3_o Sneak Attack
+603.2c	FIXED	r3-9 (mass destroy, escape, delve are right: r3_l r3_m)
+603.2d	NA	no cube card makes abilities trigger additional times (Oracle text read)
+603.2e	OK	becomes_tapped and becomes_target events; reading
+603.2f	OK	miracle and discard triggers come from known zones; reading
+603.2g	OK	events are raised from what happened, after replacements; reading
+603.2h	FIXED	r3-10
+603.3	FIXED	r3-6 (triggers of mana abilities are placed too early)
+603.3a	OK	the entry keeps the controller it triggered under; reading
+603.3b	LIMIT	APNAP and free order are right (r3_l Sheoldred, r3_r); one placement round, so a trigger triggered while placing could be ordered among its controller's own. No cube effect found
+603.3c	OK	mode choice in choose_trigger, removed when no mode is legal; reading
+603.3d	OK	can_be_put_on_stack; targets and division r3_l
+603.4	OK	Tersa r3_h, Emeritus and FOMO r3_u, Mana Vault r3_v
+603.5	OK	optional choice is asked on resolution: r3_h, r3_k
+603.6	OK	event_moved_id follows the first zone only; reading
+603.6a	OK	r3_q, r3_k
+603.6b	OK	current_characteristics on arrival; reading
+603.6c	OK	r3_s Skullclamp, r3_k Vaultborn Tyrant
+603.6d	FIXED	r3-7 (tokens skip as-enters choices; enters tapped and with counters work: r3_b)
+603.6e	NA	no cube Aura triggers on its enchanted permanent leaving (Oracle text read)
+603.7	OK	delayed_triggers; r3_o, r3_i
+603.7a	OK	pushed during resolution; reading
+603.7b	OK	r3_o Sneak Attack in the end step waits for the next one
+603.7c	OK	tracked by object ID; r3_i Flickerwisp
+603.7d	OK	delayed trigger keeps source and controller of its creator; reading
+603.7e	OK	delayed trigger keeps source and controller of its creator; reading
+603.7f	NA	no cube replacement effect creates a delayed trigger (Oracle text read)
+603.7g	OK	dash and warp rows in finish_resolution; reading
+603.7h	NA	no cube ability makes a delayed trigger on its Nth resolution
+603.8	NA	no cube card has a state trigger (Oracle text read)
+603.9	NA	no cube card triggers on a player losing
+604.1	DEF	definition or card-frame text; nothing for the engine to do
+604.2	OK	static_abilities.cpp; reading (layers belong to r4)
+604.3	OK	static_abilities.cpp; reading (layers belong to r4)
+604.3a	OK	static_abilities.cpp; reading (layers belong to r4)
+604.4	OK	attached effects without a target; reading
+604.5	OK	uncounterable, additional costs; reading
+604.6	OK	cost options and flash read from the card; reading
+604.7	OK	statics are read from the current battlefield; reading
+605.1	DEF	definition or card-frame text; nothing for the engine to do
+605.1a	OK	r3_o Deathrite uses the stack, Elves don't
+605.1b	OK	r3_o Badgermole Cub
+605.2	OK	reading
+605.3	OK	mana_abilities.cpp activate_mana_ability
+605.3a	FIXED	r3-6
+605.3b	OK	r3_o
+605.3c	OK	activation is atomic; reading
+605.4	OK	r3_o Badgermole Cub, no stack
+605.4a	OK	r3_o Badgermole Cub, no stack
+605.5	OK	r3_o Lotus Cobra uses the stack
+605.5a	OK	r3_o Deathrite Shaman
+605.5b	OK	Dark Ritual and Cabal Ritual are spells; reading
+606.1	DEF	definition or card-frame text; nothing for the engine to do
+606.2	DEF	definition or card-frame text; nothing for the engine to do
+606.3	OK	r3_o: once a turn, not with a stack; Wandering Emperor window
+606.4	OK	r3_o
+606.5	NA	no cube effect adds a second loyalty cost (Oracle text read)
+606.6	OK	r3_o: -8 with 5 refused
+607.1	DEF	definition or card-frame text; nothing for the engine to do
+607.1a	OK	gained abilities keep their source; reading
+607.1b	OK	links are kept by object ID, which transforming keeps; reading
+607.1c	DEF	definition or card-frame text; nothing for the engine to do
+607.1d	DEF	definition or card-frame text; nothing for the engine to do
+607.2	DEF	definition or card-frame text; nothing for the engine to do
+607.2a	OK	r3_i Sculler, r3_j Currency Converter, r3_w Chrome Mox
+607.2b	OK	Dauthi Voidwalker's void counters; reading
+607.2c	OK	Animate Dead returned_creature; reading
+607.2d	FIXED	r3-7 (cast and Metamorph copies are right: r3_c r3_d)
+607.2e	NA	no such linked pair in the cube (Oracle text read)
+607.2f	NA	no such linked pair in the cube (Oracle text read)
+607.2g	NA	no such linked pair in the cube (Oracle text read)
+607.2h	OK	as 603.11; reading
+607.2i	OK	if_kicked and kicked flag; reading
+607.2j	OK	permanent::x; Batroc r3_s
+607.2k	NA	no such linked pair in the cube (Oracle text read)
+607.2m	NA	no such linked pair in the cube (Oracle text read)
+607.2n	NA	no such linked pair in the cube (Oracle text read)
+607.2p	NA	no such linked pair in the cube (Oracle text read)
+607.2q	NA	no such linked pair in the cube (Oracle text read)
+607.3	OK	r3_l Skyclave Apparition, two cards summed
+607.4	OK	reading
+607.5	OK	Metamorph copies keep links by object ID; reading
+607.5a	FIXED	r3-7: the choice is never made for tokens (an unmade choice is treated as undefined, which is right)
+608.1	OK	pass_priority and resolve_top
+608.2	OK	resolve_top
+608.2a	OK	as 603.4: r3_h r3_u r3_v
+608.2b	OK	all illegal r3_s r3_p; some illegal r3_j
+608.2c	OK	instruction_order; reading
+608.2d	OK	choices are made on resolution; r3_o, r3_y
+608.2e	OK	Balance r3_s
+608.2f	FIXED	r3-9
+608.2g	FIXED	r3-2 and r3-12 (mana abilities while paying a resolution cost work: reading)
+608.2h	FIXED	r3-1 (other last known information is right: r3_s)
+608.2i	OK	turn counters such as life gained, spells cast; reading
+608.2j	OK	reading
+608.2k	OK	event_object_id; reading
+608.2m	OK	progress is kept apart from the stack entry; reading
+608.2n	OK	r3_p, r3_j
+608.2p	NA	no cube ability triggers on a spell resolving
+608.3	OK	finish_resolution
+608.3a	OK	r3_t
+608.3b	OK	resolve_top, bestow branch; reading
+608.3c	OK	auras.cpp; Animate Dead r3_q
+608.3d	NA	no mutate in the cube
+608.3e	OK	reading
+608.3f	OK	r3_w Sage of the Skies
+608.3g	OK	dash and warp rows; reading
+609.1	DEF	definition or card-frame text; nothing for the engine to do
+609.2	OK	filters look at the battlefield unless told otherwise; reading
+609.3	OK	r3_k Wasp gone, still taps
+609.4	OK	flash and any-type mana; reading
+609.4a	LIMIT	as-though permissions are separate checks and combine; no cube case where the choice matters
+609.4b	OK	Black Widow any-type payment; reading
+609.5	NA	no cube effect can tie without its text saying what to do
+609.6	DEF	definition or card-frame text; nothing for the engine to do
+609.7	NA	no cube effect asks for a source of damage; Black Panther's prevention is about its own damage taken (damage rules belong to another part)
+609.7a	NA	no cube effect asks for a source of damage; Black Panther's prevention is about its own damage taken (damage rules belong to another part)
+609.7b	NA	no cube effect asks for a source of damage; Black Panther's prevention is about its own damage taken (damage rules belong to another part)
+609.7c	NA	no cube effect asks for a source of damage; Black Panther's prevention is about its own damage taken (damage rules belong to another part)
+610.1	DEF	definition or pointer to other rules
+610.2	OK	r4_actions2 E (Emperor sacrifice at end step), r4_layers3 E (Flickerwisp)
+610.3	OK	r4_actions3 G, r4_actions2 H
+610.3a	NA	no spell or activated ability exiles "until" (checked against out/r4-cards.txt)
+610.3b	OK	r4_actions2 N (Iceberg gone before its trigger resolves)
+610.3c	OK	r4_actions3 G returns under owner
+610.3d	OK	code read, no probe: linked returns move together in zones.cpp
+610.4	NA	no phasing in the cube (checked against out/r4-cards.txt)
+610.4a	NA	no phasing in the cube (checked against out/r4-cards.txt)
+610.4b	NA	no phasing in the cube (checked against out/r4-cards.txt)
+610.4c	NA	no phasing in the cube (checked against out/r4-cards.txt)
+610.4d	NA	no phasing in the cube (checked against out/r4-cards.txt)
+610.5	NA	no static ability grants a one-shot ability to a spell as it is cast; not probed for Arena of Glory haste mana, which is a mana effect (checked against out/r4-cards.txt)
+611.1	DEF	definition or pointer to other rules
+611.2	DEF	definition or pointer to other rules
+611.2a	FIXED	r4-4: statics stay off after a while-source loss ends; end of turn, next turn and indefinite durations are right (r4_layers3 F, r4_actions3 K L)
+611.2b	FIXED	r4-4: r4_layers1 D
+611.2c	OK	r4_layers2 R (Selfless Spirit, Toxic Deluge), r4_actions3 L
+611.2d	OK	code read, no probe: X is fixed on the effect when created
+611.2e	FIXED	r4-18: r4_vacuum
+611.2f	OK	code read, no probe: next-spell effects are kept on Battle, not on objects; not probed
+611.3	DEF	definition or pointer to other rules
+611.3a	FIXED	r4-11: condition reads printed types; other statics are live
+611.3b	OK	r4_layers3 D, r4_layers2 Q2
+611.3c	OK	r4_enter B
+611.3d	OK	code read, no probe: casting_permissions; Lurrus and Paragon not probed here
+612.1	DEF	definition or pointer to other rules
+612.10	OK	code read, no probe: spliced_definition adds the text after the spell; not probed here
+612.2	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.2a	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.3	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.4	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.5	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.6	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.7	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.8	NA	no text-changing, name-setting or text-box card (checked against out/r4-cards.txt)
+612.9	LIMIT	"Name Sticker" Goblin has its own modelled trigger; no name sticker is placed
+613.1	DEF	definition or pointer to other rules
+613.10	OK	r4_enter I
+613.11	OK	r4_layers2 Q (tax on the next turn), Q2
+613.1a	OK	r4_layers3 J K (copies)
+613.1b	OK	r4_layers2 S
+613.1c	NA	no layer 3 effect (checked against out/r4-cards.txt)
+613.1d	OK	r4_layers3 D, r4_layers2 L
+613.1e	OK	r4_layers3 H
+613.1f	FIXED	r4-2: keyword counters are treated as printed
+613.1g	DEF	definition or pointer to other rules
+613.2	OK	r4_layers3 K
+613.2a	OK	r4_layers3 J K
+613.2b	OK	r4_actions2 K
+613.2c	FIXED	r4-16: prepare spell is dropped from copiable values
+613.3	OK	code read, no probe: no type, color or ability characteristic-defining ability conflict found; devoid is printed
+613.4	OK	r4_layers2 K T
+613.4a	FIXED	r4-17: not applied on the stack; also r4-10
+613.4b	OK	r4_layers2 K N2, r4_actions3 L
+613.4c	OK	r4_layers2 T
+613.4d	NA	no power/toughness switching card (checked against out/r4-cards.txt)
+613.5	DEF	definition or pointer to other rules
+613.6	FIXED	r4-3: r4_layers1 E F
+613.7	FIXED	r4-1: r4_layers1 A B
+613.7a	FIXED	r4-1: statics always go before timed effects
+613.7b	OK	r4_layers2 L (timed effects in creation order)
+613.7c	FIXED	r4-2: r4_layers1 C, r4_misc D
+613.7d	FIXED	r4-1: no object timestamp; r4_layers1 B
+613.7e	FIXED	r4-1: r4_layers1 A
+613.7f	FIXED	r4-1: no timestamp is kept; no cube interaction found beyond r4-1
+613.7g	FIXED	r4-1: no timestamp is kept; no cube interaction found beyond r4-1
+613.7h	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
+613.7i	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
+613.7j	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
+613.7k	NA	no sticker is placed (checked against out/r4-cards.txt)
+613.7m	LIMIT	no APNAP timestamp order; no cube interaction found where two simultaneous stamps matter
+613.7n	LIMIT	no timestamps, and no case found: Ghost Vacuum sets P/T in 7b over statics in 7a
+613.8	DEF	definition or pointer to other rules
+613.8a	OK	code read, no probe: dependency is handled for selectors that read their own layer; r4_layers3 D covers Urborg with Yavimaya, which are independent
+613.8b	OK	code read, no probe: dependency is handled for selectors that read their own layer; r4_layers3 D covers Urborg with Yavimaya, which are independent
+613.8c	OK	code read, no probe: dependency is handled for selectors that read their own layer; r4_layers3 D covers Urborg with Yavimaya, which are independent
+613.9	OK	r4_layers2 L
+614.1	DEF	definition or pointer to other rules
+614.10	NA	no "skip" text in the cube (checked against out/r4-cards.txt)
+614.10a	NA	no "skip" text in the cube (checked against out/r4-cards.txt)
+614.10b	NA	no "skip" text in the cube (checked against out/r4-cards.txt)
+614.11	OK	r4_draws O
+614.11a	OK	r4_actions1 P2, r4_draws K
+614.11b	OK	code read, no probe: miracle and similar look at the drawn card only; not probed
+614.12	FIXED	r4-5: also r4-6, r4-9, r4-15 cases
+614.12a	FIXED	r4-9: r4_replace1 I1 I2
+614.12b	NA	no two permanents with paid entry choices were found entering together (checked against out/r4-cards.txt)
+614.12c	NA	no anchor words (checked against out/r4-cards.txt)
+614.13	OK	r4_replace1 I3 for the cast Mox Diamond; r4_layers3 J
+614.13a	OK	code read, no probe: Mox Diamond discards from hand only
+614.13b	NA	no entry replacement mills or exiles from a library (checked against out/r4-cards.txt)
+614.14	OK	code read, no probe: linked_exiles is keyed by object ID
+614.15	OK	r4_actions1 R
+614.16	OK	r4_actions1 P2, r4_actions2 D2 (tokens); no counter-doubling card
+614.17	DEF	definition or pointer to other rules
+614.17a	OK	code read, no probe: checked as the event happens
+614.17b	OK	code read, no probe: cannot-sacrifice and cannot-discard rules exist for Tamiyo; paying costs not probed
+614.17c	OK	r4_enter I
+614.17d	OK	code read, no probe: only Containment Priest changes whether something enters, by replacement
+614.1a	DEF	definition or pointer to other rules
+614.1b	NA	no "skip" text in the cube (checked against out/r4-cards.txt)
+614.1c	FIXED	r4-9: choices skipped for tokens
+614.1d	FIXED	r4-6: a copied "enters tapped" is not applied
+614.1e	NA	no "as this is turned face up" ability (checked against out/r4-cards.txt)
+614.2	DEF	definition or pointer to other rules
+614.3	OK	r4_actions1 T (Suplex lasts the turn)
+614.4	OK	code read, no probe: applicable() is evaluated as the event happens
+614.5	OK	r4_draws R, r4_actions1 P3
+614.6	FIXED	r4-8: the discard is lost when its destination is replaced; r4-7 for tokens. Draws and sacrifices are right
+614.7	OK	r4_actions3 E
+614.7a	OK	code read, no probe: zero damage raises no damage event
+614.8	NA	no regeneration; Snuff Out only forbids it (checked against out/r4-cards.txt)
+614.9	NA	no redirection (checked against out/r4-cards.txt)
+615.1	DEF	definition or pointer to other rules
+615.10	NA	no cube card makes a shield; Black Panther is a blanket prevention. Starter cards are covered by damage_prevention_tests.cpp (checked against out/r4-cards.txt)
+615.11	NA	no cube card makes a shield; Black Panther is a blanket prevention. Starter cards are covered by damage_prevention_tests.cpp (checked against out/r4-cards.txt)
+615.12	OK	r4_actions3 B2
+615.12a	OK	code read, no probe: each prevention is visited once
+615.13	NA	no prevention with an extra effect or trigger (checked against out/r4-cards.txt)
+615.1a	DEF	definition or pointer to other rules
+615.2	DEF	definition or pointer to other rules
+615.3	OK	code read, no probe: prevention is evaluated at damage time
+615.4	OK	code read, no probe: prevention is evaluated at damage time
+615.5	NA	no prevention with an extra effect or trigger (checked against out/r4-cards.txt)
+615.6	OK	r4_actions3 B2
+615.7	NA	no cube card makes a shield; Black Panther is a blanket prevention. Starter cards are covered by damage_prevention_tests.cpp (checked against out/r4-cards.txt)
+615.8	NA	no cube card makes a shield; Black Panther is a blanket prevention. Starter cards are covered by damage_prevention_tests.cpp (checked against out/r4-cards.txt)
+615.9	NA	no cube card makes a shield; Black Panther is a blanket prevention. Starter cards are covered by damage_prevention_tests.cpp (checked against out/r4-cards.txt)
+616.1	OK	r4_draws O, r4_actions2 O
+616.1a	OK	r4_actions1 R
+616.1b	NA	no replacement changes who controls an entering object (checked against out/r4-cards.txt)
+616.1c	FIXED	r4-6: an order choice is offered against the copy effect
+616.1d	LIMIT	the back-face entries come from the instruction, not from a competing replacement
+616.1e	OK	r4_actions2 O, r4_actions4 I
+616.1f	OK	r4_replace1 F4
+616.1g	OK	r4_draws N
+616.2	FIXED	r4-6: a replacement made applicable by the copy is missed
+700.1	OK	event batches in zones.cpp; exception is r3-9
+700.10	NA	term not used by any cube card (Oracle text searched or read)
+700.11	NA	term not used by any cube card (Oracle text searched or read)
+700.12	NA	term not used by any cube card (Oracle text searched or read)
+700.12a	NA	term not used by any cube card (Oracle text searched or read)
+700.13	NA	term not used by any cube card (Oracle text searched or read)
+700.14	NA	term not used by any cube card (Oracle text searched or read)
+700.15	DEF	definition or card-frame text; nothing for the engine to do
+700.16	NA	term not used by any cube card (Oracle text searched or read)
+700.17	NA	term not used by any cube card (Oracle text searched or read)
+700.2	DEF	definition or card-frame text; nothing for the engine to do
+700.2a	OK	Mystic Confluence r3_t, Kolaghan's Command r3_j
+700.2b	OK	choose_trigger modes; reading
+700.2c	OK	r3_j
+700.2d	OK	Fiery Confluence r3_p
+700.2e	NA	no cube mode is chosen by another player
+700.2f	OK	copies keep their modes; reading
+700.2g	OK	Lutri r3_j
+700.2h	OK	escalate and kicker modes; reading
+700.2i	NA	no pawprint modes in the cube
+700.3	OK	Liliana of the Veil separate_piles; reading
+700.3a	OK	Liliana of the Veil separate_piles; reading
+700.3b	OK	Liliana of the Veil separate_piles; reading
+700.3c	OK	Liliana of the Veil separate_piles; reading
+700.3d	OK	Liliana of the Veil separate_piles; reading
+700.4	DEF	definition or card-frame text; nothing for the engine to do
+700.5	OK	Thassa's Oracle devotion; reading
+700.5a	OK	reads current permanents; reading
+700.6	NA	term not used by any cube card (Oracle text searched or read)
+700.7	OK	source_object_id; reading
+700.8	NA	term not used by any cube card (Oracle text searched or read)
+700.8a	NA	term not used by any cube card (Oracle text searched or read)
+700.8b	NA	term not used by any cube card (Oracle text searched or read)
+700.8c	NA	term not used by any cube card (Oracle text searched or read)
+700.8d	NA	term not used by any cube card (Oracle text searched or read)
+700.9	NA	term not used by any cube card (Oracle text searched or read)
+701.1	DEF	heading
+701.10	DEF	heading
+701.10a	NA	only counters and tokens are doubled (checked against out/r4-cards.txt)
+701.10b	NA	only counters and tokens are doubled (checked against out/r4-cards.txt)
+701.10c	NA	only counters and tokens are doubled (checked against out/r4-cards.txt)
+701.10d	NA	only counters and tokens are doubled (checked against out/r4-cards.txt)
+701.10e	OK	r4_actions2 G
+701.10f	NA	only counters and tokens are doubled (checked against out/r4-cards.txt)
+701.10g	NA	only counters and tokens are doubled (checked against out/r4-cards.txt)
+701.11	DEF	heading
+701.11a	NA	no tripling (checked against out/r4-cards.txt)
+701.11b	NA	no tripling (checked against out/r4-cards.txt)
+701.11c	NA	no tripling (checked against out/r4-cards.txt)
+701.12	DEF	heading
+701.12a	OK	r4_layers2 S2
+701.12b	OK	r4_layers2 S, r4_actions1 S
+701.12c	NA	only control is exchanged (checked against out/r4-cards.txt)
+701.12d	NA	only control is exchanged (checked against out/r4-cards.txt)
+701.12e	NA	only control is exchanged (checked against out/r4-cards.txt)
+701.12f	NA	only control is exchanged (checked against out/r4-cards.txt)
+701.12g	NA	only control is exchanged (checked against out/r4-cards.txt)
+701.12h	NA	only control is exchanged (checked against out/r4-cards.txt)
+701.13	DEF	heading
+701.13a	OK	r4_layers3 E
+701.14	DEF	heading
+701.14a	OK	r4_actions1 O2
+701.14b	OK	r4_actions1 O
+701.14c	OK	code read, no probe: fight targets are "other"
+701.14d	OK	code read, no probe: fight damage does not use the combat event
+701.15	DEF	heading
+701.15a	NA	no cube card uses goad (checked against out/r4-cards.txt)
+701.15b	NA	no cube card uses goad (checked against out/r4-cards.txt)
+701.15c	NA	no cube card uses goad (checked against out/r4-cards.txt)
+701.15d	NA	no cube card uses goad (checked against out/r4-cards.txt)
+701.16	DEF	heading
+701.16a	OK	r4_last
+701.17	DEF	heading
+701.17a	OK	r4_actions3 M
+701.17b	OK	r4_actions3 M
+701.17c	OK	code read, no probe: Barrowgoyf and Malevolent Rumble pick from the moved cards
+701.17d	NA	no effect asks about one card after a milling replacement (checked against out/r4-cards.txt)
+701.18	DEF	heading
+701.18a	OK	r4_actions3 J
+701.18b	DEF	definition or pointer to other rules
+701.18c	DEF	definition or pointer to other rules
+701.18d	DEF	definition or pointer to other rules
+701.18e	DEF	definition or pointer to other rules
+701.19	DEF	heading
+701.19a	NA	no regeneration (checked against out/r4-cards.txt)
+701.19b	NA	no regeneration (checked against out/r4-cards.txt)
+701.19c	NA	no regeneration (checked against out/r4-cards.txt)
+701.2	DEF	heading
+701.20	DEF	heading
+701.20a	FIXED	revealed cards are recorded in hand_seen_by_opponent and library_seen_by
+701.20b	OK	code read, no probe: cards stay in their zone
+701.20c	DEF	definition or pointer to other rules
+701.20d	FIXED	as 701.20a
+701.20e	OK	r4_draws M
+701.21	DEF	heading
+701.21a	OK	r4_actions3 D F
+701.22	DEF	heading
+701.22a	OK	r4_draws M
+701.22b	NA	no scry 0 (checked against out/r4-cards.txt)
+701.22c	NA	no simultaneous scry or scry trigger (checked against out/r4-cards.txt)
+701.22d	NA	no simultaneous scry or scry trigger (checked against out/r4-cards.txt)
+701.23	DEF	heading
+701.23a	OK	r4_actions1 L
+701.23b	OK	r4_actions1 L2
+701.23c	NA	no undefined-quality search (checked against out/r4-cards.txt)
+701.23d	FIXED	r4-12: r4_actions1 L, r4_draws Q
+701.23e	FIXED	as 701.20a
+701.23f	NA	no such search in scope (checked against out/r4-cards.txt)
+701.23g	OK	code read, no probe: not probed
+701.23h	OK	code read, no probe: count > 1 is one search
+701.23i	NA	no such search in scope (checked against out/r4-cards.txt)
+701.23j	NA	no such search in scope (checked against out/r4-cards.txt)
+701.24	DEF	heading
+701.24a	OK	r4_actions4 F
+701.24b	OK	r4_actions1 L (top-of-library tutors); shuffle excludes the found card, code read
+701.24c	OK	code read, no probe: shuffle_library is always called; not probed
+701.24d	OK	code read, no probe: shuffle_library is always called; not probed
+701.24e	NA	no shuffle trigger (checked against out/r4-cards.txt)
+701.24f	NA	no shuffle trigger (checked against out/r4-cards.txt)
+701.24g	OK	code read, no probe: not probed
+701.25	DEF	heading
+701.25a	OK	r4_last
+701.25b	NA	no such effect or trigger (checked against out/r4-cards.txt)
+701.25c	NA	no such effect or trigger (checked against out/r4-cards.txt)
+701.25d	NA	no such effect or trigger (checked against out/r4-cards.txt)
+701.26	DEF	heading
+701.26a	OK	code read, no probe: tap_permanent returns early on a tapped permanent
+701.26b	OK	code read, no probe: tap_permanent returns early on a tapped permanent
+701.27	DEF	heading
+701.27a	FIXED	r4-15: token copies cannot transform
+701.27b	DEF	definition or pointer to other rules
+701.27c	OK	r4_actions1 N
+701.27d	OK	r4_actions3 A2
+701.27e	NA	no transform face that is an instant or sorcery (checked against out/r4-cards.txt)
+701.27f	OK	code read, no probe: transforms event; not probed
+701.27g	OK	r4_actions1 N2 N3
+701.27h	DEF	definition or pointer to other rules
+701.27i	NA	none found (checked against out/r4-cards.txt)
+701.27j	NA	none found (checked against out/r4-cards.txt)
+701.28	DEF	heading
+701.28a	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.28b	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.28c	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.28d	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.28e	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.28f	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.28g	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.28h	NA	no cube card uses convert (checked against out/r4-cards.txt)
+701.29	DEF	heading
+701.29a	NA	no cube card uses fateseal (checked against out/r4-cards.txt)
+701.2a	OK	used throughout, e.g. r4_layers2
+701.3	DEF	heading
+701.30	DEF	heading
+701.30a	NA	no cube card uses clash (checked against out/r4-cards.txt)
+701.30b	NA	no cube card uses clash (checked against out/r4-cards.txt)
+701.30c	NA	no cube card uses clash (checked against out/r4-cards.txt)
+701.30d	NA	no cube card uses clash (checked against out/r4-cards.txt)
+701.31	DEF	heading
+701.31a	NA	no cube card uses planeswalk (checked against out/r4-cards.txt)
+701.31b	NA	no cube card uses planeswalk (checked against out/r4-cards.txt)
+701.31c	NA	no cube card uses planeswalk (checked against out/r4-cards.txt)
+701.31d	NA	no cube card uses planeswalk (checked against out/r4-cards.txt)
+701.32	DEF	heading
+701.32a	NA	no cube card uses schemes (checked against out/r4-cards.txt)
+701.32b	NA	no cube card uses schemes (checked against out/r4-cards.txt)
+701.32c	NA	no cube card uses schemes (checked against out/r4-cards.txt)
+701.33	DEF	heading
+701.33a	NA	no cube card uses schemes (checked against out/r4-cards.txt)
+701.33b	NA	no cube card uses schemes (checked against out/r4-cards.txt)
+701.34	DEF	heading
+701.34a	OK	r4_actions2 A; player counters are not a choice (documented, harmless)
+701.34b	NA	Two-Headed Giant (checked against out/r4-cards.txt)
+701.35	DEF	heading
+701.35a	NA	no cube card uses detain (checked against out/r4-cards.txt)
+701.36	DEF	heading
+701.36a	NA	no cube card uses populate (checked against out/r4-cards.txt)
+701.36b	NA	no cube card uses populate (checked against out/r4-cards.txt)
+701.37	DEF	heading
+701.37a	OK	r4_t1, r4_actions4 G
+701.37b	OK	r4_t1, r4_actions4 G
+701.37c	NA	no monstrosity X (checked against out/r4-cards.txt)
+701.38	DEF	heading
+701.38a	OK	r4_actions2 J
+701.38b	OK	r4_actions2 J
+701.38c	DEF	definition or pointer to other rules
+701.38d	NA	no extra votes (checked against out/r4-cards.txt)
+701.39	DEF	heading
+701.39a	NA	no cube card uses bolster (checked against out/r4-cards.txt)
+701.3a	OK	r4_enter D
+701.3b	OK	code read, no probe: not probed: re-equipping the same creature has no visible effect without timestamps
+701.3c	FIXED	r4-1: r4_layers1 A
+701.3d	OK	r4_layers3 N
+701.4	DEF	heading
+701.40	DEF	heading
+701.40a	OK	r4_actions2 K
+701.40b	OK	r4_actions4 D
+701.40c	NA	no morph or disguise (checked against out/r4-cards.txt)
+701.40d	NA	no morph or disguise (checked against out/r4-cards.txt)
+701.40e	NA	only one card is manifested at a time (checked against out/r4-cards.txt)
+701.40f	LIMIT	Priest replaces the entry with exile (r4_actions4 C), so the "prohibited" case does not arise
+701.40g	NA	no other way to turn it face up (checked against out/r4-cards.txt)
+701.40h	DEF	definition or pointer to other rules
+701.41	DEF	heading
+701.41a	NA	no cube card uses support (checked against out/r4-cards.txt)
+701.42	DEF	heading
+701.42a	NA	no cube card uses meld (checked against out/r4-cards.txt)
+701.42b	NA	no cube card uses meld (checked against out/r4-cards.txt)
+701.42c	NA	no cube card uses meld (checked against out/r4-cards.txt)
+701.43	DEF	heading
+701.43a	OK	r4_actions2 L
+701.43b	OK	code read, no probe: not probed
+701.43c	OK	code read, no probe: not probed
+701.43d	NA	no attack exert (checked against out/r4-cards.txt)
+701.44	DEF	heading
+701.44a	OK	r4_actions2 C
+701.44b	OK	r4_actions2 C
+701.44c	OK	code read, no probe: Map targets, so a missing creature makes it illegal
+701.44d	NA	one creature explores at a time (checked against out/r4-cards.txt)
+701.45	DEF	heading
+701.45a	NA	no cube card uses assemble (checked against out/r4-cards.txt)
+701.46	DEF	heading
+701.46a	OK	r4_actions2 E, r4_actions4 G
+701.47	DEF	heading
+701.47a	OK	r4_actions2 D D2; a non-Orc Army would not gain Orc (documented, only Orc Armies exist)
+701.47b	NA	no amass trigger (checked against out/r4-cards.txt)
+701.47c	DEF	definition or pointer to other rules
+701.47d	DEF	definition or pointer to other rules
+701.48	DEF	heading
+701.48a	NA	no cube card uses learn (checked against out/r4-cards.txt)
+701.49	DEF	heading
+701.49a	NA	no cube card uses dungeons (checked against out/r4-cards.txt)
+701.49b	NA	no cube card uses dungeons (checked against out/r4-cards.txt)
+701.49c	NA	no cube card uses dungeons (checked against out/r4-cards.txt)
+701.49d	NA	no cube card uses dungeons (checked against out/r4-cards.txt)
+701.4a	NA	no cube card uses behold (checked against out/r4-cards.txt)
+701.4b	NA	no cube card uses behold (checked against out/r4-cards.txt)
+701.5	DEF	heading
+701.50	DEF	heading
+701.50a	OK	r4_actions2 B, r4_misc A
+701.50b	OK	r4_actions4 A
+701.50c	NA	one creature connives at a time (checked against out/r4-cards.txt)
+701.50d	OK	code read, no probe: Raffine connive X; not probed
+701.50e	NA	X is at least 1, and no connive trigger (checked against out/r4-cards.txt)
+701.50f	NA	X is at least 1, and no connive trigger (checked against out/r4-cards.txt)
+701.51	DEF	heading
+701.51a	NA	no cube card uses Attractions (checked against out/r4-cards.txt)
+701.51b	NA	no cube card uses Attractions (checked against out/r4-cards.txt)
+701.51c	NA	no cube card uses Attractions (checked against out/r4-cards.txt)
+701.52	DEF	heading
+701.52a	NA	no cube card uses Attractions (checked against out/r4-cards.txt)
+701.53	DEF	heading
+701.53a	OK	r4_actions1 N, r4_actions4 E
+701.53b	OK	r4_actions1 N; the back is named "Phyrexian Incubator", not "Phyrexian Token" (harmless)
+701.54	DEF	heading
+701.54a	NA	no cube card uses the Ring (checked against out/r4-cards.txt)
+701.54b	NA	no cube card uses the Ring (checked against out/r4-cards.txt)
+701.54c	NA	no cube card uses the Ring (checked against out/r4-cards.txt)
+701.54d	NA	no cube card uses the Ring (checked against out/r4-cards.txt)
+701.54e	NA	no cube card uses the Ring (checked against out/r4-cards.txt)
+701.55	DEF	heading
+701.55a	NA	no cube card uses villainous choice (checked against out/r4-cards.txt)
+701.55b	NA	no cube card uses villainous choice (checked against out/r4-cards.txt)
+701.55c	NA	no cube card uses villainous choice (checked against out/r4-cards.txt)
+701.55d	NA	no cube card uses villainous choice (checked against out/r4-cards.txt)
+701.56	DEF	heading
+701.56a	NA	no cube card uses time travel (checked against out/r4-cards.txt)
+701.57	DEF	heading
+701.57a	NA	no cube card uses discover (checked against out/r4-cards.txt)
+701.57b	NA	no cube card uses discover (checked against out/r4-cards.txt)
+701.57c	NA	no cube card uses discover (checked against out/r4-cards.txt)
+701.58	DEF	heading
+701.58a	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.58b	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.58c	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.58d	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.58e	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.58f	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.58g	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.58h	NA	no cube card uses cloak (checked against out/r4-cards.txt)
+701.59	DEF	heading
+701.59a	NA	no cube card uses collect evidence (checked against out/r4-cards.txt)
+701.59b	NA	no cube card uses collect evidence (checked against out/r4-cards.txt)
+701.59c	NA	no cube card uses collect evidence (checked against out/r4-cards.txt)
+701.5a	OK	r4_actions1
+701.5b	DEF	definition or pointer to other rules
+701.6	DEF	heading
+701.60	DEF	heading
+701.60a	NA	no cube card uses suspect (checked against out/r4-cards.txt)
+701.60b	NA	no cube card uses suspect (checked against out/r4-cards.txt)
+701.60c	NA	no cube card uses suspect (checked against out/r4-cards.txt)
+701.60d	NA	no cube card uses suspect (checked against out/r4-cards.txt)
+701.61	DEF	heading
+701.61a	NA	no cube card uses forage (checked against out/r4-cards.txt)
+701.62	DEF	heading
+701.62a	OK	r4_actions2 K
+701.62b	NA	no such trigger (checked against out/r4-cards.txt)
+701.63	DEF	heading
+701.63a	OK	r4_actions2 M, r4_actions4 B
+701.63b	NA	always endure 1 (checked against out/r4-cards.txt)
+701.64	DEF	heading
+701.64a	OK	r4_last
+701.64b	OK	code read, no probe: kept in gained_abilities on the permanent; copies do not get it
+701.65	DEF	heading
+701.65a	OK	r4_actions3 H (creature); airbending a spell not probed
+701.65b	NA	no such trigger (checked against out/r4-cards.txt)
+701.66	DEF	heading
+701.66a	OK	r4_actions2 I I2
+701.66b	NA	no such trigger (checked against out/r4-cards.txt)
+701.67	DEF	heading
+701.67a	OK	r4_actions4 L
+701.67b	NA	waterbend is the whole cost on both cards (checked against out/r4-cards.txt)
+701.67c	NA	no such trigger (checked against out/r4-cards.txt)
+701.68	DEF	heading
+701.68a	NA	no cube card uses blight (checked against out/r4-cards.txt)
+701.68b	NA	no cube card uses blight (checked against out/r4-cards.txt)
+701.68c	NA	no cube card uses blight (checked against out/r4-cards.txt)
+701.68d	NA	no cube card uses blight (checked against out/r4-cards.txt)
+701.69	DEF	heading
+701.69a	NA	no cube card uses heal as a keyword action (checked against out/r4-cards.txt)
+701.6a	OK	r4_actions1 R
+701.6b	OK	code read, no probe: no refund code
+701.7	DEF	heading
+701.70	DEF	heading
+701.70a	NA	no cube card uses recruit (checked against out/r4-cards.txt)
+701.71	DEF	heading
+701.71a	NA	no cube card uses empower (checked against out/r4-cards.txt)
+701.72	DEF	heading
+701.72a	NA	no cube card uses assimilate (checked against out/r4-cards.txt)
+701.72b	NA	no cube card uses assimilate (checked against out/r4-cards.txt)
+701.72c	NA	no cube card uses assimilate (checked against out/r4-cards.txt)
+701.7a	OK	r4_actions2 D
+701.7b	OK	r4_actions1 P2
+701.7c	DEF	definition or pointer to other rules
+701.8	DEF	heading
+701.8a	OK	r4_actions1 T
+701.8b	OK	r4_actions3 E
+701.8c	NA	no regeneration (checked against out/r4-cards.txt)
+701.9	DEF	heading
+701.9a	FIXED	r4-8: r4_replace1 H H2
+701.9b	OK	r4_actions2 O (random), r4_actions1 P (whole hand)
+701.9c	FIXED	r4-8: Blightsteel shuffled raises no discard either (documented, not run)
+702.1	DEF	general statement
+702.10	DEF	keyword title
+702.100	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.100a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.100b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.100c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.100d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.101	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.101a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.101b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.102	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.102a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.102b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.102c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.102d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.103	DEF	heading; see its subrules
+702.103a	OK	r5_kw6, r5_kw10 Nantuko
+702.103b	OK	r5_kw6, r5_kw10 Nantuko
+702.103c	NA	no cube card copies a creature or Aura spell (Lutri copies instants and sorceries)
+702.103d	OK	r5_kw6, r5_kw10 Nantuko
+702.103e	OK	r5_kw6, r5_kw10 Nantuko
+702.103f	OK	r5_kw6, r5_kw10 Nantuko
+702.103g	NA	no phasing in the cube
+702.104	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.104a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.104b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.105	DEF	keyword title
+702.105a	NA	dethrone: not on any cube card, token or emblem (grep)
+702.105b	NA	dethrone: not on any cube card, token or emblem (grep)
+702.106	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.106a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.106b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.106c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.106d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.106e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.106f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.107	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.107a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.108	DEF	keyword title
+702.108a	OK	prowess tests (keyword_tests)
+702.108b	OK	Cori-Steel Cutter/Monk tests
+702.109	DEF	keyword title
+702.109a	OK	r2_cards Ragavan
+702.10a	DEF	definition
+702.10b	OK	r2_misc Stormseeker, r2_cards Ragavan
+702.10c	OK	abilities.cpp sickness check; tests
+702.10d	OK	has_keyword is a yes/no test, so repeats are redundant
+702.11	DEF	heading; see its subrules
+702.110	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.110a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.110b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.111	DEF	keyword title
+702.111a	DEF	definition
+702.111b	OK	r2_combat, r2_model
+702.111c	OK	has_keyword is a yes/no test, so repeats are redundant
+702.112	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.112a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.112b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.112c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.113	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.113a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.113b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.114	DEF	heading; see its subrules
+702.114a	OK	r5_kw7 Mycospawn
+702.115	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.115a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.115b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.116	DEF	keyword title
+702.116a	NA	myriad: not on any cube card, token or emblem (grep)
+702.116b	NA	myriad: not on any cube card, token or emblem (grep)
+702.117	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.117a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.118	DEF	keyword title
+702.118a	NA	skulk: not on any cube card, token or emblem (grep)
+702.118b	NA	skulk: not on any cube card, token or emblem (grep)
+702.118c	NA	skulk: not on any cube card, token or emblem (grep)
+702.119	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.119a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.119b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.119c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.11a	DEF	definition or cross-reference
+702.11b	OK	r5_kw7 (Caryatid; gained in response)
+702.11c	NA	no hexproof player and no "hexproof from" in the cube (Oracle grep)
+702.11d	NA	no hexproof player and no "hexproof from" in the cube (Oracle grep)
+702.11e	NA	no hexproof player and no "hexproof from" in the cube (Oracle grep)
+702.11f	NA	no hexproof player and no "hexproof from" in the cube (Oracle grep)
+702.11g	NA	no hexproof player and no "hexproof from" in the cube (Oracle grep)
+702.11h	OK	keywords are tested as a yes/no by current_has_keyword, so extra instances change nothing (src/continuous_effects.cpp read)
+702.12	DEF	keyword title
+702.120	DEF	heading; see its subrules
+702.120a	OK	r5_kw9 Collective Brutality
+702.121	DEF	keyword title
+702.121a	NA	melee: not on any cube card, token or emblem (grep)
+702.121b	NA	melee: not on any cube card, token or emblem (grep)
+702.122	DEF	keyword title
+702.122a	OK	r2_cards Copter with a summoning-sick pilot
+702.122b	DEF	definition
+702.122c	NA	no text uses it
+702.122d	NA	no such text
+702.122e	NA	no such text
+702.123	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.123a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.123b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124g	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124h	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124i	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124j	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124k	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124m	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.124n	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.125	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.125a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.125b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.125c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.126	DEF	heading; see its subrules
+702.126a	OK	r5_kw1 Kappa Cannoneer
+702.126b	OK	r5_kw1 Kappa Cannoneer
+702.126c	OK	keywords are tested as a yes/no by current_has_keyword, so extra instances change nothing (src/continuous_effects.cpp read)
+702.127	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.127a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.128	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.128a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.128b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.129	DEF	heading; see its subrules
+702.129a	OK	r5_kw6 Fanatic of Rhonas
+702.12a	DEF	definition
+702.12b	OK	r2_cards Selfless Spirit, r2_model
+702.12c	OK	has_keyword is a yes/no test, so repeats are redundant
+702.13	DEF	keyword title
+702.130	DEF	keyword title
+702.130a	NA	afflict: not on any cube card, token or emblem (grep)
+702.130b	NA	afflict: not on any cube card, token or emblem (grep)
+702.131	DEF	heading; see its subrules
+702.131a	NA	no instant or sorcery with ascend
+702.131b	OK	r5_kw6, r5_lki Ocelot Pride
+702.131c	DEF	designation
+702.131d	OK	r5_kw6: blessing kept after dropping below ten
+702.132	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.132a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.133	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.133a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.134	DEF	keyword title
+702.134a	NA	mentor (Monastery Mentor has prowess only): not on any cube card, token or emblem (grep)
+702.134b	NA	mentor (Monastery Mentor has prowess only): not on any cube card, token or emblem (grep)
+702.134c	NA	mentor (Monastery Mentor has prowess only): not on any cube card, token or emblem (grep)
+702.135	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.135a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.135b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.136	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.136a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.136b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.137	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.137a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.138	DEF	heading; see its subrules
+702.138a	OK	r5_kw3 Uro, Breach
+702.138b	DEF	definition or cross-reference
+702.138c	NA	no "escapes with" in the cube
+702.138d	NA	no "escapes with" in the cube
+702.139	DEF	heading; see its subrules
+702.139a	LIMIT	companion is not implemented; Lurrus, Lutri and Zirda are main-deck cards (r5-15)
+702.139b	LIMIT	companion not implemented (r5-15); no sideboard in scope
+702.139c	LIMIT	companion not implemented (r5-15); no sideboard in scope
+702.139d	NA	Commander only
+702.13a	NA	intimidate: not on any cube card, token or emblem (grep)
+702.13b	NA	intimidate: not on any cube card, token or emblem (grep)
+702.13c	NA	intimidate: not on any cube card, token or emblem (grep)
+702.14	DEF	keyword title
+702.140	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.140a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.140b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.140c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.140d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.140e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.140f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.141	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.141a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.142	DEF	keyword title
+702.142a	OK	Broadside Bombardiers tests
+702.142b	NA	no text uses it
+702.143	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.143a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.143b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.143c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.143d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.143e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.143f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.144	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.144a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.145	DEF	keyword title
+702.145a	DEF	definition
+702.145b	OK	r2_misc
+702.145c	OK	r2_misc
+702.145d	OK	r2_misc: day at once
+702.145e	OK	cube_stage7y tests
+702.145f	OK	cube_stage7y tests
+702.145g	OK	state_actions.cpp
+702.146	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.146a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.146b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.147	DEF	keyword title
+702.147a	NA	decayed: not on any cube card, token or emblem (grep)
+702.148	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.148a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.148b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.149	DEF	keyword title
+702.149a	NA	training: not on any cube card, token or emblem (grep)
+702.149b	NA	training: not on any cube card, token or emblem (grep)
+702.149c	NA	training: not on any cube card, token or emblem (grep)
+702.14a	NA	landwalk: not on any cube card, token or emblem (grep)
+702.14b	NA	landwalk: not on any cube card, token or emblem (grep)
+702.14c	NA	landwalk: not on any cube card, token or emblem (grep)
+702.14d	NA	landwalk: not on any cube card, token or emblem (grep)
+702.14e	NA	landwalk: not on any cube card, token or emblem (grep)
+702.15	DEF	keyword title
+702.150	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.150a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.151	DEF	keyword title
+702.151a	OK	Lion Sash tests
+702.151b	OK	Lion Sash tests
+702.152	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.152a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.152b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.153	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.153a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.153b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.154	DEF	keyword title
+702.154a	NA	enlist: not on any cube card, token or emblem (grep)
+702.154b	NA	enlist: not on any cube card, token or emblem (grep)
+702.154c	NA	enlist: not on any cube card, token or emblem (grep)
+702.154d	NA	enlist: not on any cube card, token or emblem (grep)
+702.155	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.155a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.155b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.155c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.156	DEF	heading; see its subrules
+702.156a	OK	r5_kw6 Jacked Rabbit
+702.157	DEF	heading; see its subrules
+702.157a	OK	r5_kw5, r5_kw10
+702.157b	NA	no cube card has or gains several instances
+702.158	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.158a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.158b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.158c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.158d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.158e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.159	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.159a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.159b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.15a	DEF	definition
+702.15b	OK	r2_model
+702.15c	FIXED	r2-7
+702.15d	OK	spell lifelink; damage.cpp:52
+702.15e	LIMIT	one life-gain event per hit, so a blocked trampler with lifelink gives one per creature it damages; no cube card counts them (Sanguine-type triggers use the amount)
+702.15f	OK	has_keyword is a yes/no test, so repeats are redundant
+702.16	DEF	keyword title
+702.160	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.160a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.161	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.161a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.162	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.162a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.163	DEF	heading; see its subrules
+702.163a	OK	r5_kw6 Glimmer Lens
+702.164	DEF	keyword title
+702.164a	NA	toxic: not on any cube card, token or emblem (grep)
+702.164b	NA	toxic: not on any cube card, token or emblem (grep)
+702.164c	NA	toxic: not on any cube card, token or emblem (grep)
+702.165	DEF	heading; see its subrules
+702.165a	OK	r5_kw5, r5_kw10
+702.165b	LIMIT	a copy keeps the abilities in the row order; not probed
+702.165c	OK	granted ability comes from the printed row (cube_abilities.sql read)
+702.165d	OK	r5_kw5, r5_kw10
+702.166	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.166a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.166b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.166c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.166d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.167	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.167a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.167b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.167c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.168	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.168a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.168b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.168c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.168d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.168e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.168f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.169	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.169a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.169b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.169c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.169d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.16a	DEF	definition
+702.16b	OK	r2_sba: re-equip refused; protection.cpp
+702.16c	OK	r2_cards Animate Dead
+702.16d	FIXED	r2-1
+702.16e	OK	r2_combat; protection tests
+702.16f	OK	protection_tests; can_block
+702.16g	OK	separate shields
+702.16h	OK	Emrakul: colored spells
+702.16i	NA	no such text
+702.16j	OK	Hexdrinker, The One Ring; r2_combat
+702.16k	OK	True-Name Nemesis; r2_combat
+702.16m	OK	has_keyword is a yes/no test, so repeats are redundant
+702.16n	NA	no such Aura
+702.16p	NA	card not in the cube
+702.17	DEF	keyword title
+702.170	DEF	heading; see its subrules
+702.170a	OK	r5_kw3 Pillage the Bog
+702.170b	OK	r5_kw3 Pillage the Bog
+702.170c	NA	only the plot action plots cards in the cube
+702.170d	FIXED	r5-7
+702.170e	DEF	definition
+702.170f	NA	only the plot action plots cards in the cube
+702.171	DEF	keyword title
+702.171a	OK	Caustic Bronco tests
+702.171b	OK	saddled_turn
+702.171c	NA	no text uses it
+702.172	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.172a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.172b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.173	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.173a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174g	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174h	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174i	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174j	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174k	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174m	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.175	DEF	heading; see its subrules
+702.175a	OK	r5_kw5, r5_kw10
+702.175b	NA	no cube card has or gains several instances
+702.176	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.176a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.177	DEF	heading; see its subrules
+702.177a	OK	r5_kw5 Loot
+702.177b	NA	no such effect
+702.178	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.178a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.178b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.179	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.179a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.179b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.179c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.179d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.179e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.179f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.17a	DEF	definition
+702.17b	OK	r2_model
+702.17c	OK	has_keyword is a yes/no test, so repeats are redundant
+702.18	DEF	heading; see its subrules
+702.180	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.180a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.180b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.181	DEF	keyword title
+702.181a	FIXED	r2-5 (choice of what it attacks); sacrifice OK, r2_cards Voice of Victory
+702.182	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.182a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.183	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.183a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.184	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.184a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.184b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.184c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.185	DEF	heading; see its subrules
+702.185a	OK	r5_kw2
+702.185b	NA	nothing refers to warped cards or spells
+702.185c	NA	nothing refers to warped cards or spells
+702.186	DEF	heading; see its subrules
+702.186a	OK	src/tests/cube_card_tests.cpp (The Mind Stone); not probed by r5
+702.186b	OK	src/tests/cube_card_tests.cpp (The Mind Stone); not probed by r5
+702.187	DEF	heading; see its subrules
+702.187a	OK	r5_kw7 Green Goblin
+702.187b	OK	r5_kw7 Green Goblin
+702.187c	NA	no mayhem without a cost
+702.188	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.188a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.189	DEF	keyword title
+702.189a	OK	r2_turn
+702.189b	NA	no text uses it
+702.18a	OK	r5_kw7 (Greaves)
+702.18b	OK	keywords are tested as a yes/no by current_has_keyword, so extra instances change nothing (src/continuous_effects.cpp read)
+702.19	DEF	keyword title
+702.190	DEF	keyword title
+702.190a	NA	sneak (Sneak Attack is only a name): not on any cube card, token or emblem (grep)
+702.190b	NA	sneak (Sneak Attack is only a name): not on any cube card, token or emblem (grep)
+702.191	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.191a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.191b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.192	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.192a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.193	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.193a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.193b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.194	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.194a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.194b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.194c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.195	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.195a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.195b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.195c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.196	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.196a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.196b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.19a	DEF	definition
+702.19b	OK	r2_model
+702.19c	NA	no trample over planeswalkers
+702.19d	OK	r2_combat Surrak
+702.19e	NA	no trample over planeswalkers
+702.19f	OK	r2_combat: Jace gone, player untouched
+702.19g	OK	has_keyword is a yes/no test, so repeats are redundant
+702.1a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.1b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.1c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.1d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.2	DEF	keyword title
+702.20	DEF	keyword title
+702.20a	DEF	definition
+702.20b	OK	r2_cards Colonnade
+702.20c	OK	has_keyword is a yes/no test, so repeats are redundant
+702.21	DEF	heading; see its subrules
+702.21a	FIXED	r5-9, r5-11; base behaviour OK in r5_ward
+702.21b	NA	no ward with X in the cube
+702.22	DEF	keyword title
+702.22a	NA	banding: not on any cube card, token or emblem (grep)
+702.22b	NA	banding: not on any cube card, token or emblem (grep)
+702.22c	NA	banding: not on any cube card, token or emblem (grep)
+702.22d	NA	banding: not on any cube card, token or emblem (grep)
+702.22e	NA	banding: not on any cube card, token or emblem (grep)
+702.22f	NA	banding: not on any cube card, token or emblem (grep)
+702.22g	NA	banding: not on any cube card, token or emblem (grep)
+702.22h	NA	banding: not on any cube card, token or emblem (grep)
+702.22i	NA	banding: not on any cube card, token or emblem (grep)
+702.22j	NA	banding: not on any cube card, token or emblem (grep)
+702.22k	NA	banding: not on any cube card, token or emblem (grep)
+702.22m	NA	banding: not on any cube card, token or emblem (grep)
+702.23	DEF	keyword title
+702.23a	NA	rampage: not on any cube card, token or emblem (grep)
+702.23b	NA	rampage: not on any cube card, token or emblem (grep)
+702.23c	NA	rampage: not on any cube card, token or emblem (grep)
+702.24	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.24a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.24b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.25	DEF	keyword title
+702.25a	NA	flanking: not on any cube card, token or emblem (grep)
+702.25b	NA	flanking: not on any cube card, token or emblem (grep)
+702.26	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26g	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26h	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26i	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26j	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26k	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26m	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26n	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26p	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.27	DEF	heading; see its subrules
+702.27a	OK	r5_kw1 Corpse Dance
+702.28	DEF	keyword title
+702.28a	DEF	definition
+702.28b	OK	r2_combat, r2_model
+702.28c	OK	has_keyword is a yes/no test, so repeats are redundant
+702.29	DEF	heading; see its subrules
+702.29a	OK	r5_kw3 Lorien Revealed, Miscalculation
+702.29b	DEF	no cube card cares about having cycling on the battlefield
+702.29c	NA	no "when you cycle" trigger in the cube
+702.29d	NA	no "when you cycle" trigger in the cube
+702.29e	OK	r5_kw3 Lorien Revealed, Miscalculation
+702.29f	OK	r5_kw3 Lorien Revealed, Miscalculation
+702.2a	DEF	definition
+702.2b	FIXED	r2-2
+702.2c	OK	r2_cards: 1/1/4 with trample; r2_model
+702.2d	OK	spell sources; damage.cpp
+702.2e	FIXED	r2-7 (same lookup)
+702.2f	OK	has_keyword is a yes/no test, so repeats are redundant
+702.3	DEF	keyword title
+702.30	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.30a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.30b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.31	DEF	keyword title
+702.31a	NA	horsemanship: not on any cube card, token or emblem (grep)
+702.31b	NA	horsemanship: not on any cube card, token or emblem (grep)
+702.31c	NA	horsemanship: not on any cube card, token or emblem (grep)
+702.32	DEF	heading; see its subrules
+702.32a	OK	r5_kw4, r5_misc Parallax Wave
+702.33	DEF	heading; see its subrules
+702.33a	OK	r5_kw7 Skydiver, Tear Asunder, Mycospawn
+702.33b	NA	no cube card has two kicker costs or stickers
+702.33c	OK	Batroc: src/tests/cube_stage7x_tests.cpp and keyword_mechanic_tests.cpp; not probed by r5
+702.33d	OK	r5_kw7 Skydiver, Tear Asunder, Mycospawn
+702.33e	OK	r5_kw7 Skydiver, Tear Asunder, Mycospawn
+702.33f	NA	no cube card has two kicker costs or stickers
+702.33g	OK	r5_kw7 Skydiver, Tear Asunder, Mycospawn
+702.33h	NA	no cube card has two kicker costs or stickers
+702.34	DEF	heading; see its subrules
+702.34a	OK	r5_kw1 (exiled when it resolves, is countered or is Remanded), r5_kw8 (no second alternative cost)
+702.35	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.35a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.35b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.35c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.36	DEF	keyword title
+702.36a	NA	fear: not on any cube card, token or emblem (grep)
+702.36b	NA	fear: not on any cube card, token or emblem (grep)
+702.36c	NA	fear: not on any cube card, token or emblem (grep)
+702.37	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.37a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.37b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.37c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.37d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.37e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.37f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.37g	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.38	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.38a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.38b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.39	DEF	keyword title
+702.39a	NA	provoke: not on any cube card, token or emblem (grep)
+702.39b	NA	provoke: not on any cube card, token or emblem (grep)
+702.3a	DEF	definition
+702.3b	OK	r2_misc Sylvan Caryatid
+702.3c	OK	has_keyword is a yes/no test, so repeats are redundant
+702.4	DEF	keyword title
+702.40	DEF	heading; see its subrules
+702.40a	OK	r5_kw1 Tendrils, Brain Freeze
+702.40b	NA	no cube card has or gains several instances
+702.41	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.41a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.41b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.42	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.42a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.42b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.43	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.43a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.43b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.44	DEF	heading; see its subrules
+702.44a	OK	r5_kw6 Pentad Prism
+702.44b	OK	r5_kw6: colorless mana gives none
+702.44c	NA	Pentad Prism is the only sunburst card
+702.44d	NA	no cube card has or gains several instances
+702.45	DEF	keyword title
+702.45a	NA	bushido: not on any cube card, token or emblem (grep)
+702.45b	NA	bushido: not on any cube card, token or emblem (grep)
+702.46	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.46a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.46b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.47	DEF	heading; see its subrules
+702.47a	OK	r5_kw4, r5_misc
+702.47b	OK	r5_kw4, r5_misc
+702.47c	OK	r5_kw4: spliced card stays in hand; src/tests/cube_stage8b_tests.cpp (Goryo)
+702.47d	OK	r5_kw4, r5_misc
+702.47e	OK	r5_kw4: spliced card stays in hand; src/tests/cube_stage8b_tests.cpp (Goryo)
+702.48	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.48a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.48b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.48c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.49	DEF	keyword title
+702.49a	OK	r2_combat; cube_stage8b_tests
+702.49b	LIMIT	the card is identified on the stack entry; the engine keeps no "revealed" mark, so an observation built from the state must show it
+702.49c	OK	r2_combat Kaito at Jace
+702.49d	NA	no commander ninjutsu
+702.4a	DEF	definition
+702.4b	OK	r2_model
+702.4c	OK	r2_combat Fury + Wasp
+702.4d	OK	step 2 reads double strike when it starts; reading only
+702.4e	OK	has_keyword is a yes/no test, so repeats are redundant
+702.5	DEF	heading; see its subrules
+702.50	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.50a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.50b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.51	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.51a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.51b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.51c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.51d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.52	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.52a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.52b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.53	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.53a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.53b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.54	DEF	keyword title
+702.54a	NA	bloodthirst: not on any cube card, token or emblem (grep)
+702.54b	NA	bloodthirst: not on any cube card, token or emblem (grep)
+702.54c	NA	bloodthirst: not on any cube card, token or emblem (grep)
+702.55	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.55a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.55b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.55c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.56	DEF	heading; see its subrules
+702.56a	OK	r5_kw1 Lose Focus
+702.56b	NA	no cube card has or gains several instances
+702.57	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.57a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.57b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.58	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.58a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.58b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.59	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.59a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.5a	OK	src/auras.cpp read; r5_kw10 (Animate Dead, Nantuko fall off)
+702.5b	DEF	definition or cross-reference
+702.5c	NA	no cube Aura or Equipment has this (Oracle grep)
+702.5d	NA	no cube Aura or Equipment has this (Oracle grep)
+702.6	DEF	heading; see its subrules
+702.60	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.60a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.60b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.61	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.61a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.61b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.61c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.62	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.62a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.62b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.62c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.62d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.63	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.63a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.63b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.63c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.64	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.64a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.64b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.64c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.65	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.65a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.65b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.66	DEF	heading; see its subrules
+702.66a	OK	r5_kw1 Dig Through Time, Thalia
+702.66b	OK	r5_kw1 Dig Through Time, Thalia
+702.66c	OK	keywords are tested as a yes/no by current_has_keyword, so extra instances change nothing (src/continuous_effects.cpp read)
+702.67	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.67a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.67b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.67c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.68	DEF	keyword title
+702.68a	NA	frenzy: not on any cube card, token or emblem (grep)
+702.68b	NA	frenzy: not on any cube card, token or emblem (grep)
+702.69	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.69a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.69b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.6a	OK	r5_prot, r5_kw8
+702.6b	DEF	definition or cross-reference
+702.6c	NA	no cube Aura or Equipment has this (Oracle grep)
+702.6d	NA	no cube Aura or Equipment has this (Oracle grep)
+702.6e	NA	no cube Aura or Equipment has this (Oracle grep)
+702.7	DEF	keyword title
+702.70	DEF	keyword title
+702.70a	NA	poisonous: not on any cube card, token or emblem (grep)
+702.70b	NA	poisonous: not on any cube card, token or emblem (grep)
+702.71	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.71a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.72	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.72a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.72b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.72c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.73	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.73a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.74	DEF	heading; see its subrules
+702.74a	OK	r5_kw2, r5_kw9 Solitude
+702.75	DEF	heading; see its subrules
+702.75a	FIXED	r5-12 (land), r5-2 (faces); base OK in r5_kw4
+702.75b	OK	r5_kw4: Shelldock Isle enters tapped
+702.76	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.76a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.77	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.77a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.77b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.78	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.78a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.78b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.79	DEF	keyword title
+702.79a	OK	r2_sba Woodfall Primus
+702.7a	DEF	definition
+702.7b	OK	r2_model
+702.7c	OK	r2_combat Wandering Emperor
+702.7d	OK	has_keyword is a yes/no test, so repeats are redundant
+702.8	DEF	heading; see its subrules
+702.80	DEF	keyword title
+702.80a	NA	wither: not on any cube card, token or emblem (grep)
+702.80b	NA	wither: not on any cube card, token or emblem (grep)
+702.80c	NA	wither: not on any cube card, token or emblem (grep)
+702.80d	NA	wither: not on any cube card, token or emblem (grep)
+702.81	DEF	heading; see its subrules
+702.81a	FIXED	r5-6; base behaviour OK in r5_kw9
+702.82	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.82a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.82b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.82c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.83	DEF	keyword title
+702.83a	OK	r2_cards Noble Hierarch
+702.83b	OK	triggers.cpp counts attackers
+702.84	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.84a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.85	DEF	heading; see its subrules
+702.85a	FIXED	r5-2 (halves and faces); base OK in r5_kw3
+702.85b	NA	no "as you cascade" effect in the cube
+702.85c	NA	no cube card has or gains several instances
+702.86	DEF	keyword title
+702.86a	OK	r2_cards Emrakul
+702.86b	NA	one instance
+702.87	DEF	heading; see its subrules
+702.87a	OK	r5_kw6 Hexdrinker
+702.87b	DEF	definition or cross-reference
+702.87c	DEF	Class cards are a separate rule
+702.88	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.88a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.88b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.88c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.89	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.89a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.89b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.8a	OK	r5_kw7, r5_kw10 (instant-speed casts)
+702.8b	OK	keywords are tested as a yes/no by current_has_keyword, so extra instances change nothing (src/continuous_effects.cpp read)
+702.9	DEF	keyword title
+702.90	DEF	keyword title
+702.90a	DEF	definition
+702.90b	OK	r2_model
+702.90c	OK	r2_model
+702.90d	FIXED	r2-7 (same lookup)
+702.90e	OK	damage.cpp
+702.90f	OK	has_keyword is a yes/no test, so repeats are redundant
+702.91	DEF	keyword title
+702.91a	OK	r2_cards Hero
+702.91b	OK	triggers are separate abilities
+702.92	DEF	heading; see its subrules
+702.92a	OK	r5_kw6 Kaldra
+702.93	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.93a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.94	DEF	heading; see its subrules
+702.94a	LIMIT	the cast is right (r5_kw2, r5_kw10); the trigger goes on the stack before the player privately says yes or no, so the opponent sees that a miracle card was drawn
+702.94b	LIMIT	card visible through the trigger until it resolves; see r5-13
+702.95	DEF	keyword title
+702.95a	NA	soulbond: not on any cube card, token or emblem (grep)
+702.95b	NA	soulbond: not on any cube card, token or emblem (grep)
+702.95c	NA	soulbond: not on any cube card, token or emblem (grep)
+702.95d	NA	soulbond: not on any cube card, token or emblem (grep)
+702.95e	NA	soulbond: not on any cube card, token or emblem (grep)
+702.96	DEF	heading; see its subrules
+702.96a	OK	r5_kw6 Winds of Abandon
+702.96b	OK	r5_kw6 Winds of Abandon
+702.96c	OK	r5_kw6
+702.97	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.97a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.98	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.98a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.99	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.99a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.99b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.99c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.9a	DEF	definition
+702.9b	OK	r2_model, r2_combat
+702.9c	OK	has_keyword is a yes/no test, so repeats are redundant
+703.1	DEF	definition
+703.1a	DEF	definition
+703.2	DEF	definition
+703.3	OK	enter_step order
+703.4	DEF	intro
+703.4a	NA	no phasing
+703.4b	OK	see 502.2
+703.4c	OK	see 502.3
+703.4d	OK	see 504.1
+703.4e	NA	Archenemy, Attractions, multiplayer
+703.4f	OK	see 505.4
+703.4g	NA	Archenemy, Attractions, multiplayer
+703.4h	NA	Archenemy, Attractions, multiplayer
+703.4i	OK	see 508.1
+703.4j	OK	see 509.1
+703.4k	LIMIT	see 510.1
+703.4m	OK	see 510.2
+703.4n	OK	see 514.1
+703.4p	FIXED	r2-9
+703.4q	OK	see 500.5
+704.1	DEF	definition
+704.1a	DEF	definition
+704.2	DEF	definition
+704.3	LIMIT	checks run in a fixed order and repeat until none apply; the visible difference found is 704.8 (r2-8)
+704.4	OK	no check during resolution; r2_turn Ancestral Recall
+704.5	DEF	intro
+704.5a	OK	r2_sba draw, r2_model winners
+704.5aa	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5b	OK	r2_turn
+704.5c	OK	r2_model (infect)
+704.5d	OK	erase_all_tokens; engine tests
+704.5e	OK	copies are not put into other zones; copy tests; reading only
+704.5f	OK	r2_sba Toxic Deluge vs Blightsteel
+704.5g	OK	r2_model
+704.5h	FIXED	r2-2
+704.5i	OK	r2_combat; planeswalker_tests
+704.5j	OK	r2_sba: both players; one name at a time
+704.5k	NA	no world permanents
+704.5m	OK	r2_cards Animate Dead and protection
+704.5n	FIXED	r2-1
+704.5p	OK	Equipment that is a creature unattaches (state_actions.cpp:113-121); Lion Sash tests
+704.5q	OK	r2_sba Primus (order with deaths: r2-8)
+704.5r	NA	no such text
+704.5s	OK	sagas_to_sacrifice; saga tests
+704.5t	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5u	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5v	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5w	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5x	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5y	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5z	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.6	NA	variant games
+704.6a	NA	variant games
+704.6b	NA	variant games
+704.6c	NA	variant games
+704.6d	NA	variant games
+704.6e	NA	variant games
+704.6f	NA	variant games
+704.7	OK	zone_replacements apply once per card moved; reading only
+704.8	FIXED	r2-8
+705.1	OK	flip_coin uses the seeded generator (resolution.cpp:1480)
+705.2	OK	Mana Crypt; reading
+705.3	NA	no cube effect fixes a flip
+706.1	OK	"Name Sticker" Goblin d20 (resolution.cpp); reading
+706.1a	OK	"Name Sticker" Goblin d20 (resolution.cpp); reading
+706.1b	DEF	definition or card-frame text; nothing for the engine to do
+706.2	OK	no modifiers exist; the roll is used as it is
+706.2a	NA	no cube card modifies a roll
+706.2b	NA	no cube card modifies a roll
+706.3	OK	results table 1-6, 7-14, 15-20; reading
+706.3a	OK	results table 1-6, 7-14, 15-20; reading
+706.3b	OK	results table 1-6, 7-14, 15-20; reading
+706.3c	NA	not used by the only cube card that rolls a die
+706.4	NA	not used by the only cube card that rolls a die
+706.5	NA	not used by the only cube card that rolls a die
+706.6	NA	not used by the only cube card that rolls a die
+706.7	NA	not used by the only cube card that rolls a die
+706.8	NA	not used by the only cube card that rolls a die
+706.8a	NA	not used by the only cube card that rolls a die
+706.8b	NA	not used by the only cube card that rolls a die
+706.8c	NA	not used by the only cube card that rolls a die
+707.1	DEF	definition or card-frame text; nothing for the engine to do
+707.10	OK	r3_t, r3_j, r3_o
+707.10a	OK	r3_t Remand on a copy
+707.10b	OK	copy keeps source_object_id; reading
+707.10c	OK	r3_o Chain Lightning
+707.10d	NA	no cube card copies for each possible target or names the new target
+707.10e	NA	no cube card copies for each possible target or names the new target
+707.10f	OK	r3_w Sage
+707.10g	NA	only Sage of the Skies copies a permanent spell and it has one face
+707.11	OK	tracked by object ID; reading
+707.12	LIMIT	prepare spells are cast as a new copy without a card in exile first; nothing in the cube can touch that exiled copy
+707.12a	NA	no cube effect makes several castable copies at once
+707.13	NA	one-card rules; card not in the cube
+707.14	NA	one-card rules; card not in the cube
+707.2	FIXED	r3-4 (status and counters aren't copied: r3_d)
+707.2a	OK	colors come from cost or indicator; reading
+707.2b	OK	copies hold a snapshot; reading
+707.2c	NA	no cube static ability makes a copy effect
+707.3	OK	r3_r Fractured Identity on Metamorph
+707.4	OK	become_copy, Shifting Woodland r3_r
+707.5	FIXED	r3-4, r3-7, r3-13
+707.6	FIXED	r3-7
+707.7	OK	as 607.5; reading
+707.8	OK	r3_q Metamorph as Revealing Eye
+707.8a	FIXED	r3-3
+707.9	OK	r3_q Spider-Man, r3_k Vaultborn Tyrant, r3_r artifact Elves
+707.9a	OK	r3_q Spider-Man, r3_k Vaultborn Tyrant, r3_r artifact Elves
+707.9b	OK	r3_q Spider-Man, r3_k Vaultborn Tyrant, r3_r artifact Elves
+707.9c	NA	no cube copy effect keeps an original value of a characteristic other than by setting it
+707.9d	OK	r3_q Spider-Man 4/4 over the copied power and toughness
+707.9e	OK	Spider-Man's exile; r3_q
+707.9f	OK	Ultron's token that isn't a creature; reading
+707.9g	OK	Spider-Man; reading
+708.1	OK	manifest dread (Abhorrent Oculus) r3_r
+708.10	LIMIT	copy onto a face-down permanent not handled apart; Saheeli would need an artifact manifest, not probed
+708.11	NA	no such text in the cube
+708.12	NA	no such text in the cube
+708.2	OK	manifest dread (Abhorrent Oculus) r3_r
+708.2a	NA	no cube effect turns a face-up permanent face down
+708.2b	NA	no cube effect turns a face-up permanent face down
+708.3	OK	manifest dread (Abhorrent Oculus) r3_r
+708.4	NA	no cube card is cast face down
+708.5	OK	manifested card is known only to its controller; reading
+708.6	LIMIT	object IDs tell them apart
+708.7	OK	turn_face_up; tested in cube_stage8b_tests.cpp
+708.8	OK	same object, normal values; cube_stage8b_tests.cpp
+708.9	OK	whole_card is what leaves; reading
+709.1	DEF	definition or card-frame text; nothing for the engine to do
+709.2	DEF	definition or card-frame text; nothing for the engine to do
+709.3	FIXED	r3-5 (from hand and with Bolas's Citadel it works)
+709.3a	OK	only the chosen half's definition is judged; r3_z
+709.3b	OK	r3_z, r3_t: Life is 1, Death is 2
+709.3c	NA	no cube effect copies a split card and lets it be cast
+709.4	FIXED	r3-8
+709.4a	OK	both names listed (zone_replacements.cpp:447); reading
+709.4b	FIXED	r3-8
+709.4c	OK	both halves are sorceries; reading
+709.4d	NA	no fuse
+709.5	NA	no Room in the cube
+709.5a	NA	no Room in the cube
+709.5b	NA	no Room in the cube
+709.5c	NA	no Room in the cube
+709.5d	NA	no Room in the cube
+709.5e	NA	no Room in the cube
+709.5f	NA	no Room in the cube
+709.5g	NA	no Room in the cube
+709.5h	NA	no Room in the cube
+709.5i	NA	no Room in the cube
+709.5j	NA	no Room in the cube
+710.1	NA	no flip card in the cube
+710.1a	NA	no flip card in the cube
+710.1b	NA	no flip card in the cube
+710.1c	NA	no flip card in the cube
+710.2	NA	no flip card in the cube
+710.3	NA	no flip card in the cube
+710.4	NA	no flip card in the cube
+710.5	NA	no flip card in the cube
+711.1	DEF	definition or card-frame text; nothing for the engine to do
+711.2	OK	Hexdrinker r3_aa
+711.2a	OK	Hexdrinker r3_aa
+711.2b	OK	Hexdrinker r3_aa
+711.3	DEF	definition or card-frame text; nothing for the engine to do
+711.4	OK	Hexdrinker r3_aa
+711.5	OK	Hexdrinker r3_aa
+711.6	OK	printed 2/1 off the battlefield; reading
+711.7	DEF	definition or card-frame text; nothing for the engine to do
+712.1	DEF	definition or card-frame text; nothing for the engine to do
+712.10	OK	Photon r3_x
+712.11	OK	r3_x Flickerwisp and Reanimate
+712.11a	OK	exile_return_transformed; r3_v Ajani
+712.11b	NA	no double-faced card in the cube has an instant or sorcery face
+712.12	OK	manifested cards use the 2/2 values; reading
+712.12a	OK	face-down source doesn't transform; reading
+712.13	NA	nothing turns a permanent face down
+712.14	LIMIT	face-down exiled cards are shown face up (documented limit)
+712.15	OK	transform_permanent keeps the object; r3_x
+712.16	OK	both faces' names listed; reading
+712.2	DEF	definition or card-frame text; nothing for the engine to do
+712.2a	DEF	definition or card-frame text; nothing for the engine to do
+712.2b	DEF	definition or card-frame text; nothing for the engine to do
+712.2c	DEF	definition or card-frame text; nothing for the engine to do
+712.3	DEF	definition or card-frame text; nothing for the engine to do
+712.3a	DEF	definition or card-frame text; nothing for the engine to do
+712.3b	DEF	definition or card-frame text; nothing for the engine to do
+712.3c	DEF	definition or card-frame text; nothing for the engine to do
+712.4	LIMIT	physical-card handling
+712.5	LIMIT	physical-card handling
+712.6	OK	card and face_card definitions
+712.6a	OK	r3_x whole card in hand and exile
+712.6b	OK	reading
+712.6c	OK	reading
+712.6d	FIXED	r3-11
+712.6e	OK	Photon r3_x
+712.7	FIXED	r3-3 (cards that are copies don't transform: r3_d r3_r)
+712.8	OK	front by default; r3_f
+712.8a	NA	no cube card is cast transformed
+712.8b	FIXED	r3-5 (from hand it works: r3_x)
+712.8c	OK	only the chosen face is judged; reading
+712.8d	NA	no cube card is cast transformed
+712.9	NA	no modal double-faced card in the cube has a land face
+713.1	DEF	definition or card-frame text; nothing for the engine to do
+713.1a	DEF	definition or card-frame text; nothing for the engine to do
+713.1b	DEF	definition or card-frame text; nothing for the engine to do
+713.1c	OK	The Mightstone and Weakstone has no other face in the engine
+713.2	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.2a	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.2b	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.2c	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.2d	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.2e	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.2f	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.2g	NA	Urza, Lord Protector isn't in the cube, so nothing can meld
+713.3	DEF	definition or card-frame text; nothing for the engine to do
+713.4	DEF	definition or card-frame text; nothing for the engine to do
+713.5	DEF	definition or card-frame text; nothing for the engine to do
+713.5a	OK	The Mightstone and Weakstone is a plain artifact
+713.5b	OK	The Mightstone and Weakstone is a plain artifact
+713.5c	NA	nothing can meld in the cube
+713.6	NA	nothing can meld in the cube
+713.7	NA	nothing can meld in the cube
+713.8	NA	nothing can meld in the cube
+713.8a	NA	nothing can meld in the cube
+713.8b	NA	nothing can meld in the cube
+713.8c	NA	nothing can meld in the cube
+713.8d	NA	nothing can meld in the cube
+713.8e	NA	nothing can meld in the cube
+713.9	NA	nothing can meld in the cube
+714.1	NA	substitute cards are physical
+714.2	NA	substitute cards are physical
+714.2a	NA	substitute cards are physical
+714.2b	NA	substitute cards are physical
+714.2c	NA	substitute cards are physical
+714.3	NA	substitute cards are physical
+714.4	NA	substitute cards are physical
+714.5	NA	substitute cards are physical
+715.1	DEF	definition or card-frame text; nothing for the engine to do
+715.1a	DEF	definition or card-frame text; nothing for the engine to do
+715.2	DEF	definition or card-frame text; nothing for the engine to do
+715.2a	DEF	definition or card-frame text; nothing for the engine to do
+715.2b	OK	r3_y proliferate
+715.2c	OK	Good King Mog II, III rows; reading
+715.2d	OK	sagas.cpp; r3_x
+715.2e	OK	sagas.cpp; r3_x
+715.3	OK	r3_y, r3_q
+715.3a	OK	r3_y, r3_q
+715.3b	NA	no read ahead
+715.3c	OK	r3_y, r3_q
+715.4	OK	r3_y, r3_x Oko
+716.1	DEF	definition or card-frame text; nothing for the engine to do
+716.2	OK	r3_j
+716.2a	NA	no cube card asks whether a card has an Adventure
+716.2b	OK	only Metamorph-like copies on the battlefield, where the adventure can't be used
+716.2c	DEF	definition or card-frame text; nothing for the engine to do
+716.3	FIXED	r3-5 (from hand and with Bolas's Citadel it works)
+716.3a	OK	r3_z Petty Theft is 2
+716.3b	OK	r3_z Petty Theft is 2
+716.3c	OK	copies hold the adventure's definition; reading
+716.3d	OK	r3_j
+716.4	OK	reading
+716.5	FIXED	r3-14
+717.1	DEF	definition or card-frame text; nothing for the engine to do
+717.2	OK	r3_x
+717.2a	OK	r3_x
+717.2b	OK	copy starts at level 1 r3_q
+717.2c	OK	sagas.cpp gain_level; reading
+717.2d	OK	sagas.cpp gain_level; reading
+717.3	OK	sagas.cpp gain_level; reading
+717.4	DEF	definition or card-frame text; nothing for the engine to do
+718.1	NA	no Attraction in the cube
+718.2	NA	no Attraction in the cube
+718.2a	NA	no Attraction in the cube
+718.2b	NA	no Attraction in the cube
+718.3	NA	no Attraction in the cube
+718.4	NA	no Attraction in the cube
+718.5	NA	no Attraction in the cube
+718.6	NA	no Attraction in the cube
+718.6a	NA	no Attraction in the cube
+719.1	NA	no prototype card in the cube
+719.2	NA	no prototype card in the cube
+719.2a	NA	no prototype card in the cube
+719.3	NA	no prototype card in the cube
+719.3a	NA	no prototype card in the cube
+719.3b	NA	no prototype card in the cube
+719.3c	NA	no prototype card in the cube
+719.3d	NA	no prototype card in the cube
+719.4	NA	no prototype card in the cube
+719.5	NA	no prototype card in the cube
+720.1	NA	no Case card
+720.2	NA	no Case card
+720.3	NA	no Case card
+720.3a	NA	no Case card
+720.3b	NA	no Case card
+720.3c	NA	no Case card
+721.1	NA	no Omen card
+721.2	NA	no Omen card
+721.2a	NA	no Omen card
+721.2b	NA	no Omen card
+721.2c	NA	no Omen card
+721.3	NA	no Omen card
+721.3a	NA	no Omen card
+721.3b	NA	no Omen card
+721.3c	NA	no Omen card
+721.3d	NA	no Omen card
+721.4	NA	no Omen card
+721.5	NA	no Omen card
+722.1	NA	no station card
+722.2	NA	no station card
+722.2a	NA	no station card
+722.2b	NA	no station card
+722.2c	NA	no station card
+722.3	NA	no station card
+722.4	NA	no station card
+723.1	DEF	layout
+723.2	OK	card_faces kind prepare; tests card_face, cube_stage6c
+723.2a	DEF	term
+723.2b	OK	face is part of the card_ref; card_face_tests
+723.2c	OK	face is part of the card_ref; card_face_tests
+723.3	OK	only cast_prepared
+723.3a	OK	cube_stage6c, 8b tests
+723.3b	OK	cube_stage6c, 8b tests
+723.3c	LIMIT	the copy is made when it is cast instead of waiting in exile; no cube card counts or touches it there
+723.3d	LIMIT	a copied prepare spell is a normal spell copy; no cube card refers to prepare spells
+723.4	OK	printed characteristics
+723.5	LIMIT	name choices: see the auditor of 201.4
+724.1	NA	no cube card controls a player
+724.1a	NA	no cube card controls a player
+724.1b	NA	no cube card controls a player
+724.2	NA	no cube card controls a player
+724.3	NA	no cube card controls a player
+724.4	NA	no cube card controls a player
+724.5	NA	no cube card controls a player
+724.5a	NA	no cube card controls a player
+724.5b	NA	no cube card controls a player
+724.6	NA	no cube card controls a player
+724.7	NA	no cube card controls a player
+724.8	NA	no cube card controls a player
+724.9	NA	no cube card controls a player
+725.1	NA	no cube card ends a turn or combat phase
+725.1a	NA	no cube card ends a turn or combat phase
+725.1b	NA	no cube card ends a turn or combat phase
+725.1c	NA	no cube card ends a turn or combat phase
+725.1d	NA	no cube card ends a turn or combat phase
+725.1e	NA	no cube card ends a turn or combat phase
+725.1f	NA	no cube card ends a turn or combat phase
+725.2	NA	no cube card ends a turn or combat phase
+725.2a	NA	no cube card ends a turn or combat phase
+725.2b	NA	no cube card ends a turn or combat phase
+725.2c	NA	no cube card ends a turn or combat phase
+725.2d	NA	no cube card ends a turn or combat phase
+725.2e	NA	no cube card ends a turn or combat phase
+725.2f	NA	no cube card ends a turn or combat phase
+725.2g	NA	no cube card ends a turn or combat phase
+726.1	OK	Battle::monarch
+726.2	FIXED	r2-11 (controller of the combat trigger); both triggers work, r2_turn
+726.3	OK	become_monarch
+726.4	NA	two players
+726.5	NA	no static of that kind
+727.1	NA	no initiative
+727.2	NA	no initiative
+727.3	NA	no initiative
+727.4	NA	no initiative
+727.5	NA	no initiative
+728.1	NA	Karn Liberated not in the cube
+728.1a	NA	Karn Liberated not in the cube
+728.2	NA	Karn Liberated not in the cube
+728.3	NA	Karn Liberated not in the cube
+728.4	NA	Karn Liberated not in the cube
+728.5	NA	Karn Liberated not in the cube
+728.5a	NA	Karn Liberated not in the cube
+728.6	NA	Karn Liberated not in the cube
+728.7	NA	Karn Liberated not in the cube
+729.1	NA	no rad counters
+729.1a	NA	no rad counters
+730.1	NA	no Shahrazad
+730.1a	NA	no Shahrazad
+730.1b	NA	no Shahrazad
+730.2	NA	no Shahrazad
+730.2a	NA	no Shahrazad
+730.2b	NA	no Shahrazad
+730.2c	NA	no Shahrazad
+730.3	NA	no Shahrazad
+730.4	NA	no Shahrazad
+730.4a	NA	no Shahrazad
+730.4b	NA	no Shahrazad
+730.5	NA	no Shahrazad
+730.5a	NA	no Shahrazad
+730.5b	NA	no Shahrazad
+730.5c	NA	no Shahrazad
+730.6	NA	no Shahrazad
+731.1	NA	no mutate
+731.2	NA	no mutate
+731.2a	NA	no mutate
+731.2b	NA	no mutate
+731.2c	NA	no mutate
+731.2d	NA	no mutate
+731.2e	NA	no mutate
+731.2f	NA	no mutate
+731.2g	NA	no mutate
+731.2h	NA	no mutate
+731.2i	NA	no mutate
+731.2j	NA	no mutate
+731.3	NA	no mutate
+731.3a	NA	no mutate
+731.3b	NA	no mutate
+731.3c	NA	no mutate
+731.3d	NA	no mutate
+731.3e	NA	no mutate
+732.1	OK	Battle::time_of_day
+732.1a	OK	Battle::time_of_day
+732.2	OK	r2_misc
+732.2a	OK	r2_misc
+732.2b	OK	cube_stage7y tests
+732.2c	OK	starts neither; r2_misc
+733.1	NA	shortcuts are for people; the engine plays every action
+733.1a	NA	shortcuts are for people; the engine plays every action
+733.1b	NA	shortcuts are for people; the engine plays every action
+733.1c	NA	shortcuts are for people; the engine plays every action
+733.2	NA	shortcuts are for people; the engine plays every action
+733.2a	NA	shortcuts are for people; the engine plays every action
+733.2b	NA	shortcuts are for people; the engine plays every action
+733.2c	NA	shortcuts are for people; the engine plays every action
+733.3	NA	shortcuts are for people; the engine plays every action
+733.4	LIMIT	r2-13 (no loop detection; reachability unproven)
+733.5	LIMIT	the engine never forces a choice; a harness turn/action limit has to end loops (r2-13)
+733.6	LIMIT	the engine never forces a choice; a harness turn/action limit has to end loops (r2-13)
+734.1	OK	r2_misc attack; actions are validated on the whole before any change
+734.2	OK	a refused action leaves priority where it was
+800.1	NA	multiplayer only; the game has two players
+800.2	NA	multiplayer only; the game has two players
+800.3	NA	multiplayer only; the game has two players
+800.4	NA	multiplayer only; the game has two players
+800.4a	NA	multiplayer only; the game has two players
+800.4b	NA	multiplayer only; the game has two players
+800.4c	NA	multiplayer only; the game has two players
+800.4d	NA	multiplayer only; the game has two players
+800.4e	NA	multiplayer only; the game has two players
+800.4f	NA	multiplayer only; the game has two players
+800.4g	NA	multiplayer only; the game has two players
+800.4h	NA	multiplayer only; the game has two players
+800.4i	NA	multiplayer only; the game has two players
+800.4j	NA	multiplayer only; the game has two players
+800.4k	NA	multiplayer only; the game has two players
+800.4m	NA	multiplayer only; the game has two players
+800.4n	NA	multiplayer only; the game has two players
+800.4p	NA	multiplayer only; the game has two players
+800.5	NA	multiplayer only; the game has two players
+800.6	OK	r5_two: in a two-player game the first mulligan costs a card
+800.7	OK	r5_two: the starting player skips the first draw
+801.1	NA	multiplayer only; the game has two players
+801.10	NA	multiplayer only; the game has two players
+801.11	NA	multiplayer only; the game has two players
+801.12	NA	multiplayer only; the game has two players
+801.13	NA	multiplayer only; the game has two players
+801.13a	NA	multiplayer only; the game has two players
+801.13b	NA	multiplayer only; the game has two players
+801.14	NA	multiplayer only; the game has two players
+801.15	NA	multiplayer only; the game has two players
+801.16	NA	multiplayer only; the game has two players
+801.17	NA	multiplayer only; the game has two players
+801.18	NA	multiplayer only; the game has two players
+801.2	NA	multiplayer only; the game has two players
+801.2a	NA	multiplayer only; the game has two players
+801.2b	NA	multiplayer only; the game has two players
+801.2c	NA	multiplayer only; the game has two players
+801.2d	NA	multiplayer only; the game has two players
+801.3	NA	multiplayer only; the game has two players
+801.4	NA	multiplayer only; the game has two players
+801.5	NA	multiplayer only; the game has two players
+801.5a	NA	multiplayer only; the game has two players
+801.5b	NA	multiplayer only; the game has two players
+801.5c	NA	multiplayer only; the game has two players
+801.6	NA	multiplayer only; the game has two players
+801.7	NA	multiplayer only; the game has two players
+801.7a	NA	multiplayer only; the game has two players
+801.8	NA	multiplayer only; the game has two players
+801.9	NA	multiplayer only; the game has two players
+802.1	NA	multiplayer only; the game has two players
+802.2	NA	multiplayer only; the game has two players
+802.2a	NA	multiplayer only; the game has two players
+802.3	NA	multiplayer only; the game has two players
+802.3a	NA	multiplayer only; the game has two players
+802.3b	NA	multiplayer only; the game has two players
+802.4	NA	multiplayer only; the game has two players
+802.4a	NA	multiplayer only; the game has two players
+802.4b	NA	multiplayer only; the game has two players
+802.5	NA	multiplayer only; the game has two players
+803.1	NA	multiplayer only; the game has two players
+803.1a	NA	multiplayer only; the game has two players
+803.1b	NA	multiplayer only; the game has two players
+804.1	NA	multiplayer only; the game has two players
+804.2	NA	multiplayer only; the game has two players
+805.1	NA	multiplayer only; the game has two players
+805.10	NA	multiplayer only; the game has two players
+805.10a	NA	multiplayer only; the game has two players
+805.10b	NA	multiplayer only; the game has two players
+805.10c	NA	multiplayer only; the game has two players
+805.10d	NA	multiplayer only; the game has two players
+805.10e	NA	multiplayer only; the game has two players
+805.10f	NA	multiplayer only; the game has two players
+805.2	NA	multiplayer only; the game has two players
+805.3	NA	multiplayer only; the game has two players
+805.3a	NA	multiplayer only; the game has two players
+805.3b	NA	multiplayer only; the game has two players
+805.4	NA	multiplayer only; the game has two players
+805.4a	NA	multiplayer only; the game has two players
+805.4b	NA	multiplayer only; the game has two players
+805.4c	NA	multiplayer only; the game has two players
+805.4d	NA	multiplayer only; the game has two players
+805.5	NA	multiplayer only; the game has two players
+805.5a	NA	multiplayer only; the game has two players
+805.5b	NA	multiplayer only; the game has two players
+805.6	NA	multiplayer only; the game has two players
+805.6a	NA	multiplayer only; the game has two players
+805.7	NA	multiplayer only; the game has two players
+805.8	NA	multiplayer only; the game has two players
+805.9	NA	multiplayer only; the game has two players
+806.1	NA	multiplayer only; the game has two players
+806.2	NA	multiplayer only; the game has two players
+806.2a	NA	multiplayer only; the game has two players
+806.2b	NA	multiplayer only; the game has two players
+806.2c	NA	multiplayer only; the game has two players
+806.3	NA	multiplayer only; the game has two players
+807.1	NA	multiplayer only; the game has two players
+807.2	NA	multiplayer only; the game has two players
+807.2a	NA	multiplayer only; the game has two players
+807.2b	NA	multiplayer only; the game has two players
+807.2c	NA	multiplayer only; the game has two players
+807.3	NA	multiplayer only; the game has two players
+807.4	NA	multiplayer only; the game has two players
+807.4a	NA	multiplayer only; the game has two players
+807.4b	NA	multiplayer only; the game has two players
+807.4c	NA	multiplayer only; the game has two players
+807.4d	NA	multiplayer only; the game has two players
+807.4e	NA	multiplayer only; the game has two players
+807.4f	NA	multiplayer only; the game has two players
+807.4g	NA	multiplayer only; the game has two players
+807.4h	NA	multiplayer only; the game has two players
+807.4i	NA	multiplayer only; the game has two players
+807.4j	NA	multiplayer only; the game has two players
+807.5	NA	multiplayer only; the game has two players
+807.5a	NA	multiplayer only; the game has two players
+807.5b	NA	multiplayer only; the game has two players
+808.1	NA	multiplayer only; the game has two players
+808.2	NA	multiplayer only; the game has two players
+808.3	NA	multiplayer only; the game has two players
+808.3a	NA	multiplayer only; the game has two players
+808.3b	NA	multiplayer only; the game has two players
+808.4	NA	multiplayer only; the game has two players
+808.5	NA	multiplayer only; the game has two players
+809.1	NA	multiplayer only; the game has two players
+809.2	NA	multiplayer only; the game has two players
+809.3	NA	multiplayer only; the game has two players
+809.3a	NA	multiplayer only; the game has two players
+809.3b	NA	multiplayer only; the game has two players
+809.3c	NA	multiplayer only; the game has two players
+809.4	NA	multiplayer only; the game has two players
+809.5	NA	multiplayer only; the game has two players
+809.5a	NA	multiplayer only; the game has two players
+809.5b	NA	multiplayer only; the game has two players
+809.5c	NA	multiplayer only; the game has two players
+809.6	NA	multiplayer only; the game has two players
+809.6a	NA	multiplayer only; the game has two players
+809.7	NA	multiplayer only; the game has two players
+810.1	NA	multiplayer only; the game has two players
+810.10	NA	multiplayer only; the game has two players
+810.10a	NA	multiplayer only; the game has two players
+810.10b	NA	multiplayer only; the game has two players
+810.10c	NA	multiplayer only; the game has two players
+810.10d	NA	multiplayer only; the game has two players
+810.11	NA	multiplayer only; the game has two players
+810.2	NA	multiplayer only; the game has two players
+810.3	NA	multiplayer only; the game has two players
+810.4	NA	multiplayer only; the game has two players
+810.5	NA	multiplayer only; the game has two players
+810.6	NA	multiplayer only; the game has two players
+810.7	NA	multiplayer only; the game has two players
+810.8	NA	multiplayer only; the game has two players
+810.8a	NA	multiplayer only; the game has two players
+810.8b	NA	multiplayer only; the game has two players
+810.8c	NA	multiplayer only; the game has two players
+810.8d	NA	multiplayer only; the game has two players
+810.9	NA	multiplayer only; the game has two players
+810.9a	NA	multiplayer only; the game has two players
+810.9b	NA	multiplayer only; the game has two players
+810.9c	NA	multiplayer only; the game has two players
+810.9d	NA	multiplayer only; the game has two players
+810.9e	NA	multiplayer only; the game has two players
+810.9f	NA	multiplayer only; the game has two players
+810.9g	NA	multiplayer only; the game has two players
+810.9h	NA	multiplayer only; the game has two players
+811.1	NA	multiplayer only; the game has two players
+811.2	NA	multiplayer only; the game has two players
+811.2a	NA	multiplayer only; the game has two players
+811.2b	NA	multiplayer only; the game has two players
+811.2c	NA	multiplayer only; the game has two players
+811.3	NA	multiplayer only; the game has two players
+811.4	NA	multiplayer only; the game has two players
+811.5	NA	multiplayer only; the game has two players
+900.1	DEF	casual variants, not used
+900.2	DEF	casual variants, not used
+901.1	NA	Planechase, not used
+901.10	NA	Planechase, not used
+901.10a	NA	Planechase, not used
+901.10b	NA	Planechase, not used
+901.11	NA	Planechase, not used
+901.11a	NA	Planechase, not used
+901.11b	NA	Planechase, not used
+901.11c	NA	Planechase, not used
+901.12	NA	Planechase, not used
+901.12a	NA	Planechase, not used
+901.12b	NA	Planechase, not used
+901.12c	NA	Planechase, not used
+901.12d	NA	Planechase, not used
+901.13	NA	Planechase, not used
+901.14	NA	Planechase, not used
+901.14a	NA	Planechase, not used
+901.14b	NA	Planechase, not used
+901.15	NA	Planechase, not used
+901.15a	NA	Planechase, not used
+901.15b	NA	Planechase, not used
+901.15c	NA	Planechase, not used
+901.2	NA	Planechase, not used
+901.3	NA	Planechase, not used
+901.3a	NA	Planechase, not used
+901.4	NA	Planechase, not used
+901.5	NA	Planechase, not used
+901.6	NA	Planechase, not used
+901.7	NA	Planechase, not used
+901.7a	NA	Planechase, not used
+901.8	NA	Planechase, not used
+901.9	NA	Planechase, not used
+901.9a	NA	Planechase, not used
+901.9b	NA	Planechase, not used
+901.9c	NA	Planechase, not used
+901.9d	NA	Planechase, not used
+902.1	NA	Vanguard, not used
+902.2	NA	Vanguard, not used
+902.3	NA	Vanguard, not used
+902.4	NA	Vanguard, not used
+902.5	NA	Vanguard, not used
+902.5a	NA	Vanguard, not used
+902.5b	NA	Vanguard, not used
+902.6	NA	Vanguard, not used
+902.7	NA	Vanguard, not used
+903.1	NA	Commander and Brawl, not used
+903.10	NA	Commander and Brawl, not used
+903.10a	NA	Commander and Brawl, not used
+903.11	NA	Commander and Brawl, not used
+903.11a	NA	Commander and Brawl, not used
+903.12	NA	Commander and Brawl, not used
+903.12a	NA	Commander and Brawl, not used
+903.12b	NA	Commander and Brawl, not used
+903.12c	NA	Commander and Brawl, not used
+903.12d	NA	Commander and Brawl, not used
+903.12e	NA	Commander and Brawl, not used
+903.12f	NA	Commander and Brawl, not used
+903.12g	NA	Commander and Brawl, not used
+903.12h	NA	Commander and Brawl, not used
+903.13	NA	Commander and Brawl, not used
+903.13a	NA	Commander and Brawl, not used
+903.13b	NA	Commander and Brawl, not used
+903.13c	NA	Commander and Brawl, not used
+903.13d	NA	Commander and Brawl, not used
+903.13e	NA	Commander and Brawl, not used
+903.13f	NA	Commander and Brawl, not used
+903.13g	NA	Commander and Brawl, not used
+903.2	NA	Commander and Brawl, not used
+903.3	NA	Commander and Brawl, not used
+903.3a	NA	Commander and Brawl, not used
+903.3b	NA	Commander and Brawl, not used
+903.3c	NA	Commander and Brawl, not used
+903.3d	NA	Commander and Brawl, not used
+903.3e	NA	Commander and Brawl, not used
+903.4	NA	Commander and Brawl, not used
+903.4a	NA	Commander and Brawl, not used
+903.4b	NA	Commander and Brawl, not used
+903.4c	NA	Commander and Brawl, not used
+903.4d	NA	Commander and Brawl, not used
+903.4e	NA	Commander and Brawl, not used
+903.4f	NA	Commander and Brawl, not used
+903.5	NA	Commander and Brawl, not used
+903.5a	NA	Commander and Brawl, not used
+903.5b	NA	Commander and Brawl, not used
+903.5c	NA	Commander and Brawl, not used
+903.5d	NA	Commander and Brawl, not used
+903.5e	NA	Commander and Brawl, not used
+903.5f	NA	Commander and Brawl, not used
+903.6	NA	Commander and Brawl, not used
+903.7	NA	Commander and Brawl, not used
+903.8	NA	Commander and Brawl, not used
+903.9	NA	Commander and Brawl, not used
+903.9a	NA	Commander and Brawl, not used
+903.9b	NA	Commander and Brawl, not used
+903.9c	NA	Commander and Brawl, not used
+904.1	NA	Archenemy, not used
+904.10	NA	Archenemy, not used
+904.11	NA	Archenemy, not used
+904.12	NA	Archenemy, not used
+904.12a	NA	Archenemy, not used
+904.12b	NA	Archenemy, not used
+904.12c	NA	Archenemy, not used
+904.13	NA	Archenemy, not used
+904.13a	NA	Archenemy, not used
+904.13b	NA	Archenemy, not used
+904.13c	NA	Archenemy, not used
+904.13d	NA	Archenemy, not used
+904.2	NA	Archenemy, not used
+904.2a	NA	Archenemy, not used
+904.2b	NA	Archenemy, not used
+904.3	NA	Archenemy, not used
+904.4	NA	Archenemy, not used
+904.5	NA	Archenemy, not used
+904.6	NA	Archenemy, not used
+904.7	NA	Archenemy, not used
+904.8	NA	Archenemy, not used
+904.9	NA	Archenemy, not used
+905.1	NA	Conspiracy Draft; no conspiracy card in the cube
+905.1a	NA	Conspiracy Draft; no conspiracy card in the cube
+905.1b	NA	Conspiracy Draft; no conspiracy card in the cube
+905.1c	NA	Conspiracy Draft; no conspiracy card in the cube
+905.1d	NA	Conspiracy Draft; no conspiracy card in the cube
+905.2	LIMIT	Cogwork Librarian: draft-only ability, no effect in the game
+905.2a	LIMIT	Cogwork Librarian: draft-only ability, no effect in the game
+905.2b	NA	Conspiracy Draft; no conspiracy card in the cube
+905.2c	LIMIT	Cogwork Librarian: draft-only ability, no effect in the game
+905.3	NA	Conspiracy Draft; no conspiracy card in the cube
+905.4	NA	Conspiracy Draft; no conspiracy card in the cube
+905.4a	NA	Conspiracy Draft; no conspiracy card in the cube
+905.5	NA	Conspiracy Draft; no conspiracy card in the cube
+905.6	NA	Conspiracy Draft; no conspiracy card in the cube

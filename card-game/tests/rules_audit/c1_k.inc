@@ -1,0 +1,5 @@
+static int hand(F&f,int p,const char*n){return f.p(p).hand[put_in_hand(f.b,p,f.get(n))].id;}
+MAIN(
+ {F f(deck,all); std::cout<<"Jace TU & Daze alt cost\n"; int d=add_to_graveyard(f.b,0,f.get("Daze")); int j=f.fld(0,"Jace, Telepath Unbound"); f.o(j)->counters["loyalty"]=5; int i=f.field(0,"Hallowed Fountain"); f.prio(0); EXP("-3",f.ab(0,j,2,{G(d)})); f.settle(); f.cst(0,"Ancestral Recall",pool_of(0,1,0,0,0,0),{P(0)}); int s=f.topid(); f.show(); f.p(0).mana=pool_of(0,2,0,0,0,0); f.show("with mana"); std::string str; for(auto&a:f.L())if(auto*p=std::get_if<permitted_cast_action>(&a.payload)){permitted_cast_action q=*p; q.choice.option=1; q.choice.return_ids={i}; f.p(0).mana={}; EXP("explicit alt cost",f.act(0,q)); break;} (void)s;}
+ {F f(deck,all); std::cout<<"Jace TU & Winds overload\n"; int d=add_to_graveyard(f.b,0,f.get("Winds of Abandon")); int j=f.fld(0,"Jace, Telepath Unbound"); f.o(j)->counters["loyalty"]=5; f.field(1,"Grizzly Bear"); f.prio(0); EXP("-3",f.ab(0,j,2,{G(d)})); f.settle(); f.p(0).mana=pool_of(6,0,0,0,0,0); int n=0; for(auto&a:f.L())if(auto*p=std::get_if<permitted_cast_action>(&a.payload))n+=p->choice.option==1; EXP("overload listed",n>0);}
+)

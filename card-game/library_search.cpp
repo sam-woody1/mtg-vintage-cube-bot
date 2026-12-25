@@ -29,9 +29,18 @@ bool matches(const card& source, const library_search_spec& spec, int player) {
         (spec.subtype.empty() || has_any_subtype(source, spec.subtype));
 }
 
+// Whether the search is for a card with some quality rather than for any card.
+bool restricted(const library_search_spec& spec) {
+    return spec.type || spec.mana_value || !spec.filter.empty() || spec.supertype || !spec.subtype.empty();
+}
+
 zone_destination search_move(const library_search_spec& spec, int player) {
     switch (spec.destination) {
-        case search_destination::hand: return {zone::hand};
+        case search_destination::hand: {
+            zone_destination hand{zone::hand};
+            hand.revealed = restricted(spec);   // a card with a quality is revealed; "a card" isn't
+            return hand;
+        }
         case search_destination::graveyard: return {zone::graveyard};
         case search_destination::exile: return {zone::exile};
         case search_destination::battlefield:
@@ -113,6 +122,16 @@ int library_search_player(const Battle& b) {
     return request ? request->player : -1;
 }
 
+// "Search your library for a card": with no quality to match, the player must find one while there
+// is one (rule 701.23d). A search for a kind of card may find nothing (701.23b).
+bool library_search_may_fail(const Battle& b) {
+    const auto* request = pending_search(b);
+    if (!request) return false;
+    const auto& spec = request->spec;
+    if (spec.keep_exile_rest) return false;
+    return spec.count > 1 || restricted(spec) || b.players[request->player].library.empty();
+}
+
 std::optional<library_search_view> library_search_for(const Battle& b, int viewer) {
     const auto* request = pending_search(b);
     if (!request || request->player != viewer) return std::nullopt;
@@ -140,6 +159,7 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
     const auto* request = pending_search(b);
     if (!request || request->player != player || request->id != request_id) return false;
     if (request->spec.keep_exile_rest) return choose_kept_card(b, player, object_id);   // lane Y
+    if (!object_id && !library_search_may_fail(b)) return false;
     if (!object_id && request->spec.count > 1) return finish_multiple(b, player);
     if (object_id) {
         const auto location = engine_detail::locate_card(b, *object_id);
@@ -154,11 +174,13 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
             return finish_multiple(b, player);
         }
         if (request->spec.destination == search_destination::library_top) {
-            // Shuffle, then put the chosen card on top. It never leaves the library.
+            // Shuffle, then put the chosen card on top. It never leaves the library, but the shuffle
+            // deals out the object IDs again, so it is found by its physical card.
+            const int card = object.identity.id;
             engine_detail::shuffle_library(b, player);
             auto& library = b.players[player].library;
             const auto chosen = std::find_if(library.begin(), library.end(), [&](const card_instance& each) {
-                return each.id == *object_id;
+                return each.identity.id == card;
             });
             std::rotate(chosen, chosen + 1, library.end());
             engine_detail::finish_resolution_choice(b);

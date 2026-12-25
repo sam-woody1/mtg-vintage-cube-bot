@@ -1,0 +1,3 @@
+MAIN(
+ {std::cout<<"Counter a spell copy\n"; for(const char*n:{"Counterspell","Mana Drain"}){F f(deck,all); f.cst(0,"Sol Ring",pool_of(0,0,0,0,0,1)); f.settle(); f.cst(0,"Sage of the Skies",pool_of(3,0,0,0,0,0)); f.show(); f.nth(0); f.show(); f.one(); for(auto&e:f.b.priority.stack)std::cout<<"  "<<e.id<<" "<<e.source->card_name<<" copy "<<e.copy<<" kind "<<(int)e.kind<<"\n"; int s=f.topid(); std::cout<<"prio "<<priority_player(f.b)<<"\n"; while(priority_player(f.b)==0)f.pass(); put_in_hand(f.b,1,f.get(n)); f.p(1).mana=pool_of(0,2,0,0,0,0); f.show(); EXP("counter copy",f.pick("play")); f.one(); f.settle(); EQ("sages",f.count(0,"Sage of the Skies"),1); f.p(1).mana={}; f.to(1,turn_step::main1); f.settle(); EQ("mana",f.p(1).mana.colorless,3);}}
+)

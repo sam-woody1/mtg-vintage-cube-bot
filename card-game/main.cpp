@@ -191,7 +191,7 @@ static void show_board(const Battle& b, int acting){
     if (!b.exile.empty()) {
         std::cout << "Exile:\n";
         for (const auto& object : b.exile) {
-            std::cout << "  ID " << object.id << ": " << (object.face_down ? "a face-down card" : object.source->card_name);
+            std::cout << "  ID " << object.id << ": " << (may_look_at_exiled(b, acting, object) ? object.source->card_name : "a face-down card");
             show_permission_ids(b, acting, object.id);
             std::cout << '\n';
         }
@@ -1325,6 +1325,10 @@ static bool do_zone_choice(Battle& b, int player) {
         for (std::size_t i = 0; i < choice->options.size(); ++i)
             std::cout << i + 1 << ". Enter as a copy of " << choice->options[i].source_name << " ["
                       << choice->options[i].source_id << "]\n";
+    } else if (choice->kind == zone_choice_kind::attack_target || choice->kind == zone_choice_kind::enchant) {
+        std::cout << (choice->kind == zone_choice_kind::enchant ? "Choose what it enchants:\n" : "Choose what it attacks:\n");
+        for (std::size_t i = 0; i < choice->options.size(); ++i)
+            std::cout << i << ". " << choice->options[i].source_name << " [" << choice->options[i].source_id << "]\n";
     } else if (choice->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
         const char* what = choice->entry_kind == entry_choice_kind::player      ? "a player"
                            : choice->entry_kind == entry_choice_kind::card_name ? "a card name"

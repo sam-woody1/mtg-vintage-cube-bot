@@ -136,7 +136,7 @@ void test_exiled_card(const std::vector<card>& deck, const std::vector<card>& al
         fixture f(deck, all);
         const auto hand = set_hand(f.b, 1, {f.get("Grizzly Bear"), f.get("Mountain"), f.get("Divination")});
         CHECK(f.cast("Hand Warden", pool_of(1, 0, 1, 0, 0, 0)));
-        resolve_pending(f.b);   // "target opponent" is the only opponent
+        resolve_pending(f.b, true);   // "target opponent" is the only opponent
         CHECK(known_hand_cards(f.b, 0) == hand);
         CHECK(!f.pick(0, {hand[1]}));   // a land can't be chosen
         CHECK(f.pick(0, {hand[2]}));
@@ -144,7 +144,7 @@ void test_exiled_card(const std::vector<card>& deck, const std::vector<card>& al
         engine_detail::move_card(f.b, f.first(0, "Hand Warden"), {zone::graveyard});
         CHECK(f.count(f.b.exile, "Divination") == 1);   // the leaves trigger returns it, not the move
         engine_detail::grant_priority(f.b, 0);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.exile.empty() && f.count(f.b.players[1].hand, "Divination") == 1 && f.b.linked_exiles.empty());
     }
     {   // The warden left before its enters trigger resolved: the card stays exiled.
@@ -153,7 +153,7 @@ void test_exiled_card(const std::vector<card>& deck, const std::vector<card>& al
         CHECK(f.cast("Hand Warden", pool_of(1, 0, 1, 0, 0, 0)));
         engine_detail::move_card(f.b, f.first(0, "Hand Warden"), {zone::graveyard});
         engine_detail::grant_priority(f.b, 0);   // the leaves trigger goes on the stack above it
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.count(f.b.exile, "Divination") == 1 && f.b.players[1].hand.empty());
     }
 }
@@ -164,15 +164,15 @@ void test_scheduled(const std::vector<card>& deck, const std::vector<card>& all)
         const int trinket = f.field(0, "Seer's Trinket");
         const int top = f.b.players[1].library.back().id;
         CHECK(apply_game_action(f.b, {0, activate_action{trinket, 1, {opponent}, {}}}));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(known_library_cards(f.b, 0, 1) == std::vector<int>{top} && known_library_cards(f.b, 1, 1).empty());
         CHECK(f.b.delayed_triggers.size() == 1 && f.b.delayed_triggers[0].step == trigger_step::upkeep);
         const auto hand = f.b.players[0].hand.size();
         advance_to(f.b, turn_step::end);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.players[0].hand.size() == hand);
         advance_to(f.b, turn_step::upkeep);   // the opponent's upkeep: "the next turn's upkeep"
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.active_player == 1 && f.b.players[0].hand.size() == hand + 1);
         CHECK(f.b.delayed_triggers.empty());
         engine_detail::shuffle_library(f.b, 1);   // a shuffle forgets what was seen
@@ -187,7 +187,7 @@ void test_scheduled(const std::vector<card>& deck, const std::vector<card>& all)
         CHECK(seen.size() == 1 && std::find(hand.begin(), hand.end(), seen[0]) != hand.end());
         CHECK(f.b.players[0].hand.size() == mine);
         advance_to(f.b, turn_step::end);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.players[0].hand.size() == mine + 1 && f.b.delayed_triggers.empty());
     }
     {   // Your own hand: you already see it.

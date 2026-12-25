@@ -9,7 +9,12 @@
 struct Battle;
 struct stack_target;
 
-enum class zone { library, hand, stack, battlefield, graveyard, exile };
+// nowhere: a token that is about to enter (Battle::incoming_tokens): tokens enter from no zone.
+enum class zone { library, hand, stack, battlefield, graveyard, exile, nowhere };
+
+namespace engine_detail {
+struct permanent_spell;
+}
 
 struct zone_location {
     zone area;
@@ -38,6 +43,7 @@ struct zone_destination {
     // battlefield: it enters with this many more counters of this kind (persist's -1/-1 counter).
     std::string counter_kind{};
     int counters = 0;
+    bool revealed = false;   // hand: the opponent saw which card it is
     bool shuffle = false;    // library: its owner's library is shuffled once it is there
     // Lane S, battlefield: it enters as a copy with these copiable values (rule 707.2; "enter as a
     // copy of"), and then "when you do, exile that card": this graveyard card (object ID, 0: none).
@@ -48,6 +54,20 @@ struct zone_destination {
     bool entry_chosen = false;
     int chosen_player = -1;
     std::string chosen_name{};
+    int copy_depth = 0;      // how many "enter as a copy" choices have been answered with a copy
+    // Battlefield: a token that enters attacking (rule 508.4), and what its controller chose for it
+    // to attack (0: the player, otherwise a planeswalker's object ID).
+    bool attacking = false;
+    bool attack_chosen = false;
+    int attack_target = 0;
+    // Battlefield: an Aura that wasn't cast enters attached to what its controller chose (303.4f):
+    // the creature card in a graveyard an Animate Dead enchants (object ID).
+    bool aura_chosen = false;
+    int enchants_card = 0;
+    // Battlefield: "it's a 1/1", "it isn't a creature": it enters that way (rule 611.2e), for as long
+    // as it stays there.
+    std::vector<continuous_change> as_enters{};
+    std::shared_ptr<const engine_detail::permanent_spell> spell{};   // battlefield: it resolves as this spell
 };
 
 struct zone_move {
@@ -55,6 +75,10 @@ struct zone_move {
     zone_destination destination;
     bool discard = false;   // a hand card discarded: raises a discards event once it moves
 };
+
+namespace engine_detail {
+void finish_permanent_spell(Battle& b, int object_id, const permanent_spell& spell);
+}
 
 namespace engine_detail {
 // Lane Y (rule 708.2a): what a face-down permanent is: a 2/2 creature with no name, cost, types or abilities.
@@ -81,6 +105,7 @@ bool transform_permanent(Battle& b, int object_id);
 void move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves);
 void move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids);
 const card& definition_at(const Battle& b, zone_location location);
+const card_ref& source_at(const Battle& b, zone_location location);   // the same, shared
 card_identity identity_at(const Battle& b, zone_location location);
 const card_instance* spell_cast_card_at(const Battle& b, zone_location from);
 bool move_spell_to_stack(Battle& b, zone_location from, int caster, std::vector<stack_target> targets,
@@ -92,11 +117,34 @@ bool change_control(Battle& b, int permanent_id, int controller);
 // once, and each raises an enters event. Returns their object IDs.
 // `created` false: a copy of a permanent spell becoming a token as it resolves (rule 608.3f). It
 // isn't "created": nothing doubles it and no creates_tokens event is raised.
+// `transformed`: a double-faced token enters with its back face up (rule 707.8a).
+// A token whose entry needs a choice ("as this enters, choose ...", which planeswalker it attacks)
+// waits for it: the IDs are returned, but the tokens are on the battlefield only once it is made.
 std::vector<int> create_tokens(Battle& b, int controller, const card_ref& definition, int count,
-                               bool tapped = false, bool attacking = false, bool created = true);
+                               bool tapped = false, bool attacking = false, bool created = true,
+                               bool transformed = false);
+// What a token that is a copy of this permanent or card is (rule 707.8a): both faces of a
+// double-faced one, with the same face up.
+struct token_copy {
+    card definition;
+    bool transformed = false;
+    // An exception ("except it has haste") is part of the values of both faces.
+    template<class Change> void modify(const Change& change) {
+        change(definition);
+        if (definition.transforms()) {
+            card back = *definition.face_card;
+            change(back);
+            definition.face_card = std::make_shared<const card>(std::move(back));
+        }
+    }
+};
+token_copy token_copy_of(const permanent& original);
+token_copy token_copy_of(const card& up, const card& whole, bool transformed);
+// "Except it's N/N": an ability that would define its power or toughness isn't copied (707.9d).
+void set_copied_stats(card& copy, int power, int toughness);
 // Lane S, copies (rule 707): the copiable values of `values` (a permanent's source or a card) as a
-// copy gets them: its face up only (707.8), not prepared, mana value from its own cost; `token`
-// is the copy's own (707.2: being a token isn't copied).
+// copy gets them: its face up only (707.8), with its prepare spell (723.2b), mana value from its own
+// cost; `token` is the copy's own (707.2: being a token isn't copied).
 card copiable_values(const card& values, bool token);
 // `object_id` becomes a copy with `values` (rule 707.2); until end of turn, or for as long as it
 // stays on the battlefield. Returns false if it isn't on the battlefield.

@@ -1,0 +1,3 @@
+void probe(){ setup();
+ for(const char*v:{"Walking Ballista","Griselbrand","Life"}){ Battle b=fresh(); cost_choice x; if(std::string(v)=="Walking Ballista") x.x=2; std::cout<<v<<"\n"; EX(cast(b,0,v,pool_of(0,0,4,0,1,4),{},x),true); int id=b.priority.stack.back().id; EX(cast(b,0,"Mana Drain",pool_of(0,2,0,0,0,0),{TS(id)}),true); settle(b); P(b.delayed_triggers.size()); if(b.delayed_triggers.size()) P(b.delayed_triggers[0].amount); while(b.step!=turn_step::main2){ if(b.step==turn_step::declare_attackers&&!b.combat_declared) {declare_attackers(b,{});continue;} pass_pair(b);} show(b,2); pass_pair(b); P(b.players[0].mana.colorless); }
+}

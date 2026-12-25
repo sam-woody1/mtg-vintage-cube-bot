@@ -154,13 +154,12 @@ std::string pending_state_action(const Battle& b) {
                 return name + " is an Aura that enchants nothing it legally can";
             if (current_has_type(b, each, card_type::creature)) {
                 const int toughness = current_toughness(b, each);
-                if (toughness <= 0 || each.damage_marked >= toughness || each.hit_by_deathtouch || each.destroyed)
+                if (toughness <= 0 || each.damage_marked >= toughness || each.hit_by_deathtouch)
                     return name + " should die: toughness " + std::to_string(toughness) + ", damage " +
-                           std::to_string(each.damage_marked) + (each.destroyed ? ", destroyed" : "");
+                           std::to_string(each.damage_marked);
             }
             if (current_has_type(b, each, card_type::planeswalker) && each.counter_count("loyalty") <= 0)
                 return name + " has no loyalty";
-            if (each.destroyed) return name + " is destroyed";
         }
     }
     return "legend rule";

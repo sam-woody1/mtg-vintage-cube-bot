@@ -44,11 +44,18 @@ bool aura_legally_attached(const Battle& b, const permanent& aura) {
     return attached && can_enchant(b, aura, *attached);
 }
 
+void engine_detail::attach(Battle& b, permanent& object, int host_id) {
+    // Already attached to it: nothing happens (rule 701.3b).
+    if (object.attached_to == host_id) return;
+    object.attached_to = host_id;
+    object.timestamp = b.next_timestamp++;   // rule 701.3c
+}
+
 void engine_detail::attach_resolved_aura(Battle& b, int aura_id, const stack_target& target) {
     permanent* aura = find_permanent(b, aura_id);
     if (!aura) return;
     if (target.permanent_id != 0 && find_permanent(b, target.permanent_id))
-        aura->attached_to = target.permanent_id;
+        attach(b, *aura, target.permanent_id);
     else if (target.graveyard_id != 0)
         aura->enchanted_card = target.graveyard_id;
 }
@@ -75,7 +82,7 @@ void engine_detail::return_and_attach(Battle& b, const stack_entry& entry, int g
     aura->returned_creature = creature->id;
     // An Aura that can't legally enchant it isn't attached (rule 303.4d); state-based actions then
     // put the Aura into its owner's graveyard, and "that creature" is still sacrificed.
-    if (can_enchant(b, *aura, *creature)) aura->attached_to = creature->id;
+    if (can_enchant(b, *aura, *creature)) attach(b, *aura, creature->id);
 }
 
 void engine_detail::sacrifice_returned(Battle& b, const stack_entry& entry) {
@@ -91,5 +98,5 @@ void engine_detail::create_token_attach(Battle& b, const stack_entry& entry, con
     // Equipment that is a creature is unattached by state-based actions straight after (301.5c).
     if (!equipment || made.empty()) return;
     const permanent* token = find_permanent(b, made.back());
-    if (token && current_has_type(b, *token, card_type::creature)) equipment->attached_to = token->id;
+    if (token && current_has_type(b, *token, card_type::creature)) attach(b, *equipment, token->id);
 }

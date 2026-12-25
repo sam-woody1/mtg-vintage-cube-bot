@@ -1,0 +1,7 @@
+static string face(G&g,int id){ return g.o(id)?g.o(id)->source->card_name:string("gone"); }
+int probe(){
+ { cout<<"Wondrous Wasp takes daybound away; Wasp leaves at night (702.145c)\n"; G g; int s=g.field(0,"Reckless Stormseeker"); g.to(turn_step::main1); int w=g.hand(1,"The Wondrous Wasp"); g.lots(1); g.prio(1); EXPECT(apply_game_action(g.b,{1,play_action{w}}),"Wasp"); EXPECT(g.until(1,{"trigger",to_string(s)+"<"}),"target"); g.run(); cout<<"  tod "<<(int)g.b.time_of_day<<"\n"; EXPECT(!g.kw(s,keyword::daybound),"no daybound");
+   for(int i=0;i<3&&g.b.time_of_day!=Battle::day_night::night;i++) {g.pass_turn_to(1-g.b.active_player); cout<<"  turn "<<g.b.turn_number<<" tod "<<(int)g.b.time_of_day<<" "<<face(g,s)<<" kw "<<g.kw(s,keyword::daybound)<<" wasp "<<g.first(1,"The Wondrous Wasp")<<"\n";} if(g.b.time_of_day!=Battle::day_night::night){ cout<<"  never night: tod "<<(int)g.b.time_of_day<<"\n"; }
+   EXPECT(face(g,s)=="Reckless Stormseeker","doesn't transform without daybound (702.145b)"); int wi=g.first(1,"The Wondrous Wasp"); g.prio(0); int b=g.hand(0,"Swords to Plowshares"); g.lots(0); EXPECT(apply_game_action(g.b,{0,play_action{b,{at(wi)}}}),"remove Wasp"); g.run(); EXPECT(g.kw(s,keyword::daybound)||face(g,s)=="Storm-Charged Slasher","abilities back"); cout<<"  tod "<<(int)g.b.time_of_day<<" "<<face(g,s)<<"\n"; EXPECT(face(g,s)=="Storm-Charged Slasher","702.145c: transforms immediately"); }
+ { cout<<"Oko'd Stormseeker\n"; }
+ return done(); }

@@ -322,8 +322,8 @@ that replay reaches the same result. The pilot is a deterministic test driver.
 `legal_game_actions(b)` lists a capped, deterministic subset of the legal actions for
 `current_decision(b)`, each one checked with `is_legal_game_action`; it always includes passing
 or declining where that is legal. Where the space is too large (targets, X, subsets, crew,
-attacks, blocks and library arrangements) it is cut off in a fixed order at the caps in
-`legal_action_caps`, which lists every limit.
+attacks, blocks and library arrangements) a sample spread evenly over it is listed, the same for both
+seats, up to the caps in `legal_action_caps`, which lists every limit.
 `format_game_action` and `parse_game_action` write an action as one line of text.
 
 `fuzz_games` plays seeded games between random policies with random 40-card decks of the
@@ -381,23 +381,20 @@ engine code: each mutant replaces one piece of source text, and the engine is
 rebuilt and tested. It works on a snapshot copy of `card-game`, so the sources
 can be edited while it runs.
 
+`node tools/mutate-engine-auto.mjs` makes a mutant of every condition in the engine sources and
+runs them all from one build, first on the rules audit suite and then on the engine tests.
+
+`rules_audit_tests` checks the engine against the Comprehensive Rules and every cube card's text
+(see [tests/rules_audit](tests/rules_audit/README.md)). CTest runs each of its groups as a test.
+
 The build defaults to Release with warnings on.
 
 ## Rules audit
 
-The priority, trigger, resolution, and state-action tests cover parts of rules
-117, 120, 121, 603, 608, 614–616, and 704. The layer evaluator covers battlefield type, color,
-keyword and printed ability changes, and power/toughness sublayers for the
-supported selectors. Copy, control and text layers, characteristic-defining
-abilities, and additional dependency interactions remain open.
-
-Multiple blockers can defend against one attacker. With trample, a damage
-assignment to the defending player must leave lethal damage assigned to every
-remaining blocker. First and double strike need a second combat damage step
-when applicable. Searches for several cards or in other zones, additional costs, and full zone and
-face handling remain open. Damage and draw effects outside the supported
-patterns above still require implementation. The fixtures are the current
-gameplay coverage boundary for the cube audit.
+Every rule in the Comprehensive Rules and all 552 cube cards were compared with the engine in
+December 2026. [docs/rules-audit.md](../docs/rules-audit.md) has the findings, the fixes and the known
+limits, with one line of evidence for each [rule](../docs/rules-audit-rules.tsv) and each
+[card](../docs/rules-audit-cards.tsv).
 [Wizards Comprehensive Rules](https://media.wizards.com/2026/downloads/MagicCompRules%2020261106.pdf)
 
 Launch `card-game.exe "Search Demonstration"` from the build directory to play

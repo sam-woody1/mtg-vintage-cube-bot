@@ -1,0 +1,13 @@
+using D = const std::vector<card>&;
+#define NEW(n) G g(deck, all); g.empty_hands(); std::cout << "-- " n "\n"
+void run(D deck, D all) {
+    for (std::string n : {"Dig Through Time", "Stock Up"}) { NEW("dig"); const int before = int(g.b.players[0].library.size()); g.prefer = [&](const game_action& a) { auto* l = std::get_if<look_action>(&a.payload); return l && l->choice.hand.size() == 2; }; g.play(0, n); g.drive(); EXPECT(n + " 2 cards", g.hand(0), 2); EXPECT("library", before - int(g.b.players[0].library.size()), 2); }
+    { NEW("Ponder/Probe"); put_in_hand(g.b, 1, g.get("Bayou")); g.play(0, "Ponder"); g.drive(); EXPECT("Ponder draws", g.hand(0), 1); g.play(0, "Gitaxian Probe", {pl(1)}); g.drive(); EXPECT("Probe draws", g.hand(0), 2); EXPECT("hand known", int(known_hand_cards(g.b, 0).size()), 1); }
+    { NEW("Time Warp on the opponent"); g.play(0, "Time Warp", {pl(1)}); g.drive(); int seq = 0, last = g.b.turn_number; while (seq < 100) { if (!g.tick()) g.advance_one_plain(); if (g.b.turn_number != last) { last = g.b.turn_number; seq = seq * 10 + g.b.active_player + 1; } if (seq > 99) break; } EXPECT("opponent takes two turns in a row", seq, 221); }
+    { NEW("Kavu alone hits itself"); g.play(0, "Flametongue Kavu"); g.drive(); EXPECT("Kavu dies", g.count(0, "Flametongue Kavu"), 0); }
+    { NEW("Stormseeker"); const int c = g.field(0, "Dark Confidant"); find_permanent(g.b, c)->summoning_sick = true; g.play(0, "Reckless Stormseeker"); g.want = {at(c)}; g.drive(); g.to(turn_step::begin_combat); g.drive(); EXPECT("3/1", g.power(c), 3); EXPECT("haste", current_has_keyword(g.b, *find_permanent(g.b, c), keyword::haste), true); }
+    { NEW("Citadel vs protection; Tendrils refused"); g.b.players[1].protection_from_everything = true; EXPECT("Tendrils self only", g.play(0, "Tendrils of Agony", {pl(1)}), false); g.empty_hands(); EXPECT("Time Warp", g.play(0, "Time Warp", {pl(1)}), false); }
+    { NEW("Baleful vs protected opponent still draws"); const int t = g.field(1, "Dark Confidant"); g.b.players[1].protection_from_everything = true; cost_choice c; c.option = 1; g.play(0, "Baleful Mastery", {at(t)}, c); g.drive(); EXPECT("drew (not a target)", g.hand(1), 1); }
+    for (int vw = 0; vw < 2; ++vw) { NEW("Skullclamp + token + Voidwalker"); std::cout << "voidwalker " << vw << "\n"; if (vw) g.field(1, "Dauthi Voidwalker"); const int sk = g.field(0, "Skullclamp"); g.play(0, "Goblin Rabblemaster"); g.drive(); g.to(turn_step::begin_combat); g.drive(); const int t = g.first(0, "Goblin"); g.to(turn_step::main2); g.drive(); const int h = g.hand(0); EXPECT("equip", g.act(0, sk, 1, {at(t)}), true); g.drive(); EXPECT("Goblin token dead", g.count(0, "Goblin"), 0); EXPECT("Skullclamp draws 2 (the token dies)", g.hand(0) - h, 2); }
+}
+PROBE_MAIN

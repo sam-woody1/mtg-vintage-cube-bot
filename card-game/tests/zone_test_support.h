@@ -5,9 +5,10 @@
 #include <map>
 #include <set>
 
+// The physical cards, bottom first (a shuffle gives them other object IDs).
 inline std::vector<int> library_order(const Player& player) {
     std::vector<int> order;
-    for (const auto& object : player.library) order.push_back(object.id);
+    for (const auto& object : player.library) order.push_back(object.identity.id);
     return order;
 }
 

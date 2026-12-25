@@ -1,0 +1,7 @@
+void probe(){ SETUP
+ for(int first=0;first<2;first++) run(first?"She-Hulk control: accept each time":"She-Hulk: decline first",[&]{ Q g(deck,all); g.clear_hands(); cost_choice bk; bk.back_face=true; g.cast_all(0,"Jennifer Walters",{},bk); int e=g.field(0,"Worldspine Wurm"); 
+   for(int i=0;i<3;i++){ g.accept=first||i>0; g.tq={{PL(1)}}; g.play(0,"Lightning Bolt",{P(e)}); pass_pair(g.b); g.show("bolt "+S_(i)); std::cout<<"   triggers pending/stack "<<g.b.priority.pending.size()<<"\n"; for(int j=0;j<20;j++){ if(g.kind().substr(0,8)!="priority") std::cout<<"   at "<<g.kind()<<"\n"; if(!g.step1()) break; } g.show("after"); } });
+ run("Tersa",[&]{ Q g(deck,all); g.clear_hands(); int t=g.field(0,"Tersa Lightshatter"); int d=g.field(1,"Deathrite Shaman"); int x=0; for(int i=0;i<7;i++) x=add_to_graveyard(g.b,0,g.get("Lightning Bolt"));
+   g.to(turn_step::declare_attackers); g.A(0,attack_action{{t}}); g.prio(1); g.b.players[1].mana=lots(); g.activate(1,d,2,{G(x)}); g.show("resp"); g.settle(); g.show("done"); int ex=g.b.exile.size(); expect(ex==1&&g.b.cast_permissions.size()==0u,"trigger removed on resolution",S_(ex)+" perms "+S_(g.b.cast_permissions.size())); });
+ run("Snapcaster + Life//Death",[&]{ Q g(deck,all); g.clear_hands(); int ld=add_to_graveyard(g.b,0,g.get("Life")); add_to_graveyard(g.b,0,g.get("Dark Confidant")); g.play(0,"Snapcaster Mage"); pass_pair(g.b); g.show("etb"); g.list(); g.A(0,trigger_action{0,{G(ld)}}); g.settle(); g.b.players[0].mana=lots(); g.show("x"); g.list(); });
+ DONE; }

@@ -48,7 +48,7 @@ struct fixture {
     }
     bool aim(std::vector<target> targets) {
         const bool ok = apply_game_action(b, {0, trigger_action{0, std::move(targets)}});
-        resolve_pending(b);
+        resolve_pending(b, true);
         return ok;
     }
     int first(int player, const std::string& name) const {
@@ -63,20 +63,20 @@ struct fixture {
     bool pick(const std::vector<int>& ids) {
         const auto view = hand_choice_for(b, 0);
         const bool ok = view && choose_hand_cards(b, 0, view->request_id, ids);
-        resolve_pending(b);
+        resolve_pending(b, true);
         return ok;
     }
     bool answer(bool accept) {
         const auto ask = optional_choice_for(b, 0);
         const bool ok = ask && apply_game_action(b, {0, optional_action{ask->request_id, accept}});
-        resolve_pending(b);
+        resolve_pending(b, true);
         return ok;
     }
     // Leaves the battlefield; its own leaves trigger, if any, resolves.
     void remove(int id) {
         engine_detail::move_card(b, id, {zone::graveyard});
         engine_detail::grant_priority(b, 0);
-        resolve_pending(b);
+        resolve_pending(b, true);
     }
 };
 
@@ -103,7 +103,7 @@ void test_deep_cavern_bat(const std::vector<card>& deck, const std::vector<card>
         fixture f(deck, all);
         const auto hand = f.hand(1, {"Grizzly Bear", "Mountain", "Divination"});
         CHECK(f.cast(name, pool_of(0, 0, 1, 0, 0, 1)));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int bat = f.first(0, name);
         report(find_permanent(f.b, bat) && current_has_keyword(f.b, *find_permanent(f.b, bat), keyword::flying) &&
                    current_has_keyword(f.b, *find_permanent(f.b, bat), keyword::lifelink),
@@ -121,7 +121,7 @@ void test_deep_cavern_bat(const std::vector<card>& deck, const std::vector<card>
         fixture f(deck, all);
         const auto hand = f.hand(1, {"Grizzly Bear"});
         CHECK(f.cast(name, pool_of(0, 0, 1, 0, 0, 1)));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.answer(false));
         report(known_hand_cards(f.b, 0) == hand && f.b.exile.empty() && f.b.players[1].hand.size() == 1, name,
                "may exile nothing, still looks");
@@ -138,7 +138,7 @@ void test_baubles(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(apply_game_action(f.b, {0, activate_action{bauble, 1, {opponent}, {}}}));
         report(!find_permanent(f.b, bauble) && f.count(f.b.players[0].graveyard, name) == 1, name,
                "{T}, sacrifice it");
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         if (name == "Mishra's Bauble") {
             report(known_library_cards(f.b, 0, 1) == std::vector<int>{top} && known_hand_cards(f.b, 0).empty(), name,
                    "sees the top of the library");
@@ -149,10 +149,10 @@ void test_baubles(const std::vector<card>& deck, const std::vector<card>& all) {
                    name, "sees one card at random");
         }
         advance_to(f.b, turn_step::end);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.b.players[0].hand.size() == mine, name, "no draw this turn");
         advance_to(f.b, turn_step::upkeep);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.b.active_player == 1 && f.b.players[0].hand.size() == mine + 1, name,
                "you draw at the next turn's upkeep");
     }
@@ -160,7 +160,7 @@ void test_baubles(const std::vector<card>& deck, const std::vector<card>& all) {
     const int bauble = f.field(0, "Mishra's Bauble");
     const int top = f.b.players[0].library.back().id;
     CHECK(apply_game_action(f.b, {0, activate_action{bauble, 1, {me}, {}}}));
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     report(known_library_cards(f.b, 0, 0) == std::vector<int>{top}, "Mishra's Bauble", "your own library");
 }
 
@@ -170,7 +170,7 @@ void test_tidehollow_sculler(const std::vector<card>& deck, const std::vector<ca
         fixture f(deck, all);
         const auto hand = f.hand(1, {"Grizzly Bear", "Mountain", "Divination"});
         CHECK(f.cast(name, pool_of(1, 0, 1, 0, 0, 0)));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(current_decision(f.b).player == 0 && known_hand_cards(f.b, 0) == hand, name, "reveals; you choose");
         report(!f.pick({hand[1]}), name, "a nonland card");
         CHECK(f.pick({hand[2]}));
@@ -184,7 +184,7 @@ void test_tidehollow_sculler(const std::vector<card>& deck, const std::vector<ca
         f.hand(1, {"Divination"});
         CHECK(f.cast(name, pool_of(1, 0, 1, 0, 0, 0)));
         f.remove(f.first(0, name));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         report(f.count(f.b.exile, "Divination") == 1 && f.b.players[1].hand.empty(), name,
                "leaving first exiles the card for good");
     }

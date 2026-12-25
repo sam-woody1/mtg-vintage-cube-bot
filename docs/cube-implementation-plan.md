@@ -3,6 +3,9 @@
 Goal: every entry in `CubeList.txt` (552, including Lightning Bolt) is playable in the engine and behaves as its Oracle text says.
 Approach: extend the engine one mechanic at a time, and add each card only once every rule it needs is supported.
 
+**The rules audit of 2026-12-24 removed many of the limits listed for the stages below.** What still holds
+is under "Known limits" in [rules-audit.md](rules-audit.md); the stage notes are kept as history.
+
 Baseline (2026-12-11): the build is clean and all 3 CTest suites pass. Card data for all 552 Oracle IDs was fetched from the Scryfall `/cards/collection` endpoint, and every ID resolved.
 
 ## Ground rules
@@ -671,7 +674,8 @@ The foundation for training a model to play: an action space and a way to shake 
   `is_legal_game_action` accepts it, so no rule is written twice. Mana comes from the pool
   automatically and hybrid symbols use the engine's default; `tap_action` is left out (it is
   `mana_action` ability 0).
-- Large spaces are cut off in a fixed order at the caps in `legal_action_caps`: X up to 10 (and
+- (The caps and the order below were replaced in the rules audit; see `legal_action_caps` in `game_actions.h`.)
+  Large spaces are cut off in a fixed order at the caps in `legal_action_caps`: X up to 10 (and
   what is affordable), 48 target sets (from 384 product rows) and 96 cost choices per way of
   casting, 64 card subsets, 8 subsets per cost component (32 sacrifice rows), every Phyrexian
   pick up to 3 symbols (and the engine default), crew as the strongest creatures first then

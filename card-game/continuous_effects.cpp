@@ -20,8 +20,7 @@ struct projection {
 };
 
 // Keyword counters (rule 122.1b): a flying, lifelink, hexproof or indestructible counter gives the
-// permanent that keyword. They are treated as part of what it starts with in the layer system, so
-// a "loses all abilities" effect removes them whatever their timestamps.
+// permanent that keyword, in layer 6 with the counter's timestamp (rules 613.1f, 613.7c).
 constexpr std::pair<const char*, keyword> keyword_counters[] = {
     {"flying", keyword::flying}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::hexproof},
     {"indestructible", keyword::indestructible}};
@@ -38,8 +37,6 @@ projection printed(const permanent& object) {
                       object.source->power.value_or(0), object.source->toughness.value_or(0)};
     // Dash: "As long as this permanent's dash cost was paid, it has haste" (rule 702.109a).
     if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
-    for (const auto& [kind, granted] : keyword_counters)
-        if (object.counter_count(kind) > 0 && !result.view.has_keyword(granted)) result.view.keywords.push_back(granted);
     // Lane R, reconfigure: "attached to a creature, it isn't a creature and has no creature types"
     // (rule 702.151b), as part of its printed characteristics.
     if (object.attached_to != 0 && result.view.has_keyword(keyword::reconfigure)) {
@@ -87,6 +84,7 @@ struct layered {
     // adjust_stats_per_count (lane R): a static ability's source, whose controller is "you" in the
     // count and whose counters per_source_counter counts. Null for a timed effect.
     const permanent* count_source = nullptr;
+    int timestamp = 0;
 };
 
 // The object as the layers have made it so far, as a target filter sees it.
@@ -251,8 +249,7 @@ std::int64_t per_count(const layered& effect, const projection& object, const st
     return count;
 }
 
-// Statics come first: their timestamps are when their sources entered, before any timed effect
-// that could matter for the operations statics may use so far (see the design doc).
+// `effects` are in timestamp order (rule 613.7).
 void apply_layer(const std::vector<layered>& effects, layer current, std::vector<projection>& board) {
     std::vector<const layered*> pending;
     for (const auto& effect : effects)
@@ -304,7 +301,9 @@ permanent_characteristics result(projection& object) {
     return std::move(object.view);
 }
 
-void remove_noncreatures_from_combat(Battle& b) {
+}
+
+void engine_detail::remove_noncreatures_from_combat(Battle& b) {
     for (auto& player : b.players)
         for (auto& object : player.battlefield)
             if ((object.attacking || object.blocking_id >= 0) &&
@@ -313,7 +312,6 @@ void remove_noncreatures_from_combat(Battle& b) {
                 object.blocked = false;
                 object.blocking_id = -1;
             }
-}
 }
 
 bool is_noncreature_subtype(const std::string& subtype) {
@@ -349,7 +347,11 @@ bool add_continuous_effect(Battle& b, const continuous_effect& effect) {
     if (effect.filter.controller && (*effect.filter.controller < 0 || *effect.filter.controller > 1))
         return false;
     b.continuous_effects.push_back(effect);
-    if (operation_layer(effect.change.operation) == layer::type) remove_noncreatures_from_combat(b);
+    b.continuous_effects.back().timestamp = b.next_timestamp++;
+    // Losing its abilities can also stop a permanent from being a creature (Kaito).
+    if (operation_layer(effect.change.operation) == layer::type ||
+        effect.change.operation == continuous_operation::remove_abilities)
+        engine_detail::remove_noncreatures_from_combat(b);
     return true;
 }
 
@@ -389,32 +391,36 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     std::vector<layered> effects;
     std::deque<continuous_change> chosen_changes;   // lane V: statics filled in with their source's choice
     std::vector<active_static> defining;   // characteristic-defining power (rule 604.3, layer 7a)
-    for (const auto& active : active_statics(b)) {
+    for (const auto& active : active_statics(b, true)) {
         const auto& ability = *active.ability;
+        const int when = active.source->timestamp;
         if (ability.effect == static_effect::power_equals_count ||
             ability.effect == static_effect::stats_equal_domain ||
             ability.effect == static_effect::stats_equal_graveyard_types)
             defining.push_back(active);
         if (ability.effect == static_effect::become_creature) {   // lane Y (Kaito): layers 4 and 7b
             continuous_change change;
+            const auto add = [&] {
+                chosen_changes.push_back(change);
+                effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
+                effects.back().timestamp = when;
+            };
             change.operation = continuous_operation::set_type;
             change.type = card_type::creature;
-            chosen_changes.push_back(change);
-            effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
+            add();
             change.operation = continuous_operation::set_subtypes;
             change.subtypes = ability.change.subtypes;
-            chosen_changes.push_back(change);
-            effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
+            add();
             change.operation = continuous_operation::set_stats;
             change.stats = ability.change.stats;
-            chosen_changes.push_back(change);
-            effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
+            add();
             continue;
         }
         if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&
             ability.effect != static_effect::add_subtype)
             continue;
         layered effect{&ability.change, nullptr};
+        effect.timestamp = when;
         // Lane V: "protection from the chosen player" and "is the chosen type" read what the source
         // chose as it entered; with nothing chosen, there is nothing to apply.
         if (ability.change.shield.from_chosen_player || ability.change.chosen_subtype) {
@@ -446,8 +452,38 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         effects.push_back(effect);
     }
     for (const auto& timed : b.continuous_effects)
-        if (timed.while_source_id == 0 || find_permanent(b, timed.while_source_id))
+        if (timed.while_source_id == 0 || find_permanent(b, timed.while_source_id)) {
             effects.push_back({&timed.change, &timed.filter, timed.target_id});
+            effects.back().timestamp = timed.timestamp;
+        }
+    // Keyword counters, and "becomes N/N until end of turn" kept on the permanent itself.
+    for (const auto& player : b.players)
+        for (const auto& member : player.battlefield) {
+            if (member.id == 0) continue;
+            const auto add = [&](continuous_change change, int when) {
+                chosen_changes.push_back(std::move(change));
+                effects.push_back({&chosen_changes.back(), nullptr, member.id});
+                effects.back().timestamp = when;
+            };
+            if (!member.counters.empty())
+                for (const auto& [kind, granted] : keyword_counters) {
+                    if (member.counter_count(kind) == 0) continue;
+                    const auto when = member.counter_timestamps.find(kind);
+                    continuous_change change;
+                    change.operation = continuous_operation::grant_keyword;
+                    change.ability = granted;
+                    add(std::move(change), when == member.counter_timestamps.end() ? member.timestamp : when->second);
+                }
+            for (const auto& modifier : member.stat_modifiers) {
+                if (modifier.operation != stat_operation::set) continue;
+                continuous_change change;
+                change.operation = continuous_operation::set_stats;
+                change.stats = modifier.value;
+                add(std::move(change), modifier.timestamp);
+            }
+        }
+    std::stable_sort(effects.begin(), effects.end(),
+                     [](const layered& left, const layered& right) { return left.timestamp < right.timestamp; });
 
     // Dependency order can depend on other permanents. When none of the
     // selectors reads its own layer, only the requested permanent is needed.
@@ -515,7 +551,6 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         board[each.at].power = each.count;
         if (each.toughness) board[each.at].toughness = each.count + each.toughness_bonus;
     }
-    apply_local_stats(board, stat_operation::set, continuous_operation::set_stats);
     apply_layer(effects, layer::base_stats, board);
     apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
     for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)

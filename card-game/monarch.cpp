@@ -14,7 +14,7 @@ const card_ref& monarch_rules() {
                                 "creature deals combat damage to the monarch, its controller becomes the monarch.";
         definition.effects.push_back(effect(effect_event::triggered, effect_action::draw, 1, target_kind::you, 1));
         definition.effects.push_back(
-            effect(effect_event::triggered, effect_action::become_monarch, 0, target_kind::you, 2));
+            effect(effect_event::triggered, effect_action::become_monarch, 0, target_kind::opponent, 2));
         return card_ref{std::move(definition)};
     }();
     return rules;
@@ -53,7 +53,8 @@ void engine_detail::monarch_end_step(Battle& b) {
 }
 
 void engine_detail::monarch_dealt_combat_damage(Battle& b, int damaged, int controller) {
-    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, controller, 2);
+    // Controlled by the player who was the monarch as it triggered (rule 724.2).
+    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, damaged, 2);
 }
 
 int engine_detail::domain_count(const Battle& b, int player) {

@@ -8,8 +8,8 @@
     },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "e271e641d27e6d1c80b116bc5bf74637bfbc3e4f0c12fb3a3e9232d9fd72fa7f",
-      "entries": 144
+      "sha256": "b52fbbf0ec5f7f28d4563374213a2672f74b624fc777354f5e0d5acef4e07a7d",
+      "entries": 147
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",

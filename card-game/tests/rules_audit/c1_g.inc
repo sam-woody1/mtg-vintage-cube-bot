@@ -1,0 +1,6 @@
+static void bf1(F&f){for(int p=0;p<2;p++)for(auto&x:f.p(p).battlefield)std::cout<<"   p"<<p<<" "<<x.source->card_name<<" "<<f.pw(x.id)<<"/"<<f.to(x.id)<<"\n";std::cout<<"   exile "<<f.b.exile.size()<<" stack "<<f.stk()<<" step "<<(int)f.b.step<<"\n";}
+MAIN(
+ {F f(deck,all); int r=f.field(1,"Jacked Rabbit"); f.cst(0,"Skyclave Apparition",pool_of(3,0,0,0,0,0)); f.one(); f.show(); f.pick(" "+std::to_string(r)+" "); f.settle(); bf1(f); int s=f.first(0,"Skyclave Apparition"); engine_detail::move_card(f.b,s,{zone::graveyard}); f.show(); bf1(f); f.one(); bf1(f); f.settle(); bf1(f);}
+ {std::cout<<"---early\n";F f(deck,all); int r=f.field(1,"Grizzly Bear"); f.cst(0,"Skyclave Apparition",pool_of(3,0,0,0,0,0)); f.one(); f.pick(" "+std::to_string(r)+" "); int s=f.first(0,"Skyclave Apparition"); f.pass(); f.pass(); f.show(); bf1(f); (void)s;}
+ {std::cout<<"---early bolt\n";F f(deck,all); int r=f.field(1,"Grizzly Bear"); f.cst(0,"Skyclave Apparition",pool_of(3,0,0,0,0,0)); f.one(); f.pick(" "+std::to_string(r)+" "); int s=f.first(0,"Skyclave Apparition"); f.prio(1); EXP("bolt",f.cst(1,"Lightning Bolt",pool_of(0,0,0,1,0,0),{O(s)})); f.one(); f.show(); bf1(f); f.nth(0); f.show(); f.one(); f.show(); bf1(f); f.one(); bf1(f);}
+)

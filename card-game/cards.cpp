@@ -892,8 +892,9 @@ static std::optional<temporary_cast_spec> read_temporary_cast(const named_row& r
     if (has_cost) permit.alternate_cost = parse_mana_cost(row.text("cast_permission_cost"));
     if (has_exile) {
         const int value = row.integer("cast_permission_exile");
-        if (value != 0 && value != 1) throw std::runtime_error("cast_permission_exile must be 0 or 1");
-        permit.exile_on_leave_stack = value == 1;
+        if (value < 0 || value > 2) throw std::runtime_error("cast_permission_exile must be 0, 1 or 2");
+        permit.exile_on_leave_stack = value != 0;
+        permit.plain_cast = value == 2;
     }
     return permit;
 }
@@ -1403,6 +1404,11 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             e.then_play_cost_increase = row.integer("then_play_cost_increase");   // positive (schema)
         }
         if (row.supplied("then_play_by_owner")) e.then_play_by_owner = row.flag("then_play_by_owner");
+        if (row.supplied("exiled_face_down")) {
+            e.exiled_face_down = row.flag("exiled_face_down");
+            if (e.exiled_face_down && (e.action != effect_action::exile_library_top || e.then_play == impulse_play::none))
+                throw std::runtime_error("exiled_face_down is for an exile_library_top with then_play");
+        }
         if (row.supplied("until_your_next_turn")) {
             e.until_your_next_turn = row.flag("until_your_next_turn");
             if (e.action != effect_action::apply_continuous && e.action != effect_action::adjust_stats &&
@@ -2539,6 +2545,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::grant_lasting_trigger &&
         e.action != effect_action::attach_to_source &&
         e.action != effect_action::no_life_gain &&      // lane T: "If a player is dealt damage this way"
+        e.action != effect_action::exile_chosen &&      // "look at target opponent's hand. You may exile a card from it"
         e.action != effect_action::create_token_copy)   // lane S: "a copy of it", as it last existed
         fail("target 'previous_target' works with adjust_stats, apply_continuous, put_counters, double_counters, "
              "damage, destroy, grant_trigger, untap and attach_to_source");
@@ -2698,7 +2705,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             break;
         case effect_action::exile_chosen:
             // With target 'you' and optional: "you may exile up to N cards from your hand" (imprint).
-            if (!one_player(t) || (t == target_kind::you && !e.optional) || e.amount <= 0 || e.amount_is_x)
+            if ((!one_player(t) && t != target_kind::previous_target) || (t == target_kind::you && !e.optional) ||
+                e.amount <= 0 || e.amount_is_x)
                 fail("exile_chosen needs another player (or 'you', optional) and a positive amount");
             break;
         case effect_action::look_library_top:
@@ -3576,6 +3584,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::exile_graveyard:
         case effect_action::graveyard_to_bottom:
         case effect_action::mill:
+        case effect_action::spell_to_library:            // checked above
+        case effect_action::sacrifice_put_unless_pays:
             break;   // checked above
     }
 }
@@ -3826,6 +3836,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
         throw std::runtime_error("if_gained_life is for a permanent's own trigger");
     ability.if_delirium = row.flag("if_delirium");   // lane Y
     if (ability.if_delirium && ability.granted) throw std::runtime_error("if_delirium is for a permanent's own trigger");
+    condition.or_planeswalker = row.flag("or_planeswalker");
+    if (condition.or_planeswalker && condition.event != trigger_event::deals_combat_damage)
+        throw std::runtime_error("or_planeswalker is for deals_combat_damage");
     condition.first_attack = row.flag("first_attack_each_turn");
     if (condition.first_attack && (condition.event != trigger_event::attacks ||
                                    condition.subject != trigger_subject::self || ability.granted))
@@ -4964,7 +4977,10 @@ static void validate_card(const card& c) {
             // Damage may follow any target; the other actions need a permanent ("it" can't be a player).
             const bool permanent_target = earlier && (earlier->target == target_kind::creature ||
                                                       earlier->target == target_kind::permanent);
-            if (!permanent_target && !(earlier && earlier->target == target_kind::any && (e.action == effect_action::damage ||
+            // "Look at target opponent's hand. You may exile a card from it": the player.
+            const bool player_target = e.action == effect_action::exile_chosen;
+            if (player_target ? !earlier || !one_player(earlier->target)
+                              : !permanent_target && !(earlier && earlier->target == target_kind::any && (e.action == effect_action::damage ||
                                                                                     e.action == effect_action::no_life_gain)))
                 throw std::runtime_error(c.card_name + ": previous_target needs an earlier creature or permanent "
                                                        "target (or any target, for damage) in the same ability");

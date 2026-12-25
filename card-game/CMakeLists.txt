@@ -91,6 +91,19 @@ if(BUILD_TESTING)
     card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)
     add_test(NAME engine COMMAND card_engine_tests)
+
+    # The rules audit's probes (tests/rules_audit/README.md): one test for each group, so they run side by side.
+    set(audit_groups c1 c2 c3 c4 c5 r1 r2 r3a r3b r4 r5a r5b cards listing recorded gaps)
+    list(TRANSFORM audit_groups PREPEND tests/rules_audit/group_ OUTPUT_VARIABLE audit_sources)
+    list(TRANSFORM audit_sources APPEND .cpp)
+    add_executable(rules_audit_tests tests/rules_audit/rules_audit_main.cpp tests/test_support.cpp ${audit_sources})
+    target_include_directories(rules_audit_tests PRIVATE tests tests/rules_audit)
+    target_link_libraries(rules_audit_tests PRIVATE card_engine card_game_sqlite)
+    add_dependencies(rules_audit_tests card_database)
+    foreach(group ${audit_groups})
+        add_test(NAME rules_audit_${group} COMMAND rules_audit_tests ${group})
+    endforeach()
+
     add_test(NAME replay_default COMMAND card-engine-replay)
     add_test(NAME replay_alternate COMMAND card-engine-replay 42)
     # A short random-play run: 20 games of up to 30 turns with each policy (a few seconds).

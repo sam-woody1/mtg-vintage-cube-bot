@@ -26,6 +26,7 @@ struct game_event {
     // Lane Q, draws: the first card the player drew in their own draw step this turn.
     bool first_draw_step_draw = false;
     // Lane R, deals_combat_damage_to_creature: the creature dealt damage (the trigger's "that creature").
+    // deals_combat_damage: the planeswalker dealt damage (0: a player).
     int recipient_id = 0;
 };
 

@@ -257,11 +257,14 @@ void test_combat(const std::vector<card>& deck, const std::vector<card>& all) {
     f.field(1, "Grizzly Bear");
     f.field(1, "Mire Adder");
     advance_to(f.b, turn_step::declare_attackers);
-    // Two possible attackers: four declarations at the player, three more at the planeswalker.
+    // Two possible attackers: each stays, attacks the player or attacks the planeswalker (3 x 3).
     auto actions = check_listing(f.b, decision_kind::attackers, "attackers");
-    CHECK(actions.size() == 7 && count_if_of<attack_action>(actions, [](const attack_action& a) {
+    CHECK(actions.size() == 9 && count_if_of<attack_action>(actions, [](const attack_action& a) {
         return !a.planeswalker_ids.empty();
-    }) == 3);
+    }) == 5);
+    CHECK(count_if_of<attack_action>(actions, [&](const attack_action& a) {   // one at each (rule 508.1b)
+        return a.planeswalker_ids.size() == 2 && a.planeswalker_ids[0] != a.planeswalker_ids[1];
+    }) == 2);
     CHECK(apply_game_action(f.b, {0, attack_action{{charger}}}));
     CHECK(pass_pair(f.b));
     // Two untapped creatures, one attacker: each blocks it or not.
@@ -269,12 +272,12 @@ void test_combat(const std::vector<card>& deck, const std::vector<card>& all) {
     CHECK(actions.size() == 4);
     CHECK(f.take<block_action>([](const block_action& a) { return a.blocks.size() == 2; }));
     CHECK(pass_pair(f.b));
-    // Trample over two blockers: lethal to each and the rest to the player, the rest on either
-    // blocker, or everything on either blocker (not all to the player: lethal damage comes first).
+    // Trample over two blockers: every split between them, and to the player only what is left once
+    // each has lethal damage.
     actions = check_listing(f.b, decision_kind::combat_damage, "combat damage");
-    CHECK(actions.size() == 5 && count_if_of<damage_action>(actions, [](const damage_action& a) {
+    CHECK(actions.size() == 9 && count_if_of<damage_action>(actions, [](const damage_action& a) {   // 5 over 2 and 1
         return a.assignments.size() == 1 && a.assignments[0].to_defender > 0;
-    }) == 1);
+    }) == 3);
 }
 
 void test_cleanup_discard(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -305,7 +308,7 @@ void test_resolution_choices(const std::vector<card>& deck, const std::vector<ca
         CHECK(f.take<play_action>([](const play_action&) { return true; }));
         resolve_pending(f.b);
         const auto actions = check_listing(f.b, decision_kind::library_search, "library search");
-        CHECK(actions.size() == f.b.players[0].library.size() + 1);   // any card, or none
+        CHECK(actions.size() == f.b.players[0].library.size());   // any card, but not none (rule 701.23d)
     }
     {   // Scry 2: both on top in either order, one on top (two ways), or both on the bottom.
         fixture f(deck, all);
@@ -459,15 +462,19 @@ void test_large_combats(const std::vector<card>& deck, const std::vector<card>& 
     for (int i = 0; i < 7; ++i) attackers.push_back(f.field(0, "Grizzly Bear"));
     for (int i = 0; i < 5; ++i) f.field(1, "Grizzly Bear");
     advance_to(f.b, turn_step::declare_attackers);
-    // Seven attackers: none, all, each alone and all but each one (2 + 7 + 7).
+    // Seven attackers: every subset.
     auto actions = check_listing(f.b, decision_kind::attackers, "seven attackers");
-    CHECK(actions.size() == 16);
+    CHECK(actions.size() == 128);
     CHECK(apply_game_action(f.b, {0, attack_action{{attackers[0], attackers[1], attackers[2]}}}));
     CHECK(pass_pair(f.b));
     // Five blockers and three attackers (4^5 declarations): none, the 15 single blocks, each
-    // attacker blocked by all five, by each of the 10 pairs, and the blockers spread out.
+    // attacker blocked by all five and by each of the 10 pairs, then others up to the cap.
     actions = check_listing(f.b, decision_kind::blockers, "five blockers");
-    CHECK(actions.size() == 1 + 15 + 3 + 30 + 1);
+    CHECK(actions.size() == legal_action_caps::block_sets);
+    const auto blocks_of = [&](std::size_t many) {
+        return count_if_of<block_action>(actions, [&](const block_action& a) { return a.blocks.size() == many; });
+    };
+    CHECK(blocks_of(0) == 1 && blocks_of(1) == 15 && blocks_of(2) >= 30 && blocks_of(3) > 20 && blocks_of(4) > 20);
 }
 
 void test_prevention_distribution(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -589,13 +596,14 @@ void test_required_attackers(const std::vector<card>& deck, const std::vector<ca
             });
         });
         CHECK(all_include);
-        // One Bear (six able, every subset): the Brutes, or all six. Three Bears (eight able,
-        // canonical): the Brutes, all eight, the Brutes with each Bear, all but each Bear. Each
-        // at the player or at the planeswalker.
-        CHECK(actions.size() == (bears == 1 ? 4u : 16u));
-        CHECK(count_if_of<attack_action>(actions, [](const attack_action& a) { return a.attacker_ids.size() == 5; }) == 2);
+        // One Bear: each Brute at the player or the planeswalker, and the Bear at either or at home
+        // (2^5 x 3). Three Bears: 2^5 x 3^3, more than the cap.
+        CHECK(actions.size() == (bears == 1 ? 96u : legal_action_caps::attack_sets));
+        CHECK(count_if_of<attack_action>(actions, [](const attack_action& a) {
+            return a.attacker_ids.size() == 5 && a.planeswalker_ids.empty();
+        }) == 1);
     }
-    // Six possible attackers and a planeswalker: 127 declarations, cut off at attack_sets, no
+    // Six possible attackers and a planeswalker: 3^6 declarations, cut off at attack_sets, no
     // attack first.
     fixture f(deck, all);
     f.b.players[0].battlefield.clear();
@@ -611,7 +619,7 @@ void test_required_attackers(const std::vector<card>& deck, const std::vector<ca
 }
 
 // X and Phyrexian symbols come from the cost actually paid (a graveyard cost or a permission's
-// cost), and the engine's default Phyrexian payment is always listed (review regression).
+// cost), and each Phyrexian payment is listed once (review regression).
 void test_paid_costs(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "legal actions: X and Phyrexian symbols of the cost paid\n";
     fixture f(deck, all);
@@ -637,7 +645,7 @@ void test_paid_costs(const std::vector<card>& deck, const std::vector<card>& all
     }
     CHECK((graveyard_xs == std::set<int>{0, 1, 2, 3}));   // {X}{R} from {R}{R}{R}{G}
     CHECK((permission_xs == std::set<int>{0, 1}));        // {X}{X}{G}
-    // {G/P}: the default, mana or 2 life.
+    // {G/P}: mana or 2 life, each once.
     const auto life_picks = [&](auto is_spell) {
         std::set<std::vector<bool>> picks;
         for (const auto& each : actions) {
@@ -648,7 +656,7 @@ void test_paid_costs(const std::vector<card>& deck, const std::vector<card>& all
         }
         return picks;
     };
-    const std::set<std::vector<bool>> each_way{{}, {false}, {true}};
+    const std::set<std::vector<bool>> each_way{{false}, {true}};
     CHECK(life_picks([&](int id) { return id == with_life; }) == each_way);
     CHECK(life_picks([&](int id) { return id == in_hand; }) == each_way);
 }

@@ -329,6 +329,11 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::emblem_grant_keyword:   // lane P: resolution adds the lasting effect
         case effect_action::pay_energy:   // lane T: resolution asks and pays
         case effect_action::monstrosity:  // lane T: resolution knows its source
+        case effect_action::return_it_from_graveyard:   // resolution knows which card "it" is
+        case effect_action::shuffle_it_into_library:
+        case effect_action::owner_shuffles_graveyard:
+        case effect_action::play_from_graveyard:
+        case effect_action::exile_instead_of_graveyard:
             break;
         case effect_action::no_life_gain:   // lane T: only a player target; a creature "it" does nothing
             for (const auto& each : targets)
@@ -504,8 +509,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             if (const auto* cast = e.temporary_cast()) {
                 for (const target& each : targets) {
                     const int id = each.graveyard_id > 0 ? each.graveyard_id : each.exile_id;
+                    play_permission_terms terms;
+                    terms.alternatives = terms.only_graveyard_exiled = cast->plain_cast;
                     grant_temporary_cast_permission(b, controller, id, cast->alternate_cost,
-                                                    cast->exile_on_leave_stack);
+                                                    cast->exile_on_leave_stack, false, terms);
                 }
             }
             break;
@@ -543,7 +550,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                     const int added = e.action == effect_action::put_counters ? e.amount
                                                                               : object->counter_count(e.counter_kind);
                     const int before = object->counter_count(e.counter_kind);
-                    if (added > 0) object->counters[e.counter_kind] += added;
+                    if (added > 0) {
+                        object->counters[e.counter_kind] += added;
+                        object->counter_timestamps[e.counter_kind] = b.next_timestamp++;
+                    }
                     // Lore counters put on a Saga trigger its chapter abilities (rule 714.2c).
                     if (added > 0 && e.counter_kind == "lore") engine_detail::raise_lore_counters(b, id, before);
                 }

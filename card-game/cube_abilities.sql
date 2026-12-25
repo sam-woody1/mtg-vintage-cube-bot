@@ -529,7 +529,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target) VALU
 -- Duress: Target opponent reveals their hand. You choose a noncreature, nonland card from it. That
 -- player discards that card.
 INSERT INTO card_effects (card_id, position, event, action, amount, target, look_filter)
-    VALUES (1169, 1, 'cast', 'discard_chosen', 1, 'opponent', 'noncreature nonland');
+    VALUES (1169, 1, 'cast', 'discard_chosen', 1, 'target_opponent', 'noncreature nonland');
 
 -- Inquisition of Kozilek: Target player reveals their hand. You choose a nonland card from it with
 -- mana value 3 or less. That player discards that card.
@@ -916,15 +916,14 @@ INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_source, produ
 -- Generous Plunderer: Menace / At the beginning of your upkeep, you may create a Treasure token.
 -- When you do, target opponent creates a tapped Treasure token. / Whenever this creature attacks,
 -- it deals damage to defending player equal to the number of artifacts they control.
--- (The target opponent is chosen as the upkeep trigger goes on the stack; with one opponent it
--- is the same player the reflexive trigger would target.)
 INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
     (1199, 1, 'step_begins', 'any', 'you', 'upkeep'),
     (1199, 2, 'attacks', 'self', 'any', NULL);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id,
                           optional, condition, token_tapped, amount_from) VALUES
     (1199, 1, 'triggered', 'create_token', 1, 'you', 1, 3013, 1, NULL, NULL, NULL),
-    (1199, 2, 'triggered', 'create_token', 1, 'target_opponent', 1, 3013, NULL, 'if_you_did', 1, NULL),
+    (1199, 2, 'triggered', 'reflexive_trigger', 1, 'none', 1, NULL, NULL, 'if_you_did', NULL, NULL),
+    (1199, 1, 'reflexive', 'create_token', 1, 'target_opponent', 1, 3013, NULL, NULL, 1, NULL),
     (1199, 1, 'triggered', 'damage', 0, 'opponent', 2, NULL, NULL, NULL, NULL, 'recipient_artifacts');
 
 -- Glen Elendra Guardian: Flash / Flying / This creature enters with a -1/-1 counter on it. /
@@ -1036,7 +1035,8 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 -- Psychic Frog: Whenever this creature deals combat damage to a player or planeswalker, draw a
 -- card. / Discard a card: Put a +1/+1 counter on this creature. / Exile three cards from your
 -- graveyard: This creature gains flying until end of turn.
-INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1383, 1, 'deals_combat_damage', 'self');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, or_planeswalker)
+    VALUES (1383, 1, 'deals_combat_damage', 'self', 1);
 INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, discard_cost, exile_graveyard_cost)
     VALUES (1383, 1, '', 1, 0), (1383, 2, '', 0, 3);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind,
@@ -1125,8 +1125,8 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1139, 1, 'enters', 'self');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, look_filter,
                           link) VALUES
-    (1139, 1, 'triggered', 'look_hand', 0, 'opponent', 1, NULL, NULL, NULL),
-    (1139, 2, 'triggered', 'exile_chosen', 1, 'opponent', 1, 1, 'nonland', 'until_source_leaves');
+    (1139, 1, 'triggered', 'look_hand', 0, 'target_opponent', 1, NULL, NULL, NULL),
+    (1139, 2, 'triggered', 'exile_chosen', 1, 'previous_target', 1, 1, 'nonland', 'until_source_leaves');
 
 -- Mishra's Bauble: {T}, Sacrifice this artifact: Look at the top card of target player's library.
 -- Draw a card at the beginning of the next turn's upkeep.
@@ -1152,7 +1152,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_triggers (card_id, ability_index, event, subject)
     VALUES (1407, 1, 'enters', 'self'), (1407, 2, 'leaves_battlefield', 'self');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, look_filter, link) VALUES
-    (1407, 1, 'triggered', 'exile_chosen', 1, 'opponent', 1, 'nonland', 'exiled_with_source'),
+    (1407, 1, 'triggered', 'exile_chosen', 1, 'target_opponent', 1, 'nonland', 'exiled_with_source'),
     (1407, 1, 'triggered', 'return_linked', 0, 'none', 2, NULL, NULL);
 
 -- Stage 4 part 2: variable amounts.
@@ -1317,8 +1317,8 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (1061, '-1/-1', 1);
 INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, remove_counter_kind, remove_counter_count)
     VALUES (1061, 1, '{2}{U}', 'any', 1);
-INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, granted)
-    VALUES (1061, 1, 'deals_combat_damage', 'any', 'creature you_control', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, granted, or_planeswalker)
+    VALUES (1061, 1, 'deals_combat_damage', 'any', 'creature you_control', 1, 1);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1061, 1, 'activated', 'grant_trigger', 1, 'none', 1),
     (1061, 1, 'triggered', 'draw', 1, 'you', 1);
@@ -1739,7 +1739,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
          NULL, NULL, NULL, NULL),
     (4063, 1, 'activated', 'apply_continuous', 0, 'creature', 1, NULL, 1, NULL, 0, 'adjust_stats', -2, 0, 1, NULL),
     (4063, 2, 'activated', 'grant_temporary_cast', 0, 'own_graveyard_card', 2, 'instant|sorcery', NULL, NULL, 0,
-         NULL, NULL, NULL, NULL, 1),
+         NULL, NULL, NULL, NULL, 2),
     (4063, 3, 'activated', 'create_emblem', 4, 'you', 3, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL),
     (4063, 4, 'triggered', 'mill', 5, 'target_opponent', 4, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL);
 
@@ -2502,8 +2502,8 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1023, 1, 'enters', 'self');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, look_filter,
                           then_play, then_play_until, then_play_cost_increase, then_play_by_owner) VALUES
-    (1023, 1, 'triggered', 'look_hand', 0, 'opponent', 1, NULL, NULL, NULL, NULL, NULL, NULL),
-    (1023, 2, 'triggered', 'exile_chosen', 1, 'opponent', 1, 1, 'nonland', 'play', 'while_exiled', 2, 1);
+    (1023, 1, 'triggered', 'look_hand', 0, 'target_opponent', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1023, 2, 'triggered', 'exile_chosen', 1, 'previous_target', 1, 1, 'nonland', 'play', 'while_exiled', 2, 1);
 
 -- Practiced Scrollsmith: First strike / When this creature enters, exile target noncreature,
 -- nonland card from your graveyard. Until the end of your next turn, you may cast that card.
@@ -3796,14 +3796,14 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 
 -- Headliner Scarlett: Haste / When Headliner Scarlett enters, creatures target player controls can't
 -- block this turn. / At the beginning of your upkeep, exile the top card of your library face down.
--- You may look at and play that card this turn. (Exiled face up here: only its controller may play
--- it, and the opponent seeing it is the one difference.)
+-- You may look at and play that card this turn.
 INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step) VALUES
     (1219, 1, 'enters', 'self', 'any', NULL),
     (1219, 2, 'step_begins', 'any', 'you', 'upkeep');
-INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_play) VALUES
-    (1219, 1, 'triggered', 'cant_block', 0, 'player', 1, NULL),
-    (1219, 1, 'triggered', 'exile_library_top', 1, 'you', 2, 'play');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, then_play,
+                          exiled_face_down) VALUES
+    (1219, 1, 'triggered', 'cant_block', 0, 'player', 1, NULL, NULL),
+    (1219, 1, 'triggered', 'exile_library_top', 1, 'you', 2, 'play', 1);
 
 -- Sowing Mycospawn: Devoid / Kicker {1}{C} / When you cast this spell, search your library for a land
 -- card, put it onto the battlefield, then shuffle. / When you cast this spell, if it was kicked,
@@ -4921,11 +4921,12 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 
 -- Cloak and Dagger, Entwined: Deathtouch, lifelink / When Cloak and Dagger enter, choose target opponent and up to one
 -- target creature they control. They reveal their hand. You may exile a nonland card from their hand or the chosen
--- creature until Cloak and Dagger leave the battlefield. (With two players, the opponent is the only one.)
+-- creature until Cloak and Dagger leave the battlefield.
 INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1408, 1, 'enters', 'self');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional)
-    VALUES (1408, 1, 'triggered', 'choose_fighter', 0, 'creature', 1, 'opponent_controls', 1),
-           (1408, 2, 'triggered', 'exile_hand_or_chosen', 0, 'none', 1, NULL, NULL);
+    VALUES (1408, 1, 'triggered', 'look_hand', 0, 'target_opponent', 1, NULL, NULL),
+           (1408, 2, 'triggered', 'choose_fighter', 0, 'creature', 1, 'opponent_controls', 1),
+           (1408, 3, 'triggered', 'exile_hand_or_chosen', 0, 'none', 1, NULL, NULL);
 
 -- Black Widow, Super Spy: Menace / Whenever Black Widow deals combat damage to a player, that player exiles cards from
 -- the top of their library until they exile a nonland card. You may put a +1/+1 counter on Black Widow. If you don't,

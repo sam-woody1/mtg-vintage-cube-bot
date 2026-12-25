@@ -1,0 +1,6 @@
+static void go(const char*c,int pickrep,mana_pool m,int life=20){ Battle b=fresh(); b.players[0].life=life; put_in_hand(b,0,C(c)); bf(b,1,"Sol Ring"); cast(b,0,"Flash",pool_of(0,1,0,0,0,1)); b.players[0].mana=m; std::cout<<"Flash -> "<<c<<" (choice "<<pickrep<<")\n"; int asked=0;
+ for(int i=0;i<12;++i){ auto d=current_decision(b); if(d.kind==decision_kind::mana_payment){ asked++; show(b,6); auto v=mana_payment_for(b,0); std::cout<<"   pay-> "<<choose_mana_payment(b,0,v->request_id,true)<<"\n"; if(current_decision(b).kind==decision_kind::mana_payment) choose_mana_payment(b,0,v->request_id,false); continue;} if(d.kind==decision_kind::priority) { if(b.priority.stack.empty()) break; pass_priority(b,d.player);} else { auto a=legal_game_actions(b); size_t p= d.kind==decision_kind::replacement? (size_t)pickrep : a.size()-1; apply_game_action(b,a[p]); } }
+ P(asked); std::cout<<"   on battlefield: "; for(auto&o:b.players[0].battlefield) std::cout<<o.source->card_name<<"; "; std::cout<<" life "<<b.players[0].life<<" gy "<<b.players[0].graveyard.size()<<"\n"; }
+void probe(){ setup();
+ go("Griselbrand",0,pool_of(0,0,0,0,0,0)); go("Phyrexian Metamorph",0,pool_of(0,0,0,0,0,1)); go("Phyrexian Metamorph",1,pool_of(0,0,0,0,0,1)); go("Phyrexian Revoker",0,{}); go("True-Name Nemesis",0,{}); go("Anointed Peacekeeper",0,{}); 
+ DONE }

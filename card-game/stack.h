@@ -59,6 +59,7 @@ struct stack_entry {
     int id = 0;
     std::optional<card_identity> physical_card = std::nullopt;
     bool exile_on_leave_stack = false;
+    bool exile_only_from_graveyard = false;   // "if it would be put into your graveyard, exile it instead" only
     int x = 0;                   // the value chosen for {X} as the spell was cast
     int source_object_id = 0;    // the source object of an activated or triggered ability
     int event_object_id = 0;     // a triggered ability: the object its event happened to

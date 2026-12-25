@@ -89,10 +89,11 @@ void test_library_top(const std::vector<card>& deck, const std::vector<card>& al
     }
     const auto size = f.b.players[0].library.size();
     CHECK(!choose_library_card(f.b, 0, view->request_id, creature));
+    const int physical = engine_detail::identity_at(f.b, *engine_detail::locate_card(f.b, sorcery)).id;
     CHECK(choose_library_card(f.b, 0, view->request_id, sorcery));
     const auto& library = f.b.players[0].library;
-    // The card stays in the library (same object) and is now on top, above a shuffled library.
-    CHECK(library.size() == size && library.back().id == sorcery);
+    // The card stays in the library and is now on top, above a shuffled library.
+    CHECK(library.size() == size && library.back().identity.id == physical);
     CHECK(f.b.priority.stack.empty());
     CHECK(engine_detail::draw_card(f.b, 0) && f.b.players[0].hand.back().source->card_name == "Divination");
 }

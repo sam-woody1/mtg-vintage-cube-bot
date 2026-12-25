@@ -1,6 +1,7 @@
 #include "effects.h"
 #include "continuous_effects.h"
 #include "protection.h"
+#include "static_abilities.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -220,12 +221,34 @@ filter_subject card_filter_subject(const card& source, int controller, int x) {
     subject.types = source.types;
     subject.printed = &source;
     subject.colors = printed_colors(source);
-    subject.mana_value = source.cost.mana_value() + x * source.cost.x_count;   // rule 202.3e
+    subject.mana_value = source.mana_value() + x * source.cost.x_count;   // rules 202.3e, 709.4b
     if (source.has_type(card_type::creature)) {
         subject.power = source.power;
         subject.toughness = source.toughness;
     }
     subject.controller = controller;
+    return subject;
+}
+
+filter_subject card_filter_subject(const Battle& b, const card& source, int controller, int x) {
+    auto subject = card_filter_subject(source, controller, x);
+    for (const auto& ability : source.statics) {
+        if (ability.effect == static_effect::power_equals_count) {
+            subject.power = controlled_matching(b, controller, ability.object_filter, 0);
+        } else if (ability.effect == static_effect::stats_equal_domain) {
+            int domain = 0;
+            for (const char* type : {"Plains", "Island", "Swamp", "Mountain", "Forest"}) {
+                const auto& field = b.players[controller].battlefield;
+                domain += std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+                    return current_has_type(b, each, card_type::land) && current_has_subtype(b, each, type);
+                });
+            }
+            subject.power = subject.toughness = domain;
+        } else if (ability.effect == static_effect::stats_equal_graveyard_types) {
+            subject.power = graveyard_card_types(b);
+            subject.toughness = *subject.power + ability.amount;
+        }
+    }
     return subject;
 }
 
@@ -259,10 +282,6 @@ int controlled_matching(const Battle& b, int player, const target_filter& filter
 }
 
 namespace {
-filter_subject card_subject(const card& source, int controller, int x = 0) {
-    return card_filter_subject(source, controller, x);
-}
-
 filter_subject permanent_subject(const Battle& b, const permanent& object) {
     return permanent_filter_subject(b, object);
 }
@@ -291,7 +310,7 @@ bool finds_graveyard_card(const Battle& b, const target_spec& spec, int controll
                    (!creature_only || object.source->has_type(card_type::creature)) &&
                    (!permanent_only || std::any_of(object.source->types.begin(), object.source->types.end(),
                                                    is_battlefield_type)) &&
-                   passes(spec.filter, card_subject(object.source, owner), controller);
+                   passes(spec.filter, card_filter_subject(b, object.source, owner), controller);
         };
         const auto& graveyard = b.players[owner].graveyard;
         if (std::any_of(graveyard.begin(), graveyard.end(), matches)) return true;
@@ -303,7 +322,7 @@ bool finds_spell(const Battle& b, const target_spec& spec, int controller, int r
     return std::any_of(b.priority.stack.begin(), b.priority.stack.end(), [&](const stack_entry& entry) {
         return entry.id > 0 && entry.kind == stack_entry_kind::spell &&
                (required_id == 0 || entry.id == required_id) &&
-               passes(spec.filter, card_subject(entry.source, entry.controller, entry.x), controller);
+               passes(spec.filter, card_filter_subject(b, entry.source, entry.controller, entry.x), controller);
     });
 }
 
@@ -319,7 +338,7 @@ bool finds_ability(const Battle& b, int required_id = 0, int trigger_of = -1) {
 bool finds_exiled_card(const Battle& b, const target_spec& spec, int controller, int required_id = 0) {
     return std::any_of(b.exile.begin(), b.exile.end(), [&](const card_instance& object) {
         return object.id > 0 && (required_id == 0 || object.id == required_id) &&
-               passes(spec.filter, card_subject(object.source, object.identity.owner), controller);
+               passes(spec.filter, card_filter_subject(b, object.source, object.identity.owner), controller);
     });
 }
 

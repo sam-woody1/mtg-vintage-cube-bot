@@ -25,7 +25,7 @@
 === lands left out
 @ legal_actions.cpp
 <<<
-                probe(play_action{object.id});
+probe(play_action{object.id});
 >>>
 
 === adventures left out
@@ -170,7 +170,7 @@ std::vector<int> x_values(int upper) { return range(0, std::clamp(upper - 1, 0, 
 === canonical attacks without all but one
 @ legal_actions.cpp
 <<<
-                declarations.push_back(with_required(rest));
+declarations.push_back(with_required(rest));
 >>>
 
 === canonical blocks without pairs
@@ -237,7 +237,7 @@ std::vector<int> x_values(int upper) { return range(0, std::clamp(upper - 1, 0, 
 === searches never find nothing
 @ legal_actions.cpp
 <<<
-        probe(search_action{search->request_id, std::nullopt});
+probe(search_action{search->request_id, std::nullopt});
 >>>
 
 === scry keeps the order seen
@@ -353,7 +353,7 @@ std::vector<int> x_values(int upper) { return range(0, std::clamp(upper - 1, 0, 
 === canonical attacks without the creatures that must attack
 @ legal_actions.cpp
 <<<
-            for (int id : able) declarations.push_back(with_required({id}));
+for (int id : able) declarations.push_back(with_required({id}));
 >>>
             for (int id : able) declarations.push_back({id});
 

@@ -22,6 +22,10 @@ struct permanent_characteristics {
 };
 
 bool add_continuous_effect(Battle& b, const continuous_effect& effect);
+namespace engine_detail {
+// An attacking or blocking permanent that isn't a creature is removed from combat (rule 506.4).
+void remove_noncreatures_from_combat(Battle& b);
+}
 void expire_continuous_effects(Battle& b);
 // Ends what lasts "until your next turn" as `player`'s turn begins.
 void expire_until_turn_of(Battle& b, int player);

@@ -165,14 +165,16 @@
 === power_equals_count counts printed types
 @ continuous_effects.cpp
 <<<
-                if (matches_filter(active.ability->object_filter, projected_subject(other), active.source->controller))
+if (matches_filter(active.ability->object_filter, projected_subject(other),
+                                       active.source->controller))
 >>>
                 if (matches_filter(active.ability->object_filter, projected_subject(printed(*other.object)), active.source->controller))
 
 === power_equals_count for the other player
 @ continuous_effects.cpp
 <<<
-                if (matches_filter(active.ability->object_filter, projected_subject(other), active.source->controller))
+if (matches_filter(active.ability->object_filter, projected_subject(other),
+                                       active.source->controller))
 >>>
                 if (matches_filter(active.ability->object_filter, projected_subject(other), 1 - active.source->controller))
 

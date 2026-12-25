@@ -64,14 +64,14 @@ struct tap_action { int object_id; };
 struct graveyard_cast_action {
     int object_id;
     std::vector<target> targets{};
-    std::optional<mana_pool> allocation;
+    std::optional<mana_pool> allocation{};
     cost_choice choice{};
 };
 struct permitted_cast_action {
     int object_id;
     int permission_id;
     std::vector<target> targets{};
-    std::optional<mana_pool> allocation;
+    std::optional<mana_pool> allocation{};
     cost_choice choice{};
 };
 // Cast a copy of the prepare spell of a prepared permanent the player controls (object_id).
@@ -133,39 +133,45 @@ std::optional<std::size_t> replay_game(Battle& b, const game_setup& setup,
                                        const std::vector<game_action>& actions);
 
 // Limits on legal_game_actions for choices whose full space is too large to list. Each family of
-// combinations is walked in a fixed (lexicographic) order and cut off at its cap, so the same
-// game always gives the same list. Every hard-coded limit of the enumerator is here.
+// combinations has a fixed order, and when it is larger than its cap, that many of them spread
+// evenly over the whole order are listed: the same game always gives the same list, both seats get
+// the same choices in mirrored positions, and no card or creature is always in or always out.
+// apply_game_action accepts any legal action, listed or not. Every hard-coded limit of the enumerator is here.
 namespace legal_action_caps {
-constexpr int max_x = 10;                  // X (and "pay X life", loyalty -X) runs 0..min(this, what is affordable)
-constexpr std::size_t target_sets = 48;    // target combinations per way of casting or activating
-constexpr std::size_t target_rows = 384;   // rows of the per-target product looked at for those (repeats dropped)
+constexpr int max_x = 20;                  // X (and "pay X life", loyalty -X): every value up to this, then every fifth,
+                                           // the opponent's life total and the most that is affordable
+constexpr std::size_t target_sets = 96;    // target combinations per way of casting or activating
+constexpr std::size_t target_rows = 1024;  // rows of the per-target product looked at for those (repeats dropped)
 // For one way of casting or activating: after this many target sets in a row are refused with none
 // accepted, the rest are skipped (they fail for a reason the targets don't change, such as mana).
 constexpr int refusals_before_giving_up = 2;
 constexpr std::size_t cost_variants = 96;  // cost choices (modes, alternative costs, sacrifices, ...) per card or ability
+constexpr std::size_t cost_variants_built = 4096;   // the cost choices put together before those are picked
 constexpr std::size_t card_sets = 64;      // subsets of cards or permanents (discards, bottoms, sacrifices, picks)
-constexpr std::size_t cost_card_sets = 8;  // subsets for one cost component (pitch, discard, exile, return, crew)
-constexpr std::size_t sacrifice_rows = 32; // rows of the "sacrifice a ..." product looked at (repeats dropped)
+constexpr std::size_t ordered_card_sets = 128;   // cards put on top of the library in any order
+constexpr std::size_t cost_card_sets = 16; // sets of two or more for one cost component (pitch, discard, exile, return,
+                                           // crew); a single card or permanent: card_sets
+constexpr std::size_t sacrifice_rows = 64; // rows of the "sacrifice a ..." product looked at (repeats dropped)
 constexpr std::size_t crew_subsets_scanned = 512;  // crew sets looked at for minimal ones (after the strongest-first set)
 constexpr int phyrexian_all_up_to = 3;     // every life/mana pick up to this many Phyrexian symbols; then all mana,
-                                           // all life (and always the engine's default)
-// Attacks: every subset of up to attack_all_subsets_up_to creatures, beyond that none, all, each
-// alone and all but one (each with the creatures that must attack). A declaration sends every
-// attacker at the defending player or every attacker at one planeswalker, never a mix.
-constexpr std::size_t attack_all_subsets_up_to = 6;
-constexpr std::size_t attack_sets = 96;    // attack declarations listed (legal ones counted)
-constexpr std::size_t block_sets = 96;     // block declarations (every combination when they fit, then canonical ones)
+                                           // all life and the engine's default
+// Attacks: every way to send each creature at the player, at a planeswalker or nowhere when there are
+// at most attack_sets; beyond that none, all, each alone and all but one (each at one defender, with
+// the creatures that must attack), then others spread over all of them.
+constexpr std::size_t attack_sets = 256;   // attack declarations listed (legal ones counted)
+constexpr std::size_t block_sets = 256;    // block declarations (every combination when they fit, or canonical ones and others)
 constexpr std::size_t block_pairs = 16;    // canonical blocks: pairs of blockers per attacker (for menace)
-constexpr std::size_t damage_sets = 48;    // combat damage assignments
+constexpr std::size_t damage_sets = 96;    // combat damage assignments
+constexpr std::size_t damage_splits = 48;  // ways to split one attacker's damage, besides the canonical ones
 constexpr std::size_t look_sets = 64;      // library_look arrangements
 constexpr std::size_t scry_orders_up_to = 3;  // scry/surveil: every order of the cards kept on top, up to this many
 constexpr int scry_split_cards = 6;        // scry/surveil: top/away splits of this many first cards (after all top, all away)
 constexpr int arrange_orders_up_to = 4;    // arrange: every order up to this many cards, then canonical ones
 constexpr std::size_t distributions = 48;  // damage prevention distributions
 // A divided amount (Fury, Pyrokinesis): for each way of casting or putting the ability on the
-// stack, at most this many (targets, division) pairs with two or more targets, the targets in
-// the order listed and the shares in lexicographic order. One target or none is always listed.
-constexpr std::size_t divisions = 48;
+// stack, at most this many (targets, division) pairs with two or more targets, each number of targets
+// getting its share. One target or none is always listed.
+constexpr std::size_t divisions = 128;
 constexpr int max_replicate = 10;          // replicate paid 0..min(this, what is affordable) times
 constexpr std::size_t copy_target_sets = 48;  // target choices for a copy of a spell (keeping them comes first)
 }

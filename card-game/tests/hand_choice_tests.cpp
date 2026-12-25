@@ -163,7 +163,7 @@ void test_discard_every_hand(const std::vector<card>& deck, const std::vector<ca
 void test_choose_several(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto hand = f.set_hand(1, {"Divination", "Grizzly Bear", "Mindpry Hex", "Grim Rummage"});
-    CHECK(f.cast("Petty Extortion"));
+    CHECK(f.cast("Petty Extortion", {{1, -1}}));
     const auto view = hand_choice_for(f.b, 0);
     CHECK(view && view->count == 2 && !view->cards[1].eligible);
     if (!view) return;
@@ -175,7 +175,7 @@ void test_choose_several(const std::vector<card>& deck, const std::vector<card>&
     // Fewer qualifying cards than the count: the ones there are go.
     fixture g(deck, all);
     g.set_hand(1, {"Divination", "Grizzly Bear"});
-    CHECK(g.cast("Petty Extortion"));
+    CHECK(g.cast("Petty Extortion", {{1, -1}}));
     CHECK(!hand_choice_for(g.b, 0) && g.in_graveyard(1, 1, "Divination") && g.b.players[1].hand.size() == 1);
 }
 

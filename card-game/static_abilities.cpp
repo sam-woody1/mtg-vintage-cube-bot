@@ -14,9 +14,10 @@ constexpr card_type every_card_type[] = {card_type::creature, card_type::instant
 
 // A timed "loses all abilities" effect on this permanent. Statics are not consulted here, so
 // computing characteristics never loops (see the design doc).
-bool lost_abilities(const Battle& b, const permanent& source) {
+bool lost_abilities(const Battle& b, const permanent& source, int since = 0) {
     return std::any_of(b.continuous_effects.begin(), b.continuous_effects.end(), [&](const continuous_effect& effect) {
-        if (effect.change.operation != continuous_operation::remove_abilities) return false;
+        if (effect.change.operation != continuous_operation::remove_abilities || effect.timestamp < since) return false;
+        if (effect.while_source_id != 0 && !find_permanent(b, effect.while_source_id)) return false;   // it has ended
         if (effect.target_id != 0) return effect.target_id == source.id;
         const auto& filter = effect.filter;
         return (!filter.controller || *filter.controller == source.controller) &&
@@ -31,13 +32,21 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
         case static_condition::none: return true;
         case static_condition::delirium: return has_delirium(b, source.controller);
         case static_condition::entered_this_turn: return source.entered_turn == b.turn_number;
-        // Printed characteristics: computing characteristics reads statics, so it can't read them.
+        // Current characteristics. Computing them reads statics, this one included: asked again from
+        // inside that, the printed ones answer (no condition in the cube depends on another's).
         case static_condition::control: {
+            static thread_local bool computing = false;
+            const bool nested = computing;
+            computing = true;
             const auto& field = b.players[source.controller].battlefield;
-            return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
-                return matches_filter(ability.condition_filter, card_filter_subject(each.source, each.controller),
+            const bool found = std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+                return matches_filter(ability.condition_filter,
+                                      nested ? card_filter_subject(each.source, each.controller)
+                                             : permanent_filter_subject(b, each),
                                       source.controller);
             });
+            computing = nested;
+            return found;
         }
         case static_condition::hand_at_most:
             return static_cast<int>(b.players[source.controller].hand.size()) <= ability.condition_count;
@@ -83,13 +92,19 @@ bool has_city_blessing(const Battle& b, int player) {
                         [&](const permanent& each) { return current_has_keyword(b, each, keyword::ascend); }));
 }
 
-std::vector<active_static> active_statics(const Battle& b) {
+std::vector<active_static> active_statics(const Battle& b, bool characteristics) {
     std::vector<active_static> result;
     for (const auto& player : b.players)
         for (const auto& source : player.battlefield) {
-            if (source.source->statics.empty() || lost_abilities(b, source)) continue;
-            for (const auto& ability : source.source->statics)
+            if (source.source->statics.empty()) continue;
+            const bool lost = lost_abilities(b, source);
+            if (lost && !characteristics) continue;
+            for (const auto& ability : source.source->statics) {
+                if (lost && ability.effect != static_effect::add_subtype &&
+                    ability.effect != static_effect::become_creature)
+                    continue;
                 if (condition_holds(b, ability, source)) result.push_back({&source, &ability});
+            }
         }
     return result;
 }
@@ -227,6 +242,10 @@ bool may_play_from_library_top(const Battle& b, int player) {   // lane Y
     return false;
 }
 
+bool lost_abilities_since(const Battle& b, const permanent& object, int timestamp) {
+    return lost_abilities(b, object, timestamp);
+}
+
 int draws_allowed_per_turn(const Battle& b, int player) {
     int allowed = INT_MAX;
     for (const auto& active : active_statics(b))
@@ -359,11 +378,11 @@ bool has_mayhem(const Battle& b, int player, const card_instance& object) {
 }
 
 // (Lane Y, Serra Paragon: a land too, if the filter names lands: it is played, not cast.)
-int graveyard_cast_source(const Battle& b, int player, const card& c) {
+int graveyard_cast_source(const Battle& b, int player, const card& c, int x) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::grant_graveyard_cast && active.source->controller == player &&
             active.source->graveyard_cast_turn != b.turn_number &&
-            matches_filter(active.ability->spell_filter, card_filter_subject(c, player), player))
+            matches_filter(active.ability->spell_filter, card_filter_subject(c, player, x), player))
             return active.source->id;
     return 0;
 }

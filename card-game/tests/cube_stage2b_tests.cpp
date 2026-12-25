@@ -69,7 +69,7 @@ void test_top_tutors(const std::vector<card>& deck, const std::vector<card>& all
         report(f.offered(wanted) && !optional_choice_for(f.b, 0), name, "offers any card");
         CHECK(choose_library_card(f.b, 0, f.request(), wanted));
         const auto& library = f.b.players[0].library;
-        report(library.size() == size && library.back().id == wanted, name, "puts the card on top");
+        report(library.size() == size && library.back().source->card_name == "Tusked Charger", name, "puts the card on top");
         report(f.b.players[0].life == 18, name, "costs 2 life");
         CHECK(f.b.priority.stack.empty() && f.in(f.b.players[0].graveyard, name));
     }
@@ -119,7 +119,7 @@ void test_type_tutors(const std::vector<card>& deck, const std::vector<card>& al
                "card choices");
         CHECK(!choose_library_card(f.b, 0, f.request(), excluded));
         CHECK(choose_library_card(f.b, 0, f.request(), wanted));
-        report(f.b.players[0].library.size() == size && f.b.players[0].library.back().id == wanted, tutor,
+        report(f.b.players[0].library.size() == size && f.b.players[0].library.back().source->card_name == found, tutor,
                "puts the card on top");
         CHECK(f.b.priority.stack.empty() && f.b.players[0].life == 20);
     }

@@ -20,6 +20,15 @@ bool valid_player(int player) {
     return player >= 0 && player < 2;
 }
 
+} // namespace
+
+bool last_had_keyword(const Battle& b, int object_id, keyword ability) {
+    const auto known = b.last_known_keywords.find(object_id);
+    return known != b.last_known_keywords.end() &&
+           std::find(known->second.begin(), known->second.end(), ability) != known->second.end();
+}
+
+namespace {
 bool applies(const prevention_effect& effect, const damage_hit& hit) {
     if (hit.amount <= 0 || !hit.preventable) return false;
     return effect.recipient ? effect.remaining > 0 && *effect.recipient == hit.recipient : hit.combat;
@@ -39,6 +48,7 @@ std::vector<std::size_t> matching_hits(const damage_batch& batch, const preventi
 // The controller of a damage source that has `ability`, or -1 if it doesn't have it.
 int keyword_source_controller(const Battle& b, int source_id, keyword ability) {
     if (source_id <= 0) return -1;
+    const auto last_had = [&](int id) { return last_had_keyword(b, id, ability); };
     for (const auto& player : b.players)
         for (const auto& object : player.battlefield)
             if (object.id == source_id)
@@ -49,9 +59,14 @@ int keyword_source_controller(const Battle& b, int source_id, keyword ability) {
             for (const auto& object : player.battlefield)
                 if (object.id == entry.source_object_id)
                     return current_has_keyword(b, object, ability) ? object.controller : -1;
-        return entry.source->has_keyword(ability) ? entry.controller : -1;
+        // A permanent that has left: as it last existed. Anything else: the spell or card itself.
+        const bool has = b.last_known_power.count(entry.source_object_id) != 0 ? last_had(entry.source_object_id)
+                                                                               : entry.source->has_keyword(ability);
+        return has ? entry.controller : -1;
     }
-    return -1;
+    // A permanent that has left deals the damage itself ("that creature deals damage").
+    const auto known = b.last_known_copiable.find(source_id);
+    return known != b.last_known_copiable.end() && last_had(source_id) ? known->second.controller : -1;
 }
 
 int lifelink_player(const Battle& b, int source_id) {
@@ -68,6 +83,8 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
         else found->second = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
                                                                        std::int64_t{found->second} + amount));
     };
+    struct life_gain { int source_id, player, amount; };
+    std::vector<life_gain> gains;
     int combat_batch = 0;   // combat damage dealt to players at the same time ("one or more creatures")
     // Lane W (Wolverine): "instead that damage is dealt, but all other damage already dealt to him is
     // healed": the damage dealt at the same time replaces what was marked before it.
@@ -85,8 +102,13 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
         if (dealt && hit.combat &&
             std::find(combat_dealers.begin(), combat_dealers.end(), hit.source_id) == combat_dealers.end())
             combat_dealers.push_back(hit.source_id);
-        if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer))
-            engine_detail::player_gains_life(b, gainer, hit.amount);
+        // Lifelink: one life gain for each source, however many it damages at once (rule 119.9).
+        if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer)) {
+            const auto found = std::find_if(gains.begin(), gains.end(),
+                                            [&](const life_gain& each) { return each.source_id == hit.source_id; });
+            if (found == gains.end()) gains.push_back({hit.source_id, gainer, hit.amount});
+            else found->amount += hit.amount;
+        }
         // Infect (rule 702.90): damage to a player gives that many poison counters instead of losing
         // life, and damage to a creature puts that many -1/-1 counters on it instead of being marked.
         const bool infect = valid_player(keyword_source_controller(b, hit.source_id, keyword::infect));
@@ -109,6 +131,15 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
             // is also a creature is dealt damage as a creature too.
             note_damaged(object->id, hit.amount);
             if (current_has_type(b, *object, card_type::planeswalker)) {
+                if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
+                    engine_detail::game_event event{trigger_event::deals_combat_damage, source->id, object->controller};
+                    event.object = permanent_filter_subject(b, *source);
+                    event.amount = hit.amount;
+                    if (combat_batch == 0) combat_batch = b.next_event_batch++;
+                    event.batch = combat_batch;
+                    event.recipient_id = object->id;
+                    engine_detail::raise_event(b, event);
+                }
                 const int removed = std::min(object->counter_count("loyalty"), hit.amount);
                 if (removed > 0 && (object->counters["loyalty"] -= removed) == 0) object->counters.erase("loyalty");
                 if (!current_has_type(b, *object, card_type::creature)) continue;
@@ -130,6 +161,7 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
             }
         }
     }
+    for (const auto& gain : gains) engine_detail::player_gains_life(b, gain.player, gain.amount);
     for (const auto& [id, amount] : damaged) {
         const permanent* object = find_permanent(b, id);
         if (!object) continue;

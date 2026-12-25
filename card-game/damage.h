@@ -22,6 +22,8 @@ struct damage_hit {
     bool preventable = true;
 };
 
+// Whether a permanent that has left the battlefield had this keyword (lifelink, deathtouch or infect) then.
+bool last_had_keyword(const Battle& b, int object_id, keyword ability);
 bool add_damage_shield(Battle& b, damage_recipient recipient, int amount, std::string source);
 bool prevent_combat_damage_this_turn(Battle& b, std::string source);
 

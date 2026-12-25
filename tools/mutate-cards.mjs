@@ -11,9 +11,11 @@
 // card (id >= 1000): each effect row deleted, each positive amount raised by one, each
 // activated or mana ability made to cost {1} more or to flip its tap cost. Survivors of --auto
 // can be equivalent mutants; review them. The test binary's DLLs must be on PATH.
+// --only LIST runs only the mutations whose labels are in LIST (a file of earlier SURVIVED lines).
+// A mutation the engine tests miss is tried on the rules audit suite too (rules_audit_tests).
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
@@ -21,11 +23,14 @@ const args = process.argv.slice(2);
 let build = "card-game/build-cube";
 const files = [];
 let auto = false;
+let only = null;
 let jobs = availableParallelism();
 for (let i = 0; i < args.length; ++i) {
   if (args[i] === "--build") build = args[++i];
   else if (args[i] === "--jobs") jobs = Number(args[++i]);
   else if (args[i] === "--auto") auto = true;
+  else if (args[i] === "--only") only = new Set(readFileSync(args[++i], "utf8").split(/\r?\n/)
+    .map((line) => line.replace(/^\s*SURVIVED\s+/, "").trim()).filter(Boolean));
   else files.push(args[i]);
 }
 if (files.length === 0 && !auto) {
@@ -38,6 +43,8 @@ if (!Number.isInteger(jobs) || jobs < 1) {
 }
 
 const exeName = process.platform === "win32" ? "card_engine_tests.exe" : "card_engine_tests";
+const auditName = exeName.replace("card_engine_tests", "rules_audit_tests");
+const audit = existsSync(resolve(build, auditName));
 const work = mkdtempSync(join(tmpdir(), "card-mutants-"));
 const pristine = join(work, "pristine.db");
 copyFileSync(resolve(build, "cards.db"), pristine);
@@ -46,6 +53,7 @@ const workers = Array.from({ length: jobs }, (_, i) => {
   const folder = join(work, `worker-${i}`);
   mkdirSync(folder);
   copyFileSync(resolve(build, exeName), join(folder, exeName));
+  if (audit) copyFileSync(resolve(build, auditName), join(folder, auditName));
   return folder;
 });
 
@@ -76,11 +84,30 @@ function runTests(folder, sql = "") {
   });
 }
 
+// The rules audit suite: exit 0 means every check passed, 1 that one failed.
+function runAudit(folder) {
+  return new Promise((done) => {
+    const child = spawn(join(folder, auditName), [], { cwd: folder, stdio: "ignore",
+      env: { ...process.env, CARD_TESTS_FAIL_FAST: "1" } });
+    child.on("error", (error) => done({ kind: "crashed", detail: error.message }));
+    child.on("close", (status) => done(status === 0 ? { kind: "passed", detail: "audit" }
+      : status === 1 ? { kind: "failed", detail: "rules audit" } : { kind: "crashed", detail: `rules audit exit ${status}` }));
+  });
+}
+async function runBoth(folder, sql) {
+  const result = await runTests(folder, sql);
+  return result.kind === "passed" && audit ? runAudit(folder) : result;
+}
+
 copyFileSync(pristine, join(workers[0], "cards.db"));
 const baseline = await runTests(workers[0]);
 baselineDone = true;
 if (baseline.kind !== "passed") {
   console.error(`Baseline does not pass: ${baseline.detail}`);
+  process.exit(1);
+}
+if (audit && (await runAudit(workers[0])).kind !== "passed") {
+  console.error("The rules audit suite does not pass");
   process.exit(1);
 }
 
@@ -116,6 +143,7 @@ const groups = files.map((file) => [basename(file), readFileSync(file, "utf8").s
   return [[line.slice(0, bar).trim(), line.slice(bar + 1).trim()]];
 })]);
 if (auto) groups.push(["auto (cube card rows)", autoMutations()]);
+if (only) for (const group of groups) group[1] = group[1].filter(([label]) => only.has(label));
 
 // Applies one mutation to the worker's own cards.db. Returns why it is broken, or null.
 function prepare(folder, sql) {
@@ -169,7 +197,7 @@ await Promise.all(workers.map(async (folder) => {
   while (next < queue.length) {
     const index = next++;
     const why = prepare(folder, queue[index].sql);
-    results[index] = why ? { kind: "broken", detail: why } : await runTests(folder, queue[index].sql);
+    results[index] = why ? { kind: "broken", detail: why } : await runBoth(folder, queue[index].sql);
     flush();
   }
 }));

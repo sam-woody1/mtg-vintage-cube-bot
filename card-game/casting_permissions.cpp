@@ -75,3 +75,16 @@ void engine_detail::expire_cast_permissions(Battle& b) {
         return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
     }), permissions.end());
 }
+
+bool may_look_at_exiled(const Battle& b, int viewer, const card_instance& object) {
+    if (!object.face_down) return true;
+    if (std::any_of(b.cast_permissions.begin(), b.cast_permissions.end(), [&](const temporary_cast_permission& each) {
+            return each.player == viewer && each.object_id == object.id;
+        }))
+        return true;
+    if (viewer < 0 || viewer > 1) return false;
+    const auto& field = b.players[viewer].battlefield;
+    return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+        return std::find(each.hidden_cards.begin(), each.hidden_cards.end(), object.identity.id) != each.hidden_cards.end();
+    });
+}

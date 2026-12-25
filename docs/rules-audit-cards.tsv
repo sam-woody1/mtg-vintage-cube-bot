@@ -1,0 +1,553 @@
+cube line	card	status	evidence
+2	Descendant of Storms	OK	attack trigger, may pay {1}{W}, endure 1 counter-or-Spirit; c1_t; existing tests: stage7t
+3	Giver of Runes	OK	another, you control, colorless or color, end of turn; c1_p; existing tests: stage3a
+4	Guide of Souls	OK	another creature ETB life+energy, may pay EEE, reflexive target attacking, counters, flying counter, Angel in addition, lasting; c1_i c1_j; existing tests: stage7w
+5	Mother of Runes	OK	you control, own choice of color, sick rules; used in c1_l c1_d; existing tests: stage3a,stage7s,stage7u
+6	Ocelot Pride	LIMIT	first strike, lifelink, ascend, end step gained life, copies: ok in c1_b; c1-4 (copied Incubator has no back face), c1-15; existing tests: stage8b (copies are created one at a time: c1-15)
+7	Thraben Inspector	OK	ETB Clue, Clue {2} sac draw; c1_f; existing tests: stage3c
+8	Spectacular Spider-Man	OK	flash, {1} flying, sac: only creatures present get hexproof+indestructible; c1_p; existing tests: stage7c
+9	Cathar Commando	OK	flash, sac cost, artifact or enchantment; c1_i; existing tests: stage3a
+10	Containment Priest	FIXED	nontoken, uncast, exile; tokens and cast ok, manifest c1_b; c1-2 (judged by the printed front face); existing tests: stage7a
+11	Jacked Rabbit	OK	ravenous X counters, draw at 5 not 4, tokens = power with last known info; c1_p (X seen by other cards: c1-7, c1-8); existing tests: stage4b
+12	Lion Sash	OK	any graveyard, permanent card only, per-counter bonus, reconfigure, detach when host dies; c1_l; existing tests: stage7u
+13	Luminarch Aspirant	OK	your combat, you control; c1_t; existing tests: stage3b
+14	Phelia, Exuberant Shepherd	OK	another nonland up to one, next end step, owner control, counter only if under yours; c1_f; existing tests: stage7l
+15	Selfless Spirit	OK	sac cost, indestructible until end of turn; read, similar 1008 in c1_p; existing tests: stage3f
+16	Stoneforge Mystic	OK	may search Equipment, reveal, {1}{W}{T} from hand; c1_t; existing tests: stage6b
+17	Thalia, Guardian of Thraben	OK	first strike, each noncreature spell +{1}, also free casts; c1_e; existing tests: stage5a,stage7r
+18	Voice of Victory	FIXED	mobilize 2 tokens, sacrificed next end step, opponents only on your turn: ok c1_o; c1-10 (tokens cannot attack a planeswalker); existing tests: stage7t
+19	Adeline, Resplendent Cathar	FIXED	vigilance, CDA on battlefield, whenever you attack, tapped token; c1-10, c1-13; existing tests: stage7i
+20	Agent Bishop, Man in Black	OK	your combat, up to two different targets any creature; c1_t; existing tests: stage3d
+21	Anointed Peacekeeper	FIXED	vigilance, look at hand, name, spells of opponents +2, abilities +2 not mana: ok c1_l; c1-3 (token copy), c1-14 (leaks library); existing tests: stage7y
+22	Cosmogrand Zenith	OK	second spell only, both modes, yours only; c1_i; existing tests: stage7o,stage7q
+23	Elite Spellbinder	FIXED	flying, may exile nonland, owner may play, +{2}: ok c1_b; c1-9 (not a target), c1-5 (no Adventure); existing tests: stage7j
+24	Enduring Innocence	FIXED	lifelink, other power<=2, once each turn, returns as noncreature: ok c1_m; c1-2 (Priest exiles it); existing tests: stage8a
+25	Flickerwisp	OK	another target permanent, next end step, owner control; c1_f; existing tests: stage2h
+26	Loran of the Third Path	OK	vigilance, up to one, {T} both draw, target opponent; c1_m; existing tests: stage3f
+27	Monastery Mentor	OK	prowess, noncreature cast token with prowess; c1_t; existing tests: stage3c
+28	Sage of the Skies	OK	second-spell copy, token, not created, not a cast; c1_i; existing tests: stage7o
+29	Sanguine Evangelist	OK	battle cry, enters or dies Bat; c1_b (enters), dies; c1_t; existing tests: stage3d
+30	Skyclave Apparition	OK	up to one, nonland nontoken, MV<=4, leaves: owner Illusion X, early death; c1_g; existing tests: stage7l
+31	Auriok Salvagers	OK	artifact MV<=1 own graveyard; c1_t; existing tests: stage2
+32	Hero of Bladehold	FIXED	battle cry excludes itself, two tapped attacking Soldiers: ok; c1-10; existing tests: stage3d
+33	Palace Jailer	OK	monarch, opponent creature, until an OPPONENT becomes the monarch; c1_f; existing tests: stage7l
+34	Serra Paragon	FIXED	once each own turn, land or permanent MV<=3, granted dies trigger; c1-7 (X ignored); existing tests: stage8b
+35	Solitude	OK	up to one other, controller gains power, evoke white pitch, sacrificed; c1_d; existing tests: stage5b
+36	Summon: Good King Mog XII	OK	I, II, III, IV, copy of non-Saga token with doubling, other Moogles, sacrificed; c1_m; existing tests: stage8b
+37	Eagles of the North	OK	flying, team +1/+0 first strike, plainscycling {1}; c1_t; existing tests: stage7c
+38	The Wandering Emperor	OK	flash, loyalty 3 (confirmed in other card listings), instant speed the turn it enters, three abilities; c1_t; existing tests: stage6a,stage7i
+39	Elspeth, Storm Slayer	OK	doubling, +1, 0 with flying until your next turn on those creatures only, -3; c1_o; existing tests: stage7o
+40	Enlightened Tutor	OK	artifact or enchantment, shuffle then top; c1_i; c1_t; existing tests: stage2b
+41	Path to Exile	OK	any creature, its controller may, basic tapped; c1_t; existing tests: stage7a
+42	Swords to Plowshares	OK	controller gains power, counters and negative power; c1_d; existing tests: stage3e,stage5b,stage7u
+43	Get Lost	OK	three types, controller two Maps (c1_p), Map explore sorcery speed read; existing tests: stage7f
+44	Reprieve	OK	spell to owner hand (uncounterable too), draw; read (on Jace-cast spells: c1-12); existing tests: stage2e
+45	Unexpectedly Absent	OK	nonland, owner library beneath X, X above size, token; c1_l; existing tests: stage4b
+46	Oust	OK	owner library second from top, controller +3; c1_p; existing tests: stage3f
+47	Prismatic Ending	OK	converge counts colors not X or colorless, nonland; c1_p; existing tests: stage7f
+48	Balance	OK	lands, then cards, then creatures, each chooses own; c1_h; existing tests: stage7t
+49	Exorcise	OK	artifact, enchantment or creature power>=4 with counters; c1_p; existing tests: stage2
+50	Winds of Abandon	OK	not yours, controller searches, overload hits hexproof, tapped basics; c1_h; existing tests: stage8b
+51	Council's Judgment	OK	you first, both vote among nonland permanents you do not control, ties all exiled, untargeted; c1_h; existing tests: stage7r
+52	Sunfall	OK	all creatures with tokens and indestructible, incubate X, transform; c1_h (copied Incubator: c1-4); existing tests: stage8b
+53	Portable Hole	OK	nonland opponent MV<=2, until leaves, leaves early; c1_i; existing tests: stage4a,stage7u
+54	Glimmer Lens	OK	Rebel attached, draw only with another attacker, equip; c1_o; existing tests: stage7p
+55	Staff of the Storyteller	OK	Spirit, one counter per creation, cost removes counter; c1_b c1_i c1_o; existing tests: stage3d
+56	The Mind Stone	OK	indestructible, mana, harness, own end step blink; c1_h; existing tests: stage8a
+57	Aang's Iceberg	OK	flash, another up to one, until leaves, waterbend with sick creature, scry; c1_h; existing tests: stage8b
+58	Parallax Wave	OK	fading 5, sacrificed when it cannot, free exile, returns, stack trick; c1_h c1_i; existing tests: stage4e,stage7e
+59	Leyline Binding	OK	flash, domain reduces generic, nonland opponent, until leaves; c1_p; existing tests: stage7l
+60	Figure of Destiny	OK	three stages, conditions on resolution, going back; c1_l; existing tests: stage7h
+61	Flitterwing Nuisance	FIXED	flying, -1/-1 counter, cost, this turn: ok for players; c1-11 (planeswalker damage); existing tests: stage4e
+62	Faerie Mastermind	OK	flash flying, second card each turn once, each player draws; c1_e; existing tests: stage3a
+63	Jace, Vryn's Prodigy	FIXED	loot, five cards, flips; +1 -2/-0, -9 emblem ok c1_j; c1-2, c1-6, c1-12; existing tests: stage6e
+64	Malcolm, Alluring Scoundrel	FIXED	chorus counter, loot, four counters free cast; c1-5 (no Adventure face); existing tests: stage8b
+65	Snapcaster Mage	OK	own instant or sorcery, flashback cost = mana cost, no alternative cost, exiled from any exit; c1_j c1_p; existing tests: stage3a
+66	Thassa's Oracle	OK	devotion X, up to one on top, win X>=library, killed in response; c1_l; existing tests: stage7t
+67	The Wondrous Wasp	OK	flash flying, up to one, tap, loses abilities while Wasp remains; c1_d; existing tests: stage7w
+68	Thieving Skydiver	OK	kicker X not 0, MV<=X, keeps control; c1_f; Equipment attach read; existing tests: stage7u
+69	Thundertrap Trainer	OK	offspring 1/1 copy, look four noncreature nonland, random bottom; c1_t; existing tests: stage7w
+70	Tony Stark	FIXED	look four artifact, transform sorcery speed; back face put artifact, attach: read; c1-5 by the same code (back face from exile, not probed); existing tests: stage7u
+71	Abhorrent Oculus	FIXED	exile six cost, flying, opponents upkeep, look two; c1-1 (instants and sorceries are not manifested); existing tests: stage8b
+72	Brazen Borrower	FIXED	flash flying, blocks only flyers, adventure from hand ok; c1-5; existing tests: stage6c
+73	Forensic Gadgeteer	OK	artifact cast Clue, abilities {1} less with minimum one; mana abilities left alone (documented); c1_t; existing tests: stage7w
+74	Glen Elendra Guardian	OK	-1/-1 counter as cost, noncreature, controller draws; c1_m; existing tests: stage3d
+75	Hullbreacher	OK	opponent draws except first in own draw step, Treasures; c1_e; existing tests: stage7z
+76	Sicarian Infiltrator	OK	flash, squad copies, draw; c1_t; existing tests: stage7x
+77	Spellseeker	OK	may, instant or sorcery MV<=2, hand; c1_t; existing tests: stage2b
+78	Tishana's Tidebinder	OK	up to one ability, source loses abilities while it remains; c1_d; existing tests: stage7h
+79	Trinket Mage	OK	may, artifact MV<=1; c1_t; existing tests: stage2b
+80	True-Name Nemesis	FIXED	choose player, protection in targeting and blocking ok c1_p, asked by Metamorph c1_f; c1-3 (token copies); existing tests: stage7y
+81	Displacer Kitten	OK	noncreature cast, up to one own nonland, owner control; c1_f c1_r; existing tests: stage7l
+82	Leader, Super-Genius	OK	own combat, extra draw first, counter for nonland, target gone; c1_m; existing tests: stage7z
+83	Phyrexian Metamorph	FIXED	Phyrexian mana, optional copy, artifact too; c1-2 (Priest, order), c1-4 (prepare spell lost); existing tests: stage7v
+84	Subtlety	OK	flash flying, up to one creature or planeswalker spell, owner chooses, evoke blue; c1_t; existing tests: stage7t
+85	Urza, Lord High Artificer	FIXED	Construct, tap any artifact, shuffle and free play with Thalia tax: ok c1_e; c1-5; existing tests: stage7z
+86	Emeritus of Ideation	FIXED	flying, ward 2, enters prepared, attack exile eight ok c1_e c1_p; c1-4 (copies lose the prepare spell); existing tests: stage8b
+87	Quantum Riddler	OK	ETB draw, one more per instruction at <=1 card, warp and recast later; c1_e; existing tests: stage7z
+88	Wan Shi Tong, All-Knowing	OK	owner chooses second or bottom, trigger once per event, Spirits block rule; c1_i c1_l; existing tests: stage8b
+89	Kappa Cannoneer	OK	improvise, ward 4, own entry and other artifacts; c1_h; unblockable this turn read; existing tests: stage7x
+90	Narset, Parter of Veils	OK	opponents one card each turn c1_e, -2 look four read (c5-4 also touches it); existing tests: stage7g
+91	Jace, the Mind Sculptor	OK	+2 same card stays in library, 0, -1, -12; c1_l c1_p; existing tests: stage7o
+92	Jace, Wielder of Mysteries	OK	empty library win, mill two draw one c1_l; -8 read; existing tests: stage7d
+93	Ancestral Recall	OK	target player three; c1_e; existing tests: card,stage2b,stage8b
+94	Brainstorm	OK	draw three, two on top in order; c1_e; existing tests: stage7e
+95	Mystical Tutor	OK	instant or sorcery to top; c1_t; existing tests: stage2b
+96	Occult Epiphany	OK	draw X discard X, one Spirit per card type; c1_o; existing tests: stage7z
+97	Spell Pierce	OK	noncreature, pays {2}; c1_t; existing tests: stage2e
+98	Stern Scolding	FIXED	creature with power or toughness 2 or less; c1-13; existing tests: stage2
+99	Brain Freeze	OK	mill three, storm, new targets; c1_j (mill) and existing tests; existing tests: stage7k
+100	Consult the Star Charts	OK	X = lands you control, one, kicked two, fewer cards than asked; c1_o; existing tests: stage7e
+101	Counterspell	OK	any spell, copies too; c1_n; existing tests: card,stage1b,stage2b,stage2g
+102	Daze	OK	return Island incl. tapped dual, pays {1}; c1_j; existing tests: stage5b
+103	Flash	OK	may put, pay reduced cost or sacrifice, Priest; c1_j; {0} is paid without asking (minor); existing tests: stage2d,stage3a,stage3c,stage6c,stage7a,stage7c,stage7l,stage7t,stage8a
+104	Lose Focus	OK	replicate twice, separate {2} taxes; c1_o; existing tests: stage7k
+105	Mana Drain	FIXED	counter, next main phase incl. second main ok c1_m; c1-8 (X spells, copies); existing tests: stage4c
+106	Mana Leak	OK	pays {3}; c1_t; existing tests: stage2e
+107	Memory Lapse	OK	top of owner library; c1_l (on Jace-cast spells: c1-12); existing tests: stage2e
+108	Miscalculation	OK	pays {2}, cycling {2}; c1_t; existing tests: stage2e
+109	Remand	OK	to hand, draw, flashback spell exiled; c1_p (on Jace-cast spells: c1-12); existing tests: stage2e
+110	Force of Negation	OK	not your turn, blue pitch not itself, noncreature, exiled; c1_j; existing tests: stage5b
+111	Frantic Search	OK	draw two discard two, up to three lands; c1_t; existing tests: stage2g
+112	Force of Will	OK	all clauses compared with rows; pitch blue + 1 life, not red, not itself; counter (c2_d); tests: cube_stage5b_tests.cpp
+113	Mystic Confluence	OK	all clauses compared with rows; modes 1/2/3, repeated mode 1, one payment of 3 not enough for two (c2_d,c2_k); tests: cube_stage5c_tests.cpp
+114	Dig Through Time	OK	all clauses compared with rows; delve 6; takes 2 of 7 (c2_c,c2_l); tests: cube_stage7e_tests.cpp
+115	Gitaxian Probe	OK	all clauses compared with rows; draw, hand becomes known (c2_l); tests: cube_stage2d_tests.cpp
+116	Ponder	OK	all clauses compared with rows; draw (c2_l); reorder/shuffle by rows+test; tests: cube_stage2c_tests.cpp cube_stage5b_tests.cpp
+117	Preordain	OK	all clauses compared with rows; bottom both, draw third (c2_j); tests: cube_stage2c_tests.cpp
+118	Time Walk	OK	all clauses compared with rows; two Walks = two extra turns (c2_i); tests: cube_stage4c_tests.cpp
+119	Show and Tell	OK	all clauses compared with rows; both players put, land is not a land drop, instant refused, ETB order (c2_d,c2_i); tests: cube_stage2g_tests.cpp
+120	Stock Up	OK	all clauses compared with rows; takes 2 of 5 (c2_l); tests: cube_stage2c_tests.cpp
+121	Timetwister	OK	all clauses compared with rows; 7 cards, graveyard empty, exiled under Yawgmoth's Will (c2_c); tests: cube_stage4c_tests.cpp
+122	Tinker	OK	all clauses compared with rows; needs an artifact sacrifice; artifact to battlefield (c2_g); tests: cube_stage2f_tests.cpp
+123	Lórien Revealed	OK	all clauses compared with rows; islandcycling finds a dual (c2_g); draw three by row+test; tests: cube_stage2b_tests.cpp
+124	Time Warp	OK	all clauses compared with rows; opponent as target takes the extra turn; protected player refused (c2_l); tests: cube_stage4c_tests.cpp
+125	Echo of Eons	OK	all clauses compared with rows; flashback, exiled, both draw 7 (c2_j); tests: cube_stage5b_tests.cpp
+126	Time Spiral	LIMIT	all clauses compared with rows; exiled, both draw 7 (c2_d); up to six by rows (choices listed in c2_e). Offers only your own lands, by code; tests: cube_stage4c_tests.cpp
+127	Upheaval	OK	all clauses compared with rows; all permanents incl. opponent's to owners (c2_f); tests: cube_stage4c_tests.cpp
+128	Aether Spellbomb	OK	all clauses compared with rows; draw ability (c2_d,c2_i); bounce by rows+test; tests: cube_stage2e_tests.cpp
+129	Sewer-veillance Cam	OK	all clauses compared with rows; tap on entering, untap on leaving, draw two (c2_d); tests: cube_stage7d_tests.cpp
+130	Cryogen Relic	OK	all clauses compared with rows; draws both ways; stun counter holds it tapped, then removed (c2_f); tests: cube_stage3d_tests.cpp
+131	Stormchaser's Talent	OK	all clauses compared with rows; levels 2 and 3 in order, Ritual returned, Otter token 1/1 UR prowess (c2_g); tests: cube_stage7o_tests.cpp
+132	Does Machines	OK	all clauses compared with rows; levels; Mox becomes 3/3 Robot (c2_d); ETB by rows+test; tests: cube_stage7w_tests.cpp
+133	Concealing Curtains // Revealing Eye	FIXED	all clauses compared with rows; transform (c2_a); back face Revealing Eye 4133: menace row, discard targets (c2_c). BUG c2-7: token copy has no back face (code shared with proven 1212); tests: cube_stage6d_tests.cpp
+134	Moonshadow	OK	all clauses compared with rows; six -1/-1 counters, one per batch, tokens and instants do not count (c2_b,c2_i); tests: cube_stage7z_tests.cpp
+135	Black Widow, Super Spy	FIXED	all clauses compared with rows; exiles land and nonland; counter or cast with any mana (c2_f). BUG c2-4: other faces not castable (shared code, not probed on this card); tests: cube_stage8b_tests.cpp
+136	Caustic Bronco	FIXED	all clauses compared with rows; attack reveal, saddle 3 (c2_a). BUG c2-8, c2-10, c2-12; tests: cube_stage7w_tests.cpp
+137	Dark Confidant	FIXED	all clauses compared with rows; upkeep reveal, life loss (c2_a). BUG c2-10, c2-12; tests: cube_stage3e_tests.cpp cube_stage4b_tests.cpp
+138	Dauthi Voidwalker	FIXED	all clauses compared with rows; shadow both ways, exile from discard, free play (c2_d,c2_j). BUG c2-1 tokens, c2-2 discards, c2-4; tests: cube_stage7z_tests.cpp
+139	Deep-Cavern Bat	FIXED	all clauses compared with rows; exile and return (c2_d). BUG c2-3: does not target; tests: cube_stage4a_tests.cpp
+140	Emperor of Bones	OK	all clauses compared with rows; exile any graveyard, adapt once, haste, finality, delayed sacrifice (c2_f); tests: cube_stage8b_tests.cpp
+141	Orcish Bowmasters	OK	all clauses compared with rows; draw-step exception, each draw, amass; Orc Army 0/0 B token row (c2_d,c2_g); tests: cube_stage7t_tests.cpp
+142	Super Shredder	OK	all clauses compared with rows; any permanent incl. tokens, not control changes (c2_f,c2_i); tests: cube_stage3b_tests.cpp
+143	Barrowgoyf	FIXED	all clauses compared with rows; power, optional mill, take creature (c2_b). BUG c2-14, c2-15; tests: cube_stage7r_tests.cpp
+144	Sedgemoor Witch	OK	all clauses compared with rows; ward 3 life paid/unpaid/unaffordable, magecraft on cast and copy; Pest 1/1 BG token (c2_i,c2_k); tests: cube_stage7c_tests.cpp cube_stage7k_tests.cpp
+145	Grief	OK	all clauses compared with rows; evoke with a black split card, targets the opponent (c2_b,c2_c); tests: cube_stage5b_tests.cpp
+146	Sheoldred, the Apocalypse	OK	all clauses compared with rows; both draw triggers over 7 cards (c2_g); tests: cube_stage3f_tests.cpp cube_stage4b_tests.cpp cube_stage4c_tests.cpp
+147	Doctor Doom	OK	all clauses compared with rows; Doombots 3/3 artifact Robot Villain, conditional indestructible, end step (c2_d,c2_f); tests: cube_stage7d_tests.cpp
+148	Metamorphosis Fanatic	LIMIT	all clauses compared with rows; returned with a lifelink counter that gives lifelink (c2_f). LIMIT: miracle not revealed (documented); tests: cube_stage7x_tests.cpp
+149	Troll of Khazad-dûm	OK	all clauses compared with rows; blocked only by three (c2_d); swampcycling by rows+test; tests: cube_stage7i_tests.cpp
+150	Archon of Cruelty	OK	all clauses compared with rows; enters and attacks, empty board still drains, targets the opponent (c2_c,c2_d,c2_j); tests: cube_stage6a_tests.cpp
+151	Griselbrand	OK	all clauses compared with rows; pay 7 at 6 refused, at 7 loses (c2_c); tests: cube_stage3a_tests.cpp cube_stage7l_tests.cpp
+152	Liliana of the Veil	OK	all clauses compared with rows; +1 with empty hands, -2, once a turn, -6 offers piles (c2_f); tests: cube_stage7o_tests.cpp
+153	Cut Down	OK	all clauses compared with rows; total 6 refused, 5 allowed (c2_i); tests: cube_stage2_tests.cpp
+154	Dark Ritual	OK	all clauses compared with rows; adds mana (c2_g,c2_i); tests: cube_stage1_tests.cpp
+155	Entomb	FIXED	all clauses compared with rows; card to graveyard (c2_i). BUG c2-9; tests: cube_stage2b_tests.cpp
+156	Fatal Push	OK	all clauses compared with rows; 2 or less, revolt 4 or less, MV 8 survives (c2_d); tests: cube_stage7d_tests.cpp
+157	Rain of Filth	OK	all clauses compared with rows; tapped land can be sacrificed, later land has no ability (c2_d,c2_f); tests: cube_stage8a_tests.cpp
+158	Vampiric Tutor	FIXED	all clauses compared with rows; BUG c2-9 (c2_j); rest by rows+test; tests: cube_stage2b_tests.cpp
+159	Bitter Triumph	OK	all clauses compared with rows; discard or 3 life offered as payable (c2_j); effect by rows+test; tests: cube_stage7e_tests.cpp
+160	Cabal Ritual	OK	all clauses compared with rows; 3 below threshold, 5 at seven (c2_i); tests: cube_stage1b_tests.cpp
+161	Goryo's Vengeance	OK	all clauses compared with rows; legendary only, exiled at end step (c2_j); splice by rows+test; tests: cube_stage8b_tests.cpp
+162	Shallow Grave	OK	all clauses compared with rows; top creature only, haste, exiled (c2_d); tests: cube_stage2h_tests.cpp
+163	Sheoldred's Edict	OK	all clauses compared with rows; token mode, planeswalker mode does nothing without one (c2_g); mode 1 by rows+test; tests: cube_stage6a_tests.cpp cube_stage8b_tests.cpp
+164	Corpse Dance	OK	all clauses compared with rows; buyback returns it to hand (c2_d); tests: cube_stage7e_tests.cpp
+165	Dismember	OK	all clauses compared with rows; one mana + 4 life, -5/-5 (c2_j); tests: cube_stage1b_tests.cpp
+166	Baleful Mastery	OK	all clauses compared with rows; {1}{B} option: opponent draws, not a target; exile (c2_d,c2_l); tests: cube_stage6a_tests.cpp
+167	Snuff Out	OK	all clauses compared with rows; needs a Swamp, 4 life, nonblack (c2_d); tests: cube_stage5b_tests.cpp
+168	Bone Shards	OK	all clauses compared with rows; sacrificing a token (c2_j); tests: cube_stage7e_tests.cpp
+169	Duress	FIXED	all clauses compared with rows; filter by rows+test. BUG c2-3: does not target; tests: cube_stage2d_tests.cpp cube_stage5b_tests.cpp
+170	Imperial Seal	FIXED	all clauses compared with rows; BUG c2-9 (c2_j); rest by rows+test; tests: cube_stage2b_tests.cpp
+171	Inquisition of Kozilek	OK	all clauses compared with rows; only nonland of MV 3 or less (c2_j); tests: cube_stage2d_tests.cpp
+172	Mind Twist	OK	all clauses compared with rows; X cards, capped by the hand (c2_c,c2_j); tests: cube_stage1b_tests.cpp
+173	Reanimate	OK	all clauses compared with rows; opponent's graveyard, life by MV (c2_g); tests: cube_stage2g_tests.cpp cube_stage7a_tests.cpp
+174	Thoughtseize	OK	all clauses compared with rows; nonland, lose 2, protected player refused (c2_b,c2_j); tests: cube_stage2d_tests.cpp
+175	Unearth	OK	all clauses compared with rows; MV 3 yes, 4 no; cycling (c2_a,c2_g); tests: cube_stage2_tests.cpp
+176	Chain of Smog	OK	all clauses compared with rows; copy offered to the target, repeated copies (c2_c,c2_i); tests: cube_stage7k_tests.cpp
+177	Collective Brutality	OK	all clauses compared with rows; three modes need two discards; all effects; from graveyard (c2_i,c2_k); tests: cube_stage5c_tests.cpp
+178	Demonic Tutor	FIXED	all clauses compared with rows; BUG c2-9 (c2_b,c2_j); rest by rows+test; tests: cube_stage2b_tests.cpp
+179	Hymn to Tourach	OK	all clauses compared with rows; two cards together, either player (c2_b,c2_c); tests: cube_stage2d_tests.cpp cube_stage8b_tests.cpp
+180	Night's Whisper	OK	all clauses compared with rows; draw 2, lose 2 (c2_d); tests: cube_card_tests.cpp cube_stage1_tests.cpp cube_stage1b_tests.cpp cube_stage2b_tests.cpp cube_stage3a_tests.cpp cube_stage7c_tests.cpp cube_stage7o_tests.cpp
+181	Doomsday	OK	all clauses compared with rows; short piles, half life rounded up (c2_d); tests: cube_stage8b_tests.cpp
+182	Life // Death	FIXED	all clauses compared with rows; lands 1/1 until end of turn, later lands not, summoning sick; back face Death 4182: life by MV (c2_b,c2_c,c2_k). BUG c2-4, c2-10 when the card is met; tests: cube_stage8b_tests.cpp
+183	Toxic Deluge	OK	all clauses compared with rows; X up to life, -X/-X, later creature unaffected (c2_f); tests: cube_stage4b_tests.cpp
+184	Yawgmoth's Will	FIXED	all clauses compared with rows; lands, spells, alternative costs, exiles itself (c2_c,c2_k). BUG c2-2, c2-4; tests: cube_stage7n_tests.cpp
+185	Tendrils of Agony	OK	all clauses compared with rows; storm count includes opponent's spells, copies trigger magecraft (c2_d,c2_k); tests: cube_stage7k_tests.cpp
+186	Wishclaw Talisman	FIXED	all clauses compared with rows; counters, control passes, only in your turn (c2_d). BUG c2-9 by shared search code (not probed on this card); tests: cube_stage3d_tests.cpp
+187	Bolas's Citadel	OK	all clauses compared with rows; land free, life for MV, X=0, back half, sacrifice ten incl. itself (c2_c,c2_i); tests: cube_stage8b_tests.cpp
+188	Animate Dead	OK	all clauses compared with rows; -1/-0, sacrificed to owner when it leaves (c2_d,c2_g); tests: cube_stage7p_tests.cpp
+189	Necromancy	OK	all clauses compared with rows; flash, sacrificed at cleanup (c2_g); tests: cube_stage7p_tests.cpp
+190	Recurring Nightmare	OK	all clauses compared with rows; returned as a cost, target needed first (c2_f,c2_j); tests: cube_stage2f_tests.cpp
+191	Dragon's Rage Channeler	OK	all clauses compared with rows; delirium 3/3 flying, must attack (c2_f); surveil by rows+test; tests: cube_stage5a_tests.cpp
+192	Goblin Welder	OK	all clauses compared with rows; one player for both targets, illegal target stops all (c2_d,c2_g); tests: cube_stage8b_tests.cpp
+193	Orcish Lumberjack	OK	all clauses compared with rows; four mana mixes (c2_d); tests: cube_stage2f_tests.cpp
+194	Ragavan, Nimble Pilferer	FIXED	all clauses compared with rows; Treasure, dash returns, land not castable (c2_f). BUG c2-4; tests: cube_stage7j_tests.cpp cube_stage7r_tests.cpp
+195	Batroc the Leaper	OK	all clauses compared with rows; multikicker 2: 4/4, X targets (c2_d,c2_e); tests: cube_stage7x_tests.cpp
+196	Embereth Shieldbreaker // Battle Display	FIXED	all clauses compared with rows; Battle Display 4196 destroys, creature cast from exile (c2_f). BUG c2-4 when cast from elsewhere; tests: cube_stage6c_tests.cpp
+197	Emeritus of Conflict // Lightning Bolt	FIXED	all clauses compared with rows; third spell prepares; prepare spell 4197 Bolt 3 damage (c2_b,c2_c). BUG c2-6 when copied; tests: cube_stage6c_tests.cpp
+198	Fear of Missing Out	OK	all clauses compared with rows; delirium, extra combat, only first attack (c2_c); ETB by rows+test; tests: cube_stage8b_tests.cpp
+199	Generous Plunderer	FIXED	all clauses compared with rows; upkeep Treasures (theirs tapped), attack damage (c2_j). BUG c2-5; tests: cube_stage3d_tests.cpp
+200	Hawkeye, Master Marksman	OK	all clauses compared with rows; up to three modes after paying (c2_c); Net/Boomerang by rows+test; tests: cube_stage8b_tests.cpp
+201	Hexing Squelcher	OK	all clauses compared with rows; ward on others, spells cannot be countered (c2_g); tests: cube_stage8a_tests.cpp
+202	Inti, Seneschal of the Sun	FIXED	all clauses compared with rows; discard trigger once per batch, duration (c2_c,c2_i); attack trigger by rows+test. BUG c2-2, c2-4; tests: cube_stage7w_tests.cpp
+203	Ivora, Insatiable Heir	FIXED	all clauses compared with rows; Blood token use, counter per card (c2_c,c2_g). BUG c2-2; tests: cube_stage3e_tests.cpp stage3_combat_tests.cpp
+204	Magda, Brazen Outlaw	OK	all clauses compared with rows; own tap makes a Treasure (c2_g); search and +1/+0 by rows+test; tests: cube_stage8b_tests.cpp
+205	Ravenous Robots	OK	all clauses compared with rows; Robot 1/1 per artifact spell, haste only for tokens then there (c2_g); tests: cube_stage3c_tests.cpp
+206	"Name Sticker" Goblin	OK	all clauses compared with rows; roll 4-6 red, hand yes, graveyard no (c2_g); no existing test; tests: none
+207	Broadside Bombardiers	FIXED	all clauses compared with rows; attack needed, once a turn, 2+MV (c2_i). BUG c2-11; tests: cube_stage7w_tests.cpp
+208	Death-Greeter's Champion	OK	all clauses compared with rows; dash, backup grants double strike only (c2_f); tests: cube_stage7w_tests.cpp
+209	Goblin Rabblemaster	OK	all clauses compared with rows; token 1/1 red haste must attack, +1/+0 each (c2_g); tests: cube_stage5a_tests.cpp
+210	Gut, True Soul Zealot	OK	all clauses compared with rows; sacrifice artifact, 4/1 menace Skeleton attacking (c2_g); Background text has no effect in this format; tests: cube_stage7i_tests.cpp
+211	Laelia, the Blade Reforged	FIXED	all clauses compared with rows; attack exile, delve one counter (c2_c,c2_i). BUG c2-13, c2-4; tests: cube_stage7j_tests.cpp
+212	Reckless Stormseeker // Storm-Charged Slasher	FIXED	all clauses compared with rows; +1/+0 and haste (c2_l), night falls (c2_c); back face 4212 by rows+test. BUG c2-7 token copy; tests: cube_stage7y_tests.cpp
+213	Screaming Nemesis	OK	all clauses compared with rows; damage to any other target even as it dies, no life gain after (c2_g); tests: cube_stage7w_tests.cpp
+214	Seasoned Pyromancer	OK	all clauses compared with rows; one Elemental per nonland, graveyard ability (c2_g); tests: cube_stage7n_tests.cpp
+215	Simian Spirit Guide	OK	all clauses compared with rows; exile from hand for R (c2_i); tests: cube_stage1_tests.cpp
+216	Tersa Lightshatter	FIXED	all clauses compared with rows; discard none, random exile playable (c2_g). BUG c2-4 (shared code, not probed on this card); tests: cube_stage7j_tests.cpp
+217	Emberwilde Captain	OK	all clauses compared with rows; damage = cards in hand (c2_g); tests: cube_stage7l_tests.cpp
+218	Flametongue Kavu	OK	all clauses compared with rows; must target itself when alone (c2_l); tests: cube_card_tests.cpp cube_stage2f_tests.cpp cube_stage2h_tests.cpp keyword_tests.cpp
+219	Headliner Scarlett	FIXED	all clauses compared with rows; later creature cannot block (c2_b). BUG c2-16: face up (documented limit), c2-4 (shared code); tests: cube_stage7w_tests.cpp
+220	Pyrogoyf	OK	all clauses compared with rows; itself and Barrowgoyf (c2_g); tests: cube_stage7r_tests.cpp
+221	Fury	OK	all clauses compared with rows; divided 1/3, evoke sacrifices (c2_g,c2_i); tests: cube_stage7k_tests.cpp
+222	Thor, God of Thunder	FIXED	all clauses compared with rows; MV of X spells, adventures, prepare copies (c2_c,c2_k); ETB by rows+test. BUG c2-4 (shared code, not probed on this card); tests: cube_stage7o_tests.cpp
+223	Oliphaunt	OK	trigger needs another creature, +2/+0 and trample till end of turn; mountaincycling {1} finds Mountain-typed nonbasics, Revoker stops it (c3_red) [tests: cube_stage7c_tests/test_oliphaunt]
+224	Etali, Primal Conqueror	FIXED	c3-2 (no Adventure/back/split half), c3-6 (fixed cast order). Checked OK: exile until nonland per player, lands skipped, kicker payable, X=0, declining, transform only at sorcery timing, 11 poison (c3_free, c3_more) [tests: cube_stage8b_tests/test_etali]
+225	Chandra, Torch of Defiance	FIXED	c3-2 for the first +1; LED usable there (c3-1). +1/+1/-3/-7 values, 2 damage if not cast, emblem on any spell: OK [tests: cube_stage7o_tests/test_red_walkers]
+226	Burst Lightning	OK	2 damage, kicker {4} makes it 4, kickable when cast free by Etali or by Breach (c3_free, c3_gy) [tests: cube_stage5b_tests/test_burst_lightning]
+227	Galvanic Discharge	OK	3 energy then pay any amount; creature and planeswalker targets; Chandra 4 -> 1 loyalty (c3_red) [tests: cube_stage7w_tests/test_galvanic_discharge]
+228	Lightning Bolt	OK	3 to any target [tests: artifact_mana_tests/test_player_protection, artifact_mana_tests/test_protection_scope, artifact_mana_tests/test_imprint]
+229	Pyroblast	OK	may target nonblue, checks blue on resolution, both modes [tests: cube_stage5c_tests/test_pyroblast]
+230	Unholy Heat	OK	2 or 6; artifact creature counts as two types, itself not counted; creature or planeswalker only (c3_red) [tests: cube_stage6a_tests/test_unholy_heat]
+231	Abrade	OK	both modes, targets restricted [tests: cube_stage5c_tests/test_abrade]
+232	Sear	OK	4 to creature or planeswalker, no player [tests: cube_stage6a_tests/test_sear]
+233	Mine Collapse	OK	alternative cost only on your turn, sacrifices a Mountain; 5 damage [tests: cube_stage7e_tests/test_mine_collapse]
+234	Through the Breach	OK	may put creature, haste, sacrificed at the next end step (cast in an end step: the following one), Worldspine triggers fire (c3_red); splice [tests: cube_stage8b_tests/test_splice]
+235	Pyrokinesis	OK	pitch red card, division announced, illegal target loses its share only, zero targets castable (c3_red) [tests: cube_stage7k_tests/test_pyrokinesis]
+236	Chain Lightning	OK	target or its controller may pay {R}{R}, also for a planeswalker that died, then copy with a new target (c3_red) [tests: cube_stage7k_tests/test_chain_lightning]
+237	Faithless Looting	OK	draw 2 discard 2, flashback {2}{R} exiles; Breach escape for {R} is a separate choice (c3_gy) [tests: cube_stage2d_tests/test_faithless_looting]
+238	Firebolt	OK	2 damage, flashback {4}{R}; escape listed separately (c3_gy) [tests: cube_stage2_tests/test_firebolt]
+239	Flame Slash	OK	4 to target creature [tests: cube_card_tests/test_flame_slash, cube_card_tests/test_actions_use_object_ids]
+240	Impractical Joke	OK	castable with no target, unpreventable for the whole turn including protection (c3_red) [tests: cube_stage8a_tests/test_impractical_joke]
+241	Suplex	OK	3 damage and exile if it would die this turn (no dies trigger, c3_red); exile artifact mode [tests: cube_stage7f_tests/test_suplex]
+242	Wheel of Fortune	OK	both discard then draw seven; decking loses the game (c3_red) [tests: cube_stage2d_tests/test_wheel_of_fortune]
+243	Fiery Confluence	OK	exactly three modes with repeats, same artifact may be named by two modes, whole spell fizzles if every target is illegal (c3_red) [tests: cube_stage5c_tests/test_fiery_confluence]
+244	Pyrite Spellbomb	OK	both abilities, costs and sacrifice [tests: cube_card_tests/test_pyrite_spellbomb, cube_stage3a_tests/test_sylvan_caryatid]
+245	Cori-Steel Cutter	OK	+1/+1 trample haste, second spell each turn only, Monk prowess, may attach, equip {1}{R} [tests: cube_stage7o_tests/test_spell_count_creatures]
+246	Legion Extruder	OK	ETB 2 any target; {2},{T}, sacrifice ANOTHER artifact (alone: not activatable, c3_red); Golem 3/3 colorless [tests: cube_stage3c_tests/test_legion_extruder]
+247	Goblin Bombardment	OK	creature only, 1 damage any target [tests: cube_stage2f_tests/test_goblin_bombardment, cube_stage7g_tests/test_leovold]
+248	Underworld Breach	FIXED	c3-2 (escape as Adventure/split half/back face refused). Checked OK: exile three others, mana cost, kicker, returns to graveyard, lands excluded, sacrificed at each end step [tests: cube_stage7t_tests/test_underworld_breach, cube_stage7t_tests/test_atraxa, cube_stage7u_tests/test_nettlecyst]
+249	Fable of the Mirror-Breaker	FIXED	c3-3 and c3-4 for Reflection's token copies. Checked OK: chapters I-III, up to two discards, nonlegendary/another/you control, haste, end-step sacrifice. LIMIT: chapter III returns it under its owner's control (unproven, needs a control change) [tests: cube_stage7q_tests/test_fable]
+250	Sneak Attack	OK	{R}, may put one creature, haste, sacrificed next end step; Emrakul annihilates then shuffles (c3_more) [tests: cube_stage2h_tests/test_sneak_attack, cube_stage2h_tests/test_sneak_attack_one_card, cube_stage3a_tests/test_cathar_commando]
+251	The Legend of Roku	FIXED	c3-2 for chapter I's cards. Checked OK: three cards until end of your next turn incl. lands, one mana any color, transformed 4/4 firebending 4, {8} Dragon 4/4 flying firebending 4. LIMIT as 1249 for chapter III [tests: cube_stage7q_tests/test_legend_of_roku]
+252	Avacyn's Pilgrim	OK	{T}: Add {W}; types, cost, P/T compared with the text [tests: cube_stage7e_tests/test_brightglass_gearhulk, cube_card_tests/test_fixed_mana_sources]
+253	Birds of Paradise	OK	flying 0/1, one mana of any color [tests: cube_stage1_tests/test_any_color_sources]
+254	Delighted Halfling	OK	{C}; any-color mana refused for a nonlegendary spell, legendary spell resolves through Counterspell (c3_more) [tests: cube_stage1b_tests/test_delighted_halfling]
+255	Elvish Mystic	OK	{T}: Add {G}; types, cost, P/T compared with the text [tests: cube_stage2f_tests/test_natural_order, cube_card_tests/test_fixed_mana_sources]
+256	Haywire Mite	OK	dies: 2 life (not when exiled); exiles noncreature artifact or noncreature enchantment only (c3_more) [tests: cube_stage2b_tests/test_type_tutors, cube_stage2_tests/test_haywire_mite]
+257	Hexdrinker	OK	level up sorcery-timed; 3-7 4/4 pro-instants (abilities may target); 8+ 6/6 pro-everything: no targeting or blocks (c3_green) [tests: cube_stage7x_tests/test_hexdrinker]
+258	Ignoble Hierarch	OK	exalted once per source, only attacking alone, controller's creatures only (c3_green); B/R/G
+259	Llanowar Elves	OK	{T}: Add {G}; types, cost, P/T compared with the text [tests: cube_stage2f_tests/test_natural_order, cube_card_tests/test_fixed_mana_sources]
+260	Noble Hierarch	OK	exalted as above (c3_green); G/W/U
+261	Sylvan Safekeeper	OK	sacrifice a land, your creature only, shroud until end of turn [tests: cube_stage3f_tests/test_sylvan_safekeeper]
+262	Badgermole Cub	FIXED	c3-7. Checked OK: earthbend 1 land creature with haste and counter, +{G} for tapped creatures and earthbent lands, nothing for non-mana taps, returns tapped after dying or exile (c3_green). LIMIT: returned under the owner's, not "your", control (701.66a; unproven) [tests: cube_stage8b_tests/test_badgermole_cub]
+263	Bristly Bill, Spine Sower	OK	landfall any creature target; {3}{G}{G} doubles on your creatures only [tests: cube_stage3b_tests/test_bristly_bill]
+264	Cankerbloom	OK	the three modes as three abilities with the same cost; proliferate permanents and players [tests: cube_stage7y_tests/test_cankerbloom]
+265	Environmental Scientist	OK	may search basic land, to hand, shuffle [tests: cube_stage2b_tests/test_enter_searches]
+266	Fanatic of Rhonas	OK	ferocious needs power 4; eternalize token 4/4 black Zombie Snake Druid MV 0, meets its own ferocious (c3_green) [tests: cube_stage7w_tests/test_fanatic_of_rhonas]
+267	Keen-Eyed Curator	OK	{1} exile any graveyard card; types counted among cards it exiled (artifact creature = two), +4/+4 and trample (c3_more) [tests: cube_stage7z_tests/test_keen_eyed_curator]
+268	Lotus Cobra	OK	your lands only, any color, uses the stack (c3_green) [tests: cube_stage3f_tests/test_lotus_cobra, cube_stage4b_tests/test_green_suns_zenith]
+269	Mutagen Man, Living Ooze	FIXED	c3-8. Checked OK: trample, X Mutagen tokens, {1} less for Clue/Map/Mutagen, not for nontokens or the opponent's tokens (c3_green) [tests: cube_stage8a_tests/test_mutagen_man]
+270	Outland Liberator	FIXED	c3-3 for token copies. Card itself OK: {1} sacrifice, daybound/nightbound, attack trigger on defending player's artifact/enchantment [tests: cube_stage7y_tests/test_outland_liberator]
+271	Scythecat Cub	OK	landfall target you control, second resolution each turn doubles, third normal [tests: cube_stage7d_tests/test_scythecat_cub]
+272	Springheart Nantuko	FIXED	c3-9, and c3-3 for its token copies. Checked OK: bestow, +1/+1, declining or host gone makes an Insect, stays as a creature unattached (c3_misc) [tests: cube_stage8b_tests/test_springheart_nantuko]
+273	Sylvan Caryatid	OK	0/3 defender hexproof, any color [tests: cube_stage3a_tests/test_sylvan_caryatid]
+274	Elvish Spirit Guide	OK	exile from hand: {G}; Revoker stops it (c3_misc) [tests: cube_stage1_tests/test_spirit_guides]
+275	Emeritus of Abundance	FIXED	c3-3 for token copies. Card itself OK: enters prepared, eight lands checked on attack and on resolution, Regrowth copy at sorcery timing [tests: cube_stage6c_tests/test_emeritus_of_abundance]
+276	Endurance	OK	flash, reach, up to one player, evoke with green card (retrace + evoke: see c3-5 under Six) [tests: cube_stage5b_tests/test_endurance]
+277	Eternal Witness	OK	target own graveyard card, may [tests: cube_stage3f_tests/test_eternal_witness, cube_stage4b_tests/test_green_suns_zenith, cube_stage4e_tests/test_parallax_wave]
+278	Formidable Speaker	OK	may discard then search creature; {1},{T} untap ANOTHER permanent of any player [tests: cube_stage7d_tests/test_formidable_speaker]
+279	Sentinel of the Nameless City	OK	vigilance; Map on entering and attacking; Map ability [tests: cube_stage7f_tests/test_sentinel, cube_stage7f_tests/test_suplex, cube_stage7f_tests/test_mawloc]
+280	Six	FIXED	c3-5, and c3-2 for back faces. Checked OK: mill three and may take a land, retrace on your turn only, nonland permanent cards only, land discard [tests: cube_stage7t_tests/test_six]
+281	Surrak, Elusive Hunter	OK	uncounterable; draws for opponents' spells and abilities targeting your creature, itself or creature spell; not for you or your own (c3_misc) [tests: cube_stage8a_tests/test_surrak]
+282	Tireless Tracker	OK	your lands only; Clue sacrifice by any means [tests: cube_stage4d_tests/test_tracker]
+283	Ursine Monstrosity	OK	mill, attacks the player and not a planeswalker, must attack, type count, indestructible till end of turn (c3_misc) [tests: cube_stage8a_tests/test_ursine_monstrosity]
+284	Vastlands Scavenger	FIXED	c3-3 for token copies (probed with Springheart Nantuko). Card itself OK: deathtouch, prepared, Bind to Life [tests: cube_stage7y_tests/test_vastlands_scavenger]
+285	Baloth Prime	OK	tapped with six stun counters, also as a token copy (c3_tok); untap removes a stun counter first, Beast tapped 4/4, {4} ability (c3_more) [tests: cube_stage4d_tests/test_baloth]
+286	Icetill Explorer	OK	extra land, lands from graveyard, mill on your lands only; combines with Fastbond (c3_more) [tests: cube_stage7g_tests/test_icetill_explorer]
+287	Leatherhead, Swamp Stalker	OK	hexproof counter; asked about each counter kind, then a reflexive target only that player's artifact/enchantment (c3_misc) [tests: cube_stage7d_tests/test_leatherhead]
+288	Ouroboroid	OK	your combat only, X is its power on resolution or last known (c3_misc) [tests: cube_stage4b_tests/test_ouroboroid, cube_stage4b_tests/test_green_suns_zenith]
+289	Questing Beast	OK	power 2 or less can't block, unpreventable, that much damage to that player's planeswalker, no trigger without a legal target [tests: cube_stage7i_tests/test_questing_beast]
+290	Sowing Mycospawn	OK	devoid (triggers Ugin, not found by Green Sun's Zenith), cast triggers, kicked land exile (c3_green) [tests: cube_stage7w_tests/test_sowing_mycospawn]
+291	Ulvenwald Oddity	FIXED	c3-3 for token copies. Card itself OK: transform {5}{G}{G} at instant speed, lord bonus to others [tests: cube_stage6d_tests/test_ulvenwald_oddity]
+292	Titania, Protector of Argoth	OK	target own land card; Elemental for each of your lands; also for an earthbent land that dies (c3_green) [tests: cube_stage3c_tests/test_titania]
+293	Generous Ent	OK	reach, Food, forestcycling {1} [tests: cube_stage3c_tests/test_generous_ent]
+294	Vaultborn Tyrant	OK	self or another with power 4+; token copy is an artifact and makes no copy (c3_tok) [tests: cube_stage7v_tests/test_vaultborn_tyrant]
+295	Woodfall Primus	OK	noncreature permanent, persist, counters annihilate then persists again (c3_misc) [tests: cube_stage7n_tests/test_woodfall_primus]
+296	Worldspine Wurm	OK	three 5/5 tramplers, shuffled in from anywhere [tests: cube_stage7n_tests/test_worldspine_wurm]
+297	Nissa, Who Shakes the World	LIMIT	c3-7: a Forest sacrificed for its own mana gives no extra {G} (documented limit). Checked OK: +{G} for your Forests, +1 up to one target, -8 emblem and tapped Forests [tests: cube_stage7s_tests/test_nissa]
+298	Once Upon a Time	OK	free only as your first spell of the game; look at five [tests: cube_stage7z_tests/test_once_upon_a_time]
+299	Tear Asunder	OK	unkicked and kicked targets differ, exile; kickable via Etali [tests: cube_stage7t_tests/test_tear_asunder]
+300	Green Sun's Zenith	OK	green, MV <= X, devoid excluded, shuffled into library (c3_green) [tests: cube_stage4b_tests/test_green_suns_zenith]
+301	Pest Infestation	OK	up to X different targets, twice X Pests, 1 life each (c3_more) [tests: cube_stage7x_tests/test_pest_infestation]
+302	Malevolent Rumble	OK	permanent card, may, rest to graveyard, Spawn 0/1 [tests: cube_stage7e_tests/test_malevolent_rumble]
+303	Natural Order	OK	sacrifice green creature, search green creature [tests: cube_stage2f_tests/test_natural_order]
+304	Esika's Chariot	OK	two Cats, crew 4, attack trigger copies target token (Clue probed, c3_tok). A copied double-faced token would hit c3-3 [tests: cube_stage7u_tests/test_esikas_chariot]
+305	Fastbond	OK	any number of lands; 1 damage from the second land on, graveyard lands too (c3_more) [tests: cube_stage5a_tests/test_fastbond, cube_stage7e_tests/test_brightglass_gearhulk]
+306	Oath of Druids	OK	upkeep player decides, more creatures checked twice, Emrakul put in without an extra turn (c3_more). LIMIT: with two players the target is automatic [tests: cube_stage8b_tests/test_oath_of_druids]
+307	Walking Ballista	OK	X counters, {4}, remove counter: 1 damage; a token copy is 0/0 and dies (c3_tok) [tests: cube_stage4b_tests/test_walking_ballista, cube_stage7u_tests/test_urzas_saga]
+308	Phyrexian Revoker	FIXED	c3-4 for token copies. Card itself OK: nonland names incl. back faces; stops loyalty, crew, mana, hand and cycling abilities (c3_misc) [tests: cube_stage7y_tests/test_phyrexian_revoker]
+309	Ultron, Artificial Malevolence	FIXED	c3-3 and c3-4 through its token copies. Checked OK: another nontoken artifact, may pay {2}, 2/2 Robot Villain only if not a creature, imprint of a Chrome Mox token, legend rule (c3_tok) [tests: cube_stage7v_tests/test_ultron]
+310	Cogwork Librarian	OK	3/3 artifact creature; draft text has no effect in a game [tests: cube_stage7a_tests/test_cogwork_librarian]
+311	Blightsteel Colossus	OK	trample, infect, indestructible, replacement from everywhere [tests: cube_stage7n_tests/test_blightsteel]
+312	Emrakul, the Aeons Torn	OK	uncounterable, extra turn only when cast, protection from colored spells, annihilator 6, graveyard shuffle [tests: cube_stage7n_tests/test_emrakul]
+313	Krang, Utrom Warlord	OK	other artifact creatures you control incl. a crewed Vehicle only while crewed (c3_more) [tests: cube_stage7c_tests/test_krang]
+314	Tezzeret, Cruel Captain	OK	loyalty per artifact, 0/-3/-7; emblem makes a Vehicle 0/0 with three counters (c3_more) [tests: cube_stage7s_tests/test_tezzeret]
+315	Karn, Scion of Urza	OK	opponent chooses, silver counter, -1 returns, Construct size [tests: cube_stage8b_tests/test_karn_scion]
+316	Ugin, Eye of the Storms	OK	cast trigger, colorless spells incl. devoid, +2/0/-11 with free casting this turn and kicker (c3_green) [tests: cube_stage7s_tests/test_ugin]
+317	Together as One	OK	converge X for draw, damage and life; damage target gone still draws and gains (c3_more) [tests: cube_stage7f_tests/test_together_as_one]
+318	Black Lotus	OK	three of one color; tap and sacrifice; usable during payments. With Badgermole Cub as a creature token: c3-7 [tests: cube_stage1_tests/test_any_color_sources, cube_stage7u_tests/test_urzas_saga, cube_stage2b_tests/test_demonic_tutor]
+319	Chrome Mox	OK	may imprint nonartifact nonland; only its colors, none without imprint [tests: cube_stage7m_tests/test_chrome_mox]
+320	Gleemox	OK	one mana of any color; ban text has no game effect [tests: cube_stage1b_tests/test_any_color_artifacts]
+321	Lion's Eye Diamond	FIXED	c3-1. Checked OK: discards hand, sacrifices, no tap, three of one color [tests: cube_stage1b_tests/test_any_color_artifacts]
+322	Lotus Petal	OK	one mana of any color, tap and sacrifice [tests: cube_stage1_tests/test_any_color_sources]
+323	Mana Crypt	OK	upkeep flip, 3 damage on a loss, {C}{C} [tests: cube_stage7m_tests/test_mana_crypt]
+324	Mishra's Bauble	OK	target player's library top; draw at the next turn's upkeep (c3_misc) [tests: cube_stage4a_tests/test_baubles, cube_stage7u_tests/test_urzas_saga, cube_stage8b_tests/test_iron_man]
+325	Mox Diamond	FIXED	c3-4 for token copies. Card itself OK: may discard a land card, else graveyard [tests: cube_stage7m_tests/test_mox_diamond]
+326	Mox Emerald	OK	{T}: Add {G}; types, cost, P/T compared with the text [tests: cube_card_tests/test_fixed_mana_sources, cube_stage7e_tests/test_brightglass_gearhulk]
+327	Mox Jet	OK	{T}: Add {B}; types, cost, P/T compared with the text [tests: cube_stage7r_tests/test_councils_judgment, cube_card_tests/test_fixed_mana_sources, cube_stage7r_tests/test_boseiju]
+328	Mox Opal	OK	three artifacts you control, opponent's don't count (c3_misc); legendary [tests: cube_stage1b_tests/test_mox_opal_and_legend_rule]
+329	Mox Pearl	OK	{T}: Add {W}; types, cost, P/T compared with the text [tests: cube_stage7e_tests/test_brightglass_gearhulk, cube_stage7s_tests/test_tezzeret, cube_stage7s_tests/test_ugin]
+330	Mox Ruby	OK	{T}: Add {R}; types, cost, P/T compared with the text [tests: cube_card_tests/test_fixed_mana_sources]
+331	Mox Sapphire	OK	{T}: Add {U}; types, cost, P/T compared with the text [tests: cube_card_tests/test_fixed_mana_sources]
+332	Urza's Bauble	OK	random hand card, empty hand legal; draw at the next turn's upkeep (c3_misc) [tests: cube_stage4a_tests/test_baubles]
+333	Zuran Orb	OK	sacrifice a land: 2 life [tests: cube_stage2f_tests/test_zuran_orb]
+334	Candelabra of Tawnos	OK	probed: c4_i X=2, X=0
+335	Chromatic Star	OK	probed: c4_h sacrificed to another cost still draws; mana: row and code read against text
+336	Currency Converter	OK	probed: c4_o discard, exile, land to Treasure, empty exile; nonland to Rogue: row and code read against text
+337	Expedition Map	OK	probed: c4_q
+338	Ghost Vacuum	OK	probed: c4_b both abilities, sorcery timing
+339	Lavaspur Boots	FIXED	c4-9 (shared code, not probed on this card); +1/+0, haste, ward 1 ok: c4_l
+340	Mana Vault	FIXED	c4-11; untap static, upkeep pay {4}, draw-step damage, mana ok: c4_j
+341	Manifold Key	OK	probed: c4_h not itself; unblockable: row and code read against text
+342	Retrofitter Foundry	OK	probed: c4_h all four abilities
+343	Sensei's Divining Top	OK	probed: c4_i draw, look in response
+344	Skullclamp	FIXED	c4-9 (stays on through protection); +1/-1, draw 2 on death, equip ok: c4_b
+345	Sol Ring	OK	probed: c4_q
+346	Soul-Guide Lantern	OK	probed: c4_q enters, exile opponent graveyard only; draw ability: row and code read against text
+347	Grim Monolith	OK	probed: c4_j mana, untap, stays tapped
+348	Lightning Greaves	FIXED	c4-9 (shared code, not probed on this card); haste, shroud, equip 0 ok: c4_e
+349	Mind Stone	OK	probed: c4_j draw; mana: row and code read against text
+350	Pentad Prism	OK	probed: c4_q sunburst, mana
+351	Reckoner Bankbuster	FIXED	c4-10; counters, draw, crew: row and code read against text, draw c4_a
+352	Smuggler's Copter	OK	probed: c4_i crew, loot on attack and block
+353	Sword of the Meek	FIXED	c4-9 (shared code, not probed on this card); returns on a 1/1 entering c4_h; attach and +1/+2: row and code read against text
+354	Talisman of Conviction	OK	probed: c4_q all colors and damage
+355	Talisman of Creativity	OK	probed: c4_q all colors and damage
+356	Talisman of Curiosity	OK	probed: c4_q all colors and damage
+357	Talisman of Dominance	OK	probed: c4_q all colors and damage
+358	Talisman of Indulgence	OK	probed: c4_q all colors and damage
+359	Talisman of Progress	OK	probed: c4_q all colors and damage
+360	The Ooze	OK	probed: c4_m counters on destroy and exile, Mutagen; tap ability: row and code read against text
+361	Umezawa's Jitte	FIXED	c4-9 (shared code, not probed on this card); counters, three modes, last known info ok: c4_b
+362	Basalt Monolith	OK	probed: c4_l untap; rest: row and code read against text
+363	Coalition Relic	OK	probed: c4_j main-phase mana; other abilities: row and code read against text
+364	Crucible of Worlds	OK	probed: c4_m one land per turn
+365	Iron Man Armor	FIXED	c4-9 (shared code, not probed on this card); ETB attach, +2/+1 flying, animate once ok: c4_b
+366	Nettlecyst	FIXED	c4-9 (shared code, not probed on this card); living weapon and count ok: c4_j
+367	Palantír of Orthanc	OK	probed: c4_h,c4_k
+368	The Fantasticar	LIMIT	token name only; animate and fourth-spell sacrifice ok: c4_n,c4_o
+369	The One Ring	OK	probed: c4_m,c4_n
+370	Memory Jar	OK	probed: c4_h,c4_l
+371	The Mightstone and Weakstone	OK	probed: c4_n mana restriction; ETB modes: row and code read against text; meld irrelevant in cube
+372	Coveted Jewel	OK	probed: c4_f
+373	Kaldra Compleat	FIXED	c4-9 (shared code, not probed on this card); keywords, exile on damage ok: c4_f
+374	Portal to Phyrexia	OK	probed: c4_f both triggers
+375	No More Lies	OK	probed: c4_i paid and unpaid
+376	Aang, Swift Savior	OK	probed: c4_n airbend a spell, c4_m not itself, waterbend taps; back face: row and code read against text
+377	King T'Challa	OK	probed: c4_f both faces
+378	Plagon, Lord of the Beach	OK	probed: c4_f
+379	Teferi, Time Raveler	FIXED	c4-6 (cascade); static vs normal casts, +1, -3 with/without/illegal target ok: c4_c
+380	Fractured Identity	FIXED	c4-8; exile, opponent-of-controller gets token, loyalty, ring copy ok: c4_b
+381	Teferi, Hero of Dominaria	LIMIT	+1 untaps only own lands; -3, -8 and emblem ok: c4_f
+382	Baleful Strix	OK	probed: c4_q
+383	Psychic Frog	FIXED	c4-1; damage to player, discard for counter, exile three for flying ok: c4_a,c4_m
+384	Ertai Resurrected	OK	probed: c4_f both modes
+385	Kaito, Bane of Nightmares	OK	probed: c4_o all loyalty abilities, c4_m creature state; ninjutsu shared with 1387
+386	Superior Spider-Man	FIXED	c4-7; copy question, exile, added subtypes ok: c4_b,c4_p
+387	Fallen Shinobi	OK	probed: c4_f ninjutsu, planeswalker, free plays
+388	Bloodtithe Harvester	OK	probed: c4_d and Blood token
+389	The Ruinous Wrecking Crew	OK	probed: c4_d modes 1,2,4; mode 3: row and code read against text
+390	Carnage Interpreter	OK	probed: c4_f
+391	Fire Covenant	OK	probed: c4_d
+392	Kolaghan's Command	OK	probed: c4_d modes 3,4; others: row and code read against text
+393	Chaos Defiler	OK	probed: c4_f enters and dies
+394	Manamorphose	OK	probed: c4_q
+395	Mawloc	OK	probed: c4_d X=5 draw, fight, exile instead
+396	Territorial Kavu	OK	probed: c4_d
+397	Wrenn and Six	OK	probed: c4_d -7 emblem; +1, -1: row and code read against text
+398	Minsc & Boo, Timeless Heroes	OK	probed: c4_d
+399	Wolverine, Fierce Fighter	OK	probed: c4_f
+400	Bloodbraid Challenger	OK	probed: c4_c cascade; escape: row and code read against text
+401	Figure of Fable	OK	probed: c4_g
+402	Jennifer Walters	FIXED	c4-4 on the back face 4402; can't-cast on your turn only, transform ok: c4_a,c4_g
+403	Arwen, Mortal Queen	OK	probed: c4_g
+404	Brightglass Gearhulk	OK	probed: c4_g,c4_q mana value limit, two cards
+405	Okoye, Mighty and Adored	OK	probed: c4_g
+406	Torsten, Founder of Benalia	OK	probed: c4_g
+407	Tidehollow Sculler	FIXED	c4-2; return, leaves-first exile ok: c4_g
+408	Cloak and Dagger, Entwined	FIXED	c4-3: c4_a
+409	Lingering Souls	OK	probed: c4_j flashback, c4_j cast
+410	Lurrus of the Dream-Den	LIMIT	c4-5; once per turn, permanents only, timing ok: c4_c. LIMIT: companion
+411	Vindicate	OK	probed: c4_g
+412	Third Path Iconoclast	OK	probed: c4_d creature spell makes none; token: row and code read against text
+413	Traumatic Critique	OK	probed: c4_q
+414	Dack Fayden	OK	probed: c4_c -2, c4_d +1 and emblem
+415	Lutri, the Spellchaser	LIMIT	companion missing; flash, copy with new targets ok: c4_c,c4_l; "if you cast it": row and code read against text
+416	Pinnacle Emissary	OK	probed: c4_g warp, Drone, recast
+417	Saheeli, Sublime Artificer	OK	probed: c4_d,c4_e
+418	Vivi Ornitier	OK	probed: c4_c
+419	Iron Man, Titan of Innovation	OK	probed: c4_g decline, c4_h tutor
+420	Deathrite Shaman	OK	probed: c4_g
+421	Pillage the Bog	OK	probed: c4_g look and must take one, c4_q plot
+422	Witherbloom Apprentice	OK	probed: c4_l cast and copy
+423	Professor Dellian Fel	OK	probed: c4_g emblem; other abilities: row and code read against text
+424	Vicious Rivalry	OK	probed: c4_g
+425	Alpha Deathclaw	OK	probed: c4_k monstrosity and trigger
+426	Ajani, Nacatl Pariah	OK	probed: c4_m front, flip, +2, 0; -4: row and code read against text
+427	Forth Eorlingas!	OK	probed: c4_j
+428	Monica Rambeau	OK	probed: c4_j both faces
+429	Phlage, Titan of Fire's Fury	OK	probed: c4_j
+430	Practiced Scrollsmith	OK	probed: c4_h
+431	Zirda, the Dawnwaker	LIMIT	companion missing; reduction with one-mana floor ok: c4_l; can't-block ability: row and code read against text
+432	Otharri, Suns' Glory	OK	probed: c4_i attack, c4_k return
+433	The Super Hero Civil War	OK	probed: c4_e all chapters
+434	Tamiyo, Inquisitive Student	OK	probed: c4_e flip and all loyalty abilities; attack trigger: row and code read against text
+435	Nadu, Winged Wisdom	OK	probed: c4_e
+436	Oko, Thief of Crowns	OK	probed: c4_e +1, -5; Food: row and code read against text
+437	Uro, Titan of Nature's Wrath	OK	probed: c4_e
+438	Tamiyo, Collector of Tales	LIMIT	+1 names limited to own cards; discard/sacrifice static ok c4_l; -3: row and code read against text
+439	Thopter Foundry	OK	probed: c4_h
+440	Raffine, Scheming Seer	OK	probed: c4_e,c4_h
+441	Norman Osborn	OK	probed: c4_m unblockable, c4_l back-face reduction; connive and mayhem: row and code read against text
+442	Relic of Sauron	OK	probed: c4_h six mana combinations; loot: row and code read against text
+443	Loot, the Pathfinder	OK	probed: c4_l abilities listed, one exhausted and not offered again
+444	Aragorn, King of Gondor	OK	probed: c4_l monarch can't-block; ETB: row and code read against text
+445	Leovold, Emissary of Trest	FIXED	draw limit, draw on own/permanent targeted, spells, abilities, storm copies: ok; c5-3 (four "target opponent" cards do not trigger it), c5-4 (optional draws at the limit); c5_leovold + 7g tests
+446	Sin, Spira's Punishment	FIXED	random permanent card, tapped token, repeat on land, enters and attacks, landfall for tokens: ok; c5-1 (no as-enters choices), c5-2 (no back face); c5_sin, c5_misc4
+447	Mister Fantastic	OK	target is only your triggered ability, your turn only; copy counts for Omnath; c5_misc; combat trigger, new targets and tap cost read in rows and 8b tests
+448	Omnath, Locus of Creation	OK	enter draw; 1st/2nd/3rd/4th landfall; only opponent and their planeswalkers; opponent land ignored; c5_misc
+449	Atraxa, Grand Unifier	OK	keywords read in rows; ten cards, one per type, artifact creature either type, optional, rest to library; c5_misc3 + 7t tests
+450	Celestial Colonnade	OK	enters tapped, mana c5_lands; animation rows read, 7h tests; Wasteland destroys it c5_misc2
+451	Gleaming Bastion	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {C}. {T}: Add {W} or {U}. Activate only if this land entered this turn or if you control a basic land.
+452	Hallowed Fountain	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W} or {U}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+453	Meticulous Archive	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W} or {U}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+454	Seachrome Coast	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {W} or {U}.
+455	Tundra	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W} or {U}.)
+456	Creeping Tar Pit	OK	enters tapped, mana c5_lands; unblockable, 3 damage, summoning sick when new: c5_misc2; 7h tests
+457	Darkslick Shores	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {U} or {B}.
+458	Hidden Lair	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {C}. {T}: Add {U} or {B}. Activate only if this land entered this turn or if you control a basic land.
+459	Sunken Ruins	LIMIT	both abilities and all options c5_lands; the {U/B} payment colour is not offered in the action list (c5-6); c5_misc3
+460	Undercity Sewers	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {B}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+461	Underground Sea	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {B}.)
+462	Watery Grave	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {B}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+463	Badlands	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B} or {R}.)
+464	Blackcleave Cliffs	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {B} or {R}.
+465	Blazemire Verge	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {B}. {T}: Add {R}. Activate only if you control a Swamp or a Mountain.
+466	Blood Crypt	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B} or {R}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+467	Dark Fortress	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {C}. {T}: Add {B} or {R}. Activate only if this land entered this turn or if you control a basic land.
+468	Raucous Theater	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B} or {R}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+469	Commercial District	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R} or {G}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+470	Copperline Gorge	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {R} or {G}.
+471	Stomping Ground	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R} or {G}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+472	Taiga	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R} or {G}.)
+473	Thornspire Verge	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {R}. {T}: Add {G}. Activate only if you control a Mountain or a Forest.
+474	Training Compound	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {C}. {T}: Add {R} or {G}. Activate only if this land entered this turn or if you control a basic land.
+475	Gathering Place	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {C}. {T}: Add {G} or {W}. Activate only if this land entered this turn or if you control a basic land.
+476	Horizon Canopy	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life: Add {G} or {W}. {1}, {T}, Sacrifice this land: Draw a card.
+477	Lush Portico	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G} or {W}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+478	Razorverge Thicket	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {G} or {W}.
+479	Savannah	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G} or {W}.)
+480	Temple Garden	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G} or {W}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+481	Bleachbone Verge	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {B}. {T}: Add {W}. Activate only if you control a Plains or a Swamp.
+482	Concealed Courtyard	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {W} or {B}.
+483	Godless Shrine	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W} or {B}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+484	Scrubland	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W} or {B}.)
+485	Shadowy Backstreet	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W} or {B}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+486	Silent Clearing	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life: Add {W} or {B}. {1}, {T}, Sacrifice this land: Draw a card.
+487	Fiery Islet	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life: Add {U} or {R}. {1}, {T}, Sacrifice this land: Draw a card.
+488	Spirebluff Canal	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {U} or {R}.
+489	Steam Vents	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {R}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+490	Thundering Falls	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {R}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+491	Volcanic Island	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {R}.)
+492	Bayou	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B} or {G}.)
+493	Blooming Marsh	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {B} or {G}.
+494	Nurturing Peatland	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life: Add {B} or {G}. {1}, {T}, Sacrifice this land: Draw a card.
+495	Overgrown Tomb	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B} or {G}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+496	Underground Mortuary	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B} or {G}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+497	Elegant Parlor	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R} or {W}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+498	Inspiring Vantage	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {R} or {W}.
+499	Plateau	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R} or {W}.)
+500	Sacred Foundry	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R} or {W}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+501	Sunbaked Canyon	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life: Add {R} or {W}. {1}, {T}, Sacrifice this land: Draw a card.
+502	Sunbillow Verge	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {W}. {T}: Add {R}. Activate only if you control a Mountain or a Plains.
+503	Botanical Sanctum	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {G} or {U}.
+504	Breeding Pool	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G} or {U}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
+505	Hedge Maze	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G} or {U}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
+506	Restless Vinestalk	OK	enters tapped, mana c5_lands; attack trigger base 3/3 keeps counters c5_misc2; 7h tests
+507	Tropical Island	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G} or {U}.)
+508	Waterlogged Grove	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life: Add {G} or {U}. {1}, {T}, Sacrifice this land: Draw a card.
+509	Spara's Headquarters	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G}, {W}, or {U}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+510	Raffine's Tower	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W}, {U}, or {B}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+511	Xander's Lounge	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U}, {B}, or {R}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+512	Ziatora's Proving Ground	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B}, {R}, or {G}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+513	Jetmir's Garden	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R}, {G}, or {W}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+514	Savai Triome	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {R}, {W}, or {B}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+515	Ketria Triome	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {G}, {U}, or {R}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+516	Indatha Triome	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {W}, {B}, or {G}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+517	Raugrin Triome	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U}, {R}, or {W}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+518	Zagoth Triome	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {B}, {G}, or {U}.) This land enters tapped. Cycling {3} ({3}, Discard this card: Draw a card.)
+519	Abandoned Air Temple	OK	tapped condition, mana c5_lands; counters on each creature you control, not theirs c5_misc4
+520	Ancient Tomb	OK	mana c5_lands; 2 damage, lethal at 2 life c5_misc4
+521	Arena of Glory	FIXED	tapped condition c5_lands; haste for both {R}, not needed for abilities, exert skips one untap: ok c5_misc2; c5-5 (haste lost if the creature chooses as it enters), c5-6 (payment not offered)
+522	Arid Mesa	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.
+523	Bloodstained Mire	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
+524	Boseiju, Who Endures	OK	mana c5_lands; indestructible target still searches, missing target does not c5_misc2; targets, reduction, search 7r tests
+525	Castle Doom	OK	artifact spells only, sorcery timing, own artifact sacrificed, Doombot 3/3 colorless Robot Villain artifact creature; c5_misc2
+526	City of Traitors	OK	mana c5_lands; land played from hand/graveyard sacrifices, fetched land does not, shock land choice; c5_misc2 + 7m tests
+527	Flooded Strand	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.
+528	Gaea's Cradle	OK	count 0 and 2, only yours; c5_misc4
+529	Gemstone Caverns	OK	rows and code read; 8b tests cover opening hand, luck counter, exile; plain mana c5_lands
+530	Gemstone Mine	OK	three counters, any colour, sacrificed after the third; c5_misc2
+531	Karakas	OK	mana c5_lands; legendary creature only, any controller, owner hand; c5_misc2
+532	Library of Alexandria	OK	mana c5_lands; draw only with exactly 7; c5_misc2
+533	Mana Confluence	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life: Add one mana of any color.
+534	Marsh Flats	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle.
+535	Mishra's Workshop	OK	{C}{C}{C}, artifact spells only, not abilities, pays for Metamorph; c5_misc2
+536	Misty Rainforest	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
+537	Multiversal Passage	OK	type choice, 2 life or tapped, mana c5_lands + 7y tests (as a Sin token: c5-1)
+538	Otawara, Soaring City	OK	mana c5_lands; not a land target, reduced to {U}, bounce; c5_misc2
+539	Polluted Delta	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.
+540	Prismatic Vista	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield, then shuffle.
+541	Scalding Tarn	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
+542	Shelldock Isle	FIXED	hideaway, library 20 or fewer, cast on either turn, X=0: ok; c5-7 (hidden land, Adventure, other half not playable; land part is a documented limit); c5_misc + 7y tests
+543	Shifting Woodland	OK	tapped condition c5_lands; delirium, copies of planeswalker, creature, legend, Aura, land, Saga, revert; c5_misc + 7v tests; c5_combat
+544	Starting Town	OK	turns 1-4, extra turn c5_misc2; {C} and any colour for 1 life c5_lands
+545	Strip Mine	OK	mana c5_lands; destroys a basic, sacrificed as cost; c5_misc4
+546	Tolarian Academy	OK	artifact count, only yours; c5_misc4
+547	Urborg, Tomb of Yawgmoth	FIXED	every land both players, mana with Saga c5_misc2; c5-8 (stops when it loses its abilities)
+548	Urza's Saga	OK	chapters, {C}, Construct size, response to III, exact search set, sacrifice; c5_misc2 + 7u tests
+549	Verdant Catacombs	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
+550	Wasteland	OK	mana c5_lands; nonbasic only, itself legal, sacrificed as cost; c5_misc2
+551	Windswept Heath	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
+552	Wooded Foothills	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.
+553	Yavimaya, Cradle of Growth	FIXED	every land both players incl. a Saga c5_misc4, Woodland condition c5_lands; c5-8 by the same code (probed on Urborg)

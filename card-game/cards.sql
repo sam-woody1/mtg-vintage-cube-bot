@@ -759,6 +759,8 @@ CREATE TABLE card_triggers (
     if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
     -- Lane Y: 1, "whenever this creature attacks for the first time each turn" (attacks, subject 'self').
     first_attack_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (first_attack_each_turn IN (0, 1)),
+    -- deals_combat_damage: 1, "deals combat damage to a player or planeswalker" (0: only to a player).
+    or_planeswalker INTEGER NOT NULL DEFAULT 0 CHECK (or_planeswalker IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
 
@@ -794,6 +796,9 @@ CREATE TABLE card_triggers (
 --   amount 0 (untapped) or 1 (tapped). Mill uses a player recipient and a count.
 --   grant_temporary_cast uses a graveyard or exile card target. A NULL
 --   cast_permission_cost uses the printed cost. Empty text permits a zero cost.
+--   cast_permission_exile: 1 exiles the spell instead of putting it anywhere as it leaves the stack
+--   (flashback, itself an alternative cost); 2 only instead of putting it into a graveyard ("you may
+--   cast it. If it would be put into your graveyard, exile it instead"), and alternative costs work.
 --   add_mana adds `mana` (e.g. '{B}{B}{B}') to the controller's pool: target 'you', amount 0.
 --   `mana` may list alternatives separated by '|'; the controller picks one as it resolves.
 --   discard_random: the player discards `amount` cards at random.
@@ -1337,7 +1342,7 @@ CREATE TABLE card_effects (
     search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top', 'exile')),
     search_enters_tapped INTEGER CHECK (search_enters_tapped IN (0, 1)),
     cast_permission_cost TEXT,
-    cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1)),
+    cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1, 2)),
     continuous_operation TEXT,
     continuous_argument TEXT,
     continuous_power INTEGER,
@@ -1415,6 +1420,8 @@ CREATE TABLE card_effects (
     then_play_free INTEGER CHECK (then_play_free IN (0, 1)),
     then_play_cost_increase INTEGER CHECK (then_play_cost_increase > 0),
     then_play_by_owner INTEGER CHECK (then_play_by_owner IN (0, 1)),
+    -- exile_library_top with then_play: "face down. You may look at and play that card".
+    exiled_face_down INTEGER CHECK (exiled_face_down IN (0, 1)),
     counter_kind TEXT,
     token_card_id INTEGER REFERENCES cards(id),
     token_tapped INTEGER CHECK (token_tapped IN (0, 1)),
@@ -1589,6 +1596,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (4, 'Land');
 INSERT INTO card_supertypes VALUES (4, 'Basic');
 INSERT INTO card_subtypes VALUES (4, 'Mountain');
+
+-- Plains, Island and Swamp, so a program that loads the database can build any deck.
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces) VALUES
+    (680, 'Plains', '', '', NULL, NULL, '{W}'), (681, 'Island', '', '', NULL, NULL, '{U}'),
+    (682, 'Swamp', '', '', NULL, NULL, '{B}');
+INSERT INTO card_types VALUES (680, 'Land'), (681, 'Land'), (682, 'Land');
+INSERT INTO card_supertypes VALUES (680, 'Basic'), (681, 'Basic'), (682, 'Basic');
+INSERT INTO card_subtypes VALUES (680, 'Plains'), (681, 'Island'), (682, 'Swamp');
 
 -- Healing Salve: {W} Instant, gain 3 life
 INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (5, 'Healing Salve', '{W}', 'You gain 3 life.');
@@ -1903,7 +1918,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, amou
     (65, 1, 'cast', 'discard', 0, 'player', 1, NULL),
     (66, 1, 'cast', 'discard_hand', 0, 'each_player', NULL, NULL),
     (66, 2, 'cast', 'draw', 3, 'each_player', NULL, NULL),
-    (67, 1, 'cast', 'discard_chosen', 2, 'opponent', NULL, 'instant|sorcery');
+    (67, 1, 'cast', 'discard_chosen', 2, 'target_opponent', NULL, 'instant|sorcery');
 
 -- "You may" fixtures (original cards).
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness) VALUES
@@ -2226,7 +2241,7 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_sou
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, look_filter,
                           link, delay_step) VALUES
     (126, 1, 'enters', 'exile', 0, 'permanent', 1, 'nonland opponent_controls', NULL, 'until_source_leaves', NULL),
-    (127, 1, 'enters', 'exile_chosen', 1, 'opponent', 1, NULL, 'nonland', 'exiled_with_source', NULL),
+    (127, 1, 'enters', 'exile_chosen', 1, 'target_opponent', 1, NULL, 'nonland', 'exiled_with_source', NULL),
     (127, 1, 'triggered', 'return_linked', 0, 'none', 2, NULL, NULL, NULL, NULL),
     (128, 1, 'activated', 'look_library_top', 0, 'player', 1, NULL, NULL, NULL, NULL),
     (128, 2, 'activated', 'schedule', 0, 'none', 1, NULL, NULL, NULL, 'upkeep'),
@@ -3021,8 +3036,8 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (321, 1, 'triggered', 'exile_library_top', 2, 'you', 1, NULL, NULL, NULL, NULL, 'play', NULL, NULL, NULL, NULL),
     (321, 1, 'triggered', 'put_counters', 1, 'self', 2, NULL, NULL, NULL, '+1/+1', NULL, NULL, NULL, NULL, NULL),
     (322, 1, 'cast', 'exile_library_top', 1, 'you', 1, NULL, NULL, NULL, NULL, 'play', 'end_of_your_next_turn', NULL, NULL, NULL),
-    (323, 1, 'triggered', 'look_hand', 0, 'opponent', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
-    (323, 2, 'triggered', 'exile_chosen', 1, 'opponent', 1, NULL, 1, 'nonland', NULL, 'play', 'while_exiled', NULL, 2, 1),
+    (323, 1, 'triggered', 'look_hand', 0, 'target_opponent', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (323, 2, 'triggered', 'exile_chosen', 1, 'previous_target', 1, NULL, 1, 'nonland', NULL, 'play', 'while_exiled', NULL, 2, 1),
     (324, 1, 'activated', 'exile_library_top', 1, 'you', 1, NULL, NULL, NULL, NULL, 'play', NULL, 1, NULL, NULL),
     (325, 1, 'cast', 'exile_graveyard_card', 0, 'own_graveyard_card', 1, 'instant|sorcery', NULL, NULL, NULL, 'cast', 'end_of_your_next_turn', NULL, NULL, NULL);
 

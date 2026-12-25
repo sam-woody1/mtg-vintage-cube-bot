@@ -48,20 +48,23 @@ bool cards_fit(const std::vector<card_instance>& zone_cards, const std::vector<i
 }
 }
 
+mana_cost reduced_ability_cost(const Battle& b, int player, const permanent* source, mana_cost cost) {
+    // Lane T (Forensic Gadgeteer): "can't reduce the mana in that cost to less than one mana".
+    const int reduction = std::min({ability_cost_reduction(b, player, source), cost.generic_cost,
+                                    std::max(cost.mana_value() - 1, 0)});
+    if (reduction > 0) cost.generic_cost -= reduction;
+    // Lane X (Mutagen Man): a reduction without that limit, down to {0}.
+    cost.generic_cost -= std::min(ability_cost_reduction(b, player, source, true), cost.generic_cost);
+    return cost;
+}
+
 mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
                                const permanent* source, const card* definition) {
     mana_cost cost = ability.mana;
     // Lane V (Anointed Peacekeeper): "cost {2} more to activate", before any reduction.
     if (const card* named = source ? &source->source.get() : definition)
         cost.generic_cost += ability_cost_increase(b, named->card_name);
-    // Lane T (Forensic Gadgeteer): "can't reduce the mana in that cost to less than one mana".
-    {   // lane U: abilities activated from hand or a graveyard too (Zirda)
-        const int reduction = std::min({ability_cost_reduction(b, player, source), cost.generic_cost,
-                                        std::max(cost.mana_value() - 1, 0)});
-        if (reduction > 0) cost.generic_cost -= reduction;
-        // Lane X (Mutagen Man): a reduction without that limit, down to {0}.
-        cost.generic_cost -= std::min(ability_cost_reduction(b, player, source, true), cost.generic_cost);
-    }
+    cost = reduced_ability_cost(b, player, source, cost);   // lane U: from hand or a graveyard too (Zirda)
     if (ability.cost_reduction_filter.empty()) return cost;
     int count = 0;
     for (const auto& object : b.players[player].battlefield)
@@ -179,7 +182,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                 std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)
                 return false;
             // Lane T: saddle taps other creatures, by their power (crew bonuses are for crewing).
-            if (ability->saddle && ids[i] == source_id) return false;
+            if (ids[i] == source_id) return false;   // "other untapped creatures" (rules 702.122a, 702.171a)
             power += ability->saddle ? std::max(current_power(b, *crew), 0) : crew_power(b, *crew);
         }
         if (power < ability->crew) return false;
@@ -243,7 +246,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     entry.source_object_id = source ? source_id : 0;
     entry.modes = *modes;
     for (int id : *sacrifices)   // lane T (boast): "the sacrificed permanent's mana value"
-        if (const permanent* gone = find_permanent(b, id)) entry.cost_sacrificed_mana_value += gone->source->cost.mana_value();
+        if (const permanent* gone = find_permanent(b, id)) entry.cost_sacrificed_mana_value += gone->source->mana_value();
     if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
     if (ability->stays_in_graveyard) entry.hand_card_id = source_id;
     if (ability->ninjutsu) {

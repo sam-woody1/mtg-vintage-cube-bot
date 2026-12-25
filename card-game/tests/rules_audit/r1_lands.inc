@@ -1,0 +1,25 @@
+static void opts(const Battle&b,int id){ std::cout<<"   "<<find_permanent(b,id)->source->card_name<<": "; for(auto&m:mana_abilities_of(b,*find_permanent(b,id))){ std::cout<<"["<<m.index<<": "; for(auto&o:m.options) std::cout<<o.w_cost<<o.u_cost<<o.b_cost<<o.r_cost<<o.g_cost<<o.colorless_cost<<" "; std::cout<<"] "; } std::cout<<"\n"; }
+void probe(){ setup();
+ std::cout<<"305.6 Urborg/Yavimaya add types and mana abilities; Urza's Saga keeps\n";
+ { Battle b=fresh(); bf(b,0,"Urborg, Tomb of Yawgmoth"); bf(b,1,"Yavimaya, Cradle of Growth"); int s=bf(b,0,"Urza's Saga"), m=bf(b,0,"Strip Mine"), k=bf(b,1,"Mishra's Workshop"), t=bf(b,0,"Tundra"); for(int i:{s,m,k,t}) opts(b,i);
+   EX(current_has_subtype(b,*find_permanent(b,s),"Swamp"),true); EX(engine_detail::domain_count(b,0),4); }
+ std::cout<<"305.8/205.4c nonbasic with basic type: Wasteland can hit Tundra, not basic Forest\n";
+ { Battle b=fresh(); int w=bf(b,0,"Wasteland"); int t=bf(b,1,"Tundra"); int f=bf(b,1,"Forest"); auto a=legal_game_actions(b); int n=0; for(auto&x:a) if(auto*y=std::get_if<activate_action>(&x.payload)) {++n; std::cout<<"   "<<format_game_action(x)<<"\n";} (void)w;(void)t;(void)f; P(n); }
+ std::cout<<"305.2 extra land plays: Icetill + Fastbond; land from graveyard counts; put onto battlefield doesn't\n";
+ { Battle b=fresh(); bf(b,0,"Icetill Explorer"); for(int i=0;i<3;++i) put_in_hand(b,0,C("Taiga")); EX(play_card(b,0,0),true); settle(b); EX(play_card(b,0,0),true); settle(b); EX(play_card(b,0,0),false); int g=add_to_graveyard(b,0,C("Taiga")); EX(cast_from_graveyard(b,0,g),false); bf(b,0,"Fastbond"); EX(cast_from_graveyard(b,0,g),true); settle(b); EX(b.players[0].life,19); EX(play_card(b,0,0),true); settle(b); EX(b.players[0].life,18); }
+ { Battle b=fresh(); int g=add_to_graveyard(b,0,C("Taiga")); bf(b,0,"Crucible of Worlds"); cast(b,0,"Titania, Protector of Argoth",pool_of(0,0,0,0,2,3)); while(b.priority.stack.size()&&b.priority.pending.empty()) pass_pair(b); settle(b); EX(nbf(b,0,"Taiga"),1); (void)g; put_in_hand(b,0,C("Tundra")); EX(play_card(b,0,(int)b.players[0].hand.size()-1),true); }
+ std::cout<<"Fastbond leaving after 1st land -> no more\n";
+ { Battle b=fresh(); int f=bf(b,0,"Fastbond"); for(int i=0;i<3;++i) put_in_hand(b,0,C("Taiga")); play_card(b,0,0); settle(b); EX(b.players[0].life,20); cast(b,0,"Vindicate",pool_of(1,0,1,0,0,1),{TI(b,f)}); settle(b); EX(play_card(b,0,0),false); }
+ std::cout<<"302.6 summoning sick creature-land, artifact Mox not affected; Dryad\n";
+ { Battle b=fresh(); int i=put_in_hand(b,0,C("Llanowar Elves")); b.players[0].mana=pool_of(0,0,0,0,1,0); play_card(b,0,i); settle(b); int e=named(b,"Llanowar Elves")->id; EX(activate_mana_ability(b,0,e,mana_abilities_of(b,*find_permanent(b,e))[0].index),false); put_in_hand(b,0,C("Taiga")); play_card(b,0,(int)b.players[0].hand.size()-1); settle(b); int t=named(b,"Taiga")->id; EX(activate_mana_ability(b,0,t,0),true); 
+   int n=bf(b,0,"Nissa, Who Shakes the World"); find_permanent(b,n)->counters["loyalty"]=5; EX(activate_ability(b,0,n,1,{TI(b,t)}),true); settle(b); EX(find_permanent(b,t)->tapped,false); EX(current_power(b,*find_permanent(b,t)),3); EX(activate_mana_ability(b,0,t,0),true); P(b.players[0].mana.total()); }
+ std::cout<<"302.6 creature-land untapped but played this turn without haste can't tap: animate Colonnade same turn\n";
+ { Battle b=fresh(); int c=bf(b,0,"Celestial Colonnade"); find_permanent(b,c)->summoning_sick=true; b.players[0].mana=pool_of(1,1,0,0,0,3); EX(activate_ability(b,0,c,1),true); settle(b); EX(current_power(b,*find_permanent(b,c)),4); EX(activate_mana_ability(b,0,c,mana_abilities_of(b,*find_permanent(b,c))[0].index),false); }
+ std::cout<<"106.12 Nissa: Forest via Yavimaya, Gaea's Cradle (Forest) adds extra; Badgermole Cub + creature lands both\n";
+ { Battle b=fresh(); bf(b,0,"Nissa, Who Shakes the World"); bf(b,0,"Yavimaya, Cradle of Growth"); int c=bf(b,0,"Gaea's Cradle"); bf(b,0,"Badgermole Cub"); int e=bf(b,0,"Llanowar Elves"); for(auto&m:mana_abilities_of(b,*find_permanent(b,c))) std::cout<<"   idx "<<m.index<<"\n"; int idx=mana_abilities_of(b,*find_permanent(b,c)).back().index; EX(activate_mana_ability(b,0,c,idx),true); EX(b.players[0].mana.green,3); EX(activate_mana_ability(b,0,e,mana_abilities_of(b,*find_permanent(b,e))[0].index),true); EX(b.players[0].mana.green,5); }
+ std::cout<<"106.12 sacrifice as part of the cost: Forest that sacrifices (none in cube)?\n";
+ std::cout<<"106.4 empties between steps, both players\n";
+ { Battle b=fresh(); int t=bf(b,0,"Taiga"); activate_mana_ability(b,0,t,0); EX(b.players[0].mana.total(),1); pass_pair(b); EX((int)b.step,(int)turn_step::begin_combat); EX(b.players[0].mana.total(),0); }
+ std::cout<<"106.7 / 305.7 Multiversal Passage: type sets, only that type; Urza's Saga dies? Rain of Filth\n";
+ { Battle b=fresh(); int i=put_in_hand(b,0,C("Multiversal Passage")); play_card(b,0,i); show(b); for(int k=0;k<4&&current_decision(b).kind!=decision_kind::priority;++k){ auto a=legal_game_actions(b); apply_game_action(b,a[0]); show(b);} settle(b); const auto*p=named(b,"Multiversal Passage"); opts(b,p->id); P(p->tapped); P(b.players[0].life); }
+ DONE }

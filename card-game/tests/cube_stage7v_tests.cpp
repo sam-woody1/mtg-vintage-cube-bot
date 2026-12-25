@@ -98,7 +98,7 @@ void test_phyrexian_metamorph(const std::vector<card>& deck, const std::vector<c
         f.field(1, "Sol Ring");
         f.b.players[0].life = 20;
         cost_choice life;
-        life.phyrexian_life = {true};
+        life.phyrexian_life.push_back(true);
         const int index = put_in_hand(f.b, 0, f.get(name));
         f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 3);
         report(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, life}}), name,

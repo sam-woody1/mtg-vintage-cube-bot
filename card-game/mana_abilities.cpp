@@ -200,6 +200,12 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     }
 
     if (activation_forbidden(b, source_name)) return false;   // lane V: Phyrexian Revoker
+    // "Activate only as an instant" (Lion's Eye Diamond, the one that discards the hand): never while
+    // a spell is being cast or something is being paid for.
+    const auto lion = std::find_if(abilities.begin(), abilities.end(), [&](const mana_ability& item) {
+        return item.index == ability_index && item.discard_hand;
+    });
+    if (lion != abilities.end() && priority_player(b) != player) return false;
     const auto ability = std::find_if(abilities.begin(), abilities.end(), [&](const mana_ability& item) {
         return item.index == ability_index;
     });
@@ -235,14 +241,21 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (!sacrifices) return false;
     auto& state = b.players[player];
     if (ability->life > state.life) return false;   // rule 119.4: a player can pay only life they have
-    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, ability->cost, choice,
-                                                       allocation);
+    const auto cost = engine_detail::plan_cost_payment(
+        state, state.life - ability->life,
+        source ? reduced_ability_cost(b, player, source, ability->cost) : ability->cost, choice, allocation);
     if (!cost) return false;
 
     // Pay every cost, then produce the mana and apply the rest of the ability.
     state.mana = cost->mana;
     state.restricted_mana = cost->restricted;
-    if (ability->tap_source) engine_detail::tap_permanent(b, object_id);
+    // Lane P: "Whenever you tap a Forest for mana, add an additional {G}": judged as it is tapped, before
+    // the rest of the cost can move it.
+    mana_cost additional;
+    if (ability->tap_source) {
+        engine_detail::tap_permanent(b, object_id);
+        additional = extra_mana_when_tapped(b, player, *source);
+    }
     if (ability->exert) source->exerted_by = player;   // lane Y
     if (tapping) engine_detail::tap_permanent(b, tapping->id);   // lane W
     if (ability->exhaust) source->exhausted_mana_abilities.push_back(ability_index);
@@ -278,12 +291,8 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
         times = engine_detail::count_controlled(b, player, card_type::artifact);
     mana_pool produced;
     for (int i = 0; i < times; ++i) add_mana(produced, ability->options[static_cast<std::size_t>(option)]);
-    // Lane P: "Whenever you tap a Forest for mana, add an additional {G}" (rule 605.1b: a
-    // triggered mana ability resolves at once, and its mana has no restriction). The permanent is
-    // looked at as it is now, unless the ability sacrificed it.
-    if (ability->tap_source)
-        if (const permanent* tapped = find_permanent(b, object_id))
-            add_mana(state.mana, extra_mana_when_tapped(b, player, *tapped));
+    // A triggered mana ability resolves at once (rule 605.1b), and its mana has no restriction.
+    add_mana(state.mana, additional);
     if (ability->restriction == mana_restriction::none) {
         add_mana(state.mana, to_cost(produced));
     } else if (produced.total() > 0) {
@@ -297,7 +306,15 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
 
     // Paying for something mid-resolution: triggers wait until a player next gets priority.
     if (b.priority.resolving) return true;
-    if (moved || ability->life > 0 || ability->self_damage > 0 || !b.priority.pending.empty()) engine_detail::grant_priority(b, player);
-    else b.priority.one_pass = false;
+    b.priority.one_pass = false;
+    if (engine_detail::pending_game_event(b)) {   // a choice about a card moved to pay for it comes first
+        engine_detail::grant_priority(b, player);
+        return true;
+    }
+    // Mana is made before the spell it is for is cast, where the rules let it be made during the cast
+    // (605.3a). So whatever triggered waits, as it would then, until that spell is on the stack or the
+    // player passes (pass_priority, grant_priority): it never blocks a sorcery-speed spell.
+    if (moved || ability->life > 0 || ability->self_damage > 0) check_state_based_actions(b);
+    if (engine_detail::pending_game_event(b)) engine_detail::grant_priority(b, player);
     return true;
 }

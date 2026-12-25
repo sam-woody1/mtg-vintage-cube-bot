@@ -1,5 +1,6 @@
 #pragma once
 
+#include "effects.h"
 #include "battle.h"
 #include "game_actions.h"
 #include "combat.h"
@@ -41,11 +42,17 @@ inline bool pass_pair(Battle& b) {
     return first >= 0 && pass_priority(b, first) && pass_priority(b, 1 - first);
 }
 
-inline void resolve_pending(Battle& b) {
+// `at_opponent`: a trigger with "target opponent" as its one target is aimed there; anything else with
+// a target stops it, for the test to choose.
+inline void resolve_pending(Battle& b, bool at_opponent = false) {
     for (int i = 0; i < 100; ++i) {
         const int chooser = trigger_choice_player(b);
         if (chooser >= 0) {
-            if (!choose_trigger(b, chooser, 0)) break;
+            const auto& waiting = b.priority.pending.front();
+            const auto needs = targets_needed(waiting.source, waiting.event, waiting.ability_index);
+            const bool opponent = at_opponent && needs.size() == 1 && needs.front().kind == target_kind::target_opponent;
+            if (!choose_trigger(b, chooser, 0, opponent ? std::vector<target>{{1 - chooser, -1}} : std::vector<target>{}))
+                break;
         } else if (b.priority.stack.empty() || !pass_pair(b)) {
             break;
         }

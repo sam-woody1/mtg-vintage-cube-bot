@@ -7,6 +7,7 @@
 #include "damage.h"
 #include "draws.h"
 #include <random>
+#include <set>
 
 constexpr int opening_hand_size = 7;
 constexpr int max_hand_size = 7;
@@ -77,6 +78,18 @@ struct combat_restriction {
 };
 
 namespace engine_detail {
+// What a resolving permanent spell gives the permanent it becomes (rule 400.7a), applied as it
+// enters: the entry may first wait for a choice.
+struct permanent_spell {
+    card_ref source;
+    int controller = -1;
+    bool dashed = false;
+    bool warped = false;
+    bool gains_haste = false;
+    bool cleanup_sacrifice = false;
+    std::optional<stack_target> enchanted{};   // an Aura spell's target
+};
+
 struct zone_move_followup {
     enum class kind { shuffle_library, complete_cleanup } what;
     int player = -1;   // shuffle_library: whose library
@@ -123,7 +136,11 @@ struct Battle {
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order
     std::optional<engine_detail::zone_move_batch> zone_moves;
+    std::vector<card_instance> incoming_tokens;   // zone::nowhere: the tokens zone_moves puts onto the battlefield
     int next_zone_choice_id = 1;
+    // The cards whose names a player may choose ("choose a card name"): the whole cube or format. Set
+    // it before the game starts. Empty: only the cards the choosing player knows (nameable_cards).
+    std::shared_ptr<const std::vector<card>> name_pool{};
     // Steps that wait for a paused zone move to finish, run in order (see continue_after_game_event).
     std::vector<engine_detail::zone_move_followup> after_zone_moves;
     std::vector<engine_detail::prevention_effect> damage_prevention;
@@ -156,6 +173,10 @@ struct Battle {
     std::map<int, std::map<std::string, int>> last_known_counters;
     // What each Equipment or Aura was attached to as it left the battlefield, by its ID there.
     std::map<int, int> last_known_attachment;
+    // The keywords it had as it left that matter to damage its abilities deal (rules 702.2e, 702.15c, 702.90d).
+    std::map<int, std::vector<keyword>> last_known_keywords;
+    std::set<int> last_known_saddled;   // permanents that were saddled as they left
+    std::set<int> last_known_tapped;    // and those that were tapped
     // Lane R: the X each permanent's spell was cast with, as it left the battlefield, by its ID there.
     std::map<int, int> last_known_x;
     // Lane S: each permanent's copiable values and controller as it left the battlefield, by its
@@ -163,6 +184,8 @@ struct Battle {
     struct known_copiable {
         card_ref values;
         int controller = -1;
+        card_ref whole{};          // transformed: the whole double-faced card
+        bool transformed = false;
     };
     std::map<int, known_copiable> last_known_copiable;
     int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
@@ -174,6 +197,7 @@ struct Battle {
     int last_turn_player = -1;
     // Lane X: the turn_number of the turn in which "damage can't be prevented" (Impractical Joke); 0: none.
     int damage_unpreventable_turn = 0;
+    int next_timestamp = 1;   // rule 613.7: permanents, continuous effects and keyword counters take the next one
     // Lane X: creatures that assign combat damage equal to their toughness this turn (Plagon); cleared at cleanup.
     std::vector<int> damage_by_toughness;
     // Lane X: creatures that attack the defending player this combat if able (Ursine Monstrosity); cleared as
@@ -251,6 +275,7 @@ bool sorcery_timing(const Battle& b, int player);
 void complete_cleanup(Battle& b);
 // Lane V: it becomes day or night; daybound or nightbound permanents transform (rule 726.1).
 void set_time_of_day(Battle& b, Battle::day_night time);
+void turn_with_the_time(Battle& b);
 void finish_game(Battle& b, int winner);
 
 // How a cost that isn't a spell's (an ability's, "you may pay {4}") is paid: the player's pools

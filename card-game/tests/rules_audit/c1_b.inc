@@ -1,0 +1,24 @@
+MAIN(
+ {std::cout<<"TNN copied by Kiki-Jiki\n"; F f(deck,all); int k=f.fld(0,"Reflection of Kiki-Jiki"); int t=f.field(0,"True-Name Nemesis"); f.o(t)->chosen_player=1; f.prio(0);
+  EXP("copy",f.ab(0,k,1,{O(t)},pool_of(0,0,0,0,0,1))); f.one(); std::cout<<"decision "<<(int)current_decision(f.b).kind<<"\n"; int c=0; for(auto&x:f.p(0).battlefield) if(x.source->card_name=="True-Name Nemesis"&&x.id!=t)c=x.id; EXP("token made",c!=0);
+  if(c){std::cout<<"token chosen_player "<<f.o(c)->chosen_player<<"\n"; f.pass(); EXP("Bolt from opponent can't target the token copy",!f.cst(1,"Lightning Bolt",pool_of(0,0,0,1,0,0),{O(c)}));}
+ }
+ {std::cout<<"Borrower face via Spellbinder\n"; F f(deck,all); put_in_hand(f.b,1,f.get("Brazen Borrower")); f.field(0,"Grizzly Bear");
+  f.cst(0,"Elite Spellbinder",pool_of(3,0,0,0,0,0)); f.one(); f.settle(); 
+  for(int i=0;i<4&&current_decision(f.b).kind!=decision_kind::priority;i++){std::cout<<"  "<<format_game_action(f.L()[0])<<"\n";f.nth(0);} f.settle();
+  std::cout<<zones_of(f,"Brazen Borrower")<<"\n"; int g=f.first(0,"Grizzly Bear");
+  for(int i=0;i<60&&!(f.b.active_player==1&&f.b.step==turn_step::main1);++i)advance_one(f.b); f.p(1).mana=pool_of(0,4,0,0,0,4); f.prio(1);
+  int n=0,adv=0;for(auto&a:f.L())if(auto*p=std::get_if<permitted_cast_action>(&a.payload)){n++;if(p->choice.adventure)adv++; std::cout<<"  "<<format_game_action(a)<<"\n";} EXP("Borrower castable",n>0); EXP("Petty Theft castable from exile",adv>0); (void)g;
+ }
+ {std::cout<<"Malcolm discards Borrower at 4 counters\n"; F f(deck,all); int m=f.field(0,"Malcolm, Alluring Scoundrel"); f.o(m)->counters["chorus"]=3; int opp=f.field(1,"Grizzly Bear"); int bb=f.p(0).hand[put_in_hand(f.b,0,f.get("Brazen Borrower"))].id;
+  f.attack({m}); advance_to(f.b,turn_step::combat_damage); for(int i=0;i<12;i++){auto d=current_decision(f.b); if(d.kind==decision_kind::hand_choice){bool ok=false;for(auto&a:f.L()){auto*h=std::get_if<hand_choice_action>(&a.payload);if(h&&h->object_ids.size()==1&&h->object_ids[0]==bb){ok=apply_game_action(f.b,a);break;}}std::cout<<"discard borrower "<<ok<<"\n";f.show("after");auto l=f.L();int adv=0;for(auto&a:l){auto s=format_game_action(a);if(s.find("optional")!=std::string::npos&&s.back()=='1'){apply_game_action(f.b,a);f.show("yes");for(auto&z:f.L())if(auto*p=std::get_if<permitted_cast_action>(&z.payload))adv+=p->choice.adventure;break;}}EXP("Petty Theft offered",adv>0);break;} if(f.stk()==0&&trigger_choice_player(f.b)<0)break; if(trigger_choice_player(f.b)>=0)choose_trigger(f.b,trigger_choice_player(f.b),0); else pass_pair(f.b);}
+  std::cout<<zones_of(f,"Brazen Borrower")<<" "<<zones_of(f,"Petty Theft")<<"\n";(void)opp;
+ }
+ {std::cout<<"Oculus manifest with Priest\n"; F f(deck,all); f.field(0,"Abhorrent Oculus"); f.field(1,"Containment Priest"); size_t bf=f.p(0).battlefield.size(); size_t ex=f.b.exile.size(); f.next_upkeep_of(1); for(int i=0;i<5&&current_decision(f.b).kind!=decision_kind::priority;i++)f.nth(0); f.settle(); EQ("exiled",f.b.exile.size()-ex,(size_t)1); EQ("new permanents",f.p(0).battlefield.size()-bf,(size_t)0);}
+ {std::cout<<"Oculus manifest without Priest\n"; F f(deck,all); f.field(0,"Abhorrent Oculus"); size_t bf=f.p(0).battlefield.size(); size_t gy=f.p(0).graveyard.size(); put_on_library_top(f.b,0,f.get("Brazen Borrower"));put_on_library_top(f.b,0,f.get("Lightning Bolt")); f.next_upkeep_of(1); f.show(); for(int i=0;i<5&&current_decision(f.b).kind!=decision_kind::priority;i++)f.nth(0); f.settle(); EQ("new permanents",f.p(0).battlefield.size()-bf,(size_t)1); EQ("gy",f.p(0).graveyard.size()-gy,(size_t)1); auto&x=f.p(0).battlefield.back(); EQ("power",f.pw(x.id),2); std::cout<<x.source->card_name<<"\n";}
+ {std::cout<<"tokens attacking a planeswalker\n"; for(const char*n:{"Adeline, Resplendent Cathar","Hero of Bladehold","Voice of Victory"}){F f(deck,all); int a=f.field(0,n); int w=f.field(1,"Jace, the Mind Sculptor"); f.o(w)->counters["loyalty"]=20; f.attack({a},{w}); std::cout<<n<<": decision after attack "<<(int)current_decision(f.b).kind; f.settle(); std::cout<<" then "<<(int)current_decision(f.b).kind; int l=f.p(1).life; advance_to(f.b,turn_step::end_combat); std::cout<<"; player lost "<<l-f.p(1).life<<", walker lost "<<20-f.counters(w,"loyalty")<<"\n";}}
+ {std::cout<<"Ocelot + Staff\n"; F f(deck,all); f.field(0,"Ocelot Pride"); int s=f.field(0,"Staff of the Storyteller"); for(int i=0;i<10;i++)f.field(0,"Forest"); f.p(0).mana=pool_of(1,0,0,0,0,2); f.prio(0);
+  f.cst(0,"Thraben Inspector",pool_of(1,0,0,0,0,0)); f.settle(); f.cst(0,"Sanguine Evangelist",pool_of(3,0,0,0,0,0)); f.settle(); std::cout<<"staff counters "<<f.counters(s,"story")<<"\n"; engine_detail::player_gains_life(f.b,0,1); std::cout<<"";
+  advance_to(f.b,turn_step::end); f.settle(); EQ("cats",f.count(0,"White Cat"),2); EQ("bats",f.count(0,"Bat"),2); EQ("clues",f.count(0,"Clue"),2); EQ("staff counters (bat, cat, one batch of copies)",f.counters(s,"story"),3);
+ }
+)

@@ -399,7 +399,11 @@ void test_any_color_artifacts(const std::vector<card>& deck, const std::vector<c
             CHECK(activate_mana_ability(f.b, 0, star, 1, option));
             report(f.pool().total() == 1 && f.pool().colorless == 0 && !f.object(star), "Chromatic Star",
                    "one mana of the chosen color");
-            CHECK(!f.b.priority.stack.empty() && pass_pair(f.b));
+            // The trigger waits, so the mana can still pay for a sorcery-speed spell; passing puts it on
+            // the stack first.
+            CHECK(f.b.priority.stack.empty() && f.b.priority.pending.size() == 1 && priority_player(f.b) == 0);
+            CHECK(pass_priority(f.b, 0) && f.b.priority.stack.size() == 1 && priority_player(f.b) == 0);
+            CHECK(pass_pair(f.b));
             report(f.b.players[0].hand.size() == hand + 1, "Chromatic Star", "draws when put into a graveyard");
         }
     }

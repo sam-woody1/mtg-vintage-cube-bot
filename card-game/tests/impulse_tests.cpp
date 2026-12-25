@@ -196,7 +196,7 @@ void test_owner_plays_while_exiled(const std::vector<card>& deck, const std::vec
         fixture f(deck, all);
         set_hand(f.b, 1, {f.get("Healing Salve"), f.get("Divination"), f.get("Mountain")});
         CHECK(f.start(0, "Covetous Binder", pool_of(1, 0, 0, 0, 0, 2)) > 0);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         f.may(0, true);
         const auto ask = hand_choice_for(f.b, 0);
         CHECK(ask.has_value());
@@ -204,7 +204,7 @@ void test_owner_plays_while_exiled(const std::vector<card>& deck, const std::vec
         const int salve_in_hand = f.b.players[1].hand[0].id;
         CHECK(!ask->cards[2].eligible);   // nonland
         CHECK(choose_hand_cards(f.b, 0, ask->request_id, {salve_in_hand}));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int salve = f.exiled("Healing Salve");
         CHECK(salve > 0 && f.options(1, salve) == 1 && f.options(0, salve) == 0);
         f.b.players[1].mana = pool_of(1, 0, 0, 0, 0, 1);
@@ -215,18 +215,18 @@ void test_owner_plays_while_exiled(const std::vector<card>& deck, const std::vec
         CHECK(f.options(1, salve) == 1);   // as long as it remains exiled
         f.b.players[1].mana = pool_of(1, 0, 0, 0, 0, 2);
         CHECK(f.cast(1, salve));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.players[1].life == 23 && f.in_graveyard(1, "Healing Salve") && f.b.cast_permissions.empty());
     }
     {   // Quick Ember's alternative cost (2 life on your turn) can be used, plus the {2}.
         fixture f(deck, all);
         set_hand(f.b, 1, {f.get("Quick Ember")});
         CHECK(f.start(0, "Covetous Binder", pool_of(1, 0, 0, 0, 0, 2)) > 0);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         f.may(0, true);
         if (const auto ask = hand_choice_for(f.b, 0))
             CHECK(choose_hand_cards(f.b, 0, ask->request_id, {f.b.players[1].hand[0].id}));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int ember = f.exiled("Quick Ember");
         CHECK(ember > 0);
         f.next_upkeep_of(1);
@@ -238,7 +238,7 @@ void test_owner_plays_while_exiled(const std::vector<card>& deck, const std::vec
         f.b.players[1].mana = pool_of(0, 0, 0, 0, 0, 2);
         const int life = f.b.players[1].life;
         CHECK(f.cast(1, ember, {player(0)}, alternative));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.players[1].life == life - 2 && f.b.players[0].life == 18);
     }
 }
@@ -251,12 +251,12 @@ void test_free_play(const std::vector<card>& deck, const std::vector<card>& all)
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
     engine_detail::grant_priority(f.b, 0);
     CHECK(apply_game_action(f.b, {0, activate_action{archive, 1, {}, {}}}));
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     const int divination = f.exiled("Divination");
     CHECK(divination > 0 && f.options(0, divination) == 1);
     const auto before = f.b.players[0].hand.size();
     CHECK(f.cast(0, divination));
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     CHECK(f.b.players[0].hand.size() == before + 2);
     // A land, played free.
     find_permanent(f.b, archive)->tapped = false;
@@ -264,7 +264,7 @@ void test_free_play(const std::vector<card>& deck, const std::vector<card>& all)
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
     engine_detail::grant_priority(f.b, 0);
     CHECK(apply_game_action(f.b, {0, activate_action{archive, 1, {}, {}}}));
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     CHECK(f.cast(0, f.exiled("Mountain")) && f.count(0, "Mountain") == 1);
     // No alternative cost with a free cast.
     find_permanent(f.b, archive)->tapped = false;
@@ -272,13 +272,13 @@ void test_free_play(const std::vector<card>& deck, const std::vector<card>& all)
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
     engine_detail::grant_priority(f.b, 0);
     CHECK(apply_game_action(f.b, {0, activate_action{archive, 1, {}, {}}}));
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     const int ember = f.exiled("Quick Ember");
     cost_choice alternative;
     alternative.option = 1;
     CHECK(!f.cast(0, ember, {player(1)}, alternative));
     CHECK(f.cast(0, ember, {player(1)}));
-    resolve_pending(f.b);
+    resolve_pending(f.b, true);
     CHECK(f.b.players[0].life == 20 && f.b.players[1].life == 18);
 }
 
@@ -294,7 +294,7 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(!apply_game_action(f.b, {0, play_action{id, {}, dash}}));   // {1}{R}
         f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 1);
         CHECK(apply_game_action(f.b, {0, play_action{id, {}, dash}}));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int prowler = f.first(0, "Gutter Prowler");
         CHECK(prowler > 0 && f.has(prowler, keyword::haste) && f.b.players[0].mana.red == 0);
         // With a continuous effect in play its characteristics are computed in full: still haste.
@@ -308,13 +308,13 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(f.b.players[1].life == 19);
         CHECK(find_permanent(f.b, prowler) != nullptr);
         advance_to(f.b, turn_step::end);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.first(0, "Gutter Prowler") == 0 && f.in_hand(0, "Gutter Prowler"));
     }
     {   // Cast for its mana cost: no haste, and it stays.
         fixture f(deck, all);
         CHECK(f.start(0, "Gutter Prowler", pool_of(0, 0, 0, 1, 0, 0)) > 0);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int prowler = f.first(0, "Gutter Prowler");
         CHECK(prowler > 0 && !f.has(prowler, keyword::haste));
         f.next_upkeep_of(1);
@@ -327,7 +327,7 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
         dash.option = 1;
         f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 1);
         CHECK(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, dash}}));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const int prowler = f.first(0, "Gutter Prowler");
         const auto exiled = engine_detail::move_card(f.b, prowler, {zone::exile});
         CHECK(exiled.has_value());
@@ -335,7 +335,7 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
         const int back = f.first(0, "Gutter Prowler");
         CHECK(back > 0 && !f.has(back, keyword::haste));
         advance_to(f.b, turn_step::end);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.first(0, "Gutter Prowler") == back);
     }
 }
@@ -348,13 +348,13 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
         const auto hand = set_hand(f.b, 0, {f.get("Mountain"), f.get("Healing Salve"), f.get("Divination")});
         const auto library = f.b.players[0].library.size();
         CHECK(f.start(0, "Cinder Gambler", pool_of(0, 0, 0, 1, 0, 1)) > 0);
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         const auto ask = hand_choice_for(f.b, 0);
         CHECK(ask && ask->min == 0 && ask->count == 2);
         if (!ask) continue;
         std::vector<int> chosen(hand.begin(), hand.begin() + picks);
         CHECK(choose_hand_cards(f.b, 0, ask->request_id, chosen));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.players[0].graveyard.size() == static_cast<std::size_t>(picks));
         CHECK(f.b.players[0].hand.size() == 3 && f.b.players[0].library.size() == library - picks);
     }
@@ -363,7 +363,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
         f.b.players[0].hand.clear();
         CHECK(f.start(0, "Cinder Gambler", pool_of(0, 0, 0, 1, 0, 1)) > 0);
         f.b.players[0].hand.clear();
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(!hand_choice_for(f.b, 0) && f.b.players[0].hand.empty());
     }
     for (int cards = 3; cards <= 4; ++cards) {   // the trigger needs four cards in the graveyard
@@ -373,7 +373,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
         advance_to(f.b, turn_step::declare_attackers);
         CHECK(apply_game_action(f.b, {0, attack_action{{gambler}}}));
         CHECK(f.b.priority.pending.size() + f.b.priority.stack.size() == static_cast<std::size_t>(cards - 3));
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.exile.size() == static_cast<std::size_t>(cards - 3));
         CHECK(f.b.players[0].graveyard.size() == 3);
         if (cards == 4) {
@@ -391,7 +391,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
         CHECK(apply_game_action(f.b, {0, attack_action{{gambler}}}));
         CHECK(f.b.priority.pending.size() + f.b.priority.stack.size() == 1);
         f.b.players[0].graveyard.pop_back();
-        resolve_pending(f.b);
+        resolve_pending(f.b, true);
         CHECK(f.b.exile.empty() && f.b.players[0].graveyard.size() == 3);
     }
     {   // A random card: different seeds pick different cards.
@@ -406,7 +406,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
                 ids.push_back(add_to_graveyard(f.b, 0, f.get(name)));
             advance_to(f.b, turn_step::declare_attackers);
             CHECK(apply_game_action(f.b, {0, attack_action{{gambler}}}));
-            resolve_pending(f.b);
+            resolve_pending(f.b, true);
             CHECK(f.b.exile.size() == 1);
             if (f.b.exile.empty()) break;
             const int picked = static_cast<int>(std::find_if(ids.begin(), ids.end(), [&](int id) {

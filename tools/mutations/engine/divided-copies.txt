@@ -408,8 +408,8 @@
 === lister: no divisions for triggers
 @ legal_actions.cpp
 <<<
-            if (accepted)
-                divisions_of(
+if (accepted)
+                    divisions_of(
 >>>
             if (false)
                 divisions_of(

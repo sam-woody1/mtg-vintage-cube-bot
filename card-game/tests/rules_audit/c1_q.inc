@@ -1,0 +1,1 @@
+MAIN({F f(deck,all); put_on_library_top(f.b,1,f.get("Black Lotus")); for(int i=0;i<3;i++)fil(f,1,1); f.cst(0,"Anointed Peacekeeper",pool_of(3,0,0,0,0,0)); f.one(); auto v=zone_choice_for(f.b,0); bool leak=false; for(auto&o:v->options)leak|=o.source_name=="Black Lotus"; EXP("options shown to Peacekeeper's controller don't reveal a card hidden in the opponent's library",!leak);})

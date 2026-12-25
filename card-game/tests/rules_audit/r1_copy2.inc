@@ -1,0 +1,12 @@
+static void loy(Battle&b,int id,int n){ find_permanent(b,id)->counters["loyalty"]=n; }
+static void dump(const Battle&b,int p){ for(auto&o:b.players[p].battlefield) std::cout<<"   p"<<p<<" "<<o.source->card_name<<" loyalty "<<o.counter_count("loyalty")<<" lore "<<o.counter_count("lore")<<" tapped "<<o.tapped<<" token "<<o.source->token<<" type '"<<o.chosen_name<<"' manaabil "<<mana_abilities_of(b,o).size()<<"\n"; }
+void probe(){ setup();
+ std::cout<<"306.5b Sin copying planeswalker card\n";
+ for(const char*n:{"Jace, the Mind Sculptor","Multiversal Passage","Urza's Saga","Taiga","Gemstone Mine","Phyrexian Metamorph"}){ Battle b=fresh(); add_to_graveyard(b,0,C(n)); bf(b,1,"Sol Ring"); cast(b,0,"Sin, Spira's Punishment",pool_of(0,1,1,0,1,4)); int guard=0; while(guard++<30&&(b.priority.stack.size()||trigger_choice_player(b)>=0||current_decision(b).kind!=decision_kind::priority)){ if(current_decision(b).kind==decision_kind::priority) pass_pair(b); else {show(b,6); auto a=legal_game_actions(b); apply_game_action(b,a.back());} } std::cout<<n<<":\n"; dump(b,0); }
+ std::cout<<"Kiki on Revoker / True-Name\n";
+ { Battle b=fresh(); int k=bf(b,0,"Reflection of Kiki-Jiki"); int r=bf(b,0,"Phyrexian Revoker"); find_permanent(b,r)->chosen_name="Sol Ring"; b.players[0].mana=pool_of(0,0,0,0,0,1); bf(b,1,"Lotus Petal"); EX(activate_ability(b,0,k,1,{TI(b,r)}),true); pass_pair(b); show(b,4); dump(b,0);} 
+ std::cout<<"Metamorph (card) copying a planeswalker? n/a. Ultron + Mox Diamond\n";
+ { Battle b=fresh(); bf(b,0,"Ultron, Artificial Malevolence"); put_in_hand(b,0,C("Taiga")); cast(b,0,"Mox Diamond",pool_of(0,0,0,0,0,0)); for(int i=0;i<20;++i){ if(current_decision(b).kind==decision_kind::priority&&b.priority.stack.empty()) break; if(current_decision(b).kind==decision_kind::priority){ b.players[0].mana=pool_of(0,0,0,0,0,2); pass_pair(b);} else { show(b,5); auto a=legal_game_actions(b); size_t pick=a.size()-1; apply_game_action(b,a[pick]);} } dump(b,0); P(b.players[0].hand.size()); }
+ std::cout<<"Superior Spider-Man copy of creature; Saheeli copy; Metamorph copying Ballista (0/0)\n";
+ { Battle b=fresh(); bf(b,1,"Sol Ring"); bf(b,0,"Mana Vault"); cast(b,0,"Phyrexian Metamorph",pool_of(0,1,0,0,0,3)); for(int i=0;i<20;++i){ if(current_decision(b).kind==decision_kind::priority&&b.priority.stack.empty()) break; if(current_decision(b).kind==decision_kind::priority) pass_pair(b); else { show(b,8); auto a=legal_game_actions(b); apply_game_action(b,a[1]);} } dump(b,0); }
+ DONE }

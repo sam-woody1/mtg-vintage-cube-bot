@@ -1,14 +1,14 @@
 === adventure goes to graveyard
 @ resolution.cpp
 <<<
-        if (entry.adventure && !to_library && !to_exile && resolved) {
+if (entry.adventure && !to_library && !to_exile && resolved) {
 >>>
         if (false) {
 
 === adventure exiled even if it didn't resolve
 @ resolution.cpp
 <<<
-        if (entry.adventure && !to_library && !to_exile && resolved) {
+if (entry.adventure && !to_library && !to_exile && resolved) {
 >>>
         if (entry.adventure && !to_library && !to_exile) {
 

@@ -1,6 +1,7 @@
 #include "test_support.h"
 #include "sqlite3.h"
 
+#include <cstdlib>
 #include <chrono>
 #include <filesystem>
 #include <thread>
@@ -47,6 +48,8 @@ void remove_scratch_database(const std::string& path) {
 }
 
 void expect_rejected_rows(const bad_row* rows, std::size_t count, const char* what) {
+    // Set by tools/mutate-engine-auto.mjs, which leaves the loader alone: these checks take most of the time.
+    if (std::getenv("CARD_TESTS_SKIP_REJECTIONS")) return;
     for (std::size_t i = 0; i < count; ++i) {
         const std::string copy = scratch_database("rejection-test");
         CHECK(!copy.empty());

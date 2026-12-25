@@ -268,7 +268,7 @@ static Battle fight(const std::vector<card>& deck, const card& attacker, fight_s
         b.players[1].battlefield[bl].damage_marked = setup.blocker_damage;
         CHECK(declare_blockers(b, {block{bl, b.players[0].battlefield[a].id}}));
         if (setup.remove_blocker) {
-            b.players[1].battlefield[bl].destroyed = true;
+            engine_detail::move_battlefield_to_graveyard(b, {b.players[1].battlefield[bl].id});
             check_state_based_actions(b);
         }
     } else {

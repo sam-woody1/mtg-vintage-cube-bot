@@ -9,9 +9,9 @@ bool valid_player(int player) {
 }
 
 void exile_graveyard(Battle& b, int player) {
-    auto& graveyard = b.players[player].graveyard;
-    while (!graveyard.empty())
-        if (!engine_detail::move_card(b, graveyard.back().id, {zone::exile})) break;
+    std::vector<zone_move> moves;   // all at once: "one or more cards" triggers see them together
+    for (const auto& each : b.players[player].graveyard) moves.push_back({each.id, {zone::exile}});
+    if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
 }
 
 // Every card in the graveyard goes to the bottom of its owner's library, in a random order.

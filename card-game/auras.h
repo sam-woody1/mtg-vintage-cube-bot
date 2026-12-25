@@ -24,6 +24,8 @@ bool aura_legally_attached(const Battle& b, const permanent& aura);
 
 namespace engine_detail {
 // An Aura spell has resolved into this permanent: it enters attached to its target (rule 303.4a).
+// Attaches an Aura or Equipment to a permanent, with a new timestamp (rule 701.3c).
+void attach(Battle& b, permanent& object, int host_id);
 void attach_resolved_aura(Battle& b, int aura_id, const stack_target& target);
 // return_and_attach, for the ability `entry` of the source permanent. `graveyard_id`: its chosen
 // creature card, or 0 for the card the source enchants. Nothing happens once the source has left

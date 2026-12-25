@@ -85,7 +85,8 @@ void test_gitaxian_probe(const std::vector<card>& deck, const std::vector<card>&
 void test_duress(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto hand = f.set_hand(1, {"Grizzly Bear", "Mountain", "Divination", "Ruin Ledger", "Quiet Lantern Ward"});
-    CHECK(f.cast("Duress", pool_of(0, 0, 1, 0, 0, 0)));   // "target opponent" in a two-player game
+    CHECK(!f.cast("Duress", pool_of(0, 0, 1, 0, 0, 0), {{0, -1}}));   // target opponent
+    CHECK(f.cast("Duress", pool_of(0, 0, 1, 0, 0, 0), {opponent}));
     report((f.eligibility(0) == std::vector<bool>{false, false, true, true, true}), "Duress",
            "noncreature, nonland cards only");
     report(current_decision(f.b).player == 0 && known_hand_cards(f.b, 0) == hand, "Duress", "caster sees and picks");
@@ -97,7 +98,7 @@ void test_duress(const std::vector<card>& deck, const std::vector<card>& all) {
 
     fixture g(deck, all);   // only creatures and lands: nothing to take
     g.set_hand(1, {"Grizzly Bear", "Mountain"});
-    CHECK(g.cast("Duress", pool_of(0, 0, 1, 0, 0, 0)));
+    CHECK(g.cast("Duress", pool_of(0, 0, 1, 0, 0, 0), {opponent}));
     report(!hand_choice_for(g.b, 0) && g.b.players[1].hand.size() == 2 && g.b.priority.stack.empty(), "Duress",
            "whiffs on creatures and lands");
 }

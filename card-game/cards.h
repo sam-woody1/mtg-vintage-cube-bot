@@ -579,6 +579,9 @@ struct library_look_spec {
 struct temporary_cast_spec {
     std::optional<mana_cost> alternate_cost = std::nullopt;
     bool exile_on_leave_stack = false;
+    // "You may cast it this turn. If it would be put into your graveyard, exile it instead": only the
+    // graveyard is replaced and an alternative cost may be paid. False: flashback, itself one.
+    bool plain_cast = false;
 };
 
 // Checked as the instruction resolves; a false condition skips it.
@@ -736,6 +739,7 @@ struct effect {
     bool then_play_free = false;
     int then_play_cost_increase = 0;
     bool then_play_by_owner = false;
+    bool exiled_face_down = false;   // exile_library_top: only the player who may play the card may look at it
     effect_details details{};
     // Converge: the amount is the number of colors of mana spent to cast the spell (amount_from
     // 'colors_spent').

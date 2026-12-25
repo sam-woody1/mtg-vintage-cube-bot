@@ -85,6 +85,17 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
 bool pass_priority(Battle& b, int player) {
     if (player < 0 || priority_player(b) != player) return false;
     auto& priority = b.priority;
+    // Triggers a mana ability left waiting (activate_mana_ability) go on the stack first, and the player
+    // then has priority again. If none can be put there, this is the pass.
+    if (!priority.pending.empty()) {
+        const bool passed = priority.one_pass;
+        const auto on_stack = priority.stack.size();
+        engine_detail::grant_priority(b, player);
+        if (b.step == turn_step::game_over || priority.holder != player || !priority.pending.empty() ||
+            priority.stack.size() != on_stack)
+            return true;
+        priority.one_pass = passed;
+    }
     if (!priority.one_pass) {
         priority.one_pass = true;
         priority.holder = 1 - player;
