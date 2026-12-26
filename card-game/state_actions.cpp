@@ -171,8 +171,11 @@ bool check_state_based_actions(Battle& b) {
             }
             const auto loan = b.borrowed[i];
             b.borrowed.erase(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i));
-            if (const permanent* object = find_permanent(b, loan.permanent_id); object && object->controller == loan.borrower)
-                engine_detail::change_control(b, loan.permanent_id, loan.previous);
+            // A later effect still applies, now over what this one had changed (rule 613.7).
+            const auto later = std::find_if(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i), b.borrowed.end(),
+                                            [&](const auto& each) { return each.permanent_id == loan.permanent_id; });
+            if (later != b.borrowed.end()) later->previous = loan.previous;
+            else engine_detail::change_control(b, loan.permanent_id, loan.previous, false);
         }
         // A Saga past its last chapter is sacrificed (rule 714.4), with the rest.
         std::vector<int> sagas;

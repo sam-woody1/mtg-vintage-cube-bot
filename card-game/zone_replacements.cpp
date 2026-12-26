@@ -3,6 +3,7 @@
 #include "battle.h"
 #include "continuous_effects.h"
 #include "effects.h"
+#include "static_abilities.h"
 
 #include <algorithm>
 #include <utility>
@@ -216,6 +217,13 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
         return *incoming;
     };
     const auto& card = *object.source;
+    // Its own static abilities count too (rule 614.12): Kaito is a creature on his controller's turn.
+    const auto enters_as_creature = [&] {
+        return entering().has_type(card_type::creature) ||
+               std::any_of(card.statics.begin(), card.statics.end(), [&](const static_ability& ability) {
+                   return ability.effect == static_effect::become_creature && static_condition_holds(b, ability, object);
+               });
+    };
     if (!card.zone_replacements.empty() && entering().printed_abilities) {
         for (std::size_t i = 0; i < card.zone_replacements.size(); ++i) {
             const auto rule = card.zone_replacements[i];
@@ -240,7 +248,7 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
                 const bool matches =
                     rule.kind == zone_replacement_kind::permanents_enter_tapped ||
                     (rule.kind == zone_replacement_kind::exile_uncast_creature && !cast && !card.token &&
-                     entering().has_type(card_type::creature));
+                     enters_as_creature());
                 if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
             }
         }
@@ -264,7 +272,9 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         const auto controller = entry_controller(plan);
         // Use a prospective object ID. Effects on an earlier incarnation
         // do not follow the card onto the battlefield.
-        const permanent object{{entering_definition(b, plan, from), 0, engine_detail::identity_at(b, from)}, controller};
+        permanent object{{entering_definition(b, plan, from), 0, engine_detail::identity_at(b, from)}, controller};
+        // A planeswalker's loyalty counters are on it as it enters (rules 306.5b, 616.1f): Kaito may be a creature.
+        if (object.source->loyalty > 0) object.counters["loyalty"] = object.source->loyalty;
         // Once it enters as a copy, the rules are the copied object's: other rules than its own.
         entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add,
                               1 + 100 * static_cast<std::size_t>(plan.move.destination.copy_depth));
@@ -303,9 +313,10 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
     }
     // "If a card would be put into your graveyard from anywhere this turn, exile that card instead"
     // (a token isn't a card). Not offered when another replacement already exiles it: the result
-    // is the same, so there is nothing to choose.
+    // is the same, so there is nothing to choose; but Dauthi Voidwalker's void counter makes a difference.
     const bool exiled_anyway = std::any_of(result.begin(), result.end(), [](const replacement_source& each) {
-        return each.rule.kind != zone_replacement_kind::shuffle_into_library_instead;
+        return each.rule.kind != zone_replacement_kind::shuffle_into_library_instead &&
+               each.rule.kind != zone_replacement_kind::exile_opponents_graveyard_cards;
     });
     if (!moving.token && !exiled_anyway && b.players[plan.owner].graveyard_exile_turn == b.turn_number)
         add({plan.move.object_id, turn_rule_index, {zone_replacement_kind::exile_instead_of_graveyard}});

@@ -28,6 +28,9 @@ struct game_event {
     // Lane R, deals_combat_damage_to_creature: the creature dealt damage (the trigger's "that creature").
     // deals_combat_damage: the planeswalker dealt damage (0: a player).
     int recipient_id = 0;
+    // put_into_graveyard, from the battlefield: raised once more after the move, for the card's own "from anywhere"
+    // abilities, which don't look back in time (rule 603.6c).
+    bool arrived = false;
 };
 
 // Every triggered ability that can see the event and whose condition matches it triggers: it

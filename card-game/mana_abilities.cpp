@@ -112,7 +112,7 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
     // Lane X: abilities an effect gave it this turn (Rain of Filth), after its own.
     const auto granted = [&] {
         for (const auto& each : b.granted_mana_abilities)
-            if (each.object_id == object.id) result.push_back(each.ability);
+            if (each.object_id == object.id && !lost_abilities_since(b, object, each.timestamp)) result.push_back(each.ability);
         return result;
     };
     if (!has_printed_abilities(b, object)) return granted();

@@ -47,6 +47,7 @@ struct turn_trigger {
     int source_object_id;
     int until_turn_of = -1;   // "until your next turn": kept past cleanup, until this player's next turn
     int object_id = 0;        // "whenever that creature ...": only events about this permanent (0: any)
+    int gained_at = 0;        // set: that permanent has the ability itself, since this timestamp
 };
 
 // A card exiled by a permanent's ability and linked to it (rule 610.3, 607).
@@ -211,7 +212,7 @@ struct Battle {
     std::vector<int> must_attack_player;
     // Lane X: mana abilities granted to permanents until end of turn (Rain of Filth), each with its permanent's
     // object ID; cleared at cleanup. Their indexes start at granted_mana_index.
-    struct granted_mana { int object_id; mana_ability ability; };
+    struct granted_mana { int object_id; mana_ability ability; int timestamp = 0; };
     std::vector<granted_mana> granted_mana_abilities;
     static constexpr int granted_mana_index = 900;
 };

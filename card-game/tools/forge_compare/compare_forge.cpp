@@ -212,7 +212,7 @@ struct search {
             s << '#' << p.lands_played_this_turn << ',' << p.graveyard_play_turn << ',' << (p.permanent_left_turn == b.turn_number) << p.lost_life_this_turn
               << p.gained_life_this_turn << ',' << p.cards_drawn_this_turn << ',' << p.spells_cast_this_turn << ',' << p.noncreature_spells_cast_this_turn;
             for (const auto& each : p.battlefield)
-                s << ' ' << each.id << (each.summoning_sick ? "s" : "") << each.attached_to << ',' << each.class_level << ',' << each.prepared << each.exerted_by;
+                s << ' ' << each.id << (each.summoning_sick ? "s" : "") << each.attached_to << ',' << each.class_level << ',' << each.prepared << each.exerted_by << each.chosen_player << each.chosen_name;
         }
         return s.str();
     }
@@ -463,7 +463,7 @@ int main(int argc, char* argv[]) {
             bool was_capped = false, refused = true;
             int nodes = 0;
             const auto begun = std::chrono::steady_clock::now();
-            for (int seed = 0; seed < 6 && next.empty(); ++seed) {
+            for (int seed = 0; seed < 30 && next.empty(); ++seed) {
                 for (auto state : states) {
                     const int active = state.active_player;
                     for (auto& p : state.players) { p.mana = {}; p.restricted_mana.clear(); }

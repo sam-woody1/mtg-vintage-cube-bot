@@ -161,6 +161,10 @@ int graveyard_card_types(const Battle& b) {
     return found;
 }
 
+bool static_condition_holds(const Battle& b, const static_ability& ability, const permanent& source) {
+    return condition_holds(b, ability, source);
+}
+
 casting_card::casting_card(int object_id) : before(std::exchange(being_cast, object_id)) {}
 casting_card::~casting_card() { being_cast = before; }
 

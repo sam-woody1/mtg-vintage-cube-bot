@@ -2867,7 +2867,9 @@ void engine_detail::resume_resolution(Battle& b) {
             // "If an ability of ... is countered this way, that permanent ...": its source.
             const auto* countered = countered_id > 0 && !declined ? find_stack_entry(b, countered_id) : nullptr;
             progress.countered_source =
-                countered && countered->kind != stack_entry_kind::spell ? countered->source_object_id : 0;
+                !countered || countered->kind == stack_entry_kind::spell ? 0
+                : countered->ability_object_id > 0                       ? countered->ability_object_id
+                                                                         : countered->source_object_id;
         }
         ++progress.next_effect;
         target chosen{};

@@ -62,6 +62,7 @@ struct stack_entry {
     bool exile_only_from_graveyard = false;   // "if it would be put into your graveyard, exile it instead" only
     int x = 0;                   // the value chosen for {X} as the spell was cast
     int source_object_id = 0;    // the source object of an activated or triggered ability
+    int ability_object_id = 0;   // the creature a granted triggered ability belongs to, if it isn't source_object_id
     int event_object_id = 0;     // a triggered ability: the object its event happened to
     int event_stack_id = 0;      // a becomes_target trigger: the spell or ability that targeted it
     int event_batch = 0;         // a once_per_batch trigger: the batch of objects that left together

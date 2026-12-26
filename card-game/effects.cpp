@@ -364,7 +364,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 granted.tap_source = false;
                 granted.sacrifice_source = true;
                 granted.options = e.mana();
-                b.granted_mana_abilities.push_back({object.id, granted});
+                b.granted_mana_abilities.push_back({object.id, granted, b.next_timestamp});
             }
             break;
         case effect_action::attacks_player_this_combat:   // lane X: the source, this combat
@@ -487,12 +487,13 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         }
         case effect_action::change_control:
             for (int id : permanent_ids(b, targets)) {
-                if (e.duration == continuous_duration::while_source) {   // lane Y: not if the source has left already
+                const bool ends = e.duration == continuous_duration::while_source;
+                if (ends) {   // lane Y: not if the source has left already
                     const permanent* object = find_permanent(b, id);
-                    if (!object || object->controller == controller || !find_permanent(b, e.while_source_id)) continue;
+                    if (!object || !find_permanent(b, e.while_source_id)) continue;
                     b.borrowed.push_back({id, e.while_source_id, controller, object->controller});
                 }
-                engine_detail::change_control(b, id, controller);
+                engine_detail::change_control(b, id, controller, !ends);
             }
             break;
         case effect_action::return_graveyard_to_battlefield:

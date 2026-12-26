@@ -42,6 +42,7 @@ std::vector<audit_probe> audit_probes_cards();
 std::vector<audit_probe> audit_probes_listing();
 std::vector<audit_probe> audit_probes_recorded();
 std::vector<audit_probe> audit_probes_gaps();
+std::vector<audit_probe> audit_probes_combos();
 
 int main(int argc, char** argv) {
     const std::pair<const char*, std::vector<audit_probe>> groups[] = {
@@ -61,6 +62,7 @@ int main(int argc, char** argv) {
         {"listing", audit_probes_listing()},
         {"recorded", audit_probes_recorded()},
         {"gaps", audit_probes_gaps()},
+        {"combos", audit_probes_combos()},
     };
     int good = 0, bad = 0, ran = 0;
     const bool verbose = std::getenv("AUDIT_VERBOSE") != nullptr;

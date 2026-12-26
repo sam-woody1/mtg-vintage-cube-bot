@@ -85,7 +85,9 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         if (leaving.tapped) b.last_known_tapped.insert(leaving.id);
         if (leaving.x != 0) b.last_known_x[leaving.id] = leaving.x;   // lane R
         b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
-        b.last_known_copiable[leaving.id] = {leaving.source, leaving.controller,
+        // Being bestowed isn't copiable (rules 702.103b, 707.2).
+        b.last_known_copiable[leaving.id] = {leaving.bestowed && !leaving.copied ? leaving.whole_card : leaving.source,
+                                             leaving.controller,
                                              leaving.transformed ? leaving.whole_card : card_ref{},
                                              leaving.transformed && !leaving.copied};   // lane S
         // Copy effects end as it leaves (rule 400.7): it is its own card again.
@@ -108,6 +110,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 continue;
             }
             gained.object_id = new_id;
+            gained.gained_at = b.next_timestamp;
             if (to.area == zone::battlefield) b.emblems.push_back(gained);
             b.gains_as_permanent.erase(b.gains_as_permanent.begin() + static_cast<std::ptrdiff_t>(i));
         }
@@ -399,6 +402,10 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
                 game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
                 event.batch = leaving_batch;   // lane W: with those from the battlefield
                 arrivals.push_back(event);
+            } else if (!definition_at(b, *owner).token) {
+                game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
+                event.arrived = true;
+                arrivals.push_back(event);
             }
         } else if (destination == zone::exile &&
                    (origin == trigger_zone::library || origin == trigger_zone::graveyard)) {
@@ -488,6 +495,7 @@ engine_detail::token_copy engine_detail::token_copy_of(const card& up, const car
 
 engine_detail::token_copy engine_detail::token_copy_of(const permanent& original) {
     // A copy of something has only the values it copied, whatever its own card is.
+    if (original.bestowed && !original.copied) return token_copy_of(original.whole_card, original.whole_card, false);
     return token_copy_of(original.source, original.whole_card, original.transformed && !original.copied);
 }
 
@@ -719,9 +727,14 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
     return ids;
 }
 
-bool engine_detail::change_control(Battle& b, int permanent_id, int controller) {
+bool engine_detail::change_control(Battle& b, int permanent_id, int controller, bool lasting) {
     if (b.step == turn_step::game_over || b.zone_moves || !valid_player(controller)) return false;
     const auto from = locate_card(b, permanent_id);
+    // An effect that doesn't end comes after those that do: once they end it still applies (rule 613.7).
+    if (lasting && from && from->area == zone::battlefield)
+        b.borrowed.erase(std::remove_if(b.borrowed.begin(), b.borrowed.end(),
+                                        [&](const auto& loan) { return loan.permanent_id == permanent_id; }),
+                         b.borrowed.end());
     if (!from || from->area != zone::battlefield || from->player == controller) return false;
     auto object = extract(b.players[from->player].battlefield, from->index);
     object.controller = controller;

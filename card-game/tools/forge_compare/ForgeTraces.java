@@ -469,7 +469,7 @@ public class ForgeTraces {
     static final Set<String> SKIPPED = Set.of("Together as One", "Pentad Prism", "Batroc the Leaper",
         // Forge leaves out a target or makes an ability optional.
         "Saheeli, Sublime Artificer", "Uro, Titan of Nature's Wrath");
-    static final Set<String> notOnField = Set.of("Walking Ballista", "True-Name Nemesis");
+    static final Set<String> notOnField = Set.of("Walking Ballista", "True-Name Nemesis", "Phyrexian Metamorph");
 
     static void scenario(long seed) {
         rng = new Random(seed);

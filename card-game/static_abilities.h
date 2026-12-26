@@ -26,6 +26,8 @@ bool any_characteristic_statics(const Battle& b);
 // Reads the permanent's current characteristics, so it is not for use inside them.
 bool static_affects(const Battle& b, const active_static& active, const permanent& object);
 
+// Whether this static ability's condition holds, its source being `source` (which may still be entering).
+bool static_condition_holds(const Battle& b, const static_ability& ability, const permanent& source);
 // While one exists, the card with this id is taken to be on the stack: a spell's targets and cost are chosen after
 // its card has left the hand or graveyard (rules 601.2a, c, f), which statics that count those cards see.
 class casting_card {
