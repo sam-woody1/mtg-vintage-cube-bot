@@ -165,7 +165,12 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
             if (source) source->hidden_cards.push_back(library_card(b, player, id)->identity.id);
         }
     } else
-    for (int id : choice.hand) moves.push_back({id, {spec.mill_first ? zone::graveyard : zone::hand}});
+    for (int id : choice.hand) {
+        zone_destination to{spec.mill_first ? zone::graveyard : zone::hand};
+        // "You may reveal a creature card from among them": a card with a quality is shown.
+        to.revealed = !spec.mill_first && (!spec.filter.empty() || spec.one_per_card_type);
+        moves.push_back({id, to});
+    }
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});
     std::vector<int> chosen;   // mill_first: the physical cards picked for hand
     if (spec.mill_first)

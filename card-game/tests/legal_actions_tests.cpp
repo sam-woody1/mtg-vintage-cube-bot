@@ -220,7 +220,7 @@ void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
         const int cart = f.field(0, "Rattlecart");
         f.field(0, "Tusked Charger");
         const int scholar = f.field(0, "Vigil Scholar");
-        find_permanent(f.b, scholar)->prepared = true;
+        engine_detail::become_prepared(*find_permanent(f.b, scholar));
         const int echo = add_to_graveyard(f.b, 0, f.get("Emberline Echo"));
         f.ready(0, {}, pool_of(0, 0, 0, 4, 0, 0));
         const auto actions = check_listing(f.b, decision_kind::priority, "abilities");

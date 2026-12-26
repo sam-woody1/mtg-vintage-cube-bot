@@ -12,7 +12,7 @@ void probe() { SETUP
   { std::cout << "B. Oko'd artifact creature, then Krang cast\n"; R f(deck, all);
     int oko = f.walker(0,"Oko, Thief of Crowns"); 
     int mox = f.field(0,"Mox Ruby"); f.act(0,oko,2,{P(mox)}); expect(f.pt(mox)=="3/3","elk mox",f.pt(mox));
-    f.cast_all(0,"Krang, Utrom Warlord"); expect(f.kw(mox,keyword::flying)&&f.kw(mox,keyword::indestructible),"Krang entered after Oko: elk has flying, indestructible"); }
+    f.cast_all(0,"Krang, Utrom Warlord"); expect(!f.kw(mox,keyword::flying)&&!f.kw(mox,keyword::indestructible),"Oko's Elk isn't an artifact any more, so Krang doesn't help it"); }
   { std::cout << "C. keyword counter put after Oko (Arwen lifelink counter)\n"; R f(deck, all);
     int oko = f.walker(0,"Oko, Thief of Crowns"); int bear = f.field(0,"Llanowar Elves");
     f.act(0,oko,2,{P(bear)}); f.cast_all(0,"Arwen, Mortal Queen"); int ar=f.first(0,"Arwen, Mortal Queen");

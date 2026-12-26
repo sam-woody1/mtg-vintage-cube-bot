@@ -183,6 +183,9 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
                 return each.identity.id == card;
             });
             std::rotate(chosen, chosen + 1, library.end());
+            b.players[player].library_seen_by[player].push_back(library.back().id);
+            if (restricted(request->spec))   // it was revealed
+                b.players[player].library_seen_by[1 - player].push_back(library.back().id);
             engine_detail::finish_resolution_choice(b);
             return true;
         }

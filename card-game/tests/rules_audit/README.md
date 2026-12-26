@@ -17,6 +17,7 @@ Each `.inc` file is a probe: it sets up positions, prints one line for each chec
 | `cards` | exact amounts that no other test noticed when they were changed |
 | `listing` | what a training program sees: listed actions, object IDs, known cards, shuffles |
 | `gaps` | refused actions, rules that hold for one player only, and amounts exactly at their limit |
+| `found` (part of `gaps`) | one check or more for each bug found by comparing with Forge, by reading the official rulings and by playing every pair of cards |
 | `recorded` | 56 seeded games of random cube cards that must stay exactly the same |
 
 The `recorded` games play 20,520 actions and offer the engine 53,000 slightly wrong ones. A hash of every listed

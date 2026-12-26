@@ -55,6 +55,14 @@ struct mana_cost {
     bool is_plain() const { return hybrid.empty() && phyrexian_count() == 0 && x_count == 0; }
     bool is_free() const { return mana_value() == 0 && x_count == 0; }   // "{0}" or no cost
 
+    // This cost with X chosen: X is generic mana like any other, so what makes a spell cheaper covers it too.
+    mana_cost with_x(int x) const {
+        mana_cost result = *this;
+        result.generic_cost += x * x_count;
+        result.x_count = 0;
+        return result;
+    }
+
     // Another cost added to this one ("{2}{U} plus kicker {1}{U}").
     mana_cost& operator+=(const mana_cost& other) {
         generic_cost += other.generic_cost;
@@ -483,6 +491,7 @@ struct target_alternative {
     // toughness greater than its power", a creature).
     bool plus_one_counter = false;
     bool toughness_over_power = false;
+    bool another = false;   // 'another' was written in this alternative (target_filter::another: in any of them)
 };
 
 struct target_filter {

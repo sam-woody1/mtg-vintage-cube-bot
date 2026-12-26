@@ -19,7 +19,9 @@ void graveyard_to_bottom(Battle& b, int player) {
     std::vector<int> ids;
     for (const auto& each : b.players[player].graveyard) ids.push_back(each.id);
     engine_rng::shuffle(ids, b.rng);
-    for (int id : ids) engine_detail::move_card(b, id, {zone::library, -1, true});
+    zone_destination bottom{zone::library, -1, true};
+    bottom.library_random = true;
+    for (int id : ids) engine_detail::move_card(b, id, bottom);
 }
 }
 

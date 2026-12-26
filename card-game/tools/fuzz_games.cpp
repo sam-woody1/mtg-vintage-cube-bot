@@ -2,7 +2,7 @@
 // legal_game_actions, with random 40-card decks of implemented cube cards and basic lands.
 //
 //   fuzz_games [--games N] [--first K] [--seed S] [--turns T] [--actions A] [--out DIR] [--db PATH]
-//              [--policy uniform|kinds]
+//              [--policy uniform|kinds] [--decks random|pairs]
 //   fuzz_games --replay FILE
 //
 // Game g (K <= g < K + N) uses seed S + g for its decks, its shuffles and both policies, so a
@@ -39,6 +39,9 @@ struct options {
     // uniform: every listed action equally likely. kinds: first an action kind (pass, play, mana,
     // activate, ...) uniformly, then an action of that kind; it casts and activates far more often.
     std::string policy = "uniform";
+    // pairs: both decks hold eight copies of the same two cube cards and the mana for them. Game S + g plays
+    // pair (S + g) modulo the number of pairs, so N consecutive games cover N pairs.
+    bool pairs = false;
     int action_cap = 20000;
     int stall_cap = 3000;   // actions in one turn before the game counts as stuck
     std::string out = ".";
@@ -119,6 +122,27 @@ std::vector<std::string> random_deck(const card_pool& pool, std::mt19937& rng) {
         const int color = static_cast<int>(deck.size()) < 23 + first_basics ? colors[0] : colors[1];
         deck.push_back(pool.basics[static_cast<std::size_t>(color)].card_name);
     }
+    return deck;
+}
+
+// Eight copies each of the two cards of pair `number` (a card is also paired with itself), fast mana, and
+// the basics of their colors.
+std::vector<std::string> pair_deck(const card_pool& pool, unsigned number) {
+    const std::size_t cards = pool.cube.size();
+    std::size_t pair = number % (cards * (cards + 1) / 2), first = 0;
+    while (pair >= cards - first) pair -= cards - first++;
+    const card& a = pool.cube[first];
+    const card& b = pool.cube[first + pair];
+    std::vector<std::string> deck;
+    for (const card* each : {&a, &b}) deck.insert(deck.end(), 8, each->card_name);
+    if (pool.by_name.count("Black Lotus")) deck.insert(deck.end(), 4, "Black Lotus");
+    if (pool.by_name.count("Sol Ring")) deck.insert(deck.end(), 3, "Sol Ring");
+    std::vector<int> colors;
+    for (int color = 0; color < 5; ++color)
+        if ((printed_colors(a) | printed_colors(b)) & (1u << color)) colors.push_back(color);
+    if (colors.empty()) colors = {0, 1, 2, 3, 4};
+    for (std::size_t i = 0; deck.size() < 40; ++i)
+        deck.push_back(pool.basics[static_cast<std::size_t>(colors[i % colors.size()])].card_name);
     return deck;
 }
 
@@ -387,8 +411,8 @@ outcome play(const card_pool& pool, const options& opts, unsigned seed, std::map
     game_record game;
     game.seed = seed;
     std::mt19937 rng(seed * 2654435761u + 17u);
-    game.decks[0] = random_deck(pool, rng);
-    game.decks[1] = random_deck(pool, rng);
+    game.decks[0] = opts.pairs ? pair_deck(pool, seed) : random_deck(pool, rng);
+    game.decks[1] = opts.pairs ? game.decks[0] : random_deck(pool, rng);
     game.setup = {{deck_cards(pool, game.decks[0]), deck_cards(pool, game.decks[1])}, seed, static_cast<int>(seed % 2)};
     {
         std::lock_guard<std::mutex> lock(current_mutex);
@@ -532,6 +556,7 @@ bool parse_args(int argc, char* argv[], options& opts) {
         else if (flag == "--out") opts.out = value;
         else if (flag == "--db") opts.db = value;
         else if (flag == "--replay") opts.replay = value;
+        else if (flag == "--decks" && (value == "random" || value == "pairs")) opts.pairs = value == "pairs";
         else if (flag == "--policy" && (value == "uniform" || value == "kinds")) opts.policy = value;
         else return false;
     }
@@ -544,7 +569,7 @@ int main(int argc, char* argv[]) {
     try {
         if (!parse_args(argc, argv, opts)) {
             std::cerr << "usage: fuzz_games [--games N] [--first K] [--seed S] [--turns T] [--actions A] "
-                         "[--out DIR] [--db PATH] [--policy uniform|kinds] | --replay FILE\n";
+                         "[--out DIR] [--db PATH] [--policy uniform|kinds] [--decks random|pairs] | --replay FILE\n";
             return 2;
         }
         // cube_implemented.txt sits in the source directory, next to the build directory.

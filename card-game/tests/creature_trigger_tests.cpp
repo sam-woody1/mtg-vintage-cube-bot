@@ -251,13 +251,13 @@ void test_discard_batch_and_end_step(const std::vector<card>& deck, const std::v
             if (each.identity.owner == 0 && !temporary_cast_options(f.b, 0, each.id).empty()) return true;
         return false;
     };
-    {   // Cast in your main phase: until this turn's end step, so not next turn.
+    {   // Cast in your main phase: until this turn's end step begins.
         fixture f(deck, all);
         CHECK(f.cast("Delayed Spark", pool_of(0, 0, 0, 1, 0, 0)));
         CHECK(exiled_playable(f));
-        advance_to(f.b, turn_step::end);
+        advance_to(f.b, turn_step::main2);
         CHECK(exiled_playable(f));
-        f.next_upkeep_of(1);
+        advance_to(f.b, turn_step::end);
         CHECK(!exiled_playable(f));
     }
     {   // Cast in the opponent's turn: until your next turn's end step.

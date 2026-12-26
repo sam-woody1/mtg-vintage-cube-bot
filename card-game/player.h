@@ -49,6 +49,8 @@ struct permanent : card_instance {
     int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
     int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)
     bool prepared = false;
+    // The prepare spell it became prepared with: still castable if it becomes a copy of something else (rule 723.3c).
+    std::shared_ptr<const card> prepare_spell{};
     // Transformed: its back face is up (`source` is that face) and `whole_card` is the card, which
     // is what leaves the battlefield (rule 712.8).
     bool transformed = false;

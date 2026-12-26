@@ -71,6 +71,11 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
          bool exile_on_leave_stack = false) {
     if (from.area == zone::battlefield) {
         auto& leaving = b.players[from.player].battlefield[from.index];
+        if (to.area == zone::library && !leaving.source->token && has_printed_abilities(b, leaving) &&
+            std::any_of(leaving.source->triggers.begin(), leaving.source->triggers.end(), [](const triggered_ability& ability) {
+                return ability.condition.event == trigger_event::cards_into_library;
+            }))
+            b.departed_watchers.push_back({leaving.source, leaving.controller, leaving.id});
         b.last_known_power[leaving.id] = current_power(b, leaving);
         b.last_known_counters[leaving.id] = leaving.counters;
         b.last_known_attachment[leaving.id] = leaving.attached_to;
@@ -117,6 +122,11 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
     const int controller = to.controller == -1 ? object.identity.owner : to.controller;
     switch (to.area) {
         case zone::library:
+            // Whoever saw the card knows where it is now, until the library is shuffled.
+            if (!to.library_random)
+                for (int viewer = 0; viewer < 2; ++viewer)
+                    if (seen || (from.area == zone::hand && viewer == object.identity.owner))
+                        owner.library_seen_by[viewer].push_back(new_id);
             if (to.library_bottom) owner.library.insert(owner.library.begin(), std::move(object));
             else owner.library.insert(owner.library.end() - std::min<std::ptrdiff_t>(std::max(to.library_depth, 0),
                                           static_cast<std::ptrdiff_t>(owner.library.size())), std::move(object));
@@ -166,7 +176,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.chosen_player = to.chosen_player;   // lane V: "as this enters, choose ..."
             incoming.chosen_name = to.chosen_name;
             if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;   // "with a -1/-1 counter on it"
-            incoming.prepared = incoming.source->face == face_kind::prepare && incoming.source->enters_prepared;
+            if (incoming.source->enters_prepared) engine_detail::become_prepared(incoming);
             if (incoming.x > 0)
                 for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
             if (to.colors_spent > 0)   // sunburst
@@ -445,6 +455,13 @@ const card_ref& engine_detail::face_down_creature() {
     return face_down;
 }
 
+void engine_detail::become_prepared(permanent& object) {
+    // One already prepared can't become prepared again.
+    if (object.prepared || object.source->face != face_kind::prepare || !object.source->face_card) return;
+    object.prepared = true;
+    object.prepare_spell = object.source->face_card;
+}
+
 card engine_detail::copiable_values(const card& values, bool token) {
     card copy = values;
     copy.token = token;
@@ -678,7 +695,7 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
             token.whole_card = definition;
             token.transformed = true;
         }
-        token.prepared = up->face == face_kind::prepare && up->enters_prepared;
+        if (up->enters_prepared) engine_detail::become_prepared(token);
         token.entered_turn = b.turn_number;
         token.timestamp = b.next_timestamp++;
         token.tapped = enters_tapped;

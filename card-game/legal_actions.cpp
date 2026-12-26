@@ -317,14 +317,16 @@ std::vector<std::vector<target>> target_choices(const Battle& b, int controller,
             while (at + run < specs.size() && specs[at + run].group == divided_target_group) ++run;
         at += run;
         std::vector<target> options;
-        if (spec.optional) options.push_back(target{});
+        if (spec.optional && run == 1) options.push_back(target{});
         for (const auto& option : universe) {
             if (casting_id != 0 && (option.chosen.graveyard_id == casting_id || option.chosen.exile_id == casting_id))
                 continue;
             if (is_valid_target(b, spec, option.probe, controller)) options.push_back(option.chosen);
         }
         const int each = static_cast<int>(run);
-        blocks.push_back(id_subsets(options, each, each, target_rows));
+        // "Up to X targets": fewer than X, the rest unchosen.
+        blocks.push_back(id_subsets(options, spec.optional && run > 1 ? 0 : each, each, target_rows));
+        for (auto& picks : blocks.back()) picks.resize(run);
         if (blocks.back().empty()) return {};
     }
     std::vector<std::vector<target>> result;
@@ -484,6 +486,17 @@ struct lister {
                 for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
             const auto sacrifices = sacrifice_choices(b, player, 0, requirements);
             const auto exiles = cost_sets(graveyard, exile_cost + escape);
+            // Escape may exile what the other costs put into the graveyard too.
+            const auto exiles_with = [&](const std::vector<int>& sacrificed, const std::vector<int>& discarded) {
+                if (escape == 0 || (sacrificed.empty() && discarded.empty())) return exiles;
+                auto ids = graveyard;
+                for (int id : sacrificed)
+                    if (const permanent* object = find_permanent(b, id);
+                        object && !object->source->token && object->identity.owner == player)
+                        ids.push_back(id);
+                ids.insert(ids.end(), discarded.begin(), discarded.end());
+                return cost_sets(ids, exile_cost + escape);
+            };
             std::vector<std::vector<int>> pitches{{}}, returns{{}};
             if (option && option->exile_from_hand > 0)
                 pitches = cost_sets(hand_ids_except(spell_id, option->exile_filter), option->exile_from_hand);
@@ -500,7 +513,7 @@ struct lister {
                 if (kicked) base += kicker->mana;
                 if (bought) base += buyback->mana;
                 std::vector<int> xs{0};
-                if (base.x_count > 0) xs = x_values(mana_available(state) / base.x_count, opponent_life());
+                if (base.x_count > 0) xs = x_values((mana_available(state) + graveyard_spell_reduction(b, player)) / base.x_count, opponent_life());
                 // Lane R: kicker {X} can't have X 0.
                 if (kicked && kicker->mana.x_count > 0) xs.erase(std::remove(xs.begin(), xs.end(), 0), xs.end());
                 else if (definition.x_life_cost) xs = x_values(state.life, opponent_life());
@@ -526,7 +539,7 @@ struct lister {
                                                 others.push_back(id);
                                         for (const auto& discarded :
                                              retrace ? id_subsets(others, discards, discards, card_sets) : cost_sets(others, discards))
-                                        for (const auto& exiled : exiles)
+                                        for (const auto& exiled : exiles_with(sacrificed, discarded))
                                         for (const auto& delved : delve_choices(delve, graveyard, exiled, generic))
                                         for (const auto& tapped : improvise_choices(definition, generic - static_cast<int>(delved.size())))
                                         for (const int replicated : replicates) {
@@ -700,7 +713,9 @@ struct lister {
         const auto& state = b.players[player];
         std::vector<int> xs{0};
         if (ability.loyalty_x) xs = x_values(source ? source->counter_count("loyalty") : 0, opponent_life());
-        else if (ability.mana.x_count > 0) xs = x_values(mana_available(state) / ability.mana.x_count, opponent_life());
+        else if (ability.mana.x_count > 0) xs = x_values(
+            (mana_available(state) + ability_cost_reduction(b, player, source) + ability_cost_reduction(b, player, source, true)) /
+                ability.mana.x_count, opponent_life());
         const auto sacrifices = sacrifice_choices(b, player, source_id, ability.sacrifices);
         std::vector<int> hand, graveyard;
         for (const auto& object : state.hand) hand.push_back(object.id);
@@ -908,8 +923,8 @@ struct lister {
                     probe(up);
                 }
             }
-            if (object.prepared && object.source->face_card)
-                spells(*object.source->face_card, -1, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
+            if (object.prepared && object.prepare_spell)
+                spells(*object.prepare_spell, -1, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
                     return prepared_cast_action{object.id, targets, std::nullopt, choice};
                 });
             for (const auto& ability : object.source->activated_abilities)
@@ -1343,7 +1358,20 @@ struct lister {
         for (const auto& each : view->options) ids.push_back(each.object_id);
         std::vector<std::vector<int>> picks;
         if (view->purpose == permanent_choice_purpose::keep) picks.push_back(view->suggested);
-        for (auto& each : id_subsets(ids, view->min, view->count, card_sets)) {
+        auto sets = id_subsets(ids, view->min, view->count, card_sets);
+        if (view->purpose == permanent_choice_purpose::untap) {
+            // Your own first: every set of them is listed as if the opponent had none, then some with theirs.
+            std::vector<int> own;
+            for (int id : ids)
+                if (const permanent* object = find_permanent(b, id); object && object->controller == player) own.push_back(id);
+            if (own.size() < ids.size()) {
+                sets = id_subsets(own, view->min, view->count, card_sets);
+                for (auto& each : id_subsets(ids, view->min, view->count, card_sets))
+                    if (std::any_of(each.begin(), each.end(), [&](int id) { return !std::count(own.begin(), own.end(), id); }))
+                        sets.push_back(std::move(each));
+            }
+        }
+        for (auto& each : sets) {
             auto sorted = each;
             auto suggested = view->suggested;
             std::sort(sorted.begin(), sorted.end());

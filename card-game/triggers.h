@@ -37,6 +37,8 @@ struct game_event {
 // from anywhere" in the graveyard. Leaves-the-battlefield events must be raised before the
 // object moves, so abilities look back in time (rule 603.10).
 void raise_event(Battle& b, const game_event& event);
+// Only the abilities of one source that has left the battlefield but still sees the event (rule 603.10a).
+void raise_event_for(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event);
 
 trigger_zone trigger_zone_of(zone area);
 

@@ -91,8 +91,10 @@ struct permanent_spell {
 };
 
 struct zone_move_followup {
-    enum class kind { shuffle_library, complete_cleanup } what;
+    enum class kind { shuffle_library, complete_cleanup, attach_returned } what;
     int player = -1;   // shuffle_library: whose library
+    int object_id = 0;   // attach_returned (Animate Dead, Necromancy): the Aura
+    int card = 0;        // ... and the physical card it put onto the battlefield
 };
 }
 
@@ -132,6 +134,10 @@ struct Battle {
     std::vector<std::pair<int, turn_trigger>> gains_as_permanent;
     std::vector<int> discarded_this_turn;   // lane Y (mayhem): the graveyard cards discarded this turn, by object ID
     bool library_grew = false;   // lane Y: a card went into a library since state-based actions were last checked
+    // Permanents with a cards_into_library ability that were themselves put into a library since then: they see
+    // it happen (rule 603.10a).
+    struct departed_watcher { card_ref source; int controller; int id; };
+    std::vector<departed_watcher> departed_watchers;
     bool begin_choice = false;   // lane Y: opening_hand's last question (begin_with_card)
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order

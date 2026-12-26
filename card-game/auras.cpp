@@ -1,4 +1,5 @@
 #include "auras.h"
+#include "static_abilities.h"
 #include "battle.h"
 #include "continuous_effects.h"
 #include "effects.h"
@@ -75,9 +76,18 @@ void engine_detail::return_and_attach(Battle& b, const stack_entry& entry, int g
         !definition_at(b, *location).has_type(card_type::creature))
         return;
     const int source_id = source->id;
-    const auto moved = move_card(b, card_id, {zone::battlefield, entry.controller});   // under your control
-    permanent* aura = find_permanent(b, source_id);
-    const permanent* creature = moved ? find_permanent(b, *moved) : nullptr;
+    const int card = identity_at(b, *location).id;
+    move_card(b, card_id, {zone::battlefield, entry.controller});   // under your control
+    // At once, or when the creature has made its choices as it enters ("choose a card name").
+    after_zone_moves(b, {zone_move_followup::kind::attach_returned, -1, source_id, card});
+}
+
+void engine_detail::attach_returned(Battle& b, int aura_id, int card) {
+    permanent* aura = find_permanent(b, aura_id);
+    const permanent* creature = nullptr;
+    for (const auto& player : b.players)
+        for (const auto& each : player.battlefield)
+            if (each.identity.id == card) creature = &each;
     if (!aura || !creature) return;
     aura->returned_creature = creature->id;
     // An Aura that can't legally enchant it isn't attached (rule 303.4d); state-based actions then
@@ -86,7 +96,8 @@ void engine_detail::return_and_attach(Battle& b, const stack_entry& entry, int g
 }
 
 void engine_detail::sacrifice_returned(Battle& b, const stack_entry& entry) {
-    if (entry.returned_creature != 0 && find_permanent(b, entry.returned_creature))
+    const permanent* creature = entry.returned_creature != 0 ? find_permanent(b, entry.returned_creature) : nullptr;
+    if (creature && !cant_be_forced(b, creature->controller, entry.controller))   // Tamiyo
         move_card(b, entry.returned_creature, sacrifice_destination());
 }
 

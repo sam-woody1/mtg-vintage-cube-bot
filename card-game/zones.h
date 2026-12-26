@@ -44,6 +44,7 @@ struct zone_destination {
     std::string counter_kind{};
     int counters = 0;
     bool revealed = false;   // hand: the opponent saw which card it is
+    bool library_random = false;   // library: one of several put there in a random order, so nobody knows its place
     bool shuffle = false;    // library: its owner's library is shuffled once it is there
     // Lane S, battlefield: it enters as a copy with these copiable values (rule 707.2; "enter as a
     // copy of"), and then "when you do, exile that card": this graveyard card (object ID, 0: none).
@@ -103,6 +104,8 @@ bool request_card_move(Battle& b, int object_id, zone_destination destination);
 // False (and nothing happens) if it can't transform.
 bool transform_permanent(Battle& b, int object_id);
 void move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves);
+// It becomes prepared if it has a prepare spell and isn't prepared yet.
+void become_prepared(permanent& object);
 void move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids);
 const card& definition_at(const Battle& b, zone_location location);
 const card_ref& source_at(const Battle& b, zone_location location);   // the same, shared

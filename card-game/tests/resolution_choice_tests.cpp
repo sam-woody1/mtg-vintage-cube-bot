@@ -153,9 +153,9 @@ void test_untap_lands(const std::vector<card>& deck, const std::vector<card>& al
     for (int id : {lands[0], lands[1], lands[2], creature, theirs}) find_permanent(f.b, id)->tapped = true;
     CHECK(f.cast("Lode Refresh"));
     const auto view = permanent_choice_for(f.b, 0);
-    // Only your tapped lands, up to two of them.
+    // Tapped lands, up to two of them, the opponent's too.
     CHECK(view && view->purpose == permanent_choice_purpose::untap && view->count == 2 && view->min == 0);
-    CHECK(view && view->options.size() == 3);
+    CHECK(view && view->options.size() == 4);
     CHECK(view && !choose_permanents(f.b, 0, view->request_id, {untapped}));
     CHECK(view && !choose_permanents(f.b, 0, view->request_id, {creature}));
     CHECK(view && !choose_permanents(f.b, 0, view->request_id, {lands[0], lands[1], lands[2]}));
@@ -165,12 +165,15 @@ void test_untap_lands(const std::vector<card>& deck, const std::vector<card>& al
           !find_permanent(f.b, lands[2])->tapped && find_permanent(f.b, creature)->tapped &&
           find_permanent(f.b, theirs)->tapped);
 
-    // With no more tapped lands than it allows, they all untap.
+    // With no more tapped lands than it allows, "up to" is still a choice.
     fixture g(deck, all);
     const int one = g.field(0, "Forest");
     find_permanent(g.b, one)->tapped = true;
     CHECK(g.cast("Lode Refresh"));
-    CHECK(!permanent_choice_for(g.b, 0));
+    const auto all_of_them = permanent_choice_for(g.b, 0);
+    CHECK(all_of_them && all_of_them->min == 0 && all_of_them->count == 1);
+    CHECK(all_of_them && default_permanent_choice(*all_of_them) == std::vector<int>{one});
+    CHECK(all_of_them && choose_permanents(g.b, 0, all_of_them->request_id, {one}));
     resolve_pending(g.b);
     CHECK(!find_permanent(g.b, one)->tapped);
 }

@@ -306,18 +306,44 @@ static std::optional<extra_costs> chosen_extra_costs(const card& definition, con
 
 // The graveyard cards exiled to pay for a spell: exactly `wanted` for its additional cost
 // (exile_ids), and any number for delve (delve_ids, only on a spell with delve). Each is a different
-// card in the caster's graveyard other than the spell itself.
+// card in the caster's graveyard other than the spell itself. Escape may also exile cards that another of
+// its costs puts there (Underworld Breach's rulings): discarded cards and sacrificed permanents.
 static bool graveyard_exiles_fit(const Battle& b, int player, int spell_id, const card& definition, int wanted,
-                                 const cost_choice& choice) {
+                                 bool escape, const cost_choice& choice) {
     if (static_cast<int>(choice.exile_ids.size()) != wanted) return false;
     const bool delve = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                                    [](const cost_option& each) { return each.kind == cost_option_kind::delve; });
     if (!delve && !choice.delve_ids.empty()) return false;
     const auto& graveyard = b.players[player].graveyard;
     std::vector<int> seen;
+    const auto paid = [&](int id) {
+        return std::count(choice.sacrifice_ids.begin(), choice.sacrifice_ids.end(), id) +
+               std::count(choice.discard_ids.begin(), choice.discard_ids.end(), id) > 0;
+    };
+    if (escape && std::any_of(choice.exile_ids.begin(), choice.exile_ids.end(), paid)) {
+        // Only what really reaches the graveyard: not a token, or a card a replacement effect sends elsewhere.
+        Battle after = b;
+        std::vector<int> cards;
+        std::vector<zone_move> moves;
+        for (int id : choice.sacrifice_ids) moves.push_back({id, engine_detail::sacrifice_destination()});
+        for (int id : choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
+        for (int id : choice.exile_ids) {
+            if (!paid(id)) continue;
+            const auto at = engine_detail::locate_card(b, id);
+            if (!at) return false;
+            cards.push_back(engine_detail::identity_at(b, *at).id);
+        }
+        engine_detail::move_cards_simultaneously(after, moves);
+        const auto& reached = after.players[player].graveyard;
+        for (int card : cards)
+            if (std::none_of(reached.begin(), reached.end(),
+                             [card](const card_instance& each) { return each.identity.id == card && !each.source->token; }))
+                return false;
+    }
     for (const auto* ids : {&choice.exile_ids, &choice.delve_ids})
         for (int id : *ids) {
-            const bool there = std::any_of(graveyard.begin(), graveyard.end(),
+            const bool there = (escape && ids == &choice.exile_ids && paid(id)) ||
+                               std::any_of(graveyard.begin(), graveyard.end(),
                                            [id](const card_instance& each) { return each.id == id; });
             if (id == spell_id || !there || std::count(seen.begin(), seen.end(), id)) return false;
             seen.push_back(id);
@@ -501,7 +527,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
             });
         }))
         return false;
-    if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile + form.escape_exiles, choice))
+    if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile + form.escape_exiles,
+                              form.escape_exiles > 0, choice))
         return false;
     mana_cost base = option ? option->mana : cost;
     if (kicker) base += kicker->mana;
@@ -544,7 +571,12 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
             return target.graveyard_id == object.id || target.exile_id == object.id;
         })) return false;
-    // Increases from static abilities (rule 601.2f), fixed as the spell is cast.
+    // Increases from static abilities (rule 601.2f), fixed as the spell is cast. X is part of the cost they change.
+    const bool x_in_cost = base.x_count > 0;
+    if (x_in_cost) {
+        if (choice.x < 0 || choice.x > (1 << 20) / base.x_count) return false;
+        base = base.with_x(choice.x);
+    }
     mana_cost total = adjusted_spell_cost(b, player_index, definition, base);
     if (from.area == zone::graveyard)   // lane Y (Green Goblin): generic mana only
         total.generic_cost = std::max(0, total.generic_cost - graveyard_spell_reduction(b, player_index));
@@ -568,6 +600,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         total.generic_cost -= static_cast<int>(choice.tap_ids.size());
     }
     cost_choice paying = choice;
+    if (x_in_cost) paying.x = 0;
     if (form.any_mana) {   // lane Y: every symbol not paid with life takes one mana of any type
         total.generic_cost += total.w_cost + total.u_cost + total.b_cost + total.r_cost + total.g_cost +
                               total.colorless_cost + static_cast<int>(total.hybrid.size());
@@ -648,9 +681,21 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     for (int id : choice.pitch_ids) moves.push_back({id, {zone::exile}});
     for (int id : choice.return_ids) moves.push_back({id, {zone::hand}});
     for (int id : choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});   // discarded
-    for (int id : choice.exile_ids) moves.push_back({id, {zone::exile}});
+    std::vector<int> first;   // cards the costs above put into the graveyard, exiled after that
+    for (int id : choice.exile_ids) {
+        if (std::any_of(moves.begin(), moves.end(), [id](const zone_move& each) { return each.object_id == id; }))
+            first.push_back(engine_detail::identity_at(b, *engine_detail::locate_card(b, id)).id);
+        else
+            moves.push_back({id, {zone::exile}});
+    }
     for (int id : choice.delve_ids) moves.push_back({id, {zone::exile}});
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+    if (!first.empty()) {
+        moves.clear();
+        for (const auto& each : p.graveyard)
+            if (std::count(first.begin(), first.end(), each.identity.id)) moves.push_back({each.id, {zone::exile}});
+        engine_detail::move_cards_simultaneously(b, moves);
+    }
     // The spell becomes cast once its costs are paid (rule 601.2i).
     engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
     cast.object = card_filter_subject(entry.source, player_index, entry.x);
@@ -953,10 +998,9 @@ bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<ta
                    const std::optional<mana_pool>& allocation, const cost_choice& choice) {
     if (player < 0 || player > 1 || priority_player(b) != player) return false;
     const permanent* source = find_permanent(b, permanent_id);
-    if (!source || source->controller != player || !source->prepared ||
-        source->source->face != face_kind::prepare || !source->source->face_card) return false;
+    if (!source || source->controller != player || !source->prepared || !source->prepare_spell) return false;
     // The copy is no card: id -1 matches no object its costs or targets could name.
-    const card_instance spell{card_ref{source->source->face_card}, -1, {}};
+    const card_instance spell{card_ref{source->prepare_spell}, -1, {}};
     return cast_spell(b, player, {zone::battlefield, player, 0}, spell, spell.source->cost, false, targets,
                       allocation, choice, false, {std::nullopt, permanent_id});
 }
@@ -1059,7 +1103,10 @@ static void raise_step_begins(Battle& b) {
         case turn_step::main1: step = trigger_step::main1; break;
         case turn_step::begin_combat: step = trigger_step::begin_combat; break;
         case turn_step::main2: step = trigger_step::main2; break;
-        case turn_step::end: step = trigger_step::end; break;
+        case turn_step::end:
+            engine_detail::expire_cast_permissions(b, true);   // "until your next end step" (rule 500.4)
+            step = trigger_step::end;
+            break;
         default: return;
     }
     engine_detail::game_event event{trigger_event::step_begins, 0, b.active_player};

@@ -323,6 +323,12 @@ trigger_zone engine_detail::trigger_zone_of(zone area) {
     return trigger_zone::exile;
 }
 
+void engine_detail::raise_event_for(Battle& b, const card_ref& source, int controller, int source_id,
+                                    const game_event& event) {
+    if (b.step != turn_step::game_over && b.step != turn_step::opening_hand)
+        trigger_from(b, source, controller, source_id, event);
+}
+
 void engine_detail::raise_event(Battle& b, const game_event& event) {
     if (b.step == turn_step::game_over || b.step == turn_step::opening_hand) return;
     bool object_on_battlefield = false;

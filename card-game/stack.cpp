@@ -141,6 +141,13 @@ void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) 
     for (const auto& each : entry.targets)
         if (each.player_index >= 0 && std::find(players.begin(), players.end(), each.player_index) == players.end())
             players.push_back(each.player_index);
+    // Oath of Druids: "that player chooses target player who ... is their opponent" leaves no choice, so the
+    // target isn't recorded.
+    if (entry.event == effect_event::triggered &&
+        std::any_of(entry.source->effects.begin(), entry.source->effects.end(), [&](const effect& each) {
+            return each.action == effect_action::oath_reveal && each.ability_index == entry.ability_index;
+        }))
+        players.push_back(1 - b.active_player);
     for (int player : players) {
         game_event event{trigger_event::you_become_target, 0, controller};
         event.targeted_player = player;

@@ -84,6 +84,8 @@ card_ref entering_definition(const Battle& b, const planned_zone_move& plan, zon
     for (const auto& change : to.as_enters)
         if (change.operation == continuous_operation::remove_type)
             changed.types.erase(std::remove(changed.types.begin(), changed.types.end(), change.type), changed.types.end());
+        else if (change.operation == continuous_operation::set_type) changed.types = {change.type};
+        else if (change.operation == continuous_operation::set_subtypes) changed.subtypes = change.subtypes;
         else if (change.operation == continuous_operation::set_stats) {
             changed.power = change.stats.power;
             changed.toughness = change.stats.toughness;

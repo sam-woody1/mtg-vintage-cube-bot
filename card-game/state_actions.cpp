@@ -68,6 +68,8 @@ bool check_state_based_actions(Battle& b) {
     if (b.library_grew) {   // lane Y (Wan Shi Tong)
         b.library_grew = false;
         engine_detail::raise_event(b, {trigger_event::cards_into_library, 0, -1});
+        for (const auto& each : std::exchange(b.departed_watchers, {}))
+            engine_detail::raise_event_for(b, each.source, each.controller, each.id, {trigger_event::cards_into_library, 0, -1});
     }
 
     for (int player = 0; player < 2; ++player)   // lane Y (Emperor of Bones)
@@ -110,7 +112,8 @@ bool check_state_based_actions(Battle& b) {
                 const permanent* attached = find_permanent(b, object.attached_to);
                 if (!attached || !current_has_type(b, *attached, card_type::creature) ||
                     current_has_type(b, object, card_type::creature) ||
-                    (!is_aura(b, object) && has_protection_from(b, *attached, permanent_qualities(b, object)))) {
+                    (!is_aura(b, object) && (!current_has_subtype(b, object, "Equipment") ||   // 704.5p
+                                             has_protection_from(b, *attached, permanent_qualities(b, object))))) {
                     object.attached_to = 0;
                     changed = true;
                 }

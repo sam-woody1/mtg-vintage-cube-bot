@@ -1090,7 +1090,7 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
             if (term == "another") {
                 if (!allow_another) throw std::runtime_error("'another' is only valid in target_filter");
                 if (filter.another) throw std::runtime_error("target_filter repeats another");
-                filter.another = true;
+                filter.another = alternative.another = true;
                 continue;
             }
             if (term == "you_control" || term == "opponent_controls") {

@@ -55,7 +55,7 @@ struct permanent_choice_view {
     permanent_choice_purpose purpose;
     int count;   // at most this many may be picked
     int min;     // and at least this many (equal to count for a sacrifice, 0 for an untap; for a
-                 // keep, the most that can be kept, which is exactly how many must be)
+                 // keep, the fewest that fill every category that can be filled)
     std::vector<permanent_choice_option> options;   // the eligible permanents, in battlefield order
     std::vector<std::string> categories{};          // keep: what one permanent each is kept as
     std::vector<int> suggested{};                   // keep: one valid set to keep

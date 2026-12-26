@@ -59,8 +59,9 @@ mana_cost reduced_ability_cost(const Battle& b, int player, const permanent* sou
 }
 
 mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
-                               const permanent* source, const card* definition) {
+                               const permanent* source, const card* definition, int x) {
     mana_cost cost = ability.mana;
+    if (x >= 0 && x <= (1 << 16)) cost = cost.with_x(x);
     // Lane V (Anointed Peacekeeper): "cost {2} more to activate", before any reduction.
     if (const card* named = source ? &source->source.get() : definition)
         cost.generic_cost += ability_cost_increase(b, named->card_name);
@@ -225,11 +226,14 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     cost_choice mana_choice = payment.choice;
     if (ability->loyalty_x) mana_choice.x = 0;
     if (ability->life > state.life) return false;   // rule 119.4
-    mana_cost total = activation_mana_cost(b, player, *ability, source, &definition);
+    mana_cost total = activation_mana_cost(b, player, *ability, source, &definition,
+                                           ability->mana.x_count > 0 ? mana_choice.x : -1);
+    if (total.x_count < ability->mana.x_count) mana_choice.x = 0;
     if (ability->waterbend) {   // lane Y: each untapped artifact or creature tapped pays for {1}
         const auto& ids = payment.choice.tap_ids;
         const auto candidates = waterbend_candidates(b, player, ability->tap_source ? source_id : 0);
-        if (static_cast<int>(ids.size()) > total.generic_cost) return false;
+        // "Waterbend {3}": at most three, even if something makes the ability cost more.
+        if (static_cast<int>(ids.size()) > std::min(ability->mana.generic_cost, total.generic_cost)) return false;
         for (std::size_t i = 0; i < ids.size(); ++i)
             if (std::find(candidates.begin(), candidates.end(), ids[i]) == candidates.end() ||
                 std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)

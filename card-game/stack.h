@@ -196,6 +196,7 @@ struct resolution_progress {
     // separate_piles: 0 not started; 1 the controller is separating; 2 the player is choosing a
     // pile. `pile` is the first pile, `pile_player` whose permanents they are.
     int pile_stage = 0;
+    int proliferate_player = 0;   // proliferate: the player whose counters are next
     int pile_player = -1;
     std::vector<int> pile;
     std::optional<bool> flip_won;   // this ability's last coin flip (flip_coin), if it has flipped

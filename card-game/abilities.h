@@ -24,6 +24,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
 // control matching its cost_reduction_filter (Channel), generic mana only and never below {0}.
 // source: the permanent whose ability it is (null: one activated from hand or a graveyard).
 mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
-                               const permanent* source = nullptr, const card* definition = nullptr);
+                               const permanent* source = nullptr, const card* definition = nullptr, int x = -1);
+// `x`: the X chosen, which becomes part of the generic mana (-1: the cost keeps its {X}).
 // Lane V: `definition` names a card in hand or a graveyard whose ability it is ("sources with the
 // chosen name" cost more); a permanent's name is its own.

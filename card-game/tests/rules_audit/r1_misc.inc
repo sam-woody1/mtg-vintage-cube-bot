@@ -15,9 +15,9 @@ void probe(){ setup();
  { Battle b=fresh(); int e=bf(b,1,"Griselbrand"); int o=bf(b,0,"Oko, Thief of Crowns"); loy(b,o,7); int m=bf(b,0,"Sol Ring"); EX(activate_ability(b,0,o,3,{TI(b,m),TI(b,e)}),false); }
  std::cout<<"608.2b/701.12 Oko exchange with one illegal target: nothing\n";
  std::cout<<"700/205.1a Oko elk: Baleful Strix keeps artifact, loses flying; counters stay; green\n";
- { Battle b=fresh(); int e=bf(b,1,"Baleful Strix"); find_permanent(b,e)->counters["+1/+1"]=1; int o=bf(b,0,"Oko, Thief of Crowns"); loy(b,o,4); activate_ability(b,0,o,2,{TI(b,e)}); settle(b); auto&q=*find_permanent(b,e); EX(current_power(b,q),4); EX(current_has_type(b,q,card_type::artifact),true); EX(current_has_keyword(b,q,keyword::flying),false); EX(current_has_subtype(b,q,"Bird"),false); EX(current_has_subtype(b,q,"Elk"),true); EX((int)permanent_filter_subject(b,q).colors,16); }
+ { Battle b=fresh(); int e=bf(b,1,"Baleful Strix"); find_permanent(b,e)->counters["+1/+1"]=1; int o=bf(b,0,"Oko, Thief of Crowns"); loy(b,o,4); activate_ability(b,0,o,2,{TI(b,e)}); settle(b); auto&q=*find_permanent(b,e); EX(current_power(b,q),4); EX(current_has_type(b,q,card_type::artifact),false); EX(current_has_keyword(b,q,keyword::flying),false); EX(current_has_subtype(b,q,"Bird"),false); EX(current_has_subtype(b,q,"Elk"),true); EX((int)permanent_filter_subject(b,q).colors,16); }
  std::cout<<"205.1a Oko on Equipment (attached) becomes creature -> unattached; Vehicle\n";
- { Battle b=fresh(); int j=bf(b,1,"Umezawa's Jitte"); int c=bf(b,1,"Llanowar Elves"); find_permanent(b,j)->attached_to=c; int o=bf(b,0,"Oko, Thief of Crowns"); loy(b,o,4); activate_ability(b,0,o,2,{TI(b,j)}); settle(b); EX(find_permanent(b,j)->attached_to,0); EX(current_has_subtype(b,*find_permanent(b,j),"Equipment"),true); }
+ { Battle b=fresh(); int j=bf(b,1,"Umezawa's Jitte"); int c=bf(b,1,"Llanowar Elves"); find_permanent(b,j)->attached_to=c; int o=bf(b,0,"Oko, Thief of Crowns"); loy(b,o,4); activate_ability(b,0,o,2,{TI(b,j)}); settle(b); EX(find_permanent(b,j)->attached_to,0); EX(current_has_subtype(b,*find_permanent(b,j),"Equipment"),false); /* just an Elk (Oko ruling 2019-10-04) */ }
  std::cout<<"205.4d/704.5j legend rule by name: Doombot etc; two different-name OK; copies\n";
  std::cout<<"201.? Metamorph copies Thalia legend\n";
  std::cout<<"301.7b Oko'd Vehicle; crew; 208.3\n";
