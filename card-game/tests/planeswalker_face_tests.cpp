@@ -381,7 +381,7 @@ void test_rejected_rows() {
     const bad_row cases[] = {
         {"UPDATE card_effects SET target = 'creature' WHERE card_id = 186 AND position = 3",
          "exile_return_transformed with a chosen target"},
-        {"UPDATE card_effects SET amount = 1 WHERE card_id = 186 AND position = 3", "exile_return_transformed amount"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 186 AND position = 3", "exile_return_transformed amount"},
         {"UPDATE card_effects SET action = 'exile_return_transformed', amount = 0, target = 'self', mana = NULL, "
          "condition = NULL, condition_filter = NULL WHERE card_id = 187 AND position = 3",
          "exile_return_transformed on a back face"},
