@@ -21,4 +21,4 @@ cp "$here/compare_forge.cpp" src/
 [ -f sqlite3.o ] || gcc -O2 -c "$engine/sqlite3.c" -o sqlite3.o
 for f in src/*.cpp; do n=$(basename $f); [ -f obj/$n.o ] && [ "$n" != compare_forge.cpp ] || echo $f; done |
     xargs -P 20 -I{} sh -c 'g++ -std=c++17 -O2 -Isrc -c {} -o obj/$(basename {}).o'
-g++ -O2 -o compare_forge.exe obj/*.o sqlite3.o
+g++ -O2 -Wl,--stack,268435456 -o compare_forge.exe obj/*.o sqlite3.o

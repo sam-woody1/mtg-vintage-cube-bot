@@ -494,6 +494,7 @@ int main(int argc, char* argv[]) {
                         for (const auto& part : ours) best.push_back("engine " + part);
                     }
                 }
+                if (reached.empty()) best.push_back("engine  no way to do all of this");
                 if (goal.rfind("over", 0) == 0) best.insert(best.begin(), "forge  " + goal);
                 report(refused ? "refused" : "result", best, last_action);
                 skip = "different";

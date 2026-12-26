@@ -492,6 +492,8 @@ bool engine_detail::plan_zone_moves(Battle& b) {
     }
     if (next->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
         const auto rule = entry_rule(b, batch.moves[batch.chosen_move]);
+        // "Look at an opponent's hand, then choose any card name": what they see is there to be named.
+        if (rule->look_opponent_hand) engine_detail::reveal_hand(b, next->player, 1 - next->player);
         view.options = entry_options(b, *rule, next->player);
         view.entry_kind = rule->kind;
     }
@@ -605,15 +607,6 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
         if (batch.choice->entry_kind == entry_choice_kind::player) plan.move.destination.chosen_player = picked.source_id;
         else plan.move.destination.chosen_name = picked.source_name;
         plan.move.destination.entry_chosen = true;
-        // "Look at an opponent's hand, then choose any card name": they have seen that hand.
-        const auto rule = entry_rule(b, plan);
-        if (rule && rule->look_opponent_hand) {
-            auto& opponent = b.players[1 - player];
-            for (const auto& each : opponent.hand)
-                if (std::find(opponent.hand_seen_by_opponent.begin(), opponent.hand_seen_by_opponent.end(), each.id) ==
-                    opponent.hand_seen_by_opponent.end())
-                    opponent.hand_seen_by_opponent.push_back(each.id);
-        }
     } else if (batch.choice->kind == zone_choice_kind::attack_target || batch.choice->kind == zone_choice_kind::enchant) {
         const auto& options = batch.choice->options;
         if (static_cast<std::size_t>(selection) >= options.size()) return false;

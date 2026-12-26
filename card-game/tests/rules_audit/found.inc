@@ -270,6 +270,15 @@ void run(D deck, D all) {
       for (const auto& action : legal_game_actions(g.b))
           if (const auto* use = std::get_if<activate_action>(&action.payload); use && use->object_id == lamp) most = std::max(most, use->payment.choice.x);
       EXPECT("listed too", most, 3); }
+    { NEW("Anointed Peacekeeper's controller sees the hand before naming a card, prepare spells too");
+      put_in_hand(g.b, 1, g.get("Emeritus of Abundance"));
+      EXPECT("cast", g.play(0, "Anointed Peacekeeper"), true);
+      for (int i = 0; i < 20 && current_decision(g.b).kind != decision_kind::replacement; ++i) if (!g.tick()) break;
+      EXPECT("the hand is known", known_hand_cards(g.b, 0).size(), std::size_t{1});
+      const auto choice = zone_choice_for(g.b, 0);
+      for (const char* name : {"Emeritus of Abundance", "Regrowth"})
+          EXPECT(name, choice && std::any_of(choice->options.begin(), choice->options.end(),
+                                             [&](const auto& each) { return each.source_name == name; }), true); }
     { NEW("Animate Dead and Necromancy attach to a creature that makes a choice as it enters");
       for (const char* aura : {"Animate Dead", "Necromancy"}) {
           G h = g;

@@ -352,7 +352,7 @@ public class ForgeTraces {
             options.addAll(ComputerUtilAbility.getSpellAbilities(others, p));
             for (SpellAbility sa : options) {
                 sa.setActivatingPlayer(p);
-                if (sa.isManaAbility() || !sa.canPlay()) continue;
+                if (sa.isManaAbility() || !sa.canPlay() || !sa.checkRestrictions(p)) continue;
                 if (sa.isLandAbility() && p.getLandsPlayedThisTurn() > 0 && !sa.canPlay()) continue;
                 all.add(sa);
             }
@@ -463,7 +463,7 @@ public class ForgeTraces {
     }
 
     // What they do depends on which mana paid for them, which this comparison leaves to each engine.
-    static final Set<String> SKIPPED = Set.of("Together as One", "Pentad Prism");
+    static final Set<String> SKIPPED = Set.of("Together as One", "Pentad Prism", "Batroc the Leaper");
     static final Set<String> notOnField = Set.of("Walking Ballista");
 
     static void scenario(long seed) {
