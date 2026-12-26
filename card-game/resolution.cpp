@@ -1731,11 +1731,13 @@ bool resolve_play_hidden(Battle& b, const stack_entry& entry, resolution_progres
     progress.did_optional = false;
     if (!condition_holds(b, entry, progress, instruction)) return false;
     const permanent* source = find_permanent(b, entry.source_object_id);
-    if (!source) return false;   // the link is to that object (rule 607.2a)
+    // The ability doesn't need its source any more (rule 113.7a): the cards it had hidden are remembered.
+    const auto left = b.last_known_hidden.find(entry.source_object_id);
+    if (!source && left == b.last_known_hidden.end()) return false;
+    const std::vector<int>& hidden_cards = source ? source->hidden_cards : left->second;
     int hidden = 0;
     for (const auto& each : b.exile)
-        if (std::find(source->hidden_cards.begin(), source->hidden_cards.end(), each.identity.id) !=
-                source->hidden_cards.end())
+        if (std::find(hidden_cards.begin(), hidden_cards.end(), each.identity.id) != hidden_cards.end())
             hidden = each.id;
     if (hidden == 0) return false;
     // A land may be played only on its player's turn with a land play left (rule 305.2b).

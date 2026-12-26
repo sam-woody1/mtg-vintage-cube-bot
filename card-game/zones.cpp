@@ -71,6 +71,7 @@ const card_instance& instance_at(const Battle& b, zone_location location) {
 void remember_leaving(Battle& b, const permanent& leaving) {
     b.last_known_power[leaving.id] = current_power(b, leaving);
     b.last_known_counters[leaving.id] = leaving.counters;
+    if (!leaving.hidden_cards.empty()) b.last_known_hidden[leaving.id] = leaving.hidden_cards;
     b.last_known_attachment[leaving.id] = leaving.attached_to;
     for (const auto ability : {keyword::lifelink, keyword::deathtouch, keyword::infect})
         if (current_has_keyword(b, leaving, ability)) b.last_known_keywords[leaving.id].push_back(ability);
@@ -109,6 +110,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             for (auto& each : player.battlefield)
                 each.hidden_cards.erase(std::remove_if(each.hidden_cards.begin(), each.hidden_cards.end(), same),
                                         each.hidden_cards.end());
+        for (auto& [id, cards] : b.last_known_hidden) cards.erase(std::remove_if(cards.begin(), cards.end(), same), cards.end());
     }
     engine_detail::revoke_cast_permissions(b, object.id);
     // A token keeps the ID it was given as it was created.

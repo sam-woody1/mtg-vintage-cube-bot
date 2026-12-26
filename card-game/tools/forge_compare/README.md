@@ -34,6 +34,16 @@ differences left come from the comparison itself. It says `too large` when the c
 
 - Forge makes some triggers optional or picks for the player (Uro's attack trigger, random discards).
 - Convoke, improvise and waterbend taps, and which mana paid for a spell, aren't in the traces.
+- Forge skips additional costs on some alternative and free casts (Bitter Triumph, Bone Shards), and lets Bolas's
+  Citadel or Urza combine with a second alternative cost.
+- Forge gives X other values under Lurrus's or Serra Paragon's permission.
+- Forge may crew with more creatures than needed, skips Tidehollow Sculler's exile at times, keeps Emperor of
+  Bones' haste differently, and lets Wishclaw Talisman fail to find.
+- Dig Through Time's order on the bottom, Pyrokinesis' division and attacks split many ways can lie outside the
+  capped list here.
+- Forge loses the mana value of a creature that entered as a copy to Death; the card's own counts (Reanimate's ruling).
+- "Only twice each turn" counts (Nadu) from before the compared step aren't in the traces.
+- A second combat without blocks, after a first one with blocks, is reported as "no way to do all of this".
 - Forge's Remand doesn't counter a spell that exiles itself as it resolves.
 
 Each real bug found this way has a test in `tests/rules_audit/found.inc`.

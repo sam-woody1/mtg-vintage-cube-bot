@@ -42,6 +42,8 @@ std::vector<audit_probe> audit_probes_cards();
 std::vector<audit_probe> audit_probes_listing();
 std::vector<audit_probe> audit_probes_recorded();
 std::vector<audit_probe> audit_probes_gaps();
+std::vector<audit_probe> audit_probes_samples2();
+std::vector<audit_probe> audit_probes_samples1();
 std::vector<audit_probe> audit_probes_grids();
 std::vector<audit_probe> audit_probes_leftovers();
 std::vector<audit_probe> audit_probes_texts();
@@ -68,6 +70,8 @@ int main(int argc, char** argv) {
         {"listing", audit_probes_listing()},
         {"recorded", audit_probes_recorded()},
         {"gaps", audit_probes_gaps()},
+        {"samples2", audit_probes_samples2()},
+        {"samples1", audit_probes_samples1()},
         {"grids", audit_probes_grids()},
         {"leftovers", audit_probes_leftovers()},
         {"texts", audit_probes_texts()},

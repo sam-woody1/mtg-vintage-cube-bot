@@ -183,6 +183,7 @@ struct Battle {
     std::vector<int> last_created_tokens;
     // The counters each permanent had as it left the battlefield (rule 608.2h), by its ID there.
     std::map<int, std::map<std::string, int>> last_known_counters;
+    std::map<int, std::vector<int>> last_known_hidden;   // permanent::hidden_cards of a permanent that left
     // What each Equipment or Aura was attached to as it left the battlefield, by its ID there.
     std::map<int, int> last_known_attachment;
     // The keywords it had as it left that matter to damage its abilities deal (rules 702.2e, 702.15c, 702.90d).

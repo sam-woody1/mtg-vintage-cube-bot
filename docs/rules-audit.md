@@ -58,6 +58,21 @@ The ones most likely to have skewed training or a benchmark come first.
 - Generous Plunderer, Barrowgoyf, Reckoner Bankbuster, Mana Vault, Etali, Shelldock Isle, Caustic Bronco,
   The Sensational She-Hulk, Superior Spider-Man, Cloak and Dagger and others: see the card table.
 
+## Hunting rare bugs
+
+A second round, after the audit, looked for bugs that need an unusual mix of cards.
+
+| Method | How much | Found |
+|---|---|---|
+| Comparing with Forge ([tools/forge_compare](../card-game/tools/forge_compare/README.md)), and official rulings turned into checks | thousands of random boards; the cards' rulings | about 25 bugs at first, 3 in later rounds, none in the last one (2,560 boards) |
+| Random games built around every pair of cards (`fuzz_games --decks pairs`) | 152,628 pairs | no crash or broken state |
+| Rare combinations worked out by hand from the rules | groups `combos` to `leftovers` | about 30 bugs |
+| Listing every legal action by brute force | 372,000 decisions | 3 gaps in the list |
+| Doing the same thing in a different order or from the other seat | 948,300 pair cases, about 101,000 random events | 3 bugs |
+
+The fixes most likely to matter in play: Atraxa's best picks are always listed, moves made while another waits for a
+choice are no longer lost, a borrowed creature goes home before anything else is checked, and cost reductions cover X.
+
 ## Known limits
 
 **Things training code must handle**
@@ -65,8 +80,9 @@ The ones most likely to have skewed training or a benchmark come first.
 - There is no call that returns only what one player may see. `Battle` holds both hands and libraries. Build the
   observation from public zones plus `known_hand_cards` and `library_seen_by`, and never give a model the raw state.
 - `legal_game_actions` is capped (`legal_action_caps` in `game_actions.h`). A move outside the caps is legal but
-  never offered. It doesn't list other colours to pay generic or hybrid mana with, or an order for cards put on
-  the bottom by scry.
+  never offered. It doesn't list other colours to pay generic or hybrid mana with, or other orders for cards put on
+  the bottom (scry, mulligans, Dig Through Time, Stock Up). With many ways to delve, crew or tap for improvise and
+  waterbend, a spread of them is listed.
 - Listing the actions takes most of the running time, and gets slower as the board grows.
 
 **Rules that aren't modelled**
@@ -74,8 +90,9 @@ The ones most likely to have skewed training or a benchmark come first.
 - Miracle: the trigger goes on the stack before the player answers, so the opponent sees that one was drawn.
 - Mana must be made before a spell is cast, not during it.
 - Players finish their mulligans one after the other, and there is no concede action.
-- Ocelot Pride copies its tokens one at a time instead of together.
-- Two kinds of token have a slightly different name from the printed one ("Construct" and "White Cat").
+- Proliferate adds counters to a player whenever it can; the engine doesn't ask.
+- Some kinds of token have a slightly different name from the printed one (such as "Construct", "White Cat" and
+  "White Soldier"), so that kinds with the same name stay apart. No card in the cube looks at a token's name.
 
 ## Tests
 
