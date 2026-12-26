@@ -44,6 +44,8 @@ differences left come from the comparison itself. It says `too large` when the c
 - Forge loses the mana value of a creature that entered as a copy to Death; the card's own counts (Reanimate's ruling).
 - "Only twice each turn" counts (Nadu) from before the compared step aren't in the traces.
 - A second combat without blocks, after a first one with blocks, is reported as "no way to do all of this".
+- Forge counts too much for Sunfall when an Incubator token was turned into a creature in response, and copies
+  Superior Spider-Man's own card instead of what he entered as (Fractured Identity).
 - Forge's Remand doesn't counter a spell that exiles itself as it resolves.
 
 Each real bug found this way has a test in `tests/rules_audit/found.inc`.
