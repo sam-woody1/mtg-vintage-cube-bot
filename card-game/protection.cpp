@@ -14,10 +14,19 @@ std::optional<source_qualities> describe_source(const Battle& b, int object_id) 
         if (entry.kind != stack_entry_kind::spell)
             if (const permanent* source = find_permanent(b, entry.source_object_id))
                 return permanent_qualities(b, *source);
+        // Its source has left: the colors it last had (rule 608.2h).
+        if (const auto left = b.last_known_colors.find(entry.source_object_id);
+            entry.kind != stack_entry_kind::spell && left != b.last_known_colors.end())
+            return source_qualities{left->second, entry.controller};
         return source_qualities{printed_colors(entry.source), entry.controller,
                                 entry.kind == stack_entry_kind::spell,
                                 entry.kind == stack_entry_kind::spell && entry.source->has_type(card_type::instant)};
     }
+    // A permanent that has left deals damage as it last existed (rule 608.2h).
+    const auto known = b.last_known_copiable.find(object_id);
+    const auto colors = b.last_known_colors.find(object_id);
+    if (known != b.last_known_copiable.end() && colors != b.last_known_colors.end())
+        return source_qualities{colors->second, known->second.controller};
     return std::nullopt;
 }
 

@@ -286,6 +286,23 @@ int source_power(const Battle& b, int source_object_id) {
     return known == b.last_known_power.end() ? 0 : std::max(known->second, 0);
 }
 
+// Who controls the source, or did as it last existed on the battlefield (rules 701.50, 701.63).
+int source_controller(const Battle& b, const stack_entry& entry) {
+    if (const permanent* object = find_permanent(b, entry.source_object_id)) return object->controller;
+    const auto known = b.last_known_copiable.find(entry.source_object_id);
+    return known == b.last_known_copiable.end() ? entry.controller : known->second.controller;
+}
+
+// "It connives": the draw is marked, the discard belongs to the same ability.
+bool source_connives(const stack_entry& entry, const effect& instruction) {
+    return instruction.target == target_kind::you &&
+           (instruction.action == effect_action::draw || instruction.action == effect_action::discard) &&
+           std::any_of(entry.source->effects.begin(), entry.source->effects.end(), [&](const effect& each) {
+               return each.connive && each.target == target_kind::you && each.event == entry.event &&
+                      each.ability_index == entry.ability_index;
+           });
+}
+
 // How many `kind` counters the source has, or had as it last existed on the battlefield.
 int source_counters(const Battle& b, int source_object_id, const std::string& kind) {
     if (const permanent* object = find_permanent(b, source_object_id)) return object->counter_count(kind);
@@ -952,7 +969,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             card sized = *instruction.token;   // its printed power and toughness are N
             sized.power = instruction.amount;
             sized.toughness = instruction.amount;
-            create_tokens(b, entry.controller, card_ref{std::move(sized)}, 1);
+            create_tokens(b, source_controller(b, entry), card_ref{std::move(sized)}, 1);
             return must_wait();
         }
         case effect_action::attach_to_source: {
@@ -1503,6 +1520,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::untap_chosen:
         case effect_action::hand_to_library_top:
             progress.players_left = recipients(b, entry, instruction, chosen);
+            if (source_connives(entry, instruction)) progress.players_left = {source_controller(b, entry)};
             return continue_per_player(b, entry, progress);
         case effect_action::search_library:
         {
@@ -2727,17 +2745,19 @@ void engine_detail::resume_resolution(Battle& b) {
                              (instruction.amount_is_event_amount ? entry.event_amount : instruction.amount) >
                                  static_cast<int>(b.players[entry.controller].library.size());
         // "Do this only once each turn" (rule 603.2h): done already, for another of its triggers.
-        permanent* once_source = instruction.optional && entry.kind == stack_entry_kind::trigger &&
+        const bool only_once = instruction.optional && entry.kind == stack_entry_kind::trigger &&
                                          std::any_of(entry.source->triggers.begin(), entry.source->triggers.end(),
                                                      [&](const triggered_ability& ability) {
                                                          return ability.condition.once_each_turn &&
                                                                 ability.effects == entry.event &&
                                                                 ability.ability_index == entry.ability_index;
-                                                     })
-                                     ? find_permanent(b, entry.source_object_id)
-                                     : nullptr;
+                                                     });
+        const std::pair<int, int> done_key{entry.source_object_id, entry.ability_index};
+        const auto done = b.optional_done_turn.find(done_key);
+        const bool done_already = only_once && done != b.optional_done_turn.end() && done->second == b.turn_number &&
+                                  !progress.optional_answer;
         const bool nothing_to_do = (instruction.target == target_kind::created_token && created_token == 0) ||
-                                   (oath && !oath_applies(b, b.active_player)) || no_draw || no_mill;
+                                   (oath && !oath_applies(b, b.active_player)) || no_draw || no_mill || done_already;
         if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice &&
             !nothing_to_do) {
             if (!progress.optional_answer) {
@@ -2747,9 +2767,9 @@ void engine_detail::resume_resolution(Battle& b) {
             }
             declined = !*progress.optional_answer;
             progress.optional_answer.reset();
-            if (once_source && !declined) once_source->ability_turns[-entry.ability_index] = b.turn_number;
+            if (only_once && !declined) b.optional_done_turn[done_key] = b.turn_number;
         }
-        if (instruction.optional && (no_draw || no_mill)) declined = true;
+        if (instruction.optional && (no_draw || no_mill || done_already)) declined = true;
         // An up-to choice sets it once a card is chosen.
         if (instruction.optional)
             progress.did_optional = target_legal && decider >= 0 && !declined && !choose_up_to && !nothing_to_do;
@@ -2766,7 +2786,7 @@ void engine_detail::resume_resolution(Battle& b) {
             if (find_permanent(b, entry.source_object_id)) {
                 if (!progress.optional_answer) {
                     const std::string n = std::to_string(instruction.amount);
-                    progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                    progress.choice = optional_choice_request{b.priority.next_search_id++, source_controller(b, entry),
                         entry.source->card_name,
                         "put " + n + " +1/+1 counter(s) on it (no: create a " + n + "/" + n + " Spirit token)"};
                     return;

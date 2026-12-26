@@ -70,6 +70,7 @@ const card_instance& instance_at(const Battle& b, zone_location location) {
 // Last known information about a permanent that is about to leave (rule 608.2h).
 void remember_leaving(Battle& b, const permanent& leaving) {
     b.last_known_power[leaving.id] = current_power(b, leaving);
+    b.last_known_colors[leaving.id] = current_characteristics(b, leaving).colors;
     b.last_known_counters[leaving.id] = leaving.counters;
     if (!leaving.hidden_cards.empty()) b.last_known_hidden[leaving.id] = leaving.hidden_cards;
     b.last_known_attachment[leaving.id] = leaving.attached_to;

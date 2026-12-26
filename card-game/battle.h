@@ -122,6 +122,9 @@ struct Battle {
     std::map<int, std::map<std::string, int>> exile_counters;
     // Each object's power as it last existed on the battlefield (rule 608.2h), by its ID there.
     std::map<int, int> last_known_power;
+    std::map<int, color_mask> last_known_colors;
+    // "You may ... Do this only once each turn" (rule 603.2h): the turn it was last done, by source and ability.
+    std::map<std::pair<int, int>, int> optional_done_turn;
     // Extra turns still to come; the last one added is taken first (rule 500.7).
     std::vector<int> extra_turns;
     int extra_combats = 0;   // lane Y: combat phases still to come right after this one (rule 500.8)

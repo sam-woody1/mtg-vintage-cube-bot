@@ -92,7 +92,7 @@ choice are no longer lost, a borrowed creature goes home before anything else is
 - Players finish their mulligans one after the other, and there is no concede action.
 - Proliferate adds counters to a player whenever it can; the engine doesn't ask.
 - Some kinds of token have a slightly different name from the printed one (such as "Construct", "White Cat" and
-  "White Soldier"), so that kinds with the same name stay apart. No card in the cube looks at a token's name.
+  "White Soldier"), so that kinds with the same name stay apart. It makes no difference with these cards.
 
 ## Tests
 

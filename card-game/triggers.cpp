@@ -184,15 +184,15 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         return;
     // "This ability triggers only once each turn": the turn it triggered is kept under the negative
     // ability index in permanent::ability_turns. "You may ... Do this only once each turn" (rule 603.2h):
-    // the turn its controller last did it, kept as it resolves.
+    // the turn its controller last did it (Battle::optional_done_turn), kept as it resolves.
     if (ability.condition.once_each_turn) {
         permanent* object = find_permanent(b, source_id);
         if (!object) return;
-        int& turn = object->ability_turns[-ability_index];
-        if (turn == b.turn_number) return;
         const bool counts_doing = std::any_of(source->effects.begin(), source->effects.end(), [&](const effect& e) {
             return e.event == ability.effects && e.ability_index == ability_index && e.optional;
         });
+        int& turn = counts_doing ? b.optional_done_turn[{source_id, ability_index}] : object->ability_turns[-ability_index];
+        if (turn == b.turn_number) return;
         if (!counts_doing) turn = b.turn_number;
     }
     if (ability.condition.object_limit > 0) {   // lane Y (Nadu)

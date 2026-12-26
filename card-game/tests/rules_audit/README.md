@@ -21,6 +21,7 @@ Each `.inc` file is a probe: it sets up positions, prints one line for each chec
 | `combos` | about 150 situations in which two or three cube cards meet in an unusual way, found by hunting for bugs in combinations |
 | `layers`, `fights`, `pauses`, `texts`, `leftovers`, `grids` | about 550 more such situations: effects on effects, copies and linked cards; combat, triggers and paying; moves that wait for a choice; rarely used wordings |
 | `samples1`, `samples2` | 138 situations from randomly drawn card triples, predicted from the card texts before running them |
+| `leaving` | the source or target leaves, or changes hands, while its ability waits on the stack |
 | `recorded` | 56 seeded games of random cube cards that must stay exactly the same |
 
 The `recorded` games play 20,520 actions and offer the engine 53,000 slightly wrong ones. A hash of every listed
