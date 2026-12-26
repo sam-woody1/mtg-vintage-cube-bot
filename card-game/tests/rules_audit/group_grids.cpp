@@ -34,6 +34,21 @@ namespace p_grids_i7_c {
 namespace p_grids_i8_a {
 #include "grids_i8_a.inc"
 }
+namespace p_grids_i9_c {
+#include "grids_i9_c.inc"
+}
+namespace p_grids_i9_d {
+#include "grids_i9_d.inc"
+}
+namespace p_grids_i9_e {
+#include "grids_i9_e.inc"
+}
+namespace p_grids_i9_f {
+#include "grids_i9_f.inc"
+}
+namespace p_grids_i9_o {
+#include "grids_i9_o.inc"
+}
 }
 
 std::vector<audit_probe> audit_probes_grids() {
@@ -45,5 +60,10 @@ std::vector<audit_probe> audit_probes_grids() {
         {"grids_i7_a", [] { audit_grids_group::p_grids_i7_a::probe(); }},
         {"grids_i7_c", [] { audit_grids_group::p_grids_i7_c::probe(); }},
         {"grids_i8_a", [] { audit_grids_group::p_grids_i8_a::probe(); }},
+        {"grids_i9_c", [] { audit_grids_group::p_grids_i9_c::probe(); }},
+        {"grids_i9_d", [] { audit_grids_group::p_grids_i9_d::probe(); }},
+        {"grids_i9_e", [] { audit_grids_group::p_grids_i9_e::probe(); }},
+        {"grids_i9_f", [] { audit_grids_group::p_grids_i9_f::probe(); }},
+        {"grids_i9_o", [] { audit_grids_group::p_grids_i9_o::probe(); }},
     };
 }

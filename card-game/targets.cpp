@@ -262,8 +262,8 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     subject.colors = current.colors;
     subject.mana_value = object.source->mana_value();
     if (current.has_type(card_type::creature)) {
-        subject.power = current_power(b, object);
-        subject.toughness = current_toughness(b, object);
+        subject.power = current.stats.power;
+        subject.toughness = current.stats.toughness;
     }
     subject.controller = object.controller;
     subject.tapped = object.tapped;

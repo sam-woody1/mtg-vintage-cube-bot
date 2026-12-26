@@ -54,13 +54,14 @@ bool check_state_based_actions(Battle& b) {
 
     // Lane V (rule 726.2): if it's neither day nor night, a daybound permanent makes it day and a
     // nightbound one night.
+    // With both it is day: nightbound looks for the absence of daybound permanents (rule 702.145g).
     if (b.time_of_day == Battle::day_night::neither)
-        for (const auto& player : b.players)
-            for (const auto& object : player.battlefield)
-                if (b.time_of_day == Battle::day_night::neither) {
-                    if (object.source->has_keyword(keyword::daybound)) b.time_of_day = Battle::day_night::day;
-                    else if (object.source->has_keyword(keyword::nightbound)) b.time_of_day = Battle::day_night::night;
-                }
+        for (const auto& [ability, time] : {std::pair{keyword::daybound, Battle::day_night::day},
+                                            std::pair{keyword::nightbound, Battle::day_night::night}})
+            for (const auto& player : b.players)
+                for (const auto& object : player.battlefield)
+                    if (b.time_of_day == Battle::day_night::neither && object.source->has_keyword(ability))
+                        b.time_of_day = time;
     engine_detail::turn_with_the_time(b);
 
     // Lane Y: ascend gives the city's blessing as soon as there are ten permanents (rule 702.131b).
@@ -105,6 +106,21 @@ bool check_state_based_actions(Battle& b) {
     // An attacking or blocking permanent that is no longer a creature leaves combat (rule 506.4).
     engine_detail::remove_noncreatures_from_combat(b);
     for (;;) {
+        // Lane Y: borrowed permanents go back once what borrowed them has left, before anything else is checked:
+        // the effect has ended already.
+        for (std::size_t i = 0; i < b.borrowed.size();) {
+            if (find_permanent(b, b.borrowed[i].source_id)) {
+                ++i;
+                continue;
+            }
+            const auto loan = b.borrowed[i];
+            b.borrowed.erase(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i));
+            // A later effect still applies, now over what this one had changed (rule 613.7).
+            const auto later = std::find_if(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i), b.borrowed.end(),
+                                            [&](const auto& each) { return each.permanent_id == loan.permanent_id; });
+            if (later != b.borrowed.end()) later->previous = loan.previous;
+            else if (engine_detail::change_control(b, loan.permanent_id, loan.previous, false)) changed = true;
+        }
         // The legend rule (704.5j) needs its controller's choice, which pauses the game; what isn't kept goes at
         // the same time as everything else below (704.3).
         if (engine_detail::start_legend_rule_choice(b)) return true;
@@ -170,20 +186,6 @@ bool check_state_based_actions(Battle& b) {
                     if ((object.counters[kind] -= pairs) == 0) object.counters.erase(kind);
                 changed = true;
             }
-        // Lane Y: borrowed permanents go back once what borrowed them has left.
-        for (std::size_t i = 0; i < b.borrowed.size();) {
-            if (find_permanent(b, b.borrowed[i].source_id)) {
-                ++i;
-                continue;
-            }
-            const auto loan = b.borrowed[i];
-            b.borrowed.erase(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i));
-            // A later effect still applies, now over what this one had changed (rule 613.7).
-            const auto later = std::find_if(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i), b.borrowed.end(),
-                                            [&](const auto& each) { return each.permanent_id == loan.permanent_id; });
-            if (later != b.borrowed.end()) later->previous = loan.previous;
-            else engine_detail::change_control(b, loan.permanent_id, loan.previous, false);
-        }
         // A Saga past its last chapter is sacrificed (rule 714.4), with the rest.
         std::vector<int> sagas;
         for (int id : engine_detail::sagas_to_sacrifice(b))

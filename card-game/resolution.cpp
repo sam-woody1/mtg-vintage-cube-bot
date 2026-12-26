@@ -864,14 +864,13 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             const int count = source_counters(b, entry.source_object_id, instruction.counter_kind);
             const auto& library = b.players[entry.controller].library;
             std::vector<zone_move> moves;
-            effect loss = instruction;
-            loss.action = effect_action::lose_life;
+            zone_move_followup loss{zone_move_followup::kind::lose_milled, 1 - entry.controller};   // the opponent it targeted
             for (auto it = library.rbegin(); it != library.rend() && static_cast<int>(moves.size()) < count; ++it) {
                 moves.push_back({it->id, {zone::graveyard}});
-                loss.amount += it->source->mana_value();
+                loss.cards.push_back(it->identity.id);
             }
             if (!moves.empty()) move_cards_simultaneously(b, moves);
-            if (loss.amount > 0) apply_effect(b, entry.controller, loss, chosen, entry.id, entry.source->card_name);
+            after_zone_moves(b, std::move(loss));
             return must_wait();
         }
         case effect_action::oath_reveal: {   // lane Y (Oath of Druids): the player whose upkeep it is
@@ -3024,6 +3023,17 @@ bool engine_detail::run_zone_move_followups(Battle& b) {
                     if (std::count(followup.cards.begin(), followup.cards.end(), each.identity.id))
                         taken.push_back({each.id, {followup.to_battlefield ? zone::battlefield : zone::hand}});
             if (!taken.empty()) move_cards_simultaneously(b, taken);
+        } else if (followup.what == zone_move_followup::kind::lose_milled) {
+            // Only cards that are in a public zone now (rule 701.17c), not one shuffled into the library instead.
+            int total = 0;
+            const auto add = [&](const std::vector<card_instance>& cards) {
+                for (const auto& each : cards)
+                    if (std::count(followup.cards.begin(), followup.cards.end(), each.identity.id))
+                        total += each.source->mana_value();
+            };
+            for (const auto& player : b.players) add(player.graveyard);
+            add(b.exile);
+            if (total > 0) lose_life(b.players[followup.player], total);
         } else if (followup.what == zone_move_followup::kind::spell_cast) {
             raise_spell_cast(b, followup.object_id);
         } else if (followup.what == zone_move_followup::kind::shuffle_library) {

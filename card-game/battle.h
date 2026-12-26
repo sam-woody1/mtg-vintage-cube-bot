@@ -92,11 +92,11 @@ struct permanent_spell {
 };
 
 struct zone_move_followup {
-    enum class kind { shuffle_library, complete_cleanup, attach_returned, take_milled, spell_cast } what;
-    int player = -1;   // shuffle_library, take_milled: whose library
+    enum class kind { shuffle_library, complete_cleanup, attach_returned, take_milled, spell_cast, lose_milled } what;
+    int player = -1;   // shuffle_library, take_milled: whose library; lose_milled: who loses their total mana value
     int object_id = 0;   // attach_returned (Animate Dead, Necromancy): the Aura; spell_cast: the spell, its costs paid
     int card = 0;        // ... and the physical card it put onto the battlefield
-    std::vector<int> cards{};   // take_milled: the physical cards picked from those milled
+    std::vector<int> cards{};   // take_milled: the physical cards picked from those milled; lose_milled: all of them
     bool to_battlefield = false;   // take_milled: onto the battlefield rather than into the hand
 };
 }
