@@ -815,9 +815,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             for (const auto& each : b.players[entry.controller].battlefield)
                 if (each.source->token && each.entered_turn == b.turn_number)
                     copies.push_back(engine_detail::token_copy_of(each));
-            for (auto& each : copies)
-                create_tokens(b, entry.controller, card_ref{std::move(each.definition)}, 1, false, false, true,
-                              each.transformed);
+            create_tokens_together(b, entry.controller, std::move(copies));
             return must_wait();
         }
         case effect_action::random_permanent_copy: {   // lane Y (Sin)
@@ -3013,8 +3011,21 @@ void engine_detail::after_zone_moves(Battle& b, zone_move_followup followup) {
 // Runs queued follow-ups in order. True if one of them finished the cleanup step.
 bool engine_detail::run_zone_move_followups(Battle& b) {
     bool cleaned_up = false;
-    for (const auto& followup : std::exchange(b.after_zone_moves, {})) {
-        if (followup.what == zone_move_followup::kind::shuffle_library) {
+    // One may pause again; those after it wait for it.
+    while (!b.zone_moves && !b.after_zone_moves.empty()) {
+        const auto followup = std::move(b.after_zone_moves.front());
+        b.after_zone_moves.erase(b.after_zone_moves.begin());
+        if (followup.what == zone_move_followup::kind::take_milled) {
+            // A milled card is found in whatever public zone it went to (rule 701.17c).
+            std::vector<zone_move> taken;
+            for (const auto* cards : {&b.players[followup.player].graveyard, &b.exile})
+                for (const auto& each : *cards)
+                    if (std::count(followup.cards.begin(), followup.cards.end(), each.identity.id))
+                        taken.push_back({each.id, {followup.to_battlefield ? zone::battlefield : zone::hand}});
+            if (!taken.empty()) move_cards_simultaneously(b, taken);
+        } else if (followup.what == zone_move_followup::kind::spell_cast) {
+            raise_spell_cast(b, followup.object_id);
+        } else if (followup.what == zone_move_followup::kind::shuffle_library) {
             shuffle_library(b, followup.player);
         } else if (followup.what == zone_move_followup::kind::attach_returned) {
             attach_returned(b, followup.object_id, followup.card);
@@ -3030,7 +3041,7 @@ void engine_detail::continue_after_game_event(Battle& b) {
     if (b.step == turn_step::game_over || b.zone_moves || b.pending_event_choice) return;
     if (b.pending_draws) resume_draws(b);
     if (b.step == turn_step::game_over || pending_game_event(b)) return;
-    if (run_zone_move_followups(b)) {
+    if (run_zone_move_followups(b) || b.step == turn_step::game_over || pending_game_event(b)) {
         return;
     } else if (b.priority.resolving) {
         resume_resolution(b);

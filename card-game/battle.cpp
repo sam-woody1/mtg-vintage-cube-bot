@@ -708,6 +708,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     p.restricted_mana = payment->restricted;
     for (int id : choice.tap_ids) engine_detail::tap_permanent(b, id);   // lane U: improvise
     if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
+    // Abilities that trigger on becoming a target did so as the targets were chosen, before costs (rule 601.2c).
+    engine_detail::raise_targeting_events(b, entry);
     // The costs that move objects are paid together (rule 601.2h).
     std::vector<zone_move> moves;
     for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
@@ -730,15 +732,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         engine_detail::move_cards_simultaneously(b, moves);
     }
     // The spell becomes cast once its costs are paid (rule 601.2i).
-    engine_detail::game_event cast{trigger_event::cast, entry.id, player_index, {}, trigger_zone::stack};
-    cast.object = card_filter_subject(entry.source, player_index, entry.x);
-    cast.nth_this_turn = ++p.spells_cast_this_turn;
-    ++p.spells_cast_this_game;   // lane W
-    if (!entry.source->has_type(card_type::creature))
-        cast.nth_noncreature_this_turn = ++p.noncreature_spells_cast_this_turn;   // lane R
-    cast.amount = cast.object->mana_value;   // "that spell's mana value"
-    engine_detail::raise_event(b, cast);
-    engine_detail::raise_targeting_events(b, entry);
+    engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::spell_cast, player_index, entry.id});
     if (!form.during_resolution) engine_detail::grant_priority(b, player_index);
     return true; 
 }
@@ -856,21 +850,21 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
             return true;
     }
     // Lane U (Lurrus): "Once during each of your turns, you may cast a permanent spell with mana value
-    // 2 or less from your graveyard": its mana cost, with no discard or exile to tell it apart.
-    if (choice.discard_ids.empty() && choice.exile_ids.empty())
-        if (const int grant = graveyard_cast_source(b, player_index, spell.source, choice.x, choice.graveyard_source);
-            grant != 0) {
-            // An alternative cost may be paid (rule 118.9): the permission sets no cost of its own.
-            if (!cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
-                            true, plain))
-                return false;
+    // 2 or less from your graveyard": its mana cost and its own additional costs (Abhorrent Oculus's exiles).
+    // Discards or exiles that are more than those belong to a way below.
+    if (const int grant = graveyard_cast_source(b, player_index, spell.source, choice.x, choice.graveyard_source);
+        grant != 0) {
+        // An alternative cost may be paid (rule 118.9): the permission sets no cost of its own.
+        if (cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
+                       true, plain)) {
             if (permanent* source = find_permanent(b, grant)) source->graveyard_cast_turn = b.turn_number;
             add_gained_ability(b, player_index, grant, spell.identity.id);   // lane Y
             return true;
         }
+    }
     if (choice.graveyard_source != 0) return false;
-    // Lane Y: mayhem: its mana cost, with no discard or exile to tell it apart.
-    if (choice.discard_ids.empty() && choice.exile_ids.empty() && has_mayhem(b, player_index, spell) &&
+    // Lane Y: mayhem: its mana cost and its own additional costs.
+    if (has_mayhem(b, player_index, spell) &&
         cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice, false, plain))
         return true;
     // Retrace from an emblem or a static ability (rule 702.81a): its mana cost, and a land card
@@ -946,6 +940,7 @@ bool turn_face_up(Battle& b, int player, int object_id, const std::optional<mana
     else object->source = object->whole_card;
     object->whole_card = card_ref{};
     object->manifested = false;
+    object->timestamp = b.next_timestamp++;   // rule 613.7f
     engine_detail::grant_priority(b, player);
     return true;
 }

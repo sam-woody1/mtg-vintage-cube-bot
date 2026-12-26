@@ -125,6 +125,9 @@ bool change_control(Battle& b, int permanent_id, int controller, bool lasting = 
 // `transformed`: a double-faced token enters with its back face up (rule 707.8a).
 // A token whose entry needs a choice ("as this enters, choose ...", which planeswalker it attacks)
 // waits for it: the IDs are returned, but the tokens are on the battlefield only once it is made.
+// Copies made at the same time ("for each token ..., create a token that's a copy of it").
+struct token_copy;
+void create_tokens_together(Battle& b, int controller, std::vector<token_copy> copies);
 std::vector<int> create_tokens(Battle& b, int controller, const card_ref& definition, int count,
                                bool tapped = false, bool attacking = false, bool created = true,
                                bool transformed = false);

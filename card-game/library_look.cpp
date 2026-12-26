@@ -177,18 +177,9 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
         for (int id : choice.hand) chosen.push_back(library_card(b, player, id)->identity.id);
 
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
-    if (!chosen.empty() && !engine_detail::pending_game_event(b)) {
-        std::vector<zone_move> to_hand;
-        // A milled card is found in whatever public zone it went to (rule 701.17c).
-        const auto find_in = [&](const std::vector<card_instance>& cards) {
-            for (const auto& each : cards)
-                if (std::find(chosen.begin(), chosen.end(), each.identity.id) != chosen.end())
-                    to_hand.push_back({each.id, {spec.take_to_battlefield ? zone::battlefield : zone::hand}});   // lane V
-        };
-        find_in(b.players[player].graveyard);
-        find_in(b.exile);
-        if (!to_hand.empty()) engine_detail::move_cards_simultaneously(b, to_hand);
-    }
+    if (!chosen.empty())   // once they have been milled, which may wait for a choice
+        engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::take_milled, player, 0, 0,
+                                            std::move(chosen), spec.take_to_battlefield});
     if (choice.shuffle)
         engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
     engine_detail::finish_resolution_choice(b);

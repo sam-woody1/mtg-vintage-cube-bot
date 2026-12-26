@@ -125,6 +125,20 @@ bool pass_priority(Battle& b, int player) {
     return true;
 }
 
+void engine_detail::raise_spell_cast(Battle& b, int spell_id) {
+    const stack_entry* spell = find_spell(b, spell_id);
+    if (!spell) return;
+    Player& caster = b.players[spell->controller];
+    game_event cast{trigger_event::cast, spell_id, spell->controller, {}, trigger_zone::stack};
+    cast.object = card_filter_subject(spell->source.get(), spell->controller, spell->x);
+    cast.nth_this_turn = ++caster.spells_cast_this_turn;
+    ++caster.spells_cast_this_game;   // lane W
+    if (!spell->source->has_type(card_type::creature))
+        cast.nth_noncreature_this_turn = ++caster.noncreature_spells_cast_this_turn;   // lane R
+    cast.amount = cast.object->mana_value;   // "that spell's mana value"
+    raise_event(b, cast);
+}
+
 void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) {
     std::vector<int> targeted;
     for (const auto& each : entry.targets)

@@ -263,6 +263,8 @@ namespace engine_detail {
 void push_stack(Battle& b, stack_entry entry);
 // Each permanent a spell or ability on the stack targets becomes the target of it, once each
 // (becomes_target). Raised as it is put on the stack, or as a spell becomes cast.
+// The spell becomes cast, its costs paid (rule 601.2i): counts it and raises the event.
+void raise_spell_cast(Battle& b, int spell_id);
 void raise_targeting_events(Battle& b, const stack_entry& entry);
 const stack_entry* find_spell(const Battle& b, int id);
 // A spell or ability on the stack.

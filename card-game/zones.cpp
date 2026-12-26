@@ -382,6 +382,10 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     std::vector<int> shuffled;   // owners whose library a card was shuffled into
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
+        // One milled that is shuffled into the library instead (Blightsteel Colossus) stays there.
+        if (from && from->area == zone::library && plan.move.destination.area == zone::library &&
+            plan.move.destination.shuffle)
+            shuffled.push_back(identity_at(b, *from).owner);
         if (!from || from->area == plan.move.destination.area) continue;
         if (from->area == zone::battlefield) left_battlefield.push_back(plan.move.object_id);
         const auto origin = from->area == zone::nowhere ? std::nullopt
@@ -457,7 +461,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     // events, which find the cards by the object IDs a shuffle deals out again.
     for (int player = 0; player < 2; ++player)
         if (std::count(shuffled.begin(), shuffled.end(), player)) shuffle_library(b, player);
-    if (!b.incoming_tokens.empty() || batch.token_creator >= 0) b.incoming_tokens.clear();
+    if (b.waiting_moves.empty()) b.incoming_tokens.clear();   // else some may belong to a move that waits
     if (batch.token_creator >= 0 && !ids.empty()) created_tokens(b, batch.token_creator, ids);
     // "Until this leaves the battlefield": the linked cards return at once (rule 610.3a).
     // All at the same time, whichever source each was linked to.
@@ -699,7 +703,7 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
                       (transformed || (b.time_of_day == Battle::day_night::night &&
                                        definition->has_keyword(keyword::daybound)));
     const card_ref up = back ? card_ref{definition->face_card} : definition;
-    if (!b.zone_moves && entry_needs_choice(b, up, controller, attacking && in_combat)) {
+    if (entry_needs_choice(b, up, controller, attacking && in_combat)) {
         std::vector<zone_move> moves;
         for (int i = 0; i < count; ++i) {
             const int id = b.next_object_id++;
@@ -749,6 +753,29 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
     b.last_created_tokens = ids;
     if (created && !ids.empty()) created_tokens(b, controller, ids);
     return ids;
+}
+
+void engine_detail::create_tokens_together(Battle& b, int controller, std::vector<token_copy> copies) {
+    b.last_created_tokens.clear();
+    if (b.step == turn_step::game_over || !valid_player(controller)) return;
+    std::vector<zone_move> moves;
+    for (auto& each : copies) {
+        const bool back = each.definition.transforms() &&
+                          (each.transformed || (b.time_of_day == Battle::day_night::night &&
+                                                each.definition.has_keyword(keyword::daybound)));
+        const card_ref definition{std::move(each.definition)};
+        int count = 1;
+        for (int doubling = token_doublings(b, controller); doubling > 0 && count < 100000; --doubling) count *= 2;
+        for (int i = 0; i < count; ++i) {
+            const int id = b.next_object_id++;
+            b.incoming_tokens.push_back({definition, id, {b.next_card_id++, controller}});
+            zone_destination to{zone::battlefield, controller};
+            to.transformed = back;
+            moves.push_back({id, to});
+            b.last_created_tokens.push_back(id);
+        }
+    }
+    if (!moves.empty()) start_moves(b, moves, controller);
 }
 
 bool engine_detail::change_control(Battle& b, int permanent_id, int controller, bool lasting) {
