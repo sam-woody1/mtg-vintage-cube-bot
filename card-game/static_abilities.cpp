@@ -260,6 +260,14 @@ bool lost_abilities_since(const Battle& b, const permanent& object, int timestam
     return lost_abilities(b, object, timestamp);
 }
 
+bool has_ability_now(const Battle& b, const permanent& object, int gained) {
+    if (gained == 0) return has_printed_abilities(b, object);
+    if (std::find(object.gained_abilities.begin(), object.gained_abilities.end(), gained) == object.gained_abilities.end())
+        return false;
+    const auto when = object.gained_at.find(gained);
+    return !lost_abilities(b, object, when == object.gained_at.end() ? 0 : when->second);
+}
+
 int draws_allowed_per_turn(const Battle& b, int player) {
     int allowed = INT_MAX;
     for (const auto& active : active_statics(b))
@@ -392,12 +400,19 @@ bool has_mayhem(const Battle& b, int player, const card_instance& object) {
 }
 
 // (Lane Y, Serra Paragon: a land too, if the filter names lands: it is played, not cast.)
-int graveyard_cast_source(const Battle& b, int player, const card& c, int x) {
+std::vector<int> graveyard_cast_sources(const Battle& b, int player, const card& c, int x) {
+    std::vector<int> result;
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::grant_graveyard_cast && active.source->controller == player &&
             active.source->graveyard_cast_turn != b.turn_number &&
             matches_filter(active.ability->spell_filter, card_filter_subject(c, player, x), player))
-            return active.source->id;
+            result.push_back(active.source->id);
+    return result;
+}
+
+int graveyard_cast_source(const Battle& b, int player, const card& c, int x, int chosen) {
+    for (int id : graveyard_cast_sources(b, player, c, x))
+        if (chosen == 0 || id == chosen) return id;
     return 0;
 }
 

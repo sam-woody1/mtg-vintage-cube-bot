@@ -243,7 +243,21 @@ struct dispatch {
 };
 }
 
+// graveyard_source names a permission to cast or play from the graveyard, and belongs to nothing else.
+static bool names_unused_permission(const action_payload& payload) {
+    return std::visit([](const auto& each) {
+        using T = std::decay_t<decltype(each)>;
+        if constexpr (std::is_same_v<T, activate_action>) return each.payment.choice.graveyard_source != 0;
+        else if constexpr (std::is_same_v<T, play_action> || std::is_same_v<T, turn_up_action> ||
+                           std::is_same_v<T, permitted_cast_action> || std::is_same_v<T, mana_action> ||
+                           std::is_same_v<T, prepared_cast_action>)
+            return each.choice.graveyard_source != 0;
+        else return false;
+    }, payload);
+}
+
 bool apply_game_action(Battle& b, const game_action& action) {
+    if (names_unused_permission(action.payload)) return false;
     const auto decision = current_decision(b);
     return action.player == decision.player &&
         std::visit(dispatch{b, action.player, decision.kind}, action.payload);

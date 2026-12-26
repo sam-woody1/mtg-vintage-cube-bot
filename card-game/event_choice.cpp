@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "zones.h"
 
+#include <algorithm>
 #include <map>
 
 int event_choice_player(const Battle& b) {
@@ -44,13 +45,12 @@ bool choose_game_event(Battle& b, int player, int request_id, int selection,
         const auto ids = b.pending_legend_rule->object_ids;
         accepted = distribution.empty() && static_cast<std::size_t>(selection) < ids.size();
         if (accepted) {
-            std::vector<int> others;
+            // Not destroyed or sacrificed: the others are put into their owners' graveyards with whatever else the
+            // state-based actions do now (rule 704.3).
             for (std::size_t i = 0; i < ids.size(); ++i)
-                if (i != static_cast<std::size_t>(selection)) others.push_back(ids[i]);
+                if (i != static_cast<std::size_t>(selection)) b.legend_rule_losers.push_back(ids[i]);
             b.pending_legend_rule.reset();
             b.pending_event_choice.reset();
-            // Not destroyed or sacrificed: the others are put into their owners' graveyards.
-            engine_detail::move_battlefield_to_graveyard(b, others);
         }
     } else {
         accepted = b.pending_draws ?
@@ -71,7 +71,8 @@ bool engine_detail::start_legend_rule_choice(Battle& b) {
         const int player = (b.active_player + offset) % 2;
         std::map<std::string, std::vector<int>> by_name;
         for (const auto& object : b.players[player].battlefield)
-            if (object.source->has_supertype(card_supertype::legendary))
+            if (object.source->has_supertype(card_supertype::legendary) &&
+                std::find(b.legend_rule_losers.begin(), b.legend_rule_losers.end(), object.id) == b.legend_rule_losers.end())
                 by_name[object.source->card_name].push_back(object.id);
         for (const auto& [name, ids] : by_name) {
             if (ids.size() < 2) continue;

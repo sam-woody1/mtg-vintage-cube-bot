@@ -42,6 +42,9 @@ std::vector<audit_probe> audit_probes_cards();
 std::vector<audit_probe> audit_probes_listing();
 std::vector<audit_probe> audit_probes_recorded();
 std::vector<audit_probe> audit_probes_gaps();
+std::vector<audit_probe> audit_probes_pauses();
+std::vector<audit_probe> audit_probes_fights();
+std::vector<audit_probe> audit_probes_layers();
 std::vector<audit_probe> audit_probes_combos();
 
 int main(int argc, char** argv) {
@@ -62,6 +65,9 @@ int main(int argc, char** argv) {
         {"listing", audit_probes_listing()},
         {"recorded", audit_probes_recorded()},
         {"gaps", audit_probes_gaps()},
+        {"pauses", audit_probes_pauses()},
+        {"fights", audit_probes_fights()},
+        {"layers", audit_probes_layers()},
         {"combos", audit_probes_combos()},
     };
     int good = 0, bad = 0, ran = 0;

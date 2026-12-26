@@ -88,7 +88,7 @@ card_instance make_card_instance(Battle& b, int owner, card source);
 std::optional<zone_location> locate_card(const Battle& b, int object_id);
 // Returns the cards exiled with this permanent (by its battlefield ID). `leaving`: only those
 // exiled "until it leaves the battlefield".
-void return_linked_exiles(Battle& b, int source_object_id, bool leaving);
+void return_linked_exiles(Battle& b, const std::vector<int>& source_object_ids, bool leaving);
 // Where a sacrificed permanent goes (rule 701.21a): its owner's graveyard, marked as sacrificed.
 inline zone_destination sacrifice_destination() {
     zone_destination to{zone::graveyard};
@@ -106,6 +106,7 @@ bool transform_permanent(Battle& b, int object_id);
 void move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves);
 // It becomes prepared if it has a prepare spell and isn't prepared yet.
 void become_prepared(permanent& object);
+void run_waiting_moves(Battle& b);   // after a paused move was made
 void move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids);
 const card& definition_at(const Battle& b, zone_location location);
 const card_ref& source_at(const Battle& b, zone_location location);   // the same, shared

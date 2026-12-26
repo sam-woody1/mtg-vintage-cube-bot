@@ -617,6 +617,20 @@ struct lister {
         return result;
     }
 
+    // The permanents whose "once each turn, from your graveyard" permission is a choice of its own: one of each
+    // name, without the one used when none is named (`all`: another way comes first, so there is no such one).
+    std::vector<int> other_grants(const card& c, bool all) const {
+        std::vector<int> result;
+        std::vector<std::string> names;
+        for (int id : graveyard_cast_sources(b, player, c)) {
+            const std::string& name = find_permanent(b, id)->source->card_name;
+            if (std::find(names.begin(), names.end(), name) != names.end()) continue;
+            if (all || !names.empty()) result.push_back(id);
+            names.push_back(name);
+        }
+        return result;
+    }
+
     // Each way to cast `definition`: `make(targets, choice)` builds the action.
     template <class Make>
     void spells(const card& definition, int spell_id, bool alternatives, cost_choice base, Make make,
@@ -642,6 +656,7 @@ struct lister {
             choice.adventure = base.adventure;
             choice.back_face = base.back_face;
             choice.graveyard_play = base.graveyard_play;
+            choice.graveyard_source = base.graveyard_source;
             // Lane U: "up to X targets": a multikicker count is X.
             const bool counted_x = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                 [](const cost_option& option) { return option.kind == cost_option_kind::multikicker || option.kind == cost_option_kind::squad; });
@@ -869,6 +884,11 @@ struct lister {
             if (object.source->has_type(card_type::land)) {
                 if (any_card || may_play_lands_from_graveyard(b, player) || graveyard_cast_source(b, player, object.source))
                     probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
+                for (int source : other_grants(object.source, any_card || may_play_lands_from_graveyard(b, player))) {
+                    cost_choice by;
+                    by.graveyard_source = source;
+                    probe(graveyard_cast_action{object.id, {}, std::nullopt, by});
+                }
             }
             const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{object.id, targets, std::nullopt, choice};
@@ -892,9 +912,15 @@ struct lister {
                 if (exiles > 0) spells(face, object.id, false, form, make, nullptr, exiles);
                 // Lane U (Lurrus): once during each of your turns, for its mana cost or an alternative one.
                 // (Lane Y: or mayhem.)
-                if (own || any_card || !mine) return;
-                if (graveyard_cast_source(b, player, face)) spells(face, object.id, true, form, make);
-                else if (has_mayhem(b, player, object)) spells(face, object.id, false, form, make);
+                if (!mine) return;
+                const bool other_way = own || any_card;
+                if (!other_way && graveyard_cast_source(b, player, face)) spells(face, object.id, true, form, make);
+                else if (!other_way && has_mayhem(b, player, object)) spells(face, object.id, false, form, make);
+                for (int source : other_grants(face, other_way)) {   // by a permission named by the player
+                    cost_choice by = form;
+                    by.graveyard_source = source;
+                    spells(face, object.id, true, by, make);
+                }
             });
             for (const auto& ability : object.source->activated_abilities)
                 if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
@@ -958,7 +984,7 @@ struct lister {
         const auto& pending = b.priority.pending;
         for (std::size_t i = 0; i < pending.size(); ++i) {
             const auto& entry = pending[i];
-            if (entry.controller != player) continue;
+            if (entry.controller != player || !can_be_placed_now(b, i)) continue;
             // A modal ability: each allowed choice of modes, with that choice's targets (rule 603.3c).
             for (const auto& modes : ::mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index),
                                                     cost_variants, entry.x)) {

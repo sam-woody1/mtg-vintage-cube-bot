@@ -96,6 +96,15 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         if (leaving.transformed || leaving.manifested || leaving.bestowed) leaving.source = leaving.whole_card;
     }
     card_instance object = remove_card(b, from);
+    if (from.area == zone::exile) {   // a new object from now on: nothing is linked to it (rules 400.7, 607.2a)
+        const auto same = [&](int card) { return card == object.identity.id; };
+        auto& links = b.linked_exiles;
+        links.erase(std::remove_if(links.begin(), links.end(), [&](const auto& link) { return same(link.card); }), links.end());
+        for (auto& player : b.players)
+            for (auto& each : player.battlefield)
+                each.hidden_cards.erase(std::remove_if(each.hidden_cards.begin(), each.hidden_cards.end(), same),
+                                        each.hidden_cards.end());
+    }
     engine_detail::revoke_cast_permissions(b, object.id);
     // A token keeps the ID it was given as it was created.
     const int new_id = from.area == zone::nowhere ? object.id : b.next_object_id++;
@@ -235,7 +244,11 @@ struct move_result {
 };
 
 move_result start_moves(Battle& b, const std::vector<zone_move>& requests, int token_creator = -1) {
-    if (b.step == turn_step::game_over || b.zone_moves) return {};
+    if (b.step == turn_step::game_over || requests.empty()) return {};
+    if (b.zone_moves) {
+        b.waiting_moves.push_back({requests, token_creator});
+        return {true, {}};
+    }
     engine_detail::zone_move_batch batch;
     batch.token_creator = token_creator;
     batch.moves.reserve(requests.size());
@@ -446,7 +459,8 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     if (!b.incoming_tokens.empty() || batch.token_creator >= 0) b.incoming_tokens.clear();
     if (batch.token_creator >= 0 && !ids.empty()) created_tokens(b, batch.token_creator, ids);
     // "Until this leaves the battlefield": the linked cards return at once (rule 610.3a).
-    for (int source : left_battlefield) return_linked_exiles(b, source, true);
+    // All at the same time, whichever source each was linked to.
+    return_linked_exiles(b, left_battlefield, true);
     return ids;
 }
 
@@ -573,6 +587,14 @@ void engine_detail::move_cards_simultaneously(Battle& b, const std::vector<zone_
     start_moves(b, moves);
 }
 
+void engine_detail::run_waiting_moves(Battle& b) {
+    while (!b.zone_moves && !b.waiting_moves.empty()) {
+        const auto next = std::move(b.waiting_moves.front());
+        b.waiting_moves.erase(b.waiting_moves.begin());
+        start_moves(b, next.moves, next.token_creator);
+    }
+}
+
 void engine_detail::move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids) {
     std::vector<zone_move> batch;
     for (int id : object_ids) {
@@ -642,11 +664,12 @@ void engine_detail::shuffle_library(Battle& b, int player) {
     ++b.players[player].times_shuffled;
 }
 
-void engine_detail::return_linked_exiles(Battle& b, int source_object_id, bool leaving) {
+void engine_detail::return_linked_exiles(Battle& b, const std::vector<int>& source_object_ids, bool leaving) {
     std::vector<zone_move> moves;
     auto& links = b.linked_exiles;
     for (auto it = links.begin(); it != links.end();) {
-        if (it->source_object_id != source_object_id || (leaving && !it->on_leave)) {
+        if (std::find(source_object_ids.begin(), source_object_ids.end(), it->source_object_id) == source_object_ids.end() ||
+            (leaving && !it->on_leave)) {
             ++it;
             continue;
         }

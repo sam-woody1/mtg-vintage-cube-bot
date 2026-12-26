@@ -122,10 +122,9 @@ static void show_battlefield(const Battle& b, const Player& p){
         // Lane R: an ability gained from its own instruction ("This Saga gains ...") shows once gained.
         std::vector<int> shown;
         for (const auto& ability : perm.source->activated_abilities)
-            if (ability.gained == 0 || std::find(perm.gained_abilities.begin(), perm.gained_abilities.end(),
-                                                 ability.gained) != perm.gained_abilities.end())
+            if (has_ability_now(b, perm, ability.gained))
                 shown.push_back(ability.index);
-        if (has_printed_abilities(b, perm) && !shown.empty()) {
+        if (!shown.empty()) {
             std::cout << " (abilities";
             for (int index : shown) std::cout << ' ' << index;
             std::cout << ')';
@@ -311,7 +310,7 @@ static bool do_trigger_choice(Battle& b, int player) {
     const auto& pending = b.priority.pending;
     std::cout << "Player " << player << ", choose an ability to put on the stack.\n";
     for (std::size_t i = 0; i < pending.size(); ++i)
-        if (pending[i].controller == player)
+        if (pending[i].controller == player && can_be_placed_now(b, i))
             std::cout << i << ": " << pending[i].source->card_name
                       << " (ability " << pending[i].ability_index << ")\n";
     int index;
@@ -506,7 +505,7 @@ static bool do_activation(Battle& b, int player) {
         return true;
     }
     const auto& source = field[index];
-    if (!has_printed_abilities(b, source)) {
+    if (!has_printed_abilities(b, source) && source.gained_abilities.empty()) {
         std::cout << "That permanent has lost its printed abilities.\n";
         return true;
     }

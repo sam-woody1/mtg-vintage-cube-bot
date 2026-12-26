@@ -130,6 +130,36 @@ std::optional<mana_pool> haste_mana_first(const Player& p, const card* spell, co
     return spent;
 }
 
+// Converge and sunburst count the colors of mana spent: with no allocation chosen, such a spell's generic
+// cost takes one mana of each color its other symbols didn't, the colors with the most mana left first, then
+// the rest as pay() does. Nothing for any other spell.
+std::optional<mana_pool> most_colors(const card* spell, const mana_pool& pool, const mana_cost& cost) {
+    if (!spell || (spell->entering_counters_per_color.empty() &&
+                   std::none_of(spell->effects.begin(), spell->effects.end(), [](const effect& e) {
+                       return e.amount_is_colors_spent || e.condition == effect_condition::target_mv_at_most_colors_spent;
+                   })))
+        return std::nullopt;
+    mana_cost colored = cost;
+    colored.generic_cost = 0;
+    mana_pool spent = to_pool(colored), left = pool;
+    int generic = cost.generic_cost;
+    const auto free = [&](int i) { return *pool_slots(left, i) - *pool_slots(spent, i); };
+    while (generic > 0) {
+        int best = -1;
+        for (int i = 0; i < 5; ++i)
+            if (*pool_slots(spent, i) == 0 && free(i) > 0 && (best < 0 || free(i) > free(best))) best = i;
+        if (best < 0) break;
+        ++*pool_slots(spent, best);
+        --generic;
+    }
+    for (const int i : {5, 0, 1, 2, 3, 4}) {
+        const int used = std::max(0, std::min(free(i), generic));
+        *pool_slots(spent, i) += used;
+        generic -= used;
+    }
+    return spent;
+}
+
 // Restricted mana the spell (or, with no spell, the other cost) may use is spent before
 // unrestricted mana of the same color, since it is good for less. `life`: what the player has
 // left for Phyrexian symbols.
@@ -145,9 +175,10 @@ std::optional<spell_payment> plan_payment(const Player& p, const card* spell, in
     const auto chosen = choose_payment(combined, life, cost, mana_choice, allocation);
     if (!chosen) return std::nullopt;
     mana_pool after = combined;
-    const auto haste_first = allocation ? std::nullopt : haste_mana_first(p, spell, combined, chosen->mana);
+    auto planned = allocation ? std::nullopt : most_colors(spell, combined, chosen->mana);
+    if (!allocation && !planned) planned = haste_mana_first(p, spell, combined, chosen->mana);
     if (!(allocation    ? pay(after, chosen->mana, *allocation)
-          : haste_first ? pay(after, chosen->mana, *haste_first)
+          : planned     ? pay(after, chosen->mana, *planned)
                         : pay(after, chosen->mana)))
         return std::nullopt;
 
@@ -781,9 +812,10 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     const bool other_face = choice.adventure || choice.back_face;
     if (object.source->has_type(card_type::land) && !other_face) {   // "You may play lands from your graveyard"
         const card_ref land = object.source;
-        if (const int grant = graveyard_cast_source(b, player_index, land);   // lane Y (Serra Paragon)
-            grant != 0 && object.identity.owner == player_index && !may_play_lands_from_graveyard(b, player_index) &&
-            !may_play_from_graveyard(b, player_index)) {
+        if (const int grant = graveyard_cast_source(b, player_index, land, 0, choice.graveyard_source);   // lane Y (Serra Paragon)
+            grant != 0 && object.identity.owner == player_index &&
+            (choice.graveyard_source != 0 ||
+             (!may_play_lands_from_graveyard(b, player_index) && !may_play_from_graveyard(b, player_index)))) {
             if (!plain_land_play(targets, allocation, choice)) return false;
             const int card_id = object.identity.id;
             const auto before = b.gains_as_permanent;
@@ -795,7 +827,7 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
             if (permanent* source = find_permanent(b, grant)) source->graveyard_cast_turn = b.turn_number;
             return true;
         }
-        return object.identity.owner == player_index &&
+        return object.identity.owner == player_index && choice.graveyard_source == 0 &&
                (may_play_lands_from_graveyard(b, player_index) || may_play_from_graveyard(b, player_index)) &&
                plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, object_id, land);
     }
@@ -809,7 +841,9 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     const auto& permission = spell.source->cast_from_graveyard;
     // "You may cast spells from your graveyard": the card as printed, for its own cost or an
     // alternative to it. The card's own flashback or escape comes first unless the player says so.
-    if (!permission || choice.graveyard_play) {
+    if (choice.graveyard_source != 0) {
+        // the permission of that permanent, below
+    } else if (!permission || choice.graveyard_play) {
         if (may_play_from_graveyard(b, player_index) &&
             cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
                        true, plain))
@@ -824,7 +858,8 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     // Lane U (Lurrus): "Once during each of your turns, you may cast a permanent spell with mana value
     // 2 or less from your graveyard": its mana cost, with no discard or exile to tell it apart.
     if (choice.discard_ids.empty() && choice.exile_ids.empty())
-        if (const int grant = graveyard_cast_source(b, player_index, spell.source, choice.x); grant != 0) {
+        if (const int grant = graveyard_cast_source(b, player_index, spell.source, choice.x, choice.graveyard_source);
+            grant != 0) {
             // An alternative cost may be paid (rule 118.9): the permission sets no cost of its own.
             if (!cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice,
                             true, plain))
@@ -833,6 +868,7 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
             add_gained_ability(b, player_index, grant, spell.identity.id);   // lane Y
             return true;
         }
+    if (choice.graveyard_source != 0) return false;
     // Lane Y: mayhem: its mana cost, with no discard or exile to tell it apart.
     if (choice.discard_ids.empty() && choice.exile_ids.empty() && has_mayhem(b, player_index, spell) &&
         cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice, false, plain))

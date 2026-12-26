@@ -33,6 +33,7 @@ const card& printed(const permanent& object) {
 }
 std::string shown(const permanent& object) {
     if (object.source->token) return "token";
+    if (!object.manifested && object.source->card_name == "Face-down creature") return "";   // a copy of one has no name
     return object.manifested ? "facedown" : front(object.source->card_name);
 }
 
@@ -271,6 +272,7 @@ struct search {
             return;
         }
         if (decision.kind == decision_kind::advance) { go({-1, advance_action{}}); return; }
+        bool listed_block = false;
         for (const auto& action : legal_game_actions(b)) {
             if (const auto* attack = std::get_if<attack_action>(&action.payload); attack && hint.has_attack) {
                 strings all;
@@ -287,9 +289,30 @@ struct search {
                 strings all;
                 for (const auto& each : block->blocks) all.push_back(shown_name(b, each.blocker_id) + ">" + shown_name(b, each.attacker_id));
                 if (std::find(hint.blocks.begin(), hint.blocks.end(), names(all)) == hint.blocks.end()) continue;
+                listed_block = true;
             }
             go(action);
         }
+        // The list of blocks is a selection when there are many: declare the one Forge made.
+        if (decision.kind == decision_kind::blockers && hint.has_block && !listed_block)
+            for (const auto& wanted : hint.blocks) {
+                std::vector<block_choice> blocks;
+                bool found = true;
+                for (const auto& pair : split(wanted, '^')) {
+                    const auto at = pair.find('>');
+                    if (at == std::string::npos) continue;
+                    int blocker = 0, attacker = 0;
+                    for (const auto& each : b.players[1 - b.active_player].battlefield)
+                        if (blocker == 0 && !each.tapped && shown_name(b, each.id) == pair.substr(0, at) &&
+                            std::none_of(blocks.begin(), blocks.end(), [&](const block_choice& c) { return c.blocker_id == each.id; }))
+                            blocker = each.id;
+                    for (const auto& each : b.players[b.active_player].battlefield)
+                        if (attacker == 0 && each.attacking && shown_name(b, each.id) == pair.substr(at + 1)) attacker = each.id;
+                    found &= blocker != 0 && attacker != 0;
+                    blocks.push_back({blocker, attacker});
+                }
+                if (found) go({decision.player, block_action{blocks}});
+            }
     }
 };
 

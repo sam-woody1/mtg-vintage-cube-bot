@@ -143,6 +143,7 @@ struct Battle {
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order
     std::optional<engine_detail::zone_move_batch> zone_moves;
+    std::vector<engine_detail::waiting_zone_moves> waiting_moves;   // made in order once zone_moves is done
     std::vector<card_instance> incoming_tokens;   // zone::nowhere: the tokens zone_moves puts onto the battlefield
     int next_zone_choice_id = 1;
     // The cards whose names a player may choose ("choose a card name"): the whole cube or format. Set
@@ -156,6 +157,8 @@ struct Battle {
     std::optional<engine_detail::draw_batch> pending_draws;
     std::optional<event_choice> pending_event_choice;
     std::optional<engine_detail::legend_rule_choice> pending_legend_rule;
+    // The legendary permanents their controllers didn't keep: they go with the other state-based actions.
+    std::vector<int> legend_rule_losers;
     std::optional<engine_detail::mana_choice> pending_mana_choice;
     std::optional<engine_detail::exiled_card_choice> pending_exiled_choice;   // lane W
     int next_event_choice_id = 1;

@@ -64,10 +64,10 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         return;
     // "Equipped creature has ward": the creature's ability, so its controller's (rule 702.21a). Ward and Kaldra
     // Compleat's "exile that creature".
-    const bool granted = event.kind == trigger_event::becomes_target &&
+    const bool granted = (event.kind == trigger_event::becomes_target &&
                               (ability.condition.subject == trigger_subject::attached ||
                                ability.condition.subject == trigger_subject::another ||
-                               ability.condition.object_limit > 0) ||
+                               ability.condition.object_limit > 0)) ||
                               (event.kind == trigger_event::deals_combat_damage_to_creature &&
                                ability.condition.subject == trigger_subject::attached);
     if (granted && attached)

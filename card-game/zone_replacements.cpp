@@ -647,6 +647,7 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
     batch.choice.reset();
     if (engine_detail::plan_zone_moves(b)) {
         engine_detail::commit_zone_moves(b);
+        engine_detail::run_waiting_moves(b);
         engine_detail::continue_after_game_event(b);
     }
     return true;

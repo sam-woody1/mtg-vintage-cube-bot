@@ -986,10 +986,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         }
         case effect_action::gain_ability:
             // Lane R (Urza's Saga): the same permanent gains its abilities with this key.
-            if (permanent* source = find_permanent(b, entry.source_object_id);
-                source && std::find(source->gained_abilities.begin(), source->gained_abilities.end(),
-                                    instruction.amount) == source->gained_abilities.end())
-                source->gained_abilities.push_back(instruction.amount);
+            if (permanent* source = find_permanent(b, entry.source_object_id)) {
+                if (std::find(source->gained_abilities.begin(), source->gained_abilities.end(), instruction.amount) ==
+                    source->gained_abilities.end())
+                    source->gained_abilities.push_back(instruction.amount);
+                source->gained_at[instruction.amount] = b.next_timestamp++;
+            }
             return false;
         case effect_action::unattach:
             // Lane R, reconfigure: the same permanent stops being attached (rule 702.151a).
@@ -1142,7 +1144,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             if (find_permanent(b, entry.source_object_id)) move_card(b, entry.source_object_id, {zone::library});
             return must_wait();
         case effect_action::return_linked:
-            return_linked_exiles(b, entry.source_object_id, false);
+            return_linked_exiles(b, {entry.source_object_id}, false);
             return must_wait();
         case effect_action::shuffle_self_into_library:
             progress.spell_to_library = true;
@@ -2541,12 +2543,23 @@ void engine_detail::resume_resolution(Battle& b) {
                 if (b.step == turn_step::game_over || pending_game_event(b)) return;
                 continue;
             }
+            // "Destroy up to X targets": all at the same time (rule 608.2f).
+            std::vector<int> destroyed;
             for (int n = 0; n < entry.x; ++n) {
                 const auto at = progress.next_target++;
                 if (!progress.legal_targets[at]) continue;
+                if (instruction.action == effect_action::destroy) {
+                    const auto there = locate_target(b, entry.targets[at]);
+                    if (there.permanent_index < 0) continue;
+                    const auto& object = b.players[there.player_index].battlefield[there.permanent_index];
+                    if (!current_has_keyword(b, object, keyword::indestructible)) destroyed.push_back(object.id);
+                    continue;
+                }
                 apply_effect(b, entry.controller, instruction, locate_target(b, entry.targets[at]), entry.id,
                              entry.source->card_name);
             }
+            if (!destroyed.empty()) move_battlefield_to_graveyard(b, destroyed);
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
         // Lane Q (Flash): "sacrifice it unless you pay its mana cost reduced by {2}".

@@ -445,9 +445,12 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         }
         case effect_action::exile:
-            for (int id : permanent_ids(b, targets))
-                engine_detail::move_card(b, id, {zone::exile});
+        {   // all at the same time
+            std::vector<zone_move> moves;
+            for (int id : permanent_ids(b, targets)) moves.push_back({id, {zone::exile}});
+            engine_detail::move_cards_simultaneously(b, moves);
             break;
+        }
         case effect_action::look_library_top:   // the controller now knows that card
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
@@ -474,14 +477,18 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         }
         case effect_action::exile_return: {
-            std::vector<zone_move> returns;
+            std::vector<zone_move> exiles, returns;
+            std::vector<int> cards;
             for (int id : permanent_ids(b, targets)) {
                 // A token that has left the battlefield can't come back (rule 111.8).
                 const permanent* object = find_permanent(b, id);
-                const bool token = object && object->source->token;
-                if (const auto moved = engine_detail::move_card(b, id, {zone::exile}); moved && !token)
-                    returns.push_back({*moved, {zone::battlefield}});
+                if (object && !object->source->token) cards.push_back(object->identity.id);
+                exiles.push_back({id, {zone::exile}});
             }
+            engine_detail::move_cards_simultaneously(b, exiles);
+            for (const auto& each : b.exile)
+                if (std::find(cards.begin(), cards.end(), each.identity.id) != cards.end())
+                    returns.push_back({each.id, {zone::battlefield}});
             engine_detail::move_cards_simultaneously(b, returns);
             break;
         }

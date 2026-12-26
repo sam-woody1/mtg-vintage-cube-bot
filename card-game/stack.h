@@ -122,6 +122,8 @@ struct stack_entry {
     std::optional<sacrificed_snapshot> sacrificed{};
     // Lane T: an activated ability: the total mana value of what its cost sacrificed.
     int cost_sacrificed_mana_value = 0;
+    // A waiting trigger: 0, or 1 more than the round of the trigger whose placing on the stack set it off.
+    int placing_round = 0;
 };
 
 // A copy of a spell being put on the stack (rule 707.10c): its controller may choose new targets.
@@ -242,6 +244,9 @@ struct priority_state {
     int next_search_id = 1;
 };
 
+// Whether the waiting trigger at this position of priority.pending may be put on the stack next: its controller's
+// turn to choose, and none that triggered before the placing began still waits (rule 603.3b).
+bool can_be_placed_now(const Battle& b, std::size_t index);
 int priority_player(const Battle& b);
 bool pass_priority(Battle& b, int player);
 

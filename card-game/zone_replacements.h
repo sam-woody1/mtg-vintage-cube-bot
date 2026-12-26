@@ -65,6 +65,12 @@ struct planned_zone_move {
     std::optional<replacement_source> payment;
 };
 
+// Moves asked for while others wait for a choice: they follow once those are made.
+struct waiting_zone_moves {
+    std::vector<zone_move> moves;
+    int token_creator = -1;
+};
+
 struct zone_move_batch {
     std::vector<planned_zone_move> moves;
     int token_creator = -1;   // these are tokens this player creates: raises a creates_tokens event

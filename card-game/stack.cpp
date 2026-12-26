@@ -14,6 +14,12 @@ int priority_player(const Battle& b) {
         -1 : b.priority.holder;
 }
 
+bool can_be_placed_now(const Battle& b, std::size_t index) {
+    const auto& pending = b.priority.pending;
+    return index < pending.size() && pending[index].controller == pending.front().controller &&
+           pending[index].placing_round == pending.front().placing_round;
+}
+
 int trigger_choice_player(const Battle& b) {
     if (b.step == turn_step::game_over || b.priority.resolving || engine_detail::pending_game_event(b) ||
         b.priority.recipient < 0 || b.priority.pending.empty())
@@ -22,28 +28,6 @@ int trigger_choice_player(const Battle& b) {
 }
 
 namespace {
-void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targets) {
-    auto& pending = b.priority.pending;
-    pending[index].targets = std::move(targets);
-    engine_detail::push_stack(b, std::move(pending[index]));
-    pending.erase(pending.begin() + index);
-}
-
-void place_unambiguous_triggers(Battle& b) {
-    auto& priority = b.priority;
-    while (!priority.pending.empty()) {
-        const auto& first = priority.pending.front();
-        const bool order_choice = priority.pending.size() > 1 &&
-                                  priority.pending[1].controller == first.controller;
-        // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
-        if (order_choice || !targets_needed(first.source, first.event, first.ability_index, 0, {}, engine_detail::counted_targets(first)).empty() ||
-            mode_rule_of(first.source, first.event, first.ability_index))
-            return;
-        place_trigger(b, 0, {});
-    }
-    priority.holder = std::exchange(priority.recipient, -1);
-}
-
 // Whether a pending trigger can be put on the stack: some allowed choice of its modes (none, if it
 // isn't modal) has legal targets. Otherwise it is removed (rules 603.3c-d).
 bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
@@ -55,6 +39,39 @@ bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
     return false;
 }
 
+void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targets) {
+    auto& pending = b.priority.pending;
+    pending[index].targets = std::move(targets);
+    const int round = std::exchange(pending[index].placing_round, 0);
+    const auto waiting = pending.size();
+    engine_detail::push_stack(b, std::move(pending[index]));
+    // What triggered on this waits until all the others are on the stack (rule 603.3b).
+    for (std::size_t i = waiting; i < pending.size(); ++i) pending[i].placing_round = round + 1;
+    pending.erase(pending.begin() + index);
+    if (pending.empty() || pending.front().placing_round == round) return;
+    pending.erase(std::remove_if(pending.begin(), pending.end(),
+                                 [&](const stack_entry& entry) { return !can_be_put_on_stack(b, entry); }),
+                  pending.end());
+    std::stable_partition(pending.begin(), pending.end(),
+                          [&](const stack_entry& entry) { return entry.controller == b.active_player; });
+}
+
+void place_unambiguous_triggers(Battle& b) {
+    auto& priority = b.priority;
+    while (!priority.pending.empty()) {
+        const auto& first = priority.pending.front();
+        const bool order_choice = priority.pending.size() > 1 &&
+                                  can_be_placed_now(b, 1);
+        // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
+        if (order_choice || !targets_needed(first.source, first.event, first.ability_index, 0, {}, engine_detail::counted_targets(first)).empty() ||
+            mode_rule_of(first.source, first.event, first.ability_index))
+            return;
+        place_trigger(b, 0, {});
+    }
+    priority.holder = std::exchange(priority.recipient, -1);
+}
+
+
 }
 
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
@@ -62,7 +79,7 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
                     const std::vector<int>& modes) {
     if (player < 0 || trigger_choice_player(b) != player) return false;
     auto& pending = b.priority.pending;
-    if (pending_index >= pending.size() || pending[pending_index].controller != player) return false;
+    if (pending_index >= pending.size() || !can_be_placed_now(b, pending_index)) return false;
     auto& entry = pending[pending_index];
     const auto chosen_modes = sorted_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes, entry.x);
     if (!chosen_modes) return false;

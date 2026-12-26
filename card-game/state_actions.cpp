@@ -19,6 +19,8 @@ void engine_detail::finish_game(Battle& b, int winner) {
     b.priority.pending.clear();
     b.priority.resolving.reset();
     b.zone_moves.reset();
+    b.waiting_moves.clear();
+    b.legend_rule_losers.clear();
     b.pending_damage.reset();
     b.pending_draws.reset();
     b.pending_event_choice.reset();
@@ -103,6 +105,9 @@ bool check_state_based_actions(Battle& b) {
     // An attacking or blocking permanent that is no longer a creature leaves combat (rule 506.4).
     engine_detail::remove_noncreatures_from_combat(b);
     for (;;) {
+        // The legend rule (704.5j) needs its controller's choice, which pauses the game; what isn't kept goes at
+        // the same time as everything else below (704.3).
+        if (engine_detail::start_legend_rule_choice(b)) return true;
         // An Equipment attached to something gone, no longer a creature or protected from it, or
         // that is itself a creature, becomes unattached (704.5n, 301.5c). Leave events were raised while it was
         // still attached, so "whenever equipped creature dies" has already seen it.
@@ -149,6 +154,8 @@ bool check_state_based_actions(Battle& b) {
                     deaths.push_back(object.id);
             }
         }
+        for (int id : std::exchange(b.legend_rule_losers, {}))
+            if (find_permanent(b, id) && std::find(deaths.begin(), deaths.end(), id) == deaths.end()) deaths.push_back(id);
         // Deathtouch counts only damage dealt since the last check (704.5h): an indestructible
         // creature that survived it isn't destroyed by losing indestructible later.
         for (auto& player : b.players)
@@ -181,8 +188,7 @@ bool check_state_based_actions(Battle& b) {
         std::vector<int> sagas;
         for (int id : engine_detail::sagas_to_sacrifice(b))
             if (std::find(deaths.begin(), deaths.end(), id) == deaths.end()) sagas.push_back(id);
-        // The legend rule (704.5j) needs its controller's choice; it pauses the game.
-        if (deaths.empty() && sagas.empty()) return engine_detail::start_legend_rule_choice(b) || changed;
+        if (deaths.empty() && sagas.empty()) return changed;
 
         changed = true;
         if (sagas.empty()) {

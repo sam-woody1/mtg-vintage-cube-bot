@@ -74,6 +74,7 @@ struct permanent : card_instance {
     // Lane R: the keys of the gain_ability instructions of its own that have resolved ("This Saga
     // gains ..."); its abilities with that `gained` key work from then on.
     std::vector<int> gained_abilities{};
+    std::map<int, int> gained_at{};   // by key: when (a timestamp), for effects that remove abilities (rule 613.7)
     // Lane S, copy effects (rule 707.2, layer 1): while `copied`, `source` holds a copy effect's
     // copiable values and `uncopied` what it would be without them (its card, or the face up). It
     // leaves the battlefield as that. "Until end of turn" copies keep what `source` and `copied`

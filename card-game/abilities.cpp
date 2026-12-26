@@ -109,7 +109,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     card definition;
     if (location->area == zone::battlefield) {
         source = find_permanent(b, source_id);
-        if (!source || source->controller != player || !has_printed_abilities(b, *source)) return false;
+        if (!source || source->controller != player) return false;
         definition = source->source;
     } else if (location->area == zone::hand && location->player == player) {
         definition = b.players[player].hand[location->index].source;
@@ -128,9 +128,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         ability->from_graveyard != (location->area == zone::graveyard))
         return false;
     // Lane R: an ability gained from the permanent's own gain_ability instruction.
-    if (ability->gained > 0 && (!source || std::find(source->gained_abilities.begin(), source->gained_abilities.end(),
-                                                     ability->gained) == source->gained_abilities.end()))
-        return false;
+    if (source ? !has_ability_now(b, *source, ability->gained) : ability->gained > 0) return false;
     if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
     if (ability->remove_counter_count > 0 && (!source || removable_counters(*source, ability->remove_counter_kind) <
                                                          ability->remove_counter_count))

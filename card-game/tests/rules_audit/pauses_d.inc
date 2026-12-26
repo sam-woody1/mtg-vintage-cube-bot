@@ -1,0 +1,15 @@
+#include "combo_util.h"
+void run(D deck, D all) {
+  const auto turn = [&](G& g, int p) { g.b.active_player = p; engine_detail::grant_priority(g.b, p); };
+  const auto hole = [&](G& g, int p, int x, const char* n = "Portable Hole") { turn(g, p); g.want = {at(x)}; g.play(p, n); g.drive(); EXPECT("took it", alive(g, x), false); return newestn(g, p, n); };
+  const auto meta = [&](G& g, int p, const char* n) { turn(g, p); g.prefer = copying(g, n); g.play(p, "Phyrexian Metamorph"); g.drive(); g.prefer = {}; return newestn(g, p, n); };
+  // P0's Cloak and Dagger takes a Metamorph of P1
+  const auto cloak = [&](G& g, int x) { turn(g, 0); g.play(0, "Cloak and Dagger, Entwined"); g.prefer = [&g, x](const game_action& a) { if (auto* t = std::get_if<trigger_action>(&a.payload)) { for (auto& e : t->targets) if (g.same(e, at(x))) return true; return false; } if (auto* p = std::get_if<permanent_choice_action>(&a.payload)) return p->object_ids == std::vector<int>{x}; return false; };
+    for (int i = 0; i < 30; ++i) { const auto acts = legal_game_actions(g.b); if (!acts.empty() && format_game_action(acts.back()).find("game_event") != std::string::npos) { apply_game_action(g.b, acts.back()); continue; } if (!g.tick()) break; } g.prefer = {}; EXPECT("cloak took it", alive(g, x), false); return newestn(g, 0, "Cloak and Dagger, Entwined"); };
+  const auto copyAny = [&](G& g, const char* n) { g.prefer = copying(g, n); };
+  { NEW("Sunfall with Cloak and Dagger holding a Metamorph"); fld(g, 1, "Sol Ring"); const int e = fld(g, 1, "Llanowar Elves"); (void)e; const int x = meta(g, 1, "Llanowar Elves"); cloak(g, x); fld(g, 0, "Grizzly Bear"); fld(g, 1, "Grizzly Bear"); copyAny(g, "Sol Ring"); g.play(0, "Sunfall"); g.drive(); show(g); EXPECT("bears gone", cnt(g, 0, "Grizzly Bear") + cnt(g, 1, "Grizzly Bear"), 0); }
+  { NEW("Recurring Nightmare sacrifices Cloak and Dagger holding a Metamorph"); fld(g, 1, "Sol Ring"); fld(g, 1, "Llanowar Elves"); const int x = meta(g, 1, "Llanowar Elves"); const int c = cloak(g, x); const int n = fld(g, 0, "Recurring Nightmare"); const int r = g.grave(0, "Grizzly Bear"); copyAny(g, "Sol Ring"); (void)c; EXPECT("act", take(g, 0, "activate " + std::to_string(n), true, [&](const game_action& a) { return g.same(std::get<activate_action>(a.payload).targets[0], gy(r)); }), true); g.drive(); show(g); EXPECT("nightmare in hand", g.in_hand(0, "Recurring Nightmare"), true); EXPECT("bear", cnt(g, 0, "Grizzly Bear"), 1); }
+  { NEW("Winds of Abandon overloaded with Cloak and Dagger (theirs) holding my Metamorph"); G* k = &g; (void)k; fld(g, 1, "Sol Ring"); fld(g, 1, "Llanowar Elves"); const int x = meta(g, 1, "Llanowar Elves"); cloak(g, x); fld(g, 0, "Grizzly Bear"); turn(g, 1); lands(g, 0, 5); inh(g, 1, "Winds of Abandon"); mana(g, 1); list(g, "play"); copyAny(g, "Sol Ring"); cost_choice c; c.option = 1; EXPECT("cast", g.play(1, "Winds of Abandon", {}, c), true); g.drive(); show(g); EXPECT("bear gone", cnt(g, 0, "Grizzly Bear"), 0); EXPECT("two lands", cnt(g, 0, "Forest"), 2); }
+}
+PROBE_MAIN
+#undef NEW
