@@ -67,6 +67,15 @@ const card_instance& instance_at(const Battle& b, zone_location location) {
     throw std::logic_error("Invalid source zone");
 }
 
+// Last known information about a permanent that is about to leave (rule 608.2h).
+void remember_leaving(Battle& b, const permanent& leaving) {
+    b.last_known_power[leaving.id] = current_power(b, leaving);
+    b.last_known_counters[leaving.id] = leaving.counters;
+    b.last_known_attachment[leaving.id] = leaving.attached_to;
+    for (const auto ability : {keyword::lifelink, keyword::deathtouch, keyword::infect})
+        if (current_has_keyword(b, leaving, ability)) b.last_known_keywords[leaving.id].push_back(ability);
+}
+
 int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_target> targets = {},
          bool exile_on_leave_stack = false) {
     if (from.area == zone::battlefield) {
@@ -76,11 +85,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 return ability.condition.event == trigger_event::cards_into_library;
             }))
             b.departed_watchers.push_back({leaving.source, leaving.controller, leaving.id});
-        b.last_known_power[leaving.id] = current_power(b, leaving);
-        b.last_known_counters[leaving.id] = leaving.counters;
-        b.last_known_attachment[leaving.id] = leaving.attached_to;
-        for (const auto ability : {keyword::lifelink, keyword::deathtouch, keyword::infect})
-            if (current_has_keyword(b, leaving, ability)) b.last_known_keywords[leaving.id].push_back(ability);
+        if (b.last_known_power.count(leaving.id) == 0) remember_leaving(b, leaving);
         if (leaving.saddled_turn == b.turn_number && b.turn_number > 0) b.last_known_saddled.insert(leaving.id);
         if (leaving.tapped) b.last_known_tapped.insert(leaving.id);
         if (leaving.x != 0) b.last_known_x[leaving.id] = leaving.x;   // lane R
@@ -309,13 +314,17 @@ card_identity engine_detail::identity_at(const Battle& b, zone_location location
 }
 
 namespace {
-// "Whenever you create one or more tokens": once for the whole batch.
+// "Whenever you create one or more tokens": an event for each, of which a trigger sees one a batch.
 void created_tokens(Battle& b, int creator, const std::vector<int>& ids) {
-    const permanent* first = find_permanent(b, ids.front());
-    if (!first) return;
-    engine_detail::game_event event{trigger_event::creates_tokens, ids.front(), creator};
-    event.object = permanent_filter_subject(b, *first);
-    engine_detail::raise_event(b, event);
+    const int batch = b.next_event_batch++;
+    for (int id : ids) {
+        const permanent* token = find_permanent(b, id);
+        if (!token) continue;
+        engine_detail::game_event event{trigger_event::creates_tokens, id, creator};
+        event.object = permanent_filter_subject(b, *token);
+        event.batch = batch;
+        engine_detail::raise_event(b, event);
+    }
 }
 
 // Whether a token's entry needs a choice from a player, so it enters by way of zone_moves.
@@ -379,6 +388,11 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     std::vector<int> left_battlefield;
     int exile_batch = 0;   // "one or more cards are put into exile": these cards together
     int discard_batch = 0;   // lane T: "one or more cards are discarded"
+    // They leave at the same time: each as it was while all were still there.
+    for (const auto& plan : batch.moves)
+        if (const permanent* leaving = find_permanent(b, plan.move.object_id);
+            leaving && plan.move.destination.area != zone::battlefield)
+            remember_leaving(b, *leaving);
     std::vector<int> shuffled;   // owners whose library a card was shuffled into
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
@@ -419,7 +433,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
                 game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
                 event.batch = leaving_batch;   // lane W: with those from the battlefield
                 arrivals.push_back(event);
-            } else if (!definition_at(b, *owner).token) {
+            } else {
                 game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
                 event.arrived = true;
                 event.batch = leaving_batch;

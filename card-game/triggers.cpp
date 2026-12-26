@@ -58,10 +58,9 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     const permanent* attached = ability.condition.subject == trigger_subject::attached ? find_permanent(b, source_id)
                                                                                        : nullptr;
     // "When this card is put into a graveyard from anywhere" is read from the card there, never from the permanent
-    // it was (rule 603.6c). A token has no such card: it keeps the ability it had.
+    // it was (rule 603.6c). A token is there too until state-based actions are checked (rule 111.7).
     // Other cards' "from anywhere" abilities (Moonshadow) don't look back either: they see the card as it is there.
     if (event.kind == trigger_event::put_into_graveyard && event.from == trigger_zone::battlefield &&
-        (ability.condition.subject != trigger_subject::self || !source->token) &&
         !ability.condition.from != event.arrived)
         return;
     // "Equipped creature has ward": the creature's ability, so its controller's (rule 702.21a). Ward and Kaldra
@@ -175,7 +174,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
             return;
     }
     // "One or more": once for the batch, so not if this ability already triggered for it.
-    if (ability.once_per_batch &&
+    if ((ability.once_per_batch || event.kind == trigger_event::creates_tokens) &&
         std::any_of(b.priority.pending.begin(), b.priority.pending.end(), [&](const stack_entry& waiting) {
             // A granted ability has no object: its card tells two of them apart.
             return waiting.source_object_id == source_id && waiting.ability_index == ability_index &&
