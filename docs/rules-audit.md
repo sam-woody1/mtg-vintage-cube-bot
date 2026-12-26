@@ -58,15 +58,45 @@ The ones most likely to have skewed training or a benchmark come first.
 - Generous Plunderer, Barrowgoyf, Reckoner Bankbuster, Mana Vault, Etali, Shelldock Isle, Caustic Bronco,
   The Sensational She-Hulk, Superior Spider-Man, Cloak and Dagger and others: see the card table.
 
+## Hunting rare bugs
+
+A second round, after the audit, looked for bugs that need an unusual mix of cards.
+
+| Method | How much | Found |
+|---|---|---|
+| Comparing with Forge ([tools/forge_compare](../card-game/tools/forge_compare/README.md)), and official rulings turned into checks | thousands of random boards; the cards' rulings | about 25 bugs at first, 3 in later rounds, none in the last two (5,000 boards) |
+| Random games built around every pair of cards (`fuzz_games --decks pairs`) | 152,628 pairs | no crash or broken state |
+| Rare combinations worked out by hand from the rules | groups `combos` to `leftovers` | about 30 bugs |
+| Listing every legal action by brute force | 372,000 decisions | 3 gaps in the list |
+| Doing the same thing in a different order or from the other seat | 948,300 pair cases, about 101,000 random events | 3 bugs |
+| Every ability with its source or target leaving, changing hands or changing form while it waits | about 100,000 comparisons | none by comparing, 4 by reading the code behind it |
+| Reading every line of the rules code, each suspicion proved by a probe | about 12,800 lines | 18 bugs |
+| The same again by fresh readers | the same files | 4 bugs, all needing rare combinations |
+| Every card's data read against its exact text | all 552 cards | none |
+| What each player may know | every place that moves or shows a hidden card | 7 bugs |
+| Random games with every hidden card swapped: the choices offered must not change | 31,146 decisions | none |
+| Random games comparing options that look the same from outside: the opponent must learn the same | 877,000 decisions, 382,000 pairs | 1, in the fix for the row two above |
+| Situations from randomly drawn cards, predicted from the card texts first | 160, and 14 harder ones | none in the 160, 1 in the 14 |
+
+The fixes most likely to matter in play: Atraxa's best picks are always listed, moves made while another waits for a
+choice are no longer lost, a borrowed creature goes home before anything else is checked, and cost reductions cover X.
+Fable of the Mirror-Breaker and Tersa Lightshatter no longer show the opponent the hand, Doomsday no longer gives away the
+order of the library, and protection from colorless (Giver of Runes) no longer stops colored spells. When a player puts
+cards from hand back on the library (Brainstorm, Jace, the Mind Sculptor), the opponent no longer learns which ones.
+
 ## Known limits
 
 **Things training code must handle**
 - The engine has no turn limit and doesn't detect endless loops, so a harness must cap turns or actions.
 - There is no call that returns only what one player may see. `Battle` holds both hands and libraries. Build the
-  observation from public zones plus `known_hand_cards` and `library_seen_by`, and never give a model the raw state.
+  observation from public zones plus `known_hand_cards`, `known_library_cards` and `may_look_at_exiled`, and never give a
+  model the raw state. Leave out object and request IDs as well: they can hint at hidden cards.
+- `known_hand_cards` lists only cards that are certain. After an unseen card goes from hand to library it lists none of
+  the cards seen before, although a player would remember that most of them are still likely to be there.
 - `legal_game_actions` is capped (`legal_action_caps` in `game_actions.h`). A move outside the caps is legal but
-  never offered. It doesn't list other colours to pay generic or hybrid mana with, or an order for cards put on
-  the bottom by scry.
+  never offered. It doesn't list other colours to pay generic or hybrid mana with, or other orders for cards put on
+  the bottom (scry, mulligans, Dig Through Time, Stock Up). With many ways to delve, crew or tap for improvise and
+  waterbend, a spread of them is listed.
 - Listing the actions takes most of the running time, and gets slower as the board grows.
 
 **Rules that aren't modelled**
@@ -74,18 +104,24 @@ The ones most likely to have skewed training or a benchmark come first.
 - Miracle: the trigger goes on the stack before the player answers, so the opponent sees that one was drawn.
 - Mana must be made before a spell is cast, not during it.
 - Players finish their mulligans one after the other, and there is no concede action.
-- Ocelot Pride copies its tokens one at a time instead of together.
-- Two kinds of token have a slightly different name from the printed one ("Construct" and "White Cat").
+- "Remove a counter" as a cost (Glen Elendra Guardian, Flitterwing Nuisance): the engine takes a -1/-1 counter first
+  instead of asking, which matters only if the creature also has stun counters.
+- Figure of Fable's "protection from each of your opponents" stays with whoever activated it if the creature changes
+  hands. The rules can be read either way.
+- Proliferate adds counters to a player whenever it can; the engine doesn't ask.
+- Some kinds of token have a slightly different name from the printed one (such as "Construct", "White Cat" and
+  "White Soldier"), so that kinds with the same name stay apart. It makes no difference with these cards.
 
 ## Tests
 
 | Run on the final code | Result |
 |---|---|
 | Release build | no warnings |
-| CTest | 21 of 21 pass |
-| Engine tests | 17,724 checks, 0 failures |
-| Rules audit suite (new, [tests/rules_audit](../card-game/tests/rules_audit/README.md)) | 3,539 checks, 0 failures |
-| Random games | 1,540 games of up to 40 turns, about 1.6 million actions, 0 failures |
+| CTest | 33 of 33 pass |
+| Engine tests | 17,736 checks, 0 failures |
+| Rules audit suite (new, [tests/rules_audit](../card-game/tests/rules_audit/README.md)) | 8,023 checks, 0 failures |
+| Random games | 1,320 games of up to 40 turns, 0 failures |
+| Every pair of cards | 152,628 short games, about 45 million actions, 0 failures |
 
 The audit suite holds the checks made during the audit, so the fixes stay fixed. It includes 4,000 random combats
 compared with a second combat model, about 130 actions that must be refused, and 56 recorded games in which every

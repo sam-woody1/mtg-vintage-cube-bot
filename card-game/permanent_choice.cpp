@@ -55,13 +55,25 @@ std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_c
                     found.push_back(&object);
         return found;
     }
+    if (purpose == permanent_choice_purpose::untap) {   // "untap up to three lands": anyone's
+        for (const int seat : {chooser, 1 - chooser})
+            for (const auto& object : b.players[seat].battlefield)
+                if (object.tapped && (filter.empty() || matches_filter(filter, permanent_filter_subject(b, object), chooser)))
+                    found.push_back(&object);
+        return found;
+    }
     for (const auto& object : b.players[chooser].battlefield) {
         if (purpose == permanent_choice_purpose::pile) {   // every permanent of that player
             found.push_back(&object);
             continue;
         }
-        if (purpose == permanent_choice_purpose::untap && !object.tapped) continue;
-        if (excluded_id != 0 && object.id == excluded_id) continue;
+        if (excluded_id != 0 && object.id == excluded_id) {
+            // "Another creature or an artifact": the source can still be the artifact.
+            target_filter others;
+            for (const auto& alternative : filter.alternatives)
+                if (!alternative.another) others.alternatives.push_back(alternative);
+            if (others.empty() || !matches_filter(others, permanent_filter_subject(b, object), chooser)) continue;
+        }
         if (purpose == permanent_choice_purpose::keep) {   // every nonland permanent; the filter names categories
             if (!current_has_type(b, object, card_type::land)) found.push_back(&object);
             continue;
@@ -98,6 +110,39 @@ std::vector<int> best_keep(const Battle& b, int chooser, const target_filter& fi
     return best;
 }
 
+// Keep: one permanent may be chosen for several categories (an artifact creature as both), so what is kept is
+// valid if each permanent has a category of its own and every category that `pool` can fill has one.
+bool keeps_enough(const Battle& b, int chooser, const target_filter& filter, const std::vector<const permanent*>& pool,
+                  const std::vector<const permanent*>& kept) {
+    if (best_keep(b, chooser, filter, kept).size() != kept.size()) return false;
+    for (std::size_t category = 0; category < filter.alternatives.size(); ++category) {
+        const auto fitting = [&](const permanent* each) { return fits(b, chooser, filter, category, *each); };
+        if (std::any_of(pool.begin(), pool.end(), fitting) && std::none_of(kept.begin(), kept.end(), fitting)) return false;
+    }
+    return true;
+}
+
+// Keep: how few permanents can be enough.
+int fewest_kept(const Battle& b, int chooser, const target_filter& filter, const std::vector<const permanent*>& pool) {
+    std::set<unsigned> kinds;   // the categories each permanent fits, as bits
+    unsigned all = 0;
+    for (const auto* each : pool) {
+        unsigned bits = 0;
+        for (std::size_t category = 0; category < filter.alternatives.size(); ++category)
+            if (fits(b, chooser, filter, category, *each)) bits |= 1u << category;
+        kinds.insert(bits);
+        all |= bits;
+    }
+    std::set<unsigned> covered{0};
+    for (int count = 0;; ++count) {
+        if (covered.count(all)) return count;
+        std::set<unsigned> more;
+        for (unsigned done : covered)
+            for (unsigned bits : kinds) more.insert(done | bits);
+        covered = std::move(more);
+    }
+}
+
 // Whose permanents the request chooses from.
 int pool_owner(const permanent_choice_request& request) {
     return request.owner >= 0 ? request.owner : request.chooser;
@@ -113,10 +158,8 @@ int minimum(const Battle& b, const permanent_choice_request& request) {
         case permanent_choice_purpose::pile:
         case permanent_choice_purpose::proliferate: return 0;
         case permanent_choice_purpose::keep:
-            return static_cast<int>(
-                best_keep(b, request.chooser, request.filter,
-                          eligible(b, request.chooser, request.purpose, request.filter, request.excluded_id))
-                    .size());
+            return fewest_kept(b, request.chooser, request.filter,
+                               eligible(b, request.chooser, request.purpose, request.filter, request.excluded_id));
     }
     return 0;
 }
@@ -132,16 +175,17 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
                                            int owner) {
     const auto found = eligible(b, owner >= 0 ? owner : chooser, purpose, filter, excluded_id, vote_controller);
     if (purpose == permanent_choice_purpose::keep) {
-        // Nothing is sacrificed if every nonland permanent can be kept.
-        if (best_keep(b, chooser, filter, found).size() == found.size()) return false;
+        // Nothing to choose if every nonland permanent must be kept.
+        if (fewest_kept(b, chooser, filter, found) == static_cast<int>(found.size())) return false;
         b.priority.resolving->choice = permanent_choice_request{b.priority.next_search_id++, chooser, purpose,
                                                                 static_cast<int>(filter.alternatives.size()), filter};
         return true;
     }
     const int picks = std::min(static_cast<int>(found.size()), std::max(count, 0));
     if (picks == 0) return false;
-    // Lane V: proliferate is "any number": even all of them is a choice.
-    if (picks == static_cast<int>(found.size()) && purpose != permanent_choice_purpose::proliferate) {   // no choice to make
+    // Lane V: proliferate is "any number" and an untap "up to" one: even all of them is a choice.
+    if (picks == static_cast<int>(found.size()) && purpose != permanent_choice_purpose::proliferate &&
+        purpose != permanent_choice_purpose::untap) {   // no choice to make
         std::vector<int> ids;
         for (const auto* object : found) ids.push_back(object->id);
         hold(b, ids);
@@ -191,11 +235,11 @@ bool choose_permanents(Battle& b, int player, int request_id, const std::vector<
         return true;
     }
     if (request->purpose == permanent_choice_purpose::keep) {
-        // Each kept permanent for a different category, and every other one is sacrificed.
+        // What isn't kept is sacrificed.
         std::vector<const permanent*> picked;
         for (const auto* each : allowed)
             if (std::find(object_ids.begin(), object_ids.end(), each->id) != object_ids.end()) picked.push_back(each);
-        if (best_keep(b, player, request->filter, picked).size() != object_ids.size()) return false;
+        if (!keeps_enough(b, player, request->filter, allowed, picked)) return false;
         std::vector<int> rest;
         for (const auto* each : allowed)
             if (std::find(object_ids.begin(), object_ids.end(), each->id) == object_ids.end()) rest.push_back(each->id);

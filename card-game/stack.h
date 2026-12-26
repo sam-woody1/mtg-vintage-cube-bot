@@ -62,6 +62,7 @@ struct stack_entry {
     bool exile_only_from_graveyard = false;   // "if it would be put into your graveyard, exile it instead" only
     int x = 0;                   // the value chosen for {X} as the spell was cast
     int source_object_id = 0;    // the source object of an activated or triggered ability
+    int ability_object_id = 0;   // the creature a granted triggered ability belongs to, if it isn't source_object_id
     int event_object_id = 0;     // a triggered ability: the object its event happened to
     int event_stack_id = 0;      // a becomes_target trigger: the spell or ability that targeted it
     int event_batch = 0;         // a once_per_batch trigger: the batch of objects that left together
@@ -88,6 +89,7 @@ struct stack_entry {
     // Lane Y: the card in hand (ninjutsu) or graveyard (stays_in_graveyard) the ability came from, and what the returned creature was attacking (0: the player).
     int hand_card_id = 0;
     int ninja_planeswalker = 0;
+    int times_opponent_monarch = 0;   // a trigger: Battle::times_monarch of its controller's opponent as it triggered
     // A copy of a spell (a prepared permanent's prepare spell): no physical card. It ceases to
     // exist when it leaves the stack (rule 707.10a).
     bool copy = false;
@@ -121,6 +123,8 @@ struct stack_entry {
     std::optional<sacrificed_snapshot> sacrificed{};
     // Lane T: an activated ability: the total mana value of what its cost sacrificed.
     int cost_sacrificed_mana_value = 0;
+    // A waiting trigger: 0, or 1 more than the round of the trigger whose placing on the stack set it off.
+    int placing_round = 0;
 };
 
 // A copy of a spell being put on the stack (rule 707.10c): its controller may choose new targets.
@@ -196,6 +200,7 @@ struct resolution_progress {
     // separate_piles: 0 not started; 1 the controller is separating; 2 the player is choosing a
     // pile. `pile` is the first pile, `pile_player` whose permanents they are.
     int pile_stage = 0;
+    int proliferate_player = 0;   // proliferate: the player whose counters are next
     int pile_player = -1;
     std::vector<int> pile;
     std::optional<bool> flip_won;   // this ability's last coin flip (flip_coin), if it has flipped
@@ -240,6 +245,9 @@ struct priority_state {
     int next_search_id = 1;
 };
 
+// Whether the waiting trigger at this position of priority.pending may be put on the stack next: its controller's
+// turn to choose, and none that triggered before the placing began still waits (rule 603.3b).
+bool can_be_placed_now(const Battle& b, std::size_t index);
 int priority_player(const Battle& b);
 bool pass_priority(Battle& b, int player);
 
@@ -256,6 +264,8 @@ namespace engine_detail {
 void push_stack(Battle& b, stack_entry entry);
 // Each permanent a spell or ability on the stack targets becomes the target of it, once each
 // (becomes_target). Raised as it is put on the stack, or as a spell becomes cast.
+// The spell becomes cast, its costs paid (rule 601.2i): counts it and raises the event.
+void raise_spell_cast(Battle& b, int spell_id);
 void raise_targeting_events(Battle& b, const stack_entry& entry);
 const stack_entry* find_spell(const Battle& b, int id);
 // A spell or ability on the stack.

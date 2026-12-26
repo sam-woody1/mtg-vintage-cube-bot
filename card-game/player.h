@@ -49,6 +49,8 @@ struct permanent : card_instance {
     int loyalty_turn = 0;  // Battle::turn_number when one of its loyalty abilities was last activated
     int attacking_planeswalker = 0;   // while attacking: the planeswalker it attacks (0: the player)
     bool prepared = false;
+    // The prepare spell it became prepared with: still castable if it becomes a copy of something else (rule 723.3c).
+    std::shared_ptr<const card> prepare_spell{};
     // Transformed: its back face is up (`source` is that face) and `whole_card` is the card, which
     // is what leaves the battlefield (rule 712.8).
     bool transformed = false;
@@ -72,6 +74,7 @@ struct permanent : card_instance {
     // Lane R: the keys of the gain_ability instructions of its own that have resolved ("This Saga
     // gains ..."); its abilities with that `gained` key work from then on.
     std::vector<int> gained_abilities{};
+    std::map<int, int> gained_at{};   // by key: when (a timestamp), for effects that remove abilities (rule 613.7)
     // Lane S, copy effects (rule 707.2, layer 1): while `copied`, `source` holds a copy effect's
     // copiable values and `uncopied` what it would be without them (its card, or the face up). It
     // leaves the battlefield as that. "Until end of turn" copies keep what `source` and `copied`
@@ -81,6 +84,14 @@ struct permanent : card_instance {
     bool copy_until_end_of_turn = false;
     card_ref copy_turn_base{};
     bool copy_turn_base_copied = false;
+    // What belongs to its own abilities, set aside while it is a copy until end of turn (rule 607.5): gained keys,
+    // and the choices made as it entered. (Its links in Battle::linked_exiles carry its ID negated meanwhile.)
+    struct own_choices {
+        std::vector<int> gained_abilities{};
+        std::map<int, int> gained_at{};
+        int chosen_player = -1;
+        std::string chosen_name{};
+    } set_aside{};
     // Lane V: what "as this enters, choose ..." chose (rule 614.12): a player (-1: none), or a card
     // name or basic land type ("": none). A new object starts without a choice.
     // Lane V, hideaway: card_identity::id of the cards this permanent's hideaway exiled.
@@ -116,7 +127,7 @@ struct Player {
     std::vector<::restricted_mana> restricted_mana{};   // empties with the main pool
     // Mana in the main pool that lasts until end of combat (firebending): as a combat step ends,
     // up to this much of each type stays in the pool.
-    mana_pool combat_mana{};
+    mana_pool combat_mana{};   // never more than `mana` has: see spend_combat_mana
     int lands_played_this_turn = 0;
     int spells_cast_this_turn = 0;    // for "your second spell each turn"
     int noncreature_spells_cast_this_turn = 0;   // lane R: "your fourth noncreature spell each turn"
@@ -153,5 +164,7 @@ struct Player {
 
 void lose_life (Player& player, int amount);
 void gain_life(Player& player, int amount);
+// After a payment: mana that lasts until end of combat was spent last, so no more of it is left than the pool has.
+void spend_combat_mana(Player& player);
 struct Battle;
 bool can_tap_as_cost(const Battle& b, const permanent& object);

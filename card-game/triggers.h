@@ -28,6 +28,9 @@ struct game_event {
     // Lane R, deals_combat_damage_to_creature: the creature dealt damage (the trigger's "that creature").
     // deals_combat_damage: the planeswalker dealt damage (0: a player).
     int recipient_id = 0;
+    // put_into_graveyard, from the battlefield: raised once more after the move, for the card's own "from anywhere"
+    // abilities, which don't look back in time (rule 603.6c).
+    bool arrived = false;
 };
 
 // Every triggered ability that can see the event and whose condition matches it triggers: it
@@ -37,6 +40,8 @@ struct game_event {
 // from anywhere" in the graveyard. Leaves-the-battlefield events must be raised before the
 // object moves, so abilities look back in time (rule 603.10).
 void raise_event(Battle& b, const game_event& event);
+// Only the abilities of one source that has left the battlefield but still sees the event (rule 603.10a).
+void raise_event_for(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event);
 
 trigger_zone trigger_zone_of(zone area);
 

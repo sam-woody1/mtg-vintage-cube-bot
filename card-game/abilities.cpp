@@ -20,7 +20,7 @@ int removable_counters(const permanent& source, const std::string& kind) {
 }
 
 // "Remove a counter": with several kinds, -1/-1 counters go first, then the rest in name order.
-// (The player would choose; every cube card using "any" only ever has one kind.)
+// (The player would choose: a known limit, for a creature that also has stun counters.)
 void remove_cost_counters(permanent& source, const std::string& kind, int count) {
     while (count > 0 && !source.counters.empty()) {
         auto it = source.counters.find(kind == "any" ? "-1/-1" : kind);
@@ -59,8 +59,9 @@ mana_cost reduced_ability_cost(const Battle& b, int player, const permanent* sou
 }
 
 mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
-                               const permanent* source, const card* definition) {
+                               const permanent* source, const card* definition, int x) {
     mana_cost cost = ability.mana;
+    if (x >= 0 && x <= (1 << 16)) cost = cost.with_x(x);
     // Lane V (Anointed Peacekeeper): "cost {2} more to activate", before any reduction.
     if (const card* named = source ? &source->source.get() : definition)
         cost.generic_cost += ability_cost_increase(b, named->card_name);
@@ -108,7 +109,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     card definition;
     if (location->area == zone::battlefield) {
         source = find_permanent(b, source_id);
-        if (!source || source->controller != player || !has_printed_abilities(b, *source)) return false;
+        if (!source || source->controller != player) return false;
         definition = source->source;
     } else if (location->area == zone::hand && location->player == player) {
         definition = b.players[player].hand[location->index].source;
@@ -127,9 +128,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         ability->from_graveyard != (location->area == zone::graveyard))
         return false;
     // Lane R: an ability gained from the permanent's own gain_ability instruction.
-    if (ability->gained > 0 && (!source || std::find(source->gained_abilities.begin(), source->gained_abilities.end(),
-                                                     ability->gained) == source->gained_abilities.end()))
-        return false;
+    if (source ? !has_ability_now(b, *source, ability->gained) : ability->gained > 0) return false;
     if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
     if (ability->remove_counter_count > 0 && (!source || removable_counters(*source, ability->remove_counter_kind) <
                                                          ability->remove_counter_count))
@@ -225,11 +224,14 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     cost_choice mana_choice = payment.choice;
     if (ability->loyalty_x) mana_choice.x = 0;
     if (ability->life > state.life) return false;   // rule 119.4
-    mana_cost total = activation_mana_cost(b, player, *ability, source, &definition);
+    mana_cost total = activation_mana_cost(b, player, *ability, source, &definition,
+                                           ability->mana.x_count > 0 ? mana_choice.x : -1);
+    if (total.x_count < ability->mana.x_count) mana_choice.x = 0;
     if (ability->waterbend) {   // lane Y: each untapped artifact or creature tapped pays for {1}
         const auto& ids = payment.choice.tap_ids;
         const auto candidates = waterbend_candidates(b, player, ability->tap_source ? source_id : 0);
-        if (static_cast<int>(ids.size()) > total.generic_cost) return false;
+        // "Waterbend {3}": at most three, even if something makes the ability cost more.
+        if (static_cast<int>(ids.size()) > std::min(ability->mana.generic_cost, total.generic_cost)) return false;
         for (std::size_t i = 0; i < ids.size(); ++i)
             if (std::find(candidates.begin(), candidates.end(), ids[i]) == candidates.end() ||
                 std::find(ids.begin(), ids.begin() + i, ids[i]) != ids.begin() + i)
@@ -256,6 +258,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     }
     engine_detail::push_stack(b, std::move(entry));
     state.mana = cost->mana;
+    spend_combat_mana(state);
     state.restricted_mana = cost->restricted;
     if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
     if (ability->once_each_turn && source) source->ability_turns[ability_index] = b.turn_number;

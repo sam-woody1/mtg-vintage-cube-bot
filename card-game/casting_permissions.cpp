@@ -64,13 +64,14 @@ void engine_detail::revoke_cast_permissions(Battle& b, int object_id) {
 
 // At cleanup: "this turn" grants end, and "until the end of your next turn" ones end in that
 // player's next turn (a turn of theirs that began after the grant).
-void engine_detail::expire_cast_permissions(Battle& b) {
+void engine_detail::expire_cast_permissions(Battle& b, bool end_step_begins) {
     auto& permissions = b.cast_permissions;
-    permissions.erase(std::remove_if(permissions.begin(), permissions.end(), [&b](const auto& entry) {
+    permissions.erase(std::remove_if(permissions.begin(), permissions.end(), [&b, end_step_begins](const auto& entry) {
         if (entry.lasting) return false;
         if (const int player = entry.terms.until_end_step_of; valid_player(player))   // lane T
-            return b.active_player == player &&
+            return end_step_begins && b.active_player == player &&
                    (entry.before_end_step || b.players[player].turns_started > entry.turns_started);
+        if (end_step_begins) return false;
         const int until = entry.terms.until_end_of_turn_of;
         return until < 0 || (b.active_player == until && b.players[until].turns_started > entry.turns_started);
     }), permissions.end());
@@ -83,6 +84,7 @@ bool may_look_at_exiled(const Battle& b, int viewer, const card_instance& object
         }))
         return true;
     if (viewer < 0 || viewer > 1) return false;
+    if (object.looked_at_by[viewer]) return true;
     const auto& field = b.players[viewer].battlefield;
     return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
         return std::find(each.hidden_cards.begin(), each.hidden_cards.end(), object.identity.id) != each.hidden_cards.end();

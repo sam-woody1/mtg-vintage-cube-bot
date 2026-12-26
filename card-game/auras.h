@@ -31,6 +31,8 @@ void attach_resolved_aura(Battle& b, int aura_id, const stack_target& target);
 // creature card, or 0 for the card the source enchants. Nothing happens once the source has left
 // the battlefield ("if it's on the battlefield").
 void return_and_attach(Battle& b, const stack_entry& entry, int graveyard_id);
+// Its last step, once the physical card `card` has entered.
+void attach_returned(Battle& b, int aura_id, int card);
 // sacrifice_returned: that creature's controller sacrifices it, if it is still on the battlefield.
 void sacrifice_returned(Battle& b, const stack_entry& entry);
 // create_token_attach: `controller` creates `count` tokens and the source Equipment, if it is still

@@ -78,10 +78,10 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
         report(view && view->purpose == permanent_choice_purpose::untap && view->count == 2 && view->min == 0, name,
                "at the end step: untap up to two");
         if (view) {
-            const bool only_my_lands = std::all_of(view->options.begin(), view->options.end(), [&](const auto& o) {
-                return o.object_id == a || o.object_id == c || o.object_id == d;
+            const bool only_lands = std::all_of(view->options.begin(), view->options.end(), [&](const auto& o) {
+                return o.object_id == a || o.object_id == c || o.object_id == d || o.object_id == theirs;
             });
-            report(only_my_lands && view->options.size() == 3, name, "only lands you control");
+            report(only_lands && view->options.size() == 4, name, "any lands, the opponent's too");
             report(!choose_permanents(f.b, 0, view->request_id, {a, c, d}), name, "not three");
             report(!choose_permanents(f.b, 0, view->request_id, {a, ring}), name, "not an artifact");
             report(choose_permanents(f.b, 0, view->request_id, {a, d}), name, "two lands");

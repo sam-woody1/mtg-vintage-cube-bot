@@ -17,7 +17,7 @@ void become_monarch(Battle& b, int player);
 void monarch_end_step(Battle& b);
 // A creature `controller` controls dealt combat damage to `damaged`: if that player is the
 // monarch, the creature's controller will become it.
-void monarch_dealt_combat_damage(Battle& b, int damaged, int controller);
+void monarch_dealt_combat_damage(Battle& b, int damaged, int controller, int creature_id);
 // The number of basic land types among lands the player controls (domain).
 int domain_count(const Battle& b, int player);
 }

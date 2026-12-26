@@ -29,7 +29,7 @@ void run(D deck, D all) {
     { G g(deck, all); g.empty_hands();   // Thor X
       const int th = g.field(0, "Thor, God of Thunder"); (void)th; g.want = {pl(1)}; const int l = g.life(1);
       cost_choice c; c.x = 3; EXPECT("twist", g.play(0, "Mind Twist", {pl(1)}, c), true); g.drive(); EXPECT("Thor: X=3 Mind Twist has MV 4", l - g.life(1), 4);
-      const int em = g.field(0, "Emeritus of Conflict"); find_permanent(g.b, em)->prepared = true; g.want = {pl(1)};
+      const int em = g.field(0, "Emeritus of Conflict"); engine_detail::become_prepared(*find_permanent(g.b, em)); g.want = {pl(1)};
       g.b.players[0].mana = lots(); EXPECT("prepared bolt", apply_game_action(g.b, {0, prepared_cast_action{em, {pl(1)}}}), true); g.drive();
       EXPECT("bolt 3 + Thor 1", l - g.life(1), 8);
       g.want = {pl(1)}; const int e2 = put_in_hand(g.b, 0, g.get("Brazen Borrower")); cost_choice ad; ad.adventure = true;

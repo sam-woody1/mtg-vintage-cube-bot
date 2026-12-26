@@ -3,6 +3,7 @@
 #include "battle.h"
 #include "continuous_effects.h"
 #include "effects.h"
+#include "static_abilities.h"
 
 #include <algorithm>
 #include <utility>
@@ -84,6 +85,8 @@ card_ref entering_definition(const Battle& b, const planned_zone_move& plan, zon
     for (const auto& change : to.as_enters)
         if (change.operation == continuous_operation::remove_type)
             changed.types.erase(std::remove(changed.types.begin(), changed.types.end(), change.type), changed.types.end());
+        else if (change.operation == continuous_operation::set_type) changed.types = {change.type};
+        else if (change.operation == continuous_operation::set_subtypes) changed.subtypes = change.subtypes;
         else if (change.operation == continuous_operation::set_stats) {
             changed.power = change.stats.power;
             changed.toughness = change.stats.toughness;
@@ -214,6 +217,13 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
         return *incoming;
     };
     const auto& card = *object.source;
+    // Its own static abilities count too (rule 614.12): Kaito is a creature on his controller's turn.
+    const auto enters_as_creature = [&] {
+        return entering().has_type(card_type::creature) ||
+               std::any_of(card.statics.begin(), card.statics.end(), [&](const static_ability& ability) {
+                   return ability.effect == static_effect::become_creature && static_condition_holds(b, ability, object);
+               });
+    };
     if (!card.zone_replacements.empty() && entering().printed_abilities) {
         for (std::size_t i = 0; i < card.zone_replacements.size(); ++i) {
             const auto rule = card.zone_replacements[i];
@@ -238,7 +248,7 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
                 const bool matches =
                     rule.kind == zone_replacement_kind::permanents_enter_tapped ||
                     (rule.kind == zone_replacement_kind::exile_uncast_creature && !cast && !card.token &&
-                     entering().has_type(card_type::creature));
+                     enters_as_creature());
                 if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
             }
         }
@@ -262,7 +272,9 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         const auto controller = entry_controller(plan);
         // Use a prospective object ID. Effects on an earlier incarnation
         // do not follow the card onto the battlefield.
-        const permanent object{{entering_definition(b, plan, from), 0, engine_detail::identity_at(b, from)}, controller};
+        permanent object{{entering_definition(b, plan, from), 0, engine_detail::identity_at(b, from)}, controller};
+        // A planeswalker's loyalty counters are on it as it enters (rules 306.5b, 616.1f): Kaito may be a creature.
+        if (object.source->loyalty > 0) object.counters["loyalty"] = object.source->loyalty;
         // Once it enters as a copy, the rules are the copied object's: other rules than its own.
         entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add,
                               1 + 100 * static_cast<std::size_t>(plan.move.destination.copy_depth));
@@ -301,9 +313,10 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
     }
     // "If a card would be put into your graveyard from anywhere this turn, exile that card instead"
     // (a token isn't a card). Not offered when another replacement already exiles it: the result
-    // is the same, so there is nothing to choose.
+    // is the same, so there is nothing to choose; but Dauthi Voidwalker's void counter makes a difference.
     const bool exiled_anyway = std::any_of(result.begin(), result.end(), [](const replacement_source& each) {
-        return each.rule.kind != zone_replacement_kind::shuffle_into_library_instead;
+        return each.rule.kind != zone_replacement_kind::shuffle_into_library_instead &&
+               each.rule.kind != zone_replacement_kind::exile_opponents_graveyard_cards;
     });
     if (!moving.token && !exiled_anyway && b.players[plan.owner].graveyard_exile_turn == b.turn_number)
         add({plan.move.object_id, turn_rule_index, {zone_replacement_kind::exile_instead_of_graveyard}});
@@ -490,6 +503,8 @@ bool engine_detail::plan_zone_moves(Battle& b) {
     }
     if (next->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
         const auto rule = entry_rule(b, batch.moves[batch.chosen_move]);
+        // "Look at an opponent's hand, then choose any card name": what they see is there to be named.
+        if (rule->look_opponent_hand) engine_detail::reveal_hand(b, next->player, 1 - next->player);
         view.options = entry_options(b, *rule, next->player);
         view.entry_kind = rule->kind;
     }
@@ -603,15 +618,6 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
         if (batch.choice->entry_kind == entry_choice_kind::player) plan.move.destination.chosen_player = picked.source_id;
         else plan.move.destination.chosen_name = picked.source_name;
         plan.move.destination.entry_chosen = true;
-        // "Look at an opponent's hand, then choose any card name": they have seen that hand.
-        const auto rule = entry_rule(b, plan);
-        if (rule && rule->look_opponent_hand) {
-            auto& opponent = b.players[1 - player];
-            for (const auto& each : opponent.hand)
-                if (std::find(opponent.hand_seen_by_opponent.begin(), opponent.hand_seen_by_opponent.end(), each.id) ==
-                    opponent.hand_seen_by_opponent.end())
-                    opponent.hand_seen_by_opponent.push_back(each.id);
-        }
     } else if (batch.choice->kind == zone_choice_kind::attack_target || batch.choice->kind == zone_choice_kind::enchant) {
         const auto& options = batch.choice->options;
         if (static_cast<std::size_t>(selection) >= options.size()) return false;
@@ -641,6 +647,7 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
     batch.choice.reset();
     if (engine_detail::plan_zone_moves(b)) {
         engine_detail::commit_zone_moves(b);
+        engine_detail::run_waiting_moves(b);
         engine_detail::continue_after_game_event(b);
     }
     return true;

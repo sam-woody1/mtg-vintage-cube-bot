@@ -21,6 +21,11 @@ const card_instance* library_card(const Battle& b, int player, int id) {
 }
 
 bool can_take(const library_look_spec& spec, const card& source, int player) {
+    // A milled card that is shuffled into the library instead can't be found (rule 701.17c).
+    if (spec.mill_first && std::any_of(source.zone_replacements.begin(), source.zone_replacements.end(), [](const auto& rule) {
+            return rule.kind == zone_replacement_kind::shuffle_into_library_instead;
+        }))
+        return false;
     return spec.mode == look_mode::take &&
            (spec.filter.empty() || matches_filter(spec.filter, card_filter_subject(source, player), player));
 }
@@ -147,10 +152,21 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     // The library's front is its bottom and its back its top.
     library.insert(library.begin(), std::make_move_iterator(bottom.rbegin()), std::make_move_iterator(bottom.rend()));
     library.insert(library.end(), std::make_move_iterator(top.rbegin()), std::make_move_iterator(top.rend()));
+    // Someone who had seen these cards no longer knows which is which: the opponent if there are several (the order
+    // and who goes where is hidden), and nobody those put on the bottom at random.
+    const auto forget = [&](int viewer, const std::vector<int>& ids) {
+        auto& known = b.players[player].library_seen_by[viewer];
+        known.erase(std::remove_if(known.begin(), known.end(), [&](int id) { return std::count(ids.begin(), ids.end(), id) > 0; }),
+                    known.end());
+    };
+    forget(player, choice.top);
+    forget(player, choice.bottom);
+    if (looked_count > 1)
+        for (const auto* ids : {&choice.top, &choice.bottom, &choice.hand}) forget(1 - player, *ids);
     // The player knows where the cards that stay are, unless they went to the bottom at random.
     auto& seen = b.players[player].library_seen_by[player];
     seen.insert(seen.end(), choice.top.begin(), choice.top.end());
-    if (!spec.bottom_random) seen.insert(seen.end(), choice.bottom.begin(), choice.bottom.end());
+    if (!spec.bottom_random || choice.bottom.size() < 2) seen.insert(seen.end(), choice.bottom.begin(), choice.bottom.end());
     // Cards leaving the library wait on top and then move together.
     library.insert(library.end(), std::make_move_iterator(looked.begin()), std::make_move_iterator(looked.end()));
     std::vector<zone_move> moves;
@@ -165,25 +181,21 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
             if (source) source->hidden_cards.push_back(library_card(b, player, id)->identity.id);
         }
     } else
-    for (int id : choice.hand) moves.push_back({id, {spec.mill_first ? zone::graveyard : zone::hand}});
+    for (int id : choice.hand) {
+        zone_destination to{spec.mill_first ? zone::graveyard : zone::hand};
+        // "You may reveal a creature card from among them": a card with a quality is shown.
+        to.revealed = !spec.mill_first && (!spec.filter.empty() || spec.one_per_card_type);
+        moves.push_back({id, to});
+    }
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});
     std::vector<int> chosen;   // mill_first: the physical cards picked for hand
     if (spec.mill_first)
         for (int id : choice.hand) chosen.push_back(library_card(b, player, id)->identity.id);
 
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
-    if (!chosen.empty() && !engine_detail::pending_game_event(b)) {
-        std::vector<zone_move> to_hand;
-        // A milled card is found in whatever public zone it went to (rule 701.17c).
-        const auto find_in = [&](const std::vector<card_instance>& cards) {
-            for (const auto& each : cards)
-                if (std::find(chosen.begin(), chosen.end(), each.identity.id) != chosen.end())
-                    to_hand.push_back({each.id, {spec.take_to_battlefield ? zone::battlefield : zone::hand}});   // lane V
-        };
-        find_in(b.players[player].graveyard);
-        find_in(b.exile);
-        if (!to_hand.empty()) engine_detail::move_cards_simultaneously(b, to_hand);
-    }
+    if (!chosen.empty())   // once they have been milled, which may wait for a choice
+        engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::take_milled, player, 0, 0,
+                                            std::move(chosen), spec.take_to_battlefield});
     if (choice.shuffle)
         engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::shuffle_library, player});
     engine_detail::finish_resolution_choice(b);

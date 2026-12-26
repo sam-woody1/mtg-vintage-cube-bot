@@ -55,7 +55,9 @@ bool engine_detail::untap_permanent(permanent& object) {
 static std::vector<target> affected(const Battle& b, int controller, const effect& e, const target& chosen) {
     const target_kind kind = e.target;
     if (engine_detail::is_chosen_target(kind)) {
-        if (is_valid_target(b, target_spec{kind, e.filter}, chosen, controller)) return {chosen};
+        target_spec spec{kind, e.filter};
+        spec.settled = true;
+        if (is_valid_target(b, spec, chosen, controller)) return {chosen};
         return {};
     }
     std::vector<target> result;
@@ -364,7 +366,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 granted.tap_source = false;
                 granted.sacrifice_source = true;
                 granted.options = e.mana();
-                b.granted_mana_abilities.push_back({object.id, granted});
+                b.granted_mana_abilities.push_back({object.id, granted, b.next_timestamp});
             }
             break;
         case effect_action::attacks_player_this_combat:   // lane X: the source, this combat
@@ -445,9 +447,12 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         }
         case effect_action::exile:
-            for (int id : permanent_ids(b, targets))
-                engine_detail::move_card(b, id, {zone::exile});
+        {   // all at the same time
+            std::vector<zone_move> moves;
+            for (int id : permanent_ids(b, targets)) moves.push_back({id, {zone::exile}});
+            engine_detail::move_cards_simultaneously(b, moves);
             break;
+        }
         case effect_action::look_library_top:   // the controller now knows that card
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
@@ -474,25 +479,30 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         }
         case effect_action::exile_return: {
-            std::vector<zone_move> returns;
+            std::vector<zone_move> exiles, returns;
+            std::vector<int> cards;
             for (int id : permanent_ids(b, targets)) {
                 // A token that has left the battlefield can't come back (rule 111.8).
                 const permanent* object = find_permanent(b, id);
-                const bool token = object && object->source->token;
-                if (const auto moved = engine_detail::move_card(b, id, {zone::exile}); moved && !token)
-                    returns.push_back({*moved, {zone::battlefield}});
+                if (object && !object->source->token) cards.push_back(object->identity.id);
+                exiles.push_back({id, {zone::exile}});
             }
+            engine_detail::move_cards_simultaneously(b, exiles);
+            for (const auto& each : b.exile)
+                if (std::find(cards.begin(), cards.end(), each.identity.id) != cards.end())
+                    returns.push_back({each.id, {zone::battlefield}});
             engine_detail::move_cards_simultaneously(b, returns);
             break;
         }
         case effect_action::change_control:
             for (int id : permanent_ids(b, targets)) {
-                if (e.duration == continuous_duration::while_source) {   // lane Y: not if the source has left already
+                const bool ends = e.duration == continuous_duration::while_source;
+                if (ends) {   // lane Y: not if the source has left already
                     const permanent* object = find_permanent(b, id);
-                    if (!object || object->controller == controller || !find_permanent(b, e.while_source_id)) continue;
+                    if (!object || !find_permanent(b, e.while_source_id)) continue;
                     b.borrowed.push_back({id, e.while_source_id, controller, object->controller});
                 }
-                engine_detail::change_control(b, id, controller);
+                engine_detail::change_control(b, id, controller, !ends);
             }
             break;
         case effect_action::return_graveyard_to_battlefield:

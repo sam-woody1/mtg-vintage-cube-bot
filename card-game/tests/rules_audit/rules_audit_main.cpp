@@ -42,6 +42,18 @@ std::vector<audit_probe> audit_probes_cards();
 std::vector<audit_probe> audit_probes_listing();
 std::vector<audit_probe> audit_probes_recorded();
 std::vector<audit_probe> audit_probes_gaps();
+std::vector<audit_probe> audit_probes_knowledge();
+std::vector<audit_probe> audit_probes_reading();
+std::vector<audit_probe> audit_probes_leaving();
+std::vector<audit_probe> audit_probes_samples2();
+std::vector<audit_probe> audit_probes_samples1();
+std::vector<audit_probe> audit_probes_grids();
+std::vector<audit_probe> audit_probes_leftovers();
+std::vector<audit_probe> audit_probes_texts();
+std::vector<audit_probe> audit_probes_pauses();
+std::vector<audit_probe> audit_probes_fights();
+std::vector<audit_probe> audit_probes_layers();
+std::vector<audit_probe> audit_probes_combos();
 
 int main(int argc, char** argv) {
     const std::pair<const char*, std::vector<audit_probe>> groups[] = {
@@ -61,6 +73,18 @@ int main(int argc, char** argv) {
         {"listing", audit_probes_listing()},
         {"recorded", audit_probes_recorded()},
         {"gaps", audit_probes_gaps()},
+        {"knowledge", audit_probes_knowledge()},
+        {"reading", audit_probes_reading()},
+        {"leaving", audit_probes_leaving()},
+        {"samples2", audit_probes_samples2()},
+        {"samples1", audit_probes_samples1()},
+        {"grids", audit_probes_grids()},
+        {"leftovers", audit_probes_leftovers()},
+        {"texts", audit_probes_texts()},
+        {"pauses", audit_probes_pauses()},
+        {"fights", audit_probes_fights()},
+        {"layers", audit_probes_layers()},
+        {"combos", audit_probes_combos()},
     };
     int good = 0, bad = 0, ran = 0;
     const bool verbose = std::getenv("AUDIT_VERBOSE") != nullptr;

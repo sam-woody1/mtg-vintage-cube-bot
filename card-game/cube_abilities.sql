@@ -2319,7 +2319,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1456, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_subtype', 'Elemental', NULL, NULL),
     (1456, 3, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_colors', 'UB', NULL, NULL),
     (1456, 4, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_stats', NULL, 3, 2),
-    (1456, 5, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'grant_keyword', 'unblockable', NULL, NULL),
+    (1456, 5, 'activated', 'cant_be_blocked', 0, 'self', 1, NULL, NULL, NULL, NULL, NULL, NULL),
     (1506, 1, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_type', 'Creature', NULL, NULL),
     (1506, 2, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'add_subtype', 'Plant', NULL, NULL),
     (1506, 3, 'activated', 'apply_continuous', 0, 'self', 1, NULL, NULL, 'set_colors', 'GU', NULL, NULL),
@@ -2356,11 +2356,11 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           continuous_argument, continuous_power, continuous_toughness, duration, condition,
                           condition_filter) VALUES
     (1060, 1, 'activated', 'apply_continuous', 0, 'self', 1, 'set_stats', NULL, 2, 2, 'indefinite', NULL, NULL),
-    (1060, 2, 'activated', 'apply_continuous', 0, 'self', 1, 'set_subtypes', 'Kithkin Spirit', NULL, NULL,
+    (1060, 2, 'activated', 'apply_continuous', 0, 'self', 1, 'set_creature_types', 'Kithkin Spirit', NULL, NULL,
          'indefinite', NULL, NULL),
     (1060, 3, 'activated', 'apply_continuous', 0, 'self', 2, 'set_stats', NULL, 4, 4, 'indefinite', 'source_matches',
          'Spirit'),
-    (1060, 4, 'activated', 'apply_continuous', 0, 'self', 2, 'set_subtypes', 'Kithkin Spirit Warrior', NULL, NULL,
+    (1060, 4, 'activated', 'apply_continuous', 0, 'self', 2, 'set_creature_types', 'Kithkin Spirit Warrior', NULL, NULL,
          'indefinite', 'source_matches', 'Spirit'),
     (1060, 5, 'activated', 'apply_continuous', 0, 'self', 3, 'set_stats', NULL, 8, 8, 'indefinite', 'source_matches',
          'Warrior'),
@@ -2368,20 +2368,20 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
          'source_matches', 'Warrior'),
     (1060, 7, 'activated', 'apply_continuous', 0, 'self', 3, 'grant_keyword', 'first_strike', NULL, NULL,
          'indefinite', 'source_matches', 'Warrior'),
-    (1060, 8, 'activated', 'apply_continuous', 0, 'self', 3, 'set_subtypes', 'Kithkin Spirit Warrior Avatar', NULL,
+    (1060, 8, 'activated', 'apply_continuous', 0, 'self', 3, 'set_creature_types', 'Kithkin Spirit Warrior Avatar', NULL,
          NULL, 'indefinite', 'source_matches', 'Warrior'),
     (1401, 1, 'activated', 'apply_continuous', 0, 'self', 1, 'set_stats', NULL, 2, 3, 'indefinite', NULL, NULL),
-    (1401, 2, 'activated', 'apply_continuous', 0, 'self', 1, 'set_subtypes', 'Kithkin Scout', NULL, NULL,
+    (1401, 2, 'activated', 'apply_continuous', 0, 'self', 1, 'set_creature_types', 'Kithkin Scout', NULL, NULL,
          'indefinite', NULL, NULL),
     (1401, 3, 'activated', 'apply_continuous', 0, 'self', 2, 'set_stats', NULL, 4, 5, 'indefinite', 'source_matches',
          'Scout'),
-    (1401, 4, 'activated', 'apply_continuous', 0, 'self', 2, 'set_subtypes', 'Kithkin Soldier', NULL, NULL,
+    (1401, 4, 'activated', 'apply_continuous', 0, 'self', 2, 'set_creature_types', 'Kithkin Soldier', NULL, NULL,
          'indefinite', 'source_matches', 'Scout'),
     (1401, 5, 'activated', 'apply_continuous', 0, 'self', 3, 'set_stats', NULL, 7, 8, 'indefinite', 'source_matches',
          'Soldier'),
     (1401, 6, 'activated', 'apply_continuous', 0, 'self', 3, 'grant_protection', 'opponents', NULL, NULL,
          'indefinite', 'source_matches', 'Soldier'),
-    (1401, 7, 'activated', 'apply_continuous', 0, 'self', 3, 'set_subtypes', 'Kithkin Avatar', NULL, NULL,
+    (1401, 7, 'activated', 'apply_continuous', 0, 'self', 3, 'set_creature_types', 'Kithkin Avatar', NULL, NULL,
          'indefinite', 'source_matches', 'Soldier');
 
 -- Portal to Phyrexia: When this artifact enters, each opponent sacrifices three creatures of their
@@ -3227,7 +3227,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1249, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, 3161, NULL, NULL, NULL),
     (1249, 1, 'triggered', 'discard_chosen', 2, 'you', 2, 1, NULL, NULL, NULL, NULL, NULL),
     (1249, 2, 'triggered', 'draw', 0, 'you', 2, NULL, 'discarded', NULL, NULL, NULL, NULL),
-    (1249, 1, 'triggered', 'exile_return_transformed', 0, 'self', 3, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1249, 1, 'triggered', 'exile_return_transformed', 1, 'self', 3, NULL, NULL, NULL, NULL, NULL, NULL),
     (4249, 1, 'activated', 'create_token_copy', 0, 'creature', 1, NULL, NULL, NULL, 'nonlegendary you_control another',
          'haste', 1),
     (4249, 1, 'delayed', 'sacrifice_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL);
@@ -3255,7 +3255,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (4251, 1, 'activated', 'create_token', 1, 'you', 1, NULL, NULL, 3162, NULL, NULL),
     (1251, 1, 'triggered', 'exile_library_top', 3, 'you', 1, NULL, NULL, NULL, 'play', 'end_of_your_next_turn'),
     (1251, 1, 'triggered', 'add_mana', 0, 'you', 2, '{W}|{U}|{B}|{R}|{G}', NULL, NULL, NULL, NULL),
-    (1251, 1, 'triggered', 'exile_return_transformed', 0, 'self', 3, NULL, NULL, NULL, NULL, NULL);
+    (1251, 1, 'triggered', 'exile_return_transformed', 1, 'self', 3, NULL, NULL, NULL, NULL, NULL);
 
 -- ---------------------------------------------------------------------------
 -- Stage 7 part 6 (lane P): the remaining planeswalkers.
@@ -3275,9 +3275,9 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
          NULL, NULL, 'indefinite'),
     (1436, 2, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_colors', 'G', NULL, NULL,
          'indefinite'),
-    (1436, 3, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'add_type', 'Creature', NULL, NULL,
+    (1436, 3, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_type', 'Creature', NULL, NULL,
          'indefinite'),
-    (1436, 4, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_creature_types', 'Elk', NULL,
+    (1436, 4, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_subtypes', 'Elk', NULL,
          NULL, 'indefinite'),
     (1436, 5, 'activated', 'apply_continuous', 0, 'previous_target', 2, NULL, NULL, 'set_stats', NULL, 3, 3,
          'indefinite'),

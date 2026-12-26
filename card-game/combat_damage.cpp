@@ -42,7 +42,11 @@ std::vector<combat_damage_choice> damage_routes(const Battle& b) {
                 total_lethal += lethal;
                 route.blockers.push_back({blocker.id, lethal});
             }
-            route.can_damage_defender = current_has_keyword(b, attacker, keyword::trample) && total_lethal < power;
+            // Once the planeswalker it attacks has left, it attacks nothing it could trample over to (rule 506.4c).
+            const permanent* walker = attacker.attacking_planeswalker != 0 ? find_permanent(b, attacker.attacking_planeswalker) : nullptr;
+            const bool defended = attacker.attacking_planeswalker == 0 || (walker && walker->controller != b.active_player &&
+                                                                          current_has_type(b, *walker, card_type::planeswalker));
+            route.can_damage_defender = defended && current_has_keyword(b, attacker, keyword::trample) && total_lethal < power;
         }
         routes.push_back(std::move(route));
     }

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <utility>
 
 namespace {
 constexpr card_type every_card_type[] = {card_type::creature, card_type::instant, card_type::sorcery,
@@ -27,6 +28,7 @@ bool lost_abilities(const Battle& b, const permanent& source, int since = 0) {
     });
 }
 
+static thread_local int being_cast = 0;
 bool condition_holds(const Battle& b, const static_ability& ability, const permanent& source) {
     switch (ability.condition) {
         case static_condition::none: return true;
@@ -49,7 +51,12 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
             return found;
         }
         case static_condition::hand_at_most:
-            return static_cast<int>(b.players[source.controller].hand.size()) <= ability.condition_count;
+        {
+            const auto& hand = b.players[source.controller].hand;
+            return std::count_if(hand.begin(), hand.end(), [](const card_instance& each) {
+                       return each.id != being_cast;
+                   }) <= ability.condition_count;
+        }
         case static_condition::your_turn: return b.active_player == source.controller;   // lane Q
         case static_condition::your_turn_with_loyalty:   // lane Y (Kaito)
             return b.active_player == source.controller && source.counter_count("loyalty") > 0;
@@ -129,7 +136,7 @@ namespace {
 bool graveyard_has_type(const Battle& b, int player, card_type kind) {
     const auto& graveyard = b.players[player].graveyard;
     return std::any_of(graveyard.begin(), graveyard.end(),
-                       [kind](const card_instance& each) { return each.source->has_type(kind); });
+                       [kind](const card_instance& each) { return each.id != being_cast && each.source->has_type(kind); });
 }
 }
 
@@ -153,6 +160,13 @@ int graveyard_card_types(const Battle& b) {
         if (graveyard_has_type(b, 0, kind) || graveyard_has_type(b, 1, kind)) ++found;
     return found;
 }
+
+bool static_condition_holds(const Battle& b, const static_ability& ability, const permanent& source) {
+    return condition_holds(b, ability, source);
+}
+
+casting_card::casting_card(int object_id) : before(std::exchange(being_cast, object_id)) {}
+casting_card::~casting_card() { being_cast = before; }
 
 int land_plays_allowed(const Battle& b, int player) {
     int allowed = 1;
@@ -244,6 +258,14 @@ bool may_play_from_library_top(const Battle& b, int player) {   // lane Y
 
 bool lost_abilities_since(const Battle& b, const permanent& object, int timestamp) {
     return lost_abilities(b, object, timestamp);
+}
+
+bool has_ability_now(const Battle& b, const permanent& object, int gained) {
+    if (gained == 0) return has_printed_abilities(b, object);
+    if (std::find(object.gained_abilities.begin(), object.gained_abilities.end(), gained) == object.gained_abilities.end())
+        return false;
+    const auto when = object.gained_at.find(gained);
+    return !lost_abilities(b, object, when == object.gained_at.end() ? 0 : when->second);
 }
 
 int draws_allowed_per_turn(const Battle& b, int player) {
@@ -378,12 +400,19 @@ bool has_mayhem(const Battle& b, int player, const card_instance& object) {
 }
 
 // (Lane Y, Serra Paragon: a land too, if the filter names lands: it is played, not cast.)
-int graveyard_cast_source(const Battle& b, int player, const card& c, int x) {
+std::vector<int> graveyard_cast_sources(const Battle& b, int player, const card& c, int x) {
+    std::vector<int> result;
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::grant_graveyard_cast && active.source->controller == player &&
             active.source->graveyard_cast_turn != b.turn_number &&
             matches_filter(active.ability->spell_filter, card_filter_subject(c, player, x), player))
-            return active.source->id;
+            result.push_back(active.source->id);
+    return result;
+}
+
+int graveyard_cast_source(const Battle& b, int player, const card& c, int x, int chosen) {
+    for (int id : graveyard_cast_sources(b, player, c, x))
+        if (chosen == 0 || id == chosen) return id;
     return 0;
 }
 

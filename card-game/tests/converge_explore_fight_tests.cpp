@@ -87,6 +87,13 @@ void test_converge_amounts(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == 20 && f.b.players[0].life == 20 && f.b.players[0].hand.size() == hand);
     }
+    {   // With no allocation, the generic cost is paid with as many colors as there are: X is 5.
+        fixture f(deck, all);
+        CHECK(f.cast_with("Chromatic Torrent", pool_of(3, 1, 2, 1, 1, 4), {player(1)}) > 0);
+        resolve_pending(f.b);
+        CHECK(f.b.players[1].life == 15 && f.b.players[0].life == 15);
+        CHECK(f.b.players[0].mana.white == 2 && f.b.players[0].mana.black == 1 && f.b.players[0].mana.colorless == 4);
+    }
     {   // The mana that pays the generic cost is what counts: an exact allocation spends one color.
         fixture f(deck, all);
         CHECK(f.cast_with("Chromatic Torrent", pool_of(1, 1, 1, 1, 1, 4), {player(1)}, {},

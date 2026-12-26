@@ -35,6 +35,7 @@ bool choose_mana_payment(Battle& b, int player, int request_id, bool pay) {
             }
         if (!planned) return false;
         state.mana = planned->mana;
+        spend_combat_mana(state);
         state.restricted_mana = planned->restricted;
         if (planned->life > 0) lose_life(state, planned->life);
     }

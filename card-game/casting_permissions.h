@@ -65,5 +65,5 @@ bool cast_during_resolution(Battle& b, int player, int object_id, const std::vec
 
 namespace engine_detail {
 void revoke_cast_permissions(Battle& b, int object_id);
-void expire_cast_permissions(Battle& b);
+void expire_cast_permissions(Battle& b, bool end_step_begins = false);
 }

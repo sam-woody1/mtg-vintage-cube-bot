@@ -47,6 +47,7 @@ struct turn_trigger {
     int source_object_id;
     int until_turn_of = -1;   // "until your next turn": kept past cleanup, until this player's next turn
     int object_id = 0;        // "whenever that creature ...": only events about this permanent (0: any)
+    int gained_at = 0;        // set: that permanent has the ability itself, since this timestamp
 };
 
 // A card exiled by a permanent's ability and linked to it (rule 610.3, 607).
@@ -91,8 +92,12 @@ struct permanent_spell {
 };
 
 struct zone_move_followup {
-    enum class kind { shuffle_library, complete_cleanup } what;
-    int player = -1;   // shuffle_library: whose library
+    enum class kind { shuffle_library, complete_cleanup, attach_returned, take_milled, spell_cast, lose_milled } what;
+    int player = -1;   // shuffle_library, take_milled: whose library; lose_milled: who loses their total mana value
+    int object_id = 0;   // attach_returned (Animate Dead, Necromancy): the Aura; spell_cast: the spell, its costs paid
+    int card = 0;        // ... and the physical card it put onto the battlefield
+    std::vector<int> cards{};   // take_milled: the physical cards picked from those milled; lose_milled: all of them
+    bool to_battlefield = false;   // take_milled: onto the battlefield rather than into the hand
 };
 }
 
@@ -117,6 +122,9 @@ struct Battle {
     std::map<int, std::map<std::string, int>> exile_counters;
     // Each object's power as it last existed on the battlefield (rule 608.2h), by its ID there.
     std::map<int, int> last_known_power;
+    std::map<int, color_mask> last_known_colors;
+    // "You may ... Do this only once each turn" (rule 603.2h): the turn it was last done, by player, source and ability.
+    std::map<std::tuple<int, int, int>, int> optional_done_turn;
     // Extra turns still to come; the last one added is taken first (rule 500.7).
     std::vector<int> extra_turns;
     int extra_combats = 0;   // lane Y: combat phases still to come right after this one (rule 500.8)
@@ -132,10 +140,15 @@ struct Battle {
     std::vector<std::pair<int, turn_trigger>> gains_as_permanent;
     std::vector<int> discarded_this_turn;   // lane Y (mayhem): the graveyard cards discarded this turn, by object ID
     bool library_grew = false;   // lane Y: a card went into a library since state-based actions were last checked
+    // Permanents with a cards_into_library ability that were themselves put into a library since then: they see
+    // it happen (rule 603.10a).
+    struct departed_watcher { card_ref source; int controller; int id; };
+    std::vector<departed_watcher> departed_watchers;
     bool begin_choice = false;   // lane Y: opening_hand's last question (begin_with_card)
     std::vector<turn_trigger> emblems;
     int resume_player = -1;   // after the extra turns, the player whose turn comes next in the usual order
     std::optional<engine_detail::zone_move_batch> zone_moves;
+    std::vector<engine_detail::waiting_zone_moves> waiting_moves;   // made in order once zone_moves is done
     std::vector<card_instance> incoming_tokens;   // zone::nowhere: the tokens zone_moves puts onto the battlefield
     int next_zone_choice_id = 1;
     // The cards whose names a player may choose ("choose a card name"): the whole cube or format. Set
@@ -149,6 +162,8 @@ struct Battle {
     std::optional<engine_detail::draw_batch> pending_draws;
     std::optional<event_choice> pending_event_choice;
     std::optional<engine_detail::legend_rule_choice> pending_legend_rule;
+    // The legendary permanents their controllers didn't keep: they go with the other state-based actions.
+    std::vector<int> legend_rule_losers;
     std::optional<engine_detail::mana_choice> pending_mana_choice;
     std::optional<engine_detail::exiled_card_choice> pending_exiled_choice;   // lane W
     int next_event_choice_id = 1;
@@ -171,6 +186,7 @@ struct Battle {
     std::vector<int> last_created_tokens;
     // The counters each permanent had as it left the battlefield (rule 608.2h), by its ID there.
     std::map<int, std::map<std::string, int>> last_known_counters;
+    std::map<int, std::vector<int>> last_known_hidden;   // permanent::hidden_cards of a permanent that left
     // What each Equipment or Aura was attached to as it left the battlefield, by its ID there.
     std::map<int, int> last_known_attachment;
     // The keywords it had as it left that matter to damage its abilities deal (rules 702.2e, 702.15c, 702.90d).
@@ -189,6 +205,7 @@ struct Battle {
     };
     std::map<int, known_copiable> last_known_copiable;
     int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
+    int times_monarch[2] = {0, 0};   // how often each player has become the monarch (rule 610.3b)
     // Lane V: day and night (rule 726). Neither until a daybound or nightbound permanent is on the
     // battlefield; then it changes as each untap step begins, by the spells the previous turn's
     // active player cast (last_turn_player).
@@ -205,7 +222,7 @@ struct Battle {
     std::vector<int> must_attack_player;
     // Lane X: mana abilities granted to permanents until end of turn (Rain of Filth), each with its permanent's
     // object ID; cleared at cleanup. Their indexes start at granted_mana_index.
-    struct granted_mana { int object_id; mana_ability ability; };
+    struct granted_mana { int object_id; mana_ability ability; int timestamp = 0; };
     std::vector<granted_mana> granted_mana_abilities;
     static constexpr int granted_mana_index = 900;
 };

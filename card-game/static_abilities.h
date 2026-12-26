@@ -26,6 +26,21 @@ bool any_characteristic_statics(const Battle& b);
 // Reads the permanent's current characteristics, so it is not for use inside them.
 bool static_affects(const Battle& b, const active_static& active, const permanent& object);
 
+// Whether this static ability's condition holds, its source being `source` (which may still be entering).
+bool static_condition_holds(const Battle& b, const static_ability& ability, const permanent& source);
+// While one exists, the card with this id is taken to be on the stack: a spell's targets and cost are chosen after
+// its card has left the hand or graveyard (rules 601.2a, c, f), which statics that count those cards see.
+class casting_card {
+public:
+    explicit casting_card(int object_id);
+    ~casting_card();
+    casting_card(const casting_card&) = delete;
+    casting_card& operator=(const casting_card&) = delete;
+
+private:
+    int before;
+};
+
 // Four or more card types among the cards in the player's graveyard.
 // Lane Y, ascend (rule 702.131): the player has the city's blessing, or gets it now (a permanent with ascend and ten
 // or more permanents). State-based checks keep it (Player::city_blessing).
@@ -61,6 +76,9 @@ bool may_play_from_library_top(const Battle& b, int player);
 int draws_allowed_per_turn(const Battle& b, int player);
 // Whether an effect at least as new as `timestamp` makes this permanent lose its abilities.
 bool lost_abilities_since(const Battle& b, const permanent& object, int timestamp);
+// Whether a permanent has this ability of its card now: with no `gained` key, unless it has lost its abilities;
+// with one, if it gained that ability and hasn't lost its abilities since.
+bool has_ability_now(const Battle& b, const permanent& object, int gained);
 // "Each opponent can cast spells only any time they could cast a sorcery" (Teferi, Time Raveler).
 bool casts_only_at_sorcery_speed(const Battle& b, int player);
 // "Can't be blocked except by N or more creatures": the largest such N, or 0.
@@ -112,7 +130,9 @@ bool damage_heals(const Battle& b, const permanent& object);
 // Lane U (Lurrus): a permanent `player` controls whose grant_graveyard_cast lets them cast this card
 // from their graveyard now (during their turn, not used yet this turn): its object id, or 0.
 // `x`: the X chosen for the spell (it counts in its mana value, rule 202.3e).
-int graveyard_cast_source(const Battle& b, int player, const card& c, int x = 0);
+// `chosen`: that permanent, if its permission allows it (0: the first whose does).
+int graveyard_cast_source(const Battle& b, int player, const card& c, int x = 0, int chosen = 0);
+std::vector<int> graveyard_cast_sources(const Battle& b, int player, const card& c, int x = 0);
 // Lane Y (Green Goblin): how much less spells cast from the player's graveyard cost, and whether this card there may
 // be cast for mayhem (it was discarded this turn).
 int graveyard_spell_reduction(const Battle& b, int player);

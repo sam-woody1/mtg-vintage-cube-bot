@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <set>
 #include <utility>
 
 namespace {
@@ -305,6 +306,7 @@ std::vector<int> shares_at(int total, int parts, count position) {
 // no legal choice.
 std::vector<std::vector<target>> target_choices(const Battle& b, int controller, const std::vector<target_spec>& specs,
                                              int casting_id) {
+    const casting_card on_stack(casting_id);
     if (specs.empty()) return {{}};
     const auto universe = target_universe(b, controller);
     // The choices for each target, or for a whole run of targets whose order doesn't matter ("X target
@@ -317,14 +319,16 @@ std::vector<std::vector<target>> target_choices(const Battle& b, int controller,
             while (at + run < specs.size() && specs[at + run].group == divided_target_group) ++run;
         at += run;
         std::vector<target> options;
-        if (spec.optional) options.push_back(target{});
+        if (spec.optional && run == 1) options.push_back(target{});
         for (const auto& option : universe) {
             if (casting_id != 0 && (option.chosen.graveyard_id == casting_id || option.chosen.exile_id == casting_id))
                 continue;
             if (is_valid_target(b, spec, option.probe, controller)) options.push_back(option.chosen);
         }
         const int each = static_cast<int>(run);
-        blocks.push_back(id_subsets(options, each, each, target_rows));
+        // "Up to X targets": fewer than X, the rest unchosen.
+        blocks.push_back(id_subsets(options, spec.optional && run > 1 ? 0 : each, each, target_rows));
+        for (auto& picks : blocks.back()) picks.resize(run);
         if (blocks.back().empty()) return {};
     }
     std::vector<std::vector<target>> result;
@@ -417,9 +421,13 @@ struct lister {
     // mana cost this way of casting pays instead of the printed one (a graveyard or permission
     // cost), or null; its X and Phyrexian symbols are the ones chosen. `escape`: other graveyard
     // cards exiled as part of an escape cost. `retrace`: a land card is discarded as well (rule 702.81a).
+    // `increase`: what the permission it is cast with adds to the cost (Elite Spellbinder).
     std::vector<cost_choice> spell_costs(const card& definition, int spell_id, bool alternatives,
-                                         const mana_cost* paid, int escape = 0, bool retrace = false) const {
+                                         const mana_cost* paid, int escape = 0, bool retrace = false,
+                                         int increase = 0) const {
         const auto& state = b.players[player];
+        const bool from_graveyard = std::any_of(state.graveyard.begin(), state.graveyard.end(),
+                                                [spell_id](const card_instance& each) { return each.id == spell_id; });
         std::vector<const cost_option*> options{nullptr};
         const cost_option* kicker = nullptr;
         const cost_option* buyback = nullptr;
@@ -484,6 +492,17 @@ struct lister {
                 for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
             const auto sacrifices = sacrifice_choices(b, player, 0, requirements);
             const auto exiles = cost_sets(graveyard, exile_cost + escape);
+            // Escape may exile what the other costs put into the graveyard too.
+            const auto exiles_with = [&](const std::vector<int>& sacrificed, const std::vector<int>& discarded) {
+                if (escape == 0 || (sacrificed.empty() && discarded.empty())) return exiles;
+                auto ids = graveyard;
+                for (int id : sacrificed)
+                    if (const permanent* object = find_permanent(b, id);
+                        object && !object->source->token && object->identity.owner == player)
+                        ids.push_back(id);
+                ids.insert(ids.end(), discarded.begin(), discarded.end());
+                return cost_sets(ids, exile_cost + escape);
+            };
             std::vector<std::vector<int>> pitches{{}}, returns{{}};
             if (option && option->exile_from_hand > 0)
                 pitches = cost_sets(hand_ids_except(spell_id, option->exile_filter), option->exile_from_hand);
@@ -500,13 +519,16 @@ struct lister {
                 if (kicked) base += kicker->mana;
                 if (bought) base += buyback->mana;
                 std::vector<int> xs{0};
-                if (base.x_count > 0) xs = x_values(mana_available(state) / base.x_count, opponent_life());
+                if (base.x_count > 0) xs = x_values((mana_available(state) + graveyard_spell_reduction(b, player)) / base.x_count, opponent_life());
                 // Lane R: kicker {X} can't have X 0.
                 if (kicked && kicker->mana.x_count > 0) xs.erase(std::remove(xs.begin(), xs.end(), 0), xs.end());
                 else if (definition.x_life_cost) xs = x_values(state.life, opponent_life());
                 const auto phyrexian = phyrexian_choices(base.phyrexian_count());
                 // What delve and improvise may pay: the generic mana after taxes and reductions.
-                const int generic = adjusted_spell_cost(b, player, definition, base).generic_cost;
+                mana_cost raised = base;
+                raised.generic_cost += increase;
+                const int generic = std::max(0, adjusted_spell_cost(b, player, definition, raised).generic_cost -
+                                                    (from_graveyard ? graveyard_spell_reduction(b, player) : 0));
                 for (const auto& chosen_modes : modes) {
                     // Lane Q: a kicker spell's mode follows the kicker (Tear Asunder).
                     if (definition.modes && definition.modes->kicker_picks &&
@@ -526,7 +548,7 @@ struct lister {
                                                 others.push_back(id);
                                         for (const auto& discarded :
                                              retrace ? id_subsets(others, discards, discards, card_sets) : cost_sets(others, discards))
-                                        for (const auto& exiled : exiles)
+                                        for (const auto& exiled : exiles_with(sacrificed, discarded))
                                         for (const auto& delved : delve_choices(delve, graveyard, exiled, generic))
                                         for (const auto& tapped : improvise_choices(definition, generic - static_cast<int>(delved.size())))
                                         for (const int replicated : replicates) {
@@ -570,19 +592,16 @@ struct lister {
 
     int opponent_life() const { return b.players[1 - player].life; }
 
-    // Lane U: improvise (rule 702.126): none; then untapped artifacts for as much of `generic` as
-    // they can pay, those without mana abilities first.
+    // Lane U: improvise (rule 702.126): sets of untapped artifacts that pay for up to `generic`, those without
+    // mana abilities first; chosen like the cards for delve.
     std::vector<std::vector<int>> improvise_choices(const card& definition, int generic) const {
-        std::vector<std::vector<int>> result{{}};
-        if (!definition.has_keyword(keyword::improvise) || generic <= 0) return result;
+        if (!definition.has_keyword(keyword::improvise) || generic <= 0) return {{}};
         std::vector<int> plain, producing;
         for (const auto& object : b.players[player].battlefield)
             if (!object.tapped && current_has_type(b, object, card_type::artifact))
                 (mana_abilities_of(b, object).empty() ? plain : producing).push_back(object.id);
         plain.insert(plain.end(), producing.begin(), producing.end());
-        const int most = std::min(generic, static_cast<int>(plain.size()));
-        if (most > 0) result.emplace_back(plain.begin(), plain.begin() + most);
-        return result;
+        return delve_choices(true, plain, {}, generic);
     }
 
     // Delve (rule 702.66): graveyard cards (not the ones `taken` for another cost) exiled to pay for
@@ -603,10 +622,24 @@ struct lister {
         return result;
     }
 
+    // The permanents whose "once each turn, from your graveyard" permission is a choice of its own: one of each
+    // name, without the one used when none is named (`all`: another way comes first, so there is no such one).
+    std::vector<int> other_grants(const card& c, bool all) const {
+        std::vector<int> result;
+        std::vector<std::string> names;
+        for (int id : graveyard_cast_sources(b, player, c)) {
+            const std::string& name = find_permanent(b, id)->source->card_name;
+            if (std::find(names.begin(), names.end(), name) != names.end()) continue;
+            if (all || !names.empty()) result.push_back(id);
+            names.push_back(name);
+        }
+        return result;
+    }
+
     // Each way to cast `definition`: `make(targets, choice)` builds the action.
     template <class Make>
     void spells(const card& definition, int spell_id, bool alternatives, cost_choice base, Make make,
-                const mana_cost* paid = nullptr, int escape = 0, bool retrace = false) const {
+                const mana_cost* paid = nullptr, int escape = 0, bool retrace = false, int increase = 0) const {
         // Lane Y: an Arcane spell may have one other card's effects spliced onto it.
         if (base.splice_ids.empty() && definition.has_subtype("Arcane"))
             for (const auto& object : b.players[player].hand) {
@@ -615,19 +648,20 @@ struct lister {
                 if (!merged) continue;
                 cost_choice spliced = base;
                 spliced.splice_ids = {object.id};
-                spells(*merged, spell_id, alternatives, spliced, make, paid, escape, retrace);
+                spells(*merged, spell_id, alternatives, spliced, make, paid, escape, retrace, increase);
             }
         if (alternatives && !definition.bestowed &&   // lane Y: bestow
             std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                         [](const cost_option& option) { return option.kind == cost_option_kind::bestow; }))
-            spells(bestowed_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace);
+            spells(bestowed_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace, increase);
         if (!definition.overload_effects.empty() && alternatives)   // lane Y: overload
-            spells(overloaded_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace);
-        for (auto choice : spell_costs(definition, spell_id, alternatives, paid, escape, retrace)) {
+            spells(overloaded_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace, increase);
+        for (auto choice : spell_costs(definition, spell_id, alternatives, paid, escape, retrace, increase)) {
             choice.splice_ids = base.splice_ids;
             choice.adventure = base.adventure;
             choice.back_face = base.back_face;
             choice.graveyard_play = base.graveyard_play;
+            choice.graveyard_source = base.graveyard_source;
             // Lane U: "up to X targets": a multikicker count is X.
             const bool counted_x = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                 [](const cost_option& option) { return option.kind == cost_option_kind::multikicker || option.kind == cost_option_kind::squad; });
@@ -700,7 +734,9 @@ struct lister {
         const auto& state = b.players[player];
         std::vector<int> xs{0};
         if (ability.loyalty_x) xs = x_values(source ? source->counter_count("loyalty") : 0, opponent_life());
-        else if (ability.mana.x_count > 0) xs = x_values(mana_available(state) / ability.mana.x_count, opponent_life());
+        else if (ability.mana.x_count > 0) xs = x_values(
+            (mana_available(state) + ability_cost_reduction(b, player, source) + ability_cost_reduction(b, player, source, true)) /
+                ability.mana.x_count, opponent_life());
         const auto sacrifices = sacrifice_choices(b, player, source_id, ability.sacrifices);
         std::vector<int> hand, graveyard;
         for (const auto& object : state.hand) hand.push_back(object.id);
@@ -715,13 +751,14 @@ struct lister {
         }
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
-        if (ability.waterbend) {   // lane Y: none, and as many as can help (those without mana abilities first)
+        if (ability.waterbend) {   // lane Y: chosen like improvise
             std::vector<int> plain, producing;
             for (int id : waterbend_candidates(b, player, ability.tap_source ? source_id : 0))
                 (mana_abilities_of(b, *find_permanent(b, id)).empty() ? plain : producing).push_back(id);
             plain.insert(plain.end(), producing.begin(), producing.end());
-            const int most = std::min(ability.mana.generic_cost, static_cast<int>(plain.size()));
-            if (most > 0) crews.emplace_back(plain.begin(), plain.begin() + most);
+            const int generic = std::min(ability.mana.generic_cost,
+                                         activation_mana_cost(b, player, ability, source, &definition).generic_cost);
+            crews = delve_choices(true, plain, {}, generic);
         }
         if (ability.tap_filter) {   // lane Y
             crews.clear();
@@ -825,7 +862,7 @@ struct lister {
             spells(face, object->id, permission.terms.alternatives && !permission.alternate_cost, form,
                    [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return permitted_cast_action{object->id, permission.id, targets, std::nullopt, choice};
-            }, permission.alternate_cost ? &*permission.alternate_cost : nullptr);
+            }, permission.alternate_cost ? &*permission.alternate_cost : nullptr, 0, false, permission.terms.cost_increase);
         });
     }
 
@@ -853,6 +890,11 @@ struct lister {
             if (object.source->has_type(card_type::land)) {
                 if (any_card || may_play_lands_from_graveyard(b, player) || graveyard_cast_source(b, player, object.source))
                     probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
+                for (int source : other_grants(object.source, any_card || may_play_lands_from_graveyard(b, player))) {
+                    cost_choice by;
+                    by.graveyard_source = source;
+                    probe(graveyard_cast_action{object.id, {}, std::nullopt, by});
+                }
             }
             const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{object.id, targets, std::nullopt, choice};
@@ -876,9 +918,21 @@ struct lister {
                 if (exiles > 0) spells(face, object.id, false, form, make, nullptr, exiles);
                 // Lane U (Lurrus): once during each of your turns, for its mana cost or an alternative one.
                 // (Lane Y: or mayhem.)
-                if (own || any_card || !mine) return;
-                if (graveyard_cast_source(b, player, face)) spells(face, object.id, true, form, make);
-                else if (has_mayhem(b, player, object)) spells(face, object.id, false, form, make);
+                if (!mine) return;
+                const bool mayhem = !any_card && has_mayhem(b, player, object);
+                const bool other_way = own || any_card || mayhem;
+                if (mayhem) {
+                    cost_choice printed = form;
+                    printed.graveyard_play = own.has_value();   // not its own flashback or escape
+                    spells(face, object.id, false, printed, make);
+                } else if (!other_way && graveyard_cast_source(b, player, face)) {
+                    spells(face, object.id, true, form, make);
+                }
+                for (int source : other_grants(face, other_way)) {   // by a permission named by the player
+                    cost_choice by = form;
+                    by.graveyard_source = source;
+                    spells(face, object.id, true, by, make);
+                }
             });
             for (const auto& ability : object.source->activated_abilities)
                 if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
@@ -908,8 +962,8 @@ struct lister {
                     probe(up);
                 }
             }
-            if (object.prepared && object.source->face_card)
-                spells(*object.source->face_card, -1, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
+            if (object.prepared && object.prepare_spell)
+                spells(*object.prepare_spell, -1, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
                     return prepared_cast_action{object.id, targets, std::nullopt, choice};
                 });
             for (const auto& ability : object.source->activated_abilities)
@@ -942,7 +996,7 @@ struct lister {
         const auto& pending = b.priority.pending;
         for (std::size_t i = 0; i < pending.size(); ++i) {
             const auto& entry = pending[i];
-            if (entry.controller != player) continue;
+            if (entry.controller != player || !can_be_placed_now(b, i)) continue;
             // A modal ability: each allowed choice of modes, with that choice's targets (rule 603.3c).
             for (const auto& modes : ::mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index),
                                                     cost_variants, entry.x)) {
@@ -970,6 +1024,12 @@ struct lister {
             if (spec.group == divided_target_group) spec.group = 0;   // the division stays as it was
         }
         auto sets = target_choices(b, player, specs, 0);
+        // A target that was left unchosen stays so.
+        sets.erase(std::remove_if(sets.begin(), sets.end(), [&](const std::vector<target>& set) {
+                       for (std::size_t i = 0; i < set.size() && i < view->targets.size(); ++i)
+                           if (engine_detail::no_target(view->targets[i]) && !engine_detail::no_target(set[i])) return true;
+                       return false;
+                   }), sets.end());
         thin(sets, copy_target_sets);   // keeping them all is the first
         for (auto& targets : sets) probe(copy_action{view->request_id, std::move(targets)});
     }
@@ -1056,7 +1116,12 @@ struct lister {
             if (ids.empty()) continue;
             for (int walker : planeswalkers) attack(attack_action{ids, std::vector<int>(ids.size(), walker)});
         }
-        for (const auto& row : product(ways, attack_sets)) attack(as_attack(row));
+        for (const auto& row : product(ways, attack_sets)) {
+            auto action = as_attack(row);
+            // The same creatures all at the player come before a split among the defenders.
+            if (!action.planeswalker_ids.empty()) attack(attack_action{action.attacker_ids});
+            attack(std::move(action));
+        }
     }
 
     void blockers() const {
@@ -1301,7 +1366,9 @@ struct lister {
                 for (const auto& each : look->cards)
                     if (each.can_take) eligible.push_back(each.object_id);
                 const int lo = look->spec.take_optional ? 0 : look->must_take;
-                for (const auto& taken : id_subsets(eligible, lo, look->must_take, look_sets)) {
+                auto sets = look->spec.one_per_card_type ? sets_of_different_types(*look, lo)
+                                                         : id_subsets(eligible, lo, look->must_take, look_sets);
+                for (const auto& taken : sets) {
                     library_look_choice choice;
                     (look->spec.take_to_top ? choice.top : choice.hand) = taken;   // lane Q: keep_top
                     auto& rest = look->spec.rest_to_graveyard ? choice.graveyard : choice.bottom;
@@ -1313,6 +1380,45 @@ struct lister {
             }
         }
         for (auto& choice : candidates) probe(look_action{look->request_id, std::move(choice)});
+    }
+
+    // "For each card type, you may ... a card of that type": sets in which each card can stand for a type of its
+    // own. Three quarters of the list for the largest ones, the rest spread over the smaller.
+    static std::vector<std::vector<int>> sets_of_different_types(const library_look_view& look, int lo) {
+        std::vector<const library_look_card*> cards;
+        for (const auto& each : look.cards)
+            if (each.can_take && cards.size() < 12) cards.push_back(&each);
+        const auto n = cards.size();
+        std::vector<std::vector<std::vector<int>>> by_size(n + 1);
+        for (unsigned mask = 0; mask < (1u << n); ++mask) {
+            // The sets of types the cards so far can use up.
+            std::set<std::vector<card_type>> used{{}};
+            std::vector<int> ids;
+            for (std::size_t i = 0; i < n && !used.empty(); ++i) {
+                if (((mask >> i) & 1u) == 0) continue;
+                ids.push_back(cards[i]->object_id);
+                std::set<std::vector<card_type>> next;
+                for (const auto& before : used)
+                    for (const card_type type : cards[i]->types) {
+                        if (std::find(before.begin(), before.end(), type) != before.end()) continue;
+                        auto after = before;
+                        after.insert(std::upper_bound(after.begin(), after.end(), type), type);
+                        next.insert(std::move(after));
+                    }
+                used = std::move(next);
+            }
+            if (!used.empty()) by_size[ids.size()].push_back(std::move(ids));
+        }
+        std::size_t largest = n;
+        while (largest > 0 && by_size[largest].empty()) --largest;
+        std::vector<std::vector<int>> result, smaller;
+        for (std::size_t size = 0; size < largest; ++size)
+            if (static_cast<int>(size) >= lo) smaller.insert(smaller.end(), by_size[size].begin(), by_size[size].end());
+        const std::size_t few = std::min(smaller.size(), std::max(look_sets / 4, look_sets - std::min(look_sets, by_size[largest].size())));
+        for (const count at : spread(by_size[largest].size(), look_sets - few))
+            result.push_back(by_size[largest][static_cast<std::size_t>(at)]);
+        for (const count at : spread(smaller.size(), few)) result.push_back(smaller[static_cast<std::size_t>(at)]);
+        return result;
     }
 
     void hand_choice() const {
@@ -1343,7 +1449,39 @@ struct lister {
         for (const auto& each : view->options) ids.push_back(each.object_id);
         std::vector<std::vector<int>> picks;
         if (view->purpose == permanent_choice_purpose::keep) picks.push_back(view->suggested);
-        for (auto& each : id_subsets(ids, view->min, view->count, card_sets)) {
+        auto sets = id_subsets(ids, view->min, view->count, card_sets);
+        if (const auto* request = std::get_if<permanent_choice_request>(&*b.priority.resolving->choice);
+            request && view->purpose == permanent_choice_purpose::keep) {   // one permanent for each category
+            std::vector<std::vector<int>> ways;
+            for (const auto& category : request->filter.alternatives) {
+                target_filter only;
+                only.alternatives = {category};
+                ways.emplace_back();
+                for (int id : ids)
+                    if (permanent_matches(b, *find_permanent(b, id), only, player)) ways.back().push_back(id);
+                if (ways.back().empty()) ways.back().push_back(0);
+            }
+            std::set<std::vector<int>> kept;
+            for (const auto& row : product(ways, card_sets)) {
+                std::set<int> chosen(row.begin(), row.end());
+                chosen.erase(0);
+                kept.emplace(chosen.begin(), chosen.end());
+            }
+            sets.assign(kept.begin(), kept.end());
+        }
+        if (view->purpose == permanent_choice_purpose::untap) {
+            // Your own first: every set of them is listed as if the opponent had none, then some with theirs.
+            std::vector<int> own;
+            for (int id : ids)
+                if (const permanent* object = find_permanent(b, id); object && object->controller == player) own.push_back(id);
+            if (own.size() < ids.size()) {
+                sets = id_subsets(own, view->min, view->count, card_sets);
+                for (auto& each : id_subsets(ids, view->min, view->count, card_sets))
+                    if (std::any_of(each.begin(), each.end(), [&](int id) { return !std::count(own.begin(), own.end(), id); }))
+                        sets.push_back(std::move(each));
+            }
+        }
+        for (auto& each : sets) {
             auto sorted = each;
             auto suggested = view->suggested;
             std::sort(sorted.begin(), sorted.end());

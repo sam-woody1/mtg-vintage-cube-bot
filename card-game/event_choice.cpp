@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "zones.h"
 
+#include <algorithm>
 #include <map>
 
 int event_choice_player(const Battle& b) {
@@ -44,13 +45,12 @@ bool choose_game_event(Battle& b, int player, int request_id, int selection,
         const auto ids = b.pending_legend_rule->object_ids;
         accepted = distribution.empty() && static_cast<std::size_t>(selection) < ids.size();
         if (accepted) {
-            std::vector<int> others;
+            // Not destroyed or sacrificed: the others are put into their owners' graveyards with whatever else the
+            // state-based actions do now (rule 704.3).
             for (std::size_t i = 0; i < ids.size(); ++i)
-                if (i != static_cast<std::size_t>(selection)) others.push_back(ids[i]);
+                if (i != static_cast<std::size_t>(selection)) b.legend_rule_losers.push_back(ids[i]);
             b.pending_legend_rule.reset();
             b.pending_event_choice.reset();
-            // Not destroyed or sacrificed: the others are put into their owners' graveyards.
-            engine_detail::move_battlefield_to_graveyard(b, others);
         }
     } else {
         accepted = b.pending_draws ?
@@ -71,7 +71,8 @@ bool engine_detail::start_legend_rule_choice(Battle& b) {
         const int player = (b.active_player + offset) % 2;
         std::map<std::string, std::vector<int>> by_name;
         for (const auto& object : b.players[player].battlefield)
-            if (object.source->has_supertype(card_supertype::legendary))
+            if (object.source->has_supertype(card_supertype::legendary) &&
+                std::find(b.legend_rule_losers.begin(), b.legend_rule_losers.end(), object.id) == b.legend_rule_losers.end())
                 by_name[object.source->card_name].push_back(object.id);
         for (const auto& [name, ids] : by_name) {
             if (ids.size() < 2) continue;
@@ -103,8 +104,12 @@ void engine_detail::start_exiled_card_choice(Battle& b, int player, const std::v
     event_choice choice{b.next_event_choice_id++, player, event_choice_kind::exiled_card, {}};
     for (int id : object_ids)
         if (id == 0) choice.options.push_back({0, "none"});   // lane Y: "you may"
-        else if (const auto location = locate_card(b, id))
-            choice.options.push_back({id, definition_at(b, *location).card_name + " (ID " + std::to_string(id) + ")"});
+        else if (const auto location = locate_card(b, id)) {
+            const permanent* hidden = find_permanent(b, id);   // Tamiyo: a manifested card, named to its controller
+            const card& shown = hidden && hidden->manifested && hidden->controller == player ? *hidden->whole_card
+                                                                                          : definition_at(b, *location);
+            choice.options.push_back({id, shown.card_name + " (ID " + std::to_string(id) + ")"});
+        }
     b.pending_exiled_choice = exiled_card_choice{player, object_ids};
     b.pending_event_choice = std::move(choice);
 }

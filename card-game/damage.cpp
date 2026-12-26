@@ -62,7 +62,8 @@ int keyword_source_controller(const Battle& b, int source_id, keyword ability) {
         // A permanent that has left: as it last existed. Anything else: the spell or card itself.
         const bool has = b.last_known_power.count(entry.source_object_id) != 0 ? last_had(entry.source_object_id)
                                                                                : entry.source->has_keyword(ability);
-        return has ? entry.controller : -1;
+        const auto left = b.last_known_copiable.find(entry.source_object_id);   // whoever controlled it last
+        return !has ? -1 : left != b.last_known_copiable.end() ? left->second.controller : entry.controller;
     }
     // A permanent that has left deals the damage itself ("that creature deals damage").
     const auto known = b.last_known_copiable.find(source_id);
@@ -124,7 +125,7 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
                 event.batch = combat_batch;
                 engine_detail::raise_event(b, event);
                 // Rule 724.2: combat damage to the monarch makes the creature's controller the monarch.
-                engine_detail::monarch_dealt_combat_damage(b, hit.recipient.player, source->controller);
+                engine_detail::monarch_dealt_combat_damage(b, hit.recipient.player, source->controller, source->id);
             }
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
             // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); one that

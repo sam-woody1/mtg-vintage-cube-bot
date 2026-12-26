@@ -86,13 +86,13 @@ void test_forced_and_empty_choices(const std::vector<card>& deck, const std::vec
         CHECK(f.cast("Mindpry Hex", {player1}));
         CHECK(!hand_choice_for(f.b, 0) && f.b.priority.stack.empty() && priority_player(f.b) == 0);
     }
-    {   // targeting yourself: you choose from your own hand, which needs no reveal
+    {   // targeting yourself: you still reveal your hand, then choose from it
         fixture f(deck, all);
         const auto hand = f.set_hand(0, {"Grizzly Bear", "Divination"});
         CHECK(f.cast("Mindpry Hex", {target{0, -1}}));
         const auto view = hand_choice_for(f.b, 0);
         CHECK(view && view->owner == 0 && view->count == 1);
-        CHECK(f.b.players[0].hand_seen_by_opponent.empty());
+        CHECK(f.b.players[0].hand_seen_by_opponent == hand);
         CHECK(view && choose_hand_cards(f.b, 0, view->request_id, {hand[0]}));
         CHECK(f.in_graveyard(0, 1, "Grizzly Bear"));
     }

@@ -808,7 +808,7 @@ CREATE TABLE card_triggers (
 --   which cards may be chosen ('nonland'); fewer are chosen only if fewer qualify. With
 --   optional 1 it is "you may choose": up to `amount`, and an if_you_did instruction after it
 --   happens only if a card was chosen.
---   exile_return_transformed (target 'self', amount 0, a transforming card's front): exile this
+--   exile_return_transformed (target 'self', amount 0, or 1 for "under your control", a transforming card's front): exile this
 --   permanent, then return it to the battlefield transformed under its owner's control (a new
 --   object; a planeswalker back face gets its printed loyalty). Nothing happens if it has left
 --   or changed face since the ability was put on the stack.

@@ -17,6 +17,17 @@ void lose_life(Player& player, int amount){
     change_life(player, -std::int64_t{amount});
 }
 
+void spend_combat_mana(Player& player) {
+    const mana_pool& pool = player.mana;
+    mana_pool& lasting = player.combat_mana;
+    lasting.white = std::min(pool.white, lasting.white);
+    lasting.blue = std::min(pool.blue, lasting.blue);
+    lasting.black = std::min(pool.black, lasting.black);
+    lasting.red = std::min(pool.red, lasting.red);
+    lasting.green = std::min(pool.green, lasting.green);
+    lasting.colorless = std::min(pool.colorless, lasting.colorless);
+}
+
 void gain_life(Player& player, int amount){
     if (amount > 0) player.gained_life_this_turn = true;   // lane Y
     change_life(player, amount);

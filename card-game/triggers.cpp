@@ -57,16 +57,25 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     if (self_only && ability.condition.subject != trigger_subject::self) return;
     const permanent* attached = ability.condition.subject == trigger_subject::attached ? find_permanent(b, source_id)
                                                                                        : nullptr;
-    // "Equipped creature has ward": the creature's ability, so its controller's (rule 702.21a).
-    const bool granted_ward = event.kind == trigger_event::becomes_target &&
+    // "When this card is put into a graveyard from anywhere" is read from the card there, never from the permanent
+    // it was (rule 603.6c). A token is there too until state-based actions are checked (rule 111.7).
+    // Other cards' "from anywhere" abilities (Moonshadow) don't look back either: they see the card as it is there.
+    if (event.kind == trigger_event::put_into_graveyard && event.from == trigger_zone::battlefield &&
+        !ability.condition.from != event.arrived)
+        return;
+    // "Equipped creature has ward": the creature's ability, so its controller's (rule 702.21a). Ward and Kaldra
+    // Compleat's "exile that creature".
+    const bool granted = (event.kind == trigger_event::becomes_target &&
                               (ability.condition.subject == trigger_subject::attached ||
                                ability.condition.subject == trigger_subject::another ||
-                               ability.condition.object_limit > 0);
-    if (granted_ward && attached)
+                               ability.condition.object_limit > 0)) ||
+                              (event.kind == trigger_event::deals_combat_damage_to_creature &&
+                               ability.condition.subject == trigger_subject::attached);
+    if (granted && attached)
         if (const permanent* wearer = find_permanent(b, attached->attached_to)) controller = wearer->controller;
     if (!matches(ability, event, controller, source_id, attached ? attached->attached_to : 0)) return;
-    // An ability granted to the target is gone if that permanent has lost its abilities since (613.7).
-    if (granted_ward) {
+    // A granted ability is gone if that creature has lost its abilities since (rule 613.7).
+    if (granted) {
         const permanent* granter = find_permanent(b, source_id);
         const permanent* object = find_permanent(b, event.object_id);
         if (granter && object && lost_abilities_since(b, *object, granter->timestamp)) return;
@@ -165,7 +174,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
             return;
     }
     // "One or more": once for the batch, so not if this ability already triggered for it.
-    if (ability.once_per_batch &&
+    if ((ability.once_per_batch || event.kind == trigger_event::creates_tokens) &&
         std::any_of(b.priority.pending.begin(), b.priority.pending.end(), [&](const stack_entry& waiting) {
             // A granted ability has no object: its card tells two of them apart.
             return waiting.source_object_id == source_id && waiting.ability_index == ability_index &&
@@ -175,15 +184,15 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         return;
     // "This ability triggers only once each turn": the turn it triggered is kept under the negative
     // ability index in permanent::ability_turns. "You may ... Do this only once each turn" (rule 603.2h):
-    // the turn its controller last did it, kept as it resolves.
+    // the turn its controller last did it (Battle::optional_done_turn), kept as it resolves.
     if (ability.condition.once_each_turn) {
         permanent* object = find_permanent(b, source_id);
         if (!object) return;
-        int& turn = object->ability_turns[-ability_index];
-        if (turn == b.turn_number) return;
         const bool counts_doing = std::any_of(source->effects.begin(), source->effects.end(), [&](const effect& e) {
             return e.event == ability.effects && e.ability_index == ability_index && e.optional;
         });
+        int& turn = counts_doing ? b.optional_done_turn[{controller, source_id, ability_index}] : object->ability_turns[-ability_index];
+        if (turn == b.turn_number) return;
         if (!counts_doing) turn = b.turn_number;
     }
     if (ability.condition.object_limit > 0) {   // lane Y (Nadu)
@@ -199,6 +208,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     }
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
+    if (granted) entry.ability_object_id = event.object_id;   // its source (rule 113.7)
     entry.event_batch = event.batch;
     entry.event_object_id = event.object_id;
     // Lane R: "that creature" is the creature dealt damage, not the one dealing it.
@@ -215,6 +225,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         entry.returned_creature = object->returned_creature;
     if (const auto location = engine_detail::locate_card(b, source_id))
         entry.source_owner = engine_detail::identity_at(b, *location).owner;
+    entry.times_opponent_monarch = b.times_monarch[1 - controller];
     // "When you cast this spell": the spell as cast, for copying it once it has left the stack.
     if (own_spell) entry.cast_spell = std::make_shared<const stack_entry>(*own_spell);
     b.priority.pending.push_back(std::move(entry));
@@ -323,8 +334,25 @@ trigger_zone engine_detail::trigger_zone_of(zone area) {
     return trigger_zone::exile;
 }
 
+void engine_detail::raise_event_for(Battle& b, const card_ref& source, int controller, int source_id,
+                                    const game_event& event) {
+    if (b.step != turn_step::game_over && b.step != turn_step::opening_hand)
+        trigger_from(b, source, controller, source_id, event);
+}
+
 void engine_detail::raise_event(Battle& b, const game_event& event) {
     if (b.step == turn_step::game_over || b.step == turn_step::opening_hand) return;
+    if (event.arrived) {
+        if (const auto location = locate_card(b, event.object_id); location && location->area == zone::graveyard) {
+            const card_instance object = b.players[location->player].graveyard[location->index];
+            trigger_from(b, object.source, object.identity.owner, object.id, event, true);
+        }
+        for (const auto& player : b.players)
+            for (const auto& source : player.battlefield)
+                if (has_triggers(source.source) && has_printed_abilities(b, source))
+                    trigger_from(b, source.source, source.controller, source.id, event);
+        return;
+    }
     bool object_on_battlefield = false;
     for (const auto& player : b.players) {
         for (const auto& source : player.battlefield) {
@@ -355,8 +383,15 @@ void engine_detail::raise_event(Battle& b, const game_event& event) {
         for (const auto& ability : each.source->triggers)
             // "Whenever that creature ...": only events about the object it was granted for.
             if (ability.granted && ability.ability_index == each.ability_index &&
-                (each.object_id == 0 || each.object_id == event.object_id))
-                trigger_one(b, each.source, each.controller, -1, event, ability, ability.ability_index, false);
+                (each.object_id == 0 || each.object_id == event.object_id)) {
+                int controller = each.controller;
+                if (each.gained_at > 0)   // the permanent's own ability: its controller's, until it loses it
+                    if (const permanent* object = find_permanent(b, each.object_id)) {
+                        if (lost_abilities_since(b, *object, each.gained_at)) continue;
+                        controller = object->controller;
+                    }
+                trigger_one(b, each.source, controller, -1, event, ability, ability.ability_index, false);
+            }
     if (event.object_id == 0 || object_on_battlefield) return;
     // The object's own abilities, from where it is now.
     const auto location = locate_card(b, event.object_id);

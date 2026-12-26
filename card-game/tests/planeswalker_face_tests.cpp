@@ -313,12 +313,17 @@ void test_sacrifice_unchosen(const std::vector<card>& deck, const std::vector<ca
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     const auto view = permanent_choice_for(f.b, 1);
-    CHECK(view && view->purpose == permanent_choice_purpose::keep && view->count == 4 && view->min == 3);
+    CHECK(view && view->purpose == permanent_choice_purpose::keep && view->count == 4 && view->min == 2);
     CHECK(view && view->options.size() == 5 && view->categories.size() == 4);   // not the land
     if (!view) return;
-    // Two enchantments for one category, or too few, or a permanent kept twice: refused.
+    // Two enchantments for one category, or no enchantment, or a permanent kept twice: refused.
     CHECK(!choose_permanents(f.b, 1, view->request_id, {ward, other_ward, golem}));
-    CHECK(!choose_permanents(f.b, 1, view->request_id, {golem, ward}));
+    CHECK(!choose_permanents(f.b, 1, view->request_id, {golem, ledger}));
+    {   // The golem as both the artifact and the creature (a ruling of Ajani, Nacatl Avenger).
+        auto g = f;
+        CHECK(choose_permanents(g.b, 1, view->request_id, {golem, ward}));
+        CHECK(!find_permanent(g.b, ledger) && !find_permanent(g.b, bear) && find_permanent(g.b, golem));
+    }
     CHECK(!choose_permanents(f.b, 1, view->request_id, {golem, golem, ward}));
     // The golem can be kept as the creature, with the ledger as the artifact.
     CHECK(choose_permanents(f.b, 1, view->request_id, {golem, ledger, ward}));
@@ -332,7 +337,7 @@ void test_sacrifice_unchosen(const std::vector<card>& deck, const std::vector<ca
 }
 
 void test_keep_without_choice(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Everything can be kept: no choice, nothing sacrificed.
+    {   // Everything can be kept, or the golem alone, as both the artifact and the creature.
         fixture f(deck, all);
         const int marshal = f.marshal();
         if (auto* walker = find_permanent(f.b, marshal)) walker->counters["loyalty"] = 3;
@@ -342,7 +347,13 @@ void test_keep_without_choice(const std::vector<card>& deck, const std::vector<c
         CHECK(f.activate(0, marshal, 3));
         engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b);
-        CHECK(!permanent_choice_for(f.b, 1) && find_permanent(f.b, golem) && find_permanent(f.b, bear));
+        const auto view = permanent_choice_for(f.b, 1);
+        CHECK(view && view->min == 1);
+        if (!view) return;
+        CHECK(!choose_permanents(f.b, 1, view->request_id, {bear}));
+        CHECK(choose_permanents(f.b, 1, view->request_id, {golem, bear}));
+        resolve_pending(f.b);
+        CHECK(find_permanent(f.b, golem) && find_permanent(f.b, bear));
     }
     {   // The suggested set is a largest one, even when the first fit for a category is wrong.
         fixture f(deck, all);
@@ -356,7 +367,7 @@ void test_keep_without_choice(const std::vector<card>& deck, const std::vector<c
         engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b);
         const auto view = permanent_choice_for(f.b, 1);
-        CHECK(view && view->min == 2);
+        CHECK(view && view->min == 1);
         if (!view) return;
         const auto suggested = default_permanent_choice(*view);
         CHECK(suggested.size() == 2 && std::count(suggested.begin(), suggested.end(), golem) == 1);
@@ -370,7 +381,7 @@ void test_rejected_rows() {
     const bad_row cases[] = {
         {"UPDATE card_effects SET target = 'creature' WHERE card_id = 186 AND position = 3",
          "exile_return_transformed with a chosen target"},
-        {"UPDATE card_effects SET amount = 1 WHERE card_id = 186 AND position = 3", "exile_return_transformed amount"},
+        {"UPDATE card_effects SET amount = 2 WHERE card_id = 186 AND position = 3", "exile_return_transformed amount"},
         {"UPDATE card_effects SET action = 'exile_return_transformed', amount = 0, target = 'self', mana = NULL, "
          "condition = NULL, condition_filter = NULL WHERE card_id = 187 AND position = 3",
          "exile_return_transformed on a back face"},

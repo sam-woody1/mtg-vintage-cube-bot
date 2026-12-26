@@ -4,7 +4,7 @@ void probe() { SETUP
   { std::cout << "K. Oko on Adeline and Barrowgoyf: 3/3 (7b over 7a)\n"; R f(deck, all); int o=f.walker(0,"Oko, Thief of Crowns"); int a=f.field(1,"Adeline, Resplendent Cathar"); f.act(0,o,2,{P(a)}); expect(f.pt(a)=="3/3","3/3",f.pt(a)); }
   { std::cout << "L. manland animation over Oko in timestamp order\n"; R f(deck, all); int o=f.walker(0,"Oko, Thief of Crowns"); int v=f.field(0,"Celestial Colonnade"); f.act(0,v,1); std::string s=f.pt(v); expect(s=="4/4","colonnade 4/4",s);
     f.act(0,o,2,{P(v)}); expect(f.pt(v)=="3/3","Oko'd later 3/3",f.pt(v)); expect(!f.kw(v,keyword::flying),"no flying"); expect(mana_abilities_of(f.b,*find_permanent(f.b,v)).empty(),"no mana ability");
-    expect(f.now(v).has_type(card_type::land),"still a land"); }
+    expect(!f.now(v).has_type(card_type::land),"no longer a land"); }
   { std::cout << "M. Urborg + Oko'd nonbasic animated land: gets Swamp type from Urborg but lost abilities\n"; R f(deck, all); f.field(0,"Urborg, Tomb of Yawgmoth"); int o=f.walker(0,"Oko, Thief of Crowns"); int v=f.field(0,"Celestial Colonnade"); f.act(0,v,1); f.act(0,o,2,{P(v)});
     std::cout << "    has Swamp " << f.now(v).has_subtype("Swamp") << " mana abilities " << mana_abilities_of(f.b,*find_permanent(f.b,v)).size() << "\n";
     f.b.players[0].hand.clear(); f.b.players[1].hand.clear(); }

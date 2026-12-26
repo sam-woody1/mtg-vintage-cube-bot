@@ -112,25 +112,24 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
     // Lane X: abilities an effect gave it this turn (Rain of Filth), after its own.
     const auto granted = [&] {
         for (const auto& each : b.granted_mana_abilities)
-            if (each.object_id == object.id) result.push_back(each.ability);
+            if (each.object_id == object.id && !lost_abilities_since(b, object, each.timestamp)) result.push_back(each.ability);
         return result;
     };
-    if (!has_printed_abilities(b, object)) return granted();
+    const bool printed = has_printed_abilities(b, object);
+    if (!printed && object.gained_abilities.empty()) return granted();
     mana_ability intrinsic;
     intrinsic.index = 0;
-    if (object.source->produces.mana_value() > 0) add_option(intrinsic.options, object.source->produces);
+    if (printed && object.source->produces.mana_value() > 0) add_option(intrinsic.options, object.source->produces);
     // Options from basic land types come in WUBRG order. A land type gained from an effect
     // brings its mana ability (rule 305.6).
-    if (current_has_type(b, object, card_type::land))
+    if (printed && current_has_type(b, object, card_type::land))
         for (const auto& basic : basic_land_types())
             if (current_has_subtype(b, object, basic.subtype)) add_option(intrinsic.options, basic.mana);
     if (!intrinsic.options.empty()) result.push_back(std::move(intrinsic));
     for (const auto& ability : object.source->mana_abilities) {
         if (ability.exile_from_hand) continue;
         // Lane R: one gained from its own gain_ability instruction works only once gained.
-        if (ability.gained > 0 && std::find(object.gained_abilities.begin(), object.gained_abilities.end(),
-                                            ability.gained) == object.gained_abilities.end())
-            continue;
+        if (ability.gained == 0 ? !printed : !has_ability_now(b, object, ability.gained)) continue;
         result.push_back(ability);
         auto& options = result.back().options;
         if (ability.variable == mana_variable::imprinted_colors) {
@@ -248,6 +247,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
 
     // Pay every cost, then produce the mana and apply the rest of the ability.
     state.mana = cost->mana;
+    spend_combat_mana(state);
     state.restricted_mana = cost->restricted;
     // Lane P: "Whenever you tap a Forest for mana, add an additional {G}": judged as it is tapped, before
     // the rest of the cost can move it.
@@ -292,7 +292,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     mana_pool produced;
     for (int i = 0; i < times; ++i) add_mana(produced, ability->options[static_cast<std::size_t>(option)]);
     // A triggered mana ability resolves at once (rule 605.1b), and its mana has no restriction.
-    add_mana(state.mana, additional);
+    if (produced.total() > 0) add_mana(state.mana, additional);   // "tapped for mana" only if it made some (106.12a)
     if (ability->restriction == mana_restriction::none) {
         add_mana(state.mana, to_cost(produced));
     } else if (produced.total() > 0) {

@@ -1,0 +1,8 @@
+#include "leaving_h.h"
+static std::string kn(G& g, int viewer) { std::string s; for (int id : known_hand_cards(g.b, viewer)) s += nid(g, id) + ","; return s; }
+void run(D deck, D all) {
+  S("Fable II reveals nothing", lands(g, 0, 5); g.play(0, "Fable of the Mirror-Breaker"); g.drive(); inh(g, 0, "Lightning Bolt"); inh(g, 0, "Griselbrand"); inh(g, 0, "Ponder"); EXPECT("known before", kn(g, 1), ""); g.prefer = [](const game_action& a) { auto* h = std::get_if<hand_choice_action>(&a.payload); return h && h->object_ids.empty(); }; nextturn(g, 0); g.drive(); std::cout << "  hand " << g.hand(0) << "\n"; EXPECT("known after", kn(g, 1), "");)
+  S("Tersa reveals nothing", inh(g, 0, "Lightning Bolt"); inh(g, 0, "Griselbrand"); g.prefer = [](const game_action& a) { auto* h = std::get_if<hand_choice_action>(&a.payload); return h && h->object_ids.empty(); }; EXPECT("cast", g.play(0, "Tersa Lightshatter"), true); g.drive(); EXPECT("hand", g.hand(0), 2); EXPECT("known after", kn(g, 1), "");)
+  S("Doomsday order hidden", for (auto n : {"Lightning Bolt", "Ponder", "Dark Ritual", "Sol Ring", "Brainstorm", "Opt"}) if (std::string(n) != "Opt") g.grave(0, n); lands(g, 0, 3, "Swamp"); EXPECT("cast", g.play(0, "Doomsday"), true); g.prefer = [&g](const game_action& a) { auto* s = std::get_if<search_action>(&a.payload); if (!s || !s->object_id) return false; auto l = locate_card(g.b, *s->object_id); return l && l->area == zone::graveyard; }; g.drive(); EXPECT("lib", int(g.b.players[0].library.size()), 5); std::string t; for (int id : known_library_cards(g.b, 1, 0)) t += nid(g, id) + ","; EXPECT("opponent knows order", t, "");)
+}
+PROBE_MAIN

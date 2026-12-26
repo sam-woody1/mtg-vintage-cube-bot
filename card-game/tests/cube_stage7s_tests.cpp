@@ -95,16 +95,16 @@ void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.power(mother) == 3 && f.now(mother).subtypes == std::vector<std::string>{"Elk"}, name,
                "it stays an Elk");
     }
-    {   // +1 on your own Food: an artifact creature, a Food Elk.
+    {   // +1 on your own Food: just an Elk creature (ruling: it loses any other card types, such as artifact).
         fixture f(deck, all);
         const int oko = f.walker(name, 4);
         const int food = f.token(0, "Food");
         report(f.activate(oko, 2, {at(food)}), name, "+1 at an artifact");
         resolve_pending(f.b);
         const auto elk = f.now(food);
-        report(elk.has_type(card_type::artifact) && elk.has_type(card_type::creature) && elk.has_subtype("Food") &&
-                   elk.has_subtype("Elk") && f.power(food) == 3,
-               name, "a 3/3 Food Elk artifact creature");
+        report(elk.types == std::vector<card_type>{card_type::creature} &&
+                   elk.subtypes == std::vector<std::string>{"Elk"} && f.power(food) == 3,
+               name, "a 3/3 Elk that is no longer a Food artifact");
         report(!f.activate(food, 1, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "it can't be sacrificed for life any more");
     }
     {   // −5: exchange control.

@@ -19,6 +19,8 @@ void engine_detail::finish_game(Battle& b, int winner) {
     b.priority.pending.clear();
     b.priority.resolving.reset();
     b.zone_moves.reset();
+    b.waiting_moves.clear();
+    b.legend_rule_losers.clear();
     b.pending_damage.reset();
     b.pending_draws.reset();
     b.pending_event_choice.reset();
@@ -52,13 +54,14 @@ bool check_state_based_actions(Battle& b) {
 
     // Lane V (rule 726.2): if it's neither day nor night, a daybound permanent makes it day and a
     // nightbound one night.
+    // With both it is day: nightbound looks for the absence of daybound permanents (rule 702.145g).
     if (b.time_of_day == Battle::day_night::neither)
-        for (const auto& player : b.players)
-            for (const auto& object : player.battlefield)
-                if (b.time_of_day == Battle::day_night::neither) {
-                    if (object.source->has_keyword(keyword::daybound)) b.time_of_day = Battle::day_night::day;
-                    else if (object.source->has_keyword(keyword::nightbound)) b.time_of_day = Battle::day_night::night;
-                }
+        for (const auto& [ability, time] : {std::pair{keyword::daybound, Battle::day_night::day},
+                                            std::pair{keyword::nightbound, Battle::day_night::night}})
+            for (const auto& player : b.players)
+                for (const auto& object : player.battlefield)
+                    if (b.time_of_day == Battle::day_night::neither && object.source->has_keyword(ability))
+                        b.time_of_day = time;
     engine_detail::turn_with_the_time(b);
 
     // Lane Y: ascend gives the city's blessing as soon as there are ten permanents (rule 702.131b).
@@ -68,6 +71,8 @@ bool check_state_based_actions(Battle& b) {
     if (b.library_grew) {   // lane Y (Wan Shi Tong)
         b.library_grew = false;
         engine_detail::raise_event(b, {trigger_event::cards_into_library, 0, -1});
+        for (const auto& each : std::exchange(b.departed_watchers, {}))
+            engine_detail::raise_event_for(b, each.source, each.controller, each.id, {trigger_event::cards_into_library, 0, -1});
     }
 
     for (int player = 0; player < 2; ++player)   // lane Y (Emperor of Bones)
@@ -101,6 +106,24 @@ bool check_state_based_actions(Battle& b) {
     // An attacking or blocking permanent that is no longer a creature leaves combat (rule 506.4).
     engine_detail::remove_noncreatures_from_combat(b);
     for (;;) {
+        // Lane Y: borrowed permanents go back once what borrowed them has left, before anything else is checked:
+        // the effect has ended already.
+        for (std::size_t i = 0; i < b.borrowed.size();) {
+            if (find_permanent(b, b.borrowed[i].source_id)) {
+                ++i;
+                continue;
+            }
+            const auto loan = b.borrowed[i];
+            b.borrowed.erase(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i));
+            // A later effect still applies, now over what this one had changed (rule 613.7).
+            const auto later = std::find_if(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i), b.borrowed.end(),
+                                            [&](const auto& each) { return each.permanent_id == loan.permanent_id; });
+            if (later != b.borrowed.end()) later->previous = loan.previous;
+            else if (engine_detail::change_control(b, loan.permanent_id, loan.previous, false)) changed = true;
+        }
+        // The legend rule (704.5j) needs its controller's choice, which pauses the game; what isn't kept goes at
+        // the same time as everything else below (704.3).
+        if (engine_detail::start_legend_rule_choice(b)) return true;
         // An Equipment attached to something gone, no longer a creature or protected from it, or
         // that is itself a creature, becomes unattached (704.5n, 301.5c). Leave events were raised while it was
         // still attached, so "whenever equipped creature dies" has already seen it.
@@ -110,7 +133,8 @@ bool check_state_based_actions(Battle& b) {
                 const permanent* attached = find_permanent(b, object.attached_to);
                 if (!attached || !current_has_type(b, *attached, card_type::creature) ||
                     current_has_type(b, object, card_type::creature) ||
-                    (!is_aura(b, object) && has_protection_from(b, *attached, permanent_qualities(b, object)))) {
+                    (!is_aura(b, object) && (!current_has_subtype(b, object, "Equipment") ||   // 704.5p
+                                             has_protection_from(b, *attached, permanent_qualities(b, object))))) {
                     object.attached_to = 0;
                     changed = true;
                 }
@@ -146,6 +170,8 @@ bool check_state_based_actions(Battle& b) {
                     deaths.push_back(object.id);
             }
         }
+        for (int id : std::exchange(b.legend_rule_losers, {}))
+            if (find_permanent(b, id) && std::find(deaths.begin(), deaths.end(), id) == deaths.end()) deaths.push_back(id);
         // Deathtouch counts only damage dealt since the last check (704.5h): an indestructible
         // creature that survived it isn't destroyed by losing indestructible later.
         for (auto& player : b.players)
@@ -160,23 +186,11 @@ bool check_state_based_actions(Battle& b) {
                     if ((object.counters[kind] -= pairs) == 0) object.counters.erase(kind);
                 changed = true;
             }
-        // Lane Y: borrowed permanents go back once what borrowed them has left.
-        for (std::size_t i = 0; i < b.borrowed.size();) {
-            if (find_permanent(b, b.borrowed[i].source_id)) {
-                ++i;
-                continue;
-            }
-            const auto loan = b.borrowed[i];
-            b.borrowed.erase(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i));
-            if (const permanent* object = find_permanent(b, loan.permanent_id); object && object->controller == loan.borrower)
-                engine_detail::change_control(b, loan.permanent_id, loan.previous);
-        }
         // A Saga past its last chapter is sacrificed (rule 714.4), with the rest.
         std::vector<int> sagas;
         for (int id : engine_detail::sagas_to_sacrifice(b))
             if (std::find(deaths.begin(), deaths.end(), id) == deaths.end()) sagas.push_back(id);
-        // The legend rule (704.5j) needs its controller's choice; it pauses the game.
-        if (deaths.empty() && sagas.empty()) return engine_detail::start_legend_rule_choice(b) || changed;
+        if (deaths.empty() && sagas.empty()) return changed;
 
         changed = true;
         if (sagas.empty()) {

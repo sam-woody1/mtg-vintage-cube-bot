@@ -14,6 +14,12 @@ int priority_player(const Battle& b) {
         -1 : b.priority.holder;
 }
 
+bool can_be_placed_now(const Battle& b, std::size_t index) {
+    const auto& pending = b.priority.pending;
+    return index < pending.size() && pending[index].controller == pending.front().controller &&
+           pending[index].placing_round == pending.front().placing_round;
+}
+
 int trigger_choice_player(const Battle& b) {
     if (b.step == turn_step::game_over || b.priority.resolving || engine_detail::pending_game_event(b) ||
         b.priority.recipient < 0 || b.priority.pending.empty())
@@ -22,28 +28,6 @@ int trigger_choice_player(const Battle& b) {
 }
 
 namespace {
-void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targets) {
-    auto& pending = b.priority.pending;
-    pending[index].targets = std::move(targets);
-    engine_detail::push_stack(b, std::move(pending[index]));
-    pending.erase(pending.begin() + index);
-}
-
-void place_unambiguous_triggers(Battle& b) {
-    auto& priority = b.priority;
-    while (!priority.pending.empty()) {
-        const auto& first = priority.pending.front();
-        const bool order_choice = priority.pending.size() > 1 &&
-                                  priority.pending[1].controller == first.controller;
-        // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
-        if (order_choice || !targets_needed(first.source, first.event, first.ability_index, 0, {}, engine_detail::counted_targets(first)).empty() ||
-            mode_rule_of(first.source, first.event, first.ability_index))
-            return;
-        place_trigger(b, 0, {});
-    }
-    priority.holder = std::exchange(priority.recipient, -1);
-}
-
 // Whether a pending trigger can be put on the stack: some allowed choice of its modes (none, if it
 // isn't modal) has legal targets. Otherwise it is removed (rules 603.3c-d).
 bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
@@ -55,6 +39,39 @@ bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
     return false;
 }
 
+void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targets) {
+    auto& pending = b.priority.pending;
+    pending[index].targets = std::move(targets);
+    const int round = std::exchange(pending[index].placing_round, 0);
+    const auto waiting = pending.size();
+    engine_detail::push_stack(b, std::move(pending[index]));
+    // What triggered on this waits until all the others are on the stack (rule 603.3b).
+    for (std::size_t i = waiting; i < pending.size(); ++i) pending[i].placing_round = round + 1;
+    pending.erase(pending.begin() + index);
+    if (pending.empty() || pending.front().placing_round == round) return;
+    pending.erase(std::remove_if(pending.begin(), pending.end(),
+                                 [&](const stack_entry& entry) { return !can_be_put_on_stack(b, entry); }),
+                  pending.end());
+    std::stable_partition(pending.begin(), pending.end(),
+                          [&](const stack_entry& entry) { return entry.controller == b.active_player; });
+}
+
+void place_unambiguous_triggers(Battle& b) {
+    auto& priority = b.priority;
+    while (!priority.pending.empty()) {
+        const auto& first = priority.pending.front();
+        const bool order_choice = priority.pending.size() > 1 &&
+                                  can_be_placed_now(b, 1);
+        // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
+        if (order_choice || !targets_needed(first.source, first.event, first.ability_index, 0, {}, engine_detail::counted_targets(first)).empty() ||
+            mode_rule_of(first.source, first.event, first.ability_index))
+            return;
+        place_trigger(b, 0, {});
+    }
+    priority.holder = std::exchange(priority.recipient, -1);
+}
+
+
 }
 
 bool choose_trigger(Battle& b, int player, std::size_t pending_index,
@@ -62,7 +79,7 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
                     const std::vector<int>& modes) {
     if (player < 0 || trigger_choice_player(b) != player) return false;
     auto& pending = b.priority.pending;
-    if (pending_index >= pending.size() || pending[pending_index].controller != player) return false;
+    if (pending_index >= pending.size() || !can_be_placed_now(b, pending_index)) return false;
     auto& entry = pending[pending_index];
     const auto chosen_modes = sorted_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes, entry.x);
     if (!chosen_modes) return false;
@@ -108,6 +125,20 @@ bool pass_priority(Battle& b, int player) {
     return true;
 }
 
+void engine_detail::raise_spell_cast(Battle& b, int spell_id) {
+    const stack_entry* spell = find_spell(b, spell_id);
+    if (!spell) return;
+    Player& caster = b.players[spell->controller];
+    game_event cast{trigger_event::cast, spell_id, spell->controller, {}, trigger_zone::stack};
+    cast.object = card_filter_subject(spell->source.get(), spell->controller, spell->x);
+    cast.nth_this_turn = ++caster.spells_cast_this_turn;
+    ++caster.spells_cast_this_game;   // lane W
+    if (!spell->source->has_type(card_type::creature))
+        cast.nth_noncreature_this_turn = ++caster.noncreature_spells_cast_this_turn;   // lane R
+    cast.amount = cast.object->mana_value;   // "that spell's mana value"
+    raise_event(b, cast);
+}
+
 void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) {
     std::vector<int> targeted;
     for (const auto& each : entry.targets)
@@ -141,6 +172,13 @@ void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) 
     for (const auto& each : entry.targets)
         if (each.player_index >= 0 && std::find(players.begin(), players.end(), each.player_index) == players.end())
             players.push_back(each.player_index);
+    // Oath of Druids: "that player chooses target player who ... is their opponent" leaves no choice, so the
+    // target isn't recorded.
+    if (entry.event == effect_event::triggered &&
+        std::any_of(entry.source->effects.begin(), entry.source->effects.end(), [&](const effect& each) {
+            return each.action == effect_action::oath_reveal && each.ability_index == entry.ability_index;
+        }))
+        players.push_back(1 - b.active_player);
     for (int player : players) {
         game_event event{trigger_event::you_become_target, 0, controller};
         event.targeted_player = player;
@@ -189,8 +227,25 @@ void engine_detail::counter_spell(Battle& b, int id, spell_destination destinati
     request_card_move(b, id, to);
 }
 
+namespace {
+// What a player may look at now they keep knowing: cards exiled face down (rule 406.3) and the top card of their
+// library (Bolas's Citadel).
+void remember_looks(Battle& b) {
+    for (int viewer = 0; viewer < 2; ++viewer) {
+        for (auto& object : b.exile)
+            if (object.face_down && may_look_at_exiled(b, viewer, object)) object.looked_at_by[viewer] = true;
+        Player& player = b.players[viewer];
+        if (player.library.empty() || !may_play_from_library_top(b, viewer)) continue;
+        auto& seen = player.library_seen_by[viewer];
+        const int top = player.library.back().id;
+        if (std::find(seen.begin(), seen.end(), top) == seen.end()) seen.push_back(top);
+    }
+}
+}
+
 void engine_detail::grant_priority(Battle& b, int player) {
     if (b.step == turn_step::game_over) return;
+    remember_looks(b);
     auto& priority = b.priority;
     priority.holder = -1;
     priority.one_pass = false;

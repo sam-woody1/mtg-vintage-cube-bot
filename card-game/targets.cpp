@@ -262,8 +262,8 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     subject.colors = current.colors;
     subject.mana_value = object.source->mana_value();
     if (current.has_type(card_type::creature)) {
-        subject.power = current_power(b, object);
-        subject.toughness = current_toughness(b, object);
+        subject.power = current.stats.power;
+        subject.toughness = current.stats.toughness;
     }
     subject.controller = object.controller;
     subject.tapped = object.tapped;
@@ -342,6 +342,27 @@ bool finds_exiled_card(const Battle& b, const target_spec& spec, int controller,
     });
 }
 
+// Whether shroud, hexproof or protection keeps `controller`'s spell or ability from targeting it.
+bool refuses_target(const Battle& b, const target_spec& spec, const permanent& object, int controller) {
+    // Shroud: no one may target it. Hexproof: its controller's opponents may not (rule 702.11).
+    if (current_has_keyword(b, object, keyword::shroud)) return true;
+    if (controller >= 0 && controller != object.controller && current_has_keyword(b, object, keyword::hexproof))
+        return true;
+    // Protection: not the target of spells or abilities from sources with the quality (702.16b). A source that
+    // has left has the colors it last had (rule 608.2h).
+    source_qualities quality{spec.source_colors, controller, spec.source_is_spell, spec.source_instant};
+    if (spec.source_object_id > 0 && !spec.source_is_spell) {
+        const auto left = b.last_known_colors.find(spec.source_object_id);
+        if (const permanent* source = find_permanent(b, spec.source_object_id)) quality = permanent_qualities(b, *source);
+        else if (left != b.last_known_colors.end()) quality.colors = left->second;
+    }
+    if (has_protection_from(b, object, quality)) return true;
+    // Protection from a player covers the abilities they control, whoever has the source now (rule 702.16k).
+    const auto shields = current_characteristics(b, object).protections;
+    return std::any_of(shields.begin(), shields.end(),
+                       [&](const protection& shield) { return shield.player >= 0 && shield.player == controller; });
+}
+
 bool permanent_qualifies(const Battle& b, const target_spec& spec, const permanent& object, int controller) {
     const bool kind_allows = (spec.kind == target_kind::permanent && object.id > 0) ||
                              ((spec.kind == target_kind::any || spec.kind == target_kind::creature) &&
@@ -349,16 +370,7 @@ bool permanent_qualifies(const Battle& b, const target_spec& spec, const permane
                              // "Any target" is a creature, a player or a planeswalker (rule 115.4).
                              (spec.kind == target_kind::any && current_has_type(b, object, card_type::planeswalker));
     if (spec.excluded_id != 0 && object.id == spec.excluded_id) return false;
-    // Shroud: no one may target it. Hexproof: its controller's opponents may not (rule 702.11).
-    if (current_has_keyword(b, object, keyword::shroud)) return false;
-    // Protection: not the target of spells or abilities from sources with the quality (702.16b).
-    const permanent* source = spec.source_object_id > 0 ? find_permanent(b, spec.source_object_id) : nullptr;
-    if (has_protection_from(b, object, source ? permanent_qualities(b, *source)
-                                              : source_qualities{spec.source_colors, controller,
-                                                                 spec.source_is_spell, spec.source_instant}))
-        return false;
-    if (controller >= 0 && controller != object.controller && current_has_keyword(b, object, keyword::hexproof))
-        return false;
+    if (!spec.settled && refuses_target(b, spec, object, controller)) return false;
     // Lane R: a permanent's ability with "mana value X or less": X is its source's (the X its spell was
     // cast with, as it last existed if it has left: kicker {X}).
     if (spec.filter.uses_x() && spec.source_object_id > 0) {
@@ -401,7 +413,7 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
     }
     if (t.stack_id != 0 || t.player_index < 0 || t.player_index > 1) return false;
     // A player with protection from everything can't be targeted (rule 702.16b).
-    if (t.permanent_index == -1 && b.players[t.player_index].protection_from_everything) return false;
+    if (!spec.settled && t.permanent_index == -1 && b.players[t.player_index].protection_from_everything) return false;
     if (t.permanent_index == -1)
         return kind == target_kind::any || kind == target_kind::player ||
                (kind == target_kind::target_opponent && controller >= 0 && t.player_index == 1 - controller);

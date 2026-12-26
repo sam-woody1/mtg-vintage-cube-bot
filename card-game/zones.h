@@ -44,6 +44,7 @@ struct zone_destination {
     std::string counter_kind{};
     int counters = 0;
     bool revealed = false;   // hand: the opponent saw which card it is
+    bool library_random = false;   // library: one of several put there in a random order, so nobody knows its place
     bool shuffle = false;    // library: its owner's library is shuffled once it is there
     // Lane S, battlefield: it enters as a copy with these copiable values (rule 707.2; "enter as a
     // copy of"), and then "when you do, exile that card": this graveyard card (object ID, 0: none).
@@ -87,7 +88,7 @@ card_instance make_card_instance(Battle& b, int owner, card source);
 std::optional<zone_location> locate_card(const Battle& b, int object_id);
 // Returns the cards exiled with this permanent (by its battlefield ID). `leaving`: only those
 // exiled "until it leaves the battlefield".
-void return_linked_exiles(Battle& b, int source_object_id, bool leaving);
+void return_linked_exiles(Battle& b, const std::vector<int>& source_object_ids, bool leaving);
 // Where a sacrificed permanent goes (rule 701.21a): its owner's graveyard, marked as sacrificed.
 inline zone_destination sacrifice_destination() {
     zone_destination to{zone::graveyard};
@@ -103,6 +104,9 @@ bool request_card_move(Battle& b, int object_id, zone_destination destination);
 // False (and nothing happens) if it can't transform.
 bool transform_permanent(Battle& b, int object_id);
 void move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves);
+// It becomes prepared if it has a prepare spell and isn't prepared yet.
+void become_prepared(permanent& object);
+void run_waiting_moves(Battle& b);   // after a paused move was made
 void move_battlefield_to_graveyard(Battle& b, const std::vector<int>& object_ids);
 const card& definition_at(const Battle& b, zone_location location);
 const card_ref& source_at(const Battle& b, zone_location location);   // the same, shared
@@ -112,7 +116,8 @@ bool move_spell_to_stack(Battle& b, zone_location from, int caster, std::vector<
                          bool exile_on_leave_stack = false);
 bool draw_card(Battle& b, int player);
 void shuffle_library(Battle& b, int player);
-bool change_control(Battle& b, int permanent_id, int controller);
+// `lasting`: the effect has no end, so earlier effects that end later no longer matter.
+bool change_control(Battle& b, int permanent_id, int controller, bool lasting = true);
 // `controller` creates `count` tokens of `definition` (rule 111.2): they enter from no zone, at
 // once, and each raises an enters event. Returns their object IDs.
 // `created` false: a copy of a permanent spell becoming a token as it resolves (rule 608.3f). It
@@ -120,6 +125,9 @@ bool change_control(Battle& b, int permanent_id, int controller);
 // `transformed`: a double-faced token enters with its back face up (rule 707.8a).
 // A token whose entry needs a choice ("as this enters, choose ...", which planeswalker it attacks)
 // waits for it: the IDs are returned, but the tokens are on the battlefield only once it is made.
+// Copies made at the same time ("for each token ..., create a token that's a copy of it").
+struct token_copy;
+void create_tokens_together(Battle& b, int controller, std::vector<token_copy> copies);
 std::vector<int> create_tokens(Battle& b, int controller, const card_ref& definition, int count,
                                bool tapped = false, bool attacking = false, bool created = true,
                                bool transformed = false);

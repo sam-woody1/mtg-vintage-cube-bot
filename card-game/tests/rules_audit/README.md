@@ -17,6 +17,13 @@ Each `.inc` file is a probe: it sets up positions, prints one line for each chec
 | `cards` | exact amounts that no other test noticed when they were changed |
 | `listing` | what a training program sees: listed actions, object IDs, known cards, shuffles |
 | `gaps` | refused actions, rules that hold for one player only, and amounts exactly at their limit |
+| `found` (part of `gaps`) | one check or more for each bug found by comparing with Forge, by reading the official rulings and by playing every pair of cards |
+| `combos` | about 150 situations in which two or three cube cards meet in an unusual way, found by hunting for bugs in combinations |
+| `layers`, `fights`, `pauses`, `texts`, `leftovers`, `grids` | about 550 more such situations: effects on effects, copies and linked cards; combat, triggers and paying; moves that wait for a choice; rarely used wordings |
+| `samples1`, `samples2` | 138 situations from randomly drawn card triples, predicted from the card texts before running them |
+| `leaving` | the source or target leaves, or changes hands, while its ability waits on the stack |
+| `reading` | found by reading the engine line by line: wrong player, stale values, protection, copies of triggers |
+| `knowledge` | what a player may know: seen hand and library cards, face-down exile, and random games where every hidden card is swapped |
 | `recorded` | 56 seeded games of random cube cards that must stay exactly the same |
 
 The `recorded` games play 20,520 actions and offer the engine 53,000 slightly wrong ones. A hash of every listed

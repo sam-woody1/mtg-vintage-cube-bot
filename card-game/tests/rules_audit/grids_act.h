@@ -1,0 +1,8 @@
+#include "grids_h.h"
+struct Var { std::string name; std::function<void(G&, int src, const card& c, const activated_ability& a)> set; int zirda = 0, gad = 0, mut = 0, peace = 0; bool revoke = false, sick = false, theirturn = false, stk = false, stolen = false, copied = false; };
+inline int minred(mana_cost& c, int n) { const int r = std::min({n, c.generic_cost, std::max(0, c.mana_value() - 1)}); c.generic_cost -= r; return r; }
+inline std::optional<game_action> firstact(G& g, int src, int ix, std::function<bool(const activate_action&)> f = {}) { for (auto& a : legal_game_actions(g.b)) if (auto* p = std::get_if<activate_action>(&a.payload); p && p->object_id == src && p->ability_index == ix && (!f || f(*p))) return a; return std::nullopt; }
+inline void aboard(G& g) { for (const char* n : {"Plains", "Island", "Swamp", "Mountain", "Forest", "Sol Ring", "Birds of Paradise", "Goblin Bombardment", "Treasure", "Treasure", "Treasure", "Treasure", "Treasure", "Servo", "Thopter", "Griselbrand", "Umezawa's Jitte", "Rebel"}) if (std::any_of(g.all.begin(), g.all.end(), [&](const card& c) { return c.card_name == n; })) fld(g, 0, n); ob(g, fst(g, 0, "Umezawa's Jitte")).counters["charge"] = 2;
+  for (const char* n : {"Grizzly Bear", "Mox Jet", "Forest", "Goblin Bombardment", "Wasteland"}) fld(g, 1, n);
+  for (const char* n : {"Grizzly Bear", "Lightning Bolt", "Mox Jet", "Swamp", "Goblin Bombardment", "Duress", "Sword of the Meek"}) g.grave(0, n); for (const char* n : {"Grizzly Bear", "Ponder", "Forest"}) g.grave(1, n);
+  for (const char* n : {"Mountain", "Ponder", "Brainstorm"}) inh(g, 0, n); lands(g, 0, 8, "Plains"); lands(g, 1, 8, "Plains"); }

@@ -260,8 +260,16 @@ void apply_layer(const std::vector<layered>& effects, layer current, std::vector
             // Every matching object is counted for before any gets its bonus: the counts read
             // types (layer 4), which this layer doesn't change.
             std::vector<std::pair<projection*, std::int64_t>> bonuses;
+            // With no source, it is an ability the object gained (Iron Man Armor's "This creature gets +1/+1 for each
+            // artifact you control"): gone if the object has lost its abilities since.
+            const auto lost = [&](const projection& object) {
+                return !effect.count_source && std::any_of(effects.begin(), effects.end(), [&](const layered& other) {
+                    return other.change->operation == continuous_operation::remove_abilities &&
+                           other.timestamp >= effect.timestamp && matches(other, object);
+                });
+            };
             for (auto& object : board)
-                if (matches(effect, object)) bonuses.push_back({&object, per_count(effect, object, board)});
+                if (matches(effect, object) && !lost(object)) bonuses.push_back({&object, per_count(effect, object, board)});
             for (auto& [object, count] : bonuses) {
                 object->power += count * effect.change->stats.power;
                 object->toughness += count * effect.change->stats.toughness;
