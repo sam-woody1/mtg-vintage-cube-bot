@@ -46,6 +46,15 @@ namespace p_reading_q4_b {
 namespace p_reading_q4_c {
 #include "reading_q4_c.inc"
 }
+namespace p_reading_q3_a {
+#include "reading_q3_a.inc"
+}
+namespace p_reading_q3_b {
+#include "reading_q3_b.inc"
+}
+namespace p_reading_q3_c {
+#include "reading_q3_c.inc"
+}
 }
 
 std::vector<audit_probe> audit_probes_reading() {
@@ -61,5 +70,8 @@ std::vector<audit_probe> audit_probes_reading() {
         {"reading_q4_a", [] { audit_reading_group::p_reading_q4_a::probe(); }},
         {"reading_q4_b", [] { audit_reading_group::p_reading_q4_b::probe(); }},
         {"reading_q4_c", [] { audit_reading_group::p_reading_q4_c::probe(); }},
+        {"reading_q3_a", [] { audit_reading_group::p_reading_q3_a::probe(); }},
+        {"reading_q3_b", [] { audit_reading_group::p_reading_q3_b::probe(); }},
+        {"reading_q3_c", [] { audit_reading_group::p_reading_q3_c::probe(); }},
     };
 }
