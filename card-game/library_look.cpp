@@ -147,6 +147,17 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     // The library's front is its bottom and its back its top.
     library.insert(library.begin(), std::make_move_iterator(bottom.rbegin()), std::make_move_iterator(bottom.rend()));
     library.insert(library.end(), std::make_move_iterator(top.rbegin()), std::make_move_iterator(top.rend()));
+    // Someone who had seen these cards no longer knows which is which: the opponent if there are several (the order
+    // and who goes where is hidden), and nobody those put on the bottom at random.
+    const auto forget = [&](int viewer, const std::vector<int>& ids) {
+        auto& known = b.players[player].library_seen_by[viewer];
+        known.erase(std::remove_if(known.begin(), known.end(), [&](int id) { return std::count(ids.begin(), ids.end(), id) > 0; }),
+                    known.end());
+    };
+    forget(player, choice.top);
+    forget(player, choice.bottom);
+    if (looked_count > 1)
+        for (const auto* ids : {&choice.top, &choice.bottom, &choice.hand}) forget(1 - player, *ids);
     // The player knows where the cards that stay are, unless they went to the bottom at random.
     auto& seen = b.players[player].library_seen_by[player];
     seen.insert(seen.end(), choice.top.begin(), choice.top.end());

@@ -39,6 +39,9 @@ namespace p_leftovers_j1_a {
 namespace p_leftovers_j1_b {
 #include "leftovers_j1_b.inc"
 }
+namespace p_leftovers_j2_a {
+#include "leftovers_j2_a.inc"
+}
 }
 
 std::vector<audit_probe> audit_probes_leftovers() {
@@ -55,5 +58,6 @@ std::vector<audit_probe> audit_probes_leftovers() {
         {"leftovers_l", [] { audit_leftovers_group::p_leftovers_l::probe(); }},
         {"leftovers_j1_a", [] { audit_leftovers_group::p_leftovers_j1_a::probe(); }},
         {"leftovers_j1_b", [] { audit_leftovers_group::p_leftovers_j1_b::probe(); }},
+        {"leftovers_j2_a", [] { audit_leftovers_group::p_leftovers_j2_a::probe(); }},
     };
 }

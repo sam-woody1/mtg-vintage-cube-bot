@@ -637,8 +637,12 @@ bool engine_detail::draw_card(Battle& b, int player) {
         b.players[player].drew_from_empty = true;
         return false;
     }
+    // An opponent who knows the top card knows what is drawn.
+    const auto& known = b.players[player].library_seen_by[1 - player];
+    const bool seen = std::count(known.begin(), known.end(), library.back().id) > 0;
     // The supported replacements do not apply to a library-to-hand move.
     const int id = move(b, {zone::library, player, library.size() - 1}, {zone::hand});
+    if (seen) b.players[player].hand_seen_by_opponent.push_back(id);
     // raise_event ignores opening hands, and the count restarts at the first untap.
     game_event drew{trigger_event::draws, id, player, trigger_zone::library, trigger_zone::hand};
     drew.object = card_filter_subject(b.players[player].hand.back().source, player);
