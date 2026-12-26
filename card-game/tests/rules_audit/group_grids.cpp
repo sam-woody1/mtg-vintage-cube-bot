@@ -2,8 +2,14 @@
 #include "audit.h"
 
 #include <chrono>
+#include <fstream>
+#include <functional>
 #include <map>
+#include <random>
 #include <set>
+#include <sstream>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace audit_grids_group {
 #include "c2_h.h"
@@ -25,6 +31,9 @@ namespace p_grids_i7_a {
 namespace p_grids_i7_c {
 #include "grids_i7_c.inc"
 }
+namespace p_grids_i8_a {
+#include "grids_i8_a.inc"
+}
 }
 
 std::vector<audit_probe> audit_probes_grids() {
@@ -35,5 +44,6 @@ std::vector<audit_probe> audit_probes_grids() {
         {"grids_i6_f", [] { audit_grids_group::p_grids_i6_f::probe(); }},
         {"grids_i7_a", [] { audit_grids_group::p_grids_i7_a::probe(); }},
         {"grids_i7_c", [] { audit_grids_group::p_grids_i7_c::probe(); }},
+        {"grids_i8_a", [] { audit_grids_group::p_grids_i8_a::probe(); }},
     };
 }

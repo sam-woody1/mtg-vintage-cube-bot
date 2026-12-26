@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <set>
 #include <utility>
 
 namespace {
@@ -591,19 +592,16 @@ struct lister {
 
     int opponent_life() const { return b.players[1 - player].life; }
 
-    // Lane U: improvise (rule 702.126): none; then untapped artifacts for as much of `generic` as
-    // they can pay, those without mana abilities first.
+    // Lane U: improvise (rule 702.126): sets of untapped artifacts that pay for up to `generic`, those without
+    // mana abilities first; chosen like the cards for delve.
     std::vector<std::vector<int>> improvise_choices(const card& definition, int generic) const {
-        std::vector<std::vector<int>> result{{}};
-        if (!definition.has_keyword(keyword::improvise) || generic <= 0) return result;
+        if (!definition.has_keyword(keyword::improvise) || generic <= 0) return {{}};
         std::vector<int> plain, producing;
         for (const auto& object : b.players[player].battlefield)
             if (!object.tapped && current_has_type(b, object, card_type::artifact))
                 (mana_abilities_of(b, object).empty() ? plain : producing).push_back(object.id);
         plain.insert(plain.end(), producing.begin(), producing.end());
-        const int most = std::min(generic, static_cast<int>(plain.size()));
-        if (most > 0) result.emplace_back(plain.begin(), plain.begin() + most);
-        return result;
+        return delve_choices(true, plain, {}, generic);
     }
 
     // Delve (rule 702.66): graveyard cards (not the ones `taken` for another cost) exiled to pay for
@@ -753,15 +751,14 @@ struct lister {
         }
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
-        if (ability.waterbend) {   // lane Y: none, and as many as can help (those without mana abilities first)
+        if (ability.waterbend) {   // lane Y: chosen like improvise
             std::vector<int> plain, producing;
             for (int id : waterbend_candidates(b, player, ability.tap_source ? source_id : 0))
                 (mana_abilities_of(b, *find_permanent(b, id)).empty() ? plain : producing).push_back(id);
             plain.insert(plain.end(), producing.begin(), producing.end());
             const int generic = std::min(ability.mana.generic_cost,
                                          activation_mana_cost(b, player, ability, source, &definition).generic_cost);
-            const int most = std::min(generic, static_cast<int>(plain.size()));
-            if (most > 0) crews.emplace_back(plain.begin(), plain.begin() + most);
+            crews = delve_choices(true, plain, {}, generic);
         }
         if (ability.tap_filter) {   // lane Y
             crews.clear();
@@ -1363,7 +1360,9 @@ struct lister {
                 for (const auto& each : look->cards)
                     if (each.can_take) eligible.push_back(each.object_id);
                 const int lo = look->spec.take_optional ? 0 : look->must_take;
-                for (const auto& taken : id_subsets(eligible, lo, look->must_take, look_sets)) {
+                auto sets = look->spec.one_per_card_type ? sets_of_different_types(*look, lo)
+                                                         : id_subsets(eligible, lo, look->must_take, look_sets);
+                for (const auto& taken : sets) {
                     library_look_choice choice;
                     (look->spec.take_to_top ? choice.top : choice.hand) = taken;   // lane Q: keep_top
                     auto& rest = look->spec.rest_to_graveyard ? choice.graveyard : choice.bottom;
@@ -1375,6 +1374,45 @@ struct lister {
             }
         }
         for (auto& choice : candidates) probe(look_action{look->request_id, std::move(choice)});
+    }
+
+    // "For each card type, you may ... a card of that type": sets in which each card can stand for a type of its
+    // own. Three quarters of the list for the largest ones, the rest spread over the smaller.
+    static std::vector<std::vector<int>> sets_of_different_types(const library_look_view& look, int lo) {
+        std::vector<const library_look_card*> cards;
+        for (const auto& each : look.cards)
+            if (each.can_take && cards.size() < 12) cards.push_back(&each);
+        const auto n = cards.size();
+        std::vector<std::vector<std::vector<int>>> by_size(n + 1);
+        for (unsigned mask = 0; mask < (1u << n); ++mask) {
+            // The sets of types the cards so far can use up.
+            std::set<std::vector<card_type>> used{{}};
+            std::vector<int> ids;
+            for (std::size_t i = 0; i < n && !used.empty(); ++i) {
+                if (((mask >> i) & 1u) == 0) continue;
+                ids.push_back(cards[i]->object_id);
+                std::set<std::vector<card_type>> next;
+                for (const auto& before : used)
+                    for (const card_type type : cards[i]->types) {
+                        if (std::find(before.begin(), before.end(), type) != before.end()) continue;
+                        auto after = before;
+                        after.insert(std::upper_bound(after.begin(), after.end(), type), type);
+                        next.insert(std::move(after));
+                    }
+                used = std::move(next);
+            }
+            if (!used.empty()) by_size[ids.size()].push_back(std::move(ids));
+        }
+        std::size_t largest = n;
+        while (largest > 0 && by_size[largest].empty()) --largest;
+        std::vector<std::vector<int>> result, smaller;
+        for (std::size_t size = 0; size < largest; ++size)
+            if (static_cast<int>(size) >= lo) smaller.insert(smaller.end(), by_size[size].begin(), by_size[size].end());
+        const std::size_t few = std::min(smaller.size(), std::max(look_sets / 4, look_sets - std::min(look_sets, by_size[largest].size())));
+        for (const count at : spread(by_size[largest].size(), look_sets - few))
+            result.push_back(by_size[largest][static_cast<std::size_t>(at)]);
+        for (const count at : spread(smaller.size(), few)) result.push_back(smaller[static_cast<std::size_t>(at)]);
+        return result;
     }
 
     void hand_choice() const {
@@ -1406,6 +1444,25 @@ struct lister {
         std::vector<std::vector<int>> picks;
         if (view->purpose == permanent_choice_purpose::keep) picks.push_back(view->suggested);
         auto sets = id_subsets(ids, view->min, view->count, card_sets);
+        if (const auto* request = std::get_if<permanent_choice_request>(&*b.priority.resolving->choice);
+            request && view->purpose == permanent_choice_purpose::keep) {   // one permanent for each category
+            std::vector<std::vector<int>> ways;
+            for (const auto& category : request->filter.alternatives) {
+                target_filter only;
+                only.alternatives = {category};
+                ways.emplace_back();
+                for (int id : ids)
+                    if (permanent_matches(b, *find_permanent(b, id), only, player)) ways.back().push_back(id);
+                if (ways.back().empty()) ways.back().push_back(0);
+            }
+            std::set<std::vector<int>> kept;
+            for (const auto& row : product(ways, card_sets)) {
+                std::set<int> chosen(row.begin(), row.end());
+                chosen.erase(0);
+                kept.emplace(chosen.begin(), chosen.end());
+            }
+            sets.assign(kept.begin(), kept.end());
+        }
         if (view->purpose == permanent_choice_purpose::untap) {
             // Your own first: every set of them is listed as if the opponent had none, then some with theirs.
             std::vector<int> own;
