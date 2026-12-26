@@ -253,7 +253,7 @@ void test_mill_take(const std::vector<card>& deck, const std::vector<card>& all)
         report(f.answer_optional(false), name, "declined");
         report(!library_look_for(f.b, 0) && f.b.players[0].graveyard.empty(), name, "nothing milled");
     }
-    {   // A card chosen for the hand that never reaches the graveyard stays where it went.
+    {   // A card that never reaches the graveyard can't be chosen (rule 701.17c).
         fixture f(deck, all);
         const int lurker = f.field(0, "Deep Lurker");
         put_on_library_top(f.b, 0, f.get("Forest"));
@@ -268,7 +268,10 @@ void test_mill_take(const std::vector<card>& deck, const std::vector<card>& all)
         choice.hand = {look->cards[0].object_id};
         choice.graveyard = {look->cards[1].object_id};
         const auto hand = f.b.players[0].hand.size();
-        report(choose_library_look(f.b, 0, look->request_id, choice), name, "Iron Returner chosen");
+        report(!choose_library_look(f.b, 0, look->request_id, choice), name, "Iron Returner can't be chosen");
+        choice.graveyard.insert(choice.graveyard.begin(), choice.hand.front());
+        choice.hand.clear();
+        report(choose_library_look(f.b, 0, look->request_id, choice), name, "nothing chosen");
         report(f.b.players[0].hand.size() == hand && !f.in_zone(f.b.players[0].hand, "Iron Returner"), name,
                "shuffled into the library instead of milled: not put into the hand");
         report(f.in_zone(f.b.players[0].library, "Iron Returner") && f.in_zone(f.b.players[0].graveyard, "Forest"),

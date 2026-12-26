@@ -69,9 +69,14 @@ A second round, after the audit, looked for bugs that need an unusual mix of car
 | Rare combinations worked out by hand from the rules | groups `combos` to `leftovers` | about 30 bugs |
 | Listing every legal action by brute force | 372,000 decisions | 3 gaps in the list |
 | Doing the same thing in a different order or from the other seat | 948,300 pair cases, about 101,000 random events | 3 bugs |
+| Every ability with its source or target leaving, changing hands or changing form while it waits | about 100,000 comparisons | none by comparing, 4 by reading the code behind it |
+| Reading every line of the rules code, each suspicion proved by a probe | about 16,000 lines | 18 bugs |
+| Situations from randomly drawn cards, predicted from the card texts first | 160, and 14 harder ones | none in the 160, 1 in the 14 |
 
 The fixes most likely to matter in play: Atraxa's best picks are always listed, moves made while another waits for a
 choice are no longer lost, a borrowed creature goes home before anything else is checked, and cost reductions cover X.
+Fable of the Mirror-Breaker and Tersa Lightshatter no longer show the opponent the hand, Doomsday no longer gives away the
+order of the library, and protection from colorless (Giver of Runes) no longer stops colored spells.
 
 ## Known limits
 
@@ -90,6 +95,8 @@ choice are no longer lost, a borrowed creature goes home before anything else is
 - Miracle: the trigger goes on the stack before the player answers, so the opponent sees that one was drawn.
 - Mana must be made before a spell is cast, not during it.
 - Players finish their mulligans one after the other, and there is no concede action.
+- "Remove a counter" as a cost (Glen Elendra Guardian, Flitterwing Nuisance): the engine takes a -1/-1 counter first
+  instead of asking, which matters only if the creature also has stun counters.
 - Proliferate adds counters to a player whenever it can; the engine doesn't ask.
 - Some kinds of token have a slightly different name from the printed one (such as "Construct", "White Cat" and
   "White Soldier"), so that kinds with the same name stay apart. It makes no difference with these cards.

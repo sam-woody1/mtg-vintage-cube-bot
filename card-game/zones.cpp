@@ -403,7 +403,10 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         if (from && from->area == zone::library && plan.move.destination.area == zone::library &&
             plan.move.destination.shuffle)
             shuffled.push_back(identity_at(b, *from).owner);
-        if (!from || from->area == plan.move.destination.area) continue;
+        // Exiled again instead of leaving exile (Dauthi Voidwalker): a new object, with its counter (rule 400.8).
+        const bool exiled_again = from && from->area == zone::exile && plan.move.destination.area == zone::exile &&
+                                  plan.move.destination.counters > 0;
+        if (!from || (from->area == plan.move.destination.area && !exiled_again)) continue;
         if (from->area == zone::battlefield) left_battlefield.push_back(plan.move.object_id);
         const auto origin = from->area == zone::nowhere ? std::nullopt
                                                         : std::optional<trigger_zone>{trigger_zone_of(from->area)};

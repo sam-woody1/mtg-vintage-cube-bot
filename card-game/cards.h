@@ -1416,6 +1416,8 @@ struct target_spec {
     // Lane Y: "with total mana value N or less": the limit for the chosen targets of its group (-1: none).
     int group_mana_value = -1;
     bool own_trigger = false;   // lane Y (copy_trigger): only a triggered ability its controller controls
+    // The target was legal as resolution began (rule 608.2b): shroud, hexproof and protection aren't asked again.
+    bool settled = false;
 };
 
 // The colors a mana cost gives a card (rule 105.2): hybrid symbols count both colors.

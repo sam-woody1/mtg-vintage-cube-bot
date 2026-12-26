@@ -21,6 +21,11 @@ const card_instance* library_card(const Battle& b, int player, int id) {
 }
 
 bool can_take(const library_look_spec& spec, const card& source, int player) {
+    // A milled card that is shuffled into the library instead can't be found (rule 701.17c).
+    if (spec.mill_first && std::any_of(source.zone_replacements.begin(), source.zone_replacements.end(), [](const auto& rule) {
+            return rule.kind == zone_replacement_kind::shuffle_into_library_instead;
+        }))
+        return false;
     return spec.mode == look_mode::take &&
            (spec.filter.empty() || matches_filter(spec.filter, card_filter_subject(source, player), player));
 }

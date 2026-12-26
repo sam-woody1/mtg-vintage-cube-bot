@@ -17,7 +17,9 @@ std::optional<source_qualities> describe_source(const Battle& b, int object_id) 
         // Its source has left: the colors it last had (rule 608.2h).
         if (const auto left = b.last_known_colors.find(entry.source_object_id);
             entry.kind != stack_entry_kind::spell && left != b.last_known_colors.end())
-            return source_qualities{left->second, entry.controller};
+            return source_qualities{left->second, b.last_known_copiable.count(entry.source_object_id)
+                                                      ? b.last_known_copiable.at(entry.source_object_id).controller
+                                                      : entry.controller};
         return source_qualities{printed_colors(entry.source), entry.controller,
                                 entry.kind == stack_entry_kind::spell,
                                 entry.kind == stack_entry_kind::spell && entry.source->has_type(card_type::instant)};

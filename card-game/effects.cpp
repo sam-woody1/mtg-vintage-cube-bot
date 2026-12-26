@@ -55,7 +55,9 @@ bool engine_detail::untap_permanent(permanent& object) {
 static std::vector<target> affected(const Battle& b, int controller, const effect& e, const target& chosen) {
     const target_kind kind = e.target;
     if (engine_detail::is_chosen_target(kind)) {
-        if (is_valid_target(b, target_spec{kind, e.filter}, chosen, controller)) return {chosen};
+        target_spec spec{kind, e.filter};
+        spec.settled = true;
+        if (is_valid_target(b, spec, chosen, controller)) return {chosen};
         return {};
     }
     std::vector<target> result;

@@ -705,6 +705,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.without_sorcery_timing = without_sorcery_timing;
     entry.modes = *modes;
     p.mana = payment->mana;
+    spend_combat_mana(p);
     p.restricted_mana = payment->restricted;
     for (int id : choice.tap_ids) engine_detail::tap_permanent(b, id);   // lane U: improvise
     if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
@@ -908,6 +909,7 @@ bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_po
     const auto payment = engine_detail::plan_cost_payment(state, state.life, plot->mana, cost_choice{}, allocation);
     if (!payment) return false;
     state.mana = payment->mana;
+    spend_combat_mana(state);
     state.restricted_mana = payment->restricted;
     if (payment->life > 0) lose_life(state, payment->life);
     const auto exiled = engine_detail::move_card(b, object_id, zone_destination{zone::exile});
@@ -934,6 +936,7 @@ bool turn_face_up(Battle& b, int player, int object_id, const std::optional<mana
     const auto payment = engine_detail::plan_cost_payment(state, state.life, real.cost, choice, allocation);
     if (!payment) return false;
     state.mana = payment->mana;
+    spend_combat_mana(state);
     state.restricted_mana = payment->restricted;
     if (payment->life > 0) lose_life(state, payment->life);
     // Not a new object: its counters, damage and Auras stay, and nothing enters.
@@ -1076,10 +1079,12 @@ static void untap_step(Battle& b){
     expire_until_turn_of(b, b.active_player);   // "until your next turn" ends as it begins
     for(permanent& c : b.players[b.active_player].battlefield){
         const bool exerted = c.exerted_by == b.active_player;   // lane Y: "during your next untap step" only
-        if (exerted) c.exerted_by = -1;
         if (!exerted && untaps_during_untap(b, c) && c.tapped) engine_detail::untap_permanent(c);
         c.summoning_sick = false; 
     }
+    for (auto& player : b.players)   // whoever controls it by now: that untap step has passed (rule 701.43b)
+        for (permanent& c : player.battlefield)
+            if (c.exerted_by == b.active_player) c.exerted_by = -1;
     b.discarded_this_turn.clear();   // lane Y
     b.players[b.active_player].lands_played_this_turn = 0;
     for (Player& each : b.players) each.lost_life_this_turn = each.gained_life_this_turn = false;   // lane Y
@@ -1199,12 +1204,8 @@ void engine_detail::next_step(Battle& b){
     for(Player& p : b.players) {
         mana_pool kept{};
         if (in_combat) {
-            kept.white = std::min(p.mana.white, p.combat_mana.white);
-            kept.blue = std::min(p.mana.blue, p.combat_mana.blue);
-            kept.black = std::min(p.mana.black, p.combat_mana.black);
-            kept.red = std::min(p.mana.red, p.combat_mana.red);
-            kept.green = std::min(p.mana.green, p.combat_mana.green);
-            kept.colorless = std::min(p.mana.colorless, p.combat_mana.colorless);
+            spend_combat_mana(p);
+            kept = p.combat_mana;
         }
         p.mana = kept;
         p.combat_mana = kept;

@@ -191,7 +191,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const bool counts_doing = std::any_of(source->effects.begin(), source->effects.end(), [&](const effect& e) {
             return e.event == ability.effects && e.ability_index == ability_index && e.optional;
         });
-        int& turn = counts_doing ? b.optional_done_turn[{source_id, ability_index}] : object->ability_turns[-ability_index];
+        int& turn = counts_doing ? b.optional_done_turn[{controller, source_id, ability_index}] : object->ability_turns[-ability_index];
         if (turn == b.turn_number) return;
         if (!counts_doing) turn = b.turn_number;
     }

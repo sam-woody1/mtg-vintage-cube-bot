@@ -85,6 +85,7 @@ bool choose_copy_targets(Battle& b, int player, int request_id, const std::vecto
     std::vector<bool> changed(specs.size(), false);
     for (std::size_t i = 0; i < specs.size(); ++i) {
         if (engine_detail::no_target(targets[i])) continue;   // unchanged, legal or not
+        if (engine_detail::no_target(copy.targets[i])) return false;   // none was chosen: there is none to change (707.10c)
         auto spec = specs[i];
         spec.optional = false;
         const auto captured = capture_targets(b, {spec}, {targets[i]}, player);
@@ -98,6 +99,15 @@ bool choose_copy_targets(Battle& b, int player, int request_id, const std::vecto
             if ((changed[i] || changed[j]) && specs[i].group != 0 && specs[i].group == specs[j].group &&
                 !engine_detail::no_target(copy.targets[i]) && same_object(copy.targets[i], copy.targets[j]))
                 return false;
+    // The final set has to be legal: "with total mana value N or less" (rule 115.7e).
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+        if (specs[i].group_mana_value < 0 || std::count(changed.begin(), changed.end(), true) == 0) continue;
+        int total = 0;
+        for (std::size_t j = 0; j < specs.size(); ++j)
+            if (specs[j].group == specs[i].group)
+                if (const permanent* each = find_permanent(b, copy.targets[j].permanent_id)) total += each->source->mana_value();
+        if (total > specs[i].group_mana_value) return false;
+    }
     --b.priority.resolving->copies_left;
     put_copy_on_stack(b, std::move(copy));
     engine_detail::finish_resolution_choice(b);

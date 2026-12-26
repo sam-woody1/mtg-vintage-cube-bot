@@ -119,7 +119,7 @@ struct Player {
     std::vector<::restricted_mana> restricted_mana{};   // empties with the main pool
     // Mana in the main pool that lasts until end of combat (firebending): as a combat step ends,
     // up to this much of each type stays in the pool.
-    mana_pool combat_mana{};
+    mana_pool combat_mana{};   // never more than `mana` has: see spend_combat_mana
     int lands_played_this_turn = 0;
     int spells_cast_this_turn = 0;    // for "your second spell each turn"
     int noncreature_spells_cast_this_turn = 0;   // lane R: "your fourth noncreature spell each turn"
@@ -156,5 +156,7 @@ struct Player {
 
 void lose_life (Player& player, int amount);
 void gain_life(Player& player, int amount);
+// After a payment: mana that lasts until end of combat was spent last, so no more of it is left than the pool has.
+void spend_combat_mana(Player& player);
 struct Battle;
 bool can_tap_as_cost(const Battle& b, const permanent& object);

@@ -20,10 +20,11 @@ const card_ref& monarch_rules() {
     return rules;
 }
 
-void trigger_monarch_ability(Battle& b, int controller, int ability_index) {
+void trigger_monarch_ability(Battle& b, int controller, int ability_index, int creature_id = 0) {
     stack_entry entry{stack_entry_kind::trigger, controller, monarch_rules(), effect_event::triggered, {},
                       ability_index};
     entry.source_object_id = -1;   // no object: the game's own ability
+    entry.event_object_id = creature_id;
     b.priority.pending.push_back(std::move(entry));
 }
 }
@@ -52,9 +53,9 @@ void engine_detail::monarch_end_step(Battle& b) {
     if (b.monarch >= 0 && b.monarch == b.active_player) trigger_monarch_ability(b, b.monarch, 1);
 }
 
-void engine_detail::monarch_dealt_combat_damage(Battle& b, int damaged, int controller) {
+void engine_detail::monarch_dealt_combat_damage(Battle& b, int damaged, int controller, int creature_id) {
     // Controlled by the player who was the monarch as it triggered (rule 724.2).
-    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, damaged, 2);
+    if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, damaged, 2, creature_id);
 }
 
 int engine_detail::domain_count(const Battle& b, int player) {

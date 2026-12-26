@@ -93,7 +93,7 @@ if(BUILD_TESTING)
     add_test(NAME engine COMMAND card_engine_tests)
 
     # The rules audit's probes (tests/rules_audit/README.md): one test for each group, so they run side by side.
-    set(audit_groups c1 c2 c3 c4 c5 r1 r2 r3a r3b r4 r5a r5b cards listing recorded gaps combos layers fights pauses texts leftovers grids samples1 samples2 leaving)
+    set(audit_groups c1 c2 c3 c4 c5 r1 r2 r3a r3b r4 r5a r5b cards listing recorded gaps combos layers fights pauses texts leftovers grids samples1 samples2 leaving reading)
     list(TRANSFORM audit_groups PREPEND tests/rules_audit/group_ OUTPUT_VARIABLE audit_sources)
     list(TRANSFORM audit_sources APPEND .cpp)
     add_executable(rules_audit_tests tests/rules_audit/rules_audit_main.cpp tests/test_support.cpp ${audit_sources})

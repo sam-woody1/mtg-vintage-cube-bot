@@ -247,6 +247,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
 
     // Pay every cost, then produce the mana and apply the rest of the ability.
     state.mana = cost->mana;
+    spend_combat_mana(state);
     state.restricted_mana = cost->restricted;
     // Lane P: "Whenever you tap a Forest for mana, add an additional {G}": judged as it is tapped, before
     // the rest of the cost can move it.
@@ -291,7 +292,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     mana_pool produced;
     for (int i = 0; i < times; ++i) add_mana(produced, ability->options[static_cast<std::size_t>(option)]);
     // A triggered mana ability resolves at once (rule 605.1b), and its mana has no restriction.
-    add_mana(state.mana, additional);
+    if (produced.total() > 0) add_mana(state.mana, additional);   // "tapped for mana" only if it made some (106.12a)
     if (ability->restriction == mana_restriction::none) {
         add_mana(state.mana, to_cost(produced));
     } else if (produced.total() > 0) {

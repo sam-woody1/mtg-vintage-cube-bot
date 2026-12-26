@@ -293,13 +293,20 @@ int source_controller(const Battle& b, const stack_entry& entry) {
     return known == b.last_known_copiable.end() ? entry.controller : known->second.controller;
 }
 
-// "It connives": the draw is marked, the discard belongs to the same ability.
+// "It connives", said of the source: the draw is marked, the discard and the counter belong to the same ability.
+// (A target that connives is a creature the ability's controller controls.)
 bool source_connives(const stack_entry& entry, const effect& instruction) {
+    const auto& all = entry.source->effects;
+    const auto same_ability = [&](const effect& each) {
+        return each.event == entry.event && each.ability_index == entry.ability_index;
+    };
     return instruction.target == target_kind::you &&
            (instruction.action == effect_action::draw || instruction.action == effect_action::discard) &&
-           std::any_of(entry.source->effects.begin(), entry.source->effects.end(), [&](const effect& each) {
-               return each.connive && each.target == target_kind::you && each.event == entry.event &&
-                      each.ability_index == entry.ability_index;
+           std::any_of(all.begin(), all.end(), [&](const effect& each) {
+               return each.amount_is_discarded_nonland && each.target == target_kind::self && same_ability(each);
+           }) &&
+           std::any_of(all.begin(), all.end(), [&](const effect& each) {
+               return each.connive && each.target == target_kind::you && same_ability(each);
            });
 }
 
@@ -483,7 +490,8 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 const bool up_to = instruction.optional &&
                     (instruction.action == effect_action::discard_chosen ||
                      (instruction.action == effect_action::exile_chosen && instruction.target == target_kind::you));
-                if (instruction.action == effect_action::discard_chosen)   // revealed even if it is their own
+                // "Target player reveals their hand", even if it is their own; not "you may discard".
+                if (instruction.action == effect_action::discard_chosen && instruction.target != target_kind::you)
                     engine_detail::reveal_hand(b, 1 - player, player);
                 if (engine_detail::start_hand_discard(b, chooser, player, count, filter, up_to)) return true;
             }
@@ -867,7 +875,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             const bool combat = b.active_player == entry.controller &&
                                 (b.step == turn_step::declare_blockers || b.step == turn_step::combat_damage ||
                                  b.step == turn_step::end_combat);
-            if (ninja && combat && ninja->controller == entry.controller &&
+            // Nor if the planeswalker it would attack is gone (rule 508.4a).
+            const permanent* walker = find_permanent(b, entry.ninja_planeswalker);
+            const bool defended = entry.ninja_planeswalker == 0 ||
+                                  (walker && walker->controller != entry.controller &&
+                                   current_has_type(b, *walker, card_type::planeswalker));
+            if (ninja && combat && defended && ninja->controller == entry.controller &&
                 current_has_type(b, *ninja, card_type::creature)) {
                 ninja->attacking = true;
                 ninja->attacking_planeswalker = entry.ninja_planeswalker;
@@ -954,7 +967,14 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             return must_wait();
         case effect_action::become_monarch:
             // Target 'opponent': the monarch's own ability passes the title to the attacker.
-            become_monarch(b, instruction.target == target_kind::opponent ? 1 - entry.controller : entry.controller);
+            if (instruction.target == target_kind::opponent) {   // "its controller": as it is now, or last was
+                const permanent* creature = find_permanent(b, entry.event_object_id);
+                const auto known = b.last_known_copiable.find(entry.event_object_id);
+                become_monarch(b, creature ? creature->controller
+                                  : known != b.last_known_copiable.end() ? known->second.controller : 1 - entry.controller);
+            } else {
+                become_monarch(b, entry.controller);
+            }
             return must_wait();
         case effect_action::endure: {
             // Lane Q (rule 701.63): the counters if the controller chose them and the permanent is still
@@ -1050,8 +1070,8 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::create_linked_token: {
             // "The exiled card's owner creates an X/X token, where X is the mana value of the exiled
             // card": for the cards exiled with the source that are still in exile. Each owner gets
-            // one token, as large as their cards' total mana value. The link ends here.
-            int total[2] = {0, 0};
+            // one token, as large as the total mana value of all of them (2020 ruling). The link ends here.
+            int total = 0;
             bool owns[2] = {false, false};
             auto& links = b.linked_exiles;
             for (auto it = links.begin(); it != links.end();) {
@@ -1063,15 +1083,15 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 for (const auto& each : b.exile)
                     if (each.identity.id == it->card && each.identity.owner >= 0 && each.identity.owner < 2) {
                         owns[each.identity.owner] = true;
-                        total[each.identity.owner] += each.source->mana_value();
+                        total += each.source->mana_value();
                     }
                 it = links.erase(it);
             }
             for (int player : {b.active_player, 1 - b.active_player}) {
                 if (!owns[player] || !instruction.token) continue;
                 card sized = *instruction.token;   // its printed power and toughness are X (rule 111.4)
-                sized.power = total[player];
-                sized.toughness = total[player];
+                sized.power = total;
+                sized.toughness = total;
                 create_tokens(b, player, card_ref{std::move(sized)}, 1);
             }
             return must_wait();
@@ -1998,6 +2018,7 @@ bool continue_piles(Battle& b, const stack_entry& entry, resolution_progress& pr
     progress.optional_answer.reset();
     progress.pile_stage = 0;
     std::vector<zone_move> moves;
+    if (!cant_be_forced(b, player, entry.controller))   // Tamiyo
     for (const auto& object : field) {
         const bool in_first = std::find(progress.pile.begin(), progress.pile.end(), object.id) != progress.pile.end();
         if (in_first == first_pile) moves.push_back({object.id, engine_detail::sacrifice_destination()});
@@ -2752,7 +2773,7 @@ void engine_detail::resume_resolution(Battle& b) {
                                                                 ability.effects == entry.event &&
                                                                 ability.ability_index == entry.ability_index;
                                                      });
-        const std::pair<int, int> done_key{entry.source_object_id, entry.ability_index};
+        const std::tuple<int, int, int> done_key{source_controller(b, entry), entry.source_object_id, entry.ability_index};
         const auto done = b.optional_done_turn.find(done_key);
         const bool done_already = only_once && done != b.optional_done_turn.end() && done->second == b.turn_number &&
                                   !progress.optional_answer;

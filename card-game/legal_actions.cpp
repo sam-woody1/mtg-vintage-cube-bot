@@ -1024,6 +1024,12 @@ struct lister {
             if (spec.group == divided_target_group) spec.group = 0;   // the division stays as it was
         }
         auto sets = target_choices(b, player, specs, 0);
+        // A target that was left unchosen stays so.
+        sets.erase(std::remove_if(sets.begin(), sets.end(), [&](const std::vector<target>& set) {
+                       for (std::size_t i = 0; i < set.size() && i < view->targets.size(); ++i)
+                           if (engine_detail::no_target(view->targets[i]) && !engine_detail::no_target(set[i])) return true;
+                       return false;
+                   }), sets.end());
         thin(sets, copy_target_sets);   // keeping them all is the first
         for (auto& targets : sets) probe(copy_action{view->request_id, std::move(targets)});
     }

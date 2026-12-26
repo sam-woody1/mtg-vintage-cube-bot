@@ -20,7 +20,7 @@ int removable_counters(const permanent& source, const std::string& kind) {
 }
 
 // "Remove a counter": with several kinds, -1/-1 counters go first, then the rest in name order.
-// (The player would choose; every cube card using "any" only ever has one kind.)
+// (The player would choose: a known limit, for a creature that also has stun counters.)
 void remove_cost_counters(permanent& source, const std::string& kind, int count) {
     while (count > 0 && !source.counters.empty()) {
         auto it = source.counters.find(kind == "any" ? "-1/-1" : kind);
@@ -258,6 +258,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     }
     engine_detail::push_stack(b, std::move(entry));
     state.mana = cost->mana;
+    spend_combat_mana(state);
     state.restricted_mana = cost->restricted;
     if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
     if (ability->once_each_turn && source) source->ability_turns[ability_index] = b.turn_number;
