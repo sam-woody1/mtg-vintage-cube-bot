@@ -117,7 +117,7 @@ public class ForgeTraces {
                 for (int i = 0; i < want; ++i) {
                     List<GameObject> options = new ArrayList<>();
                     for (GameObject o : s.getTargetRestrictions().getAllCandidates(s))
-                        if (!s.getTargets().contains(o) && s.canTarget(o)) options.add(o);
+                        if (!s.getTargets().contains(o) && s.canTarget(o) && !(o instanceof Card c && c.isInZone(ZoneType.Stack))) options.add(o);
                     if (s.getTargetRestrictions().getZone() != null && s.getTargetRestrictions().getZone().contains(ZoneType.Stack))
                         for (SpellAbilityStackInstance si : s.getHostCard().getGame().getStack())
                             if (s.canTargetSpellAbility(si.getSpellAbility()) && !s.getTargets().contains(si.getSpellAbility()))
@@ -393,7 +393,10 @@ public class ForgeTraces {
         int cut = name.indexOf(" // ");
         return cut < 0 ? name : name.substring(0, cut);
     }
-    static String shown(Card c) { return c.isToken() ? "token" : c.isFaceDown() ? "facedown" : c.getName(); }
+    static String shown(Card c) {
+        if (c.isToken()) return "token";
+        return c.isFaceDown() ? "facedown" : c.getName().replaceAll(" Token$", "");   // a card that copies a token
+    }
 
     static final Keyword[] KEYWORDS = {Keyword.FLYING, Keyword.FIRST_STRIKE, Keyword.DOUBLE_STRIKE, Keyword.TRAMPLE, Keyword.VIGILANCE,
         Keyword.DEATHTOUCH, Keyword.LIFELINK, Keyword.HASTE, Keyword.INDESTRUCTIBLE, Keyword.MENACE, Keyword.REACH, Keyword.DEFENDER, Keyword.HEXPROOF};
@@ -463,8 +466,10 @@ public class ForgeTraces {
     }
 
     // What they do depends on which mana paid for them, which this comparison leaves to each engine.
-    static final Set<String> SKIPPED = Set.of("Together as One", "Pentad Prism", "Batroc the Leaper");
-    static final Set<String> notOnField = Set.of("Walking Ballista");
+    static final Set<String> SKIPPED = Set.of("Together as One", "Pentad Prism", "Batroc the Leaper",
+        // Forge leaves out a target or makes an ability optional.
+        "Saheeli, Sublime Artificer", "Uro, Titan of Nature's Wrath");
+    static final Set<String> notOnField = Set.of("Walking Ballista", "True-Name Nemesis");
 
     static void scenario(long seed) {
         rng = new Random(seed);
@@ -484,12 +489,16 @@ public class ForgeTraces {
         // The cards: no two the same, so a name says which one is meant.
         List<String> deck = new ArrayList<>(pool);
         Collections.shuffle(deck, rng);
+        // Each card in turn is in the first player's hand, whatever the others are.
+        Collections.swap(deck, deck.indexOf(pool.get((int) (seed % pool.size()))), deck.size() - 1);
+        String chosen = deck.remove(deck.size() - 1);
         int at = 0;
         for (int seat = 0; seat < 2; ++seat) {
             Player p = g.getPlayers().get(seat);
             String[] basics = {"Plains", "Island", "Swamp", "Mountain", "Forest"};
             for (int i = 0; i < 2; ++i) place(g, p, seat, ZoneType.Battlefield, basics[pick(5)]);
-            int field = 2 + pick(4), hand = 2 + pick(3), grave = pick(4), library = 8;
+            int field = 2 + pick(4), hand = 2 + pick(3), grave = pick(3) == 0 ? 6 + pick(4) : pick(4), library = 8;
+            if (seat == 0) place(g, p, seat, ZoneType.Hand, chosen);
             for (int i = 0; i < field; ++at) {
                 Card c = make(deck.get(at), p);
                 CardTypeView t = c.getType();

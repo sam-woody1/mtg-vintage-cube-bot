@@ -26,6 +26,19 @@ bool any_characteristic_statics(const Battle& b);
 // Reads the permanent's current characteristics, so it is not for use inside them.
 bool static_affects(const Battle& b, const active_static& active, const permanent& object);
 
+// While one exists, the card with this id is taken to be on the stack: a spell's targets and cost are chosen after
+// its card has left the hand or graveyard (rules 601.2a, c, f), which statics that count those cards see.
+class casting_card {
+public:
+    explicit casting_card(int object_id);
+    ~casting_card();
+    casting_card(const casting_card&) = delete;
+    casting_card& operator=(const casting_card&) = delete;
+
+private:
+    int before;
+};
+
 // Four or more card types among the cards in the player's graveyard.
 // Lane Y, ascend (rule 702.131): the player has the city's blessing, or gets it now (a permanent with ascend and ten
 // or more permanents). State-based checks keep it (Player::city_blessing).

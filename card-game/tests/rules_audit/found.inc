@@ -341,6 +341,37 @@ void run(D deck, D all) {
       { G h = g; for (int i = 0; i < 5; ++i) h.lib(0, "Forest"); h.prefer = [](const game_action& action) { const auto* look = std::get_if<look_action>(&action.payload); return look && look->choice.hand.size() == 1; };
         EXPECT("Once Upon a Time", h.play(0, "Once Upon a Time"), true); h.drive();
         EXPECT("the revealed land", int(h.b.players[0].hand_seen_by_opponent.size()), 1); } }
+    { NEW("a spell has left the hand or graveyard before its targets are chosen (rules 601.2a, 601.2c)");
+      const auto listed = [](const G& g, int target_id) {
+          for (const auto& action : legal_game_actions(g.b)) {
+              const std::vector<target>* targets = nullptr;
+              if (const auto* each = std::get_if<play_action>(&action.payload)) targets = &each->targets;
+              if (const auto* each = std::get_if<graveyard_cast_action>(&action.payload)) targets = &each->targets;
+              if (targets && !targets->empty() && targets->front().permanent_id == target_id) return true;
+          }
+          return false;
+      };
+      for (int others : {1, 2}) {   // Carnage Interpreter is 5/5 with one or fewer cards in hand
+          G h = g;
+          const int robot = field(h, 0, "Carnage Interpreter");
+          for (int i = 0; i < others; ++i) put_in_hand(h.b, 0, h.get("Forest"));
+          G listing = h;
+          put_in_hand(listing.b, 0, listing.get("Exorcise"));
+          listing.b.players[0].mana = lots();
+          EXPECT("Exorcise is listed for it", listed(listing, robot), others == 1);
+          EXPECT("Exorcise it", h.play(0, "Exorcise", {at(robot)}), others == 1);
+      }
+      for (bool another : {false, true}) {   // the sorcery being cast no longer counts for a Lhurgoyf
+          G h = g;
+          const int goyf = field(h, 1, "Barrowgoyf");
+          for (const char* name : {"Forest", "Sol Ring", "Grizzly Bear"}) h.grave(1, name);
+          if (another) h.grave(1, "Ponder");
+          h.grave(0, "Exorcise");
+          EXPECT("4 power with the sorcery", h.power(goyf), 4);
+          h.b.players[0].graveyard_play_turn = h.b.turn_number;
+          h.b.players[0].mana = lots();
+          EXPECT("cast from the graveyard", listed(h, goyf), another);
+      } }
 }
 PROBE_MAIN
 #undef NEW

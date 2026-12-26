@@ -305,6 +305,7 @@ std::vector<int> shares_at(int total, int parts, count position) {
 // no legal choice.
 std::vector<std::vector<target>> target_choices(const Battle& b, int controller, const std::vector<target_spec>& specs,
                                              int casting_id) {
+    const casting_card on_stack(casting_id);
     if (specs.empty()) return {{}};
     const auto universe = target_universe(b, controller);
     // The choices for each target, or for a whole run of targets whose order doesn't matter ("X target

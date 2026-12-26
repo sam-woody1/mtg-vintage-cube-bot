@@ -174,6 +174,7 @@ struct search {
     const step_hint& hint;
     const std::string& goal;
     int node_cap;
+    std::size_t share = 60;   // matching states to keep
     int nodes = 0;
     std::vector<Battle> found;
     std::set<std::string> reached;
@@ -195,21 +196,28 @@ struct search {
     static std::string key(const Battle& b) {
         std::ostringstream s;
         for (int turn : b.extra_turns) s << 't' << turn;
-        for (const auto& each : b.continuous_effects) s << 'c' << each.target_id << ',' << each.timestamp;
+        for (const auto& each : b.continuous_effects) {
+            s << 'c' << each.target_id << ',' << each.timestamp << ',' << static_cast<int>(each.change.ability) << ',' << each.change.colors << ',' << each.change.shield.colors;
+            for (const auto& type : each.change.subtypes) s << type;
+        }
         for (const auto& each : b.cast_permissions) s << 'p' << each.object_id;
         for (const auto& each : b.delayed_triggers) s << 'd' << each.object_id << ',' << each.ability_index;
         for (const auto& each : b.linked_exiles) s << 'l' << each.source_object_id << ',' << each.card;
+        for (const auto& each : b.combat_restrictions) s << (each.cant_block ? "k" : "u") << each.object_id << "," << each.controller;
+        for (int id : b.must_attack_player) s << "m" << id;
+        for (int id : b.damage_by_toughness) s << "o" << id;
         for (int id : b.exile_if_dies) s << 'x' << id;
         s << 'e' << b.emblems.size() << 'g' << b.turn_triggers.size() << 'r' << b.combat_restrictions.size() << 'n' << b.damage_prevention.size();
         for (const auto& p : b.players) {
-            s << '#' << p.lands_played_this_turn << ',' << p.graveyard_play_turn;
+            s << '#' << p.lands_played_this_turn << ',' << p.graveyard_play_turn << ',' << (p.permanent_left_turn == b.turn_number) << p.lost_life_this_turn
+              << p.gained_life_this_turn << ',' << p.cards_drawn_this_turn << ',' << p.spells_cast_this_turn << ',' << p.noncreature_spells_cast_this_turn;
             for (const auto& each : p.battlefield)
                 s << ' ' << each.id << (each.summoning_sick ? "s" : "") << each.attached_to << ',' << each.class_level << ',' << each.prepared << each.exerted_by;
         }
         return s.str();
     }
     void visit(const Battle& b, bool first) {
-        if (capped || found.size() >= 24) return;
+        if (capped || found.size() >= share) return;
         if (depth > 150) { capped = true; return; }
         struct deeper { int& value; explicit deeper(int& v) : value(v) { ++value; } ~deeper() { --value; } } level(depth);
         if (++nodes > node_cap) { capped = true; return; }
@@ -253,7 +261,7 @@ struct search {
                 const auto& name = hint.responses[responded].second;
                 ++responded;
                 for (const auto& action : legal_game_actions(ready))
-                    if (const int id = used_object(action); id != 0 && name_of(b, id) == name) {
+                    if (const int id = used_object(action); id != 0 && (name_of(b, id) == name || prepared_spell(b, action) == name)) {
                         Battle next = ready;
                         if (apply_game_action(next, action)) visit(next, false);
                     }
@@ -367,7 +375,7 @@ int main(int argc, char* argv[]) {
             p.library.clear(); p.hand.clear(); p.battlefield.clear(); p.graveyard.clear();
             p.mana = {};
             p.cards_drawn_this_turn = 0;
-            p.turns_started = 2;
+            p.turns_started = &p == &b.players[0] ? 2 : 1;   // turn 3 begins
         }
         return b;
     };
@@ -462,6 +470,8 @@ int main(int argc, char* argv[]) {
                     state.players[active].mana = {4, 4, 4, 4, 4, 4};
                     if (seed > 0) state.rng.seed(static_cast<unsigned>(seed));
                     search look{hint, goal, node_cap};
+                    // A fair share for each state, so that no early choice crowds out the others.
+                    look.share = std::max<std::size_t>(2, 60 / states.size());
                     look.loose_goal = loose_order(goal);
                     look.visit(state, true);
                     nodes += look.nodes;
@@ -470,7 +480,6 @@ int main(int argc, char* argv[]) {
                     for (auto& each : look.found) next.push_back(std::move(each));
                     for (auto& each : look.loose) loose.push_back(std::move(each));
                     reached.insert(look.reached.begin(), look.reached.end());
-                    if (next.size() >= 24) break;
                 }
                 if (was_capped || !loose.empty()) break;
             }

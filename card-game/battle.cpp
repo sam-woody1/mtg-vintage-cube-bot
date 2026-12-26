@@ -560,6 +560,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     const int x = counted_x ? choice.replicate : base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     if (form.most_mana_value >= 0 && card_filter_subject(definition, player_index, x).mana_value > form.most_mana_value)
         return false;
+    std::optional<casting_card> on_stack(std::in_place, object.id);
     auto captured = capture_targets(b, targets_needed(definition, effect_event::cast, 1, 0, *modes,
                                                       counted_target_slots(definition, effect_event::cast, 1, x,
                                                                            choice.division.size())),
@@ -627,6 +628,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, extra->sacrifices,
                                                            choice.sacrifice_ids);
     if (!sacrifices) return false;
+    on_stack.reset();
     if (form.prepared_id > 0) {
         if (b.step == turn_step::game_over || b.zone_moves) return false;
         // A copy: nothing moves (rule 707.10). Casting it makes the permanent unprepared.
