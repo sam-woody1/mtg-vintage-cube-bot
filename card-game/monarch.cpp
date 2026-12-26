@@ -34,6 +34,7 @@ const std::string engine_detail::monarch_rules_name = "The Monarch";
 void engine_detail::become_monarch(Battle& b, int player) {
     if (b.step == turn_step::game_over || player < 0 || player > 1 || b.monarch == player) return;
     b.monarch = player;
+    ++b.times_monarch[player];
     // "Until an opponent becomes the monarch" (Palace Jailer): those cards return now.
     std::vector<zone_move> moves;
     auto& links = b.linked_exiles;

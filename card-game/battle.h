@@ -205,6 +205,7 @@ struct Battle {
     };
     std::map<int, known_copiable> last_known_copiable;
     int monarch = -1;   // the player who is the monarch (rule 724), or -1 while there is none
+    int times_monarch[2] = {0, 0};   // how often each player has become the monarch (rule 610.3b)
     // Lane V: day and night (rule 726). Neither until a daybound or nightbound permanent is on the
     // battlefield; then it changes as each untap step begins, by the spells the previous turn's
     // active player cast (last_turn_player).

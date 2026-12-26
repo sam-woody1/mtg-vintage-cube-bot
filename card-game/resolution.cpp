@@ -1868,7 +1868,7 @@ void cascade_to_bottom(Battle& b, resolution_progress& progress) {
     for (int id : still) {
         zone_destination bottom{zone::library};
         bottom.library_bottom = true;
-        bottom.library_random = true;
+        bottom.library_random = still.size() > 1;
         engine_detail::move_card(b, id, bottom);
     }
 }
@@ -2365,10 +2365,17 @@ void engine_detail::resume_resolution(Battle& b) {
             if (!progress.exiled_choice) {
                 std::map<std::string, int> names;   // by name, so the order tells nothing
                 const auto offer = [&](const auto& objects) {
-                    for (const auto& each : objects)
-                        if (each.identity.owner == entry.controller && !each.source->token &&
-                            !each.source->has_type(card_type::land))
-                            names.emplace(each.source->card_name, each.id);
+                    for (const auto& each : objects) {
+                        const card* named = &*each.source;
+                        if constexpr (std::is_same_v<std::decay_t<decltype(each)>, permanent>)
+                            if (each.manifested) {   // it has no name; its controller knows the card
+                                if (each.controller != entry.controller) continue;
+                                named = &*each.whole_card;
+                            }
+                        if (each.identity.owner == entry.controller && !named->token &&
+                            !named->has_type(card_type::land))
+                            names.emplace(named->card_name, each.id);
+                    }
                 };
                 offer(player.hand);
                 offer(player.graveyard);
@@ -2385,7 +2392,10 @@ void engine_detail::resume_resolution(Battle& b) {
             }
             const int named_id = std::exchange(progress.exiled_choice, std::nullopt).value_or(0);
             const auto location = locate_card(b, named_id);
-            const std::string name = location ? definition_at(b, *location).card_name : std::string{};
+            const permanent* hidden = find_permanent(b, named_id);
+            const std::string name = !location ? std::string{}
+                                     : hidden && hidden->manifested ? hidden->whole_card->card_name
+                                                                    : definition_at(b, *location).card_name;
             ++progress.next_effect;
             std::vector<zone_move> moves;
             std::vector<int> taken;
@@ -3024,6 +3034,10 @@ void engine_detail::resume_resolution(Battle& b) {
             continue;
         // "Until this leaves the battlefield" does nothing once the source has left (rule 610.3c).
         if (instruction.link == exile_link::until_source_leaves && !find_permanent(b, entry.source_object_id)) continue;
+        // "Until an opponent becomes the monarch": one has since it triggered (rule 610.3b).
+        if (instruction.link == exile_link::until_opponent_monarch &&
+            b.times_monarch[1 - entry.controller] > entry.times_opponent_monarch)
+            continue;
         // "If the token isn't a creature, it becomes ...": every token, if a replacement effect made more.
         if (instruction.target == target_kind::created_token && instruction.action == effect_action::apply_continuous)
             for (int player = 0; player < 2; ++player)

@@ -166,7 +166,7 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     // The player knows where the cards that stay are, unless they went to the bottom at random.
     auto& seen = b.players[player].library_seen_by[player];
     seen.insert(seen.end(), choice.top.begin(), choice.top.end());
-    if (!spec.bottom_random) seen.insert(seen.end(), choice.bottom.begin(), choice.bottom.end());
+    if (!spec.bottom_random || choice.bottom.size() < 2) seen.insert(seen.end(), choice.bottom.begin(), choice.bottom.end());
     // Cards leaving the library wait on top and then move together.
     library.insert(library.end(), std::make_move_iterator(looked.begin()), std::make_move_iterator(looked.end()));
     std::vector<zone_move> moves;

@@ -84,6 +84,14 @@ struct permanent : card_instance {
     bool copy_until_end_of_turn = false;
     card_ref copy_turn_base{};
     bool copy_turn_base_copied = false;
+    // What belongs to its own abilities, set aside while it is a copy until end of turn (rule 607.5): gained keys,
+    // and the choices made as it entered. (Its links in Battle::linked_exiles carry its ID negated meanwhile.)
+    struct own_choices {
+        std::vector<int> gained_abilities{};
+        std::map<int, int> gained_at{};
+        int chosen_player = -1;
+        std::string chosen_name{};
+    } set_aside{};
     // Lane V: what "as this enters, choose ..." chose (rule 614.12): a player (-1: none), or a card
     // name or basic land type ("": none). A new object starts without a choice.
     // Lane V, hideaway: card_identity::id of the cards this permanent's hideaway exiled.

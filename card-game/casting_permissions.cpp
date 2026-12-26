@@ -84,6 +84,7 @@ bool may_look_at_exiled(const Battle& b, int viewer, const card_instance& object
         }))
         return true;
     if (viewer < 0 || viewer > 1) return false;
+    if (object.looked_at_by[viewer]) return true;
     const auto& field = b.players[viewer].battlefield;
     return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
         return std::find(each.hidden_cards.begin(), each.hidden_cards.end(), object.identity.id) != each.hidden_cards.end();

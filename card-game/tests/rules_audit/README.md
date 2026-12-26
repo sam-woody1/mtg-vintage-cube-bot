@@ -23,6 +23,7 @@ Each `.inc` file is a probe: it sets up positions, prints one line for each chec
 | `samples1`, `samples2` | 138 situations from randomly drawn card triples, predicted from the card texts before running them |
 | `leaving` | the source or target leaves, or changes hands, while its ability waits on the stack |
 | `reading` | found by reading the engine line by line: wrong player, stale values, protection, copies of triggers |
+| `knowledge` | what a player may know: seen hand and library cards, face-down exile, and random games where every hidden card is swapped |
 | `recorded` | 56 seeded games of random cube cards that must stay exactly the same |
 
 The `recorded` games play 20,520 actions and offer the engine 53,000 slightly wrong ones. A hash of every listed

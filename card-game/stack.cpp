@@ -227,8 +227,25 @@ void engine_detail::counter_spell(Battle& b, int id, spell_destination destinati
     request_card_move(b, id, to);
 }
 
+namespace {
+// What a player may look at now they keep knowing: cards exiled face down (rule 406.3) and the top card of their
+// library (Bolas's Citadel).
+void remember_looks(Battle& b) {
+    for (int viewer = 0; viewer < 2; ++viewer) {
+        for (auto& object : b.exile)
+            if (object.face_down && may_look_at_exiled(b, viewer, object)) object.looked_at_by[viewer] = true;
+        Player& player = b.players[viewer];
+        if (player.library.empty() || !may_play_from_library_top(b, viewer)) continue;
+        auto& seen = player.library_seen_by[viewer];
+        const int top = player.library.back().id;
+        if (std::find(seen.begin(), seen.end(), top) == seen.end()) seen.push_back(top);
+    }
+}
+}
+
 void engine_detail::grant_priority(Battle& b, int player) {
     if (b.step == turn_step::game_over) return;
+    remember_looks(b);
     auto& priority = b.priority;
     priority.holder = -1;
     priority.one_pass = false;

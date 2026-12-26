@@ -225,6 +225,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         entry.returned_creature = object->returned_creature;
     if (const auto location = engine_detail::locate_card(b, source_id))
         entry.source_owner = engine_detail::identity_at(b, *location).owner;
+    entry.times_opponent_monarch = b.times_monarch[1 - controller];
     // "When you cast this spell": the spell as cast, for copying it once it has left the stack.
     if (own_spell) entry.cast_spell = std::make_shared<const stack_entry>(*own_spell);
     b.priority.pending.push_back(std::move(entry));

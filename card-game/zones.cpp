@@ -133,12 +133,29 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         }
     // Lane S: a dies trigger knows its source by the card's new ID ("a copy of it": as it last existed).
     if (from.area == zone::battlefield) b.last_known_copiable[new_id] = b.last_known_copiable[object.id];
-    object.id = new_id;
+    const int old_id = std::exchange(object.id, new_id);
     // Both players see a card that goes to a hand from a zone where it was public, or revealed.
     const bool seen = to.revealed || from.area == zone::battlefield || from.area == zone::graveyard ||
-                      from.area == zone::stack || (from.area == zone::exile && !object.face_down);
+                      from.area == zone::stack ||
+                      (from.area == zone::exile && (!object.face_down || object.seen_in_hand));
     object.face_down = to.area == zone::exile && to.face_down;
+    object.looked_at_by[0] = object.looked_at_by[1] = object.seen_in_hand = false;
     auto& owner = b.players[object.identity.owner];
+    if (from.area == zone::hand) {
+        auto& known = owner.hand_seen_by_opponent;
+        const bool was_known = std::find(known.begin(), known.end(), old_id) != known.end();
+        if (object.face_down) object.seen_in_hand = was_known;
+        // Put back unseen (Brainstorm): it could be any of them, so the opponent is sure of none that stay.
+        else if (to.area == zone::library && !to.revealed) known.clear();
+        // Two cards with one name look the same: the opponent can't tell whether the one they had seen was played.
+        else if (!was_known)
+            for (const auto& each : owner.hand) {
+                const auto twin = std::find(known.begin(), known.end(), each.id);
+                if (twin == known.end() || each.source->card_name != object.source->card_name) continue;
+                known.erase(std::remove(known.begin(), known.end(), each.id), known.end());   // it may be listed twice
+                break;
+            }
+    }
     const int controller = to.controller == -1 ? object.identity.owner : to.controller;
     switch (to.area) {
         case zone::library:
@@ -550,6 +567,49 @@ void engine_detail::set_copied_stats(card& copy, int power, int toughness) {
                   statics.end());
 }
 
+namespace {
+// "This Saga gains ..." has no duration (rule 611.2a): the permanent keeps those activated and mana abilities when it
+// starts or stops being a copy. They join its new values under keys of their own, and it counts as copied, so that
+// its card is unchanged when it leaves. Being harnessed goes with The Mind Stone's text instead.
+constexpr int carried_key = 100;
+void carry_gained(permanent& object, const card_ref& before) {
+    const auto held = std::exchange(object.gained_abilities, {});
+    const auto when = std::exchange(object.gained_at, {});
+    card values = *object.source;
+    const auto carry = [&](auto ability, auto& to) {   // its new index, or 0
+        if (ability.gained == 0 || std::find(held.begin(), held.end(), ability.gained) == held.end()) return 0;
+        const int old_key = ability.gained;
+        if (old_key < carried_key) {
+            ability.gained += carried_key;
+            ability.index += carried_key;
+        }
+        if (std::find(object.gained_abilities.begin(), object.gained_abilities.end(), ability.gained) !=
+            object.gained_abilities.end())
+            return 0;
+        object.gained_abilities.push_back(ability.gained);
+        const auto at = when.find(old_key);
+        object.gained_at[ability.gained] = at == when.end() ? 0 : at->second;
+        if (std::any_of(to.begin(), to.end(), [&](const auto& each) { return each.gained == ability.gained; })) return 0;
+        to.push_back(ability);
+        return to.back().index;
+    };
+    for (const auto& ability : before->mana_abilities) carry(ability, values.mana_abilities);
+    for (const auto& ability : before->activated_abilities) {
+        const int index = carry(ability, values.activated_abilities);
+        if (index == 0) continue;
+        for (auto each : before->effects) {
+            if (each.event != effect_event::activated || each.ability_index != ability.index) continue;
+            each.ability_index = index;
+            values.effects.push_back(std::move(each));
+        }
+    }
+    if (object.gained_abilities.empty()) return;
+    if (!object.copied) object.uncopied = object.source;
+    object.copied = true;
+    object.source = card_ref{std::move(values)};
+}
+}
+
 bool engine_detail::become_copy(Battle& b, int object_id, const card_ref& values, bool until_end_of_turn) {
     permanent* object = find_permanent(b, object_id);
     if (!object) return false;
@@ -557,10 +617,18 @@ bool engine_detail::become_copy(Battle& b, int object_id, const card_ref& values
         object->copy_until_end_of_turn = true;
         object->copy_turn_base = object->source;
         object->copy_turn_base_copied = object->copied;
+        object->set_aside = {object->gained_abilities, object->gained_at, object->chosen_player, object->chosen_name};
+        object->chosen_player = -1;
+        object->chosen_name.clear();
+        for (auto& link : b.linked_exiles)
+            if (link.source_object_id == object_id && !link.on_leave && link.until_monarch_opponent_of < 0)
+                link.source_object_id = -object_id;
     }
+    const card_ref before = object->source;
     if (!object->copied) object->uncopied = object->source;
     object->copied = true;
     object->source = card_ref{copiable_values(values, object->source->token)};
+    carry_gained(*object, before);
     return true;
 }
 
@@ -568,11 +636,28 @@ void engine_detail::end_turn_copies(Battle& b) {
     for (auto& player : b.players)
         for (auto& object : player.battlefield) {
             if (!object.copy_until_end_of_turn) continue;
+            const card_ref before = object.source;
             object.source = object.copy_turn_base;
             object.copied = object.copy_turn_base_copied;
             if (!object.copied) object.uncopied = card_ref{};
             object.copy_until_end_of_turn = false;
             object.copy_turn_base = card_ref{};
+            // Its own abilities find what belongs to them again; what the copied ones chose or exiled is lost.
+            const auto own = std::exchange(object.set_aside, {});
+            carry_gained(object, before);
+            for (int key : own.gained_abilities) {
+                if (key >= carried_key) continue;   // carried along already
+                object.gained_abilities.push_back(key);
+                object.gained_at[key] = own.gained_at.count(key) ? own.gained_at.at(key) : 0;
+            }
+            object.chosen_player = own.chosen_player;
+            object.chosen_name = own.chosen_name;
+            auto& links = b.linked_exiles;
+            links.erase(std::remove_if(links.begin(), links.end(), [&](const linked_exile& link) {
+                            return link.source_object_id == object.id && !link.on_leave && link.until_monarch_opponent_of < 0;
+                        }), links.end());
+            for (auto& link : links)
+                if (link.source_object_id == -object.id) link.source_object_id = object.id;
         }
 }
 

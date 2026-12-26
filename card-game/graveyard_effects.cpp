@@ -20,7 +20,7 @@ void graveyard_to_bottom(Battle& b, int player) {
     for (const auto& each : b.players[player].graveyard) ids.push_back(each.id);
     engine_rng::shuffle(ids, b.rng);
     zone_destination bottom{zone::library, -1, true};
-    bottom.library_random = true;
+    bottom.library_random = ids.size() > 1;
     for (int id : ids) engine_detail::move_card(b, id, bottom);
 }
 }

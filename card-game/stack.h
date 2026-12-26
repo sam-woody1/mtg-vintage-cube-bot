@@ -89,6 +89,7 @@ struct stack_entry {
     // Lane Y: the card in hand (ninjutsu) or graveyard (stays_in_graveyard) the ability came from, and what the returned creature was attacking (0: the player).
     int hand_card_id = 0;
     int ninja_planeswalker = 0;
+    int times_opponent_monarch = 0;   // a trigger: Battle::times_monarch of its controller's opponent as it triggered
     // A copy of a spell (a prepared permanent's prepare spell): no physical card. It ceases to
     // exist when it leaves the stack (rule 707.10a).
     bool copy = false;
