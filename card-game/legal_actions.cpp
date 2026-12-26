@@ -420,9 +420,13 @@ struct lister {
     // mana cost this way of casting pays instead of the printed one (a graveyard or permission
     // cost), or null; its X and Phyrexian symbols are the ones chosen. `escape`: other graveyard
     // cards exiled as part of an escape cost. `retrace`: a land card is discarded as well (rule 702.81a).
+    // `increase`: what the permission it is cast with adds to the cost (Elite Spellbinder).
     std::vector<cost_choice> spell_costs(const card& definition, int spell_id, bool alternatives,
-                                         const mana_cost* paid, int escape = 0, bool retrace = false) const {
+                                         const mana_cost* paid, int escape = 0, bool retrace = false,
+                                         int increase = 0) const {
         const auto& state = b.players[player];
+        const bool from_graveyard = std::any_of(state.graveyard.begin(), state.graveyard.end(),
+                                                [spell_id](const card_instance& each) { return each.id == spell_id; });
         std::vector<const cost_option*> options{nullptr};
         const cost_option* kicker = nullptr;
         const cost_option* buyback = nullptr;
@@ -520,7 +524,10 @@ struct lister {
                 else if (definition.x_life_cost) xs = x_values(state.life, opponent_life());
                 const auto phyrexian = phyrexian_choices(base.phyrexian_count());
                 // What delve and improvise may pay: the generic mana after taxes and reductions.
-                const int generic = adjusted_spell_cost(b, player, definition, base).generic_cost;
+                mana_cost raised = base;
+                raised.generic_cost += increase;
+                const int generic = std::max(0, adjusted_spell_cost(b, player, definition, raised).generic_cost -
+                                                    (from_graveyard ? graveyard_spell_reduction(b, player) : 0));
                 for (const auto& chosen_modes : modes) {
                     // Lane Q: a kicker spell's mode follows the kicker (Tear Asunder).
                     if (definition.modes && definition.modes->kicker_picks &&
@@ -634,7 +641,7 @@ struct lister {
     // Each way to cast `definition`: `make(targets, choice)` builds the action.
     template <class Make>
     void spells(const card& definition, int spell_id, bool alternatives, cost_choice base, Make make,
-                const mana_cost* paid = nullptr, int escape = 0, bool retrace = false) const {
+                const mana_cost* paid = nullptr, int escape = 0, bool retrace = false, int increase = 0) const {
         // Lane Y: an Arcane spell may have one other card's effects spliced onto it.
         if (base.splice_ids.empty() && definition.has_subtype("Arcane"))
             for (const auto& object : b.players[player].hand) {
@@ -643,15 +650,15 @@ struct lister {
                 if (!merged) continue;
                 cost_choice spliced = base;
                 spliced.splice_ids = {object.id};
-                spells(*merged, spell_id, alternatives, spliced, make, paid, escape, retrace);
+                spells(*merged, spell_id, alternatives, spliced, make, paid, escape, retrace, increase);
             }
         if (alternatives && !definition.bestowed &&   // lane Y: bestow
             std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                         [](const cost_option& option) { return option.kind == cost_option_kind::bestow; }))
-            spells(bestowed_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace);
+            spells(bestowed_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace, increase);
         if (!definition.overload_effects.empty() && alternatives)   // lane Y: overload
-            spells(overloaded_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace);
-        for (auto choice : spell_costs(definition, spell_id, alternatives, paid, escape, retrace)) {
+            spells(overloaded_definition(definition), spell_id, alternatives, base, make, paid, escape, retrace, increase);
+        for (auto choice : spell_costs(definition, spell_id, alternatives, paid, escape, retrace, increase)) {
             choice.splice_ids = base.splice_ids;
             choice.adventure = base.adventure;
             choice.back_face = base.back_face;
@@ -751,7 +758,9 @@ struct lister {
             for (int id : waterbend_candidates(b, player, ability.tap_source ? source_id : 0))
                 (mana_abilities_of(b, *find_permanent(b, id)).empty() ? plain : producing).push_back(id);
             plain.insert(plain.end(), producing.begin(), producing.end());
-            const int most = std::min(ability.mana.generic_cost, static_cast<int>(plain.size()));
+            const int generic = std::min(ability.mana.generic_cost,
+                                         activation_mana_cost(b, player, ability, source, &definition).generic_cost);
+            const int most = std::min(generic, static_cast<int>(plain.size()));
             if (most > 0) crews.emplace_back(plain.begin(), plain.begin() + most);
         }
         if (ability.tap_filter) {   // lane Y
@@ -856,7 +865,7 @@ struct lister {
             spells(face, object->id, permission.terms.alternatives && !permission.alternate_cost, form,
                    [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return permitted_cast_action{object->id, permission.id, targets, std::nullopt, choice};
-            }, permission.alternate_cost ? &*permission.alternate_cost : nullptr);
+            }, permission.alternate_cost ? &*permission.alternate_cost : nullptr, 0, false, permission.terms.cost_increase);
         });
     }
 
@@ -913,9 +922,15 @@ struct lister {
                 // Lane U (Lurrus): once during each of your turns, for its mana cost or an alternative one.
                 // (Lane Y: or mayhem.)
                 if (!mine) return;
-                const bool other_way = own || any_card;
-                if (!other_way && graveyard_cast_source(b, player, face)) spells(face, object.id, true, form, make);
-                else if (!other_way && has_mayhem(b, player, object)) spells(face, object.id, false, form, make);
+                const bool mayhem = !any_card && has_mayhem(b, player, object);
+                const bool other_way = own || any_card || mayhem;
+                if (mayhem) {
+                    cost_choice printed = form;
+                    printed.graveyard_play = own.has_value();   // not its own flashback or escape
+                    spells(face, object.id, false, printed, make);
+                } else if (!other_way && graveyard_cast_source(b, player, face)) {
+                    spells(face, object.id, true, form, make);
+                }
                 for (int source : other_grants(face, other_way)) {   // by a permission named by the player
                     cost_choice by = form;
                     by.graveyard_source = source;
@@ -1098,7 +1113,12 @@ struct lister {
             if (ids.empty()) continue;
             for (int walker : planeswalkers) attack(attack_action{ids, std::vector<int>(ids.size(), walker)});
         }
-        for (const auto& row : product(ways, attack_sets)) attack(as_attack(row));
+        for (const auto& row : product(ways, attack_sets)) {
+            auto action = as_attack(row);
+            // The same creatures all at the player come before a split among the defenders.
+            if (!action.planeswalker_ids.empty()) attack(attack_action{action.attacker_ids});
+            attack(std::move(action));
+        }
     }
 
     void blockers() const {

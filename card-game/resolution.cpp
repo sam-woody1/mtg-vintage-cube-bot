@@ -2313,6 +2313,7 @@ void engine_detail::resume_resolution(Battle& b) {
             } else if (!progress.picked.empty()) {
                 play_permission_terms terms;
                 terms.any_mana = true;
+                terms.alternatives = true;   // it sets no cost, so an alternative one may be paid (rule 118.9a)
                 grant_temporary_cast_permission(b, entry.controller, progress.picked.front(), std::nullopt, false, false,
                                                 terms);
             }

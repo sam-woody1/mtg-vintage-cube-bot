@@ -849,6 +849,11 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
                        targets, allocation, choice, false, form))
             return true;
     }
+    // Lane Y: mayhem: its mana cost and its own additional costs. Before a permission that can be used only once a
+    // turn, which the player names (graveyard_source) to use it instead.
+    if (choice.graveyard_source == 0 && has_mayhem(b, player_index, spell) &&
+        cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice, false, plain))
+        return true;
     // Lane U (Lurrus): "Once during each of your turns, you may cast a permanent spell with mana value
     // 2 or less from your graveyard": its mana cost and its own additional costs (Abhorrent Oculus's exiles).
     // Discards or exiles that are more than those belong to a way below.
@@ -863,10 +868,6 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
         }
     }
     if (choice.graveyard_source != 0) return false;
-    // Lane Y: mayhem: its mana cost and its own additional costs.
-    if (has_mayhem(b, player_index, spell) &&
-        cast_spell(b, player_index, *location, spell, spell.source->cost, false, targets, allocation, choice, false, plain))
-        return true;
     // Retrace from an emblem or a static ability (rule 702.81a): its mana cost, and a land card
     // discarded as well. The discard tells it apart from a granted escape's exiles.
     if (!choice.discard_ids.empty() && has_granted_retrace(b, player_index, whole)) {
