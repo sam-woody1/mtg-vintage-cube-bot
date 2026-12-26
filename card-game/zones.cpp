@@ -418,6 +418,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             } else if (!definition_at(b, *owner).token) {
                 game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
                 event.arrived = true;
+                event.batch = leaving_batch;
                 arrivals.push_back(event);
             }
         } else if (destination == zone::exile &&

@@ -19,7 +19,7 @@ Each `.inc` file is a probe: it sets up positions, prints one line for each chec
 | `gaps` | refused actions, rules that hold for one player only, and amounts exactly at their limit |
 | `found` (part of `gaps`) | one check or more for each bug found by comparing with Forge, by reading the official rulings and by playing every pair of cards |
 | `combos` | about 150 situations in which two or three cube cards meet in an unusual way, found by hunting for bugs in combinations |
-| `layers`, `fights`, `pauses` | about 300 more such situations: effects on effects, copies and linked cards; combat, triggers and paying; moves that wait for a choice |
+| `layers`, `fights`, `pauses`, `texts` | about 350 more such situations: effects on effects, copies and linked cards; combat, triggers and paying; moves that wait for a choice; rarely used wordings |
 | `recorded` | 56 seeded games of random cube cards that must stay exactly the same |
 
 The `recorded` games play 20,520 actions and offer the engine 53,000 slightly wrong ones. A hash of every listed

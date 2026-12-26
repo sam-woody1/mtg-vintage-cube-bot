@@ -59,8 +59,10 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
                                                                                        : nullptr;
     // "When this card is put into a graveyard from anywhere" is read from the card there, never from the permanent
     // it was (rule 603.6c). A token has no such card: it keeps the ability it had.
-    if (event.kind == trigger_event::put_into_graveyard && event.from == trigger_zone::battlefield && !source->token &&
-        (ability.condition.subject == trigger_subject::self && !ability.condition.from) != event.arrived)
+    // Other cards' "from anywhere" abilities (Moonshadow) don't look back either: they see the card as it is there.
+    if (event.kind == trigger_event::put_into_graveyard && event.from == trigger_zone::battlefield &&
+        (ability.condition.subject != trigger_subject::self || !source->token) &&
+        !ability.condition.from != event.arrived)
         return;
     // "Equipped creature has ward": the creature's ability, so its controller's (rule 702.21a). Ward and Kaldra
     // Compleat's "exile that creature".
@@ -345,6 +347,10 @@ void engine_detail::raise_event(Battle& b, const game_event& event) {
             const card_instance object = b.players[location->player].graveyard[location->index];
             trigger_from(b, object.source, object.identity.owner, object.id, event, true);
         }
+        for (const auto& player : b.players)
+            for (const auto& source : player.battlefield)
+                if (has_triggers(source.source) && has_printed_abilities(b, source))
+                    trigger_from(b, source.source, source.controller, source.id, event);
         return;
     }
     bool object_on_battlefield = false;

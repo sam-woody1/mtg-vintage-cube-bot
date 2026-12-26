@@ -625,6 +625,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             if (!whole->token && whole->transforms() && locate_card(b, *exiled)) {
                 zone_destination back{zone::battlefield};
                 back.transformed = true;
+                if (instruction.amount == 1) back.controller = entry.controller;   // "under your control" (Fable)
                 move_card(b, *exiled, back);
             }
             return must_wait();

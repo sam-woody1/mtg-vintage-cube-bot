@@ -42,6 +42,7 @@ std::vector<audit_probe> audit_probes_cards();
 std::vector<audit_probe> audit_probes_listing();
 std::vector<audit_probe> audit_probes_recorded();
 std::vector<audit_probe> audit_probes_gaps();
+std::vector<audit_probe> audit_probes_texts();
 std::vector<audit_probe> audit_probes_pauses();
 std::vector<audit_probe> audit_probes_fights();
 std::vector<audit_probe> audit_probes_layers();
@@ -65,6 +66,7 @@ int main(int argc, char** argv) {
         {"listing", audit_probes_listing()},
         {"recorded", audit_probes_recorded()},
         {"gaps", audit_probes_gaps()},
+        {"texts", audit_probes_texts()},
         {"pauses", audit_probes_pauses()},
         {"fights", audit_probes_fights()},
         {"layers", audit_probes_layers()},

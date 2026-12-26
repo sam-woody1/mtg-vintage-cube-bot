@@ -3009,8 +3009,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                 fail("return_top_graveyard_creature needs target 'you' and amount 0");
             break;
         case effect_action::exile_return_transformed:
-            if (t != target_kind::self || e.amount != 0)
-                fail("exile_return_transformed needs target 'self' and amount 0");
+            if (t != target_kind::self || (e.amount != 0 && e.amount != 1))
+                fail("exile_return_transformed needs target 'self' and amount 0 (its owner's control) or 1 (yours)");
             if (c.face != face_kind::transform) fail("only a transforming card's front returns transformed");
             break;
         case effect_action::transform:

@@ -3227,7 +3227,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1249, 1, 'triggered', 'create_token', 1, 'you', 1, NULL, NULL, 3161, NULL, NULL, NULL),
     (1249, 1, 'triggered', 'discard_chosen', 2, 'you', 2, 1, NULL, NULL, NULL, NULL, NULL),
     (1249, 2, 'triggered', 'draw', 0, 'you', 2, NULL, 'discarded', NULL, NULL, NULL, NULL),
-    (1249, 1, 'triggered', 'exile_return_transformed', 0, 'self', 3, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1249, 1, 'triggered', 'exile_return_transformed', 1, 'self', 3, NULL, NULL, NULL, NULL, NULL, NULL),
     (4249, 1, 'activated', 'create_token_copy', 0, 'creature', 1, NULL, NULL, NULL, 'nonlegendary you_control another',
          'haste', 1),
     (4249, 1, 'delayed', 'sacrifice_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL);
@@ -3255,7 +3255,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (4251, 1, 'activated', 'create_token', 1, 'you', 1, NULL, NULL, 3162, NULL, NULL),
     (1251, 1, 'triggered', 'exile_library_top', 3, 'you', 1, NULL, NULL, NULL, 'play', 'end_of_your_next_turn'),
     (1251, 1, 'triggered', 'add_mana', 0, 'you', 2, '{W}|{U}|{B}|{R}|{G}', NULL, NULL, NULL, NULL),
-    (1251, 1, 'triggered', 'exile_return_transformed', 0, 'self', 3, NULL, NULL, NULL, NULL, NULL);
+    (1251, 1, 'triggered', 'exile_return_transformed', 1, 'self', 3, NULL, NULL, NULL, NULL, NULL);
 
 -- ---------------------------------------------------------------------------
 -- Stage 7 part 6 (lane P): the remaining planeswalkers.
