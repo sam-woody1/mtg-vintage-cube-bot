@@ -61,6 +61,22 @@ target_link_libraries(fuzz_games PRIVATE card_engine Threads::Threads)
 card_game_warnings(fuzz_games)
 add_dependencies(fuzz_games card_database)
 
+# The draft simulator (see draft/README.md). Its database schema is compiled in.
+file(READ draft/schema.sql draft_schema)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/draft/schema.inc" "R\"SCHEMA(${draft_schema})SCHEMA\"")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS draft/schema.sql)
+get_filename_component(draft_database "${CMAKE_CURRENT_SOURCE_DIR}/../draft-data/drafts.db" ABSOLUTE)
+add_library(draft_simulator STATIC draft/describe.cpp draft/options.cpp draft/bots.cpp draft/program_agents.cpp draft/recorder.cpp draft/simulator.cpp)
+target_include_directories(draft_simulator PUBLIC draft PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/draft")
+target_link_libraries(draft_simulator PUBLIC card_engine PRIVATE card_game_sqlite Threads::Threads)
+card_game_warnings(draft_simulator)
+add_executable(draft_sim draft/main.cpp)
+target_link_libraries(draft_sim PRIVATE draft_simulator)
+target_compile_definitions(draft_sim PRIVATE DRAFT_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/draft" DRAFT_DATABASE="${draft_database}"
+    CARDS_DATABASE="${CMAKE_CURRENT_BINARY_DIR}/cards.db" CUBE_LIST="${CMAKE_CURRENT_SOURCE_DIR}/cube_implemented.txt")
+card_game_warnings(draft_sim)
+add_dependencies(draft_sim card_database)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(card_engine_tests
@@ -102,6 +118,24 @@ if(BUILD_TESTING)
     add_dependencies(rules_audit_tests card_database)
     foreach(group ${audit_groups})
         add_test(NAME rules_audit_${group} COMMAND rules_audit_tests ${group})
+    endforeach()
+
+    # The draft simulator; the parts that are scripts need node.
+    add_executable(draft_tests tests/draft/draft_tests.cpp)
+    target_link_libraries(draft_tests PRIVATE draft_simulator)
+    target_compile_definitions(draft_tests PRIVATE CARDS_DATABASE="${CMAKE_CURRENT_BINARY_DIR}/cards.db"
+        CUBE_LIST="${CMAKE_CURRENT_SOURCE_DIR}/cube_implemented.txt" DRAFT_TESTS="${CMAKE_CURRENT_SOURCE_DIR}/tests/draft")
+    card_game_warnings(draft_tests)
+    add_dependencies(draft_tests card_database)
+    find_program(NODE_PROGRAM node)
+    if(NODE_PROGRAM)
+        add_test(NAME draft_rest COMMAND draft_tests rest "${NODE_PROGRAM}")
+        add_test(NAME draft_helper COMMAND "${NODE_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/draft/helper_tests.mjs")
+    else()
+        add_test(NAME draft_rest COMMAND draft_tests rest)
+    endif()
+    foreach(part hidden hidden2 pause)
+        add_test(NAME draft_${part} COMMAND draft_tests ${part})
     endforeach()
 
     add_test(NAME replay_default COMMAND card-engine-replay)

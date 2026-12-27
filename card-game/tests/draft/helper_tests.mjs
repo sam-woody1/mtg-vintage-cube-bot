@@ -1,0 +1,85 @@
+// Tests helper.mjs against a pretend API: the message it sends, and what it does when things go wrong.
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const helper = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'draft', 'helper.mjs');
+let failed = 0, passed = 0;
+const check = (what, good) => { good ? ++passed : ++failed; if (!good) console.log(`FAILED: ${what}`); };
+
+let respond, requests = [];
+const server = http.createServer((request, response) => {
+  let body = '';
+  request.on('data', (d) => { body += d; }).on('end', () => { requests.push({ headers: request.headers, url: request.url, body: JSON.parse(body) }); respond(response, requests.length); });
+});
+await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+const url = `http://127.0.0.1:${server.address().port}/v1`;
+const stream = (response, reply, more = {}) => {
+  response.writeHead(200, { 'content-type': 'text/event-stream' });
+  for (const part of [reply.slice(0, 7), reply.slice(7)]) response.write(`data: ${JSON.stringify({ model: 'pretend-1', choices: [{ delta: { content: part, ...more } }] })}\n\n`);
+  response.end(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 50, completion_tokens: 9 } })}\n\ndata: [DONE]\n\n`);
+};
+
+async function ask(question, settings = {}, env = {}) {
+  requests = [];
+  const child = spawn(process.execPath, [helper], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...env } });
+  const answers = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  child.stdin.write(JSON.stringify({ type: 'hello', settings: { kind: 'api', url, model: 'pretend', retry_seconds: [0, 0], ...settings } }) + '\n');
+  child.stdin.write(JSON.stringify(question) + '\n');
+  const { value } = await answers.next();
+  child.stdin.end();
+  return JSON.parse(value);
+}
+
+const rules = { seats: 8, packs: 3, pack_size: 15, deck_size: 40, rounds: 3, wins_needed: 2 };
+const common = { seat: 3, rules, notes: 'my plan is blue', recent: [{ when: 'pack 1 pick 1', choice: 'Time Walk', thoughts: 'strong' }], problem: '' };
+const pick = { ...common, type: 'pick', key: 'pick:1:2', pack: 1, pick: 2, cards: [{ text: 'Mana Drain {U}{U}' }, { text: 'Shock {R}' }], pool: [{ text: 'Time Walk {1}{U}' }] };
+const game = { ...common, type: 'game', key: 'game:101:1:5', match: 101, game: 1, wins: 0, losses: 0, opponent: 'seat 6', deck: { Island: 9, 'Time Walk': 1 }, events: ['opponent: life 20 -> 18'], state: 'Turn 3', decision: 'priority', options: [{ kind: 'pass', text: 'Pass priority' }, { kind: 'play', text: 'Cast Time Walk #4' }] };
+const good = JSON.stringify({ thoughts: 'blue again', choice: 0, notes: 'new plan' });
+
+respond = (r) => stream(r, good, { reasoning: 'hm' });
+let a = await ask(pick, { key_env: 'PRETEND_KEY', effort: 'high' }, { PRETEND_KEY: 'k123' });
+check('the answer comes through', a.choice === 0 && a.notes === 'new plan' && a.thoughts === 'blue again');
+check('the call is reported', a.calls.length === 1 && a.calls[0].model === 'pretend-1' && a.calls[0].input_tokens === 50 && a.calls[0].reasoning === 'hmhm' && a.calls[0].reply === good);
+check('the key goes in the header and nowhere else', requests[0].headers.authorization === 'Bearer k123' && !JSON.stringify([requests[0].body, a]).includes('k123'));
+const sent = requests[0].body.messages.map((m) => m.content).join('\n');
+check('the message has the pack, the pool, the notebook and the latest decisions', ['0. Mana Drain', '1. Shock', '- Time Walk {1}{U}', 'my plan is blue', 'pack 1 pick 1: Time Walk (strong)', 'seat 3 of 8'].every((t) => sent.includes(t)));
+check('the form is sent', requests[0].body.response_format.json_schema.schema.required.includes('choice') && requests[0].body.reasoning_effort === 'high' && requests[0].url === '/v1/chat/completions');
+
+respond = (r) => stream(r, `<think>long</think>Sure:\n\`\`\`json\n${JSON.stringify({ thoughts: 't', choice: 1, until: 'my_main', notes: null })}\n\`\`\``);
+a = await ask(game);
+check('JSON is found among other words', a.choice === 1 && a.until === 'my_main' && a.notes === null && a.calls[0].reasoning === 'long');
+check('the game message', ['SINCE YOUR LAST DECISION:\nopponent: life 20 -> 18', '1. Cast Time Walk #4', '9 Island', 'against seat 6'].every((t) => requests[0].body.messages[1].content.includes(t)));
+
+respond = (r) => stream(r, JSON.stringify({ thoughts: '', main: [0, 2], plains: 0, island: 9, swamp: 8, mountain: 0, forest: 0, notes: null }));
+a = await ask({ ...common, type: 'deck', key: 'deck', pool: [{ text: 'A' }, { text: 'B' }, { text: 'C' }] });
+check('a deck', JSON.stringify([a.main, a.basics]) === '[[0,2],[0,9,8,0,0]]');
+
+respond = (r, n) => (n === 1 ? stream(r, 'I take Shock!') : stream(r, good));
+a = await ask(pick);
+check('an answer without JSON is asked for again, and kept', a.choice === 0 && a.calls.length === 2 && /JSON/.test(a.calls[0].error) && a.calls[0].reply === 'I take Shock!');
+
+respond = (r) => (requests.at(-1).body.response_format ? r.writeHead(400).end('no schemas here') : stream(r, good));
+a = await ask(pick);
+check('a server without schemas gets the form in words', a.choice === 0 && requests.at(-1).body.messages[1].content.includes('must fit this schema'));
+
+respond = (r) => r.writeHead(429).end('{"error":"slow down"}');
+a = await ask(pick);
+check('a usage limit stops at once', /^usage limit/.test(a.error) && requests.length === 1 && a.calls.length === 1);
+
+respond = (r, n) => (n < 3 ? r.writeHead(503).end('busy') : stream(r, good));
+a = await ask(pick);
+check('a busy server is tried again', a.choice === 0 && a.calls.length === 3);
+
+respond = (r) => r.writeHead(500).end('broken');
+a = await ask(pick);
+check('it gives up in the end', /500/.test(a.error) && requests.length === 3);
+
+a = await ask(pick, { key_env: 'NO_SUCH_KEY_HERE' });
+check('a missing key is named', /NO_SUCH_KEY_HERE/.test(a.error) && requests.length === 0);
+
+server.close();
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

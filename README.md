@@ -10,6 +10,8 @@ Zone moves track physical card identity, object identity, and ownership. Entry a
 
 `legal_game_actions` lists a capped, deterministic subset of the legal actions for the current decision (always including pass or decline where legal), which is the action space for training a model to play. `view_for` returns what one player may know about the game, with nothing hidden in it; see [What one player may see](card-game/README.md#what-one-player-may-see). `fuzz_games` plays seeded games between random policies with random decks of the playable cube cards and writes any failure as a replay; see [Legal actions and fuzzing](card-game/README.md#legal-actions-and-fuzzing).
 
+`draft_sim` drafts the cube and plays matches between any mix of agents: built-in bots, Claude Code, Codex, API models and your own programs. Each knows only what its seat may know, and every decision is recorded; see the [draft simulator](card-game/draft/README.md).
+
 The engine includes two [seeded replay decks](card-game/README.md#headless-actions-and-replay) built from a small singleton fixture pool and basic lands.
 
 To regenerate the audit and SQL registry, pass Scryfall's compressed Oracle JSONL snapshot and its source URL to the script from the project root.
