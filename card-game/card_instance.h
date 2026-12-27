@@ -35,7 +35,7 @@ struct card_instance {
     card_identity identity;
     bool face_down = false;    // exiled face down: no player may look at it (rule 406.3)
     // While it is exiled face down: who has been allowed to look at it (they may keep looking, rule 406.3), and
-    // whether the opponent of its owner had seen it in the hand it was exiled from.
+    // who remembers it from the hand it was exiled from: its owner, and the opponent if they had seen it there.
     bool looked_at_by[2] = {false, false};
-    bool seen_in_hand = false;
+    bool remembered_by[2] = {false, false};
 };

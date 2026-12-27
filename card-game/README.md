@@ -317,6 +317,22 @@ Forest and Mountain supplied separately. From the build directory, run
 `card-engine-replay 83` to play both decks through the action API and check
 that replay reaches the same result. The pilot is a deterministic test driver.
 
+## What one player may see
+
+`view_for(b, viewer)` in `player_view.h` returns a `player_view`: a copy of everything that player may know,
+and nothing else. Build a model's or bot's observation from it, never from `Battle`, which holds both hands and
+libraries.
+
+- Your hand in full; the opponent's hand size and the cards you are sure are in it.
+- Both libraries' sizes, the cards whose place you know, and the names of your own cards you can't place, sorted.
+- Permanents as every effect leaves them, the stack, graveyards, exile (a card that is face down to you has no
+  name), lasting effects, and this turn's counts.
+- The choice to make, if it is yours. For the opponent's choices you only see that they are choosing.
+
+Pick the action from `legal_game_actions(b, viewer)`: object IDs are the same in both. Don't feed a model the
+actions' request IDs, which count questions the opponent was asked. `format_player_view` writes a view as text.
+The engine has no turn limit; a game ends when a player wins or it is a draw.
+
 ## Legal actions and fuzzing
 
 `legal_game_actions(b)` lists a capped, deterministic subset of the legal actions for

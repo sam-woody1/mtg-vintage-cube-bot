@@ -88,9 +88,8 @@ cards from hand back on the library (Brainstorm, Jace, the Mind Sculptor), the o
 
 **Things training code must handle**
 - The engine has no turn limit and doesn't detect endless loops, so a harness must cap turns or actions.
-- There is no call that returns only what one player may see. `Battle` holds both hands and libraries. Build the
-  observation from public zones plus `known_hand_cards`, `known_library_cards` and `may_look_at_exiled`, and never give a
-  model the raw state. Leave out object and request IDs as well: they can hint at hidden cards.
+- `Battle` holds both hands and libraries, so never give a model the raw state. Build the observation from
+  `view_for` (`player_view.h`), and leave out the request IDs in the listed actions.
 - `known_hand_cards` lists only cards that are certain. After an unseen card goes from hand to library it lists none of
   the cards seen before, although a player would remember that most of them are still likely to be there.
 - `legal_game_actions` is capped (`legal_action_caps` in `game_actions.h`). A move outside the caps is legal but
