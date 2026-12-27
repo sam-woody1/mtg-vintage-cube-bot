@@ -68,3 +68,6 @@ Testing/
 .cache/
 
 .claude/worktrees/
+
+# Recorded drafts (card-game/draft)
+draft-data/

@@ -1,0 +1,15 @@
+{
+  "random": { "kind": "random" },
+  "heuristic": { "kind": "heuristic" },
+
+  "claude": { "kind": "claude-code", "model": "opus", "effort": "medium" },
+  "claude-fast": { "kind": "claude-code", "model": "haiku", "effort": "low" },
+  "chatgpt": { "kind": "codex", "effort": "medium" },
+  "chatgpt-fast": { "kind": "codex", "effort": "low" },
+
+  "local": { "kind": "api", "url": "http://localhost:11434/v1", "model": "qwen3:8b" },
+  "open-model": { "kind": "api", "url": "https://openrouter.ai/api/v1", "model": "deepseek/deepseek-chat", "key_env": "OPENROUTER_API_KEY" },
+
+  "my-bot": { "kind": "program", "command": ["python", "path/to/my_bot.py"] },
+  "my-model": { "kind": "trained-model", "command": ["python", "path/to/my_model.py"] }
+}
