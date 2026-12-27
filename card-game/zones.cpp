@@ -137,14 +137,18 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
     // Both players see a card that goes to a hand from a zone where it was public, or revealed.
     const bool seen = to.revealed || from.area == zone::battlefield || from.area == zone::graveyard ||
                       from.area == zone::stack ||
-                      (from.area == zone::exile && (!object.face_down || object.seen_in_hand));
+                      (from.area == zone::exile && (!object.face_down || object.remembered_by[1 - object.identity.owner]));
     object.face_down = to.area == zone::exile && to.face_down;
-    object.looked_at_by[0] = object.looked_at_by[1] = object.seen_in_hand = false;
+    object.looked_at_by[0] = object.looked_at_by[1] = false;
+    object.remembered_by[0] = object.remembered_by[1] = false;
     auto& owner = b.players[object.identity.owner];
     if (from.area == zone::hand) {
         auto& known = owner.hand_seen_by_opponent;
         const bool was_known = std::find(known.begin(), known.end(), old_id) != known.end();
-        if (object.face_down) object.seen_in_hand = was_known;
+        if (object.face_down) {
+            object.remembered_by[object.identity.owner] = true;
+            object.remembered_by[1 - object.identity.owner] = was_known;
+        }
         // Put back unseen (Brainstorm): it could be any of them, so the opponent is sure of none that stay.
         else if (to.area == zone::library && !to.revealed) known.clear();
         // Two cards with one name look the same: the opponent can't tell whether the one they had seen was played.

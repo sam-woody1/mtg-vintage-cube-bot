@@ -23,7 +23,7 @@ add_library(card_engine STATIC
     continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp legal_actions.cpp action_text.cpp graveyard_effects.cpp
     hand_choice.cpp library_look.cpp optional_choice.cpp protection.cpp color_choice.cpp mana_payment.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
     zone_replacements.cpp sacrifice_costs.cpp permanent_choice.cpp static_abilities.cpp triggers.cpp zones.cpp
-    spell_copies.cpp monarch.cpp auras.cpp sagas.cpp)
+    spell_copies.cpp monarch.cpp auras.cpp sagas.cpp player_view.cpp)
 target_compile_features(card_engine PUBLIC cxx_std_17)
 target_include_directories(card_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(card_engine PRIVATE card_game_sqlite)
@@ -93,7 +93,7 @@ if(BUILD_TESTING)
     add_test(NAME engine COMMAND card_engine_tests)
 
     # The rules audit's probes (tests/rules_audit/README.md): one test for each group, so they run side by side.
-    set(audit_groups c1 c2 c3 c4 c5 r1 r2 r3a r3b r4 r5a r5b cards listing recorded gaps combos layers fights pauses texts leftovers grids samples1 samples2 leaving reading knowledge)
+    set(audit_groups c1 c2 c3 c4 c5 r1 r2 r3a r3b r4 r5a r5b cards listing recorded gaps combos layers fights pauses texts leftovers grids samples1 samples2 leaving reading knowledge views)
     list(TRANSFORM audit_groups PREPEND tests/rules_audit/group_ OUTPUT_VARIABLE audit_sources)
     list(TRANSFORM audit_sources APPEND .cpp)
     add_executable(rules_audit_tests tests/rules_audit/rules_audit_main.cpp tests/test_support.cpp ${audit_sources})
