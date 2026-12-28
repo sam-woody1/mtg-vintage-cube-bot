@@ -86,6 +86,17 @@ void hidden_cards(unsigned first, unsigned last) {
                 for (const auto& each : options) one += each.text + "\n";
                 for (const auto& each : options_for(c, me, same)) two += each.text + "\n";
                 check("the choices show no hidden card (seed " + std::to_string(seed) + ")", one == two);
+                move_builder mine_built(b), theirs_built(c);
+                while (!mine_built.finished() && !theirs_built.finished()) {
+                    one.clear(), two.clear();
+                    for (const auto& each : options_for(b, mine_built, view)) one += each.text + "\n";
+                    for (const auto& each : options_for(c, theirs_built, same)) two += each.text + "\n";
+                    check("the steps of a move show no hidden card (seed " + std::to_string(seed) + ")", one == two);
+                    if (one != two) break;
+                    const auto next = rng() % mine_built.options().size();
+                    mine_built.choose(next);
+                    theirs_built.choose(next);
+                }
                 ++compared;
             }
             for (const auto& step : options[rng() % options.size()].steps) check("a listed choice can be made", apply_game_action(b, step));
@@ -405,6 +416,43 @@ void passing_ahead() {
     check("it stops at the next main phase", !ahead.wrong);
 }
 
+// An agent that asks for it can build any legal move step by step, and start over.
+void building_moves() {
+    struct builder : agent {
+        std::mt19937 rng{5};
+        long steps = 0, moves = 0, restarts = 0;
+        bool wrong = false;
+        bool builds_moves() const override { return true; }
+        answer pick(const pick_question&) override { return {}; }
+        answer build(const deck_question&) override { return {}; }
+        answer act(const game_question& q) override {
+            answer a;
+            const auto& last = q.options->back();
+            const int count = static_cast<int>(q.options->size());
+            if (q.building) {
+                ++steps;
+                wrong = wrong || !last.build || count < 3 || (q.built.empty() && !q.events.empty());
+                for (int i = 0; i + 1 < count; ++i) wrong = wrong || !(*q.options)[static_cast<std::size_t>(i)].part;
+                a.choice = static_cast<int>(rng() % static_cast<unsigned>(count));
+                restarts += a.choice + 1 == count;
+                return a;
+            }
+            for (const auto& each : q.recent) wrong = wrong || each.choice.rfind("Another move", 0) == 0 || each.choice.rfind("Start over", 0) == 0;
+            if (last.build) { ++moves; a.choice = count - 1; }   // without it after too many fresh starts
+            return a;
+        }
+    } one;
+    auto other = make_heuristic_agent();
+    std::vector<card_ref> deck;
+    for (const char* name : {"Lightning Bolt", "Monastery Swiftspear", "Goblin Welder", "Lion's Eye Diamond", "Fireblast"}) for (int i = 0; i < 4; ++i) deck.push_back(named(name));
+    for (int i = 0; i < 20; ++i) deck.push_back(named("Mountain"));
+    long games = 0;
+    for (unsigned seed = 1; seed <= 4; ++seed) games += play_one_game({{&one, other.get()}, {deck, deck}, seed, 0, 20000}).turns > 2;
+    check("a game can be played with built moves: " + std::to_string(one.moves) + " moves, " + std::to_string(one.steps) + " steps, " + std::to_string(one.restarts) + " fresh starts",
+          games == 4 && one.moves > 40 && one.steps > one.moves && one.restarts > 5);
+    check("and is asked for each step in turn", !one.wrong);
+}
+
 void stronger_than_random() {
     int wins = 0, games = 0;
     for (unsigned seed = 1; seed <= 3; ++seed) {
@@ -444,6 +492,7 @@ int main(int argc, char* argv[]) {
             lap("seats");
             endless_loops();
             passing_ahead();
+            building_moves();
             stronger_than_random();
             lap("heuristic");
             if (argc > 2) programs(argv[2]);

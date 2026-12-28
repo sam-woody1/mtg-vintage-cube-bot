@@ -103,6 +103,8 @@ struct zone_move_followup {
 };
 }
 
+struct loop_watch;
+
 struct Battle {
     Player players [2];
 
@@ -111,6 +113,15 @@ struct Battle {
     // first permanent sacrificed for mana since the player last did anything else (locked_battle).
     std::shared_ptr<const Battle> before_mana{};
     int before_mana_player = -1;
+    // Only within play_card and the like: the player making mana for the spell or ability just put on the stack
+    // (cost_choice::mana). No player has priority, and state-based actions and triggers wait.
+    int paying_player = -1;
+    bool pause_to_pay = false;   // payment_due_for: stop there and throw the payment_due
+    bool any_targets = false;    // payment_due_for: whatever its targets are
+    // Endless loops (endless_loops.h): the actions in a row that started nothing, and once there are many, the position
+    // the game is compared with.
+    int actions_since_choice = 0;
+    std::shared_ptr<const loop_watch> loop{};
 
     int active_player = 0;
     int turn_number = 0;      // incremented at the start of each turn

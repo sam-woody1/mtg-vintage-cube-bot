@@ -257,6 +257,60 @@ std::vector<option> options_for(const Battle& b, int player, const player_view& 
     return result;
 }
 
+namespace {
+std::string part_text(const Battle& b, const player_view& view, const object_index& objects, const move_option& part) {
+    const auto name = [&](int id) { return objects.name(id); };
+    const auto whole = [&](const game_action& action) { return action_text(view, objects, action); };
+    const card* about = part.card ? &part.card->get() : nullptr;
+    const auto way = part.number > 0 ? " (way " + std::to_string(part.number + 1) + " of doing so)" : std::string();
+    switch (part.part) {
+        case move_part::cast: {
+            const auto location = engine_detail::locate_card(b, part.id);
+            const bool as_other = location && about && engine_detail::definition_at(b, *location).card_name != about->card_name;
+            const auto cost = about ? mana_text(about->cost) : std::string();
+            return "Cast " + name(part.id) + (as_other ? " as " + about->card_name : "") + (cost.empty() ? "" : " " + cost) + way;
+        }
+        case move_part::activate:
+            for (const auto& each : about->activated_abilities)
+                if (each.index == part.ability) return "Activate ability " + std::to_string(each.index) + " of " + name(part.id) + " [cost: " + ability_cost_text(each) + "]" + way;
+            break;
+        case move_part::alternative_cost:
+            if (const auto* cost = about && part.number > 0 ? about->cost_option_at(part.number) : nullptr; cost && !mana_text(cost->mana).empty())
+                return "Pay alternative cost " + std::to_string(part.number) + " (" + mana_text(cost->mana) + ")";
+            break;
+        case move_part::additional_cost:
+            for (const auto& each : about->additional_choices)
+                if (each.position == part.number) {
+                    const auto n = std::to_string(each.amount);
+                    switch (each.kind) {
+                        case additional_cost_kind::sacrifice: return "Additional cost: sacrifice a permanent";
+                        case additional_cost_kind::discard: return "Additional cost: discard " + n;
+                        case additional_cost_kind::exile_graveyard: return "Additional cost: exile " + n + " from your graveyard";
+                        case additional_cost_kind::life: return "Additional cost: pay " + n + " life";
+                    }
+                }
+            break;
+        case move_part::make_mana:
+            return "Use " + name(part.id) + " for " + mana_text(part.pool) + cost_choice_text(objects, part.mana.choice);
+        case move_part::aim:
+            if (part.aimed.player_index >= 0 && part.aimed.permanent_id == 0) return part.aimed.player_index == view.viewer ? "Target yourself" : "Target the opponent";
+            if (part.aimed.player_index < 0 && !part.aimed.permanent_id && !part.aimed.stack_id && !part.aimed.graveyard_id && !part.aimed.exile_id)
+                return view.copy ? "Keep the target it has" : "No target";
+            break;
+        default: break;
+    }
+    return move_option_text(part, name, whole);
+}
+}
+
+std::vector<option> options_for(const Battle& b, const move_builder& building, const player_view& view) {
+    const object_index objects(view);
+    std::vector<option> result;
+    for (const auto& each : building.options()) result.push_back({{}, part_text(b, view, objects, each), false, each});
+    result.push_back({{}, "Start over: back to the first choices", true, std::nullopt});
+    return result;
+}
+
 bool nothing_to_decide(const std::vector<option>& options) {
     if (options.size() <= 1) return true;
     return pass_index(options) >= 0 && std::all_of(options.begin(), options.end(), [](const option& each) {

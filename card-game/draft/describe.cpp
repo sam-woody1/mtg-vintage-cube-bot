@@ -85,6 +85,11 @@ std::string cost_text(const object_index& objects, const cost_choice& c, const c
     if (!c.delve_ids.empty()) add("delving " + names(objects, c.delve_ids));
     if (!c.return_ids.empty()) add("returning " + names(objects, c.return_ids) + " to hand");
     if (!c.tap_ids.empty()) add("tapping " + names(objects, c.tap_ids));
+    if (!c.mana.empty()) {
+        std::vector<int> used;
+        for (const auto& each : c.mana) used.push_back(each.object_id);
+        add("making mana with " + names(objects, used) + " while paying");
+    }
     if (!c.splice_ids.empty()) add("splicing " + names(objects, c.splice_ids));
     if (c.counter_kind > 0) add("removing a counter of its kind number " + std::to_string(c.counter_kind) + " by name");
     return out;
@@ -584,6 +589,7 @@ std::string action_text(const player_view& view, const object_index& objects, co
     return std::visit(action_writer{view, objects}, action.payload);
 }
 
+std::string ability_cost_text(const activated_ability& ability) { return ability_cost(ability); }
 std::string cost_choice_text(const object_index& objects, const cost_choice& choice) { return cost_text(objects, choice, nullptr); }
 
 json action_json(const game_action& action) {

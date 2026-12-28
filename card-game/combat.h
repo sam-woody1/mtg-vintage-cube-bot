@@ -18,6 +18,11 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes,
                        const std::vector<int>& planeswalker_ids = {});
 bool declare_blockers(Battle& b, const std::vector<block>& blocks);
 
+namespace engine_detail {
+// Whether this creature could block that attacker, leaving aside how many blockers it needs.
+bool may_block(const Battle& b, const permanent& blocker, const permanent& attacker);
+}
+
 void end_combat_step(Battle& b);
 
 

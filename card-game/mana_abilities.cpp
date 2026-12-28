@@ -194,6 +194,7 @@ std::vector<mana_ability> hand_mana_abilities(const card& definition) {
 
 bool may_activate_mana_abilities(const Battle& b, int player) {
     if (player < 0 || player > 1) return false;
+    if (b.paying_player >= 0) return b.paying_player == player;
     // Also while casting a card as an ability resolves ("You may cast that card").
     const auto casting = optional_choice_for(b, player);
     return priority_player(b) == player || mana_payment_player(b) == player ||
@@ -202,7 +203,7 @@ bool may_activate_mana_abilities(const Battle& b, int player) {
 
 bool activate_mana_ability(Battle& b, int player, int object_id, int ability_index, int option,
                            const std::optional<mana_pool>& allocation, const cost_choice& choice) {
-    if (!may_activate_mana_abilities(b, player) || option < 0 || choice.counter_kind != 0) return false;
+    if (!may_activate_mana_abilities(b, player) || option < 0 || choice.counter_kind != 0 || !choice.mana.empty()) return false;
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location) return false;
 
@@ -228,7 +229,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     const auto lion = std::find_if(abilities.begin(), abilities.end(), [&](const mana_ability& item) {
         return item.index == ability_index && item.discard_hand;
     });
-    if (lion != abilities.end() && priority_player(b) != player) return false;
+    if (lion != abilities.end() && (b.paying_player >= 0 || priority_player(b) != player)) return false;
     const auto ability = std::find_if(abilities.begin(), abilities.end(), [&](const mana_ability& item) {
         return item.index == ability_index;
     });
@@ -272,7 +273,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
 
     if (ability->discard_hand) {
         b.before_mana.reset();   // "only as an instant": before any cast that follows
-    } else if ((ability->sacrifice_source || !sacrifices->empty()) && locked_battle(b, player) == nullptr &&
+    } else if ((ability->sacrifice_source || !sacrifices->empty()) && b.paying_player < 0 && locked_battle(b, player) == nullptr &&
                (priority_player(b) == player || optional_choice_player(b) == player)) {
         b.before_mana.reset();
         b.before_mana = std::make_shared<const Battle>(b);
@@ -358,7 +359,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
             engine_detail::start_mana_choice(b, player, types, same_types);
     }
     // Paying for something mid-resolution: triggers wait until a player next gets priority.
-    if (b.priority.resolving) return true;
+    if (b.priority.resolving || b.paying_player >= 0) return true;
     b.priority.one_pass = false;
     if (engine_detail::pending_game_event(b)) {   // a choice about a card moved to pay for it comes first
         engine_detail::grant_priority(b, player);
@@ -370,4 +371,25 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (moved || ability->life > 0 || ability->self_damage > 0) check_state_based_actions(b);
     if (engine_detail::pending_game_event(b)) engine_detail::grant_priority(b, player);
     return true;
+}
+
+bool engine_detail::make_mana_while_paying(Battle& b, int player, const std::vector<mana_step>& steps) {
+    b.paying_player = player;
+    const auto use = [&](const mana_step& step) {
+        if (!activate_mana_ability(b, player, step.object_id, step.ability_index, step.option, step.allocation, step.choice))
+            return false;
+        for (const int answer : step.answers) {
+            if (zone_choice_player(b) == player) {
+                if (!choose_zone_replacement(b, player, zone_choice_for(b, player)->id, answer)) return false;
+            } else if (event_choice_player(b) == player) {
+                if (!choose_game_event(b, player, event_choice_for(b, player)->id, answer)) return false;
+            } else {
+                return false;
+            }
+        }
+        return !pending_game_event(b);
+    };
+    const bool made = std::all_of(steps.begin(), steps.end(), use);
+    b.paying_player = -1;
+    return made;
 }

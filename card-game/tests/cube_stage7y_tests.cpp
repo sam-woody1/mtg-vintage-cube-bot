@@ -247,7 +247,9 @@ void test_cankerbloom(const std::vector<card>& deck, const std::vector<card>& al
     find_permanent(g.b, bear)->counters["+1/+1"] = 1;
     g.b.players[1].poison = 1;
     report(g.activate(0, other, 3, {}, pool_of(0, 0, 0, 0, 0, 1)), name, "{1}, sacrifice: proliferate");
-    for (int i = 0; i < 4 && !permanent_choice_for(g.b, 0); ++i) pass_pair(g.b);
+    for (int i = 0; i < 4 && !optional_choice_for(g.b, 0); ++i) pass_pair(g.b);
+    const auto poisoned = optional_choice_for(g.b, 0);
+    report(poisoned && choose_optional(g.b, 0, poisoned->request_id, true), name, "chooses the opponent");
     const auto choice = permanent_choice_for(g.b, 0);
     report(choice && choose_permanents(g.b, 0, choice->request_id, {bear}), name, "chooses the creature");
     resolve_pending(g.b);

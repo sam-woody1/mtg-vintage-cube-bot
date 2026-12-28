@@ -12,9 +12,9 @@ Goal: the engine plays by the rules, so training and benchmarks measure play and
 
 | Verdict | Rules | Cards |
 |---|---|---|
-| Right (`OK`) | 1,052 | 564 |
-| Was wrong or missing, now fixed (`FIXED`) | 118 | 90 |
-| Known limit (`LIMIT`) | 32 | 8 |
+| Right (`OK`) | 1,051 | 564 |
+| Was wrong or missing, now fixed (`FIXED`) | 121 | 90 |
+| Known limit (`LIMIT`) | 30 | 8 |
 | Only a definition (`DEF`) | 413 | |
 | Can't come up with two players and these cards (`NA`) | 1,568 | |
 
@@ -104,27 +104,40 @@ The new cards brought phasing, foretell, emerge, unearth, bargain, gift, impendi
 and connive on a creature that has left. Tarfire brought the card type Kindred, which the draft simulator had no name for:
 describing the card crashed it. That is fixed.
 
+## Simplifications removed on 2026-12-28
+
+- **Mana while casting** (601.2g, 602.2b): mana abilities can be used after a spell or ability is announced and its cost is
+  fixed, so a creature can be targeted and then sacrificed for the mana. Making the mana first still works.
+- **Proliferate** (701.34a): the player chooses which players with counters get another of each kind.
+- **Every legal move** can be made: a `move_builder` (`move_builder.h`) asks for a move one part at a time and leaves none
+  out. `legal_game_actions` is still capped. Random games compared the two at tens of thousands of decisions: no listed
+  move was missing from the builder's.
+- **Endless loops** (104.4b): a loop in which every step is forced ends the game in a draw. The engine compares positions
+  after 100 actions without a choice.
+
 ## Known limits
 
 **Things training code must handle**
-- The engine has no turn limit and doesn't detect endless loops, so a harness must cap turns or actions.
+- The engine has no turn limit. It ends a loop only if every step is forced. If a player could stop a loop but doesn't,
+  or something changes each round (life, counters), the game goes on, so a harness still needs a cap on actions. The
+  rule that a player must make a different choice to end such a loop (733.4 to 733.6) isn't enforced.
 - `Battle` holds both hands and libraries, so never give a model the raw state. Build the observation from
   `view_for` (`player_view.h`), and leave out the request IDs in the listed actions.
 - `known_hand_cards` lists only cards that are certain. After an unseen card goes from hand to library it lists none of
   the cards seen before, although a player would remember that most of them are still likely to be there.
-- `legal_game_actions` is capped (`legal_action_caps` in `game_actions.h`). A move outside the caps is legal but
-  never offered. It doesn't list other colours to pay generic or hybrid mana with, or other orders for cards put on
+- `legal_game_actions` is capped (`legal_action_caps` in `game_actions.h`). A bot that only picks from it is never
+  offered the legal moves outside the caps; one that uses a `move_builder` is. The list doesn't list other colours to pay generic or hybrid mana with, or other orders for cards put on
   the bottom (scry, mulligans, Dig Through Time, Stock Up). With many ways to delve, crew or tap for improvise and
   waterbend, a spread of them is listed.
 - Listing the actions takes most of the running time, and gets slower as the board grows.
 
 **Rules that aren't modelled**
-- Mana is made before a spell is cast, not during it. The cost is what it would have been, so this only changes the
-  order of actions.
-- Endless loops that no player can stop (104.4b) aren't noticed. None is known with these cards.
+- In a mana ability used while paying, damage that would have to be divided among prevention effects at that moment
+  can't be; that way of paying is refused, and the mana can be made before the spell instead.
+- The owner of several cards put into a graveyard together doesn't choose their order (404.3). Only Corpse Dance and
+  Shallow Grave could tell.
 - Figure of Fable's "protection from each of your opponents" stays with whoever activated it if the creature changes
   hands. The rules can be read either way.
-- Proliferate adds counters to a player whenever it can; the engine doesn't ask.
 - Some kinds of token have a slightly different name from the printed one (such as "Construct", "White Cat" and
   "White Soldier"), so that kinds with the same name stay apart. It makes no difference with these cards.
 
@@ -133,10 +146,11 @@ describing the card crashed it. That is fixed.
 | Run on the final code | Result |
 |---|---|
 | Release build | no warnings |
-| CTest | 39 of 39 pass |
-| Engine tests | 18,973 checks, 0 failures |
+| CTest | 40 of 40 pass |
+| Engine tests | 19,052 checks, 0 failures |
 | Rules audit suite (new, [tests/rules_audit](../card-game/tests/rules_audit/README.md)) | 8,023 checks, 0 failures |
 | Random games | 1,320 games of up to 40 turns before the new cards, 720 of up to 30 turns with them, 0 failures |
+| Random games with every move built step by step, or comparing the builder with the list | about 1,300 games of up to 30 turns, 0 failures |
 | Every pair of cards | 152,628 short games before the new cards, then all 66,825 pairs that include one, 0 failures |
 
 The audit suite holds the checks made during the audit, so the fixes stay fixed. It includes 4,000 random combats

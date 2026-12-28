@@ -2,7 +2,7 @@
 // legal_game_actions, with random 40-card decks of implemented cube cards and basic lands.
 //
 //   fuzz_games [--games N] [--first K] [--seed S] [--turns T] [--actions A] [--out DIR] [--db PATH]
-//              [--policy uniform|kinds] [--decks random|pairs]
+//              [--policy uniform|kinds|builder] [--decks random|pairs] [--compare N]
 //   fuzz_games --replay FILE
 //
 // Game g (K <= g < K + N) uses seed S + g for its decks, its shuffles and both policies, so a
@@ -13,6 +13,8 @@
 #include "game_actions.h"
 #include "auras.h"
 #include "continuous_effects.h"
+#include "endless_loops.h"
+#include "move_builder.h"
 
 #include <algorithm>
 #include <atomic>
@@ -38,7 +40,11 @@ struct options {
     int turn_cap = 60;
     // uniform: every listed action equally likely. kinds: first an action kind (pass, play, mana,
     // activate, ...) uniformly, then an action of that kind; it casts and activates far more often.
+    // builder: every move is built part by part with a move_builder, each option equally likely.
     std::string policy = "uniform";
+    // At one decision in this many (0: none), if the move_builder's moves can all be listed, legal_game_actions must
+    // offer none that isn't among them.
+    int compare = 0;
     // pairs: both decks hold eight copies of the same two cube cards and the mana for them. Game S + g plays
     // pair (S + g) modulo the number of pairs, so N consecutive games cover N pairs.
     bool pairs = false;
@@ -434,12 +440,31 @@ void on_crash(int) {
     _exit(3);
 }
 
+long compared = 0, too_many = 0;
+
 struct outcome {
     std::string failure;   // empty if the game was clean
     enum { won, drawn, turn_capped, action_capped, failed } kind = failed;
     std::size_t actions = 0;
     int turns = 0;
 };
+
+// Moves are the same if they lead to the same game.
+std::string compare_lists(const Battle& b, const std::vector<game_action>& listed) {
+    const auto built = engine_detail::every_built_move(b, false, 1500);
+    if (!built) { ++too_many; return {}; }
+    const auto after = [&](const game_action& action) {
+        Battle next = b;
+        if (!apply_game_action(next, action)) return std::string();
+        return engine_detail::loop_state(next);
+    };
+    std::set<std::string> reached;
+    for (const auto& each : *built) reached.insert(after(each));
+    ++compared;
+    for (const auto& each : listed)
+        if (!reached.count(after(each))) return "not built: " + format_game_action(each) + " (of " + std::to_string(built->size()) + " built)";
+    return {};
+}
 
 outcome play(const card_pool& pool, const options& opts, unsigned seed, std::map<std::string, long>& decisions) {
     game_record game;
@@ -501,7 +526,27 @@ outcome play(const card_pool& pool, const options& opts, unsigned seed, std::map
                     if (choices[i].payload.index() == kind) of_kind.push_back(i);
                 pick = of_kind[rng() % of_kind.size()];
             }
-            const auto& chosen = choices[pick];
+            if (opts.compare > 0 && rng() % static_cast<unsigned>(opts.compare) == 0)
+                if (const auto problem = compare_lists(b, choices); !problem.empty()) {
+                    fail(problem);
+                    break;
+                }
+            game_action built{};
+            if (opts.policy == "builder") {
+                move_builder build(b);
+                while (!build.finished()) {
+                    std::size_t option = rng() % build.options().size();
+                    const auto& whole = build.options()[option].whole;   // pass less often
+                    if (whole && std::holds_alternative<pass_action>(whole->payload)) option = rng() % build.options().size();
+                    build.choose(option);
+                }
+                built = build.action();
+                if (digest(b) != before) {
+                    fail("illegal state: building a move changed the game");
+                    break;
+                }
+            }
+            const auto& chosen = opts.policy == "builder" ? built : choices[pick];
             game.log.push_back(chosen);
             journal_action(chosen);
             ++heartbeat;
@@ -595,7 +640,8 @@ bool parse_args(int argc, char* argv[], options& opts) {
         else if (flag == "--db") opts.db = value;
         else if (flag == "--replay") opts.replay = value;
         else if (flag == "--decks" && (value == "random" || value == "pairs")) opts.pairs = value == "pairs";
-        else if (flag == "--policy" && (value == "uniform" || value == "kinds")) opts.policy = value;
+        else if (flag == "--policy" && (value == "uniform" || value == "kinds" || value == "builder")) opts.policy = value;
+        else if (flag == "--compare") opts.compare = std::stoi(value);
         else return false;
     }
     return true;
@@ -607,7 +653,7 @@ int main(int argc, char* argv[]) {
     try {
         if (!parse_args(argc, argv, opts)) {
             std::cerr << "usage: fuzz_games [--games N] [--first K] [--seed S] [--turns T] [--actions A] "
-                         "[--out DIR] [--db PATH] [--policy uniform|kinds] [--decks random|pairs] | --replay FILE\n";
+                         "[--out DIR] [--db PATH] [--policy uniform|kinds|builder] [--decks random|pairs] [--compare N] | --replay FILE\n";
             return 2;
         }
         // cube_implemented.txt sits in the source directory, next to the build directory.
@@ -663,6 +709,7 @@ int main(int argc, char* argv[]) {
         std::cout << "decisions:";
         for (const auto& [kind, count] : decisions) std::cout << ' ' << kind << '=' << count;
         std::cout << "\n";
+        if (opts.compare > 0) std::cout << "decisions compared: " << compared << ", with too many moves: " << too_many << "\n";
         for (const auto& [kind, count] : failures) std::cout << "failures " << kind << ": " << count << "\n";
         return counts[outcome::failed] == 0 ? 0 : 1;
     } catch (const std::exception& error) {

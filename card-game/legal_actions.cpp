@@ -6,6 +6,7 @@
 // card subsets, attack and block declarations) the candidates have a fixed order and a number of
 // them, spread evenly over that order, is listed: the caps in legal_action_caps (game_actions.h).
 #include "game_actions.h"
+#include "move_starts.h"
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
@@ -357,6 +358,7 @@ struct lister {
     const Battle& b;
     int player;
     std::vector<game_action>& out;
+    move_starts* starts = nullptr;   // set: spells and activated abilities go here instead, for the move builder
 
     bool probe(action_payload payload) const {
         game_action action{player, std::move(payload)};
@@ -707,6 +709,12 @@ struct lister {
     template <class Make>
     void spells(const card& definition, int spell_id, bool alternatives, cost_choice base, Make make,
                 const mana_cost* paid = nullptr, int escape = 0, bool retrace = false, int increase = 0) const {
+        if (starts) {
+            const bool own = definition.cast_from_graveyard && paid == &definition.cast_from_graveyard->cost;
+            starts->spells.push_back({definition, spell_id, alternatives, base, make,
+                                      paid ? std::optional<mana_cost>(*paid) : std::nullopt, own, escape, retrace, increase});
+            return;
+        }
         // Lane Y: an Arcane spell may have one other card's effects spliced onto it.
         if (base.splice_ids.empty() && definition.has_subtype("Arcane"))
             for (const auto& object : b.players[player].hand) {
@@ -807,6 +815,10 @@ struct lister {
     // `named`: the index actions name it by, if not its own (lent_ability).
     void activations(const card& definition, const activated_ability& ability, int source_id,
                      const permanent* source, int named = 0) const {
+        if (starts) {
+            starts->activations.push_back({definition, ability, source_id, source != nullptr, named});
+            return;
+        }
         const auto& state = b.players[player];
         std::vector<int> xs{0};
         if (ability.loyalty_x) xs = x_values(source ? source->counter_count("loyalty") : 0, opponent_life());
@@ -961,8 +973,8 @@ struct lister {
         each_face(object->source, [&](const card& face, const cost_choice& form) {
             if (permission.terms.front_only && (form.adventure || form.back_face)) return;
             spells(face, object->id, permission.terms.alternatives && !permission.alternate_cost, form,
-                   [&](const std::vector<target>& targets, const cost_choice& choice) {
-                return permitted_cast_action{object->id, permission.id, targets, std::nullopt, choice};
+                   [id = object->id, by = permission.id](const std::vector<target>& targets, const cost_choice& choice) {
+                return permitted_cast_action{id, by, targets, std::nullopt, choice};
             }, permission.alternate_cost ? &*permission.alternate_cost : nullptr, 0, false, permission.terms.cost_increase);
         });
     }
@@ -974,8 +986,8 @@ struct lister {
             const card& definition = object.source;
             each_land(definition, [&](const card&, const cost_choice& form) { probe(play_action{object.id, {}, form}); });
             each_face(definition, [&](const card& face, const cost_choice& form) {
-                spells(face, object.id, true, form, [&](const std::vector<target>& targets, const cost_choice& choice) {
-                    return play_action{object.id, targets, choice};
+                spells(face, object.id, true, form, [id = object.id](const std::vector<target>& targets, const cost_choice& choice) {
+                    return play_action{id, targets, choice};
                 });
             });
             for (const auto& ability : definition.activated_abilities)
@@ -998,8 +1010,8 @@ struct lister {
                     probe(graveyard_cast_action{object.id, {}, std::nullopt, by});
                 }
             });
-            const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
-                return graveyard_cast_action{object.id, targets, std::nullopt, choice};
+            const auto make = [id = object.id](const std::vector<target>& targets, const cost_choice& choice) {
+                return graveyard_cast_action{id, targets, std::nullopt, choice};
             };
             const bool mine = object.identity.owner == player;
             const bool retrace = mine && has_granted_retrace(b, player, object.source);
@@ -1047,8 +1059,8 @@ struct lister {
             const auto& top = state.library.back();
             const card& definition = top.source;
             const mana_cost no_mana{};
-            const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
-                return graveyard_cast_action{top.id, targets, std::nullopt, choice};
+            const auto make = [id = top.id](const std::vector<target>& targets, const cost_choice& choice) {
+                return graveyard_cast_action{id, targets, std::nullopt, choice};
             };
             if (for_life)
                 each_land(definition, [&](const card&, const cost_choice& form) {
@@ -1078,8 +1090,8 @@ struct lister {
                 }
             }
             if (object.prepared && object.prepare_spell)
-                spells(*object.prepare_spell, -1, false, {}, [&](const std::vector<target>& targets, const cost_choice& choice) {
-                    return prepared_cast_action{object.id, targets, std::nullopt, choice};
+                spells(*object.prepare_spell, -1, false, {}, [id = object.id](const std::vector<target>& targets, const cost_choice& choice) {
+                    return prepared_cast_action{id, targets, std::nullopt, choice};
                 });
             for (const auto& ability : object.source->activated_abilities)
                 if (!ability.from_hand && !ability.from_graveyard && !ability.from_exile)
@@ -1665,6 +1677,21 @@ std::vector<game_action> legal_game_actions(const Battle& b) {
         case decision_kind::permanent_choice: list.permanent_choice(); break;
         case decision_kind::copy_targets: list.copy_targets(); break;
     }
+    return result;
+}
+
+move_starts engine_detail::starts_of_moves(const Battle& b) {
+    const auto decision = current_decision(b);
+    move_starts result;
+    const lister list{b, decision.player, result.whole, &result};
+    if (decision.kind == decision_kind::priority) list.priority();
+    else if (decision.kind == decision_kind::optional_choice) list.optional_choice();
+    return result;
+}
+
+std::vector<move_target> engine_detail::everything_to_target(const Battle& b, int chooser) {
+    std::vector<move_target> result;
+    for (const auto& each : target_universe(b, chooser)) result.push_back({each.probe, each.chosen});
     return result;
 }
 

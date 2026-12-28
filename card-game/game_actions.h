@@ -139,7 +139,7 @@ std::optional<std::size_t> replay_game(Battle& b, const game_setup& setup,
 // combinations has a fixed order, and when it is larger than its cap, that many of them spread
 // evenly over the whole order are listed: the same game always gives the same list, both seats get
 // the same choices in mirrored positions, and no card or creature is always in or always out.
-// apply_game_action accepts any legal action, listed or not. Every hard-coded limit of the enumerator is here.
+// apply_game_action accepts any legal action, listed or not; a move_builder (move_builder.h) leads to every one of them. Every hard-coded limit of the enumerator is here.
 namespace legal_action_caps {
 constexpr int max_x = 20;                  // X (and "pay X life", loyalty -X): every value up to this, then every fifth,
                                            // the opponent's life total and the most that is affordable

@@ -331,7 +331,8 @@ libraries.
 
 Pick the action from `legal_game_actions(b, viewer)`: object IDs are the same in both. Don't feed a model the
 actions' request IDs, which count questions the opponent was asked. `format_player_view` writes a view as text.
-The engine has no turn limit; a game ends when a player wins or it is a draw.
+The engine has no turn limit; a game ends when a player wins or it is a draw. A loop in which neither player ever has a
+choice is a draw (rule 104.4b). A loop someone could leave but doesn't goes on, so a harness still needs a move limit.
 
 ## Legal actions and fuzzing
 
@@ -340,6 +341,19 @@ The engine has no turn limit; a game ends when a player wins or it is a draw.
 or declining where that is legal. Where the space is too large (targets, X, subsets, crew,
 attacks, blocks and library arrangements) a sample spread evenly over it is listed, the same for both
 seats, up to the caps in `legal_action_caps`, which lists every limit.
+
+Nothing is left out by a `move_builder` (`move_builder.h`). It asks for one part of a move at a time (which card, its
+modes, X, targets, costs, how the mana is made and spent; which creature blocks what; the order of cards) and offers
+every choice that can still end in a legal move. Use it where a bot must be able to make any legal move:
+
+    move_builder build(b);
+    while (!build.finished()) build.choose(pick_one_of(build.options()));
+    apply_game_action(b, build.action());
+
+Mana can be made while a spell or ability is being paid for (`cost_choice::mana`), after its targets are chosen. The
+builder uses that; `legal_game_actions` lists mana abilities as actions of their own and pays from the pool.
+Lists and builder agree: at one decision in `--compare N`, `fuzz_games` checks that every listed action can be built.
+
 `format_game_action` and `parse_game_action` write an action as one line of text.
 
 `fuzz_games` plays seeded games between random policies with random 40-card decks of the
@@ -347,6 +361,8 @@ playable cube cards and basic lands. From the build directory:
 
     fuzz_games --games 500 --first 0 --out fuzz           # seeds 1..500, uniform policy
     fuzz_games --games 500 --policy kinds --out fuzz      # a kind of action first, then one of it
+    fuzz_games --games 500 --policy builder --out fuzz    # every move built step by step
+    fuzz_games --games 500 --policy kinds --compare 10 --out fuzz
     fuzz_games --replay fuzz/fail-123.txt                 # replay a failure
 
 It reports exceptions, crashes, hangs, decisions with no legal action, refused actions, stalled

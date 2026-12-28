@@ -245,6 +245,9 @@ void test_proliferate(const std::vector<card>& deck, const std::vector<card>& al
     // You have both poison and energy counters: one of each, or none.
     const auto both = optional_choice_for(f.b, 0);
     CHECK(both && choose_optional(f.b, 0, both->request_id, true));
+    // Then the opponent, who has poison counters.
+    const auto other = optional_choice_for(f.b, 0);
+    CHECK(other && choose_optional(f.b, 0, other->request_id, true));
     const auto choice = permanent_choice_for(f.b, 0);
     CHECK(choice && choice->purpose == permanent_choice_purpose::proliferate && choice->min == 0 &&
           choice->options.size() == 2);

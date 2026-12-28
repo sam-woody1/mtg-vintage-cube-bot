@@ -30,6 +30,8 @@ struct restricted_mana {
 };
 
 // A player's choices for a cost with hybrid, Phyrexian or X symbols (rule 601.2f).
+struct mana_step;   // a mana ability used while the spell or ability is being paid for (below)
+
 struct cost_choice {
     int x = 0;
     std::vector<int> hybrid{};             // per hybrid symbol, in order: 0 = first color, 1 = second
@@ -74,6 +76,18 @@ struct cost_choice {
     // "Remove a counter from this creature": which of the kinds on it, 1 for the first by name. 0: -1/-1 if it has
     // one, or else the first.
     int counter_kind = 0;
+    // Spells and activated abilities: the mana abilities activated, in order, once it is on the stack with its targets
+    // chosen and its total cost fixed, and before any cost is paid (rules 601.2g, 602.2b).
+    std::vector<mana_step> mana{};
+};
+
+struct mana_step {
+    int object_id = 0;
+    int ability_index = 0;
+    int option = 0;            // which of the ability's outputs
+    cost_choice choice{};      // the ability's own costs
+    std::optional<mana_pool> allocation = std::nullopt;
+    std::vector<int> answers{};   // the player's answers to choices that come up at once (which replacement effect applies)
 };
 
 // A cost after its choices: plain mana plus life.

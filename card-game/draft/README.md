@@ -43,6 +43,12 @@ It is started once for its seat and reads one JSON object a line, first `{"type"
 | `deck` | `pool` | `{"main": [0, 4, ...], "basics": [W, U, B, R, G], "companion": -1}` |
 | `game` | `view`, `state` (the same in words), `events`, `options`, `decision`, `deck`, `match`, `game`, `wins`, `losses` | `{"choice": 0}` |
 
+In a game the last option (`"kind": "build"`) is "another move, built step by step". The list holds the usual moves; this
+leads to every other legal one: more targets, blocks, amounts and ways to pay. The questions that follow have
+`"decision": "building"`, the parts to choose from as `options` and what was chosen so far in `built`; the last option
+(`"start_over"`) goes back. A program that never picks it loses nothing it had before. The built-in bots don't use it; an
+agent in C++ asks for it with `builds_moves`.
+
 Every question also has `key`, `seat`, `rules`, `log` (the draft log), `notes`, `recent` and `problem` (why its last answer was refused). Any answer may add `thoughts` and `notes` (new notes). After a pass, `"until": "my_main"` or `"end_of_turn"` keeps passing.
 
 `companion` is the pool number of a card with companion that isn't in `main`, or -1. The deck must meet its condition; it is then the companion in every game.
