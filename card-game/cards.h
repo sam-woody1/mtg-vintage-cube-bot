@@ -353,7 +353,21 @@ enum class effect_action {
     manifest_dread,
     // Springheart Nantuko: if the source is attached to a creature you control, you may pay {1}{G}: a token copy of
     // that creature; if no token was made, the row's token (a 1/1 Insect).
-    nantuko_landfall
+    nantuko_landfall,
+    // MTGO cube. Its controller may play `amount` more lands this turn (Escape to the Wilds).
+    extra_land_play,
+    // Each player puts a creature card from their graveyard onto the battlefield (Exhume).
+    exhume,
+    // Look at the top three cards of your library: one into your hand, one on the bottom, one exiled, which you may
+    // play this turn (Expressive Iteration).
+    split_top_three,
+    // You may cast a spell matching count_filter from your graveyard, paying its costs; an instant or sorcery that
+    // would go to your graveyard is exiled instead (Bilbo).
+    cast_from_own_graveyard,
+    // Untap the permanent this ability's search put onto the battlefield (Fabled Passage).
+    untap_put,
+    // Tap each target and put a stun counter on it (Seasoned Cryomancer).
+    tap_stun
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -394,7 +408,11 @@ enum class target_kind {
     event_targets,     // "those permanents": the permanents the spell that triggered this targets
     attached,          // "equipped creature": the permanent the source Equipment is attached to as it resolves
     // Lane X: "target spell, activated ability, or triggered ability": anything on the stack (counter).
-    spell_or_ability
+    spell_or_ability,
+    // MTGO cube: the player the trigger's event was about ("that spell's controller": Bonecrusher Giant), and the
+    // creatures attacking a player as a player_attacks ability triggered ("those creatures": Garruk).
+    event_player,
+    event_attackers
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -495,6 +513,7 @@ struct target_alternative {
     // toughness greater than its power", a creature).
     bool plus_one_counter = false;
     bool toughness_over_power = false;
+    std::vector<std::string> excluded_subtypes{};   // MTGO cube: 'non-Human'
     bool another = false;   // 'another' was written in this alternative (target_filter::another: in any of them)
 };
 
@@ -583,6 +602,7 @@ struct library_look_spec {
     // Lane V (look_rest 'mill_battlefield', with mill_first): "mill seven cards, then put a creature
     // card from among them onto the battlefield": the picks go onto the battlefield, not to hand.
     bool take_to_battlefield = false;
+    bool take_tapped = false;   // MTGO cube: ... and they enter tapped (Hit It!)
     // Lane V, hideaway (look_rest 'hideaway', rule 702.75a): the card taken is exiled face down,
     // linked to the source permanent (permanent::hidden_cards); the rest go on the bottom in a
     // random order.
@@ -652,6 +672,19 @@ enum class effect_condition {
     target_was_yours,
     // MTGO cube: its controller has drawn condition_count or more cards this turn.
     cards_drawn_at_least,
+    // MTGO cube: its controller's life total is condition_count or less.
+    life_at_most,
+    // MTGO cube: one or more nonland cards were discarded by this ability's earlier discard.
+    discarded_nonland,
+};
+
+// MTGO cube: amounts found as the instruction is carried out (card_effects.amount_from).
+enum class special_amount {
+    none,
+    hand_size,    // the cards in its controller's hand
+    half_x,       // half X, rounded down
+    mana_spent,   // the mana spent to cast the source permanent's spell
+    returned      // the cards this spell's earlier return_to_hand returned to its controller's hand
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -829,6 +862,11 @@ struct effect {
     bool amount_is_one_plus_sacrificed = false;
     // MTGO cube (amount_from 'draws_minus_one'): the cards its controller has drawn this turn, minus one.
     bool amount_is_draws_minus_one = false;
+    special_amount special = special_amount::none;
+    // MTGO cube: any number of targets (targets_x, with X the number chosen as the spell is cast).
+    bool any_targets = false;
+    // MTGO cube: a graveyard card target that was put there this turn (Night Nurse).
+    bool graveyard_this_turn = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -1059,6 +1097,8 @@ struct triggered_ability {
     bool sticker_goblin = false;
     bool if_cast_noncreature = false;   // lane Y: "if you've cast a noncreature spell this turn"
     bool if_gained_life = false;   // lane Y: "if you gained life this turn"
+    bool if_card_left_graveyard = false;   // MTGO cube: "if a card left your graveyard this turn" (Gau)
+    bool by_spell = false;                 // MTGO cube, becomes_target: "becomes the target of a spell"
     bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
     int if_cards_drawn = 0;   // MTGO cube: "if you've drawn more than one card this turn": 2 (0: none)
     bool fewer_creatures = false;
@@ -1389,6 +1429,7 @@ struct card{
     std::vector<std::string> entering_counters_x{};   // "enters with X ... counters on it"
     // Sunburst (rule 702.44): a counter of this kind for each color of mana spent to cast it.
     std::vector<std::string> entering_counters_per_color{};
+    std::vector<std::string> entering_counters_per_delved{};   // MTGO cube: each instant and sorcery card delved (Murktide Regent)
     std::vector<zone_replacement_rule> zone_replacements{};
     // Lane S (card_copy_entries; rule 707.2): "You may have this enter as a copy of <filter> on the
     // battlefield / card in a graveyard, except ...". The loader adds its enter_as_copy replacement.
@@ -1453,6 +1494,7 @@ struct target_spec {
     // Lane Y: "with total mana value N or less": the limit for the chosen targets of its group (-1: none).
     int group_mana_value = -1;
     bool own_trigger = false;   // lane Y (copy_trigger): only a triggered ability its controller controls
+    bool graveyard_this_turn = false;   // MTGO cube: only a card put into its graveyard this turn
     // The target was legal as resolution began (rule 608.2b): shroud, hexproof and protection aren't asked again.
     bool settled = false;
 };

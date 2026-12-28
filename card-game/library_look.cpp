@@ -182,9 +182,10 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
         }
     } else
     for (int id : choice.hand) {
-        zone_destination to{spec.mill_first ? zone::graveyard : zone::hand};
+        zone_destination to{spec.mill_first ? zone::graveyard : spec.take_to_battlefield ? zone::battlefield : zone::hand};
+        to.enters_tapped = !spec.mill_first && spec.take_tapped;   // MTGO cube
         // "You may reveal a creature card from among them": a card with a quality is shown.
-        to.revealed = !spec.mill_first && (!spec.filter.empty() || spec.one_per_card_type);
+        to.revealed = !spec.mill_first && !spec.take_to_battlefield && (!spec.filter.empty() || spec.one_per_card_type);
         moves.push_back({id, to});
     }
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});

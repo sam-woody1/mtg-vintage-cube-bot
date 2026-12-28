@@ -590,7 +590,11 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     const bool counted_x = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
         [](const cost_option& each) { return each.kind == cost_option_kind::multikicker || each.kind == cost_option_kind::squad; });
     if (counted_x && choice.x != 0) return false;
-    const int x = counted_x ? choice.replicate : base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
+    // MTGO cube: "any number of targets": as many as were chosen.
+    const bool any_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [](const effect& each) {
+        return each.any_targets && each.event == effect_event::cast;
+    });
+    const int x = any_targets ? static_cast<int>(targets.size()) : counted_x ? choice.replicate : base.x_count > 0 || definition.x_life_cost ? choice.x : 0;
     if (form.most_mana_value >= 0 && card_filter_subject(definition, player_index, x).mana_value > form.most_mana_value)
         return false;
     std::optional<casting_card> on_stack(std::in_place, object.id);
@@ -696,6 +700,17 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.gains_haste = payment->gains_haste;   // lane Y
     entry.escaped = form.escape_exiles > 0;
     entry.colors_spent = payment->colors;
+    const auto mana_in_pool = [](const mana_pool& pool, const auto& restricted) {   // MTGO cube
+        int total = pool.total();
+        for (const auto& each : restricted) total += each.mana.total();
+        return total;
+    };
+    entry.mana_spent = mana_in_pool(p.mana, p.restricted_mana) - mana_in_pool(payment->mana, payment->restricted);
+    for (int id : choice.delve_ids)
+        if (const auto location = engine_detail::locate_card(b, id)) {
+            const card& delved = engine_detail::definition_at(b, *location);
+            entry.delved_spells += delved.has_type(card_type::instant) || delved.has_type(card_type::sorcery);
+        }
     entry.kicked = kicker != nullptr || (counted_x && choice.replicate > 0 &&
                                           std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                                                       [](const cost_option& each) { return each.kind == cost_option_kind::multikicker; }));
@@ -1047,6 +1062,9 @@ bool cast_during_resolution(Battle& b, int player, int object_id, const std::vec
         const auto face = chosen_face(card.source, choice, form);
         if (!face || (other_face && option.terms.front_only)) continue;
         const card_instance spell{*face, card.id, card.identity};
+        if (!option.terms.types.empty() &&   // MTGO cube: "you may cast an artifact, instant, or sorcery spell"
+            std::none_of(option.terms.types.begin(), option.terms.types.end(), [&](card_type type) { return spell.source->has_type(type); }))
+            continue;
         const mana_cost& cost = option.alternate_cost ? *option.alternate_cost : spell.source->cost;
         form.during_resolution = true;
         if (!cast_spell(b, player, *location, spell, cost, option.exile_on_leave_stack, targets, allocation, choice,
@@ -1148,6 +1166,8 @@ static void untap_step(Battle& b){
         for (permanent& c : player.battlefield)
             if (c.exerted_by == b.active_player) c.exerted_by = -1;
     b.discarded_this_turn.clear();   // lane Y
+    b.graveyard_arrivals.clear();    // MTGO cube
+    for (Player& each : b.players) each.extra_lands_this_turn = 0;
     b.players[b.active_player].lands_played_this_turn = 0;
     for (Player& each : b.players) each.lost_life_this_turn = each.gained_life_this_turn = false;   // lane Y
     for (Player& each : b.players)

@@ -213,6 +213,9 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.warped = to.warped;   // lane U
             incoming.kicked = to.kicked;
             incoming.was_cast = to.was_cast;   // lane U
+            incoming.mana_spent = to.mana_spent;   // MTGO cube
+            if (to.delved_spells > 0)
+                for (const auto& kind : incoming.source->entering_counters_per_delved) incoming.counters[kind] += to.delved_spells;
             incoming.escaped = to.escaped;
             incoming.chosen_player = to.chosen_player;   // lane V: "as this enters, choose ..."
             incoming.chosen_name = to.chosen_name;
@@ -246,6 +249,18 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             break;
     }
     return new_id;
+}
+
+// MTGO cube: a card is about to leave its owner's graveyard ("whenever an instant or sorcery card leaves your
+// graveyard", which looks back in time, rule 603.10a; "if a card left your graveyard this turn").
+void leaving_graveyard(Battle& b, zone_location from) {
+    if (from.area != zone::graveyard) return;
+    const card_instance& leaving = b.players[from.player].graveyard[from.index];
+    if (leaving.source->token) return;   // not a card
+    b.players[from.player].card_left_graveyard_turn = b.turn_number;
+    engine_detail::game_event event{trigger_event::leaves_graveyard, leaving.id, from.player};
+    event.object = card_filter_subject(leaving.source, from.player);
+    engine_detail::raise_event(b, event);
 }
 
 std::optional<engine_detail::planned_zone_move> prepare_move(const Battle& b, zone_move request) {
@@ -384,6 +399,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     const int leaving_batch = b.next_event_batch++;
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
+        if (from && plan.move.destination.area != zone::graveyard) leaving_graveyard(b, *from);   // MTGO cube
         if (!from || from->area != zone::battlefield || plan.move.destination.area == zone::battlefield) continue;
         const auto& leaving = b.players[from->player].battlefield[from->index];
         game_event event{trigger_event::leaves_battlefield, leaving.id, leaving.controller,
@@ -435,6 +451,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         const int owner = identity_at(b, *from).owner;
         const int id = move(b, *from, plan.move.destination);
         ids.push_back(id);
+        if (destination == zone::graveyard) b.graveyard_arrivals.push_back(id);   // MTGO cube
         // Abilities that triggered on its leaving follow the card to where it went ("return it").
         for (auto& waiting : b.priority.pending)
             if (waiting.event_object_id == plan.move.object_id) waiting.event_moved_id = id;
@@ -735,6 +752,7 @@ bool engine_detail::move_spell_to_stack(Battle& b, zone_location from, int caste
                                         bool exile_on_leave_stack) {
     if (b.step == turn_step::game_over || b.zone_moves || !valid_player(caster) || !spell_cast_card_at(b, from) ||
         (from.area == zone::hand && from.player != caster)) return false;
+    leaving_graveyard(b, from);   // MTGO cube
     move(b, from, {zone::stack, caster}, std::move(targets), exile_on_leave_stack);
     return true;
 }

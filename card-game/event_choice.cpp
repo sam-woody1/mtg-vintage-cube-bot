@@ -101,7 +101,8 @@ void engine_detail::start_mana_choice(Battle& b, int player, const std::vector<m
     b.pending_event_choice = std::move(choice);
 }
 
-void engine_detail::start_exiled_card_choice(Battle& b, int player, const std::vector<int>& object_ids) {
+void engine_detail::start_exiled_card_choice(Battle& b, int player, const std::vector<int>& object_ids,
+                                             const std::string& purpose) {
     event_choice choice{b.next_event_choice_id++, player, event_choice_kind::exiled_card, {}};
     for (int id : object_ids)
         if (id == 0) choice.options.push_back({0, "none"});   // lane Y: "you may"
@@ -109,7 +110,8 @@ void engine_detail::start_exiled_card_choice(Battle& b, int player, const std::v
             const permanent* hidden = find_permanent(b, id);   // Tamiyo: a manifested card, named to its controller
             const card& shown = hidden && hidden->manifested && hidden->controller == player ? *hidden->whole_card
                                                                                           : definition_at(b, *location);
-            choice.options.push_back({id, shown.card_name + " (ID " + std::to_string(id) + ")"});
+            choice.options.push_back({id, shown.card_name + " (ID " + std::to_string(id) + ")" +
+                                              (purpose.empty() ? "" : ": " + purpose)});
         }
     b.pending_exiled_choice = exiled_card_choice{player, object_ids};
     b.pending_event_choice = std::move(choice);

@@ -65,6 +65,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
         case target_kind::you:
             result.push_back(target{controller, -1});
             break;
+        case target_kind::event_player:
         case target_kind::target_controller:   // resolution fills in the player
             if (chosen.player_index >= 0 && chosen.permanent_index < 0) result.push_back(chosen);
             break;
@@ -74,6 +75,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
             break;
         case target_kind::self:               // resolution finds the source, if it is still there
         case target_kind::created_token:      // resolution finds the token
+        case target_kind::event_attackers:    // resolution carries it out for each
         case target_kind::event_targets:      // resolution finds the permanents
         case target_kind::event_object:       // resolution finds the event's object
         case target_kind::countered_source:   // resolution finds the countered ability's source
@@ -304,6 +306,11 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::airbend:
         case effect_action::reveal_two_opponent_chooses:
         case effect_action::silver_to_hand:
+        case effect_action::extra_land_play:
+        case effect_action::exhume:
+        case effect_action::split_top_three:
+        case effect_action::cast_from_own_graveyard:
+        case effect_action::untap_put:
         case effect_action::exile_until_nonland_cast:
         case effect_action::poison_event_amount:
         case effect_action::roll_for_red_mana:
@@ -437,6 +444,13 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::counter:
             for (const target& each : targets)
                 engine_detail::counter_spell(b, each.stack_id, e.counter().destination);
+            break;
+        case effect_action::tap_stun:   // MTGO cube
+            for (const target& each : targets) {
+                const int id = b.players[each.player_index].battlefield[each.permanent_index].id;
+                engine_detail::tap_permanent(b, id);
+                if (permanent* object = find_permanent(b, id)) ++object->counters["stun"];
+            }
             break;
         case effect_action::return_to_hand: {
             std::vector<zone_move> moves;

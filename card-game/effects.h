@@ -79,6 +79,7 @@ bool matches_filter(const target_filter& filter, const filter_subject& subject, 
 
 namespace engine_detail {
 bool is_chosen_target(target_kind kind);
+
 // An "up to" target left unchosen: no player and no object.
 bool no_target(const target& selection);
 bool no_target(const stack_target& stored);

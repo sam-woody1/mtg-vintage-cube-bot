@@ -191,6 +191,8 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
             return true;
         }
         follow(b, {*object_id});
+        if (request->spec.destination == search_destination::battlefield)   // MTGO cube (untap_put): "that land"
+            b.priority.resolving->put_card = object.identity.id;
         if (!engine_detail::request_card_move(b, *object_id, search_move(request->spec, player))) return false;
     }
     // "Then shuffle" waits for the card to finish moving (a replacement may need a choice).

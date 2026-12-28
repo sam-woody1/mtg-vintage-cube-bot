@@ -96,6 +96,9 @@ struct stack_entry {
     bool bought_back = false;    // cast with its buyback cost paid: to its owner's hand as it resolves
     // How many colors of mana were spent to cast it (converge, sunburst; rules 702.44a, 702.140b).
     int colors_spent = 0;
+    int mana_spent = 0;          // MTGO cube: how much mana was spent to cast it (a trigger: its source permanent's spell)
+    int delved_spells = 0;       // MTGO cube: the instant and sorcery cards exiled with its delve
+    int event_player = -1;       // MTGO cube, a triggered ability: the player its event was about
     int event_amount = 0;        // a triggered ability: its event's amount ("that much damage")
     // A triggered ability whose event moved its object: the object it became where it went (a
     // dying creature's card in the graveyard), for "return it" and "shuffle it into its owner's
@@ -207,6 +210,7 @@ struct resolution_progress {
     // Lane W: the exiled card (object ID) the controller chose for the current instruction (linked_to_graveyard,
     // play_marked_exiled), once chosen.
     std::optional<int> exiled_choice;
+    int returned_to_hand = 0;   // MTGO cube: the cards return_to_hand returned to the controller's own hand
     int times_paid = 0;   // lane Y, pay_one_repeatedly
     // Lane Y, exile_own_graveyard: whether the player is picking cards, and those picked so far (object IDs).
     bool picking = false;

@@ -162,6 +162,7 @@ bool engine_detail::resolve_copy_spell(Battle& b, const stack_entry& entry, reso
         copy.copy = true;
         copy.physical_card.reset();
         if (copy.kind == stack_entry_kind::spell) copy.cast_spell.reset();
+        copy.mana_spent = copy.delved_spells = 0;   // MTGO cube
         copy.colors_spent = 0;        // no mana was spent to cast the copy (converge, rule 707.10)
         copy.uncounterable = false;   // "can't be countered" came from how the original was paid for
         if (!copy.targets.empty()) {

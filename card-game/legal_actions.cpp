@@ -671,9 +671,17 @@ struct lister {
             // Lane U: "up to X targets": a multikicker count is X.
             const bool counted_x = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                 [](const cost_option& option) { return option.kind == cost_option_kind::multikicker || option.kind == cost_option_kind::squad; });
-            const auto slots = counted_target_slots(definition, effect_event::cast, 1, counted_x ? choice.replicate : choice.x, 0);
-            const auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes, slots),
+            // MTGO cube: "any number of target permanents you control": every set of them, then without the unchosen.
+            const bool any_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [](const effect& e) {
+                return e.any_targets && e.event == effect_event::cast;
+            });
+            const auto slots = any_targets ? std::max<std::size_t>(b.players[player].battlefield.size(), 1)
+                                           : counted_target_slots(definition, effect_event::cast, 1, counted_x ? choice.replicate : choice.x, 0);
+            auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes, slots),
                                           spell_id);
+            if (any_targets)
+                for (auto& row : sets)
+                    row.erase(std::remove_if(row.begin(), row.end(), [](const target& each) { return engine_detail::no_target(each); }), row.end());
             if (with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); }))
                 divisions_of(definition, effect_event::cast, 1, 0, choice.modes, choice.x, spell_id,
                              [&](const std::vector<target>& targets, const std::vector<int>& division) {

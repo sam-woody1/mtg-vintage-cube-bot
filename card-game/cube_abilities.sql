@@ -5433,4 +5433,212 @@ INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, life) 
 INSERT INTO card_effects (card_id, position, event, action, amount, target)
     VALUES (1705, 1, 'activated', 'exile_library_top', 1, 'you');
 
+-- MTGO Vintage Cube additions, batch 3.
+-- Bilbo, Thief in the Night: Spells you cast from anywhere other than your hand cost {1} less to cast. / Whenever
+-- Bilbo attacks, you may cast an artifact, instant, or sorcery spell from your graveyard. If an instant or sorcery
+-- spell cast this way would be put into your graveyard, exile it instead.
+INSERT INTO card_static_abilities (card_id, position, effect, amount, player)
+    VALUES (1607, 1, 'cost_reduction_not_from_hand', 1, 'you');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1607, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, count_filter)
+    VALUES (1607, 1, 'triggered', 'cast_from_own_graveyard', 'artifact|instant|sorcery');
+
+-- Exhume: Each player puts a creature card from their graveyard onto the battlefield.
+INSERT INTO card_effects (card_id, position, event, action) VALUES (1631, 1, 'cast', 'exhume');
+
+-- Expressive Iteration: Look at the top three cards of your library. Put one of them into your hand, put one of them
+-- on the bottom of your library, and exile one of them. You may play the exiled card this turn.
+INSERT INTO card_effects (card_id, position, event, action) VALUES (1688, 1, 'cast', 'split_top_three');
+
+-- Escape to the Wilds: Exile the top five cards of your library. You may play cards exiled this way until the end of
+-- your next turn. / You may play an additional land this turn.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, then_play, then_play_until) VALUES
+    (1684, 1, 'cast', 'exile_library_top', 5, 'you', 'play', 'end_of_your_next_turn'),
+    (1684, 2, 'cast', 'extra_land_play', 1, 'you', NULL, NULL);
+
+-- Hit It!: Creatures you control have haste. / When this enchantment enters, reveal the top five cards of your
+-- library. Put a land card from among them onto the battlefield tapped and the rest into your graveyard.
+INSERT INTO card_static_abilities (card_id, position, effect, filter, continuous_operation, continuous_argument)
+    VALUES (1685, 1, 'grant_keyword', 'creature you_control', 'grant_keyword', 'haste');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1685, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_take, look_filter, look_rest)
+    VALUES (1685, 1, 'triggered', 'look_take', 5, 'you', 1, 'land', 'graveyard_battlefield_tapped');
+
+-- Deliver from Chaos: Exile target artifact or creature. Create X 1/1 colorless Borg artifact creature tokens, where
+-- X is that permanent's mana value.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3702, 'Borg', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3702, 'Artifact'), (3702, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3702, 'Borg');
+INSERT INTO token_cards (card_id, colors) VALUES (3702, '');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_from, token_card_id) VALUES
+    (1691, 1, 'cast', 'exile', 0, 'permanent', 'artifact|creature', NULL, NULL),
+    (1691, 2, 'cast', 'create_token', 0, 'you', NULL, 'target_mana_value', 3702);
+
+-- Fabled Passage: {T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield
+-- tapped, then shuffle. Then if you control four or more lands, untap that land.
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrifice) VALUES (1694, 1, 1, 'source');
+INSERT INTO card_effects (card_id, position, event, action, target, search_type, search_supertype, search_destination,
+                          search_enters_tapped, condition, condition_filter, condition_count) VALUES
+    (1694, 1, 'activated', 'search_library', 'you', 'Land', 'Basic', 'battlefield', 1, NULL, NULL, 0),
+    (1694, 2, 'activated', 'untap_put', 'none', NULL, NULL, NULL, NULL, 'controls_at_least', 'land', 4);
+
+-- Toph, Greatest Earthbender: When Toph enters, earthbend X, where X is the amount of mana spent to cast her. / Land
+-- creatures you control have double strike.
+INSERT INTO card_static_abilities (card_id, position, effect, filter, continuous_operation, continuous_argument)
+    VALUES (1687, 1, 'grant_keyword', 'land creature you_control', 'grant_keyword', 'double_strike');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone, granted) VALUES
+    (1687, 1, 'leaves_battlefield', 'any', 'graveyard', 1),
+    (1687, 2, 'leaves_battlefield', 'any', 'exile', 1),
+    (1687, 3, 'enters', 'self', NULL, 0);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter,
+                          continuous_operation, continuous_argument, continuous_power, continuous_toughness, duration,
+                          counter_kind, amount_from) VALUES
+    (1687, 1, 'triggered', 'apply_continuous', 0, 'permanent', 3, 'land you_control', 'add_type',
+         'Creature', NULL, NULL, 'indefinite', NULL, NULL),
+    (1687, 2, 'triggered', 'apply_continuous', 0, 'previous_target', 3, NULL, 'set_stats', NULL, 0, 0,
+         'indefinite', NULL, NULL),
+    (1687, 3, 'triggered', 'apply_continuous', 0, 'previous_target', 3, NULL, 'grant_keyword', 'haste',
+         NULL, NULL, 'indefinite', NULL, NULL),
+    (1687, 4, 'triggered', 'put_counters', 0, 'previous_target', 3, NULL, NULL, NULL, NULL, NULL, NULL,
+         '+1/+1', 'mana_spent'),
+    (1687, 5, 'triggered', 'grant_lasting_trigger', 1, 'previous_target', 3, NULL, NULL, NULL, NULL,
+         NULL, NULL, NULL, NULL),
+    (1687, 6, 'triggered', 'grant_lasting_trigger', 2, 'previous_target', 3, NULL, NULL, NULL, NULL,
+         NULL, NULL, NULL, NULL),
+    (1687, 1, 'triggered', 'return_it_tapped', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1687, 1, 'triggered', 'return_it_tapped', 0, 'none', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Cecil, Dark Knight: Darkness — Whenever Cecil deals damage, you lose that much life. Then if your life total is less
+-- than or equal to half your starting life total, untap Cecil and transform it. // Cecil, Redeemed Paladin: Protect —
+-- Whenever Cecil attacks, other attacking creatures gain indestructible until end of turn.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1628, 1, 'deals_damage', 'self'), (4628, 1, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, amount_from, condition,
+                          condition_count, continuous_operation, continuous_argument) VALUES
+    (1628, 1, 'triggered', 'lose_life', 0, 'you', NULL, 'event_amount', NULL, 0, NULL, NULL),
+    (1628, 2, 'triggered', 'untap_source', 0, 'none', NULL, NULL, 'life_at_most', 10, NULL, NULL),
+    (1628, 3, 'triggered', 'transform', 0, 'self', NULL, NULL, 'life_at_most', 10, NULL, NULL),
+    (4628, 1, 'triggered', 'apply_continuous', 0, 'each_creature', 'another attacking', NULL, NULL, 0,
+         'grant_keyword', 'indestructible');
+
+-- Gau, Feral Youth: Rage — Whenever Gau attacks, put a +1/+1 counter on it. / At the beginning of each end step, if a
+-- card left your graveyard this turn, Gau deals damage equal to its power to each opponent.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, step, if_card_left_graveyard) VALUES
+    (1646, 1, 'attacks', 'self', NULL, 0), (1646, 2, 'step_begins', 'any', 'end', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, amount_from) VALUES
+    (1646, 1, 'triggered', 'put_counters', 1, 'self', 1, '+1/+1', NULL),
+    (1646, 1, 'triggered', 'damage', 0, 'each_opponent', 2, NULL, 'source_power');
+
+-- Night Nurse, Healer of Heroes: Flash / Lifelink / When Night Nurse enters, choose target permanent card in your
+-- graveyard that was put there from anywhere this turn. Return it to your hand.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1604, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, graveyard_this_turn)
+    VALUES (1604, 1, 'triggered', 'return_graveyard_to_hand', 0, 'own_graveyard_permanent', 1);
+
+-- Bonecrusher Giant: Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's
+-- controller. // Stomp: Damage can't be prevented this turn. Stomp deals 2 damage to any target.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, by_spell)
+    VALUES (1640, 1, 'becomes_target', 'self', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1640, 1, 'triggered', 'damage', 2, 'event_player'),
+    (4640, 1, 'cast', 'damage_cant_be_prevented', 0, 'none'), (4640, 2, 'cast', 'damage', 2, 'any');
+
+-- Garruk, Curse Breaker: Whenever a creature you control with power 4 or greater enters, draw a card. / +2: Untap up to
+-- two target lands. / −3: Create a 4/4 green Beast creature token with trample. / −4: Until your next turn, whenever one
+-- or more creatures attack one of your opponents, those creatures get +2/+2 and gain trample until end of turn.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3703, 'Trample Beast', 'Trample', 4, 4);
+INSERT INTO card_types (card_id, type) VALUES (3703, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3703, 'Beast');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3703, 'trample');
+INSERT INTO token_cards (card_id, colors) VALUES (3703, 'G');
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES
+    (1670, 1, 2), (1670, 2, -3), (1670, 3, -4);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, player, granted) VALUES
+    (1670, 1, 'enters', 'any', 'creature you_control power>=4', 'any', 0),
+    (1670, 2, 'player_attacks', 'any', NULL, 'you', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional,
+                          target_group, token_card_id, until_your_next_turn, continuous_operation, continuous_argument) VALUES
+    (1670, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1670, 1, 'activated', 'untap', 0, 'permanent', 1, 'land', 1, 1, NULL, NULL, NULL, NULL),
+    (1670, 2, 'activated', 'untap', 0, 'permanent', 1, 'land', 1, 1, NULL, NULL, NULL, NULL),
+    (1670, 1, 'activated', 'create_token', 1, 'you', 2, NULL, NULL, NULL, 3703, NULL, NULL, NULL),
+    (1670, 1, 'activated', 'grant_trigger', 2, 'none', 3, NULL, NULL, NULL, NULL, 1, NULL, NULL),
+    (1670, 1, 'triggered', 'adjust_stats', 2, 'event_attackers', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1670, 2, 'triggered', 'apply_continuous', 0, 'event_attackers', 2, NULL, NULL, NULL, NULL, NULL,
+         'grant_keyword', 'trample');
+
+-- The Theorist, Jace Beleren: At the beginning of each opponent's draw step, you draw a card. / +1: Create a 1/1 blue
+-- Illusion creature token. / −2: For each opponent, return up to one target artifact or creature that player controls to
+-- its owner's hand. / −6: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number
+-- of cards in your hand.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3704, 'Blue Illusion', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3704, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3704, 'Illusion');
+INSERT INTO token_cards (card_id, colors) VALUES (3704, 'U');
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES
+    (1621, 1, 1), (1621, 2, -2), (1621, 3, -6);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
+    VALUES (1621, 1, 'step_begins', 'any', 'opponent', 'draw');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, target_optional,
+                          token_card_id, counter_kind, amount_from) VALUES
+    (1621, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, NULL),
+    (1621, 1, 'activated', 'create_token', 1, 'you', 1, NULL, NULL, 3704, NULL, NULL),
+    (1621, 1, 'activated', 'return_to_hand', 0, 'permanent', 2,
+         'artifact opponent_controls|creature opponent_controls', 1, NULL, NULL, NULL),
+    (1621, 1, 'activated', 'draw', 3, 'you', 3, NULL, NULL, NULL, NULL, NULL),
+    (1621, 2, 'activated', 'put_counters', 0, 'each_creature', 3, 'you_control', NULL, NULL, '+1/+1',
+         'hand_size');
+
+-- Wan Shi Tong, Librarian: When Wan Shi Tong enters, put X +1/+1 counters on him. Then draw half X cards, rounded down. /
+-- Whenever an opponent searches their library, put a +1/+1 counter on Wan Shi Tong and draw a card.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES
+    (1624, 1, 'enters', 'self', 'any'), (1624, 2, 'searches_library', 'any', 'opponent');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind, amount_x, amount_from) VALUES
+    (1624, 1, 'triggered', 'put_counters', 0, 'self', 1, '+1/+1', 1, NULL),
+    (1624, 2, 'triggered', 'draw', 0, 'you', 1, NULL, NULL, 'half_x'),
+    (1624, 1, 'triggered', 'put_counters', 1, 'self', 2, '+1/+1', NULL, NULL),
+    (1624, 2, 'triggered', 'draw', 1, 'you', 2, NULL, NULL, NULL);
+
+-- Into the Flood Maw: Gift a tapped Fish / Return target creature an opponent controls to its owner's hand. If the gift
+-- was promised, instead return target nonland permanent an opponent controls to its owner's hand. (The gift is written
+-- as a kicker of {0}; the Fish comes before the other effects.)
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3705, 'Fish', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3705, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3705, 'Fish');
+INSERT INTO token_cards (card_id, colors) VALUES (3705, 'U');
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1613, 1, 'kicker', '{0}');
+INSERT INTO card_modes (card_id, choose_min, choose_max, kicker_picks) VALUES (1613, 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode, token_card_id, token_tapped) VALUES
+    (1613, 1, 'cast', 'return_to_hand', 0, 'creature', 'opponent_controls', 1, NULL, NULL),
+    (1613, 2, 'cast', 'create_token', 1, 'opponent', NULL, 2, 3705, 1),
+    (1613, 3, 'cast', 'return_to_hand', 0, 'permanent', 'nonland opponent_controls', 2, NULL, NULL);
+
+-- Paradoxical Outcome: Return any number of target nonland, nontoken permanents you control to their owners' hands. Draw
+-- a card for each card returned to your hand this way.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, any_targets, amount_from) VALUES
+    (1617, 1, 'cast', 'return_to_hand', 0, 'permanent', 'nonland nontoken you_control', 1, NULL),
+    (1617, 2, 'cast', 'draw', 0, 'you', NULL, NULL, 'returned_to_hand');
+
+-- Seasoned Cryomancer: When this creature enters, draw two cards, then discard two cards. When you discard one or more
+-- nonland cards this way, tap up to that many target creatures and put a stun counter on each of them. / {3}{U}{U}, Exile
+-- this card from your graveyard: Draw two cards.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1619, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_graveyard)
+    VALUES (1619, 1, '{3}{U}{U}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, condition, target_optional, targets_x) VALUES
+    (1619, 1, 'triggered', 'draw', 2, 'you', NULL, NULL, NULL),
+    (1619, 2, 'triggered', 'discard', 2, 'you', NULL, NULL, NULL),
+    (1619, 3, 'triggered', 'reflexive_trigger', 1, 'none', 'discarded_nonland', NULL, NULL),
+    (1619, 1, 'reflexive', 'tap_stun', 0, 'creature', NULL, 1, 1),
+    (1619, 1, 'activated', 'draw', 2, 'you', NULL, NULL, NULL);
+
+-- Murktide Regent: Delve / Flying / This creature enters with a +1/+1 counter on it for each instant and sorcery card
+-- exiled with it. / Whenever an instant or sorcery card leaves your graveyard, put a +1/+1 counter on this creature.
+INSERT INTO card_cost_options (card_id, position, kind) VALUES (1616, 1, 'delve');
+INSERT INTO card_entering_counters (card_id, counter_kind, per_delved_spell) VALUES (1616, '+1/+1', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter)
+    VALUES (1616, 1, 'leaves_graveyard', 'any', 'you', 'instant|sorcery');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, counter_kind)
+    VALUES (1616, 1, 'triggered', 'put_counters', 1, 'self', '+1/+1');
+
 COMMIT;

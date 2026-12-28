@@ -140,6 +140,7 @@ struct Battle {
     // Lane Y (Serra Paragon): a card played from the graveyard gains an ability as a permanent: kept here by card
     // identity while the spell is on the stack, and with the emblems once it has entered.
     std::vector<std::pair<int, turn_trigger>> gains_as_permanent;
+    std::vector<int> graveyard_arrivals;    // MTGO cube: the cards put into a graveyard this turn, by their object ID there
     std::vector<int> discarded_this_turn;   // lane Y (mayhem): the graveyard cards discarded this turn, by object ID
     bool library_grew = false;   // lane Y: a card went into a library since state-based actions were last checked
     // Permanents with a cards_into_library ability that were themselves put into a library since then: they see

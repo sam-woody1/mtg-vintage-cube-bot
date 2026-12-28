@@ -48,7 +48,13 @@ enum class trigger_event {
     cards_into_library,
     // Lane Y (Emperor of Bones): one or more +1/+1 counters were put on a permanent, seen as state-based actions are
     // checked (once for all since the last check).
-    plus_counters_put
+    plus_counters_put,
+    // MTGO cube: a permanent deals damage, combat or not (the event's amount is how much: all it deals at the same time).
+    deals_damage,
+    // MTGO cube: a player searches their library.
+    searches_library,
+    // MTGO cube: a card leaves a graveyard (`player` owns it): once for each card.
+    leaves_graveyard
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

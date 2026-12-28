@@ -61,6 +61,7 @@ bool start_legend_rule_choice(Battle& b);
 // `times`: the player picks that many times, one mana each ("one mana of any color for each").
 void start_mana_choice(Battle& b, int player, const std::vector<mana_cost>& options, int times = 1);
 // Lane W: pauses resolution while `player` picks one of these exiled cards (two or more).
-void start_exiled_card_choice(Battle& b, int player, const std::vector<int>& object_ids);
+// `purpose`: added to each option's description ("into your hand"), if the choice alone doesn't say what for.
+void start_exiled_card_choice(Battle& b, int player, const std::vector<int>& object_ids, const std::string& purpose = {});
 void continue_after_game_event(Battle& b);
 }

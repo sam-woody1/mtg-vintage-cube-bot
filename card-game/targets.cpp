@@ -91,6 +91,7 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
         spec.source_instant = when == effect_event::cast && c.has_type(card_type::instant);   // lane U
         spec.group_mana_value = e.group_mana_value;   // lane Y
         spec.own_trigger = e.action == effect_action::copy_trigger;
+        spec.graveyard_this_turn = e.graveyard_this_turn;   // MTGO cube
         spec.owner_controls_previous = e.action == effect_action::weld && is_graveyard_card_target(e.target);   // lane Y
         if (e.targets_x) {
             // "X target lands": X of them (`divided_targets` carries X), all different.
@@ -196,6 +197,10 @@ bool matches_alternative(const target_alternative& alternative, const filter_sub
     for (const auto& subtype : alternative.subtypes)
         if (subject.subtypes ? !contains(*subject.subtypes, subtype)
                              : !subject.printed || !subject.printed->has_subtype(subtype))
+            return false;
+    for (const auto& subtype : alternative.excluded_subtypes)   // MTGO cube
+        if (subject.subtypes ? contains(*subject.subtypes, subtype)
+                             : subject.printed && subject.printed->has_subtype(subtype))
             return false;
     if (alternative.colored && (subject.colors != 0) != *alternative.colored) return false;   // lane P
     // Lane R: the printed mana cost, exactly (a face's own; a card with none counts as {0}).
@@ -307,6 +312,7 @@ bool finds_graveyard_card(const Battle& b, const target_spec& spec, int controll
         if (own_only && owner != controller) continue;
         const auto matches = [&](const card_instance& object) {
             return object.id > 0 && (required_id == 0 || object.id == required_id) &&
+                   (!spec.graveyard_this_turn || contains(b.graveyard_arrivals, object.id)) &&
                    (!creature_only || object.source->has_type(card_type::creature)) &&
                    (!permanent_only || std::any_of(object.source->types.begin(), object.source->types.end(),
                                                    is_battlefield_type)) &&

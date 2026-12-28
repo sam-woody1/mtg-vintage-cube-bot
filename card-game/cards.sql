@@ -680,7 +680,10 @@ CREATE TABLE card_triggers (
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
         'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
         'dealt_damage', 'spell_becomes_target', 'becomes_tapped', 'cards_into_library',
-        'plus_counters_put')),
+        'plus_counters_put', 'deals_damage', 'searches_library', 'leaves_graveyard')),
+    -- MTGO cube. deals_damage (subject 'self'): the permanent deals damage, combat or not; once for all it deals at
+    -- the same time, and amount_from 'event_amount' is how much. searches_library (subject 'any'): a player searches
+    -- their library. leaves_graveyard (subject 'any'; player: whose graveyard; filter: the card): once for each card.
     -- plus_counters_put (lane Y; subject 'self'): one or more +1/+1 counters were put on it.
     -- cards_into_library (lane Y; subject 'any'): one or more cards were put into a library from anywhere.
     -- becomes_tapped (lane Y): an untapped permanent becomes tapped: as a cost (its own {T}, crew, improvise),
@@ -791,6 +794,10 @@ CREATE TABLE card_triggers (
     -- Lane Y: 1, an intervening "if you've cast a noncreature spell this turn".
     if_cast_noncreature INTEGER NOT NULL DEFAULT 0 CHECK (if_cast_noncreature IN (0, 1)),
     if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
+    -- MTGO cube: 1, an intervening "if a card left your graveyard this turn" (which stays true that turn).
+    if_card_left_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (if_card_left_graveyard IN (0, 1)),
+    -- MTGO cube, becomes_target: 1, only "the target of a spell", not of an ability.
+    by_spell INTEGER NOT NULL DEFAULT 0 CHECK (by_spell IN (0, 1)),
     -- MTGO cube: N, an intervening "if you've drawn N or more cards this turn" (its rows repeat it with condition
     -- 'cards_drawn_at_least'). An if_controls_filter with 'another' leaves out the permanent that entered.
     if_cards_drawn INTEGER NOT NULL DEFAULT 0 CHECK (if_cards_drawn >= 0),
@@ -1314,6 +1321,14 @@ CREATE TABLE card_triggers (
 --   earthbend (Badgermole Cub).
 --   roll_for_red_mana (target 'none', amount 0): roll a 20-sided die: 1-6 adds {R}{R}{R}{R}, 7-14 {R}{R}{R}{R}{R},
 --   15-20 {R}{R}{R}{R}{R}{R}, if the trigger's sticker_goblin condition still holds.
+--   MTGO cube: extra_land_play (target 'you', amount N): N more land plays this turn. exhume (target 'none'): each
+--   player puts a creature card from their graveyard onto the battlefield. split_top_three (target 'none'): look at the
+--   top three cards; one to hand, one on the bottom, one exiled, playable this turn. cast_from_own_graveyard (target
+--   'none', count_filter: the card types it may have): you may cast such a spell from your graveyard as this resolves,
+--   paying its costs. untap_put (target 'none'): untap what this ability's search put onto the battlefield. tap_stun
+--   (targets_x, a reflexive ability): tap up to X target creatures and put a stun counter on each. Targets 'event_player'
+--   (the player a trigger's event was about) and 'event_attackers' (the creatures attacking a player as a
+--   player_attacks ability triggered). Filter terms like 'non-Human' leave out a subtype.
 --   exile_until_nonland_cast (target 'none', amount 0): each player exiles cards from the top of their library until
 --   they exile a nonland card; you may cast any number of those nonland cards without paying their mana costs, one
 --   after another as the ability resolves (Etali).
@@ -1403,6 +1418,8 @@ CREATE TABLE card_effects (
                                         'opponent_lost_life',       -- lane Y: an opponent lost life this turn
                                         'target_was_yours',       -- MTGO cube: you controlled the last chosen target
                                         'cards_drawn_at_least',   -- MTGO cube: you've drawn condition_count this turn
+                                        'life_at_most',           -- MTGO cube: your life total is condition_count or less
+                                        'discarded_nonland',      -- MTGO cube: this ability's discard took a nonland card
                                         'library_at_most')),   -- lane V: a library has condition_count or fewer cards
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
@@ -1423,7 +1440,10 @@ CREATE TABLE card_effects (
     -- Lane V: 'mill_battlefield' is 'mill' whose picks go onto the battlefield ("Mill seven cards. Then
     -- put a creature card from among them onto the battlefield"; a look_filter of permanent types).
     look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top', 'mill_battlefield',
-                                        'hideaway')),   -- lane V: look_take 1, exiled face down (hideaway)
+                                        'hideaway',   -- lane V: look_take 1, exiled face down (hideaway)
+                                        -- MTGO cube: the cards taken go onto the battlefield tapped and the rest into the
+                                        -- graveyard; or onto the battlefield, the rest on the bottom in a random order
+                                        'graveyard_battlefield_tapped', 'random_battlefield')),
     -- Lane Q (Atraxa), an optional look_take into the hand: 1 lets each card taken be of a different
     -- card type ("for each card type, you may put a card of that type ... into your hand").
     look_one_per_type INTEGER CHECK (look_one_per_type IN (0, 1)),
@@ -1440,6 +1460,9 @@ CREATE TABLE card_effects (
                                             'event_counters', 'graveyard_card_types',   -- lane X
                                             'half_life', 'one_plus_sacrificed', 'experience',
                                             'draws_minus_one',   -- MTGO cube: the cards you've drawn this turn, minus one
+                                            -- MTGO cube: the cards in your hand; half X, rounded down; the mana spent to cast
+                                            -- the source permanent; the cards the spell returned to your hand
+                                            'hand_size', 'half_x', 'mana_spent', 'returned_to_hand',
                                             'exiled_this_way')),   -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
@@ -1494,6 +1517,9 @@ CREATE TABLE card_effects (
     then_subtype TEXT,
     divided INTEGER CHECK (divided IN (0, 1)),
     targets_x INTEGER CHECK (targets_x IN (0, 1)),
+    any_targets INTEGER CHECK (any_targets IN (0, 1)),   -- MTGO cube: any number of targets (a spell's return_to_hand)
+    -- MTGO cube: 1, the graveyard card target was put there this turn (Night Nurse).
+    graveyard_this_turn INTEGER CHECK (graveyard_this_turn IN (0, 1)),
     -- add_mana with one fixed output (firebending): "This mana lasts until end of combat." It stays
     -- in its controller's pool, if unspent, as each combat step ends, until combat ends.
     mana_until_end_of_combat INTEGER CHECK (mana_until_end_of_combat IN (0, 1)),
@@ -1565,6 +1591,7 @@ CREATE TABLE card_entering_counters (
     -- Sunburst (rule 702.44a), no amount: a counter for each color of mana spent to cast it,
     -- '+1/+1' on a creature and 'charge' on any other permanent spell.
     per_color_spent INTEGER NOT NULL DEFAULT 0 CHECK (per_color_spent IN (0, 1)),
+    per_delved_spell INTEGER NOT NULL DEFAULT 0 CHECK (per_delved_spell IN (0, 1)),   -- MTGO cube: for each instant and sorcery card exiled with its delve
     PRIMARY KEY (card_id, counter_kind)
 );
 

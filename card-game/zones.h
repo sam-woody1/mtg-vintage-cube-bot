@@ -38,6 +38,8 @@ struct zone_destination {
     bool dashed = false;     // battlefield: its spell was cast for its dash cost
     bool warped = false;     // battlefield (lane U): its spell was cast for its warp cost
     bool kicked = false;     // battlefield (lane T): its spell was cast with its kicker paid
+    int mana_spent = 0;      // battlefield (MTGO cube): how much mana was spent to cast its spell
+    int delved_spells = 0;   // battlefield (MTGO cube): the instant and sorcery cards its spell's delve exiled
     bool was_cast = false;   // battlefield (lane U): it is a spell that was cast, resolving (not a copy)
     bool escaped = false;    // battlefield: its spell was cast with escape
     // battlefield: it enters with this many more counters of this kind (persist's -1/-1 counter).

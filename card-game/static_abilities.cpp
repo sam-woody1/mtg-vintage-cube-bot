@@ -184,7 +184,7 @@ casting_card::casting_card(int object_id) : before(std::exchange(being_cast, obj
 casting_card::~casting_card() { being_cast = before; }
 
 int land_plays_allowed(const Battle& b, int player) {
-    int allowed = 1;
+    int allowed = 1 + b.players[player].extra_lands_this_turn;
     for (const auto& active : active_statics(b)) {
         if (active.ability->effect != static_effect::extra_land_plays || active.source->controller != player) continue;
         if (active.ability->amount < 0) return INT_MAX;

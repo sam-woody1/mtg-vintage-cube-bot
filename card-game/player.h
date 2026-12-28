@@ -29,6 +29,7 @@ struct permanent : card_instance {
     bool dashed = false;   // its spell was cast for its dash cost: it has haste (rule 702.109a)
     bool warped = false;   // lane U: its spell was cast for its warp cost (rule 702.185)
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
+    int mana_spent = 0;    // MTGO cube: how much mana was spent to cast its spell
     bool was_cast = false; // lane U: it entered as its own resolving spell, which was cast ("if you cast it")
     bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)
     int attacked_turn = 0;    // lane T: Battle::turn_number when it was last declared as an attacker (boast)
@@ -143,6 +144,8 @@ struct Player {
     // Battle::turn_number when a permanent last left the battlefield under this player's control
     // (revolt); -1 if none has.
     int permanent_left_turn = -1;
+    int card_left_graveyard_turn = -1;   // MTGO cube: the last turn a card left this player's graveyard
+    int extra_lands_this_turn = 0;       // MTGO cube: "you may play an additional land this turn"
     int mulligans = 0;
     bool mulligan_bottomed = false;
     bool kept_hand = false;     // true once this player keeps their opening hand

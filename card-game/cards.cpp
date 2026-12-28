@@ -344,6 +344,9 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"choose_fighter", effect_action::choose_fighter},   // lane Y
     {"nantuko_landfall", effect_action::nantuko_landfall},   // lane Y
     {"manifest_dread", effect_action::manifest_dread},   // lane Y
+    {"extra_land_play", effect_action::extra_land_play}, {"exhume", effect_action::exhume},   // MTGO cube
+    {"split_top_three", effect_action::split_top_three}, {"cast_from_own_graveyard", effect_action::cast_from_own_graveyard},
+    {"untap_put", effect_action::untap_put}, {"tap_stun", effect_action::tap_stun},
     {"copy_trigger", effect_action::copy_trigger},   // lane Y
     {"name_card_reveal", effect_action::name_card_reveal},   // lane Y
     {"widow_exile", effect_action::widow_exile},   // lane Y
@@ -419,6 +422,8 @@ static target_kind parse_target(std::string_view text) {
     if (text == "previous_target") return target_kind::previous_target;
     if (text == "created_token") return target_kind::created_token;
     if (text == "event_targets") return target_kind::event_targets;
+    if (text == "event_player") return target_kind::event_player;         // MTGO cube
+    if (text == "event_attackers") return target_kind::event_attackers;
     if (text == "attached") return target_kind::attached;
 
     throw std::runtime_error("Unknown effect target: " + std::string(text));
@@ -1090,6 +1095,10 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
                     known = true;
                 }
             if (known) continue;
+            if (term.rfind("non-", 0) == 0) {   // MTGO cube: 'non-Human'
+                add_once(alternative.excluded_subtypes, term.substr(4));
+                continue;
+            }
             if (term == "another") {
                 if (!allow_another) throw std::runtime_error("'another' is only valid in target_filter");
                 if (filter.another) throw std::runtime_error("target_filter repeats another");
@@ -1231,6 +1240,9 @@ static std::optional<library_look_spec> read_look(const named_row& row, const st
                 look.hideaway = look.bottom_random = true;
             else if (rest == "mill_battlefield")   // lane V (Bind to Life)
                 look.rest_to_graveyard = look.mill_first = look.take_to_battlefield = true;
+            else if (rest == "graveyard_battlefield_tapped")   // MTGO cube (Hit It!)
+                look.rest_to_graveyard = look.take_to_battlefield = look.take_tapped = true;
+            else if (rest == "random_battlefield") look.bottom_random = look.take_to_battlefield = true;   // (Kinnan)
             else if (rest == "keep_top") look.take_to_top = look.bottom_random = true;   // lane Q (Thassa's Oracle)
             else if (rest != "bottom") throw std::runtime_error("Unknown look_rest: " + rest);
         }
@@ -1350,6 +1362,10 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "experience") e.amount_is_experience = true;                     // lane Y (Otharri)
             else if (from == "one_plus_sacrificed") e.amount_is_one_plus_sacrificed = true;   // lane Y (Iron Man)
             else if (from == "draws_minus_one") e.amount_is_draws_minus_one = true;   // MTGO cube
+            else if (from == "hand_size") e.special = special_amount::hand_size;
+            else if (from == "half_x") e.special = special_amount::half_x;
+            else if (from == "mana_spent") e.special = special_amount::mana_spent;
+            else if (from == "returned_to_hand") e.special = special_amount::returned;
             else throw std::runtime_error("unknown amount_from: " + from);
         }
         if (row.supplied("then_gains")) e.then_gains = parse_keyword(row.text("then_gains"));
@@ -1390,6 +1406,10 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if (row.supplied("target_group")) e.target_group = row.integer("target_group");
         if (row.supplied("divided")) e.divided = row.flag("divided");
         if (row.supplied("targets_x")) e.targets_x = row.flag("targets_x");
+        if (row.supplied("any_targets") && row.flag("any_targets")) e.any_targets = e.targets_x = e.target_optional = true;
+        if (row.supplied("graveyard_this_turn")) e.graveyard_this_turn = row.flag("graveyard_this_turn");
+        if (e.graveyard_this_turn && !is_graveyard_card_target(e.target))
+            throw std::runtime_error("graveyard_this_turn is for a graveyard card target");
         if (row.supplied("then_until_end_of_turn")) {
             if (!e.then_gains) throw std::runtime_error("then_until_end_of_turn needs then_gains");
             e.then_gains_until_end_of_turn = row.flag("then_until_end_of_turn");
@@ -1437,6 +1457,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             throw std::runtime_error("apply_continuous 'adjust_stats_per_count' needs a count_filter");
         if (row.supplied("count_filter")) {
             if (!e.amount_is_count && !e.amount_is_devotion && !per_count &&
+                e.action != effect_action::cast_from_own_graveyard &&   // MTGO cube: the spells it allows
                 e.action != effect_action::grant_sacrifice_mana)   // lane X: the permanents that gain it
                 throw std::runtime_error("count_filter belongs to amount_from 'count' (or 'devotion')");
             // 'another': not the ability's own source ("each other attacking Goblin").
@@ -1530,6 +1551,8 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "library_at_most") e.condition = effect_condition::library_at_most;   // lane V
             else if (condition == "target_was_yours") e.condition = effect_condition::target_was_yours;   // MTGO cube
             else if (condition == "cards_drawn_at_least") e.condition = effect_condition::cards_drawn_at_least;
+            else if (condition == "life_at_most") e.condition = effect_condition::life_at_most;
+            else if (condition == "discarded_nonland") e.condition = effect_condition::discarded_nonland;
             else throw std::runtime_error("Unknown effect condition: " + condition);
         }
         const bool counts = e.condition == effect_condition::controls_at_least;
@@ -1548,6 +1571,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
         if ((e.condition_count > 0) != (counts || e.condition == effect_condition::graveyard_at_least || nth ||
                                         e.condition == effect_condition::source_counters_at_least ||
                                         e.condition == effect_condition::library_at_most ||
+                                        e.condition == effect_condition::life_at_most ||
                                         e.condition == effect_condition::cards_drawn_at_least))
             throw std::runtime_error(
                 "controls_at_least, graveyard_at_least, nth_resolution, not_nth_resolution, source_counters_at_least and "
@@ -2068,10 +2092,13 @@ static bool one_player(target_kind kind) {
            kind == target_kind::each_opponent || kind == target_kind::target_controller ||
            kind == target_kind::target_opponent;
 }
-static bool reaches_players(target_kind kind) { return one_player(kind) || kind == target_kind::each_player; }
+static bool reaches_players(target_kind kind) {
+    return one_player(kind) || kind == target_kind::each_player || kind == target_kind::event_player;
+}
 static bool reaches_creatures(target_kind kind) {
     return kind == target_kind::creature || kind == target_kind::each_creature || kind == target_kind::self ||
-           kind == target_kind::event_object || kind == target_kind::previous_target || kind == target_kind::attached;
+           kind == target_kind::event_object || kind == target_kind::previous_target || kind == target_kind::attached ||
+           kind == target_kind::event_attackers;
 }
 // Lane U: a permanent card whose spell fixes an X the permanent keeps: {X} in its cost, kicker
 // {X}, or multikicker or squad (how many times it was paid).
@@ -2083,7 +2110,9 @@ static bool permanent_has_x(const card& c) {
             }));
 }
 
-static bool positive_or_x(const effect& e) { return e.amount_is_x ? e.amount == 0 : e.amount > 0; }
+static bool positive_or_x(const effect& e) {
+    return e.amount_is_x || e.special != special_amount::none ? e.amount == 0 : e.amount > 0;
+}
 static bool counted_copy(const effect& e) { return e.amount_is_storm || e.amount_is_replicate; }
 
 // What kinds of card may carry which abilities.
@@ -2181,7 +2210,10 @@ static void validate_effect_event(const card& c, const effect& e, bool is_spell,
     const bool x_targets_ok =
         (activation_x && !e.target_optional && (e.action == effect_action::untap || e.action == effect_action::tap)) ||
         ((spell_x || source_x) && e.target_optional &&
-         (e.action == effect_action::damage || e.action == effect_action::destroy));
+         (e.action == effect_action::damage || e.action == effect_action::destroy)) ||
+        // MTGO cube: "return any number of target ... permanents"; "tap up to that many target creatures".
+        (e.any_targets && e.event == effect_event::cast && !c.is_permanent() && e.action == effect_action::return_to_hand) ||
+        (e.event == effect_event::reflexive && e.target_optional && e.action == effect_action::tap_stun);
     if (e.targets_x && (!x_targets_ok || !is_chosen_target_kind(e.target) || e.target_group != 0 ||
                         e.divided || e.optional || e.condition != effect_condition::none || e.mode != 0 ||
                         std::count_if(c.effects.begin(), c.effects.end(), [&e](const effect& other) {
@@ -2312,6 +2344,8 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::copy_chosen_token ||
                            e.action == effect_action::nantuko_landfall ||
                            e.action == effect_action::manifest_dread ||
+                           e.action == effect_action::exhume || e.action == effect_action::split_top_three ||
+                           e.action == effect_action::cast_from_own_graveyard || e.action == effect_action::untap_put ||
                            e.action == effect_action::widow_exile ||
                            e.action == effect_action::exile_hand_or_chosen ||
                            e.action == effect_action::animate_lands ||
@@ -2555,7 +2589,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         // mill that many cards" (deals_combat_damage) is a library look (look_rest 'mill').
         const bool combat = trigger != c.triggers.end() && trigger->condition.event == trigger_event::deals_combat_damage;
         // Lane T: "it deals that much damage" after a dealt_damage event (Screaming Nemesis).
-        const bool dealt = trigger != c.triggers.end() && trigger->condition.event == trigger_event::dealt_damage;
+        const bool dealt = trigger != c.triggers.end() && (trigger->condition.event == trigger_event::dealt_damage ||
+                                                           trigger->condition.event == trigger_event::deals_damage);
         const bool amount_event = trigger != c.triggers.end() &&
             (combat || dealt || trigger->condition.event == trigger_event::cast ||
              trigger->condition.event == trigger_event::gains_life);
@@ -2708,7 +2743,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             if (e.amount <= 0 && !e.amount_is_half_life && !e.amount_is_x && !e.amount_is_half_library && !e.amount_is_discarded &&
                 !e.amount_is_target_mana_value && !e.amount_is_target_power &&
                 !e.amount_is_moved_mana_value && !e.amount_is_colors_spent && !e.amount_is_event_amount &&
-                !e.amount_is_source_counters && !(e.amount_is_count && e.action == effect_action::draw))
+                !e.amount_is_source_counters && !(e.amount_is_count && e.action == effect_action::draw) &&
+                e.special == special_amount::none)
                 fail("effect needs an amount greater than 0");
             // Lane Q: "draw X cards, where X is the number of attacking creatures" (connive).
             if (e.amount_is_count && (e.action != effect_action::draw || e.amount != 0 || t != target_kind::you))
@@ -3195,7 +3231,8 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::create_token:
             if (!reaches_players(t) ||
                 !(e.amount_is_source_power || e.amount_is_count || e.amount_is_discarded_nonland ||
-                          e.amount_is_event_counters || e.amount_is_experience
+                          e.amount_is_event_counters || e.amount_is_experience ||
+                          e.amount_is_target_mana_value   // MTGO cube
                       ? e.amount == 0
                                                                                                   : positive_or_x(e)) ||
                 e.token_card_id <= 0)
@@ -3215,7 +3252,7 @@ static void validate_effect_action(const card& c, const effect& e) {
             // MTGO cube: "the number of cards you've drawn this turn minus one"; "put X +1/+1 counters on him", its spell's X.
             const bool own_x = e.amount_is_x && e.event == effect_event::triggered && c.is_permanent() && c.cost.x_count > 0;
             const bool from_object = e.amount_is_source_power || e.amount_is_count || e.amount_is_discarded_nonland ||
-                                     e.amount_is_draws_minus_one || own_x;
+                                     e.amount_is_draws_minus_one || own_x || e.special != special_amount::none;
             const bool amount_ok = e.action == effect_action::put_counters && !from_object ? e.amount > 0 : e.amount == 0;
             if (!recipient || !amount_ok || (e.amount_is_x && !own_x) || e.counter_kind.empty())
                 fail("put_counters needs a permanent recipient, a counter_kind and a positive amount; "
@@ -3362,6 +3399,9 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::reveal_top_land:
         case effect_action::copy_chosen_token:
         case effect_action::nantuko_landfall:
+        case effect_action::exhume:   // MTGO cube
+        case effect_action::split_top_three:
+        case effect_action::untap_put:
         case effect_action::manifest_dread:
         case effect_action::widow_exile:
         case effect_action::exile_hand_or_chosen:
@@ -3374,6 +3414,15 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::return_it_tapped:
         case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
             if (e.optional) fail("this action isn't optional");
+            break;
+        case effect_action::extra_land_play:   // MTGO cube
+            if (t != target_kind::you || e.amount <= 0 || e.optional) fail("extra_land_play has target 'you' and how many lands");
+            break;
+        case effect_action::cast_from_own_graveyard:
+            if (e.count_filter.empty() || e.optional) fail("cast_from_own_graveyard needs a count_filter (and is a 'may' by itself)");
+            break;
+        case effect_action::tap_stun:
+            if (t != target_kind::creature || e.amount != 0 || !e.targets_x) fail("tap_stun is for up to X target creatures (targets_x)");
             break;
         case effect_action::return_this_card:   // lane Y (Otharri)
             if (e.event != effect_event::activated || e.optional || e.condition != effect_condition::none ||
@@ -3738,6 +3787,8 @@ static triggered_ability read_trigger_row(const named_row& row) {
         {"becomes_tapped", trigger_event::becomes_tapped},               // lane Y
         {"cards_into_library", trigger_event::cards_into_library},       // lane Y
         {"plus_counters_put", trigger_event::plus_counters_put},         // lane Y
+        {"deals_damage", trigger_event::deals_damage}, {"searches_library", trigger_event::searches_library},   // MTGO cube
+        {"leaves_graveyard", trigger_event::leaves_graveyard},
         {"deals_any_combat_damage", trigger_event::deals_any_combat_damage},
         {"chapter", trigger_event::lore_counters},
         {"deals_combat_damage_to_creature", trigger_event::deals_combat_damage_to_creature}};   // lane R
@@ -3885,6 +3936,10 @@ static triggered_ability read_trigger_row(const named_row& row) {
     ability.if_gained_life = row.flag("if_gained_life");   // lane Y
     if (ability.if_gained_life && ability.granted)
         throw std::runtime_error("if_gained_life is for a permanent's own trigger");
+    ability.if_card_left_graveyard = row.flag("if_card_left_graveyard");   // MTGO cube
+    ability.by_spell = row.flag("by_spell");
+    if (ability.by_spell && condition.event != trigger_event::becomes_target)
+        throw std::runtime_error("by_spell is for becomes_target");
     ability.if_cards_drawn = row.integer("if_cards_drawn");   // MTGO cube
     if (ability.if_cards_drawn < 0 || (ability.if_cards_drawn > 0 && ability.granted))
         throw std::runtime_error("if_cards_drawn is a positive count on a permanent's own trigger");
@@ -3965,7 +4020,9 @@ static cost_option read_cost_option_row(const named_row& row) {
                            option.sacrifice == 0 && option.condition == cost_option_condition::none;
     if (option.kind == cost_option_kind::kicker || option.kind == cost_option_kind::buyback ||
         is_counted_cost(option.kind)) {
-        if (option.mana.is_free() || !only_mana)
+        // MTGO cube: a promised gift costs nothing: a kicker written '{0}'.
+        const bool gift = option.kind == cost_option_kind::kicker && row.supplied("mana_cost") && row.text("mana_cost") == "{0}";
+        if ((option.mana.is_free() && !gift) || !only_mana)
             fail("a kicker, buyback, replicate, multikicker or squad cost is a mana cost and nothing else");
     } else if (option.kind == cost_option_kind::delve) {
         if (!option.mana.is_free() || !only_mana) fail("delve pays nothing of its own");
@@ -4366,7 +4423,14 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                   event == trigger_event::plays_land || event == trigger_event::creates_tokens ||
                                   event == trigger_event::you_become_target ||
                                   event == trigger_event::player_attacks || event == trigger_event::attackers_unblocked ||
-                                  event == trigger_event::gains_life;
+                                  event == trigger_event::gains_life || event == trigger_event::searches_library ||
+                                  event == trigger_event::leaves_graveyard;
+        if ((event == trigger_event::searches_library || event == trigger_event::leaves_graveyard) &&
+            condition.subject != trigger_subject::any)
+            fail("searches_library and leaves_graveyard have subject 'any'");
+        if (event == trigger_event::searches_library && !ability.filter.empty()) fail("searches_library has no object to filter");
+        if (event == trigger_event::deals_damage && (condition.subject != trigger_subject::self || ability.granted))
+            fail("deals_damage is about the permanent itself");
         if (ability.class_level > 0 && !c.has_subtype("Class")) fail("class_level belongs to a Class");
         const bool on_battlefield_object = event == trigger_event::enters ||
                                            event == trigger_event::leaves_battlefield ||
@@ -4376,6 +4440,7 @@ static void validate_triggers(const card& c, bool is_spell, bool is_land) {
                                            event == trigger_event::plus_counters_put ||
                                            event == trigger_event::deals_combat_damage ||
                                            event == trigger_event::sacrificed ||
+                                           event == trigger_event::deals_damage ||
                                            event == trigger_event::blocks ||
                                            event == trigger_event::transforms ||
                                            event == trigger_event::deals_any_combat_damage ||
@@ -4718,8 +4783,9 @@ static void validate_target_mana_value(const card& c, const effect& e) {
         return;
     }
     if (!e.amount_is_target_mana_value && !e.amount_is_target_power) return;
-    if (e.amount_is_target_mana_value && e.action != effect_action::lose_life && e.action != effect_action::schedule)
-        fail("amount_from 'target_mana_value' needs lose_life or schedule");
+    if (e.amount_is_target_mana_value && e.action != effect_action::lose_life && e.action != effect_action::schedule &&
+        e.action != effect_action::create_token)
+        fail("amount_from 'target_mana_value' needs lose_life, create_token or schedule");
     if (e.amount_is_target_power && e.action != effect_action::gain_life)
         fail("amount_from 'target_power' needs gain_life");
     for (const effect& other : c.effects) {
@@ -5578,7 +5644,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             add_cast_copy_trigger(c, false);
     }
     if (require_table(db.get(), "card_entering_counters")) {
-        auto rows = prepare(db.get(), "SELECT card_id, counter_kind, amount, per_x, per_color_spent "
+        auto rows = prepare(db.get(), "SELECT card_id, counter_kind, amount, per_x, per_color_spent, per_delved_spell "
                                       "FROM card_entering_counters ORDER BY card_id, counter_kind;");
         while (next_row(db.get(), rows.get())) {
             card& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), 0), "card_entering_counters");
@@ -5588,7 +5654,9 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             const bool per_x = sqlite3_column_int(rows.get(), 3) != 0;
             const bool per_color = sqlite3_column_int(rows.get(), 4) != 0;
             const bool has_amount = sqlite3_column_type(rows.get(), 2) != SQLITE_NULL;
-            if (static_cast<int>(per_x) + static_cast<int>(per_color) + static_cast<int>(has_amount) != 1)
+            const bool per_delved = sqlite3_column_int(rows.get(), 5) != 0;   // MTGO cube
+            if (static_cast<int>(per_x) + static_cast<int>(per_color) + static_cast<int>(has_amount) +
+                    static_cast<int>(per_delved) != 1)
                 throw std::runtime_error(c.card_name + ": entering counters have one of an amount, per_x and "
                                                        "per_color_spent");
             if (per_x && !permanent_has_x(c))   // lane U: or multikicker, squad, kicker {X}
@@ -5599,7 +5667,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             if (per_color && (!c.is_permanent() || kind != (c.has_type(card_type::creature) ? "+1/+1" : "charge")))
                 throw std::runtime_error(c.card_name + ": sunburst gives a creature +1/+1 counters and another "
                                                        "permanent spell charge counters");
-            if (per_x) c.entering_counters_x.push_back(kind);
+            if (per_delved) c.entering_counters_per_delved.push_back(kind);
+            else if (per_x) c.entering_counters_x.push_back(kind);
             else if (per_color) c.entering_counters_per_color.push_back(kind);
             else c.entering_counters.emplace_back(kind, sqlite3_column_int(rows.get(), 2));
         }
