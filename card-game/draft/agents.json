@@ -6,6 +6,8 @@
   "claude-fast": { "kind": "claude-code", "model": "haiku", "effort": "low" },
   "chatgpt": { "kind": "codex", "effort": "medium" },
   "chatgpt-fast": { "kind": "codex", "effort": "low" },
+  "opus": { "kind": "claude-code", "model": "claude-opus-5-5", "effort": "medium" },
+  "gpt": { "kind": "codex", "model": "gpt-6.2-sol", "effort": "medium" },
   "fable-max": { "kind": "claude-code", "model": "claude-fable-5-2", "effort": "max", "timeout_minutes": 90 },
   "gpt-6.3-max": { "kind": "codex", "model": "gpt-6.3-astra", "effort": "max", "timeout_minutes": 90 },
 

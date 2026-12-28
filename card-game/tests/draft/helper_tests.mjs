@@ -22,15 +22,19 @@ const stream = (response, reply, more = {}) => {
   response.end(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 50, completion_tokens: 9 } })}\n\ndata: [DONE]\n\n`);
 };
 
-async function ask(question, settings = {}, env = {}) {
+async function ask(question, settings = {}, env = {}) { return (await askAll([question], settings, env))[0]; }
+async function askAll(questions, settings = {}, env = {}) {
   requests = [];
   const child = spawn(process.execPath, [helper], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...env } });
   const answers = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   child.stdin.write(JSON.stringify({ type: 'hello', settings: { kind: 'api', url, model: 'pretend', retry_seconds: [0, 0], ...settings } }) + '\n');
-  child.stdin.write(JSON.stringify(question) + '\n');
-  const { value } = await answers.next();
+  const given = [];
+  for (const question of questions) {
+    child.stdin.write(JSON.stringify(question) + '\n');
+    given.push(JSON.parse((await answers.next()).value));
+  }
   child.stdin.end();
-  return JSON.parse(value);
+  return given;
 }
 
 const rules = { seats: 8, packs: 3, pack_size: 15, deck_size: 40, rounds: 3, wins_needed: 2 };
@@ -62,6 +66,21 @@ check('the game message', ['SINCE YOUR LAST DECISION:\nopponent: life 20 -> 18',
 respond = (r) => stream(r, JSON.stringify({ thoughts: '', main: [0, 2], companion: 1, plains: 0, island: 9, swamp: 8, mountain: 0, forest: 0, notes: null }));
 a = await ask({ ...common, type: 'deck', key: 'deck', pool: [{ text: 'A' }, { text: 'B' }, { text: 'C' }] });
 check('a deck', JSON.stringify([a.main, a.basics, a.companion]) === '[[0,2],[0,9,8,0,0],1]');
+
+// A draft is one conversation, a game another.
+const words = (i) => requests[i].body.messages.map((m) => m.content);
+const full = JSON.stringify({ options: [{ card: 'Shock', comment: 'cheap' }], explanation: 'blue again', strategy: 'open', choice: 0 });
+const second = { ...logged, key: 'pick:1:3', pick: 3, cards: [{ text: 'Ponder {U}' }, { text: 'Opt {U}' }], pool: [...pick.pool, { name: 'Mana Drain', text: 'Mana Drain {U}{U}' }] };
+respond = (r) => stream(r, full);
+let many = await askAll([logged, second, { ...second, problem: 'the pick must be a number from the list' }, game, { ...game, key: 'game:101:1:6' }, { ...game, game: 2 }]);
+check('what it weighed, why and its strategy are kept', many[0].thoughts === 'blue again\nOptions considered:\n- Shock: cheap\nStrategy: open' && many[0].notes === null);
+check('a draft goes on in one conversation', words(1).length === 4 && words(1)[1] === words(0)[1] && words(1)[2] === full && words(1)[3].includes('0. Ponder') && !words(1)[3].includes('YOUR DRAFT SO FAR') && !words(1)[3].includes('Shock'));
+check('a refused answer is told so', words(2).length === 6 && words(2)[5].includes('the pick must be a number'));
+check('a game is a new conversation', words(3).length === 2 && words(3)[1].includes('9 Island') && words(3)[1].includes('my plan is blue') && !words(3).join().includes('Ponder'));
+check('a game goes on in one conversation', words(4).length === 4 && !words(4)[3].includes('9 Island') && words(5).length === 2);
+respond = (r, n) => (n === 2 || n === 3 ? r.writeHead(503).end('busy') : stream(r, full));
+many = await askAll([logged, second]);
+check('after two failures a new conversation starts from the log', requests.length === 4 && words(2).length === 4 && words(3).length === 2 && words(3)[1].includes('Took: Time Walk'));
 
 respond = (r, n) => (n === 1 ? stream(r, 'I take Shock!') : stream(r, good));
 a = await ask(pick);
