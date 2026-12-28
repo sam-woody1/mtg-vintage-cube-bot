@@ -6,6 +6,8 @@
 #include "zone_replacements.h"
 #include "damage.h"
 #include "draws.h"
+#include <array>
+#include <optional>
 #include <random>
 #include <set>
 
@@ -104,6 +106,12 @@ struct zone_move_followup {
 struct Battle {
     Player players [2];
 
+    // The rules let a player make mana during a cast, after its total cost is fixed (rules 601.2f-g); here it is made
+    // before. So that a Treasure sacrificed for an affinity spell still counts, this is the game as it was before the
+    // first permanent sacrificed for mana since the player last did anything else (locked_battle).
+    std::shared_ptr<const Battle> before_mana{};
+    int before_mana_player = -1;
+
     int active_player = 0;
     int turn_number = 0;      // incremented at the start of each turn
     turn_step step = turn_step::untap;
@@ -117,6 +125,9 @@ struct Battle {
     std::vector<continuous_effect> continuous_effects;
     std::vector<delayed_trigger> delayed_triggers;
     std::vector<linked_exile> linked_exiles;
+    // MTGO cube (Q): exiled cards that have gained an activated ability of another card (object ID, that card, index).
+    struct exile_ability { int object_id; card_ref source; int ability_index; };
+    std::vector<exile_ability> exile_abilities{};
     // Lane W: counters on cards in exile ("exile it with a void counter on it"), by the card's object ID
     // in exile. A card that leaves exile is a new object without them (rule 122.2).
     std::map<int, std::map<std::string, int>> exile_counters;
@@ -138,6 +149,7 @@ struct Battle {
     // Lane Y (Serra Paragon): a card played from the graveyard gains an ability as a permanent: kept here by card
     // identity while the spell is on the stack, and with the emblems once it has entered.
     std::vector<std::pair<int, turn_trigger>> gains_as_permanent;
+    std::vector<int> graveyard_arrivals;    // MTGO cube: the cards put into a graveyard this turn, by their object ID there
     std::vector<int> discarded_this_turn;   // lane Y (mayhem): the graveyard cards discarded this turn, by object ID
     bool library_grew = false;   // lane Y: a card went into a library since state-based actions were last checked
     // Permanents with a cards_into_library ability that were themselves put into a library since then: they see
@@ -226,15 +238,18 @@ struct Battle {
     std::vector<granted_mana> granted_mana_abilities;
     static constexpr int granted_mana_index = 900;
 };
-// The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
+// "You have no maximum hand size": from an emblem or a permanent (Proft's Eidetic Memory).
+bool no_maximum_hand_size(const Battle& b, int player);
+// The most cards the player may keep at cleanup (rule 402.2): seven, or any number.
 inline std::size_t hand_size_limit(const Battle& b, int player) {
-    return b.players[player].no_max_hand_size ? static_cast<std::size_t>(-1) : static_cast<std::size_t>(max_hand_size);
+    return no_maximum_hand_size(b, player) ? static_cast<std::size_t>(-1) : static_cast<std::size_t>(max_hand_size);
 }
 
 
 constexpr int draw_result = -2;
 
 void advance_step(Battle& b);
+// Also how a harness has a player concede (rule 104.3a), at any time: it is never among the listed actions.
 void lose_game(Battle& b, int loser);
 bool check_state_based_actions(Battle& b);
 // `choice` settles hybrid, Phyrexian and X symbols; `allocation` pays the resulting mana exactly.
@@ -267,8 +282,16 @@ bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_po
 // spell's mana cost and timing). Doing so makes the permanent unprepared.
 bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<target>& targets = {},
                    const std::optional<mana_pool>& allocation = std::nullopt, const cost_choice& choice = {});
+// `companions`: each player's chosen companion (rule 103.2b), a card that isn't in the deck. Throws
+// std::invalid_argument if a deck doesn't meet its companion's condition.
+using companion_choices = std::array<std::optional<card>, 2>;
 void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, unsigned seed,
-                  int starting_player = 0);
+                  int starting_player = 0, const companion_choices& companions = {});
+// Why this card can't be the companion of a player with this starting deck; empty if it can.
+std::string companion_problem(const card& companion, const std::vector<card>& deck);
+// Rule 116.2g, a special action: once a game, any time they could cast a sorcery, a player may pay {3} and put
+// their companion from outside the game into their hand.
+bool companion_to_hand(Battle& b, int player, const std::optional<mana_pool>& allocation = std::nullopt);
 bool keep_hand(Battle& b, int player_index);
 bool mulligan(Battle& b, int player_index);
 // Lane Y (rule 103.6): once both hands are kept, the player who isn't the starting player may begin the game with a
@@ -303,6 +326,8 @@ struct cost_payment {
     int life = 0;
 };
 // `life`: the life the player has left for the cost's Phyrexian symbols.
+// Every colored symbol not paid with life takes one mana of any color (with `any_type`, {C} too: mana of any type).
+void loosen_mana(mana_cost& total, cost_choice& paying, bool any_type);
 std::optional<cost_payment> plan_cost_payment(const Player& p, int life, const mana_cost& cost,
                                               const cost_choice& choice,
                                               const std::optional<mana_pool>& allocation = std::nullopt);

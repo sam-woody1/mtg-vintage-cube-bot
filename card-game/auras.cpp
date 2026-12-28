@@ -101,8 +101,17 @@ void engine_detail::sacrifice_returned(Battle& b, const stack_entry& entry) {
         move_card(b, entry.returned_creature, sacrifice_destination());
 }
 
-void engine_detail::create_token_attach(Battle& b, const stack_entry& entry, const effect& instruction) {
+void engine_detail::create_token_attach(Battle& b, const stack_entry& entry, const effect& instruction, int host_id) {
     if (!instruction.token) return;
+    if (instruction.token->has_subtype("Aura")) {   // MTGO cube: "create a Monster Role token attached to it"
+        if (!find_permanent(b, host_id)) return;
+        for (int id : create_tokens(b, entry.controller, card_ref(instruction.token), std::max(instruction.amount, 1))) {
+            permanent* role = find_permanent(b, id);
+            const permanent* host = find_permanent(b, host_id);
+            if (role && host && can_enchant(b, *role, *host)) attach(b, *role, host_id);
+        }
+        return;
+    }
     const auto made = create_tokens(b, entry.controller, card_ref(instruction.token), std::max(instruction.amount, 1));
     permanent* equipment = find_permanent(b, entry.source_object_id);
     // "Then attach this to it": only the same Equipment, onto a token still there as a creature. An

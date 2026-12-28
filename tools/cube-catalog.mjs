@@ -11,7 +11,7 @@ export function renderCubeCatalog(cards) {
     [card.line, card.name, card.oracle_id, card.oracle_name, card.layout, card.reference]
       .map(value => typeof value === "number" ? value : literal(value)).join(", ")
   ).map(columns => "    (" + columns + ")").join(",\n");
-  return `-- Generated from CubeList.txt by tools/audit-cube.mjs --write-catalog.
+  return `-- Generated from CubeList.txt and CubeAdditions.txt (numbered from 601) by tools/audit-cube.mjs --write-catalog.
 -- Reference rows are linked to gameplay definitions by a separate SQL view.
 BEGIN TRANSACTION;
 DROP VIEW IF EXISTS cube_catalog;

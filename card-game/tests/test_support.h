@@ -280,6 +280,24 @@ void run_entry_choice_tests(const std::vector<card>& deck, const std::vector<car
 void run_cube_stage7y_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_replacement_exile_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane W
 void run_cube_stage7z_tests(const std::vector<card>& deck, const std::vector<card>& all);
+void run_cube_mtgo1_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo1_cards_with_tests;   // cube_mtgo1_tests.cpp
+void run_cube_mtgo2_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo2_cards_with_tests;   // cube_mtgo2_tests.cpp
+void run_cube_mtgo3_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo3_cards_with_tests;   // cube_mtgo3_tests.cpp
+void run_cube_mtgo4_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo4_cards_with_tests;   // cube_mtgo4_tests.cpp
+void run_cube_mtgo5_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo5_cards_with_tests;   // cube_mtgo5_tests.cpp
+void run_cube_mtgo6_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo6_cards_with_tests;   // cube_mtgo6_tests.cpp
+void run_cube_mtgo7_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo7_cards_with_tests;   // cube_mtgo7_tests.cpp
+void run_cube_mtgo8_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo8_cards_with_tests;   // cube_mtgo8_tests.cpp
+void run_companion_tests(const std::vector<card>& all);
+void run_rules_gaps_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane X
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all);
 void run_cube_stage8b_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane Y

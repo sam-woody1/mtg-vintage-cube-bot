@@ -196,8 +196,8 @@ bool permanent_matches(const Battle& b, const permanent& object, const target_fi
     return filter.empty() || matches_filter(filter, permanent_filter_subject(b, object), player);
 }
 
-bool card_matches(const card& source, const target_filter& filter, int player) {
-    return filter.empty() || matches_filter(filter, card_filter_subject(source, player), player);
+bool card_matches(const Battle& b, const card& source, const target_filter& filter, int player) {
+    return filter.empty() || matches_filter(filter, painted_subject(b, source, player), player);
 }
 
 // One permanent the player controls for each "sacrifice a ..." requirement, each different.
@@ -412,7 +412,7 @@ struct lister {
     std::vector<int> hand_ids_except(int except, const target_filter& filter) const {
         std::vector<int> ids;
         for (const auto& object : b.players[player].hand)
-            if (object.id != except && card_matches(object.source, filter, player)) ids.push_back(object.id);
+            if (object.id != except && card_matches(b, object.source, filter, player)) ids.push_back(object.id);
         return ids;
     }
 
@@ -428,6 +428,8 @@ struct lister {
         const auto& state = b.players[player];
         const bool from_graveyard = std::any_of(state.graveyard.begin(), state.graveyard.end(),
                                                 [spell_id](const card_instance& each) { return each.id == spell_id; });
+        const bool from_hand = std::any_of(state.hand.begin(), state.hand.end(),
+                                           [spell_id](const card_instance& each) { return each.id == spell_id; });
         std::vector<const cost_option*> options{nullptr};
         const cost_option* kicker = nullptr;
         const cost_option* buyback = nullptr;
@@ -437,6 +439,7 @@ struct lister {
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
             else if (option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle ||
+                     option.kind == cost_option_kind::foretell ||
                      option.kind == cost_option_kind::splice)   // lane Y: paid while casting another spell
                 continue;   // lane U: a special action, or only as the miracle trigger resolves
             else if (option.kind == cost_option_kind::overload && !definition.overloaded)
@@ -459,7 +462,12 @@ struct lister {
                               return !each || each->kind != cost_option_kind::overload;
                           }),
                           options.end());
-        const auto modes = mode_choices(definition);
+        auto modes = mode_choices(definition);
+        if (definition.modes && !definition.modes->more_if_controls.empty() &&   // MTGO cube
+            controlled_matching(b, player, definition.modes->more_if_controls, 0) == 0)
+            modes.erase(std::remove_if(modes.begin(), modes.end(), [&](const std::vector<int>& each) {
+                            return static_cast<int>(each.size()) > definition.modes->choose_min;
+                        }), modes.end());
         // A choice of additional costs (card::additional_choices): exactly one is paid (0: none to choose).
         std::vector<const additional_cost*> extras{nullptr};
         if (!definition.additional_choices.empty()) {
@@ -488,10 +496,21 @@ struct lister {
             };
             for (const auto& cost : definition.additional_costs) add(cost);
             if (extra) add(*extra);
+            if (definition.cast_from_graveyard && paid == &definition.cast_from_graveyard->cost &&   // flashback's own
+                definition.cast_from_graveyard->sacrifice_filter)
+                requirements.push_back({*definition.cast_from_graveyard->sacrifice_filter, false});
             if (option)
                 for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
-            const auto sacrifices = sacrifice_choices(b, player, 0, requirements);
-            const auto exiles = cost_sets(graveyard, exile_cost + escape);
+            const auto plain_sacrifices = sacrifice_choices(b, player, 0, requirements);
+            auto bargained = plain_sacrifices;   // MTGO cube: with the kicker's own sacrifice
+            if (kicker && kicker->sacrifice > 0) {
+                for (int i = 0; i < kicker->sacrifice; ++i) requirements.push_back({kicker->sacrifice_filter, false});
+                bargained = sacrifice_choices(b, player, 0, requirements);
+            }
+            const int types = definition.cast_from_graveyard && paid == &definition.cast_from_graveyard->cost
+                                  ? definition.cast_from_graveyard->escape_types : 0;
+            const int evidence = option ? option->collect_evidence : 0;   // MTGO cube
+            const auto exiles = evidence > 0 ? evidence_sets(graveyard, evidence) : types > 0 ? type_sets(graveyard, types) : cost_sets(graveyard, exile_cost + escape);
             // Escape may exile what the other costs put into the graveyard too.
             const auto exiles_with = [&](const std::vector<int>& sacrificed, const std::vector<int>& discarded) {
                 if (escape == 0 || (sacrificed.empty() && discarded.empty())) return exiles;
@@ -515,11 +534,13 @@ struct lister {
             for (const bool kicked : {false, true})
             for (const bool bought : {false, true}) {
                 if ((kicked && !kicker) || (bought && !buyback)) continue;
+                const auto& sacrifices = kicked ? bargained : plain_sacrifices;
                 mana_cost base = option ? option->mana : paid ? *paid : definition.cost;
                 if (kicked) base += kicker->mana;
                 if (bought) base += buyback->mana;
                 std::vector<int> xs{0};
-                if (base.x_count > 0) xs = x_values((mana_available(state) + graveyard_spell_reduction(b, player)) / base.x_count, opponent_life());
+                if (base.x_count > 0) xs = x_values((mana_available(state) + graveyard_spell_reduction(b, player) +
+                                                    spell_cost_reduction(b, player, definition, from_hand)) / base.x_count, opponent_life());
                 // Lane R: kicker {X} can't have X 0.
                 if (kicked && kicker->mana.x_count > 0) xs.erase(std::remove(xs.begin(), xs.end(), 0), xs.end());
                 else if (definition.x_life_cost) xs = x_values(state.life, opponent_life());
@@ -527,7 +548,7 @@ struct lister {
                 // What delve and improvise may pay: the generic mana after taxes and reductions.
                 mana_cost raised = base;
                 raised.generic_cost += increase;
-                const int generic = std::max(0, adjusted_spell_cost(b, player, definition, raised).generic_cost -
+                const int generic = std::max(0, adjusted_spell_cost(b, player, definition, raised, from_hand).generic_cost -
                                                     (from_graveyard ? graveyard_spell_reduction(b, player) : 0));
                 for (const auto& chosen_modes : modes) {
                     // Lane Q: a kicker spell's mode follows the kicker (Tear Asunder).
@@ -587,6 +608,52 @@ struct lister {
             }
         }
         thin(result, cost_variants);
+        return result;
+    }
+
+    // MTGO cube, collect evidence: sets of graveyard cards with that total mana value that need every member, then all
+    // the cards.
+    std::vector<std::vector<int>> evidence_sets(const std::vector<int>& ids, int least) const {
+        std::map<int, int> values;
+        for (const auto& object : b.players[player].graveyard) values[object.id] = object.source->mana_value();
+        const auto total = [&](const std::vector<int>& set, int left_out) {
+            int sum = 0;
+            for (int id : set)
+                if (id != left_out) sum += values[id];
+            return sum;
+        };
+        std::vector<std::vector<int>> result;
+        for (int size = 1; size <= std::min(least, static_cast<int>(ids.size())); ++size)
+            for (auto& set : id_subsets(ids, size, size, 2000)) {
+                if (result.size() >= cost_card_sets) break;
+                if (total(set, 0) >= least &&
+                    std::none_of(set.begin(), set.end(), [&](int id) { return total(set, id) >= least; }))
+                    result.push_back(std::move(set));
+            }
+        if (total(ids, 0) >= least && std::find(result.begin(), result.end(), ids) == result.end()) result.push_back(ids);
+        return result;
+    }
+
+    // MTGO cube (Nethergoyf): sets of graveyard cards with `types` card types among them: those that need every
+    // member, then all the cards.
+    std::vector<std::vector<int>> type_sets(const std::vector<int>& ids, int types) const {
+        std::map<int, unsigned> bits;
+        for (const auto& object : b.players[player].graveyard) bits[object.id] = card_type_bits(object.source);
+        const auto among = [&](const std::vector<int>& set, int left_out) {
+            unsigned all = 0;
+            for (int id : set)
+                if (id != left_out) all |= bits[id];
+            return count_bits(all);
+        };
+        std::vector<std::vector<int>> result;
+        for (int size = 1; size <= types; ++size)
+            for (auto& set : id_subsets(ids, size, size, 2000)) {
+                if (result.size() >= cost_card_sets) break;
+                if (among(set, 0) >= types &&
+                    std::none_of(set.begin(), set.end(), [&](int id) { return among(set, id) >= types; }))
+                    result.push_back(std::move(set));
+            }
+        if (among(ids, 0) >= types && std::find(result.begin(), result.end(), ids) == result.end()) result.push_back(ids);
         return result;
     }
 
@@ -665,9 +732,17 @@ struct lister {
             // Lane U: "up to X targets": a multikicker count is X.
             const bool counted_x = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                 [](const cost_option& option) { return option.kind == cost_option_kind::multikicker || option.kind == cost_option_kind::squad; });
-            const auto slots = counted_target_slots(definition, effect_event::cast, 1, counted_x ? choice.replicate : choice.x, 0);
-            const auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes, slots),
+            // MTGO cube: "any number of target permanents you control": every set of them, then without the unchosen.
+            const bool any_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [](const effect& e) {
+                return e.any_targets && e.event == effect_event::cast;
+            });
+            const auto slots = any_targets ? std::max<std::size_t>(b.players[player].battlefield.size(), 1)
+                                           : counted_target_slots(definition, effect_event::cast, 1, counted_x ? choice.replicate : choice.x, 0);
+            auto sets = target_choices(b, player, targets_needed(definition, effect_event::cast, 1, 0, choice.modes, slots),
                                           spell_id);
+            if (any_targets)
+                for (auto& row : sets)
+                    row.erase(std::remove_if(row.begin(), row.end(), [](const target& each) { return engine_detail::no_target(each); }), row.end());
             if (with_targets(sets, [&](const std::vector<target>& targets) { return make(targets, choice); }))
                 divisions_of(definition, effect_event::cast, 1, 0, choice.modes, choice.x, spell_id,
                              [&](const std::vector<target>& targets, const std::vector<int>& division) {
@@ -729,8 +804,9 @@ struct lister {
     }
 
     // An activated ability of a permanent, or one activated from hand (source_id: that card).
+    // `named`: the index actions name it by, if not its own (lent_ability).
     void activations(const card& definition, const activated_ability& ability, int source_id,
-                     const permanent* source) const {
+                     const permanent* source, int named = 0) const {
         const auto& state = b.players[player];
         std::vector<int> xs{0};
         if (ability.loyalty_x) xs = x_values(source ? source->counter_count("loyalty") : 0, opponent_life());
@@ -743,11 +819,17 @@ struct lister {
         for (const auto& object : state.graveyard) graveyard.push_back(object.id);
         const auto discards = cost_sets(hand, ability.discard_cost);
         const auto exiles = cost_sets(graveyard, ability.exile_graveyard_cost);
+        const auto pitches = cost_sets(hand, ability.exile_hand_cost);   // MTGO cube
         // Lane Y: ninjutsu: each unblocked attacker it could return.
         std::vector<std::vector<int>> returns{{}};
         if (ability.ninjutsu) {
             returns.clear();
             for (int id : unblocked_attackers(b, player)) returns.push_back({id});
+        }
+        if (ability.return_filter) {   // MTGO cube: each permanent it could return
+            returns.clear();
+            for (const auto& object : state.battlefield)
+                if (permanent_matches(b, object, *ability.return_filter, player)) returns.push_back({object.id});
         }
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
@@ -767,6 +849,11 @@ struct lister {
         const bool x_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [&](const effect& e) {
             return e.targets_x && e.event == effect_event::activated && e.ability_index == ability.index;
         });
+        std::vector<int> kinds{0};   // "remove a counter": which kind, if there are several
+        if (ability.remove_counter_kind == "any" && source && source->counters.size() > 1) {
+            kinds.clear();
+            for (std::size_t i = 1; i <= source->counters.size(); ++i) kinds.push_back(static_cast<int>(i));
+        }
         std::vector<activation_payment> payments;
         std::vector<std::vector<std::vector<target>>> target_sets_of;
         std::vector<std::size_t> payment_sets;   // which of those each payment goes with
@@ -785,6 +872,8 @@ struct lister {
                         for (const auto& discarded : discards)
                             for (const auto& exiled : exiles)
                                 for (const auto& tapped : crews)
+                                for (const auto& pitched : pitches)
+                                for (const int kind : kinds)
                                 for (const auto& returned : returns) {
                                     if (payments.size() >= cost_variants_built) continue;
                                     activation_payment payment;
@@ -795,6 +884,8 @@ struct lister {
                                     payment.choice.exile_ids = exiled;
                                     payment.choice.tap_ids = tapped;
                                     payment.choice.return_ids = returned;
+                                    payment.choice.pitch_ids = pitched;
+                                    payment.choice.counter_kind = kind;
                                     payment.choice.modes = modes;
                                     payments.push_back(std::move(payment));
                                     payment_sets.push_back(target_sets_of.size() - 1);
@@ -802,7 +893,7 @@ struct lister {
             }
         for (const count at : spread(payments.size(), cost_variants))
             with_targets(target_sets_of[payment_sets[static_cast<std::size_t>(at)]], [&](const std::vector<target>& targets) {
-                return activate_action{source_id, ability.index, targets, payments[static_cast<std::size_t>(at)]};
+                return activate_action{source_id, named > 0 ? named : ability.index, targets, payments[static_cast<std::size_t>(at)]};
             });
     }
 
@@ -848,15 +939,25 @@ struct lister {
         use(*whole.face_card, form);
     }
 
+    // Each land `whole` may be played as: the card itself, or the land on its back (rule 712.12).
+    template <class Use>
+    static void each_land(const card& whole, Use use) {
+        if (whole.has_type(card_type::land)) use(whole, cost_choice{});
+        if (!whole.has_land_back()) return;
+        cost_choice form;
+        form.back_face = true;
+        use(*whole.face_card, form);
+    }
+
     // The ways to use one permission to play or cast a card (permission_id 0: any of them).
     void permitted(const temporary_cast_permission& permission, int only_object = 0) const {
         if (permission.player != player || (only_object != 0 && permission.object_id != only_object)) return;
         const auto location = engine_detail::locate_card(b, permission.object_id);
         const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
         if (!object) return;
-        if (object->source->has_type(card_type::land)) {   // "you may play that card": a land play
-            probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, {}});
-        }
+        each_land(object->source, [&](const card&, const cost_choice& form) {   // "you may play that card": a land play
+            probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, form});
+        });
         each_face(object->source, [&](const card& face, const cost_choice& form) {
             if (permission.terms.front_only && (form.adventure || form.back_face)) return;
             spells(face, object->id, permission.terms.alternatives && !permission.alternate_cost, form,
@@ -871,7 +972,7 @@ struct lister {
         const auto& state = b.players[player];
         for (const auto& object : state.hand) {
             const card& definition = object.source;
-            if (definition.has_type(card_type::land)) probe(play_action{object.id});
+            each_land(definition, [&](const card&, const cost_choice& form) { probe(play_action{object.id, {}, form}); });
             each_face(definition, [&](const card& face, const cost_choice& form) {
                 spells(face, object.id, true, form, [&](const std::vector<target>& targets, const cost_choice& choice) {
                     return play_action{object.id, targets, choice};
@@ -880,22 +981,23 @@ struct lister {
             for (const auto& ability : definition.activated_abilities)
                 if (ability.from_hand) activations(definition, ability, object.id, nullptr);
             if (std::any_of(definition.cost_options.begin(), definition.cost_options.end(),   // lane U
-                            [](const cost_option& option) { return option.kind == cost_option_kind::plot; }))
+                            [](const cost_option& option) { return option.kind == cost_option_kind::plot || option.kind == cost_option_kind::foretell; }))
                 probe(plot_action{object.id});
         }
+        if (state.companion) probe(companion_action{});
         for (const auto& object : state.graveyard) {
             // A land played from the graveyard (Crucible of Worlds) goes through cast_from_graveyard.
             // So does one played or cast because of "you may play lands and cast spells from your graveyard".
             const bool any_card = may_play_from_graveyard(b, player);
-            if (object.source->has_type(card_type::land)) {
-                if (any_card || may_play_lands_from_graveyard(b, player) || graveyard_cast_source(b, player, object.source))
-                    probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
-                for (int source : other_grants(object.source, any_card || may_play_lands_from_graveyard(b, player))) {
-                    cost_choice by;
+            each_land(object.source, [&](const card& land, const cost_choice& form) {
+                if (any_card || may_play_lands_from_graveyard(b, player) || graveyard_cast_source(b, player, land))
+                    probe(graveyard_cast_action{object.id, {}, std::nullopt, form});
+                for (int source : other_grants(land, any_card || may_play_lands_from_graveyard(b, player))) {
+                    cost_choice by = form;
                     by.graveyard_source = source;
                     probe(graveyard_cast_action{object.id, {}, std::nullopt, by});
                 }
-            }
+            });
             const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{object.id, targets, std::nullopt, choice};
             };
@@ -904,7 +1006,8 @@ struct lister {
             const int exiles = mine ? granted_escape_exiles(b, player, object.source) : 0;
             each_face(object.source, [&](const card& face, const cost_choice& form) {
                 const auto& own = face.cast_from_graveyard;   // flashback or escape
-                if (own) spells(face, object.id, false, form, make, &own->cost, own->escape_exiles);
+                if (own && own->by_bestow) spells(bestowed_definition(face), object.id, true, form, make);   // MTGO cube
+                else if (own) spells(face, object.id, false, form, make, &own->cost, own->escape_exiles);
                 if (any_card) {   // for its own cost, or an alternative to it
                     cost_choice printed = form;
                     printed.graveyard_play = own.has_value();
@@ -938,19 +1041,31 @@ struct lister {
                 if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
         }
         // Lane Y (Bolas's Citadel): the top card of the library, a spell for life rather than mana.
-        if (!state.library.empty() && may_play_from_library_top(b, player)) {
+        // MTGO cube (Mystic Forge): or some spells from there for their costs.
+        if (!state.library.empty() && may_look_at_library_top(b, player)) {
+            const bool for_life = may_play_from_library_top(b, player);
             const auto& top = state.library.back();
             const card& definition = top.source;
             const mana_cost no_mana{};
             const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{top.id, targets, std::nullopt, choice};
             };
-            if (definition.has_type(card_type::land)) probe(graveyard_cast_action{top.id, {}, std::nullopt, {}});
+            if (for_life)
+                each_land(definition, [&](const card&, const cost_choice& form) {
+                    probe(graveyard_cast_action{top.id, {}, std::nullopt, form});
+                });
             each_face(definition, [&](const card& face, const cost_choice& form) {
-                spells(face, top.id, false, form, make, &no_mana);
+                if (for_life) spells(face, top.id, false, form, make, &no_mana);
+                if (!may_cast_from_library_top(b, player, face)) return;
+                cost_choice printed = form;
+                printed.graveyard_play = for_life;
+                spells(face, top.id, true, printed, make);
             });
         }
         for (const auto& permission : b.cast_permissions) permitted(permission);
+        for (const auto& gained : b.exile_abilities)   // MTGO cube (Q)
+            for (const auto& ability : gained.source->activated_abilities)
+                if (ability.index == gained.ability_index) activations(gained.source, ability, gained.object_id, nullptr);
         for (const auto& object : state.battlefield) {
             if (object.manifested) {   // lane Y: each way to pay its mana cost
                 const mana_cost& cost = object.whole_card->cost;
@@ -967,8 +1082,11 @@ struct lister {
                     return prepared_cast_action{object.id, targets, std::nullopt, choice};
                 });
             for (const auto& ability : object.source->activated_abilities)
-                if (!ability.from_hand && !ability.from_graveyard)
+                if (!ability.from_hand && !ability.from_graveyard && !ability.from_exile)
                     activations(object.source, ability, object.id, &object);
+            for (const auto& lent : lent_abilities(b, object))   // MTGO cube
+                for (const auto& ability : lent.source->activated_abilities)
+                    if (ability.index == lent.own_index) activations(lent.source, ability, object.id, &object, lent.index);
         }
         all_mana_abilities();
     }
@@ -1011,6 +1129,7 @@ struct lister {
                                      return trigger_action{i, targets, division, modes};
                                  });
             }
+            if (unrevealed_miracle(entry)) probe(trigger_action{i, {}, {}, {0}});
         }
     }
 

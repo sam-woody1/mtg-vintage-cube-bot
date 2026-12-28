@@ -71,6 +71,9 @@ struct cost_choice {
     // Lane Y: splice onto Arcane (rule 702.47): the hand cards whose effects an Arcane spell gets, in
     // order, each for its splice cost. They stay in the hand; their targets follow the spell's own.
     std::vector<int> splice_ids{};
+    // "Remove a counter from this creature": which of the kinds on it, 1 for the first by name. 0: -1/-1 if it has
+    // one, or else the first.
+    int counter_kind = 0;
 };
 
 // A cost after its choices: plain mana plus life.

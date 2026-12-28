@@ -26,6 +26,7 @@ const card_pool& cards() {
 }
 card_ref named(const std::string& name) {
     for (const auto& each : cards().cube) if (each->card_name == name) return each;
+    for (const auto& each : cards().others) if (each->card_name == name) return each;
     for (const auto& each : cards().basics) if (each->card_name == name) return each;
     throw std::runtime_error("no card " + name);
 }
@@ -123,9 +124,9 @@ void paying() {
         check("the Mountain pays for Lightning Bolt: " + bolt, contains(bolt, "tapping Mountain") && !contains(bolt, "Island"));
     }
     {
-        mana_table t({"Volcanic Island", "Mountain"}, {"Lightning Bolt", "Counterspell"});
+        mana_table t({"Volcanic Island", "Mountain", "Mountain", "Mountain"}, {"Lightning Bolt", "Jace, the Mind Sculptor"});
         check("a basic is tapped before a dual land: " + t.find("Cast Lightning Bolt"), contains(t.find("Cast Lightning Bolt"), "tapping Mountain"));
-        check("Counterspell needs a second blue source", t.find("Cast Counterspell").empty());
+        check("Jace needs a second blue source", t.find("Cast Jace").empty());
     }
     {
         mana_table t({"Volcanic Island", "Tundra", "Forest"}, {"Ancestral Recall", "Time Walk"});
@@ -140,6 +141,16 @@ void paying() {
     {
         mana_table t({"Forest"}, {"Lightning Bolt"});
         check("nothing is offered that can't be paid for", t.find("Cast Lightning Bolt").empty());
+    }
+    {   // each dual looks like two mana until it is tapped, so X = 14 was once looked for in every order of 12 lands
+        const auto began = std::chrono::steady_clock::now();
+        mana_table t({"Volcanic Island", "Tundra", "Underground Sea", "Tropical Island", "Badlands", "Taiga", "Plateau", "Savannah", "Bayou", "Scrubland", "Mountain", "Swamp"}, {"Mind Twist", "Jace, the Mind Sculptor"});
+        std::string all;
+        for (const auto& each : options_for(t.b, 0, view_for(t.b, 0))) all += each.text + "\n";
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        check("X can use all twelve lands", contains(all, "X=11") && !contains(all, "X=12"));
+        check("a double colored cost can be paid from duals", !t.find("Cast Jace").empty());
+        check("and it is worked out quickly: " + std::to_string(seconds) + " s", seconds < 5);
     }
 }
 
@@ -159,6 +170,7 @@ struct spy : agent {
         {
             std::lock_guard<std::mutex> lock(mutex);
             notes[q.seat].push_back(q.notes);
+            logs[q.seat] = q.log;
             for (const auto& each : q.recent) notes[q.seat].push_back(each.thoughts);
         }
         a.notes = "notebook of seat " + std::to_string(q.seat) + ", entry " + q.key;
@@ -167,6 +179,7 @@ struct spy : agent {
         if (!q.problem.empty()) ++problems;
         return a;
     }
+    static inline std::map<int, std::string> logs{};
     void maybe_stop() { if (stop_after >= 0 && asked >= stop_after) throw agent_unavailable("usage limit"); }
     answer pick(const pick_question& q) override {
         maybe_stop();
@@ -208,10 +221,72 @@ void separate_seats() {
         for (const auto& each : texts) { only_own = only_own && (each.empty() || contains(each, own)); some = some || contains(each, "notebook"); }
         check("a seat gets back its own notebook and thoughts, and nobody else's", only_own && some);
         const std::set<std::string> picked(results[static_cast<std::size_t>(seat)].picks.begin(), results[static_cast<std::size_t>(seat)].picks.end());
+        const auto& log = spy::logs[seat];
+        std::size_t entries = 0, reasons = 0;
+        for (std::size_t p = 0; (p = log.find("\nTook: ", p)) != std::string::npos; ++p) ++entries;
+        for (std::size_t p = 0; (p = log.find("\nWhy: thoughts " + own, p)) != std::string::npos; ++p) ++reasons;
+        check("the draft log has the seat, the model, every pick and the deck", entries == 24 && reasons == 23 && contains(log, "Seat: " + std::to_string(seat) + " of 4") && contains(log, "Model: spy") && contains(log, "Main deck (40)"));
+        bool others = false;
+        for (int other = 0; other < 4; ++other) if (other != seat && contains(log, "of seat " + std::to_string(other))) others = true;
+        check("it holds nothing of another seat", !others);
+        for (const auto& name : results[static_cast<std::size_t>(seat)].picks) if (!contains(log, "\nTook: " + name + "\n")) others = true;
+        check("it holds every card it took", !others);
+        check("it says what the others took from a pack that came back", contains(log, "Seen before at pick 1; the others took: "));
         bool own_pool = true;
         for (const auto& name : spy::seen[seat]) own_pool = own_pool && picked.count(name) > 0;
         check("a seat is shown only its own picks", own_pool);
     }
+}
+
+// Takes a companion card if it can, first names one that is in its deck, and then plays with it outside the game.
+struct companion_fan : spy {
+    static inline std::atomic<int> refused{0}, named{0}, offered{0};
+    answer pick(const pick_question& q) override {
+        auto a = spy::pick(q);
+        for (std::size_t i = 0; i < q.cards.size(); ++i) if (q.cards[i]->card_name == "Lurrus of the Dream-Den") a.choice = static_cast<int>(i);
+        return a;
+    }
+    answer build(const deck_question& q) override {
+        auto a = spy::build(q);
+        a.companion = -1;
+        for (std::size_t i = 0; i < q.pool.size(); ++i) {
+            if (q.pool[i]->card_name != "Lurrus of the Dream-Den") continue;
+            const auto at = std::find(a.main.begin(), a.main.end(), static_cast<int>(i));
+            if (q.problem.empty()) {
+                if (at == a.main.end()) a.main.push_back(static_cast<int>(i));
+            } else {
+                ++refused;
+                if (at != a.main.end()) { a.main.erase(at); ++a.basics[0]; }
+                ++named;
+            }
+            a.companion = static_cast<int>(i);
+        }
+        return a;
+    }
+    answer act(const game_question& q) override {
+        for (const auto& each : *q.options) if (contains(each.text, "Pay {3} to put your companion")) ++offered;
+        return spy::act(q);
+    }
+};
+void whole_list() {
+    std::set<std::string> names;
+    for (const auto& each : cards().cube) names.insert(each->card_name);
+    check("the MTGO list has 540 different cards", cards().cube.size() == 540 && names.size() == 540);
+    check("a card listed under another printed name", names.count("Superior Spider-Man") == 1);
+}
+void companions() {
+    register_agent("companion fan", [](const json&) { return std::make_unique<companion_fan>(); });
+    auto options = small({"companion fan", "companion fan"}, 5);
+    options.cards = {"Lurrus of the Dream-Den"};
+    for (const auto& each : cards().cube) {   // only cards that Lurrus allows
+        if (options.cards.size() == 48) break;
+        if (each->card_name != options.cards.front() && companion_problem(named(options.cards.front()), {each}).empty()) options.cards.push_back(each->card_name);
+    }
+    const auto results = run_draft(cards(), options, nullptr);
+    check("a companion that is also in the deck is refused", companion_fan::refused == 1);
+    check("a companion outside the deck is accepted", companion_fan::named == 1);
+    check("and may be put into hand during a game", companion_fan::offered > 0);
+    check("the deck is played", results.size() == 2);
 }
 
 void again_and_paused() {
@@ -227,7 +302,7 @@ void again_and_paused() {
         record.new_run(options.seed, options.rules, options.seats, json::object());
         int pauses = 0;
         std::string result;
-        for (const int stop : {5, 21, 40, 60, -1}) {   // stopped while drafting, while building, twice while playing
+        for (const int stop : {5, 21, 14, 8, -1}) {   // stopped while drafting, while building, twice while playing
             register_agent("spy", [stop](const json&) { auto a = std::make_unique<spy>(); a->stop_after = stop; return a; });
             try { result = summary(run_draft(cards(), options, &record)); } catch (const agent_unavailable&) { ++pauses; record.finish_run("paused", "limit"); }
             if (stop < 0) break;
@@ -239,6 +314,23 @@ void again_and_paused() {
         check("a paused draft ends as if it had never stopped", result == whole);
         record.finish_run("finished", "");
         check("nothing is left to resume", record.latest_unfinished() == 0);
+    }
+    clear();
+    {   // drafted now, played later, by a program whose cube is in another order
+        register_agent("spy", [](const json&) { return std::make_unique<spy>(); });
+        recorder record(file);
+        auto options = small({"spy", "heuristic", "random", "spy"}, 7);
+        options.cards = deal(cards(), options.seed, options.rules);
+        options.draft_only = true;
+        record.new_run(options.seed, options.rules, options.seats, json::object());
+        const auto drafted = run_draft(cards(), options, &record);
+        bool none = true, decks = true;
+        for (const auto& each : drafted) { none = none && each.game_wins + each.game_losses == 0; decks = decks && each.deck.size() == 40; }
+        check("a draft can stop when the decks are built", none && decks);
+        auto turned = cards();
+        std::reverse(turned.cube.begin(), turned.cube.end());
+        options.draft_only = false;
+        check("and be played later with the same decks", summary(run_draft(turned, options, &record)) == whole);
     }
     clear();
     register_agent("spy", [](const json&) { auto a = std::make_unique<spy>(); a->careless = true; return a; });
@@ -347,6 +439,8 @@ int main(int argc, char* argv[]) {
             json_values();
             paying();
             separate_seats();
+            companions();
+            whole_list();
             lap("seats");
             endless_loops();
             passing_ahead();

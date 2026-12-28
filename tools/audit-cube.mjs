@@ -15,6 +15,8 @@ if (!snapshotPath || !sourceUrl || (command && command !== "--write-catalog") ||
 const sha256 = data => createHash("sha256").update(data).digest("hex");
 const nameKey = name => name.trim().normalize("NFC").toLowerCase();
 const cubePath = new URL("../CubeList.txt", import.meta.url);
+const additionsPath = new URL("../CubeAdditions.txt", import.meta.url);
+const additionsOffset = 598;  // an added card's number: this plus its line
 const catalogPath = new URL("../card-game/cards.sql", import.meta.url);
 const cubeCardsPath = new URL("../card-game/cube_cards.sql", import.meta.url);
 const registryPath = new URL("../card-game/cube_catalog.sql", import.meta.url);
@@ -33,16 +35,18 @@ const verifiedPrintNames = new Map([
     reference: "https://scryfall.com/card/om1/30/norman-osborn-green-goblin",
   }],
 ]);
-const [cube, catalog, cubeCards, snapshotFile] = await Promise.all([
+const [cube, additions, catalog, cubeCards, snapshotFile] = await Promise.all([
   readFile(cubePath),
+  readFile(additionsPath),
   readFile(catalogPath),
   readFile(cubeCardsPath),
   readFile(snapshotPath),
 ]);
 
-const entries = cube.toString("utf8").split(/\r?\n/u)
-  .map((line, index) => ({ line: index + 1, name: line.trim() }))
+const named = (file, offset) => file.toString("utf8").split(/\r?\n/u)
+  .map((line, index) => ({ line: offset + index + 1, name: line.trim() }))
   .filter(({ name }) => name && !name.startsWith("#"));
+const entries = [...named(cube, 0), ...named(additions, additionsOffset)];
 if (!entries.length) throw new Error("The cube has no named entries.");
 const wanted = new Set(entries.map(entry => nameKey(entry.name)));
 if (wanted.size !== entries.length) throw new Error("The cube has duplicate names.");
@@ -141,6 +145,7 @@ const report = {
   methodology: "Names are matched by canonical name, unique face alias, or a verified printing-name to Oracle ID mapping. Tokens, emblems, and art cards do not qualify as cube entries. Mechanic tags are heuristic review signals. Each card still requires behavioral verification.",
   inputs: {
     cube: { file: "CubeList.txt", sha256: sha256(cube) },
+    additions: { file: "CubeAdditions.txt", sha256: sha256(additions) },
     catalog: { file: "card-game/cards.sql", sha256: sha256(catalog), entries: catalogNames.size },
     cube_cards: { file: "card-game/cube_cards.sql", sha256: sha256(cubeCards), entries: implementedNames.size },
     registry: { file: "card-game/cube_catalog.sql", sha256: sha256(registry), entries: cards.length },

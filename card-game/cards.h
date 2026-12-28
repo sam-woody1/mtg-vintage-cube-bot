@@ -115,6 +115,9 @@ enum class effect_action {
     return_to_hand,          // a spell or permanent goes to its owner's hand
     put_from_hand,           // the player may put up to `amount` matching cards from hand onto the battlefield
     sacrifice,               // the player sacrifices `amount` matching permanents of their choice
+    // MTGO cube (Myr Battlesphere): "you may tap X untapped <choice_filter> you control. If you do, this creature gets
+    // +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking."
+    tap_chosen_for_damage,
     untap_chosen,            // the player untaps up to `amount` matching permanents they control
     return_top_graveyard_creature,   // the top creature card of your graveyard onto the battlefield
     attach,                  // attach the source Equipment to the target creature (rule 701.3)
@@ -350,7 +353,35 @@ enum class effect_action {
     manifest_dread,
     // Springheart Nantuko: if the source is attached to a creature you control, you may pay {1}{G}: a token copy of
     // that creature; if no token was made, the row's token (a 1/1 Insect).
-    nantuko_landfall
+    nantuko_landfall,
+    // MTGO cube. Its controller may play `amount` more lands this turn (Escape to the Wilds).
+    extra_land_play,
+    // Each player puts a creature card from their graveyard onto the battlefield (Exhume).
+    exhume,
+    // Look at the top three cards of your library: one into your hand, one on the bottom, one exiled, which you may
+    // play this turn (Expressive Iteration).
+    split_top_three,
+    // You may cast a spell matching count_filter from your graveyard, paying its costs; an instant or sorcery that
+    // would go to your graveyard is exiled instead (Bilbo).
+    cast_from_own_graveyard,
+    // Untap the permanent this ability's search put onto the battlefield (Fabled Passage).
+    untap_put,
+    // Tap each target and put a stun counter on it (Seasoned Cryomancer).
+    tap_stun,
+    mill_repeat,    // the target player mills `amount` cards; if two cards that share a color were milled, again (Grindstone)
+    unearth,        // return this card from your graveyard to the battlefield; exile it if it would leave (rule 702.84)
+    graveyard_choice_to_hand,   // you may return a card matching count_filter from your graveyard to your hand (chosen now)
+    // Beseech the Mirror: if the spell was kicked (bargained), you may cast the card the last search found, exiled, without
+    // paying its mana cost if the spell's mana value is `amount` or less; if it wasn't cast, it goes to your hand.
+    cast_or_take_searched,
+    phase_out,      // the target phases out (Talon Gates of Madara)
+    grist_mill,     // mill a card; if it's an Insect, a loyalty counter on the source and the process again (Grist)
+    exile_three_cast_one,   // the target opponent exiles the top card of their library and a random card of their
+                            // graveyard and of their hand; its controller may cast one of them free (Crabomination)
+    exile_copyable,         // shuffle, exile from the top until a nonland card, which gains the source's from_exile
+                            // ability with this index (Q)
+    cast_copy_of_this,      // create a copy of this exiled card; its controller may cast the copy (Q)
+    note_mana       // the source notes the type of mana spent on this activation (Jeweled Amulet)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -391,7 +422,12 @@ enum class target_kind {
     event_targets,     // "those permanents": the permanents the spell that triggered this targets
     attached,          // "equipped creature": the permanent the source Equipment is attached to as it resolves
     // Lane X: "target spell, activated ability, or triggered ability": anything on the stack (counter).
-    spell_or_ability
+    spell_or_ability,
+    // MTGO cube: the player the trigger's event was about ("that spell's controller": Bonecrusher Giant), and the
+    // creatures attacking a player as a player_attacks ability triggered ("those creatures": Garruk).
+    event_player,
+    event_attackers,
+    spell_or_permanent   // MTGO cube: "target spell or nonland permanent an opponent controls"
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -447,7 +483,8 @@ enum class card_type {
     land,
     artifact,
     enchantment,
-    planeswalker
+    planeswalker,
+    kindred      // rule 308: only with another card type; it counts as a card type of its own
 };
 
 enum class card_supertype { basic, legendary, snow, world, ongoing };
@@ -491,6 +528,7 @@ struct target_alternative {
     // toughness greater than its power", a creature).
     bool plus_one_counter = false;
     bool toughness_over_power = false;
+    std::vector<std::string> excluded_subtypes{};   // MTGO cube: 'non-Human'
     bool another = false;   // 'another' was written in this alternative (target_filter::another: in any of them)
 };
 
@@ -527,6 +565,7 @@ struct library_search_spec {
     std::string subtype{};   // one subtype, or alternatives separated by '|' ("Mountain|Plains")
     search_destination destination = search_destination::hand;
     bool enters_tapped = false;
+    bool face_down = false;  // MTGO cube: exile, face down
     int count = 1;           // "up to N cards": the searcher picks up to this many, which move together
     target_filter filter{};  // further restrictions, using the target filter terms
     // Lane Y (Doomsday): `count` cards from the library and the graveyard, as many as there are; the rest of
@@ -579,6 +618,7 @@ struct library_look_spec {
     // Lane V (look_rest 'mill_battlefield', with mill_first): "mill seven cards, then put a creature
     // card from among them onto the battlefield": the picks go onto the battlefield, not to hand.
     bool take_to_battlefield = false;
+    bool take_tapped = false;   // MTGO cube: ... and they enter tapped (Hit It!)
     // Lane V, hideaway (look_rest 'hideaway', rule 702.75a): the card taken is exiled face down,
     // linked to the source permanent (permanent::hidden_cards); the rest go on the bottom in a
     // random order.
@@ -644,6 +684,29 @@ enum class effect_condition {
     source_not_saddled,
     // Lane V (Shelldock Isle): a library has condition_count or fewer cards in it.
     library_at_most,
+    // MTGO cube: the ability's controller controlled its last chosen target ("If you controlled that permanent").
+    target_was_yours,
+    // MTGO cube: its controller has drawn condition_count or more cards this turn.
+    cards_drawn_at_least,
+    // MTGO cube: its controller's life total is condition_count or less.
+    life_at_most,
+    // MTGO cube: one or more nonland cards were discarded by this ability's earlier discard.
+    exiled_creature,   // MTGO cube: this ability exiled a creature card from a graveyard
+    discarded_nonland,
+    // MTGO cube: the spell was (or wasn't) cast from exile.
+    cast_from_exile,
+    not_cast_from_exile,
+};
+
+// MTGO cube: amounts found as the instruction is carried out (card_effects.amount_from).
+enum class special_amount {
+    none,
+    graveyard_creatures,   // the creature cards in its controller's graveyard (Grist)
+    exiled_creatures,   // the creature cards this ability exiled from graveyards (Graveyard Glutton)
+    hand_size,    // the cards in its controller's hand
+    half_x,       // half X, rounded down
+    mana_spent,   // the mana spent to cast the source permanent's spell
+    returned      // the cards this spell's earlier return_to_hand returned to its controller's hand
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -666,6 +729,7 @@ enum class spell_destination { graveyard, library_top, hand, exile };
 // counter: "unless its controller pays {N}", and where the spell goes.
 struct counter_spec {
     std::optional<mana_cost> unless_pays{};
+    bool unless_discards = false;   // MTGO cube: "unless its controller discards a card" (ward)
     int unless_pays_life = 0;   // "unless that player pays N life" 
     spell_destination destination = spell_destination::graveyard;
 };
@@ -780,6 +844,8 @@ struct effect {
     // Lane S, copies (create_token_copy, become_copy): "except it's an artifact in addition to its
     // other types", part of the copiable values (rule 707.9b).
     std::optional<card_type> copy_add_type{};
+    // MTGO cube (become_copy): for good, "except it has this ability" (Thespian's Stage).
+    bool copy_keeps_ability = false;
     // Lane S (create_token_copy): "Each player other than its controller creates a token that's a
     // copy of it" instead of the ability's controller.
     bool copy_for_others = false;
@@ -819,6 +885,13 @@ struct effect {
     // Lane Y (amount_from 'one_plus_sacrificed'; search_library after a sacrifice of the same ability): only
     // cards with mana value 1 plus the sacrificed permanent's.
     bool amount_is_one_plus_sacrificed = false;
+    // MTGO cube (amount_from 'draws_minus_one'): the cards its controller has drawn this turn, minus one.
+    bool amount_is_draws_minus_one = false;
+    special_amount special = special_amount::none;
+    // MTGO cube: any number of targets (targets_x, with X the number chosen as the spell is cast).
+    bool any_targets = false;
+    // MTGO cube: a graveyard card target that was put there this turn (Night Nurse).
+    bool graveyard_this_turn = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -870,7 +943,8 @@ enum class activation_condition_kind {
     attached,                            // lane R: "Activate only if this permanent is attached to a creature"
     delirium,                            // lane S: four or more card types among cards in your graveyard
     attacked_this_turn,                  // lane T (boast): the source was declared as an attacker this turn
-    control_matching                     // lane T (ferocious): you control a permanent matching `filter`
+    control_matching,                    // lane T (ferocious): you control a permanent matching `filter`
+    no_charge_counters                   // MTGO cube: there are no charge counters on the source
 };
 
 struct activation_condition {
@@ -934,10 +1008,20 @@ struct activated_ability {
     // Lane R: 0, or the key of a gain_ability instruction: the permanent has this ability only once
     // that instruction of its own has resolved ("This Saga gains '{2}, {T}: ...'").
     int gained = 0;
+    bool exile_source = false;   // MTGO cube: "Exile this artifact" is part of the cost (The Echoverse Fulcrum)
+    // MTGO cube: returning one permanent you control that matches to its owner's hand is part of the cost
+    // (cost_choice::return_ids; Quirion Ranger).
+    std::optional<target_filter> return_filter{};
+    // MTGO cube: X is the number of counters of this kind on the source as the ability is activated, before
+    // its costs are paid (Engineered Explosives). Empty: no such X.
+    std::string x_from_counters{};
+    // MTGO cube (Q): it isn't this permanent's: an exiled card gains it (Battle::exile_abilities).
+    bool from_exile = false;
+    int exile_hand_cost = 0;   // "Exile N cards from your hand" (cost_choice::pitch_ids)
 };
 
 // What a mana ability's output is multiplied by when it resolves.
-enum class mana_multiplier { one, creatures_you_control, artifacts_you_control };
+enum class mana_multiplier { one, creatures_you_control, artifacts_you_control, charge_counters };
 
 // Restrictions on how mana may be spent (rule 106.6).
 enum class mana_restriction {
@@ -954,6 +1038,7 @@ enum class mana_variable {
     none,
     imprinted_colors,   // "one mana of any of the exiled card's colors": the options that are a color of a
                         // card exiled with the source (link 'exiled_with_source'); no mana if there is none
+    noted_mana,         // MTGO cube: the option of the type its source noted (permanent::noted_mana)
     luck_counter,       // lane Y: its first option, or one of the others instead while it has a luck counter
     source_power        // "X mana in any combination of {U} and/or {R}, where X is its power": its two
                         // options, X in all, option k being X-k of the first and k of the second
@@ -1042,7 +1127,13 @@ struct triggered_ability {
     bool sticker_goblin = false;
     bool if_cast_noncreature = false;   // lane Y: "if you've cast a noncreature spell this turn"
     bool if_gained_life = false;   // lane Y: "if you gained life this turn"
+    // MTGO cube: "Equipped creature has ...": the ability is the attached permanent's, so its controller is "you" and it
+    // is the source ('self').
+    bool equipped_has = false;
+    bool if_card_left_graveyard = false;   // MTGO cube: "if a card left your graveyard this turn" (Gau)
+    bool by_spell = false;                 // MTGO cube, becomes_target: "becomes the target of a spell"
     bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
+    int if_cards_drawn = 0;   // MTGO cube: "if you've drawn more than one card this turn": 2 (0: none)
     bool fewer_creatures = false;
 };
 
@@ -1081,6 +1172,9 @@ enum class static_effect {
     // Lane O (Lhurgoyfs): power is the number of card types among cards in all graveyards, and
     // toughness that number plus `amount` (characteristic-defining, rule 604.3).
     stats_equal_graveyard_types,
+    // MTGO cube (Kinnan; object_filter): whenever its controller taps a matching permanent for mana, they add one mana of
+    // any type that permanent produced.
+    extra_produced_mana_when_tapped,
     // Lane P: "Whenever you tap a Forest for mana, add an additional {G}" (a triggered mana ability,
     // rule 605.1b, which doesn't use the stack): when its controller taps a permanent matching
     // object_filter for mana, `mana` is added too.
@@ -1129,7 +1223,27 @@ enum class static_effect {
     grant_mayhem,
     // Lane Y (Gemstone Caverns): "If this card is in your opening hand and you're not the starting player, you may
     // begin the game with it on the battlefield with a luck counter on it. If you do, exile a card from your hand."
-    begins_on_battlefield
+    begins_on_battlefield,
+    // MTGO cube: spells matching spell_filter (empty: every spell) cost their `player` {amount} less, generic mana
+    // only; the second kind only spells cast from anywhere other than their hand (Bilbo).
+    cost_reduction,
+    cost_reduction_not_from_hand,
+    affinity,                // this spell costs {1} less for each permanent matching object_filter you control
+    no_legend_rule,          // the "legend rule" doesn't apply to the affected permanents
+    no_max_hand_size,        // its controller has no maximum hand size
+    // Its controller may look at the top card of their library any time, and may cast spells matching
+    // spell_filter from there for their costs (Mystic Forge).
+    cast_from_library_top,
+    // "If a source you control would deal noncombat damage to a creature an opponent controls, put that many
+    // -1/-1 counters on that creature instead" (Soul-Scar Mage).
+    noncombat_damage_as_counters,
+    // "You may spend mana as though it were mana of any color to activate abilities of creatures you control. Creatures
+    // you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with" the source
+    // (Agatha's Soul Cauldron).
+    lend_exiled_abilities,
+    // "All cards that aren't on the battlefield, spells, and permanents are the chosen color in addition to their
+    // other colors" (Painter's Servant; an entry choice of a color).
+    paint_everything
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -1140,7 +1254,11 @@ enum class static_effect {
 // linked_card_types (lane W): condition_count or more card types among the cards exiled with the source.
 enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn,
                               your_turn_with_loyalty,   // lane Y: ... and only while it has a loyalty counter
-                              level, linked_card_types };
+                              level, linked_card_types,
+                              gained,   // MTGO cube: a gain_ability instruction with key condition_count gave it
+                              // MTGO cube: condition_count or more cards matching condition_filter in its
+                              // controller's graveyard.
+                              graveyard_matching };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
@@ -1167,6 +1285,7 @@ struct static_ability {
     // Lane X (ability_cost_reduction): the reduction may bring the cost to {0} (Mutagen Man has no "can't
     // reduce the mana in that cost to less than one mana").
     bool no_minimum = false;
+    bool own_graveyard = false;   // MTGO cube, stats_equal_graveyard_types: only its controller's graveyard (Nethergoyf)
 };
 
 // The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,
@@ -1197,7 +1316,12 @@ enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, 
                               plot, miracle, splice, overload,
                               // Lane Y: bestow (rule 702.103): an alternative cost; the spell is then cast as
                               // bestowed_definition(card), an Aura with enchant creature.
-                              bestow };
+                              bestow,
+                              // MTGO cube. foretell (rule 702.143): not a way to cast it from hand: plot_card pays {2} during
+                              // its owner's turn and exiles it face down; on a later turn they may cast it for this cost.
+                              // impending (rule 702.176): an alternative cost; the permanent enters with time_counters time
+                              // counters, isn't a creature while it has one, and loses one at its controller's end step.
+                              foretell, impending };
 // Lane Y: overload (rule 702.96): an alternative cost; the spell is then cast as overloaded_definition(card),
 // whose instructions are the card's 'overloaded' effect rows ("each" for "target").
 // Lane Y: splice onto Arcane (rule 702.47): the splice cost, paid while casting another Arcane spell
@@ -1221,10 +1345,13 @@ struct cost_option {
     target_filter exile_filter{};
     int return_to_hand = 0;                // return N permanents you control matching return_filter
     target_filter return_filter{};
+    int collect_evidence = 0;              // MTGO cube: exile cards with total mana value N or more from your graveyard
     int sacrifice = 0;                     // sacrifice N permanents matching sacrifice_filter
     target_filter sacrifice_filter{};      // (cost_choice::sacrifice_ids, after the additional costs')
     cost_option_condition condition = cost_option_condition::none;
     target_filter condition_filter{};      // control: you control a permanent matching it
+    bool emerge = false;                   // MTGO cube: {1} less for each mana value of what it sacrifices (rule 702.119)
+    int time_counters = 0;                 // impending
 };
 
 // "As an additional cost to cast this spell, discard a card" and the like (card_additional_costs).
@@ -1245,6 +1372,11 @@ struct graveyard_casting {
     // Escape (rule 702.138): exiling this many other cards from your graveyard is part of the cost
     // (cost_choice::exile_ids), and the spell and the permanent it becomes have "escaped".
     int escape_exiles = 0;
+    // MTGO cube: "Flashback—Sacrifice a Mountain": sacrificing one permanent matching this is part of the cost.
+    std::optional<target_filter> sacrifice_filter{};
+    bool by_bestow = false;   // MTGO cube: "You may cast this card from your graveyard using its bestow ability"
+    // MTGO cube: escape by exiling any number of other cards with this many card types among them (Nethergoyf).
+    int escape_types = 0;
 };
 
 // A card's second face (card_faces): an adventure (rule 715) or a prepare spell.
@@ -1272,6 +1404,12 @@ struct card{
     bool transforms() const {
         return (face == face_kind::transform || face == face_kind::modal) && face_card && face_card->is_permanent();
     }
+    // MTGO cube: a card whose back face can be on the battlefield: one that transforms, or a modal one's land.
+    bool has_battlefield_back() const { return transforms() || has_land_back(); }
+    bool has_land_back() const { return face == face_kind::modal && face_card && face_card->has_type(card_type::land); }
+    // MTGO cube (Grist): "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its
+    // other types": the card is loaded as that, and enters the battlefield as battlefield_form.
+    bool creature_elsewhere = false;
     std::vector<effect> overload_effects{};   // lane Y: its instructions when cast for its overload cost
     bool bestowed = false;     // lane Y: a bestowed_definition
     bool overloaded = false;                  // lane Y: this is the overloaded form of the card
@@ -1333,6 +1471,9 @@ struct card{
         // Lane U (The Ruinous Wrecking Crew): "choose up to X", X being the source permanent's X:
         // no more than X modes (and choose_max, the mode count) may be chosen.
         bool max_is_x = false;
+        // MTGO cube (Flame of Anor): more than choose_min modes only if the caster controls a permanent matching this
+        // as they cast the spell (empty: no such condition).
+        target_filter more_if_controls{};
     };
     std::optional<mode_rule> modes{};
     // Modal triggered and activated abilities (card_ability_modes): "When ..., choose one —". The
@@ -1356,6 +1497,7 @@ struct card{
     std::vector<std::string> entering_counters_x{};   // "enters with X ... counters on it"
     // Sunburst (rule 702.44): a counter of this kind for each color of mana spent to cast it.
     std::vector<std::string> entering_counters_per_color{};
+    std::vector<std::string> entering_counters_per_delved{};   // MTGO cube: each instant and sorcery card delved (Murktide Regent)
     std::vector<zone_replacement_rule> zone_replacements{};
     // Lane S (card_copy_entries; rule 707.2): "You may have this enter as a copy of <filter> on the
     // battlefield / card in a graveyard, except ...". The loader adds its enter_as_copy replacement.
@@ -1367,6 +1509,7 @@ struct card{
         bool keep_stats = false;               // "... and he's a 4/4" (this card's printed power and toughness)
         bool add_own_subtypes = false;         // "... Spider Human Hero in addition to his other types"
         bool exile_copied = false;             // "When you do, exile that card" (a reflexive trigger)
+        bool add_own_keywords = false;         // MTGO cube: "... and has menace": this card's printed keywords
     };
     std::optional<copy_entry_rule> enters_as_copy{};   // its exile_copied row: copy_exile_ability_index
     // Lane V (card_entry_choices; rule 614.12): "As this enters, choose ...". The loader adds its
@@ -1377,6 +1520,10 @@ struct card{
         bool look_opponent_hand = false;    // card_name: "look at an opponent's hand, then choose"
     };
     std::optional<entry_choice_rule> entry_choice{};
+    // Companion (card_companions; rule 702.139): what the starting deck must be like. See companion_problem.
+    enum class companion_condition { none, permanents_mv_at_most, nonland_names_differ, permanents_have_activated_abilities };
+    companion_condition companion = companion_condition::none;
+    int companion_amount = 0;
     std::vector<draw_rule> draw_replacements{};
     bool doesnt_untap = false;   // "doesn't untap during your untap step"
     // Static abilities (card_static_abilities; rule 604): active while it is on the battlefield.
@@ -1387,6 +1534,7 @@ struct card{
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
                    each.effect == static_effect::add_subtype || each.effect == static_effect::become_creature ||
+                   each.effect == static_effect::paint_everything ||
                    each.effect == static_effect::power_equals_count ||
                    each.effect == static_effect::stats_equal_domain ||
                    each.effect == static_effect::stats_equal_graveyard_types;
@@ -1416,6 +1564,7 @@ struct target_spec {
     // Lane Y: "with total mana value N or less": the limit for the chosen targets of its group (-1: none).
     int group_mana_value = -1;
     bool own_trigger = false;   // lane Y (copy_trigger): only a triggered ability its controller controls
+    bool graveyard_this_turn = false;   // MTGO cube: only a card put into its graveyard this turn
     // The target was legal as resolution began (rule 608.2b): shroud, hexproof and protection aren't asked again.
     bool settled = false;
 };
@@ -1440,6 +1589,8 @@ card overloaded_definition(const card& definition);
 // Lane Y: the card cast for its bestow cost: an Aura enchantment with enchant creature, and not a creature. While
 // attached the permanent is this too; unattached, it is the card again (rule 702.103f).
 card bestowed_definition(const card& definition);
+// MTGO cube (Grist): what a creature_elsewhere card is on the battlefield.
+card battlefield_form(const card& definition);
 std::vector<card> load_all_cards(const std::string& database_path);
 // Parses a cost such as "{2}{U/B}{G/P}"; throws on an unknown symbol.
 mana_cost parse_mana_cost(std::string_view text);

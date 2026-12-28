@@ -12,14 +12,14 @@ const hand_choice_request* pending_choice(const Battle& b) {
     return engine_detail::pending_resolution_choice<hand_choice_request>(b);
 }
 
-bool eligible(const target_filter& filter, const card_instance& object, int owner) {
-    return filter.empty() || matches_filter(filter, card_filter_subject(object.source, owner), owner);
+bool eligible(const Battle& b, const target_filter& filter, const card_instance& object, int owner) {
+    return filter.empty() || matches_filter(filter, painted_subject(b, object.source, owner), owner);
 }
 
 std::vector<int> eligible_ids(const Battle& b, int owner, const target_filter& filter) {
     std::vector<int> ids;
     for (const auto& object : b.players[owner].hand)
-        if (eligible(filter, object, owner)) ids.push_back(object.id);
+        if (eligible(b, filter, object, owner)) ids.push_back(object.id);
     return ids;
 }
 
@@ -51,7 +51,7 @@ std::optional<hand_choice_view> hand_choice_for(const Battle& b, int viewer) {
                           request->put_onto_battlefield};
     view.to_library_top = request->to_library_top;
     for (const auto& object : b.players[request->owner].hand)
-        view.cards.push_back({object.id, object.source->card_name, eligible(request->filter, object, request->owner)});
+        view.cards.push_back({object.id, object.source->card_name, eligible(b, request->filter, object, request->owner)});
     return view;
 }
 
@@ -92,7 +92,7 @@ std::vector<int> known_library_cards(const Battle& b, int viewer, int owner) {
     const auto& seen = b.players[owner].library_seen_by[viewer];
     std::vector<int> ids;
     // Lane Y (Bolas's Citadel): "You may look at the top card of your library any time."
-    const bool top = viewer == owner && !library.empty() && may_play_from_library_top(b, viewer);
+    const bool top = viewer == owner && !library.empty() && may_look_at_library_top(b, viewer);
     for (auto it = library.rbegin(); it != library.rend(); ++it)
         if ((top && it == library.rbegin()) || std::find(seen.begin(), seen.end(), it->id) != seen.end())
             ids.push_back(it->id);

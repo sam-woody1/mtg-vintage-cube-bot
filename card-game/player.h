@@ -2,6 +2,7 @@
 
 #include "card_instance.h"
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 #include "mana.h"
@@ -27,7 +28,11 @@ struct permanent : card_instance {
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     bool dashed = false;   // its spell was cast for its dash cost: it has haste (rule 702.109a)
     bool warped = false;   // lane U: its spell was cast for its warp cost (rule 702.185)
+    bool impending = false;   // MTGO cube: its spell was cast for its impending cost: no creature while it has a time counter
+    bool unearthed = false;   // MTGO cube: unearth returned it: it is exiled if it would leave the battlefield (702.84a)
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
+    int mana_spent = 0;    // MTGO cube: how much mana was spent to cast its spell
+    int noted_mana = 0;    // MTGO cube: the last mana type it noted (1-6: W U B R G C; 0: none)
     bool was_cast = false; // lane U: it entered as its own resolving spell, which was cast ("if you cast it")
     bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)
     int attacked_turn = 0;    // lane T: Battle::turn_number when it was last declared as an attacker (boast)
@@ -54,6 +59,7 @@ struct permanent : card_instance {
     // Transformed: its back face is up (`source` is that face) and `whole_card` is the card, which
     // is what leaves the battlefield (rule 712.8).
     bool transformed = false;
+    bool creature_elsewhere = false;   // MTGO cube (Grist): `source` is the battlefield_form of `whole_card`
     card_ref whole_card{};  // its controller may cast a copy of its prepare spell (card::face_card)
     int class_level = 1;   // a Class: its level (rule 716); a permanent that changes zones starts at 1 again
     std::vector<int> exhausted_abilities{};        // exhaust: activated abilities (by index) already used
@@ -142,6 +148,8 @@ struct Player {
     // Battle::turn_number when a permanent last left the battlefield under this player's control
     // (revolt); -1 if none has.
     int permanent_left_turn = -1;
+    int card_left_graveyard_turn = -1;   // MTGO cube: the last turn a card left this player's graveyard
+    int extra_lands_this_turn = 0;       // MTGO cube: "you may play an additional land this turn"
     int mulligans = 0;
     bool mulligan_bottomed = false;
     bool kept_hand = false;     // true once this player keeps their opening hand
@@ -149,7 +157,12 @@ struct Player {
     std::vector<card_instance> library;
     std::vector<card_instance> hand;
     std::vector<permanent> battlefield;
+    // MTGO cube: permanents that phased out under this player's control (rule 702.26). They are treated as though
+    // they don't exist, so nothing else looks here; they phase in as this player's next untap step begins.
+    std::vector<permanent> phased_out;
     std::vector<card_instance> graveyard;
+    // The chosen companion (rule 702.139), revealed as the game began: outside the game until it is put into the hand.
+    std::optional<card_instance> companion{};
     std::vector<int> hand_seen_by_opponent{};   // object IDs of hand cards the opponent has seen
     // Object IDs of library cards each player has looked at (indexed by viewer); a shuffle forgets them.
     std::vector<int> library_seen_by[2]{};

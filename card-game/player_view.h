@@ -2,6 +2,7 @@
 
 #include "battle.h"
 #include "continuous_effects.h"
+#include "static_abilities.h"
 #include "game_actions.h"
 
 #include <array>
@@ -31,12 +32,14 @@ struct visible_library_card : visible_card {
 };
 
 struct visible_exile_card : visible_card {
+    std::vector<lent_ability> lent{};   // MTGO cube: abilities it gained while exiled (Q, Stacking the Deck)
     bool face_down = false;   // with a name: the viewer may look at it, or remembers it from the hand it came from
     std::map<std::string, int> counters{};
     int exiled_by = 0;   // the permanent it is linked to ("until this leaves the battlefield", imprint); 0: none
 };
 
 struct visible_permanent : visible_card {
+    std::vector<lent_ability> lent{};   // MTGO cube: activated abilities of cards exiled with Agatha's Soul Cauldron
     int controller = -1;
     bool token = false;
     bool copied = false;       // it is a copy of something else; `real_name` is the card it is
@@ -59,6 +62,7 @@ struct visible_permanent : visible_card {
     int x = 0;
     bool kicked = false, evoked = false, dashed = false, warped = false, escaped = false;
     bool monstrous = false, prepared = false, bestowed = false, saddled = false;
+    bool impending = false, unearthed = false;
     bool attacked_this_turn = false, loyalty_used = false;
     int class_level = 1;
     int exerted_by = -1;               // it won't untap in this player's next untap step
@@ -66,6 +70,7 @@ struct visible_permanent : visible_card {
     std::vector<int> used_mana_abilities{};
     int chosen_player = -1;
     std::string chosen_name{};
+    int noted_mana = 0;                // the mana type it noted (1-6: W U B R G C; 0: none)
     int entered_turn = 0;
 };
 
@@ -84,6 +89,7 @@ struct visible_stack_entry {
     int x = 0;
     bool kicked = false, evoked = false, dashed = false, warped = false, escaped = false;
     bool copy = false, bought_back = false, uncounterable = false;
+    bool cast_from_exile = false, impending = false;
     int amount = 0;     // a trigger: how much its event was about
     int storm_count = 0, replicate = 0;
 };
@@ -98,9 +104,11 @@ struct visible_player {
     // Your own hand in full. The opponent's: only the cards you are sure are there, by name and without IDs (a
     // choice from that hand lists its cards with theirs: player_view::hand_choice).
     std::vector<visible_hand_card> hand{};
+    std::optional<visible_card> companion{};   // outside the game: its owner may pay {3} for it once
     std::vector<visible_library_card> known_library{};   // the cards whose place you know, from the top
     std::vector<visible_card> graveyard{};               // the last one is on top
     std::vector<visible_permanent> battlefield{};
+    std::vector<visible_permanent> phased_out{};   // they don't exist until this player's next untap step
     int lands_played = 0, spells_cast = 0, noncreature_spells_cast = 0, cards_drawn = 0;   // this turn
     int spells_cast_this_game = 0, turns_started = 0, mulligans = 0;
     bool kept_hand = false;

@@ -49,6 +49,7 @@ bool same_object(const stack_target& a, const stack_target& b) {
 // finishes, so the copy ends up on top) and raises its events.
 void put_copy_on_stack(Battle& b, stack_entry copy) {
     copy.id = b.next_object_id++;
+    copy.cast_from_exile = false;   // a copy isn't cast
     auto& stack = b.priority.stack;
     const auto at = b.priority.resolving && !stack.empty() ? stack.end() - 1 : stack.end();
     const stack_entry placed = *stack.insert(at, std::move(copy));
@@ -57,7 +58,7 @@ void put_copy_on_stack(Battle& b, stack_entry copy) {
         return;
     }
     engine_detail::game_event copied{trigger_event::cast, placed.id, placed.controller, {}, trigger_zone::stack};
-    copied.object = card_filter_subject(placed.source, placed.controller, placed.x);
+    copied.object = painted_subject(b, placed.source, placed.controller, placed.x);
     copied.copy = true;
     engine_detail::raise_event(b, copied);
     engine_detail::raise_targeting_events(b, placed);
@@ -162,6 +163,7 @@ bool engine_detail::resolve_copy_spell(Battle& b, const stack_entry& entry, reso
         copy.copy = true;
         copy.physical_card.reset();
         if (copy.kind == stack_entry_kind::spell) copy.cast_spell.reset();
+        copy.mana_spent = copy.delved_spells = 0;   // MTGO cube
         copy.colors_spent = 0;        // no mana was spent to cast the copy (converge, rule 707.10)
         copy.uncounterable = false;   // "can't be countered" came from how the original was paid for
         if (!copy.targets.empty()) {

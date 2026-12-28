@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cards.h"
+#include "card_instance.h"
 
 #include <vector>
 
@@ -48,16 +49,51 @@ bool has_city_blessing(const Battle& b, int player);
 bool has_delirium(const Battle& b, int player);
 // The number of card types among cards in all graveyards (Lhurgoyfs).
 int graveyard_card_types(const Battle& b);
+bool noncombat_damage_as_counters(const Battle& b, int player);   // MTGO cube: for sources this player controls
 // Lane X: the number of card types among cards in `player`'s graveyard.
 int graveyard_card_types(const Battle& b, int player);
+unsigned card_type_bits(const card& c);   // MTGO cube: a card's card types, one bit for each
+int count_bits(unsigned bits);
 // How many lands the player may play this turn (rule 305.2). INT_MAX for "any number".
 int land_plays_allowed(const Battle& b, int player);
 // The cost to cast this spell after increases (rule 601.2f).
-mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost);
+// `from_hand`: whether it is cast from its owner's hand (Bilbo). Reductions come after increases.
+mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost, bool from_hand = true);
+// The game as costs may be counted in too: Battle::before_mana if it is this player's, or null.
+const Battle* locked_battle(const Battle& b, int player);
+// The most generic mana static abilities would take off that spell's cost: for listing values of X.
+int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool from_hand);
+// The cards in `player`'s graveyard that match (not a card being cast from there).
+int graveyard_matching(const Battle& b, int player, const target_filter& filter);
+// The "legend rule" doesn't apply to this permanent (Council of Reeds).
+bool ignores_legend_rule(const Battle& b, const permanent& object);
+// The player may look at the top card of their library any time (Bolas's Citadel, Mystic Forge).
+bool may_look_at_library_top(const Battle& b, int player);
+// The player may cast this spell from the top of their library for its costs (Mystic Forge).
+bool may_cast_from_library_top(const Battle& b, int player, const card& spell);
 // "attacks each combat if able" (rule 508.1d).
 bool must_attack(const Battle& b, const permanent& object);
 // "You may activate its loyalty abilities any time you could cast an instant" (The Wandering Emperor).
 bool loyalty_at_instant_speed(const Battle& b, const permanent& object);
+// MTGO cube (Agatha's Soul Cauldron): an activated or mana ability a permanent has from a card exiled with the Cauldron.
+// Actions name it by `index`; it is ability `own_index` of `source`.
+constexpr int lent_ability_base = 1000000;
+struct lent_ability {
+    int index = 0;
+    card_ref source{};
+    int own_index = 0;
+};
+inline int lent_index(const card& source, int own_index) { return lent_ability_base + source.id * 100 + own_index; }
+// The creature cards whose activated abilities it has that way, and those abilities (mana abilities are in
+// mana_abilities_of).
+std::vector<card_ref> lending_cards(const Battle& b, const permanent& object);
+std::vector<lent_ability> lent_abilities(const Battle& b, const permanent& object);
+// "You may spend mana as though it were mana of any color to activate abilities of creatures you control".
+bool any_color_activates(const Battle& b, const permanent& object);
+// MTGO cube (Painter's Servant): the colors everything that isn't a permanent is in addition to its own. (Its effect
+// applies in layer 5, so losing its abilities in layer 6 doesn't stop it, rule 613.6.)
+color_mask painted_colors(const Battle& b);
+color_mask color_named(const std::string& name);   // "white" ... "green"; 0 for anything else
 // The power it crews Vehicles with: its power plus any crew_bonus ("as though its power were 2
 // greater", rule 702.122).
 int crew_power(const Battle& b, const permanent& object);
@@ -93,6 +129,8 @@ int token_doublings(const Battle& b, int player);
 // Lane P: the additional mana triggered mana abilities add when `player` taps `tapped` for mana
 // ("Whenever you tap a Forest for mana, add an additional {G}"), one for each such ability.
 mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& tapped);
+// MTGO cube: how many times "add one mana of any type that permanent produced" triggers for it (Kinnan).
+int extra_produced_mana(const Battle& b, int player, const permanent& tapped);
 // Lane Q: whether a card `player` owns in their graveyard has retrace (rule 702.81) from a static
 // ability ("During your turn, nonland permanent cards in your graveyard have retrace") or an emblem
 // (instants and sorceries).

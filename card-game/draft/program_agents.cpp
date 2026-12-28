@@ -184,7 +184,7 @@ private:
         json rules = json::object(), recent = json::array();
         rules.set("seats", q.rules.seats).set("packs", q.rules.packs).set("pack_size", q.rules.pack_size).set("deck_size", q.rules.deck_size).set("rounds", q.rules.rounds).set("wins_needed", q.rules.wins_needed);
         for (const auto& each : q.recent) recent.push(json::object().set("when", each.when).set("choice", each.choice).set("thoughts", each.thoughts));
-        return json::object().set("type", type).set("key", q.key).set("seat", q.seat).set("rules", rules).set("notes", q.notes).set("recent", recent).set("problem", q.problem);
+        return json::object().set("type", type).set("key", q.key).set("seat", q.seat).set("rules", rules).set("log", q.log).set("notes", q.notes).set("recent", recent).set("problem", q.problem);
     }
     answer ask(const json& message) {
         if (!process_) {
@@ -204,6 +204,7 @@ private:
         a.choice = reply["choice"].as_int(-1);
         for (const auto& each : reply["main"].items()) a.main.push_back(each.as_int(-1));
         for (std::size_t i = 0; i < 5 && i < reply["basics"].items().size(); ++i) a.basics[i] = reply["basics"].items()[i].as_int(-1);
+        a.companion = reply["companion"].as_int(-1);
         for (const auto& each : reply["attackers"].items()) a.attackers.push_back(each.as_int(-1));
         for (const auto& each : reply["blocks"].items()) a.blocks.push_back({each["blocker"].as_int(-1), each["attacker"].as_int(-1)});
         a.until = reply["until"].as_text();

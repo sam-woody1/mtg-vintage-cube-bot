@@ -37,7 +37,11 @@ struct zone_destination {
     int colors_spent = 0;     // battlefield: how many colors of mana its spell was cast with (sunburst)
     bool dashed = false;     // battlefield: its spell was cast for its dash cost
     bool warped = false;     // battlefield (lane U): its spell was cast for its warp cost
+    int time_counters = 0;   // battlefield (MTGO cube): its spell was cast for its impending cost: its time counters
+    bool unearthed = false;  // battlefield (MTGO cube): returned by its unearth ability
     bool kicked = false;     // battlefield (lane T): its spell was cast with its kicker paid
+    int mana_spent = 0;      // battlefield (MTGO cube): how much mana was spent to cast its spell
+    int delved_spells = 0;   // battlefield (MTGO cube): the instant and sorcery cards its spell's delve exiled
     bool was_cast = false;   // battlefield (lane U): it is a spell that was cast, resolving (not a copy)
     bool escaped = false;    // battlefield: its spell was cast with escape
     // battlefield: it enters with this many more counters of this kind (persist's -1/-1 counter).
@@ -104,6 +108,12 @@ bool request_card_move(Battle& b, int object_id, zone_destination destination);
 // False (and nothing happens) if it can't transform.
 bool transform_permanent(Battle& b, int object_id);
 void move_cards_simultaneously(Battle& b, const std::vector<zone_move>& moves);
+// MTGO cube, phasing (rule 702.26): the permanent and all that is attached to it phase out; everything that phased
+// out under `player`'s control phases in. Neither is a zone change, and nothing triggers.
+void phase_out(Battle& b, int object_id);
+void phase_in(Battle& b, int player);
+// On the battlefield, or phased out.
+bool still_exists(const Battle& b, int object_id);
 // It becomes prepared if it has a prepare spell and isn't prepared yet.
 void become_prepared(permanent& object);
 void run_waiting_moves(Battle& b);   // after a paused move was made

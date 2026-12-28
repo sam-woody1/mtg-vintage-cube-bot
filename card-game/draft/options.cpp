@@ -48,7 +48,7 @@ bool worth_paying_for(const game_action& action) {
     return std::visit([](const auto& a) {
         using T = std::decay_t<decltype(a)>;
         return std::is_same_v<T, play_action> || std::is_same_v<T, graveyard_cast_action> || std::is_same_v<T, permitted_cast_action> ||
-               std::is_same_v<T, prepared_cast_action> || std::is_same_v<T, activate_action> || std::is_same_v<T, plot_action> || std::is_same_v<T, turn_up_action>;
+               std::is_same_v<T, prepared_cast_action> || std::is_same_v<T, activate_action> || std::is_same_v<T, plot_action> || std::is_same_v<T, turn_up_action> || std::is_same_v<T, companion_action>;
     }, action.payload);
 }
 
@@ -109,6 +109,7 @@ public:
             if (big_first) std::stable_sort(order.begin(), order.end(), [](const source* x, const source* y) { return total(x->ways.front().gain) > total(y->ways.front().gain); });
             std::vector<const way*> chosen;
             int tries = 0;
+            dead_.clear();
             if (search(action, order, 0, have_, need, cost, chosen, tries)) return pruned(action, chosen);
         }
         // Costs with a choice of colors: everything tapped, then only what is needed.
@@ -123,6 +124,7 @@ private:
     int player_;
     amounts have_, most_{};
     std::vector<source> sources_;
+    std::set<std::pair<unsigned long long, amounts>> dead_;   // what is tapped and the mana made, where no more tapping helps
 
     static amounts plus(amounts a, const amounts& b) { for (std::size_t c = 0; c < 6; ++c) a[c] += b[c]; return a; }
 
@@ -132,6 +134,23 @@ private:
         std::size_t missing = 6;
         for (std::size_t c = 0; c < 6 && missing == 6; ++c) if (mana[c] < need[c]) missing = c;
         if (missing == 6 && total(mana) >= cost) return ++tries <= 24 && legal_with(mana, action);
+        // Not if all the rest can't make up what is missing (a dual land is one mana, not two), nor what was tried in another order.
+        amounts left{};
+        int most = total(mana);
+        for (std::size_t i = 0; i < order.size() && i < 64; ++i) {
+            if ((used >> i) & 1ull) continue;
+            int best = 0;
+            for (const auto& w : order[i]->ways) best = std::max(best, total(w.gain));
+            most += best;
+            for (std::size_t c = 0; c < 6; ++c) {
+                int one = 0;
+                for (const auto& w : order[i]->ways) one = std::max(one, w.gain[c]);
+                left[c] += one;
+            }
+        }
+        if (most < cost || dead_.size() > 5000) return false;
+        for (std::size_t c = 0; c < 6; ++c) if (mana[c] + left[c] < need[c]) return false;
+        if (dead_.count({used, mana})) return false;
         for (std::size_t i = 0; i < order.size() && i < 64; ++i) {
             if ((used >> i) & 1ull) continue;
             for (const auto& w : order[i]->ways) {
@@ -143,6 +162,7 @@ private:
                 if (missing == 6) break;   // any mana will do: one way is as good as another
             }
         }
+        dead_.insert({used, mana});
         return false;
     }
     bool every(const game_action& action, const std::vector<const source*>& order, std::size_t at, const amounts& mana, std::vector<const way*>& chosen, int& tries) {

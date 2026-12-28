@@ -700,8 +700,8 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET link = 'until_opponent_monarch', action = 'exile_chosen', target = 'opponent', "
          "amount = 1, target_filter = NULL WHERE card_id = 362", "until_opponent_monarch on exile_chosen"},
         {"UPDATE card_effects SET link = 'until_a_monarch' WHERE card_id = 362", "unknown link"},
-        {"UPDATE card_effects SET target = 'creature' WHERE card_id = 364 AND action = 'grant_trigger'",
-         "grant_trigger with a chosen target"},
+        {"UPDATE card_effects SET target = 'permanent' WHERE card_id = 364 AND action = 'grant_trigger'",
+         "grant_trigger with a chosen permanent target"},
         {"UPDATE card_effects SET target = 'previous_target' WHERE card_id = 365 AND action = 'grant_trigger'",
          "previous_target with no earlier target"},
         {"UPDATE card_triggers SET granted = 0 WHERE card_id = 365", "a spell's trigger that isn't granted"},

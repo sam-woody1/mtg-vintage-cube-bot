@@ -23,11 +23,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 const ROLE = `You are one player in a Magic: The Gathering cube draft (a powered vintage cube). You draft cards, build a deck, then play matches against the other drafters. A rules engine runs everything and enforces the rules. Your goal is to win your matches.
 
-You are asked one question at a time, and each question stands alone: you will not remember earlier ones except through your notebook, which you write and are always shown again. Use it for whatever future you needs: your draft plan, how your deck wins, what the opponent has shown, your plan for the coming turns. Keep it under 4000 characters; what you return replaces it, so carry over what still matters.
+You are asked one question at a time, and each question stands alone: you will not remember earlier ones except through your notebook. It has two halves. The draft log is kept for you: your seat, your model, every pack you saw, what you took and the explanation you gave. The notes are yours to write: your strategy, how your deck wins, what the opponent has shown, your plan for the coming turns. Keep the notes under 6000 characters; what you return replaces them, so carry over what still matters.
 
-You have no tools and need none; everything you may know is in the question. Think for as long as the decision deserves. Then answer with only a JSON object:
-- "thoughts": your reasoning in a few sentences (it is kept for the person who runs this; no player sees it)
-- "notes": your whole new notebook, or null to leave it as it is`;
+Where this table differs from paper Magic: there is no sideboarding between games, so your deck and companion stay the same for the whole draft. Companion works as printed today: name a companion from your pool when you build your deck, keep it out of the main deck, and if the deck meets its condition you may, once a game and any time you could cast a sorcery, pay {3} to put it into your hand. You can also play such a card as an ordinary main-deck card.
+
+You have no tools and need none; everything you may know is in the question. Take as long as the decision deserves. Then answer with only a JSON object:
+- "explanation": a short comment on your choice, like a coach annotating a game (no other player sees it). While drafting it is entered in your draft log beside the pick: name the strongest alternatives in the pack, say what makes this card better for your deck, and what it changes in your plan. In games, a sentence or two
+- "notes": the whole new text of your notes, or null to leave them as they are`;
 
 const text = { type: 'string' }, number = { type: 'integer' };
 const nullable = (type) => ({ anyOf: [type, { type: 'null' }] });
@@ -35,9 +37,9 @@ const object = (properties) => ({ type: 'object', properties, required: Object.k
 const LANDS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 
 function form(q) {
-  const base = { thoughts: text };
+  const base = { explanation: text };
   if (q.type === 'pick') return object({ ...base, choice: number, notes: nullable(text) });
-  if (q.type === 'deck') return object({ ...base, main: { type: 'array', items: number }, ...Object.fromEntries(LANDS.map((l) => [l, number])), notes: nullable(text) });
+  if (q.type === 'deck') return object({ ...base, main: { type: 'array', items: number }, companion: number, ...Object.fromEntries(LANDS.map((l) => [l, number])), notes: nullable(text) });
   if (q.decision === 'attackers') return object({ ...base, choice: number, attackers: { type: 'array', items: number }, notes: nullable(text) });
   if (q.decision === 'blockers') return object({ ...base, choice: number, blocks: { type: 'array', items: object({ blocker: number, attacker: number }) }, notes: nullable(text) });
   if (q.decision === 'priority') return object({ ...base, choice: number, until: { type: 'string', enum: ['', 'end_of_turn', 'my_main'] }, notes: nullable(text) });
@@ -47,23 +49,26 @@ function form(q) {
 function prompt(q) {
   const r = q.rules, out = [];
   out.push(`You are seat ${q.seat} of ${r.seats}. ${r.packs} packs of ${r.pack_size} cards each, then decks of at least ${r.deck_size} cards with any number of basic lands, then ${r.rounds} rounds; a match goes to the first with ${r.wins_needed} game wins.`);
-  out.push(`YOUR NOTEBOOK:\n${q.notes || '(empty)'}`);
-  if (q.recent.length) out.push('YOUR LATEST DECISIONS:\n' + q.recent.map((d) => `- ${d.when}: ${d.choice}${d.thoughts ? ` (${d.thoughts.slice(0, 400)})` : ''}`).join('\n'));
+  const drafting = q.type !== 'game';
+  if (drafting && q.log) out.push(`YOUR NOTEBOOK, THE DRAFT LOG:\n${q.log}`);
+  out.push(`YOUR NOTEBOOK, YOUR NOTES:\n${q.notes || '(empty)'}`);
+  if (q.recent.length && !(drafting && q.log)) out.push('YOUR LATEST DECISIONS:\n' + q.recent.map((d) => `- ${d.when}: ${d.choice}${d.thoughts ? ` (${d.thoughts.slice(0, 400)})` : ''}`).join('\n'));
   if (q.type === 'pick') {
     out.push(`PACK ${q.pack}, PICK ${q.pick}. ${q.cards.length > r.seats ? 'This pack comes back to you after everyone has picked from it.' : ''}`);
     out.push('YOUR CARDS SO FAR:\n' + (q.pool.map((c) => `- ${c.text}`).join('\n') || '(none)'));
     out.push('THE PACK:\n' + q.cards.map((c, i) => `${i}. ${c.text}`).join('\n'));
-    out.push('"choice": the number of the card you take.');
+    out.push('Draft a deck, not a pile of good cards: read your log and notes, and pick for the plan they describe, or change the plan on purpose and say why.');
+    out.push('"choice": the number of the card you take. "notes": write them anew with every pick, never null, under these headings: Strategy (the deck you are drafting, how it wins, how settled that is); Colors; Key cards so far; Mana and curve (fast mana, fixing, cheap plays, what is missing); Signals (what is flowing or being cut from each side, which cards of packs you saw may come back); Next picks (what you want most, and what would make you change course).');
   } else if (q.type === 'deck') {
     out.push('BUILD YOUR DECK. Your pool:\n' + q.pool.map((c, i) => `${i}. ${c.text}`).join('\n'));
-    out.push(`"main": the numbers of the pool cards in your deck. "plains", "island", "swamp", "mountain", "forest": how many of each basic land to add. All together at least ${r.deck_size} cards; usually exactly that many, with 15 to 17 sources of mana. This is the deck for every match, so write how it plays in your notebook.`);
+    out.push(`"main": the numbers of the pool cards in your deck. "plains", "island", "swamp", "mountain", "forest": how many of each basic land to add. All together at least ${r.deck_size} cards; usually exactly that many, with 15 to 17 sources of mana. "companion": the number of a pool card with companion that is not in "main" and whose condition your whole deck meets, or -1 for none. This is the deck for every match, so write new notes, never null: how the deck wins, its best lines and combinations, what to keep and mulligan, what its cards are for, and its weak spots. In games you are shown your notes and your deck but no longer the draft log, so carry over what you want to keep.`);
   } else {
     out.push(`GAME ${q.game} of the match against ${q.opponent}. You have won ${q.wins} and lost ${q.losses}.`);
     out.push('YOUR DECK: ' + Object.entries(q.deck).map(([name, n]) => (n > 1 ? `${n} ` : '') + name).join(', '));
     out.push('SINCE YOUR LAST DECISION:\n' + (q.events.join('\n') || '(nothing you could see)'));
     out.push('THE GAME NOW:\n' + q.state);
     out.push('YOUR CHOICES:\n' + q.options.map((o, i) => `${i}. ${o.text}`).join('\n'));
-    let how = '"choice": the number of your choice. "#23" is how one object is told from another. A choice that says "tapping ..." makes the mana for you.';
+    let how = '"choice": the number of your choice. "#23" is how one object is told from another. A choice that says "tapping ..." makes the mana for you. To pay with anything else (sacrificing a Lotus or a Treasure, say), make that mana first and cast the spell next; permanents you sacrifice for it still count for the spell\'s cost reductions.';
     if (q.decision === 'priority') how += ' "until": normally "". When you pass and have nothing more to do, "my_main" passes for you until your next main phase (this turn or the next) and "end_of_turn" until this turn ends. You are still asked when the opponent puts something on the stack, when you may block, and to declare your own attackers. Prefer them to passing one step at a time when you don\'t mean to act in between.';
     if (q.decision === 'attackers') how += ' If the attack you want is not listed, use -1 and give the ID numbers in "attackers" (all attack the opponent); otherwise leave "attackers" empty.';
     if (q.decision === 'blockers') how += ' If the blocks you want are not listed, use -1 and give ID numbers in "blocks"; otherwise leave "blocks" empty.';
@@ -116,14 +121,16 @@ async function claudeCode(settings, system, user, schema, folder) {
   const blocks = events.filter((e) => e.type === 'assistant').flatMap((e) => e.message?.content ?? []);
   const tools = blocks.filter((b) => b.type === 'tool_use' && b.name !== 'StructuredOutput').map((b) => b.name);
   if (!result || result.is_error) throw failure(`Claude Code: ${result?.result || result?.subtype || err.trim() || `it ended with code ${code}`}`);
+  const answered = [...new Set(events.filter((e) => e.type === 'assistant').map((e) => e.message?.model).filter((m) => m && m !== '<synthetic>'))];
   const usage = result.usage ?? {};
   const found = {
-    model: Object.keys(result.modelUsage ?? {}).join(', ') || settings.model || 'claude', reply: result.structured_output ? JSON.stringify(result.structured_output) : String(result.result ?? ''),
+    model: answered.join(', ') || settings.model || 'claude', reply: result.structured_output ? JSON.stringify(result.structured_output) : String(result.result ?? ''),
     reasoning: blocks.filter((b) => b.type === 'thinking').map((b) => b.thinking).join('\n\n'),
     input_tokens: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), output_tokens: usage.output_tokens ?? 0,
     cost: 0,   // on a subscription; the program only estimates what an API would charge
   };
   if (tools.length) throw failure(`it tried to use a tool (${tools.join(', ')})`, found);
+  if (/^claude-/.test(settings.model ?? '') && !answered.every((m) => m.startsWith(settings.model))) throw failure(`${answered.join(', ')} answered instead of ${settings.model}`, found);
   return { ...found, answer: result.structured_output ?? findJson(found.reply) };
 }
 
@@ -221,8 +228,8 @@ async function ask(settings, system, user, schema, folder) {
 }
 
 function reply(q, a) {
-  const out = { thoughts: String(a.thoughts ?? ''), notes: typeof a.notes === 'string' ? a.notes.slice(0, 6000) : null };
-  if (q.type === 'deck') return { ...out, main: a.main, basics: LANDS.map((l) => a[l] ?? 0) };
+  const out = { thoughts: String(a.explanation ?? a.thoughts ?? ''), notes: typeof a.notes === 'string' ? a.notes.slice(0, 12000) : null };
+  if (q.type === 'deck') return { ...out, main: a.main, basics: LANDS.map((l) => a[l] ?? 0), companion: a.companion ?? -1 };
   return { ...out, choice: a.choice, attackers: a.attackers ?? [], blocks: a.blocks ?? [], until: a.until ?? '' };
 }
 

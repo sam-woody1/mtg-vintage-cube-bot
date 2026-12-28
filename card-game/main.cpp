@@ -124,6 +124,7 @@ static void show_battlefield(const Battle& b, const Player& p){
         for (const auto& ability : perm.source->activated_abilities)
             if (has_ability_now(b, perm, ability.gained))
                 shown.push_back(ability.index);
+        for (const auto& lent : lent_abilities(b, perm)) shown.push_back(lent.index);   // MTGO cube
         if (!shown.empty()) {
             std::cout << " (abilities";
             for (int index : shown) std::cout << ' ' << index;
@@ -162,6 +163,7 @@ static void show_board(const Battle& b, int acting){
                   << b.players[i].library.size() << " cards in library"
                   << (b.monarch == i ? ", the monarch" : "") << "):\n";
         show_battlefield(b, b.players[i]);
+        if (b.players[i].companion) std::cout << "  Companion (outside the game): " << b.players[i].companion->source->card_name << "\n";
         if (!b.players[i].graveyard.empty()) {
             std::cout << "  Graveyard:\n";
             for (const auto& object : b.players[i].graveyard) {
@@ -195,7 +197,7 @@ static void show_board(const Battle& b, int acting){
             std::cout << '\n';
         }
     }
-    if (may_play_from_library_top(b, acting) && !b.players[acting].library.empty())   // lane Y (Bolas's Citadel)
+    if (may_look_at_library_top(b, acting) && !b.players[acting].library.empty())   // lane Y (Bolas's Citadel)
         std::cout << "Top card of your library: " << b.players[acting].library.back().source->card_name << " (play-top)\n";
     std::cout << "Player " << acting << "'s hand:\n";
     show_hand(b.players[acting]);
@@ -206,6 +208,15 @@ static void show_board(const Battle& b, int acting){
 static bool read_target_specs(const std::vector<target_spec>& specs, std::vector<target>& targets) {
     for(const target_spec& spec : specs){
         const target_kind kind = spec.kind;
+        if (kind == target_kind::spell_or_permanent) {   // MTGO cube
+            std::cout << "Target spell ID (0: a permanent): ";
+            int id;
+            if (!read_int(id)) return false;
+            if (id > 0) {
+                targets.push_back({-1, -1, id});
+                continue;
+            }
+        }
         if (kind == target_kind::spell || kind == target_kind::ability || kind == target_kind::spell_or_ability) {
             std::cout << (kind == target_kind::spell     ? "Target spell ID: "
                           : kind == target_kind::ability ? "Target ability ID: "
@@ -323,6 +334,12 @@ static bool do_trigger_choice(Battle& b, int player) {
     std::vector<target> targets;
     std::vector<int> division;
     std::vector<int> modes;
+    if (unrevealed_miracle(entry)) {
+        std::cout << "Reveal it for its miracle cost? (1 yes, 0 no)\n";
+        int reveal;
+        if (!read_int(reveal)) return false;
+        if (reveal == 0) modes = {0};
+    }
     if (!read_ability_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes)) return false;
     int x = entry.x;   // lane U: "each of up to X targets"
     if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division, &x)) return false;
@@ -384,10 +401,12 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
     std::cout << "Costs: 0 = its mana cost";
     for (const auto& option : spell.cost_options) {
         if (option.kind != cost_option_kind::alternative && option.kind != cost_option_kind::evoke &&
-            option.kind != cost_option_kind::dash && option.kind != cost_option_kind::warp)
+            option.kind != cost_option_kind::dash && option.kind != cost_option_kind::warp &&
+            option.kind != cost_option_kind::impending)
             continue;
         std::cout << ", " << option.position << " = " << (option.kind == cost_option_kind::evoke ? "evoke"
                                                          : option.kind == cost_option_kind::dash ? "dash"
+                                                         : option.kind == cost_option_kind::impending ? "impending"
                                                          : option.kind == cost_option_kind::warp ? "warp (from hand)" : "alternative");
         if (!option.mana.is_free()) std::cout << " (mana)";
         if (option.life > 0) std::cout << " (" << option.life << " life)";
@@ -423,6 +442,10 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
         int kicked;
         if (!read_int(kicked)) return false;
         choice.kicked = kicked == 1;
+        for (const auto& option : spell.cost_options)   // MTGO cube: bargain
+            if (choice.kicked && option.kind == cost_option_kind::kicker &&
+                !read_sacrifices(b, player, static_cast<std::size_t>(option.sacrifice), choice))
+                return false;
     }
     for (const auto& option : spell.cost_options) {
         if (option.kind == cost_option_kind::buyback) {
@@ -505,13 +528,17 @@ static bool do_activation(Battle& b, int player) {
         return true;
     }
     const auto& source = field[index];
-    if (!has_printed_abilities(b, source) && source.gained_abilities.empty()) {
+    const auto lent_ones = lent_abilities(b, source);   // MTGO cube
+    const auto lent = std::find_if(lent_ones.begin(), lent_ones.end(), [&](const lent_ability& each) { return each.index == ability_index; });
+    if (lent == lent_ones.end() && !has_printed_abilities(b, source) && source.gained_abilities.empty()) {
         std::cout << "That permanent has lost its printed abilities.\n";
         return true;
     }
-    const auto& abilities = source.source->activated_abilities;
-    const auto ability = std::find_if(abilities.begin(), abilities.end(), [ability_index](const auto& definition) {
-        return definition.index == ability_index;
+    const card_ref ability_card = lent == lent_ones.end() ? source.source : lent->source;
+    const int own_index = lent == lent_ones.end() ? ability_index : lent->own_index;
+    const auto& abilities = ability_card->activated_abilities;
+    const auto ability = std::find_if(abilities.begin(), abilities.end(), [own_index](const auto& definition) {
+        return definition.index == own_index;
     });
     if (ability == abilities.end()) {
         std::cout << "No ability at that index.\n";
@@ -717,7 +744,8 @@ static bool do_permanent_choice(Battle& b, int player) {
     } else if (choice->purpose == permanent_choice_purpose::counters) {   // lane Q: amass
         std::cout << "Player " << player << ", choose " << choice->count << " permanent(s) to put the counters on.\n";
     } else
-        std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to untap (-1 to stop).\n";
+        std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to "
+                  << (choice->purpose == permanent_choice_purpose::tap ? "tap" : "untap") << " (-1 to stop).\n";
     for (std::size_t i = 0; i < choice->options.size(); ++i) std::cout << i << ": " << choice->options[i].name << '\n';
     const auto indexes = read_picks(choice->count, choice->min, choice->options.size());
     if (!indexes) return false;
@@ -838,6 +866,12 @@ static bool do_graveyard_cast(Battle& b, int player) {
         if (!read_sacrifices(b, player, definition.additional_sacrifices.size(), choice)) return false;
         if (!read_additional_costs(b, player, definition, choice)) return false;
         if (!read_cost_options(b, player, definition, choice)) return false;
+    } else if (definition.cast_from_graveyard->escape_types > 0) {   // MTGO cube (Nethergoyf)
+        std::cout << "How many other cards to exile (" << definition.cast_from_graveyard->escape_types << " card types among them) > ";
+        int count;
+        if (!read_int(count) || !read_card_picks(b.players[player].graveyard, std::max(count, 0),
+                                                 "Graveyard index of another card to exile (escape) > ", choice.exile_ids))
+            return false;
     } else if (definition.cast_from_graveyard->escape_exiles > 0 &&
                !read_card_picks(b.players[player].graveyard, definition.cast_from_graveyard->escape_exiles,
                                 "Graveyard index of another card to exile (escape) > ", choice.exile_ids)) {
@@ -851,7 +885,7 @@ static bool do_graveyard_cast(Battle& b, int player) {
 // "play-top": play or cast the top card of your library (lane Y, Bolas's Citadel); a card with an
 // adventure or a second castable face is asked about.
 static bool do_play_top(Battle& b, int player) {
-    if (!may_play_from_library_top(b, player) || b.players[player].library.empty()) {
+    if (!may_look_at_library_top(b, player) || b.players[player].library.empty()) {
         std::cout << "You can't play cards from the top of your library.\n";
         return true;
     }
@@ -1078,7 +1112,7 @@ static bool do_priority(Battle& b, int player){
                  "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), play-top, ninjutsu <hand index> <battlefield index>, "
                  "activate-graveyard <card ID> <ability index>, "
                  "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, "
-                 "plot <hand index>, pass\n> ";
+                 "plot <hand index>, companion, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
@@ -1122,6 +1156,9 @@ static bool do_priority(Battle& b, int player){
         if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || !plot_card(b, player, p.hand[i].id))
             std::cout << "Can't plot that card now.\n";
         return true;
+    } else if (cmd == "companion") {   // pay {3}: your companion goes to your hand
+        if (!companion_to_hand(b, player)) std::cout << "You have no companion to take, or can't pay {3} for it now.\n";
+        return true;
     } else if (cmd == "cast-prepared") {
         return do_prepared_cast(b, player);
     } else if (const auto result = do_mana_command(b, player, cmd)) {
@@ -1157,6 +1194,17 @@ static bool do_priority(Battle& b, int player){
                 if (!read_int(bestow)) return false;
                 if (bestow == 1) {
                     choice.option = option.position;
+                    if (option.collect_evidence > 0) {   // MTGO cube
+                        std::cout << "Collect evidence " << option.collect_evidence << ": how many cards from your graveyard? > ";
+                        int cards;
+                        if (!read_int(cards)) return false;
+                        for (int n = 0; n < cards; ++n) {
+                            int id;
+                            std::cout << "Card ID: ";
+                            if (!read_int(id)) return false;
+                            choice.exile_ids.push_back(id);
+                        }
+                    }
                     spell = bestowed_definition(spell);
                 }
             }
@@ -1289,12 +1337,14 @@ static bool do_blocks(Battle& b){
 static const char* replacement_name(zone_replacement_kind kind) {
     switch (kind) {
         case zone_replacement_kind::enter_tapped:
+        case zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
         case zone_replacement_kind::enter_tapped_unless_control_basic: return "enter tapped";
         case zone_replacement_kind::pay_life_or_enter_tapped: return "pay life or enter tapped";
         case zone_replacement_kind::discard_land_or_graveyard: return "discard a land card or go to the graveyard";
         case zone_replacement_kind::permanents_enter_tapped: return "permanents enter tapped";
+        case zone_replacement_kind::opponents_creatures_enter_tapped: return "enter tapped";
         case zone_replacement_kind::exile_uncast_creature: return "exile a creature that wasn't cast";
         case zone_replacement_kind::exile_opponents_graveyard_cards: return "exile a card headed to an opponent's graveyard";
         case zone_replacement_kind::exile_spell_on_exit: return "exile the spell as it leaves the stack";
@@ -1331,6 +1381,7 @@ static bool do_zone_choice(Battle& b, int player) {
     } else if (choice->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
         const char* what = choice->entry_kind == entry_choice_kind::player      ? "a player"
                            : choice->entry_kind == entry_choice_kind::card_name ? "a card name"
+                           : choice->entry_kind == entry_choice_kind::color     ? "a color"
                                                                                  : "a basic land type";
         std::cout << "Choose " << what << ":\n";
         for (std::size_t i = 0; i < choice->options.size(); ++i)
@@ -1406,12 +1457,14 @@ static bool do_combat_damage(Battle& b) {
 int main(int argc, char* argv[]){
     Battle b;
     try {
-        if (argc > 2) {
-            std::cerr << "Usage: card-game [deck name]\n";
+        if (argc > 3) {
+            std::cerr << "Usage: card-game [deck name [companion]]\n";
             return 1;
         }
-        const auto deck = load_deck("cards.db", argc == 2 ? argv[1] : "Red Green Starter");
-        start_battle(b, deck, deck, std::random_device{}());
+        const auto deck = load_deck("cards.db", argc >= 2 ? argv[1] : "Red Green Starter");
+        companion_choices companions;
+        if (argc == 3) companions = {load_card("cards.db", argv[2]), load_card("cards.db", argv[2])};
+        start_battle(b, deck, deck, std::random_device{}(), 0, companions);
     } catch (const std::exception& e){
         std::cout << "Could not load deck: " <<e.what() << "\n";
         return 1;

@@ -73,7 +73,7 @@ card_game_warnings(draft_simulator)
 add_executable(draft_sim draft/main.cpp)
 target_link_libraries(draft_sim PRIVATE draft_simulator)
 target_compile_definitions(draft_sim PRIVATE DRAFT_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/draft" DRAFT_DATABASE="${draft_database}"
-    CARDS_DATABASE="${CMAKE_CURRENT_BINARY_DIR}/cards.db" CUBE_LIST="${CMAKE_CURRENT_SOURCE_DIR}/cube_implemented.txt")
+    CARDS_DATABASE="${CMAKE_CURRENT_BINARY_DIR}/cards.db" CUBE_LIST="${CMAKE_CURRENT_SOURCE_DIR}/../MtgoVintageCube.txt")
 card_game_warnings(draft_sim)
 add_dependencies(draft_sim card_database)
 
@@ -102,7 +102,7 @@ if(BUILD_TESTING)
         tests/entry_choice_tests.cpp tests/cube_stage7y_tests.cpp
         tests/replacement_exile_tests.cpp tests/cube_stage7z_tests.cpp
         tests/one_off_tests.cpp tests/cube_stage8a_tests.cpp
-        tests/cube_stage8b_tests.cpp)
+        tests/cube_stage8b_tests.cpp tests/cube_mtgo1_tests.cpp tests/cube_mtgo2_tests.cpp tests/cube_mtgo3_tests.cpp tests/cube_mtgo4_tests.cpp tests/cube_mtgo5_tests.cpp tests/cube_mtgo6_tests.cpp tests/cube_mtgo7_tests.cpp tests/cube_mtgo8_tests.cpp tests/companion_tests.cpp tests/rules_gaps_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)
@@ -124,7 +124,7 @@ if(BUILD_TESTING)
     add_executable(draft_tests tests/draft/draft_tests.cpp)
     target_link_libraries(draft_tests PRIVATE draft_simulator)
     target_compile_definitions(draft_tests PRIVATE CARDS_DATABASE="${CMAKE_CURRENT_BINARY_DIR}/cards.db"
-        CUBE_LIST="${CMAKE_CURRENT_SOURCE_DIR}/cube_implemented.txt" DRAFT_TESTS="${CMAKE_CURRENT_SOURCE_DIR}/tests/draft")
+        CUBE_LIST="${CMAKE_CURRENT_SOURCE_DIR}/../MtgoVintageCube.txt" DRAFT_TESTS="${CMAKE_CURRENT_SOURCE_DIR}/tests/draft")
     card_game_warnings(draft_tests)
     add_dependencies(draft_tests card_database)
     find_program(NODE_PROGRAM node)

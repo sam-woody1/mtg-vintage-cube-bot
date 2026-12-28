@@ -1,6 +1,6 @@
 {
  "source": "https://api.scryfall.com/cards/collection",
- "fetched_at": "2026-12-11T16:21:35.459Z",
+ "fetched_at": "2026-12-28T01:54:24.069Z",
  "cards": [
   {
    "source_line": 2,
@@ -266,9 +266,10 @@
    ],
    "games": [
     "paper",
-    "mtgo"
+    "mtgo",
+    "arena"
    ],
-   "scryfall_uri": "https://scryfall.com/card/blc/45/jacked-rabbit"
+   "scryfall_uri": "https://scryfall.com/card/blc/9/jacked-rabbit"
   },
   {
    "source_line": 12,
@@ -673,7 +674,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/424/loran-of-the-third-path"
+   "scryfall_uri": "https://scryfall.com/card/mkc/71/loran-of-the-third-path"
   },
   {
    "source_line": 27,
@@ -944,7 +945,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/fic/194/summon:-good-king-mog-xii"
+   "scryfall_uri": "https://scryfall.com/card/fic/26/summon:-good-king-mog-xii"
   },
   {
    "source_line": 37,
@@ -1074,7 +1075,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/425/path-to-exile"
+   "scryfall_uri": "https://scryfall.com/card/frc/30/path-to-exile"
   },
   {
    "source_line": 42,
@@ -1097,7 +1098,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/429/swords-to-plowshares"
+   "scryfall_uri": "https://scryfall.com/card/frc/37/swords-to-plowshares"
   },
   {
    "source_line": 43,
@@ -2548,7 +2549,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/434/brainstorm"
+   "scryfall_uri": "https://scryfall.com/card/frc/39/brainstorm"
   },
   {
    "source_line": 95,
@@ -2952,9 +2953,10 @@
    "keywords": [],
    "games": [
     "paper",
+    "arena",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/438/frantic-search"
+   "scryfall_uri": "https://scryfall.com/card/tle/159/frantic-search"
   },
   {
    "source_line": 112,
@@ -3072,7 +3074,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/440/ponder"
+   "scryfall_uri": "https://scryfall.com/card/tdc/159/ponder"
   },
   {
    "source_line": 117,
@@ -3288,7 +3290,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/437/echo-of-eons"
+   "scryfall_uri": "https://scryfall.com/card/mh1/46/echo-of-eons"
   },
   {
    "source_line": 126,
@@ -4203,7 +4205,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/445/bitter-triumph"
+   "scryfall_uri": "https://scryfall.com/card/tdc/173/bitter-triumph"
   },
   {
    "source_line": 160,
@@ -4696,9 +4698,10 @@
    "keywords": [],
    "games": [
     "paper",
+    "arena",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/446/nights-whisper"
+   "scryfall_uri": "https://scryfall.com/card/hoc/189/nights-whisper"
   },
   {
    "source_line": 181,
@@ -4783,7 +4786,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/448/toxic-deluge"
+   "scryfall_uri": "https://scryfall.com/card/msc/161/toxic-deluge"
   },
   {
    "source_line": 184,
@@ -6124,7 +6127,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/449/abrade"
+   "scryfall_uri": "https://scryfall.com/card/soc/234/abrade"
   },
   {
    "source_line": 232,
@@ -7149,9 +7152,9 @@
    ],
    "games": [
     "paper",
-    "mtgo"
+    "arena"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/466/lotus-cobra"
+   "scryfall_uri": "https://scryfall.com/card/j25/685/lotus-cobra"
   },
   {
    "source_line": 269,
@@ -7586,7 +7589,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/471/tireless-tracker"
+   "scryfall_uri": "https://scryfall.com/card/eoc/110/tireless-tracker"
   },
   {
    "source_line": 283,
@@ -9106,7 +9109,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/498/skullclamp"
+   "scryfall_uri": "https://scryfall.com/card/msc/210/skullclamp"
   },
   {
    "source_line": 345,
@@ -9128,7 +9131,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/499/sol-ring"
+   "scryfall_uri": "https://scryfall.com/card/frc/21/sol-ring"
   },
   {
    "source_line": 346,
@@ -9190,7 +9193,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/496/lightning-greaves"
+   "scryfall_uri": "https://scryfall.com/card/soc/350/lightning-greaves"
   },
   {
    "source_line": 349,
@@ -9212,7 +9215,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/497/mind-stone"
+   "scryfall_uri": "https://scryfall.com/card/soc/352/mind-stone"
   },
   {
    "source_line": 350,
@@ -9337,7 +9340,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/503/talisman-of-conviction"
+   "scryfall_uri": "https://scryfall.com/card/msc/217/talisman-of-conviction"
   },
   {
    "source_line": 355,
@@ -9364,7 +9367,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/504/talisman-of-creativity"
+   "scryfall_uri": "https://scryfall.com/card/frc/61/talisman-of-creativity"
   },
   {
    "source_line": 356,
@@ -9418,7 +9421,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/505/talisman-of-dominance"
+   "scryfall_uri": "https://scryfall.com/card/frc/62/talisman-of-dominance"
   },
   {
    "source_line": 358,
@@ -9445,7 +9448,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/507/talisman-of-indulgence"
+   "scryfall_uri": "https://scryfall.com/card/frc/63/talisman-of-indulgence"
   },
   {
    "source_line": 359,
@@ -9472,7 +9475,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/508/talisman-of-progress"
+   "scryfall_uri": "https://scryfall.com/card/frc/64/talisman-of-progress"
   },
   {
    "source_line": 360,
@@ -10007,7 +10010,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/475/fractured-identity"
+   "scryfall_uri": "https://scryfall.com/card/c17/37/fractured-identity"
   },
   {
    "source_line": 381,
@@ -10373,9 +10376,10 @@
     "Trample"
    ],
    "games": [
-    "paper"
+    "paper",
+    "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/40k/110%E2%98%85/chaos-defiler"
+   "scryfall_uri": "https://scryfall.com/card/40k/110/chaos-defiler"
   },
   {
    "source_line": 394,
@@ -10913,9 +10917,10 @@
    "keywords": [],
    "games": [
     "paper",
-    "mtgo"
+    "mtgo",
+    "arena"
    ],
-   "scryfall_uri": "https://scryfall.com/card/trc/482/vindicate"
+   "scryfall_uri": "https://scryfall.com/card/mh2/294/vindicate"
   },
   {
    "source_line": 412,
@@ -11322,7 +11327,7 @@
     "paper",
     "mtgo"
    ],
-   "scryfall_uri": "https://scryfall.com/card/pip/336/alpha-deathclaw"
+   "scryfall_uri": "https://scryfall.com/card/pip/619/alpha-deathclaw"
   },
   {
    "source_line": 426,
@@ -14848,6 +14853,2983 @@
     "mtgo"
    ],
    "scryfall_uri": "https://scryfall.com/card/mh2/261/yavimaya-cradle-of-growth"
+  },
+  {
+   "source_line": 601,
+   "list_name": "Damn",
+   "oracle_id": "b01d61cc-9844-4191-86a0-f2db6d42d6e5",
+   "name": "Damn",
+   "layout": "normal",
+   "mana_cost": "{B}{B}",
+   "cmc": 2,
+   "type_line": "Sorcery",
+   "oracle_text": "Destroy target creature. A creature destroyed this way can't be regenerated.\nOverload {2}{W}{W} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B",
+    "W"
+   ],
+   "keywords": [
+    "Overload"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/lcc/191/damn"
+  },
+  {
+   "source_line": 602,
+   "list_name": "Erode",
+   "oracle_id": "2e467fab-e808-44d3-99bf-e3621baeb7cb",
+   "name": "Erode",
+   "layout": "normal",
+   "mana_cost": "{W}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Destroy target creature or planeswalker. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/sos/15/erode"
+  },
+  {
+   "source_line": 603,
+   "list_name": "Mana Tithe",
+   "oracle_id": "948217ac-289e-455f-8c7c-519aa75fa345",
+   "name": "Mana Tithe",
+   "layout": "normal",
+   "mana_cost": "{W}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Counter target spell unless its controller pays {1}.",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tsr/26/mana-tithe"
+  },
+  {
+   "source_line": 604,
+   "list_name": "Night Nurse, Healer of Heroes",
+   "oracle_id": "e3559565-0512-4525-addb-bf27903bcd13",
+   "name": "Night Nurse, Healer of Heroes",
+   "layout": "normal",
+   "mana_cost": "{1}{W}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Human Doctor Hero",
+   "oracle_text": "Flash\nLifelink\nWhen Night Nurse enters, choose target permanent card in your graveyard that was put there from anywhere this turn. Return it to your hand.",
+   "power": "2",
+   "toughness": "1",
+   "colors": [
+    "W"
+   ],
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [
+    "Lifelink",
+    "Flash"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/msh/26/night-nurse-healer-of-heroes"
+  },
+  {
+   "source_line": 605,
+   "list_name": "Witch Enchanter",
+   "oracle_id": "0355249a-8e4e-41db-9cea-1b901faffbe6",
+   "name": "Witch Enchanter // Witch-Blessed Meadow",
+   "layout": "modal_dfc",
+   "cmc": 4,
+   "type_line": "Creature — Human Warlock // Land",
+   "color_identity": [
+    "W"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "W"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh3/239/witch-enchanter-witch-blessed-meadow",
+   "card_faces": [
+    {
+     "name": "Witch Enchanter",
+     "mana_cost": "{3}{W}",
+     "type_line": "Creature — Human Warlock",
+     "oracle_text": "When this creature enters, destroy target artifact or enchantment an opponent controls.",
+     "power": "2",
+     "toughness": "2",
+     "colors": [
+      "W"
+     ]
+    },
+    {
+     "name": "Witch-Blessed Meadow",
+     "mana_cost": "",
+     "type_line": "Land",
+     "oracle_text": "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {W}.",
+     "colors": []
+    }
+   ]
+  },
+  {
+   "source_line": 606,
+   "list_name": "Astrologian's Planisphere",
+   "oracle_id": "4dcd0583-cee0-46a6-ba43-93bca5eb0428",
+   "name": "Astrologian's Planisphere",
+   "layout": "normal",
+   "mana_cost": "{1}{U}",
+   "cmc": 2,
+   "type_line": "Artifact — Equipment",
+   "oracle_text": "Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.)\nEquipped creature is a Wizard in addition to its other types and has \"Whenever you cast a noncreature spell and whenever you draw your third card each turn, put a +1/+1 counter on this creature.\"\nDiana — Equip {2}",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Job select",
+    "Diana",
+    "Equip"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fin/46/astrologians-planisphere"
+  },
+  {
+   "source_line": 607,
+   "list_name": "Bilbo, Thief in the Night",
+   "oracle_id": "72a9a85d-7cfc-4b3c-82db-9d35be6c0982",
+   "name": "Bilbo, Thief in the Night",
+   "layout": "normal",
+   "mana_cost": "{1}{U}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Halfling Rogue",
+   "oracle_text": "Spells you cast from anywhere other than your hand cost {1} less to cast.\nWhenever Bilbo attacks, you may cast an artifact, instant, or sorcery spell from your graveyard. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/hob/33/bilbo-thief-in-the-night"
+  },
+  {
+   "source_line": 608,
+   "list_name": "Boomerang Basics",
+   "oracle_id": "acd881eb-f3b4-4174-9fc2-e3c7c213886b",
+   "name": "Boomerang Basics",
+   "layout": "normal",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "type_line": "Sorcery — Lesson",
+   "oracle_text": "Return target nonland permanent to its owner's hand. If you controlled that permanent, draw a card.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tla/46/boomerang-basics"
+  },
+  {
+   "source_line": 609,
+   "list_name": "Consider",
+   "oracle_id": "4c9bcba6-87b5-4fb3-97ee-6fe5b739337d",
+   "name": "Consider",
+   "layout": "normal",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\nDraw a card.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Surveil"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tle/157/consider"
+  },
+  {
+   "source_line": 610,
+   "list_name": "Council of Reeds",
+   "oracle_id": "33fa949c-f29e-4a98-9381-ecfa9e5c3f6d",
+   "name": "Council of Reeds",
+   "layout": "normal",
+   "mana_cost": "{2}{U}",
+   "cmc": 3,
+   "type_line": "Legendary Creature — Human Scientist Hero",
+   "oracle_text": "The \"legend rule\" doesn't apply to creatures you control.\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a token that's a copy of Council of Reeds.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/msc/28/council-of-reeds"
+  },
+  {
+   "source_line": 611,
+   "list_name": "Emry, Lurker of the Loch",
+   "oracle_id": "da3e7d3d-2ca0-40c3-9602-fca37c92f507",
+   "name": "Emry, Lurker of the Loch",
+   "layout": "normal",
+   "mana_cost": "{2}{U}",
+   "cmc": 3,
+   "type_line": "Legendary Creature — Merfolk Wizard",
+   "oracle_text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Affinity",
+    "Mill"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/eoc/71/emry-lurker-of-the-loch"
+  },
+  {
+   "source_line": 612,
+   "list_name": "Geist of Saint Thalia",
+   "oracle_id": "ef32a4a9-14e2-4738-b4c2-53ce5e1d2a53",
+   "name": "Geist of Saint Thalia",
+   "layout": "normal",
+   "mana_cost": "{1}{U}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Spirit Cleric",
+   "oracle_text": "Flying\nNoncreature spells you cast cost {1} less to cast.",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Flying"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/214/geist-of-saint-thalia"
+  },
+  {
+   "source_line": 613,
+   "list_name": "Into the Flood Maw",
+   "oracle_id": "8cb36a67-9206-4665-a03f-64f52ba559c4",
+   "name": "Into the Flood Maw",
+   "layout": "normal",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)\nReturn target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Gift"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/blb/52/into-the-flood-maw"
+  },
+  {
+   "source_line": 614,
+   "list_name": "Ledger Shredder",
+   "oracle_id": "e9117015-1050-44dd-a46b-e7ffe2085fae",
+   "name": "Ledger Shredder",
+   "layout": "normal",
+   "mana_cost": "{1}{U}",
+   "cmc": 2,
+   "type_line": "Creature — Bird Advisor",
+   "oracle_text": "Flying\nWhenever a player casts their second spell each turn, this creature connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)",
+   "power": "1",
+   "toughness": "3",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Flying",
+    "Connive"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/snc/46/ledger-shredder"
+  },
+  {
+   "source_line": 615,
+   "list_name": "Mental Note",
+   "oracle_id": "e8d5f31c-7abf-4fbb-977e-8353a97daf7a",
+   "name": "Mental Note",
+   "layout": "normal",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Mill two cards.\nDraw a card.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Mill"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/jud/46/mental-note"
+  },
+  {
+   "source_line": 616,
+   "list_name": "Murktide Regent",
+   "oracle_id": "7f993ac7-c2cd-413c-a106-2c051a77ebf6",
+   "name": "Murktide Regent",
+   "layout": "normal",
+   "mana_cost": "{5}{U}{U}",
+   "cmc": 7,
+   "type_line": "Creature — Dragon",
+   "oracle_text": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nFlying\nThis creature enters with a +1/+1 counter on it for each instant and sorcery card exiled with it.\nWhenever an instant or sorcery card leaves your graveyard, put a +1/+1 counter on this creature.",
+   "power": "3",
+   "toughness": "3",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Flying",
+    "Delve"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh2/52/murktide-regent"
+  },
+  {
+   "source_line": 617,
+   "list_name": "Paradoxical Outcome",
+   "oracle_id": "2cce7250-f8f9-4c0a-87b1-ba3c5b8ed6b3",
+   "name": "Paradoxical Outcome",
+   "layout": "normal",
+   "mana_cost": "{3}{U}",
+   "cmc": 4,
+   "type_line": "Instant",
+   "oracle_text": "Return any number of target nonland, nontoken permanents you control to their owners' hands. Draw a card for each card returned to your hand this way.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/kld/60/paradoxical-outcome"
+  },
+  {
+   "source_line": 618,
+   "list_name": "Proft's Eidetic Memory",
+   "oracle_id": "b749e9e4-0f2a-4157-8cca-facd6b48157f",
+   "name": "Proft's Eidetic Memory",
+   "layout": "normal",
+   "mana_cost": "{1}{U}",
+   "cmc": 2,
+   "type_line": "Legendary Enchantment",
+   "oracle_text": "When Proft's Eidetic Memory enters, draw a card.\nYou have no maximum hand size.\nAt the beginning of combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you've drawn this turn minus one.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mkm/67/profts-eidetic-memory"
+  },
+  {
+   "source_line": 619,
+   "list_name": "Seasoned Cryomancer",
+   "oracle_id": "c3936db3-d3b6-4a92-9773-6f3c52dc419d",
+   "name": "Seasoned Cryomancer",
+   "layout": "normal",
+   "mana_cost": "{1}{U}{U}",
+   "cmc": 3,
+   "type_line": "Creature — Human Wizard",
+   "oracle_text": "When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/38/seasoned-cryomancer"
+  },
+  {
+   "source_line": 620,
+   "list_name": "Sink into Stupor",
+   "oracle_id": "bcc6eece-75ea-494c-b33a-d4477d504e0b",
+   "name": "Sink into Stupor // Soporific Springs",
+   "layout": "modal_dfc",
+   "cmc": 3,
+   "type_line": "Instant // Land",
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "U"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh3/241/sink-into-stupor-soporific-springs",
+   "card_faces": [
+    {
+     "name": "Sink into Stupor",
+     "mana_cost": "{1}{U}{U}",
+     "type_line": "Instant",
+     "oracle_text": "Return target spell or nonland permanent an opponent controls to its owner's hand.",
+     "colors": [
+      "U"
+     ]
+    },
+    {
+     "name": "Soporific Springs",
+     "mana_cost": "",
+     "type_line": "Land",
+     "oracle_text": "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}.",
+     "colors": []
+    }
+   ]
+  },
+  {
+   "source_line": 621,
+   "list_name": "The Theorist, Jace Beleren",
+   "oracle_id": "89a6e876-0b00-4671-9652-766fd7ef9bf2",
+   "name": "The Theorist, Jace Beleren",
+   "layout": "normal",
+   "mana_cost": "{2}{U}{U}",
+   "cmc": 4,
+   "type_line": "Legendary Planeswalker — Jace",
+   "oracle_text": "At the beginning of each opponent's draw step, you draw a card.\n+1: Create a 1/1 blue Illusion creature token.\n−2: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n−6: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.",
+   "loyalty": "3",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/43/the-theorist-jace-beleren"
+  },
+  {
+   "source_line": 622,
+   "list_name": "Thought Scour",
+   "oracle_id": "83101ba8-a569-4827-8c53-9ca0dfcd59a7",
+   "name": "Thought Scour",
+   "layout": "normal",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Target player mills two cards.\nDraw a card.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Mill"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/2x2/65/thought-scour"
+  },
+  {
+   "source_line": 623,
+   "list_name": "Treasure Cruise",
+   "oracle_id": "5b6bdf5a-2742-4851-92cd-a857a3852836",
+   "name": "Treasure Cruise",
+   "layout": "normal",
+   "mana_cost": "{7}{U}",
+   "cmc": 8,
+   "type_line": "Sorcery",
+   "oracle_text": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nDraw three cards.",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Delve"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/soc/205/treasure-cruise"
+  },
+  {
+   "source_line": 624,
+   "list_name": "Wan Shi Tong, Librarian",
+   "oracle_id": "2bace3ea-7d28-4a1c-857a-d3c3a1c11b59",
+   "name": "Wan Shi Tong, Librarian",
+   "layout": "normal",
+   "mana_cost": "{X}{U}{U}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Bird Spirit",
+   "oracle_text": "Flash\nFlying, vigilance\nWhen Wan Shi Tong enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.\nWhenever an opponent searches their library, put a +1/+1 counter on Wan Shi Tong and draw a card.",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "U"
+   ],
+   "color_identity": [
+    "U"
+   ],
+   "keywords": [
+    "Flying",
+    "Vigilance",
+    "Flash"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tla/78/wan-shi-tong-librarian"
+  },
+  {
+   "source_line": 625,
+   "list_name": "Armus, Skin of Evil",
+   "oracle_id": "42c77c4d-90bb-45d6-a9e0-36704b5a2b11",
+   "name": "Armus, Skin of Evil",
+   "layout": "normal",
+   "mana_cost": "{5}{B}{B}",
+   "cmc": 7,
+   "type_line": "Legendary Creature — Ooze Horror",
+   "oracle_text": "Menace\nAt the beginning of your end step, target opponent discards two cards.\n{2}{B}, Discard this card: Target creature gets -4/-4 until end of turn.",
+   "power": "6",
+   "toughness": "6",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Menace"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/91/armus-skin-of-evil"
+  },
+  {
+   "source_line": 626,
+   "list_name": "Beseech the Mirror",
+   "oracle_id": "cbbe535b-12d6-4e6c-8b26-9220f06a1604",
+   "name": "Beseech the Mirror",
+   "layout": "normal",
+   "mana_cost": "{1}{B}{B}{B}",
+   "cmc": 4,
+   "type_line": "Sorcery",
+   "oracle_text": "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)\nSearch your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Bargain"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/woe/82/beseech-the-mirror"
+  },
+  {
+   "source_line": 627,
+   "list_name": "Bloodchief's Thirst",
+   "oracle_id": "4236851b-5366-43a1-bde4-f525b4fbcbce",
+   "name": "Bloodchief's Thirst",
+   "layout": "normal",
+   "mana_cost": "{B}",
+   "cmc": 1,
+   "type_line": "Sorcery",
+   "oracle_text": "Kicker {2}{B} (You may pay an additional {2}{B} as you cast this spell.)\nDestroy target creature or planeswalker with mana value 2 or less. If this spell was kicked, instead destroy target creature or planeswalker.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Kicker"
+   ],
+   "games": [
+    "arena",
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/znr/94/bloodchiefs-thirst"
+  },
+  {
+   "source_line": 628,
+   "list_name": "Cecil, Dark Knight",
+   "oracle_id": "e4719557-d94e-490f-8a56-c1867a01d2ef",
+   "name": "Cecil, Dark Knight // Cecil, Redeemed Paladin",
+   "layout": "transform",
+   "cmc": 1,
+   "type_line": "Legendary Creature — Human Knight // Legendary Creature — Human Knight",
+   "color_identity": [
+    "B",
+    "W"
+   ],
+   "keywords": [
+    "Lifelink",
+    "Protect",
+    "Transform",
+    "Darkness",
+    "Deathtouch"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fin/91/cecil-dark-knight-cecil-redeemed-paladin",
+   "card_faces": [
+    {
+     "name": "Cecil, Dark Knight",
+     "mana_cost": "{B}",
+     "type_line": "Legendary Creature — Human Knight",
+     "oracle_text": "Deathtouch\nDarkness — Whenever Cecil deals damage, you lose that much life. Then if your life total is less than or equal to half your starting life total, untap Cecil and transform it.",
+     "power": "2",
+     "toughness": "3",
+     "colors": [
+      "B"
+     ]
+    },
+    {
+     "name": "Cecil, Redeemed Paladin",
+     "mana_cost": "",
+     "type_line": "Legendary Creature — Human Knight",
+     "oracle_text": "Lifelink\nProtect — Whenever Cecil attacks, other attacking creatures gain indestructible until end of turn.",
+     "power": "4",
+     "toughness": "4",
+     "colors": [
+      "W"
+     ]
+    }
+   ]
+  },
+  {
+   "source_line": 629,
+   "list_name": "Crabomination",
+   "oracle_id": "5c26c30b-bc4a-4d20-8406-ef9022256e0d",
+   "name": "Crabomination",
+   "layout": "normal",
+   "mana_cost": "{4}{B}{B}",
+   "cmc": 6,
+   "type_line": "Creature — Crab Demon",
+   "oracle_text": "Emerge from artifact {5}{B}{B} (You may cast this spell by sacrificing an artifact and paying the emerge cost reduced by that artifact's mana value.)\nWhen this creature enters, target opponent exiles the top card of their library, a card at random from their graveyard, and a card at random from their hand. You may cast a spell from among cards exiled this way without paying its mana cost.",
+   "power": "5",
+   "toughness": "5",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Emerge"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh3/85/crabomination"
+  },
+  {
+   "source_line": 630,
+   "list_name": "Damnation",
+   "oracle_id": "d57a8f0b-7989-4db5-8756-6f2690097252",
+   "name": "Damnation",
+   "layout": "normal",
+   "mana_cost": "{2}{B}{B}",
+   "cmc": 4,
+   "type_line": "Sorcery",
+   "oracle_text": "Destroy all creatures. They can't be regenerated.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/2x2/73/damnation"
+  },
+  {
+   "source_line": 631,
+   "list_name": "Exhume",
+   "oracle_id": "fbe61f74-1b3c-4e12-8758-7029872c9ff1",
+   "name": "Exhume",
+   "layout": "normal",
+   "mana_cost": "{1}{B}",
+   "cmc": 2,
+   "type_line": "Sorcery",
+   "oracle_text": "Each player puts a creature card from their graveyard onto the battlefield.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "games": [
+    "paper"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/jmp/230/exhume"
+  },
+  {
+   "source_line": 632,
+   "list_name": "Graveyard Trespasser",
+   "oracle_id": "0bbd6cad-9b6f-45a6-9f2e-d7b4853586ae",
+   "name": "Graveyard Trespasser // Graveyard Glutton",
+   "layout": "transform",
+   "cmc": 3,
+   "type_line": "Creature — Human Werewolf // Creature — Werewolf",
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Transform",
+    "Daybound",
+    "Ward",
+    "Nightbound"
+   ],
+   "games": [
+    "arena",
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mid/104/graveyard-trespasser-graveyard-glutton",
+   "card_faces": [
+    {
+     "name": "Graveyard Trespasser",
+     "mana_cost": "{2}{B}",
+     "type_line": "Creature — Human Werewolf",
+     "oracle_text": "Ward—Discard a card.\nWhenever this creature enters or attacks, exile up to one target card from a graveyard. If a creature card was exiled this way, each opponent loses 1 life and you gain 1 life.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)",
+     "power": "3",
+     "toughness": "3",
+     "colors": [
+      "B"
+     ]
+    },
+    {
+     "name": "Graveyard Glutton",
+     "mana_cost": "",
+     "type_line": "Creature — Werewolf",
+     "oracle_text": "Ward—Discard a card.\nWhenever this creature enters or attacks, exile up to two target cards from graveyards. For each creature card exiled this way, each opponent loses 1 life and you gain 1 life.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+     "power": "4",
+     "toughness": "4",
+     "colors": [
+      "B"
+     ]
+    }
+   ]
+  },
+  {
+   "source_line": 633,
+   "list_name": "Harvester of Misery",
+   "oracle_id": "a0d3bb63-2977-41b2-bcc3-2488e6696cb8",
+   "name": "Harvester of Misery",
+   "layout": "normal",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5,
+   "type_line": "Creature — Spirit",
+   "oracle_text": "Menace\nWhen this creature enters, other creatures get -2/-2 until end of turn.\n{1}{B}, Discard this card: Target creature gets -2/-2 until end of turn.",
+   "power": "5",
+   "toughness": "4",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Menace"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/big/9/harvester-of-misery"
+  },
+  {
+   "source_line": 634,
+   "list_name": "Infernal Grasp",
+   "oracle_id": "94f0a572-e91c-4b56-a5d1-6cbbeabd210d",
+   "name": "Infernal Grasp",
+   "layout": "normal",
+   "mana_cost": "{1}{B}",
+   "cmc": 2,
+   "type_line": "Instant",
+   "oracle_text": "Destroy target creature. You lose 2 life.",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/soc/216/infernal-grasp"
+  },
+  {
+   "source_line": 635,
+   "list_name": "Iron-Shield Elf",
+   "oracle_id": "1c77b4da-b580-4ce9-b127-76de674f5694",
+   "name": "Iron-Shield Elf",
+   "layout": "normal",
+   "mana_cost": "{1}{B}",
+   "cmc": 2,
+   "type_line": "Creature — Elf Warrior",
+   "oracle_text": "Discard a card: This creature gains indestructible until end of turn. Tap it. (Damage and effects that say \"destroy\" don't destroy it. If its toughness is 0 or less, it still dies.)",
+   "power": "3",
+   "toughness": "1",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/ecl/108/iron-shield-elf"
+  },
+  {
+   "source_line": 636,
+   "list_name": "Nethergoyf",
+   "oracle_id": "040cbd8a-a9e5-454b-a5ae-9b66bb66b8e9",
+   "name": "Nethergoyf",
+   "layout": "normal",
+   "mana_cost": "{B}",
+   "cmc": 1,
+   "type_line": "Creature — Lhurgoyf",
+   "oracle_text": "Nethergoyf's power is equal to the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.\nEscape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. (You may cast this card from your graveyard for its escape cost.)",
+   "power": "*",
+   "toughness": "1+*",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Escape"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh3/103/nethergoyf"
+  },
+  {
+   "source_line": 637,
+   "list_name": "Overlord of the Balemurk",
+   "oracle_id": "652e87af-7cf0-407f-9fb7-1a630fb8dd47",
+   "name": "Overlord of the Balemurk",
+   "layout": "normal",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5,
+   "type_line": "Enchantment Creature — Avatar Horror",
+   "oracle_text": "Impending 5—{1}{B} (If you cast this spell for its impending cost, it enters with five time counters and isn't a creature until the last is removed. At the beginning of your end step, remove a time counter from it.)\nWhenever this permanent enters or attacks, mill four cards, then you may return a non-Avatar creature card or a planeswalker card from your graveyard to your hand.",
+   "power": "5",
+   "toughness": "5",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Impending",
+    "Mill"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dsk/113/overlord-of-the-balemurk"
+  },
+  {
+   "source_line": 638,
+   "list_name": "Salt Vampire",
+   "oracle_id": "31c7453e-33b8-4eb6-abac-28cdb35fb993",
+   "name": "Salt Vampire",
+   "layout": "normal",
+   "mana_cost": "{1}{B}",
+   "cmc": 2,
+   "type_line": "Creature — Vampire Shapeshifter",
+   "oracle_text": "Lifelink\nWhen this creature enters, look at target opponent's hand. You may choose a nonland card from it. If you do, that player exiles that card, then draws a card.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Lifelink"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/127/salt-vampire"
+  },
+  {
+   "source_line": 639,
+   "list_name": "Voq, Torchbearer",
+   "oracle_id": "1b8be000-e2fd-4157-ace2-7b8603c03fba",
+   "name": "Voq, Torchbearer",
+   "layout": "normal",
+   "mana_cost": "{3}{B}",
+   "cmc": 4,
+   "type_line": "Legendary Creature — Klingon Spy",
+   "oracle_text": "Menace\nChoH'a' — You may have Voq enter as a copy of a creature card in a graveyard, except he's a Klingon Spy in addition to his other types and has menace.",
+   "power": "4",
+   "toughness": "3",
+   "colors": [
+    "B"
+   ],
+   "color_identity": [
+    "B"
+   ],
+   "keywords": [
+    "Menace"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trc/63/voq-torchbearer"
+  },
+  {
+   "source_line": 640,
+   "list_name": "Bonecrusher Giant",
+   "oracle_id": "d6d72f5f-8f5d-4180-b514-f22ff5482902",
+   "name": "Bonecrusher Giant // Stomp",
+   "layout": "adventure",
+   "mana_cost": "{2}{R} // {1}{R}",
+   "cmc": 3,
+   "type_line": "Creature — Giant // Instant — Adventure",
+   "power": "4",
+   "toughness": "3",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/clb/781/bonecrusher-giant-stomp",
+   "card_faces": [
+    {
+     "name": "Bonecrusher Giant",
+     "mana_cost": "{2}{R}",
+     "type_line": "Creature — Giant",
+     "oracle_text": "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller.",
+     "power": "4",
+     "toughness": "3"
+    },
+    {
+     "name": "Stomp",
+     "mana_cost": "{1}{R}",
+     "type_line": "Instant — Adventure",
+     "oracle_text": "Damage can't be prevented this turn. Stomp deals 2 damage to any target."
+    }
+   ]
+  },
+  {
+   "source_line": 641,
+   "list_name": "Dead // Gone",
+   "oracle_id": "86790a10-c564-44b7-a177-1e66ab9afe77",
+   "name": "Dead // Gone",
+   "layout": "split",
+   "mana_cost": "{R} // {2}{R}",
+   "cmc": 4,
+   "type_line": "Instant // Instant",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tsr/161/dead-gone",
+   "card_faces": [
+    {
+     "name": "Dead",
+     "mana_cost": "{R}",
+     "type_line": "Instant",
+     "oracle_text": "Dead deals 2 damage to target creature."
+    },
+    {
+     "name": "Gone",
+     "mana_cost": "{2}{R}",
+     "type_line": "Instant",
+     "oracle_text": "Return target creature you don't control to its owner's hand."
+    }
+   ]
+  },
+  {
+   "source_line": 642,
+   "list_name": "Delayed Blast Fireball",
+   "oracle_id": "99915b5a-5092-4900-8824-6de2aab1b2c1",
+   "name": "Delayed Blast Fireball",
+   "layout": "normal",
+   "mana_cost": "{1}{R}{R}",
+   "cmc": 3,
+   "type_line": "Instant",
+   "oracle_text": "Delayed Blast Fireball deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead.\nForetell {4}{R}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Foretell"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/clb/676/delayed-blast-fireball"
+  },
+  {
+   "source_line": 643,
+   "list_name": "Den of the Bugbear",
+   "oracle_id": "f451b8f0-1ff5-4e8d-9f30-9352d83ed687",
+   "name": "Den of the Bugbear",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "If you control two or more other lands, this land enters tapped.\n{T}: Add {R}.\n{3}{R}: Until end of turn, this land becomes a 3/2 red Goblin creature with \"Whenever this creature attacks, create a 1/1 red Goblin creature token that's tapped and attacking.\" It's still a land.",
+   "colors": [],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "R"
+   ],
+   "games": [
+    "arena",
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/afr/254/den-of-the-bugbear"
+  },
+  {
+   "source_line": 644,
+   "list_name": "Detective's Phoenix",
+   "oracle_id": "52c3fe55-74ee-44cb-b62b-dc6c5dfdc33e",
+   "name": "Detective's Phoenix",
+   "layout": "normal",
+   "mana_cost": "{2}{R}",
+   "cmc": 3,
+   "type_line": "Enchantment Creature — Phoenix",
+   "oracle_text": "Bestow—{R}, Collect evidence 6. (To pay this bestow cost, pay {R} and exile cards with total mana value 6 or greater from your graveyard.)\nFlying, haste\nEnchanted creature gets +2/+2 and has flying and haste.\nYou may cast this card from your graveyard using its bestow ability.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Flying",
+    "Collect evidence",
+    "Haste",
+    "Bestow"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh3/116/detectives-phoenix"
+  },
+  {
+   "source_line": 645,
+   "list_name": "Fireblast",
+   "oracle_id": "9dd7f27a-e862-47d7-9158-034cf4d353b8",
+   "name": "Fireblast",
+   "layout": "normal",
+   "mana_cost": "{4}{R}{R}",
+   "cmc": 6,
+   "type_line": "Instant",
+   "oracle_text": "You may sacrifice two Mountains rather than pay this spell's mana cost.\nFireblast deals 4 damage to any target.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dmr/119/fireblast"
+  },
+  {
+   "source_line": 646,
+   "list_name": "Gau, Feral Youth",
+   "oracle_id": "9e96d12b-8381-4706-8089-3521aa2b5422",
+   "name": "Gau, Feral Youth",
+   "layout": "normal",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Human Berserker",
+   "oracle_text": "Rage — Whenever Gau attacks, put a +1/+1 counter on it.\nAt the beginning of each end step, if a card left your graveyard this turn, Gau deals damage equal to its power to each opponent.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Rage"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fic/152/gau-feral-youth"
+  },
+  {
+   "source_line": 647,
+   "list_name": "Goblin Engineer",
+   "oracle_id": "c1d6cce8-085f-42cb-8b0c-b6fbbf88b16a",
+   "name": "Goblin Engineer",
+   "layout": "normal",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Creature — Goblin Artificer",
+   "oracle_text": "When this creature enters, you may search your library for an artifact card, put it into your graveyard, then shuffle.\n{R}, {T}, Sacrifice an artifact: Return target artifact card with mana value 3 or less from your graveyard to the battlefield.",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh1/128/goblin-engineer"
+  },
+  {
+   "source_line": 648,
+   "list_name": "Lava Dart",
+   "oracle_id": "e48891e3-30a2-4fc8-a858-cec33c6e4ab5",
+   "name": "Lava Dart",
+   "layout": "normal",
+   "mana_cost": "{R}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Lava Dart deals 1 damage to any target.\nFlashback—Sacrifice a Mountain. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Flashback"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh1/134/lava-dart"
+  },
+  {
+   "source_line": 649,
+   "list_name": "Monastery Swiftspear",
+   "oracle_id": "dafd2713-d1bc-474b-b390-d2ff20b5375e",
+   "name": "Monastery Swiftspear",
+   "layout": "normal",
+   "mana_cost": "{R}",
+   "cmc": 1,
+   "type_line": "Creature — Human Monk",
+   "oracle_text": "Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Prowess",
+    "Haste"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/bro/144/monastery-swiftspear"
+  },
+  {
+   "source_line": 650,
+   "list_name": "Monstrous Rage",
+   "oracle_id": "646a2371-54c0-4492-ac2f-20f109d6108c",
+   "name": "Monstrous Rage",
+   "layout": "normal",
+   "mana_cost": "{R}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has trample.)",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Role token"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/woe/142/monstrous-rage"
+  },
+  {
+   "source_line": 651,
+   "list_name": "Phyrexian Dragon Engine",
+   "oracle_id": "022b42a6-ee0f-4080-b973-c1b68938c3be",
+   "name": "Phyrexian Dragon Engine",
+   "layout": "meld",
+   "mana_cost": "{3}",
+   "cmc": 3,
+   "type_line": "Artifact Creature — Phyrexian Dragon",
+   "oracle_text": "Double strike\nWhen this creature enters from your graveyard, you may discard your hand. If you do, draw three cards.\nUnearth {3}{R}{R}\n(Melds with Mishra, Claimed by Gix.)",
+   "power": "2",
+   "toughness": "2",
+   "colors": [],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Unearth",
+    "Double strike"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/bro/163/phyrexian-dragon-engine"
+  },
+  {
+   "source_line": 652,
+   "list_name": "Pompous Battlemage",
+   "oracle_id": "33e3793c-098f-4897-88f3-9f9ce9081e0f",
+   "name": "Pompous Battlemage // Improvised Act",
+   "layout": "prepare",
+   "mana_cost": "{R} // {R}",
+   "cmc": 1,
+   "type_line": "Creature — Goblin Sorcerer // Sorcery",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Prowess",
+    "Prepared"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/90/pompous-battlemage-improvised-act",
+   "card_faces": [
+    {
+     "name": "Pompous Battlemage",
+     "mana_cost": "{R}",
+     "type_line": "Creature — Goblin Sorcerer",
+     "oracle_text": "Prowess\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)",
+     "power": "1",
+     "toughness": "1"
+    },
+    {
+     "name": "Improvised Act",
+     "mana_cost": "{R}",
+     "type_line": "Sorcery",
+     "oracle_text": "You may discard a card. If you do, draw a card."
+    }
+   ]
+  },
+  {
+   "source_line": 653,
+   "list_name": "Q, Stacking the Deck",
+   "oracle_id": "6866f0a4-5fe6-40d9-bbfc-6f116f4e415d",
+   "name": "Q, Stacking the Deck",
+   "layout": "normal",
+   "mana_cost": "{2}{R}{R}",
+   "cmc": 4,
+   "type_line": "Legendary Creature — Q",
+   "oracle_text": "When Q enters, shuffle your library, then exile cards from the top of your library until you exile a nonland card. That nonland card gains \"Exile a card from your hand: Create a copy of this card. You may cast the copy. Activate only during your turn and only if this card is exiled.\"",
+   "power": "4",
+   "toughness": "4",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/165/q-stacking-the-deck"
+  },
+  {
+   "source_line": 654,
+   "list_name": "Samut, Hazoret's Champion",
+   "oracle_id": "add02a36-8811-438b-a8e1-f5c8a8146b4e",
+   "name": "Samut, Hazoret's Champion",
+   "layout": "normal",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Human Warrior Cleric",
+   "oracle_text": "Creatures you control have haste.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/251/samut-hazorets-champion"
+  },
+  {
+   "source_line": 655,
+   "list_name": "Seal of Fire",
+   "oracle_id": "348a345e-4639-41ca-b015-a5d43459eb64",
+   "name": "Seal of Fire",
+   "layout": "normal",
+   "mana_cost": "{R}",
+   "cmc": 1,
+   "type_line": "Enchantment",
+   "oracle_text": "Sacrifice this enchantment: It deals 2 damage to any target.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/jvc/50/seal-of-fire"
+  },
+  {
+   "source_line": 656,
+   "list_name": "Slickshot Show-Off",
+   "oracle_id": "74c7a029-59aa-4511-8e4c-f8f167cda4e2",
+   "name": "Slickshot Show-Off",
+   "layout": "normal",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Creature — Bird Wizard",
+   "oracle_text": "Flying, haste\nWhenever you cast a noncreature spell, this creature gets +2/+0 until end of turn.\nPlot {1}{R} (You may pay {1}{R} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Flying",
+    "Plot",
+    "Haste"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/otj/146/slickshot-show-off"
+  },
+  {
+   "source_line": 657,
+   "list_name": "Soul-Scar Mage",
+   "oracle_id": "009240f3-b7f8-4cbe-a3e9-974da66fb62c",
+   "name": "Soul-Scar Mage",
+   "layout": "normal",
+   "mana_cost": "{R}",
+   "cmc": 1,
+   "type_line": "Creature — Human Wizard",
+   "oracle_text": "Prowess\nIf a source you control would deal noncombat damage to a creature an opponent controls, put that many -1/-1 counters on that creature instead.",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Prowess"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/akh/148/soul-scar-mage"
+  },
+  {
+   "source_line": 658,
+   "list_name": "Stingcaster Mage",
+   "oracle_id": "056b651e-e0e2-4333-9235-d1ffe8fcca29",
+   "name": "Stingcaster Mage",
+   "layout": "normal",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Creature — Human Wizard",
+   "oracle_text": "Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)",
+   "power": "2",
+   "toughness": "1",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Haste"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/93/stingcaster-mage"
+  },
+  {
+   "source_line": 659,
+   "list_name": "Tarfire",
+   "oracle_id": "f07b821c-bbc1-4def-b009-6c03689478d0",
+   "name": "Tarfire",
+   "layout": "normal",
+   "mana_cost": "{R}",
+   "cmc": 1,
+   "type_line": "Kindred Instant — Goblin",
+   "oracle_text": "Tarfire deals 2 damage to any target.",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/ddt/55/tarfire"
+  },
+  {
+   "source_line": 660,
+   "list_name": "Tasha Yar, Out of Time",
+   "oracle_id": "1a9607a2-58cb-4bb8-b454-4813528221f8",
+   "name": "Tasha Yar, Out of Time",
+   "layout": "normal",
+   "mana_cost": "{1}{R}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Human Officer",
+   "oracle_text": "Haste\nWhen Tasha Yar dies, exile the top card of your library. Until the end of your next turn, you may play that card.\n{2}{R}, Exile this card from your graveyard: Create a token that's a copy of this card. Sacrifice it at the beginning of the next end step. Activate only as a sorcery.",
+   "power": "2",
+   "toughness": "1",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [
+    "Haste"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/176/tasha-yar-out-of-time"
+  },
+  {
+   "source_line": 661,
+   "list_name": "Voldaren Epicure",
+   "oracle_id": "cef82674-1f61-407b-801b-a76a3803e598",
+   "name": "Voldaren Epicure",
+   "layout": "normal",
+   "mana_cost": "{R}",
+   "cmc": 1,
+   "type_line": "Creature — Vampire",
+   "oracle_text": "When this creature enters, it deals 1 damage to each opponent. Create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "R"
+   ],
+   "color_identity": [
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/inr/182/voldaren-epicure"
+  },
+  {
+   "source_line": 662,
+   "list_name": "Ba Sing Se",
+   "oracle_id": "de1ae205-ca5b-4d26-8194-ca85f1406e53",
+   "name": "Ba Sing Se",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped unless you control a basic land.\n{T}: Add {G}.\n{2}{G}, {T}: Earthbend 2. Activate only as a sorcery. (Target land you control becomes a 0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)",
+   "colors": [],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Earthbend"
+   ],
+   "produced_mana": [
+    "G"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tla/266/ba-sing-se"
+  },
+  {
+   "source_line": 663,
+   "list_name": "Carnivorous Cultivator",
+   "oracle_id": "db655c5a-06f6-42bc-8180-d9ca1c1d939a",
+   "name": "Carnivorous Cultivator // Enroot",
+   "layout": "prepare",
+   "mana_cost": "{1}{G} // {G}",
+   "cmc": 2,
+   "type_line": "Creature — Elf Warlock // Sorcery",
+   "power": "2",
+   "toughness": "3",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Prepared",
+    "Deathtouch"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/100/carnivorous-cultivator-enroot",
+   "card_faces": [
+    {
+     "name": "Carnivorous Cultivator",
+     "mana_cost": "{1}{G}",
+     "type_line": "Creature — Elf Warlock",
+     "oracle_text": "Deathtouch\nThis creature enters prepared.\nWhenever this creature deals combat damage to a player, return target land card from your graveyard to your hand.",
+     "power": "2",
+     "toughness": "3"
+    },
+    {
+     "name": "Enroot",
+     "mana_cost": "{G}",
+     "type_line": "Sorcery",
+     "oracle_text": "Search your library for a land card, put it into your graveyard, then shuffle."
+    }
+   ]
+  },
+  {
+   "source_line": 664,
+   "list_name": "Crop Rotation",
+   "oracle_id": "28b46183-c62f-47b1-9fee-3ba148202cab",
+   "name": "Crop Rotation",
+   "layout": "normal",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for a land card, put that card onto the battlefield, then shuffle.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dmr/154/crop-rotation"
+  },
+  {
+   "source_line": 665,
+   "list_name": "Dr. Leonard \"Bones\" McCoy",
+   "oracle_id": "0157faee-f307-43c0-b308-bbf36ce02e32",
+   "name": "Dr. Leonard \"Bones\" McCoy",
+   "layout": "normal",
+   "mana_cost": "{1}{G}{G}",
+   "cmc": 3,
+   "type_line": "Legendary Creature — Human Doctor",
+   "oracle_text": "Flash\nWhen Dr. McCoy enters, choose one —\n• Return target non-Doctor permanent card from your graveyard to your hand.\n• Choose up to one other target creature. When it dies this turn, return that card to the battlefield under its owner's control with a +1/+1 counter on it at the beginning of the next end step.",
+   "power": "3",
+   "toughness": "2",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Flash"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/197/dr-leonard-bones-mccoy"
+  },
+  {
+   "source_line": 666,
+   "list_name": "Elvish Reclaimer",
+   "oracle_id": "94f01534-7bb3-4b1e-8f77-e84156408686",
+   "name": "Elvish Reclaimer",
+   "layout": "normal",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "type_line": "Creature — Elf Warrior",
+   "oracle_text": "This creature gets +2/+2 as long as there are three or more land cards in your graveyard.\n{2}, {T}, Sacrifice a land: Search your library for a land card, put it onto the battlefield tapped, then shuffle.",
+   "power": "1",
+   "toughness": "2",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "arena",
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/m20/169/elvish-reclaimer"
+  },
+  {
+   "source_line": 667,
+   "list_name": "Exploration",
+   "oracle_id": "0c2841bb-038c-4fbf-8360-bc0a1522b58d",
+   "name": "Exploration",
+   "layout": "normal",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "type_line": "Enchantment",
+   "oracle_text": "You may play an additional land on each of your turns.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dmr/159/exploration"
+  },
+  {
+   "source_line": 668,
+   "list_name": "Force of Vigor",
+   "oracle_id": "5f627e45-deee-4a4f-8128-57b0d8ebc553",
+   "name": "Force of Vigor",
+   "layout": "normal",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4,
+   "type_line": "Instant",
+   "oracle_text": "If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.\nDestroy up to two target artifacts and/or enchantments.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh1/164/force-of-vigor"
+  },
+  {
+   "source_line": 669,
+   "list_name": "Fyndhorn Elves",
+   "oracle_id": "df317532-7d36-40fd-938f-e972749c8792",
+   "name": "Fyndhorn Elves",
+   "layout": "normal",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "type_line": "Creature — Elf Druid",
+   "oracle_text": "{T}: Add {G}.",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "G"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/cmr/228/fyndhorn-elves"
+  },
+  {
+   "source_line": 670,
+   "list_name": "Garruk, Curse Breaker",
+   "oracle_id": "184d4672-05a9-4182-8b3f-3561fb33ed62",
+   "name": "Garruk, Curse Breaker",
+   "layout": "normal",
+   "mana_cost": "{3}{G}{G}",
+   "cmc": 5,
+   "type_line": "Legendary Planeswalker — Garruk",
+   "oracle_text": "Whenever a creature you control with power 4 or greater enters, draw a card.\n+2: Untap up to two target lands.\n−3: Create a 4/4 green Beast creature token with trample.\n−4: Until your next turn, whenever one or more creatures attack one of your opponents, those creatures get +2/+2 and gain trample until end of turn.",
+   "loyalty": "5",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/259/garruk-curse-breaker"
+  },
+  {
+   "source_line": 671,
+   "list_name": "Mole Man, Moloid Master",
+   "oracle_id": "34994475-b914-44f6-8ca1-c2747b6d5956",
+   "name": "Mole Man, Moloid Master",
+   "layout": "normal",
+   "mana_cost": "{2}{G}",
+   "cmc": 3,
+   "type_line": "Legendary Creature — Human Villain",
+   "oracle_text": "You may play lands from your graveyard.\nLandfall — Whenever a land you control enters, create a 1/1 green Minion creature token named Moloid with \"Whenever this token attacks, you may mill a card.\"",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Mill",
+    "Landfall"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/msh/177/mole-man-moloid-master"
+  },
+  {
+   "source_line": 672,
+   "list_name": "Primeval Titan",
+   "oracle_id": "ae83ef2c-960f-4c5b-97cc-52465c687c18",
+   "name": "Primeval Titan",
+   "layout": "normal",
+   "mana_cost": "{4}{G}{G}",
+   "cmc": 6,
+   "type_line": "Creature — Giant",
+   "oracle_text": "Trample\nWhenever this creature enters or attacks, you may search your library for up to two land cards, put them onto the battlefield tapped, then shuffle.",
+   "power": "6",
+   "toughness": "6",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Trample"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/ima/183/primeval-titan"
+  },
+  {
+   "source_line": 673,
+   "list_name": "Quirion Ranger",
+   "oracle_id": "3ecaefc8-ead2-47a3-a7ea-b030faab65a7",
+   "name": "Quirion Ranger",
+   "layout": "normal",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "type_line": "Creature — Elf Ranger",
+   "oracle_text": "Return a Forest you control to its owner's hand: Untap target creature. Activate only once each turn.",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mh2/285/quirion-ranger"
+  },
+  {
+   "source_line": 674,
+   "list_name": "Roiling Canopy",
+   "oracle_id": "c6e87760-4cd0-4281-82d4-7a377ea960ad",
+   "name": "Roiling Canopy",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "This land enters tapped.\nWhenever a Forest you control enters, if you control at least five other Forests, target creature you control gets +3/+3 until end of turn.\n{T}: Add {G}.",
+   "colors": [],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "G"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/187/roiling-canopy"
+  },
+  {
+   "source_line": 675,
+   "list_name": "Tamiyo's Safekeeping",
+   "oracle_id": "bb2b324c-970a-4920-884e-c92ba49669f0",
+   "name": "Tamiyo's Safekeeping",
+   "layout": "normal",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Target permanent you control gains hexproof and indestructible until end of turn. You gain 2 life. (A permanent with hexproof and indestructible can't be the target of spells or abilities your opponents control. Damage and effects that say \"destroy\" don't destroy it.)",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/neo/211/tamiyos-safekeeping"
+  },
+  {
+   "source_line": 676,
+   "list_name": "Test of Courage",
+   "oracle_id": "101b2387-58a1-4ef9-8395-0024713e217b",
+   "name": "Test of Courage",
+   "layout": "normal",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• Alter the Past — Exile target card from a graveyard. You gain 2 life.\n• Obliterate the Transwarp Network — Destroy target artifact or enchantment with mana value 3 or less.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [
+    "Obliterate the Transwarp Network",
+    "Alter the Past"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/220/test-of-courage"
+  },
+  {
+   "source_line": 677,
+   "list_name": "Shorikai, Genesis Engine",
+   "oracle_id": "e2962883-6daf-4a84-af73-917afc73092c",
+   "name": "Shorikai, Genesis Engine",
+   "layout": "normal",
+   "mana_cost": "{2}{W}{U}",
+   "cmc": 4,
+   "type_line": "Legendary Artifact — Vehicle",
+   "oracle_text": "{1}, {T}: Draw two cards, then discard a card. Create a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\"\nCrew 8 (Tap any number of creatures you control with total power 8 or more: This Vehicle becomes an artifact creature until end of turn.)",
+   "power": "8",
+   "toughness": "8",
+   "colors": [
+    "U",
+    "W"
+   ],
+   "color_identity": [
+    "U",
+    "W"
+   ],
+   "keywords": [
+    "Crew"
+   ],
+   "games": [
+    "paper"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/nec/4/shorikai-genesis-engine"
+  },
+  {
+   "source_line": 678,
+   "list_name": "Spider-Woman, Stunning Savior",
+   "oracle_id": "be2b9c6d-4ecb-49ec-b276-4aa93c5dfc00",
+   "name": "Spider-Woman, Stunning Savior",
+   "layout": "normal",
+   "mana_cost": "{1}{W/U}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Spider Human Hero",
+   "oracle_text": "Flying\nVenom Blast — Artifacts and creatures your opponents control enter tapped.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "U",
+    "W"
+   ],
+   "color_identity": [
+    "U",
+    "W"
+   ],
+   "keywords": [
+    "Flying",
+    "Venom Blast"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/spm/152/spider-woman-stunning-savior"
+  },
+  {
+   "source_line": 679,
+   "list_name": "Gloomlake Verge",
+   "oracle_id": "d71bda4c-3dee-4398-8fd0-f77d8743b887",
+   "name": "Gloomlake Verge",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "{T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.",
+   "colors": [],
+   "color_identity": [
+    "B",
+    "U"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "B",
+    "U"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dsk/260/gloomlake-verge"
+  },
+  {
+   "source_line": 680,
+   "list_name": "Theorix Charm",
+   "oracle_id": "cf527bbd-e898-4aa9-909d-daec2f4b62ad",
+   "name": "Theorix Charm",
+   "layout": "normal",
+   "mana_cost": "{U}{B}",
+   "cmc": 2,
+   "type_line": "Instant",
+   "oracle_text": "Choose one —\n• Counter target noncreature spell unless its controller pays {2}.\n• Target creature gets -2/-2 until end of turn.\n• Mill three cards, then draw a card. (To mill three cards, put the top three cards of your library into your graveyard.)",
+   "colors": [
+    "B",
+    "U"
+   ],
+   "color_identity": [
+    "B",
+    "U"
+   ],
+   "keywords": [
+    "Mill"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/155/theorix-charm"
+  },
+  {
+   "source_line": 681,
+   "list_name": "Grist, the Hunger Tide",
+   "oracle_id": "0efb0d7e-dea0-4817-a243-15066e9ef333",
+   "name": "Grist, the Hunger Tide",
+   "layout": "normal",
+   "mana_cost": "{1}{B}{G}",
+   "cmc": 3,
+   "type_line": "Legendary Planeswalker — Grist",
+   "oracle_text": "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.\n+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.\n−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.\n−5: Each opponent loses life equal to the number of creature cards in your graveyard.",
+   "loyalty": "3",
+   "colors": [
+    "B",
+    "G"
+   ],
+   "color_identity": [
+    "B",
+    "G"
+   ],
+   "keywords": [
+    "Mill"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dsc/220/grist-the-hunger-tide"
+  },
+  {
+   "source_line": 682,
+   "list_name": "Nog, Ambitious Cadet",
+   "oracle_id": "5a8ae1c0-1935-4d03-aa94-9e9088650821",
+   "name": "Nog, Ambitious Cadet",
+   "layout": "normal",
+   "mana_cost": "{B}{G}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Ferengi Rogue",
+   "oracle_text": "Menace\n{1}: If Nog is a Rogue, he becomes a Ferengi Scout with base power and toughness 3/4 and gains \"Whenever Nog becomes tapped, surveil 2.\"\n{3}: If Nog is a Scout, he becomes a Ferengi Officer and gains \"You may play lands from your graveyard\" and \"You may play an additional land on each of your turns.\"",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "B",
+    "G"
+   ],
+   "color_identity": [
+    "B",
+    "G"
+   ],
+   "keywords": [
+    "Surveil",
+    "Menace"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/249/nog-ambitious-cadet"
+  },
+  {
+   "source_line": 683,
+   "list_name": "Wight of the Reliquary",
+   "oracle_id": "4507df69-6bf7-43d6-a609-c032b61835d5",
+   "name": "Wight of the Reliquary",
+   "layout": "normal",
+   "mana_cost": "{B}{G}",
+   "cmc": 2,
+   "type_line": "Creature — Zombie Knight",
+   "oracle_text": "Vigilance\nThis creature gets +1/+1 for each creature card in your graveyard.\n{T}, Sacrifice another creature: Search your library for a land card, put it onto the battlefield tapped, then shuffle.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "B",
+    "G"
+   ],
+   "color_identity": [
+    "B",
+    "G"
+   ],
+   "keywords": [
+    "Vigilance"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/soc/338/wight-of-the-reliquary"
+  },
+  {
+   "source_line": 684,
+   "list_name": "Escape to the Wilds",
+   "oracle_id": "45a8c126-5396-4736-a37e-460a50706a98",
+   "name": "Escape to the Wilds",
+   "layout": "normal",
+   "mana_cost": "{3}{R}{G}",
+   "cmc": 5,
+   "type_line": "Sorcery",
+   "oracle_text": "Exile the top five cards of your library. You may play cards exiled this way until the end of your next turn.\nYou may play an additional land this turn.",
+   "colors": [
+    "G",
+    "R"
+   ],
+   "color_identity": [
+    "G",
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/eoc/115/escape-to-the-wilds"
+  },
+  {
+   "source_line": 685,
+   "list_name": "Hit It!",
+   "oracle_id": "62361438-3da4-4ce9-95b8-fc361b824f58",
+   "name": "Hit It!",
+   "layout": "normal",
+   "mana_cost": "{1}{R}{G}",
+   "cmc": 3,
+   "type_line": "Enchantment",
+   "oracle_text": "Creatures you control have haste.\nWhen this enchantment enters, reveal the top five cards of your library. Put a land card from among them onto the battlefield tapped and the rest into your graveyard.",
+   "colors": [
+    "G",
+    "R"
+   ],
+   "color_identity": [
+    "G",
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/240/hit-it!"
+  },
+  {
+   "source_line": 686,
+   "list_name": "Questing Druid",
+   "oracle_id": "555df32f-f8e9-49af-bc4a-1194ea325a97",
+   "name": "Questing Druid // Seek the Beast",
+   "layout": "adventure",
+   "mana_cost": "{1}{G} // {1}{R}",
+   "cmc": 2,
+   "type_line": "Creature — Human Druid // Instant — Adventure",
+   "power": "1",
+   "toughness": "1",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G",
+    "R"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/woe/234/questing-druid-seek-the-beast",
+   "card_faces": [
+    {
+     "name": "Questing Druid",
+     "mana_cost": "{1}{G}",
+     "type_line": "Creature — Human Druid",
+     "oracle_text": "Whenever you cast a spell that's white, blue, black, or red, put a +1/+1 counter on this creature.",
+     "power": "1",
+     "toughness": "1"
+    },
+    {
+     "name": "Seek the Beast",
+     "mana_cost": "{1}{R}",
+     "type_line": "Instant — Adventure",
+     "oracle_text": "Exile the top two cards of your library. Until your next end step, you may play those cards."
+    }
+   ]
+  },
+  {
+   "source_line": 687,
+   "list_name": "Toph, Greatest Earthbender",
+   "oracle_id": "3741206f-8ef5-4b8f-ae4c-df3ab0a17683",
+   "name": "Toph, Greatest Earthbender",
+   "layout": "normal",
+   "mana_cost": "{2}{R}{G}",
+   "cmc": 4,
+   "type_line": "Legendary Creature — Human Warrior Ally",
+   "oracle_text": "When Toph enters, earthbend X, where X is the amount of mana spent to cast her.\nLand creatures you control have double strike.",
+   "power": "3",
+   "toughness": "3",
+   "colors": [
+    "G",
+    "R"
+   ],
+   "color_identity": [
+    "G",
+    "R"
+   ],
+   "keywords": [
+    "Earthbend"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tle/70/toph-greatest-earthbender"
+  },
+  {
+   "source_line": 688,
+   "list_name": "Expressive Iteration",
+   "oracle_id": "c7aecca5-2f67-4245-ab2d-e723d8b23a67",
+   "name": "Expressive Iteration",
+   "layout": "normal",
+   "mana_cost": "{U}{R}",
+   "cmc": 2,
+   "type_line": "Sorcery",
+   "oracle_text": "Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. You may play the exiled card this turn.",
+   "colors": [
+    "R",
+    "U"
+   ],
+   "color_identity": [
+    "R",
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/msc/183/expressive-iteration"
+  },
+  {
+   "source_line": 689,
+   "list_name": "Flame of Anor",
+   "oracle_id": "ecd49d85-9c8c-4cc9-9a83-072ecd433677",
+   "name": "Flame of Anor",
+   "layout": "normal",
+   "mana_cost": "{1}{U}{R}",
+   "cmc": 3,
+   "type_line": "Instant",
+   "oracle_text": "Choose one. If you control a Wizard as you cast this spell, you may choose two instead.\n• Target player draws two cards.\n• Destroy target artifact.\n• Flame of Anor deals 5 damage to target creature.",
+   "colors": [
+    "R",
+    "U"
+   ],
+   "color_identity": [
+    "R",
+    "U"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/ltr/203/flame-of-anor"
+  },
+  {
+   "source_line": 690,
+   "list_name": "Riverpyre Verge",
+   "oracle_id": "510a6ac5-f098-4145-ac07-771b1b6f7cdf",
+   "name": "Riverpyre Verge",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "{T}: Add {R}.\n{T}: Add {U}. Activate only if you control an Island or a Mountain.",
+   "colors": [],
+   "color_identity": [
+    "R",
+    "U"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "R",
+    "U"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dft/260/riverpyre-verge"
+  },
+  {
+   "source_line": 691,
+   "list_name": "Deliver from Chaos",
+   "oracle_id": "edea104c-b563-4fae-9e74-82164a8e090b",
+   "name": "Deliver from Chaos",
+   "layout": "normal",
+   "mana_cost": "{3}{W}{B}",
+   "cmc": 5,
+   "type_line": "Instant",
+   "oracle_text": "Exile target artifact or creature. Create X 1/1 colorless Borg artifact creature tokens, where X is that permanent's mana value.",
+   "colors": [
+    "B",
+    "W"
+   ],
+   "color_identity": [
+    "B",
+    "W"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trc/93/deliver-from-chaos"
+  },
+  {
+   "source_line": 692,
+   "list_name": "Zero, Incorporeal Sensate",
+   "oracle_id": "746e494e-fdc4-415e-8a82-d35e11ebeccb",
+   "name": "Zero, Incorporeal Sensate",
+   "layout": "normal",
+   "mana_cost": "{1}{W/B}{W/B}",
+   "cmc": 3,
+   "type_line": "Legendary Artifact Creature — Medusan Scientist",
+   "oracle_text": "Lifelink\nWhen Zero enters, look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "B",
+    "W"
+   ],
+   "color_identity": [
+    "B",
+    "W"
+   ],
+   "keywords": [
+    "Lifelink"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/trk/258/zero-incorporeal-sensate"
+  },
+  {
+   "source_line": 693,
+   "list_name": "Kinnan, Bonder Prodigy",
+   "oracle_id": "8d11aa49-d4cd-48b1-aa0f-8548fa733416",
+   "name": "Kinnan, Bonder Prodigy",
+   "layout": "normal",
+   "mana_cost": "{G}{U}",
+   "cmc": 2,
+   "type_line": "Legendary Creature — Human Druid",
+   "oracle_text": "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.\n{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+   "power": "2",
+   "toughness": "2",
+   "colors": [
+    "G",
+    "U"
+   ],
+   "color_identity": [
+    "G",
+    "U"
+   ],
+   "keywords": [],
+   "produced_mana": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "games": [
+    "arena",
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/iko/192/kinnan-bonder-prodigy"
+  },
+  {
+   "source_line": 694,
+   "list_name": "Fabled Passage",
+   "oracle_id": "0c85b8f7-0bd0-4680-9ec5-d4b110460a54",
+   "name": "Fabled Passage",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. Then if you control four or more lands, untap that land.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/frc/71/fabled-passage"
+  },
+  {
+   "source_line": 695,
+   "list_name": "Talon Gates of Madara",
+   "oracle_id": "8c45bf9d-a017-43bf-9e32-67810a8a217b",
+   "name": "Talon Gates of Madara",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land — Gate",
+   "oracle_text": "When this land enters, up to one target creature phases out.\n{T}: Add {C}.\n{1}, {T}: Add one mana of any color.\n{4}: Put this card from your hand onto the battlefield.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "produced_mana": [
+    "B",
+    "C",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/sds/28/talon-gates-of-madara"
+  },
+  {
+   "source_line": 696,
+   "list_name": "Agatha's Soul Cauldron",
+   "oracle_id": "c259e16f-2a44-4552-8678-815f757a02e8",
+   "name": "Agatha's Soul Cauldron",
+   "layout": "normal",
+   "mana_cost": "{2}",
+   "cmc": 2,
+   "type_line": "Legendary Artifact",
+   "oracle_text": "You may spend mana as though it were mana of any color to activate abilities of creatures you control.\nCreatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with Agatha's Soul Cauldron.\n{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/woe/242/agathas-soul-cauldron"
+  },
+  {
+   "source_line": 697,
+   "list_name": "Dark Depths",
+   "oracle_id": "c9b82110-7dfd-4617-9399-9510be449043",
+   "name": "Dark Depths",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Legendary Snow Land",
+   "oracle_text": "Dark Depths enters with ten ice counters on it.\n{3}: Remove an ice counter from Dark Depths.\nWhen Dark Depths has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dmr/244/dark-depths"
+  },
+  {
+   "source_line": 698,
+   "list_name": "Engineered Explosives",
+   "oracle_id": "95fd897e-9086-42c4-8e0d-61bb02333c5f",
+   "name": "Engineered Explosives",
+   "layout": "normal",
+   "mana_cost": "{X}",
+   "cmc": 0,
+   "type_line": "Artifact",
+   "oracle_text": "Sunburst (This artifact enters with a charge counter on it for each color of mana spent to cast it.)\n{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [
+    "Sunburst"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/2xm/252/engineered-explosives"
+  },
+  {
+   "source_line": 699,
+   "list_name": "Everflowing Chalice",
+   "oracle_id": "0a79237e-0811-4a8a-bd4d-db3ca91bff22",
+   "name": "Everflowing Chalice",
+   "layout": "normal",
+   "mana_cost": "{0}",
+   "cmc": 0,
+   "type_line": "Artifact",
+   "oracle_text": "Multikicker {2} (You may pay an additional {2} any number of times as you cast this spell.)\nThis artifact enters with a charge counter on it for each time it was kicked.\n{T}: Add {C} for each charge counter on this artifact.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [
+    "Multikicker"
+   ],
+   "produced_mana": [
+    "C"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/eoc/137/everflowing-chalice"
+  },
+  {
+   "source_line": 700,
+   "list_name": "Grindstone",
+   "oracle_id": "97560adc-814e-450c-9ca7-f9364e910a0b",
+   "name": "Grindstone",
+   "layout": "normal",
+   "mana_cost": "{1}",
+   "cmc": 1,
+   "type_line": "Artifact",
+   "oracle_text": "{3}, {T}: Target player mills two cards. If two cards that share a color were milled this way, repeat this process.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [
+    "Mill"
+   ],
+   "games": [
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tpr/223/grindstone"
+  },
+  {
+   "source_line": 701,
+   "list_name": "Jeweled Amulet",
+   "oracle_id": "e2ad4b4d-d5fe-4a64-9b40-296c8fc8bcce",
+   "name": "Jeweled Amulet",
+   "layout": "normal",
+   "mana_cost": "{0}",
+   "cmc": 0,
+   "type_line": "Artifact",
+   "oracle_text": "{1}, {T}: Put a charge counter on this artifact. Note the type of mana spent to pay this activation cost. Activate only if there are no charge counters on this artifact.\n{T}, Remove a charge counter from this artifact: Add one mana of this artifact's last noted type.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "produced_mana": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "games": [
+    "paper"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mbc/75/jeweled-amulet"
+  },
+  {
+   "source_line": 702,
+   "list_name": "Memnarch, the Warden",
+   "oracle_id": "f2630b02-fb48-4167-8a47-8284f7d4c484",
+   "name": "Memnarch, the Warden",
+   "layout": "normal",
+   "mana_cost": "{10}",
+   "cmc": 10,
+   "type_line": "Legendary Artifact Creature — Wizard",
+   "oracle_text": "Indestructible\nWhen Memnarch enters, create two 1/1 colorless Myr artifact creature tokens.\nWhenever Memnarch attacks, draw a card for each artifact you control.",
+   "power": "8",
+   "toughness": "9",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [
+    "Indestructible"
+   ],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/frc/15/memnarch-the-warden"
+  },
+  {
+   "source_line": 703,
+   "list_name": "Mutagenic Growth",
+   "oracle_id": "c17b9e5b-58b6-4ccf-8283-945ba77429e7",
+   "name": "Mutagenic Growth",
+   "layout": "normal",
+   "mana_cost": "{G/P}",
+   "cmc": 1,
+   "type_line": "Instant",
+   "oracle_text": "({G/P} can be paid with either {G} or 2 life.)\nTarget creature gets +2/+2 until end of turn.",
+   "colors": [
+    "G"
+   ],
+   "color_identity": [
+    "G"
+   ],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/mm2/149/mutagenic-growth"
+  },
+  {
+   "source_line": 704,
+   "list_name": "Myr Battlesphere",
+   "oracle_id": "c53ba31a-ba27-4e17-9a92-311acb1cab29",
+   "name": "Myr Battlesphere",
+   "layout": "normal",
+   "mana_cost": "{7}",
+   "cmc": 7,
+   "type_line": "Artifact Creature — Myr Construct",
+   "oracle_text": "When this creature enters, create four 1/1 colorless Myr artifact creature tokens.\nWhenever this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking.",
+   "power": "4",
+   "toughness": "7",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tdc/322/myr-battlesphere"
+  },
+  {
+   "source_line": 705,
+   "list_name": "Mystic Forge",
+   "oracle_id": "994bc16d-fdc6-475c-96df-beeb4d5aa03e",
+   "name": "Mystic Forge",
+   "layout": "normal",
+   "mana_cost": "{4}",
+   "cmc": 4,
+   "type_line": "Artifact",
+   "oracle_text": "You may look at the top card of your library any time.\nYou may cast artifact spells and colorless spells from the top of your library.\n{T}, Pay 1 life: Exile the top card of your library.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/cmm/964/mystic-forge"
+  },
+  {
+   "source_line": 706,
+   "list_name": "Painter's Servant",
+   "oracle_id": "baf93873-35e6-4bf2-bdcc-78a5206422fb",
+   "name": "Painter's Servant",
+   "layout": "normal",
+   "mana_cost": "{2}",
+   "cmc": 2,
+   "type_line": "Artifact Creature — Scarecrow",
+   "oracle_text": "As this creature enters, choose a color.\nAll cards that aren't on the battlefield, spells, and permanents are the chosen color in addition to their other colors.",
+   "power": "1",
+   "toughness": "3",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/shm/257/painters-servant"
+  },
+  {
+   "source_line": 707,
+   "list_name": "Skateboard",
+   "oracle_id": "decfde5e-ea53-4b15-8f69-51da7ef39d15",
+   "name": "Skateboard",
+   "layout": "normal",
+   "mana_cost": "{1}",
+   "cmc": 1,
+   "type_line": "Artifact — Equipment",
+   "oracle_text": "When this Equipment enters, tap target permanent.\nEquipped creature gets +1/+0 and has haste.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [
+    "Equip"
+   ],
+   "games": [
+    "paper",
+    "arena",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/tmt/178/skateboard"
+  },
+  {
+   "source_line": 708,
+   "list_name": "The Echoverse Fulcrum",
+   "oracle_id": "c04197ad-d2f3-499f-b863-bed0c869519c",
+   "name": "The Echoverse Fulcrum",
+   "layout": "normal",
+   "mana_cost": "{2}",
+   "cmc": 2,
+   "type_line": "Legendary Artifact",
+   "oracle_text": "When The Echoverse Fulcrum enters, draw a card, then discard a card.\n{5}, {T}, Exile The Echoverse Fulcrum: Destroy all creatures. Activate only as a sorcery.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo",
+    "arena"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/fra/169/the-echoverse-fulcrum"
+  },
+  {
+   "source_line": 709,
+   "list_name": "Thespian's Stage",
+   "oracle_id": "b01e698b-608a-4fc7-8073-b01d044743ec",
+   "name": "Thespian's Stage",
+   "layout": "normal",
+   "mana_cost": "",
+   "cmc": 0,
+   "type_line": "Land",
+   "oracle_text": "{T}: Add {C}.\n{2}, {T}: This land becomes a copy of target land, except it has this ability.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "produced_mana": [
+    "C"
+   ],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/2xm/327/thespians-stage"
+  },
+  {
+   "source_line": 710,
+   "list_name": "Tormod's Crypt",
+   "oracle_id": "1573f7f9-672c-421a-b1ac-3d0d8aea59ca",
+   "name": "Tormod's Crypt",
+   "layout": "normal",
+   "mana_cost": "{0}",
+   "cmc": 0,
+   "type_line": "Artifact",
+   "oracle_text": "{T}, Sacrifice this artifact: Exile target player's graveyard.",
+   "colors": [],
+   "color_identity": [],
+   "keywords": [],
+   "games": [
+    "paper",
+    "mtgo"
+   ],
+   "scryfall_uri": "https://scryfall.com/card/dmr/235/tormods-crypt"
   }
  ]
 }

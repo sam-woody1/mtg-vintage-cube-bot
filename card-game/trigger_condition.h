@@ -48,7 +48,16 @@ enum class trigger_event {
     cards_into_library,
     // Lane Y (Emperor of Bones): one or more +1/+1 counters were put on a permanent, seen as state-based actions are
     // checked (once for all since the last check).
-    plus_counters_put
+    plus_counters_put,
+    // MTGO cube: a permanent deals damage, combat or not (the event's amount is how much: all it deals at the same time).
+    deals_damage,
+    // MTGO cube: a player searches their library.
+    searches_library,
+    // MTGO cube: a card leaves a graveyard (`player` owns it): once for each card.
+    leaves_graveyard,
+    // MTGO cube: a state trigger (rule 603.8): the permanent has no counters of triggered_ability::if_source_counter's
+    // kind. It triggers as state-based actions are checked, and not again while it is waiting or on the stack.
+    no_counters
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),
@@ -79,6 +88,7 @@ struct trigger_condition {
     bool nth_noncreature = false;
     int min_source_x = 0;    // only if X for the source permanent was at least this (ravenous)
     bool evoked = false;     // only if the source's spell was cast for its evoke cost (rule 702.74a)
+    bool impending = false;  // MTGO cube: only if the source's spell was cast for its impending cost (rule 702.176a)
     bool or_copy = false;    // cast: also when the player copies a matching spell ("cast or copy", magecraft)
     bool replicated = false; // only if the source spell's replicate cost was paid (rule 702.56a)
     // Only if the source permanent had no -1/-1 counters on it as the event happened (persist).

@@ -7,7 +7,7 @@
 namespace draft {
 namespace {
 const char* const colors = "WUBRG";
-const char* const type_names[] = {"Creature", "Instant", "Sorcery", "Land", "Artifact", "Enchantment", "Planeswalker"};
+const char* const type_names[] = {"Creature", "Instant", "Sorcery", "Land", "Artifact", "Enchantment", "Planeswalker", "Kindred"};
 const char* const supertype_names[] = {"Basic", "Legendary", "Snow", "World", "Ongoing"};
 const char* const keyword_names[] = {
     "flying", "haste", "trample", "vigilance", "deathtouch", "reach", "defender", "menace", "lifelink", "indestructible",
@@ -15,7 +15,7 @@ const char* const keyword_names[] = {
     "can't be blocked", "shadow", "storm", "persist", "infect", "can't be countered", "flash (sacrificed later)",
     "reconfigure", "devoid", "cascade", "ascend", "improvise", "daybound", "nightbound"};
 static_assert(std::size(keyword_names) == static_cast<std::size_t>(keyword::nightbound) + 1, "a name for each keyword");
-static_assert(std::size(type_names) == static_cast<std::size_t>(card_type::planeswalker) + 1, "a name for each type");
+static_assert(std::size(type_names) == static_cast<std::size_t>(card_type::kindred) + 1, "a name for each type");
 
 std::string join(const std::vector<std::string>& parts, const char* between = ", ") {
     std::string out;
@@ -86,6 +86,7 @@ std::string cost_text(const object_index& objects, const cost_choice& c, const c
     if (!c.return_ids.empty()) add("returning " + names(objects, c.return_ids) + " to hand");
     if (!c.tap_ids.empty()) add("tapping " + names(objects, c.tap_ids));
     if (!c.splice_ids.empty()) add("splicing " + names(objects, c.splice_ids));
+    if (c.counter_kind > 0) add("removing a counter of its kind number " + std::to_string(c.counter_kind) + " by name");
     return out;
 }
 
@@ -98,12 +99,15 @@ std::string ability_cost(const activated_ability& a) {
     if (a.life > 0) parts.push_back("pay " + std::to_string(a.life) + " life");
     if (a.sacrifice_source) parts.push_back("sacrifice it");
     if (a.return_source_to_hand) parts.push_back("return it to hand");
+    if (a.exile_source) parts.push_back("exile it");
+    if (a.return_filter) parts.push_back("return a permanent you control to hand");
     if (a.remove_counter_count > 0) parts.push_back("remove " + std::to_string(a.remove_counter_count) + " " + a.remove_counter_kind + " counters");
     if (a.discard_cost > 0) parts.push_back("discard " + std::to_string(a.discard_cost));
     if (a.crew > 0) parts.push_back((a.saddle ? "saddle " : "crew ") + std::to_string(a.crew));
     if (a.level_up > 0) parts.push_back("level " + std::to_string(a.level_up));
-    if (a.from_hand) parts.push_back(a.ninjutsu ? "ninjutsu from hand" : "discard it from hand");
+    if (a.from_hand) parts.push_back(a.ninjutsu ? "ninjutsu from hand" : a.stays_in_graveyard ? "from your hand" : "discard it from hand");
     if (a.from_graveyard) parts.push_back("from your graveyard");
+    if (a.exile_hand_cost > 0) parts.push_back("exile " + std::to_string(a.exile_hand_cost) + " from your hand");
     return join(parts);
 }
 
@@ -111,6 +115,13 @@ std::string counters_text(const std::map<std::string, int>& counters) {
     std::vector<std::string> parts;
     for (const auto& [kind, count] : counters) if (count > 0) parts.push_back(std::to_string(count) + " " + kind);
     return parts.empty() ? "" : join(parts) + " counters";
+}
+
+// "has the abilities of ...": those a card gained from other cards, by the numbers actions name them with.
+std::string lent_text(const std::vector<lent_ability>& lent) {
+    std::vector<std::string> parts;
+    for (const auto& each : lent) parts.push_back("ability " + std::to_string(each.index) + " from " + each.source->card_name);
+    return parts.empty() ? "" : "has " + join(parts);
 }
 
 std::string permanent_line(const player_view& view, const object_index& objects, const visible_permanent& p) {
@@ -134,6 +145,7 @@ std::string permanent_line(const player_view& view, const object_index& objects,
     if (p.loyalty_used) notes.push_back("loyalty ability used this turn");
     if (p.class_level > 1) notes.push_back("level " + std::to_string(p.class_level));
     if (p.x > 0) notes.push_back("X=" + std::to_string(p.x));
+    if (!p.lent.empty()) notes.push_back(lent_text(p.lent));
     if (p.monstrous) notes.push_back("monstrous");
     if (p.prepared) notes.push_back("prepared");
     if (p.saddled) notes.push_back("saddled");
@@ -228,6 +240,7 @@ object_index::object_index(const player_view& view) {
         for (const auto& each : player.known_library) add(each, each.owner);
         for (const auto& each : player.graveyard) add(each, each.owner);
         for (const auto& each : player.battlefield) add(each, each.controller).permanent = &each;
+        for (const auto& each : player.phased_out) add(each, each.controller).permanent = &each;
     }
     for (const auto& each : view.exile) add(each, each.owner);
     for (const auto* list : {&view.stack, &view.waiting})
@@ -282,11 +295,19 @@ std::string state_text(const player_view& view) {
             }
             out << (mine ? "  Hand: " : "  Known cards in hand: ") << join(parts) << "\n";
         }
+        if (p.companion) {
+            note(*p.companion);
+            out << "  Companion, outside the game: " << p.companion->name << (mine ? " (once, any time you could cast a sorcery, you may pay {3} to put it into your hand)" : "") << "\n";
+        }
         out << "  Battlefield:" << (p.battlefield.empty() ? " empty\n" : "\n");
         for (const auto& each : p.battlefield) {
             note(each);
             if (!each.real_name.empty() && each.real_name != each.name) cards.emplace(each.real_name, each.real_definition);
             out << "    " << permanent_line(view, objects, each) << "\n";
+        }
+        if (!p.phased_out.empty()) {
+            out << "  Phased out (they don't exist until " << (mine ? "your" : "their") << " next untap step):\n";
+            for (const auto& each : p.phased_out) { note(each); out << "    " << permanent_line(view, objects, each) << "\n"; }
         }
         if (!p.graveyard.empty()) {
             std::vector<std::string> parts;
@@ -305,6 +326,7 @@ std::string state_text(const player_view& view) {
             note(each);
             auto text = objects.name(each.id) + " (" + whose(view, each.owner);
             if (each.exiled_by > 0) text += ", exiled by " + objects.name(each.exiled_by);
+            if (!each.lent.empty()) text += ", " + lent_text(each.lent);
             if (const auto counters = counters_text(each.counters); !counters.empty()) text += ", " + counters;
             parts.push_back(text + ")");
         }
@@ -398,6 +420,12 @@ json state_json(const player_view& view) {
             object.set("counters", counters);
             battlefield.push(object);
         }
+        if (!p.phased_out.empty()) {
+            json away = json::array();
+            for (const auto& each : p.phased_out) away.push(card_json(each));
+            player.set("phased_out", away);
+        }
+        if (p.companion) player.set("companion", card_json(*p.companion));
         player.set("hand", hand).set("known_library", library).set("graveyard", graveyard).set("battlefield", battlefield);
         players.push(player);
     }
@@ -447,12 +475,13 @@ struct action_writer {
     std::string operator()(const search_action& a) const { return a.object_id ? "Find " + objects.name(*a.object_id) : "Find nothing"; }
     std::string operator()(const trigger_action& a) const {
         const auto name = a.pending_index < view.waiting.size() ? view.waiting[a.pending_index].name : std::string("a triggered ability");
+        if (a.modes == std::vector<int>{0}) return "Don't reveal " + name + " (no miracle; the opponent isn't told)";
         return "Put the triggered ability of " + name + " on the stack" + (a.modes.empty() ? "" : ", mode " + numbers(a.modes)) + targets_text(view, objects, a.targets, a.division);
     }
     std::string operator()(const pass_action&) const { return view.stack.empty() ? "Pass priority (move on)" : "Pass priority (let the top of the stack resolve)"; }
     std::string operator()(const play_action& a) const {
         const auto* c = definition(a.object_id);
-        return cast(c && c->has_type(card_type::land) ? "Play land " : "Cast ", a.object_id, a.targets, a.choice);
+        return cast(c && (c->has_type(card_type::land) || (a.choice.back_face && c->has_land_back())) ? "Play land " : "Cast ", a.object_id, a.targets, a.choice);
     }
     std::string operator()(const tap_action& a) const { return "Tap " + objects.name(a.object_id) + " for mana"; }
     std::string operator()(const graveyard_cast_action& a) const { return cast("From your graveyard, play ", a.object_id, a.targets, a.choice); }
@@ -461,6 +490,17 @@ struct action_writer {
         std::string cost;
         if (const auto* c = definition(a.object_id))
             for (const auto& each : c->activated_abilities) if (each.index == a.ability_index) cost = ability_cost(each);
+        const auto borrowed = [&](const auto& objects_seen) {   // MTGO cube: another card's ability
+            for (const auto& object : objects_seen)
+                if (object.id == a.object_id)
+                    for (const auto& lent : object.lent)
+                        if (lent.index == a.ability_index)
+                            for (const auto& each : lent.source->activated_abilities)
+                                if (each.index == lent.own_index) cost = ability_cost(each) + "; the ability is from " + lent.source->card_name;
+        };
+        borrowed(view.players[0].battlefield);
+        borrowed(view.players[1].battlefield);
+        borrowed(view.exile);
         return "Activate ability " + std::to_string(a.ability_index) + " of " + objects.name(a.object_id) + (cost.empty() ? "" : " [cost: " + cost + "]") +
                targets_text(view, objects, a.targets, a.payment.choice.division) + cost_text(objects, a.payment.choice, nullptr);
     }
@@ -525,7 +565,16 @@ struct action_writer {
         const bool same = std::all_of(a.targets.begin(), a.targets.end(), [&](const target& t) { return target_text(view, objects, t) == "nothing"; });
         return same ? "Keep the copy's targets" : "New targets for the copy:" + targets_text(view, objects, a.targets, {});
     }
-    std::string operator()(const plot_action& a) const { return "Plot " + objects.name(a.object_id); }
+    std::string operator()(const plot_action& a) const {
+        const auto* card = definition(a.object_id);
+        const bool foretell = card && std::any_of(card->cost_options.begin(), card->cost_options.end(),
+                                                  [](const cost_option& option) { return option.kind == cost_option_kind::foretell; });
+        return foretell ? "Foretell " + objects.name(a.object_id) + " (pay {2} and exile it face down)" : "Plot " + objects.name(a.object_id);
+    }
+    std::string operator()(const companion_action&) const {
+        const auto& mine = view.players[static_cast<std::size_t>(view.viewer)].companion;
+        return "Pay {3} to put your companion " + (mine ? mine->name : std::string()) + " into your hand";
+    }
     std::string operator()(const begin_action& a) const { return "Begin the game with " + objects.name(a.object_id) + " on the battlefield" + (a.exile_id > 0 ? ", exiling " + objects.name(a.exile_id) : ""); }
     std::string operator()(const turn_up_action& a) const { return "Turn " + objects.name(a.object_id) + " face up" + cost_text(objects, a.choice, nullptr); }
 };
@@ -574,8 +623,12 @@ std::vector<std::string> events_between(const player_view& before, const player_
     std::map<int, const visible_permanent*> old_board, new_board;
     for (const auto& p : before.players) for (const auto& each : p.battlefield) old_board[each.id] = &each;
     for (const auto& p : after.players) for (const auto& each : p.battlefield) new_board[each.id] = &each;
+    std::set<int> away, was_away;
+    for (const auto& p : before.players) for (const auto& each : p.phased_out) was_away.insert(each.id);
+    for (const auto& p : after.players) for (const auto& each : p.phased_out) away.insert(each.id);
     for (const auto& [id, p] : new_board) {
         const auto found = old_board.find(id);
+        if (found == old_board.end() && was_away.count(id)) { say(is.name(id) + " phased in"); continue; }
         if (found == old_board.end()) { say(permanent_line(after, is, *p) + " entered the battlefield under " + whose(after, p->controller) + " control"); continue; }
         const auto& old = *found->second;
         const auto name = is.name(id);
@@ -588,7 +641,7 @@ std::vector<std::string> events_between(const player_view& before, const player_
         if (p->attached_to != old.attached_to) say(name + (p->attached_to > 0 ? " is attached to " + is.name(p->attached_to) : " came off"));
         if (p->name != old.name) say(was.name(id) + " became " + name);
     }
-    for (const auto& [id, p] : old_board) if (!new_board.count(id)) say(was.name(id) + " (" + whose(before, p->controller) + ") left the battlefield");
+    for (const auto& [id, p] : old_board) if (!new_board.count(id)) say(was.name(id) + " (" + whose(before, p->controller) + ") " + (away.count(id) ? "phased out" : "left the battlefield"));
     std::set<int> old_exile;
     for (const auto& each : before.exile) old_exile.insert(each.id);
     for (const auto& each : after.exile) if (!old_exile.count(each.id)) say((each.name.empty() ? "a face-down card" : each.name) + " (" + whose(after, each.owner) + ") was exiled");
@@ -596,6 +649,7 @@ std::vector<std::string> events_between(const player_view& before, const player_
         const auto& old = before.players[static_cast<std::size_t>(player)];
         const auto& now = after.players[static_cast<std::size_t>(player)];
         const auto them = who(after, player);
+        if (old.companion && !now.companion) say(them + " put the companion " + old.companion->name + " into hand");
         std::set<int> old_graveyard;
         for (const auto& each : old.graveyard) old_graveyard.insert(each.id);
         for (const auto& each : now.graveyard) if (!old_graveyard.count(each.id)) say(each.name + " went to " + whose(after, player) + " graveyard");

@@ -55,6 +55,14 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
 void trigger_one(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event,
                  const triggered_ability& ability, int ability_index, bool self_only) {
     if (self_only && ability.condition.subject != trigger_subject::self) return;
+    int bearer = 0;
+    if (ability.equipped_has) {   // MTGO cube
+        const permanent* equipment = find_permanent(b, source_id);
+        const permanent* wearer = equipment ? find_permanent(b, equipment->attached_to) : nullptr;
+        if (!wearer || lost_abilities_since(b, *wearer, equipment->timestamp)) return;
+        controller = wearer->controller;
+        bearer = wearer->id;
+    }
     const permanent* attached = ability.condition.subject == trigger_subject::attached ? find_permanent(b, source_id)
                                                                                        : nullptr;
     // "When this card is put into a graveyard from anywhere" is read from the card there, never from the permanent
@@ -90,8 +98,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->x < ability.condition.min_source_x) return;
     }
+    // MTGO cube: 'another': other than the permanent the event is about ("at least five other Forests").
     if (ability.if_controls_count > 0 &&
-        controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
+        controlled_matching(b, controller, ability.if_controls_filter,
+                            ability.if_controls_filter.another ? event.object_id : 0) < ability.if_controls_count) return;
+    if (ability.if_cards_drawn > 0 && b.players[controller].cards_drawn_this_turn < ability.if_cards_drawn) return;
     if (ability.if_graveyard_count > 0 &&
         static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
     if (ability.if_delirium && !has_delirium(b, controller)) return;   // lane Y
@@ -100,6 +111,19 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         return;   // lane Y
     if (ability.if_cast_noncreature && b.players[controller].noncreature_spells_cast_this_turn == 0) return;   // lane Y
     if (ability.if_gained_life && !b.players[controller].gained_life_this_turn) return;   // lane Y
+    if (ability.if_card_left_graveyard && b.players[controller].card_left_graveyard_turn != b.turn_number) return;   // MTGO cube
+    if (ability.by_spell && !engine_detail::find_spell(b, event.stack_object_id)) return;
+    // MTGO cube: "whenever one or more creatures attack one of your opponents, those creatures ...".
+    std::vector<int> attackers;
+    if (event.kind == trigger_event::player_attacks &&
+        std::any_of(source->effects.begin(), source->effects.end(), [&](const effect& e) {
+            return e.event == ability.effects && e.ability_index == ability_index && e.target == target_kind::event_attackers;
+        })) {
+        for (const auto& player : b.players)
+            for (const auto& each : player.battlefield)
+                if (each.attacking && each.attacking_planeswalker == 0) attackers.push_back(each.id);
+        if (attackers.empty()) return;
+    }
     if (ability.condition.first_attack) {   // lane Y: "attacks for the first time each turn"
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->attack_count != 1) return;
@@ -112,11 +136,21 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     }
     if (!ability.if_source_counter.empty()) {   // lane W: "while this creature has a -1/-1 counter on it"
         const permanent* object = find_permanent(b, source_id);
-        if (!object || object->counter_count(ability.if_source_counter) == 0) return;
+        if (!object || (object->counter_count(ability.if_source_counter) == 0) !=
+                           (event.kind == trigger_event::no_counters)) return;
     }
     if (ability.condition.evoked) {
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;
+    }
+    if (ability.condition.impending) {   // MTGO cube
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || !object->impending) return;
+    }
+    // MTGO cube: "when this creature enters from your graveyard": its controller's graveyard.
+    if (event.kind == trigger_event::enters && ability.condition.from == trigger_zone::graveyard) {
+        const permanent* object = find_permanent(b, event.object_id);
+        if (object && object->identity.owner != controller) return;
     }
     if (ability.monarch == triggered_ability::monarch_rule::you_attacked) {
         // "Attacks you while you're the monarch": a creature attacking a planeswalker isn't attacking you.
@@ -209,6 +243,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
     if (granted) entry.ability_object_id = event.object_id;   // its source (rule 113.7)
+    if (bearer != 0) entry.source_object_id = bearer;   // MTGO cube: "this creature"
     entry.event_batch = event.batch;
     entry.event_object_id = event.object_id;
     // Lane R: "that creature" is the creature dealt damage, not the one dealing it.
@@ -216,10 +251,14 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     // Lane R: "if it was kicked, ... mana value X or less": X is its source's (kicker {X}). Lane U:
     // any permanent's trigger reads its X ("each of up to X targets", "create that many tokens").
     if (source_id > 0)
-        if (const permanent* object = find_permanent(b, source_id)) entry.x = object->x;
+        if (const permanent* object = find_permanent(b, source_id)) {
+            entry.x = object->x;
+            entry.mana_spent = object->mana_spent;
+        }
     entry.event_stack_id = event.stack_object_id;
     entry.event_amount = event.amount;
-    entry.event_permanents = std::move(targeted);
+    entry.event_permanents = attackers.empty() ? std::move(targeted) : std::move(attackers);
+    entry.event_player = event.player;
     // "That creature" (sacrifice_returned): as the source last existed (rule 603.10).
     if (const permanent* object = source_id > 0 ? find_permanent(b, source_id) : nullptr)
         entry.returned_creature = object->returned_creature;

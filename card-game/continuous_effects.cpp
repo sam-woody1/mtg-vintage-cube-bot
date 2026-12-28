@@ -39,7 +39,9 @@ projection printed(const permanent& object) {
     if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
     // Lane R, reconfigure: "attached to a creature, it isn't a creature and has no creature types"
     // (rule 702.151b), as part of its printed characteristics.
-    if (object.attached_to != 0 && result.view.has_keyword(keyword::reconfigure)) {
+    // MTGO cube, impending: "it's not a creature" while it has a time counter (rule 702.176a).
+    if ((object.attached_to != 0 && result.view.has_keyword(keyword::reconfigure)) ||
+        (object.impending && object.counter_count("time") > 0)) {
         auto& types = result.view.types;
         types.erase(std::remove(types.begin(), types.end(), card_type::creature), types.end());
         auto& subtypes = result.view.subtypes;
@@ -58,6 +60,7 @@ layer operation_layer(continuous_operation operation) {
         case continuous_operation::add_subtype:
         case continuous_operation::set_subtypes:
         case continuous_operation::set_creature_types: return layer::type;
+        case continuous_operation::add_colors:
         case continuous_operation::set_colors: return layer::color;
         case continuous_operation::grant_keyword:
         case continuous_operation::remove_keyword:
@@ -85,6 +88,7 @@ struct layered {
     // count and whose counters per_source_counter counts. Null for a timed effect.
     const permanent* count_source = nullptr;
     int timestamp = 0;
+    int graveyard_count = 0;   // per_graveyard: how many there are
 };
 
 // The object as the layers have made it so far, as a target filter sees it.
@@ -136,6 +140,7 @@ void apply(const continuous_change& change, projection& object) {
         case continuous_operation::remove_type: remove_value(view.types, change.type); break;
         case continuous_operation::set_type: view.types.assign(1, change.type); break;
         case continuous_operation::set_colors: view.colors = change.colors; break;
+        case continuous_operation::add_colors: view.colors |= change.colors; break;
         case continuous_operation::grant_keyword:
             if (!view.has_keyword(change.ability)) view.keywords.push_back(change.ability);
             break;
@@ -241,6 +246,7 @@ std::int64_t per_count(const layered& effect, const projection& object, const st
     const auto& change = *effect.change;
     if (!change.per_source_counter.empty())
         return effect.count_source ? effect.count_source->counter_count(change.per_source_counter) : 0;
+    if (change.per_graveyard) return effect.graveyard_count;
     if (!change.per_count) return 0;
     const int you = effect.count_source ? effect.count_source->controller : object.object->controller;
     std::int64_t count = 0;
@@ -379,7 +385,7 @@ void expire_until_turn_of(Battle& b, int player) {
 void expire_continuous_effects(Battle& b) {
     auto& effects = b.continuous_effects;
     const auto expired = [&](const continuous_effect& effect) {
-        return effect.expires_at_cleanup || (effect.target_id != 0 && !find_permanent(b, effect.target_id)) ||
+        return effect.expires_at_cleanup || (effect.target_id != 0 && !engine_detail::still_exists(b, effect.target_id)) ||
                (effect.while_source_id != 0 && !find_permanent(b, effect.while_source_id));
     };
     effects.erase(std::remove_if(effects.begin(), effects.end(), expired), effects.end());
@@ -424,6 +430,18 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             add();
             continue;
         }
+        if (ability.effect == static_effect::paint_everything) {   // MTGO cube: every permanent, in layer 5
+            static const target_filter everything{};
+            continuous_change change;
+            change.operation = continuous_operation::add_colors;
+            change.colors = color_named(active.source->chosen_name);
+            chosen_changes.push_back(change);
+            layered paint{&chosen_changes.back(), nullptr};
+            paint.selector = &everything;
+            paint.timestamp = when;
+            effects.push_back(paint);
+            continue;
+        }
         if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&
             ability.effect != static_effect::add_subtype)
             continue;
@@ -447,6 +465,8 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             effect.change = &chosen_changes.back();
         }
         effect.count_source = active.source;
+        if (ability.change.per_graveyard)
+            effect.graveyard_count = graveyard_matching(b, active.source->controller, *ability.change.per_graveyard);
         if (ability.affects_self) {
             effect.target_id = active.source->id;
         } else if (ability.affects_attached) {
@@ -536,7 +556,8 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         for (std::size_t i = 0; i < board.size(); ++i) {
             if (board[i].object->id != active.source->id) continue;
             if (active.ability->effect == static_effect::stats_equal_graveyard_types) {
-                defined.push_back({i, graveyard_card_types(b), true, active.ability->amount});
+                defined.push_back({i, active.ability->own_graveyard ? graveyard_card_types(b, active.source->controller)
+                                                                    : graveyard_card_types(b), true, active.ability->amount});
                 continue;
             }
             std::int64_t count = 0;

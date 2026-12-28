@@ -21,6 +21,7 @@ DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
 DROP TABLE IF EXISTS card_copy_entries;
 DROP TABLE IF EXISTS card_entry_choices;
+DROP TABLE IF EXISTS card_companions;
 DROP TABLE IF EXISTS card_draw_replacements;
 DROP TABLE IF EXISTS card_subtypes;
 DROP TABLE IF EXISTS card_supertypes;
@@ -52,7 +53,7 @@ CREATE TABLE cards (
 CREATE UNIQUE INDEX cards_unique_name ON cards (name) WHERE is_face = 0;
 
 -- One row per type a card has.
---   type: Creature, Instant, Sorcery, Land, Artifact, Enchantment
+--   type: Creature, Instant, Sorcery, Land, Artifact, Enchantment, Planeswalker, Kindred
 CREATE TABLE card_types (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     type    TEXT    NOT NULL,
@@ -108,7 +109,7 @@ CREATE TABLE card_activated_abilities (
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
                                         'your_turn', 'attached', 'delirium', 'attacked_this_turn',
-                                        'control_matching')),
+                                        'control_matching', 'no_charge_counters')),
     condition_argument TEXT,
     from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
     remove_counter_kind TEXT,
@@ -151,11 +152,22 @@ CREATE TABLE card_activated_abilities (
     ninjutsu INTEGER NOT NULL DEFAULT 0 CHECK (ninjutsu IN (0, 1)),
     -- Lane Y: tap_filter: tapping one untapped permanent you control that matches is part of the cost.
     -- stays_in_graveyard 1 (with from_graveyard 1): the card isn't exiled as a cost; its one effect row is
-    -- 'return_this_card' ("Return this card from your graveyard to the battlefield tapped").
+    -- 'return_this_card' ("Return this card from your graveyard to the battlefield tapped"). With from_hand 1 the
+    -- card isn't discarded: "Put this card from your hand onto the battlefield" (untapped).
     tap_filter TEXT,
     -- Lane Y: waterbend 1 ("Waterbend {3}"): while paying the cost you can tap your artifacts and creatures to help;
     -- each one pays for {1}.
     waterbend INTEGER NOT NULL DEFAULT 0 CHECK (waterbend IN (0, 1)),
+    -- MTGO cube: exile_source 1: "Exile this artifact" is part of the cost. return_filter: returning one permanent
+    -- you control that matches to its owner's hand is part of the cost ('Forest'). x_from_counters: X is the
+    -- number of counters of that kind on it as the ability is activated ('mv<=x mv>=x' reads it).
+    -- from_exile 1: not this permanent's: the exiled card an exile_copyable row names gains it. exile_hand_cost:
+    -- exiling this many cards from your hand is part of the cost.
+    from_exile INTEGER NOT NULL DEFAULT 0 CHECK (from_exile IN (0, 1)),
+    exile_hand_cost INTEGER NOT NULL DEFAULT 0 CHECK (exile_hand_cost >= 0),
+    exile_source INTEGER NOT NULL DEFAULT 0 CHECK (exile_source IN (0, 1)),
+    return_filter TEXT,
+    x_from_counters TEXT,
     stays_in_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (stays_in_graveyard IN (0, 1)),
     PRIMARY KEY (card_id, ability_index)
 );
@@ -222,7 +234,8 @@ CREATE TABLE card_mana_abilities (
     condition_argument TEXT,
     discard_hand INTEGER NOT NULL DEFAULT 0 CHECK (discard_hand IN (0, 1)),
     multiplier TEXT NOT NULL DEFAULT 'one'
-        CHECK (multiplier IN ('one', 'creatures_you_control', 'artifacts_you_control')),
+        CHECK (multiplier IN ('one', 'creatures_you_control', 'artifacts_you_control',
+                              'charge_counters')),   -- MTGO cube: its own charge counters
     spend_restriction TEXT NOT NULL DEFAULT 'none'
         CHECK (spend_restriction IN ('none', 'artifact_spells', 'legendary_spells_uncounterable',
                                      'not_nonartifact_spells',
@@ -234,7 +247,8 @@ CREATE TABLE card_mana_abilities (
     remove_counter_count INTEGER NOT NULL DEFAULT 0,
     sacrifice_if_no_counters INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_if_no_counters IN (0, 1)),
     -- Lane Y: 'luck_counter': the first option, or any of the others instead while it has a luck counter.
-    variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power', 'luck_counter')),
+    variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power', 'luck_counter',
+                                      'noted_mana')),   -- MTGO cube: the option of the type its source last noted (note_mana)
     exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
     once_per_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_per_turn IN (0, 1)),
     gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),   -- lane R: as card_activated_abilities.gained
@@ -253,7 +267,12 @@ CREATE TABLE card_graveyard_casting (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
     mana_cost TEXT NOT NULL DEFAULT '',
     exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1)),
-    escape_exiles INTEGER NOT NULL DEFAULT 0 CHECK (escape_exiles >= 0)
+    escape_exiles INTEGER NOT NULL DEFAULT 0 CHECK (escape_exiles >= 0),
+    sacrifice_filter TEXT,  -- MTGO cube: also sacrifice one permanent matching this ("Flashback—Sacrifice a Mountain")
+    -- MTGO cube: escape by exiling any number of other cards from your graveyard with this many card types among them
+    escape_types INTEGER NOT NULL DEFAULT 0 CHECK (escape_types >= 0),
+    -- MTGO cube: "You may cast this card from your graveyard using its bestow ability" (its card_cost_options row)
+    by_bestow INTEGER NOT NULL DEFAULT 0 CHECK (by_bestow IN (0, 1))
 );
 
 -- Other ways to pay for a spell cast from hand. kind:
@@ -305,6 +324,11 @@ CREATE TABLE card_cost_options (
                                        -- Lane Y: overload (rule 702.96), an alternative cost: the spell's effect
                                        -- rows are then its rows with event 'overloaded' instead of 'cast'.
                                        'overload',
+                                       -- MTGO cube. foretell (rule 702.143): plot_action pays {2} during its owner's turn
+                                       -- and exiles it face down; on a later turn they may cast it for mana_cost.
+                                       -- impending (rule 702.176): an alternative mana_cost; it enters with
+                                       -- time_counters time counters and isn't a creature while it has one.
+                                       'foretell', 'impending',
                                        'bestow')),     -- lane Y: rule 702.103, an enchantment creature's
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
@@ -316,7 +340,10 @@ CREATE TABLE card_cost_options (
     condition TEXT CHECK (condition IN ('not_your_turn', 'your_turn', 'control', 'first_spell_this_game')),
     condition_filter TEXT,
     sacrifice INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice >= 0),
-    sacrifice_filter TEXT,
+    sacrifice_filter TEXT,   -- MTGO cube: a kicker of '{0}' with sacrifice 1 is bargain
+    time_counters INTEGER NOT NULL DEFAULT 0 CHECK (time_counters >= 0),   -- impending: how many
+    emerge INTEGER NOT NULL DEFAULT 0 CHECK (emerge IN (0, 1)),   -- less the mana value of what sacrifice 1 takes
+    collect_evidence INTEGER NOT NULL DEFAULT 0 CHECK (collect_evidence >= 0),   -- bestow: exile that much mana value
     PRIMARY KEY (card_id, position)
 );
 
@@ -331,7 +358,10 @@ CREATE TABLE card_modes (
     escalate_discard INTEGER NOT NULL DEFAULT 0 CHECK (escalate_discard >= 0),
     -- Lane Q: 1 for a kicker spell whose kicker picks between its two modes ("If this spell was
     -- kicked, <mode 2> instead"): mode 1 unkicked, mode 2 kicked; choose_min and choose_max 1.
-    kicker_picks INTEGER NOT NULL DEFAULT 0 CHECK (kicker_picks IN (0, 1))
+    kicker_picks INTEGER NOT NULL DEFAULT 0 CHECK (kicker_picks IN (0, 1)),
+    -- MTGO cube: a target filter ('Wizard'): more than choose_min modes may be chosen only by a player who
+    -- controls a matching permanent as they cast the spell (Flame of Anor).
+    more_if_controls TEXT
 );
 
 -- A modal triggered or activated ability ("When ..., choose one —", rule 700.2): its effect rows
@@ -367,7 +397,9 @@ CREATE TABLE card_zone_replacements (
     kind TEXT NOT NULL CHECK (kind IN ('enter_tapped', 'pay_life_or_enter_tapped',
         'enter_tapped_unless_two_or_fewer_other_lands', 'enter_tapped_unless_first_three_turns',
         'enter_tapped_unless_control_basic',
+        'enter_tapped_unless_one_or_fewer_other_lands',   -- MTGO cube: tapped if you control two or more other lands
         'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards',
+        'opponents_creatures_enter_tapped',   -- MTGO cube: artifacts and creatures opponents control
         'discard_land_or_graveyard', 'shuffle_into_library_instead',
         'enter_tapped_unless_control_subtype')),
     life INTEGER NOT NULL DEFAULT 0 CHECK (
@@ -403,7 +435,8 @@ CREATE TABLE card_copy_entries (
     keep_name INTEGER NOT NULL DEFAULT 0 CHECK (keep_name IN (0, 1)),
     keep_stats INTEGER NOT NULL DEFAULT 0 CHECK (keep_stats IN (0, 1)),
     add_own_subtypes INTEGER NOT NULL DEFAULT 0 CHECK (add_own_subtypes IN (0, 1)),
-    exile_copied INTEGER NOT NULL DEFAULT 0 CHECK (exile_copied IN (0, 1))
+    exile_copied INTEGER NOT NULL DEFAULT 0 CHECK (exile_copied IN (0, 1)),
+    add_own_keywords INTEGER NOT NULL DEFAULT 0 CHECK (add_own_keywords IN (0, 1))   -- MTGO cube: "and has menace"
 );
 
 -- Lane V: "As this enters, choose ..." (rule 614.12; a replacement effect on how it enters). As the
@@ -420,9 +453,23 @@ CREATE TABLE card_copy_entries (
 -- cant_activate_named, and chosen_name on cost_increase / ability_cost_increase.
 CREATE TABLE card_entry_choices (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
-    kind TEXT NOT NULL CHECK (kind IN ('player', 'card_name', 'basic_land_type')),
+    kind TEXT NOT NULL CHECK (kind IN ('player', 'card_name', 'basic_land_type',
+                                       'color')),   -- MTGO cube: "choose a color" (permanent::chosen_name 'white' ...)
     name_filter TEXT,
     look_opponent_hand INTEGER NOT NULL DEFAULT 0 CHECK (look_opponent_hand IN (0, 1))
+);
+
+-- Companion (rule 702.139): what a starting deck must be like for this card to be its player's companion.
+--   permanents_mv_at_most   : "Each permanent card in your starting deck has mana value <amount> or less."
+--   nonland_names_differ    : "Each nonland card in your starting deck has a different name."
+--   permanents_have_activated_abilities : "Each permanent card in your starting deck has an activated ability."
+-- The companion is chosen with the deck (start_battle), waits outside the game (Player::companion), and is put
+-- into its owner's hand once, for {3}, any time they could cast a sorcery (companion_to_hand).
+CREATE TABLE card_companions (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    condition TEXT NOT NULL CHECK (condition IN ('permanents_mv_at_most', 'nonland_names_differ',
+                                                 'permanents_have_activated_abilities')),
+    amount INTEGER NOT NULL DEFAULT 0 CHECK ((condition = 'permanents_mv_at_most') = (amount > 0))
 );
 
 -- Lane W: create_token (amount N, token_card_id): "If an opponent would draw a card ..., instead you
@@ -595,7 +642,10 @@ CREATE TABLE card_static_abilities (
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
-        'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
+        'stats_equal_graveyard_types',   -- MTGO cube: with player 'you', only your graveyard (Nethergoyf)
+        -- MTGO cube (Kinnan): whenever you tap a permanent matching object_filter for mana, add one mana of any type it
+        -- produced
+        'extra_produced_mana_when_tapped', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
         'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
@@ -605,6 +655,23 @@ CREATE TABLE card_static_abilities (
         'grant_mayhem',                 -- lane Y: nonland cards in your graveyard have mayhem for their mana costs
         'begins_on_battlefield',        -- lane Y (Gemstone Caverns): from the opening hand, not the starting player
         'play_from_library_top',        -- lane Y (Bolas's Citadel)
+        -- MTGO cube: spells matching spell_filter (NULL: every one) cost `player` {amount} less, generic mana only;
+        -- '..._not_from_hand' only those cast from anywhere but the hand (Bilbo). affinity ('self'): this spell
+        -- costs {1} less for each permanent matching object_filter you control. no_legend_rule: for the permanents
+        -- matching filter. cast_from_library_top: look at the top card of your library any time, and cast spells
+        -- matching spell_filter from there for their costs (Mystic Forge).
+        'cost_reduction', 'cost_reduction_not_from_hand', 'affinity', 'no_legend_rule', 'no_max_hand_size',
+        'cast_from_library_top',
+        -- noncombat damage your sources would deal to creatures opponents control is that many -1/-1 counters instead
+        'noncombat_damage_as_counters',
+        -- a planeswalker that is a 1/1 Insect creature in addition while it isn't on the battlefield (Grist)
+        'insect_off_battlefield',
+        -- your creatures with +1/+1 counters have the activated abilities of the creature cards exiled with this (link
+        -- 'exiled_with_source'), and any color of mana pays for your creatures' abilities (Agatha's Soul Cauldron)
+        'lend_exiled_abilities',
+        -- all cards that aren't on the battlefield, spells and permanents are the chosen color too (an entry choice
+        -- 'color'; Painter's Servant)
+        'paint_everything',
         'become_creature')),            -- lane Y (Kaito)
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
@@ -617,8 +684,12 @@ CREATE TABLE card_static_abilities (
     player TEXT CHECK (player IN ('you', 'opponent', 'each')),
     condition TEXT CHECK (condition IN ('delirium', 'entered_this_turn', 'control', 'hand_at_most', 'your_turn',
                                         'your_turn_with_loyalty',   -- lane Y
-                                        'level', 'linked_card_types')),   -- lane W: 'linked_card_types', see condition_count
-    condition_filter TEXT,      -- condition 'control' (and only it): what its controller must control
+                                        'level', 'linked_card_types',   -- lane W: 'linked_card_types', see condition_count
+                                        -- MTGO cube: condition_count or more cards matching condition_filter in
+                                        -- your graveyard
+                                        'graveyard_matching',
+                                        'gained')),   -- MTGO cube: once a gain_ability with key condition_count gave it
+    condition_filter TEXT,      -- condition 'control' or 'graveyard_matching': what its controller must control
     condition_count INTEGER,    -- condition 'hand_at_most': the most cards in hand; 'level': the fewest level counters;
                                 -- 'linked_card_types' (lane W): the fewest card types among the cards exiled
                                 -- with the source (link 'exiled_with_source')
@@ -627,6 +698,7 @@ CREATE TABLE card_static_abilities (
     mana TEXT,            -- extra_mana_when_tapped (and only it): the additional mana ('{G}')
     -- Lane R, adjust_stats with continuous_operation 'adjust_stats_per_count': count the counters of
     -- this kind on this permanent instead of the permanents matching object_filter.
+    -- MTGO cube: 'adjust_stats_per_graveyard_card' counts the cards in your graveyard matching object_filter.
     counter_kind TEXT,
     -- Lane V: 1, only spells (cost_increase) or sources (ability_cost_increase) with the name this
     -- permanent chose as it entered (card_entry_choices kind 'card_name').
@@ -646,7 +718,13 @@ CREATE TABLE card_triggers (
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
         'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
         'dealt_damage', 'spell_becomes_target', 'becomes_tapped', 'cards_into_library',
-        'plus_counters_put')),
+        'plus_counters_put', 'deals_damage', 'searches_library', 'leaves_graveyard',
+        'no_counters')),
+    -- no_counters (MTGO cube; subject 'self', with if_source_counter): "When this has no ice counters on it", a state
+    -- trigger (rule 603.8): not again while the ability is waiting or on the stack.
+    -- MTGO cube. deals_damage (subject 'self'): the permanent deals damage, combat or not; once for all it deals at
+    -- the same time, and amount_from 'event_amount' is how much. searches_library (subject 'any'): a player searches
+    -- their library. leaves_graveyard (subject 'any'; player: whose graveyard; filter: the card): once for each card.
     -- plus_counters_put (lane Y; subject 'self'): one or more +1/+1 counters were put on it.
     -- cards_into_library (lane Y; subject 'any'): one or more cards were put into a library from anywhere.
     -- becomes_tapped (lane Y): an untapped permanent becomes tapped: as a cost (its own {T}, crew, improvise),
@@ -757,6 +835,15 @@ CREATE TABLE card_triggers (
     -- Lane Y: 1, an intervening "if you've cast a noncreature spell this turn".
     if_cast_noncreature INTEGER NOT NULL DEFAULT 0 CHECK (if_cast_noncreature IN (0, 1)),
     if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
+    -- MTGO cube: "Equipped creature has '...'": the equipped creature's ability: its controller is "you" and it is 'self'
+    equipped_has INTEGER NOT NULL DEFAULT 0 CHECK (equipped_has IN (0, 1)),
+    -- MTGO cube: 1, an intervening "if a card left your graveyard this turn" (which stays true that turn).
+    if_card_left_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (if_card_left_graveyard IN (0, 1)),
+    -- MTGO cube, becomes_target: 1, only "the target of a spell", not of an ability.
+    by_spell INTEGER NOT NULL DEFAULT 0 CHECK (by_spell IN (0, 1)),
+    -- MTGO cube: N, an intervening "if you've drawn N or more cards this turn" (its rows repeat it with condition
+    -- 'cards_drawn_at_least'). An if_controls_filter with 'another' leaves out the permanent that entered.
+    if_cards_drawn INTEGER NOT NULL DEFAULT 0 CHECK (if_cards_drawn >= 0),
     -- Lane Y: 1, "whenever this creature attacks for the first time each turn" (attacks, subject 'self').
     first_attack_each_turn INTEGER NOT NULL DEFAULT 0 CHECK (first_attack_each_turn IN (0, 1)),
     -- deals_combat_damage: 1, "deals combat damage to a player or planeswalker" (0: only to a player).
@@ -876,6 +963,9 @@ CREATE TABLE card_triggers (
 --   something was sacrificed (so too for an optional discard).
 --   untap_chosen: target 'you'; you untap up to `amount` permanents you control matching
 --   choice_filter ("untap up to three lands").
+--   tap_chosen_for_damage (MTGO cube; a creature's own attacks trigger, target 'you', amount 0): you may tap any
+--   number X of untapped permanents you control matching choice_filter; the creature gets +X/+0 until end of turn
+--   and deals X damage to the player or planeswalker it's attacking.
 --   return_top_graveyard_creature: target 'you', amount 0. The top creature card of your
 --   graveyard goes onto the battlefield.
 --   then_gains (a keyword) and then_until_end_of_turn: each card put onto the battlefield by
@@ -1274,6 +1364,31 @@ CREATE TABLE card_triggers (
 --   earthbend (Badgermole Cub).
 --   roll_for_red_mana (target 'none', amount 0): roll a 20-sided die: 1-6 adds {R}{R}{R}{R}, 7-14 {R}{R}{R}{R}{R},
 --   15-20 {R}{R}{R}{R}{R}{R}, if the trigger's sticker_goblin condition still holds.
+--   MTGO cube: extra_land_play (target 'you', amount N): N more land plays this turn. exhume (target 'none'): each
+--   player puts a creature card from their graveyard onto the battlefield. split_top_three (target 'none'): look at the
+--   top three cards; one to hand, one on the bottom, one exiled, playable this turn. cast_from_own_graveyard (target
+--   'none', count_filter: the card types it may have): you may cast such a spell from your graveyard as this resolves,
+--   paying its costs. untap_put (target 'none'): untap what this ability's search put onto the battlefield. tap_stun
+--   (targets_x, a reflexive ability): tap up to X target creatures and put a stun counter on each. Targets 'event_player'
+--   (the player a trigger's event was about) and 'event_attackers' (the creatures attacking a player as a
+--   player_attacks ability triggered). Filter terms like 'non-Human' leave out a subtype.
+--   phase_out (a creature or permanent target, amount 0): it and what is attached to it phase out (rule 702.26)
+--   until its controller's next untap step. Target 'spell_or_permanent' (return_to_hand): "target spell or nonland
+--   permanent an opponent controls", with the filter for both.
+--   exile_three_cast_one (target 'target_opponent', amount 0): they exile the top card of their library, a random card of
+--   their graveyard and one of their hand; you may cast one spell from among them free (Crabomination).
+--   exile_copyable (target 'none', amount N): shuffle your library, exile cards from the top until a nonland card, which
+--   gains this card's from_exile ability N. cast_copy_of_this (target 'none', amount 0; that ability's): create a copy of
+--   the exiled card; you may cast the copy (Q).
+--   grist_mill (target 'none', amount 0; right after a create_token): mill a card; if it's an Insect, put a loyalty
+--   counter on the source and repeat both rows. A 'delayed' return_it with counter_kind returns the card with one such
+--   counter; it may follow a schedule in a granted "when it dies" trigger (Dr. McCoy). grant_trigger may have a chosen
+--   'creature' target.
+--   unearth (target 'none', amount 0; a stays_in_graveyard ability's effect, with then_gains 'haste' and then_delayed):
+--   the card returns to the battlefield, and is exiled if it would leave it. graveyard_choice_to_hand (target 'none',
+--   count_filter): you may return a matching card from your graveyard to your hand, chosen now. cast_or_take_searched
+--   (target 'none', amount N, after a search into exile): if the spell was kicked (bargained), you may cast the card
+--   found free if the spell's mana value is N or less; if it wasn't cast, it goes to your hand (Beseech the Mirror).
 --   exile_until_nonland_cast (target 'none', amount 0): each player exiles cards from the top of their library until
 --   they exile a nonland card; you may cast any number of those nonland cards without paying their mana costs, one
 --   after another as the ability resolves (Etali).
@@ -1328,6 +1443,12 @@ CREATE TABLE card_triggers (
 --   cards. mill_for_life_loss (target 'opponent', that player, amount 0, counter_kind, condition 'if_you_didnt'):
 --   mill as many cards as this permanent has counters of that kind; the player loses life equal to the
 --   milled cards' total mana value (Palantír of Orthanc).
+--   mill_repeat (MTGO cube; target 'player', amount N): that player mills N cards; if two cards that share a color
+--   were milled this way, repeat (Grindstone).
+--   note_mana (target 'self', amount 0; an activated ability's): the permanent notes the type of mana spent on this
+--   activation, which a mana ability with variable 'noted_mana' then adds (Jeweled Amulet).
+--   become_copy with copy_keeps_ability 1: the source becomes the copy for good, "except it has this ability".
+--   create_token_attach on a spell (target 'previous_target'; an Aura token): a Role token attached to that creature.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -1339,10 +1460,11 @@ CREATE TABLE card_effects (
     search_type TEXT,
     search_supertype TEXT,
     search_subtype TEXT,
-    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top', 'exile')),
+    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top', 'exile',
+                                                                       'exile_face_down')),
     search_enters_tapped INTEGER CHECK (search_enters_tapped IN (0, 1)),
     cast_permission_cost TEXT,
-    cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1, 2)),
+    cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1, 2, 3)),   -- 3: as 2, never exiled (Emry)
     continuous_operation TEXT,
     continuous_argument TEXT,
     continuous_power INTEGER,
@@ -1361,6 +1483,12 @@ CREATE TABLE card_effects (
                                         'source_not_saddled', 'source_counters_at_least',   -- lane Y
                                         'city_blessing',            -- lane Y: you have the city's blessing (ascend)
                                         'opponent_lost_life',       -- lane Y: an opponent lost life this turn
+                                        'target_was_yours',       -- MTGO cube: you controlled the last chosen target
+                                        'cards_drawn_at_least',   -- MTGO cube: you've drawn condition_count this turn
+                                        'life_at_most',           -- MTGO cube: your life total is condition_count or less
+                                        'exiled_creature',        -- MTGO cube: it exiled a creature card from a graveyard
+                                        'discarded_nonland',      -- MTGO cube: this ability's discard took a nonland card
+                                        'cast_from_exile', 'not_cast_from_exile',   -- MTGO cube: a spell's own rows
                                         'library_at_most')),   -- lane V: a library has condition_count or fewer cards
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
@@ -1381,12 +1509,16 @@ CREATE TABLE card_effects (
     -- Lane V: 'mill_battlefield' is 'mill' whose picks go onto the battlefield ("Mill seven cards. Then
     -- put a creature card from among them onto the battlefield"; a look_filter of permanent types).
     look_rest TEXT CHECK (look_rest IN ('bottom', 'bottom_random', 'graveyard', 'mill', 'keep_top', 'mill_battlefield',
-                                        'hideaway')),   -- lane V: look_take 1, exiled face down (hideaway)
+                                        'hideaway',   -- lane V: look_take 1, exiled face down (hideaway)
+                                        -- MTGO cube: the cards taken go onto the battlefield tapped and the rest into the
+                                        -- graveyard; or onto the battlefield, the rest on the bottom in a random order
+                                        'graveyard_battlefield_tapped', 'random_battlefield')),
     -- Lane Q (Atraxa), an optional look_take into the hand: 1 lets each card taken be of a different
     -- card type ("for each card type, you may put a card of that type ... into your hand").
     look_one_per_type INTEGER CHECK (look_one_per_type IN (0, 1)),
     unless_pays TEXT,
     unless_pays_life INTEGER CHECK (unless_pays_life > 0),
+    unless_discards INTEGER CHECK (unless_discards = 1),   -- MTGO cube: counter: "unless its controller discards a card"
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
@@ -1397,6 +1529,12 @@ CREATE TABLE card_effects (
                                             'energy_paid', 'plus_sacrificed', 'discarded_card_types',
                                             'event_counters', 'graveyard_card_types',   -- lane X
                                             'half_life', 'one_plus_sacrificed', 'experience',
+                                            'draws_minus_one',   -- MTGO cube: the cards you've drawn this turn, minus one
+                                            -- MTGO cube: the cards in your hand; half X, rounded down; the mana spent to cast
+                                            -- the source permanent; the cards the spell returned to your hand
+                                            'hand_size', 'half_x', 'mana_spent', 'returned_to_hand',
+                                            'exiled_creatures',   -- the creature cards it exiled from graveyards
+                                            'graveyard_creatures',   -- the creature cards in your graveyard
                                             'exiled_this_way')),   -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
@@ -1451,12 +1589,17 @@ CREATE TABLE card_effects (
     then_subtype TEXT,
     divided INTEGER CHECK (divided IN (0, 1)),
     targets_x INTEGER CHECK (targets_x IN (0, 1)),
+    any_targets INTEGER CHECK (any_targets IN (0, 1)),   -- MTGO cube: any number of targets (a spell's return_to_hand)
+    -- MTGO cube: 1, the graveyard card target was put there this turn (Night Nurse).
+    graveyard_this_turn INTEGER CHECK (graveyard_this_turn IN (0, 1)),
     -- add_mana with one fixed output (firebending): "This mana lasts until end of combat." It stays
     -- in its controller's pool, if unspent, as each combat step ends, until combat ends.
     mana_until_end_of_combat INTEGER CHECK (mana_until_end_of_combat IN (0, 1)),
     -- Lane S (create_token_copy, become_copy): "except it's an artifact in addition to its other
     -- types" ('Artifact'), part of the copiable values.
     copy_add_type TEXT,
+    -- MTGO cube (an activated ability's become_copy): not until end of turn but for good, "except it has this ability".
+    copy_keeps_ability INTEGER CHECK (copy_keeps_ability IN (0, 1)),
     -- Lane S (create_token_copy): "each player other than its controller creates a token that's a
     -- copy of it" instead of the ability's controller.
     copy_for_others INTEGER CHECK (copy_for_others IN (0, 1)),
@@ -1493,7 +1636,8 @@ CREATE TABLE card_effects (
 --         be cast from exile) or 'prepare' (while the permanent is prepared, its controller may
 --         cast a copy of this spell); 'transform' (a transforming double-faced card's back face,
 --         rule 712: no mana cost, up only after transforming) or 'modal' (a modal double-faced
---         card's back face: castable from hand for its own cost, and it can transform too);
+--         card's back face: castable from hand for its own cost, and it can transform too; or a land, played
+--         with a land play, whose front may be an instant or sorcery);
 --         'split' (lane Y, rule 709: a split card's right half; the card itself is the left half, with both
 --         halves' colors and mana value while it isn't a spell. From other zones only the left half is castable).
 --   enters_prepared: "This creature enters prepared." (prepare only)
@@ -1522,6 +1666,7 @@ CREATE TABLE card_entering_counters (
     -- Sunburst (rule 702.44a), no amount: a counter for each color of mana spent to cast it,
     -- '+1/+1' on a creature and 'charge' on any other permanent spell.
     per_color_spent INTEGER NOT NULL DEFAULT 0 CHECK (per_color_spent IN (0, 1)),
+    per_delved_spell INTEGER NOT NULL DEFAULT 0 CHECK (per_delved_spell IN (0, 1)),   -- MTGO cube: for each instant and sorcery card exiled with its delve
     PRIMARY KEY (card_id, counter_kind)
 );
 
@@ -1615,11 +1760,7 @@ INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (6, 'Divination', '{2
 INSERT INTO card_types VALUES (6, 'Sorcery');
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (6, 1, 'cast', 'draw', 2, 'you');
 
--- Infernal Grasp: {1}{B} Instant, destroy target creature, you lose 2 life
-INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (7, 'Infernal Grasp', '{1}{B}', 'Destroy target creature. You lose 2 life.');
-INSERT INTO card_types VALUES (7, 'Instant');
-INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (7, 1, 'cast', 'destroy', 0, 'creature');
-INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (7, 2, 'cast', 'lose_life', 2, 'you');
+-- (ID 7 was the fixture Infernal Grasp; it is a cube card now, ID 1634.)
 
 -- Tusked Charger: {3}{G}{G} Creature 5/4, trample
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)

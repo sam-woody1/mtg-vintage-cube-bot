@@ -29,6 +29,7 @@ public:
     recorder& operator=(const recorder&) = delete;
 
     int new_run(unsigned seed, const draft_rules& rules, const std::vector<seat_setup>& seats, const json& settings);
+    void save_settings(const json& settings);
     // The run's settings, to go on with it. Throws if there is no such run or it is finished.
     void open_run(int run, unsigned& seed, draft_rules& rules, std::vector<seat_setup>& seats, json& settings);
     int latest_unfinished();   // 0: none

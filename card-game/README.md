@@ -38,7 +38,7 @@ combat.h -> combat.cpp : attacking, blocking, combat damage
 `cards.sql` defines the schema and the original fixture cards. `cube_cards.sql`
 (generated from Scryfall) and `cube_abilities.sql` (written by hand) add the
 playable cube cards. `decks.sql` defines decks from both. `cube_catalog.sql` is
-generated from `CubeList.txt` and supplies the cube's reference entries.
+generated from `CubeList.txt` and `CubeAdditions.txt` and supplies the cube's reference entries.
 `load_cube_catalog` lists these entries and their optional gameplay IDs. CMake
 generates `cards.db` from these files in that order.
 
@@ -407,7 +407,7 @@ The build defaults to Release with warnings on.
 
 ## Rules audit
 
-Every rule in the Comprehensive Rules and all 552 cube cards were compared with the engine in
+Every rule in the Comprehensive Rules and all 662 cube cards were compared with the engine in
 December 2026. [docs/rules-audit.md](../docs/rules-audit.md) has the findings, the fixes and the known
 limits, with one line of evidence for each [rule](../docs/rules-audit-rules.tsv) and each
 [card](../docs/rules-audit-cards.tsv).

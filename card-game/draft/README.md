@@ -2,10 +2,14 @@
 
 Drafts the cube, builds decks and plays Swiss rounds between any mix of agents: bots in the engine, Claude Code or Codex on a subscription, models behind an API, and programs of your own. Everything that happens is recorded.
 
+The cards are the 540 of the MTGO Vintage Cube ([MtgoVintageCube.txt](../../MtgoVintageCube.txt)). `--cube FILE` drafts another list of playable cards, one name on each line.
+
 Build with the engine (`ninja draft_sim`), then from the build directory:
 
     draft_sim --agents claude,chatgpt,heuristic*6
     draft_sim --resume            go on with a paused draft
+    draft_sim --agents ... --draft-only     stop when the decks are built
+    draft_sim --resume 2 --play             play the games of that draft
     draft_sim --list
     node ../draft/viewer.mjs      read it all at http://localhost:8181
 
@@ -25,7 +29,7 @@ The names are entries of [agents.json](agents.json); `*6` gives six seats the sa
 
 `node helper.mjs check NAME` asks a model one question and tries to get it to read a planted file. Do it after Claude Code or Codex updates.
 
-If an agent can't answer (a usage limit, no connection, four unusable answers) the draft is paused: nobody plays for it. Resuming goes through the draft again with the answers already given and asks only from where it stopped. It needs the same version of the engine.
+If an agent can't answer (a usage limit, no connection, four unusable answers) the draft is paused: nobody plays for it. Resuming goes through the draft again with the answers already given and asks only from where it stopped. Packs and decks are kept with the draft; a game that was stopped in the middle needs the same version of the engine.
 
 There is no turn limit. A single game with more than 20,000 moves pauses the draft, because some legal loops never end when both players keep accepting (Chain of Smog); an ordinary game has about a thousand. Resume with a larger `--max-moves`, or with `--at-limit draw` to call such games draws.
 
@@ -36,12 +40,18 @@ It is started once for its seat and reads one JSON object a line, first `{"type"
 | Question | Holds | Answer |
 |---|---|---|
 | `pick` | `pack`, `pick`, `cards`, `pool` | `{"choice": 3}` |
-| `deck` | `pool` | `{"main": [0, 4, ...], "basics": [W, U, B, R, G]}` |
+| `deck` | `pool` | `{"main": [0, 4, ...], "basics": [W, U, B, R, G], "companion": -1}` |
 | `game` | `view`, `state` (the same in words), `events`, `options`, `decision`, `deck`, `match`, `game`, `wins`, `losses` | `{"choice": 0}` |
 
-Every question also has `key`, `seat`, `rules`, `notes`, `recent` and `problem` (why its last answer was refused). Any answer may add `thoughts` and `notes` (a new notebook). After a pass, `"until": "my_main"` or `"end_of_turn"` keeps passing.
+Every question also has `key`, `seat`, `rules`, `log` (the draft log), `notes`, `recent` and `problem` (why its last answer was refused). Any answer may add `thoughts` and `notes` (new notes). After a pass, `"until": "my_main"` or `"end_of_turn"` keeps passing.
+
+`companion` is the pool number of a card with companion that isn't in `main`, or -1. The deck must meet its condition; it is then the companion in every game.
 
 An agent in C++ derives from `agent` in [agent.h](agent.h) and is added with `register_agent`. `play_one_game` plays two agents against each other without a database, for training.
+
+## The notebook
+
+Each seat's notebook has two halves. The simulator keeps the draft log: the seat, the model and effort, and for every pick what was in the pack, what the agent took and why, and what the others took from a pack that came back; then the deck and sideboard. The agent writes the notes: strategy, colors, mana and curve, signals and next picks while drafting, and how the deck plays afterwards. Both are shown to it for every pick and for building the deck; in games it gets the notes, its deck and its last 12 decisions.
 
 ## What an agent knows
 
@@ -55,8 +65,8 @@ This is a barrier against cheating, not a proof: a program of your own (`program
 
 ## The database
 
-`draft-data/drafts.db` in the project (SQLite, not in git); its tables are described in [schema.sql](schema.sql). `decisions` has, for every question: what the agent saw happen, the game as it was shown, what it could not see (the opponent's hand), every choice, what it chose, its thoughts and its new notebook. `model_calls` has every prompt and reply with tokens and time. `moves` has every action of every game. The views `standings`, `agent_results` and `card_results` add them up.
+`draft-data/drafts.db` in the project (SQLite, not in git); its tables are described in [schema.sql](schema.sql). `decisions` has, for every question: what the agent saw happen, the game as it was shown, what it could not see (the opponent's hand), every choice, what it chose, its thoughts and its new notes. `seats.notebook` is the whole notebook as it stands. `model_calls` has every prompt and reply with tokens and time. `moves` has every action of every game. The views `standings`, `agent_results` and `card_results` add them up.
 
 The simulator only writes to it, and reads back nothing but answers when resuming. A draft of eight bots takes about 35 MB; `--record light` leaves out states and choices, `--record none` records nothing.
 
-Thoughts are what the model writes down for you. Neither Claude Code nor Codex gives out all of its private reasoning; what they do give is kept.
+Thoughts are the comments the model writes for you, asked for as an explanation of each choice (Fable refuses to be asked for its reasoning). Neither Claude Code nor Codex gives out all of its private reasoning; what they do give is kept.

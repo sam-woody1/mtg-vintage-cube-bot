@@ -74,8 +74,19 @@ int lifelink_player(const Battle& b, int source_id) {
     return keyword_source_controller(b, source_id, keyword::lifelink);
 }
 
-void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
+void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
+    // MTGO cube (Soul-Scar Mage): counters instead, so no damage is dealt: no lifelink, no deathtouch, no trigger.
+    for (auto& hit : hits) {
+        if (hit.amount <= 0 || hit.combat || hit.recipient.permanent_id == 0) continue;
+        permanent* object = find_permanent(b, hit.recipient.permanent_id);
+        if (!object || !current_has_type(b, *object, card_type::creature)) continue;
+        const auto source = describe_source(b, hit.source_id);
+        if (!source || source->controller != 1 - object->controller || !noncombat_damage_as_counters(b, source->controller))
+            continue;
+        object->counters["-1/-1"] += std::exchange(hit.amount, 0);
+    }
     std::vector<int> combat_dealers;   // each creature that deals combat damage here, once
+    std::vector<std::pair<int, int>> dealers;   // each source, and how much it deals in all
     // Lane T: each permanent dealt damage here, and how much in all ("whenever this is dealt damage").
     std::vector<std::pair<int, int>> damaged;
     const auto note_damaged = [&damaged](int id, int amount) {
@@ -100,6 +111,12 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
         if (hit.amount <= 0) continue;
         const bool dealt = hit.recipient.permanent_id == 0 ? valid_player(hit.recipient.player)
                                                            : find_permanent(b, hit.recipient.permanent_id) != nullptr;
+        if (dealt) {   // MTGO cube: "whenever this deals damage"
+            const auto same = std::find_if(dealers.begin(), dealers.end(), [&](const auto& each) { return each.first == hit.source_id; });
+            if (same == dealers.end()) dealers.push_back({hit.source_id, hit.amount});
+            else same->second = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
+                                                                         std::int64_t{same->second} + hit.amount));
+        }
         if (dealt && hit.combat &&
             std::find(combat_dealers.begin(), combat_dealers.end(), hit.source_id) == combat_dealers.end())
             combat_dealers.push_back(hit.source_id);
@@ -168,6 +185,16 @@ void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
         if (!object) continue;
         engine_detail::game_event event{trigger_event::dealt_damage, id, object->controller};
         event.object = permanent_filter_subject(b, *object);
+        event.amount = amount;
+        engine_detail::raise_event(b, event);
+    }
+    for (const auto& [id, amount] : dealers) {
+        // An ability's damage is dealt by its source, a permanent (rule 113.7).
+        const stack_entry* ability = engine_detail::find_stack_entry(b, id);
+        const permanent* source = find_permanent(b, ability && ability->kind != stack_entry_kind::spell ? ability->source_object_id : id);
+        if (!source) continue;
+        engine_detail::game_event event{trigger_event::deals_damage, source->id, source->controller};
+        event.object = permanent_filter_subject(b, *source);
         event.amount = amount;
         engine_detail::raise_event(b, event);
     }

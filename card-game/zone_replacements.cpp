@@ -47,6 +47,10 @@ bool condition_requires_tapped(const Battle& b, const zone_replacement_rule& rul
             return std::count_if(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
                 return current_has_type(b, object, card_type::land);
             }) > 2;
+        case zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands:
+            return std::count_if(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+                return current_has_type(b, object, card_type::land);
+            }) > 1;
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
             return b.active_player != controller || player.turns_started > 3;
         case zone_replacement_kind::enter_tapped_unless_control_basic:
@@ -77,9 +81,10 @@ card_ref entering_definition(const Battle& b, const planned_zone_move& plan, zon
     const auto& to = plan.move.destination;
     if (to.face_down) return engine_detail::face_down_creature();   // lane Y: manifested
     card_ref entering = to.copy_of ? card_ref{to.copy_of} : engine_detail::source_at(b, from);
-    if (!to.copy_of && entering->transforms() &&
+    if (!to.copy_of && entering->has_battlefield_back() &&
         (to.transformed || (b.time_of_day == Battle::day_night::night && entering->has_keyword(keyword::daybound))))
         entering = card_ref{entering->face_card};
+    if (entering->creature_elsewhere) entering = card_ref{battlefield_form(entering)};   // MTGO cube (Grist)
     if (to.as_enters.empty()) return entering;
     card changed = entering;
     for (const auto& change : to.as_enters)
@@ -112,7 +117,7 @@ std::vector<int> copy_candidates(const Battle& b, const planned_zone_move& plan)
         if (rule->from_graveyard) {
             for (const auto& each : player.graveyard)
                 if (each.id != plan.move.object_id &&
-                    matches_filter(rule->filter, card_filter_subject(*each.source, each.identity.owner), controller))
+                    matches_filter(rule->filter, painted_subject(b, *each.source, each.identity.owner), controller))
                     ids.push_back(each.id);
         } else {
             for (const auto& each : player.battlefield)
@@ -137,6 +142,9 @@ std::shared_ptr<const card> copy_values(const Battle& b, const card& own, const 
     if (rule.add_own_subtypes)
         for (const auto& subtype : own.subtypes)
             if (!copy.has_subtype(subtype)) copy.subtypes.push_back(subtype);
+    if (rule.add_own_keywords)   // MTGO cube
+        for (const auto word : own.keywords)
+            if (!copy.has_keyword(word)) copy.keywords.push_back(word);
     return std::make_shared<const card>(std::move(copy));
 }
 
@@ -187,6 +195,11 @@ std::vector<zone_replacement_option> entry_options(const Battle& b, const card::
             for (const auto& name : basic_land_type_names()) options.push_back({kind, index++, name});
             break;
         }
+        case entry_choice_kind::color: {   // MTGO cube
+            int index = 0;
+            for (const char* name : {"white", "blue", "black", "red", "green"}) options.push_back({kind, index++, name});
+            break;
+        }
         case entry_choice_kind::card_name: {
             int index = 0;
             for (auto& name : nameable_cards(b, chooser, rule.name_filter)) options.push_back({kind, index++, std::move(name)});
@@ -233,6 +246,7 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
                 rule.kind == zone_replacement_kind::enter_as_copy) {
                 add({object_id, i + first_index, rule});
             } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_control_subtype) &&
@@ -247,6 +261,9 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
                 const auto rule = source.source->zone_replacements[i];
                 const bool matches =
                     rule.kind == zone_replacement_kind::permanents_enter_tapped ||
+                    (rule.kind == zone_replacement_kind::opponents_creatures_enter_tapped &&
+                     source.controller != object.controller &&
+                     (enters_as_creature() || entering().has_type(card_type::artifact))) ||
                     (rule.kind == zone_replacement_kind::exile_uncast_creature && !cast && !card.token &&
                      enters_as_creature());
                 if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
@@ -266,6 +283,10 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         (to == zone::graveyard || !b.priority.stack[from.index].exile_only_from_graveyard)) {
         add({plan.move.object_id, 0, {zone_replacement_kind::exile_spell_on_exit}});
     }
+    // MTGO cube, unearth (rule 702.84a): "if it would leave the battlefield, exile it instead of putting it anywhere else".
+    const bool unearthed = from.area == zone::battlefield && b.players[from.player].battlefield[from.index].unearthed;
+    if (unearthed && to != zone::exile && to != zone::nowhere)
+        add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
     if (to != zone::battlefield && to != zone::graveyard) return result;
 
     if (to == zone::battlefield) {
@@ -291,7 +312,7 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
             add({plan.move.object_id, i + 1, rule});
     }
     // "If that creature would die this turn, exile it instead": that object, still a creature.
-    if (from.area == zone::battlefield) {
+    if (from.area == zone::battlefield && !unearthed) {
         const auto& dying = b.players[from.player].battlefield[from.index];
         if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
             current_has_type(b, dying, card_type::creature))
@@ -327,11 +348,13 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
     plan.applied.push_back(source);
     switch (source.rule.kind) {
         case zone_replacement_kind::enter_tapped:
+        case zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
         case zone_replacement_kind::enter_tapped_unless_control_basic:
         case zone_replacement_kind::enter_tapped_unless_control_subtype:
         case zone_replacement_kind::permanents_enter_tapped:
+        case zone_replacement_kind::opponents_creatures_enter_tapped:
             plan.move.destination.enters_tapped = true;
             break;
         case zone_replacement_kind::enter_as_copy:
@@ -553,6 +576,8 @@ std::vector<std::string> nameable_cards(const Battle& b, int chooser, const targ
     const Player& opponent = b.players[1 - chooser];
     add_all(b.players[chooser].library);
     add_all(b.players[chooser].hand);
+    for (const auto& player : b.players)
+        if (player.companion) add(player.companion->source, player.companion->identity.owner);
     for (const auto& each : opponent.hand)
         if (std::count(opponent.hand_seen_by_opponent.begin(), opponent.hand_seen_by_opponent.end(), each.id))
             add(each.source, each.identity.owner);

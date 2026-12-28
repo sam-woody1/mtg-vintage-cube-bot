@@ -18,6 +18,7 @@ struct play_permission_terms {
     bool front_only = false;         // a card on an adventure: not as an Adventure again (rule 715.3d)
     bool only_graveyard_exiled = false;   // exile_on_leave_stack: only instead of the graveyard
     int most_mana_value = -1;        // cascade: the spell's mana value may be this at most (-1: any)
+    std::vector<card_type> types{};  // MTGO cube: the spell cast has one of these types (empty: any)
     bool any_mana = false;           // lane Y (Black Widow): mana of any type can be spent to cast it
 };
 

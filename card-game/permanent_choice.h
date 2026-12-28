@@ -29,7 +29,8 @@ enum class permanent_choice_purpose {
     proliferate,
     // Lane X (Chaos Defiler): exactly one permanent matching the filter that `owner` controls, chosen by
     // another player ("for each opponent, choose a nonland permanent that player controls").
-    opponent_permanent
+    opponent_permanent,
+    tap   // MTGO cube: "you may tap X untapped Myr you control": any number of them
 };
 
 // A paused choice of permanents the chooser controls, while a spell or ability resolves.

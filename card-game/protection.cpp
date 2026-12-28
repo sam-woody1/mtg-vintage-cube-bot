@@ -1,6 +1,7 @@
 #include "protection.h"
 #include "battle.h"
 #include "continuous_effects.h"
+#include "static_abilities.h"
 
 source_qualities permanent_qualities(const Battle& b, const permanent& object) {
     return {current_characteristics(b, object).colors, object.controller};
@@ -20,7 +21,7 @@ std::optional<source_qualities> describe_source(const Battle& b, int object_id) 
             return source_qualities{left->second, b.last_known_copiable.count(entry.source_object_id)
                                                       ? b.last_known_copiable.at(entry.source_object_id).controller
                                                       : entry.controller};
-        return source_qualities{printed_colors(entry.source), entry.controller,
+        return source_qualities{static_cast<color_mask>(printed_colors(entry.source) | painted_colors(b)), entry.controller,
                                 entry.kind == stack_entry_kind::spell,
                                 entry.kind == stack_entry_kind::spell && entry.source->has_type(card_type::instant)};
     }

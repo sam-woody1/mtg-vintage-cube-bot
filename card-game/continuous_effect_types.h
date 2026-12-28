@@ -41,6 +41,7 @@ struct protection {
 enum class continuous_operation {
     add_type, remove_type, set_type,
     set_colors,
+    add_colors,   // MTGO cube: in addition to its other colors (Painter's Servant)
     grant_keyword, remove_keyword, remove_abilities, grant_protection,
     set_stats, adjust_stats, swap_stats,
     add_subtype,    // layer 4: has `subtypes` in addition to its others ("It's a Phyrexian in addition")
@@ -70,6 +71,9 @@ struct continuous_change {
     // adjust_stats_per_count (lane R): what is counted, or the kind of counter on the source.
     std::shared_ptr<const target_filter> per_count{};
     std::string per_source_counter{};
+    // MTGO cube: a static's "for each creature card in your graveyard": which cards of its controller's graveyard
+    // are counted instead ('adjust_stats_per_graveyard_card').
+    std::shared_ptr<const target_filter> per_graveyard{};
     // Lane V: a static add_subtype of "the chosen type" (Multiversal Passage): the layers fill in
     // `subtypes` from the source's choice as it entered (permanent::chosen_name).
     bool chosen_subtype = false;

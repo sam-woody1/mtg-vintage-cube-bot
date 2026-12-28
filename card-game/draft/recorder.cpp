@@ -106,6 +106,7 @@ std::optional<saved_answer> recorder::saved(int seat, const std::string& key) {
     given.choice = a["choice"].as_int(-1);
     for (const auto& each : a["main"].items()) given.main.push_back(each.as_int());
     for (std::size_t i = 0; i < 5 && i < a["basics"].items().size(); ++i) given.basics[i] = a["basics"].items()[i].as_int();
+    given.companion = a["companion"].as_int(-1);
     for (const auto& each : a["attackers"].items()) given.attackers.push_back(each.as_int());
     for (const auto& each : a["blocks"].items()) given.blocks.push_back({each["blocker"].as_int(), each["attacker"].as_int()});
     given.until = a["until"].as_text();
@@ -121,6 +122,7 @@ void recorder::decision(const decision_record& what, const answer& given, bool f
     json a = json::object();
     a.set("choice", given.choice);
     if (!given.main.empty()) a.set("main", given.main).set("basics", std::vector<int>(given.basics.begin(), given.basics.end()));
+    if (given.companion >= 0) a.set("companion", given.companion);
     if (!given.attackers.empty()) a.set("attackers", given.attackers);
     if (!given.blocks.empty()) a.set("blocks", blocks);
     if (!given.until.empty()) a.set("until", given.until);
@@ -134,8 +136,15 @@ void recorder::decision(const decision_record& what, const answer& given, bool f
     for (const auto& c : what.calls)
         query("INSERT INTO model_calls (run_id, seat, decision_id, key, model, prompt, reply, reasoning, error, input_tokens, output_tokens, cost, seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
               run_, what.seat, id, what.key, c.model, c.prompt, c.reply, c.reasoning, c.error, c.input_tokens, c.output_tokens, c.cost, c.seconds);
-    if (given.notes) query("UPDATE seats SET notebook = ? WHERE run_id = ? AND seat = ?", *given.notes, run_, what.seat);
     execute("COMMIT");
+}
+void recorder::notebook(int seat, const std::string& text) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    query("UPDATE seats SET notebook = ? WHERE run_id = ? AND seat = ?", text, run_, seat);
+}
+void recorder::save_settings(const json& settings) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    query("UPDATE runs SET settings = ? WHERE id = ?", settings.dump(), run_);
 }
 void recorder::failed_calls(int seat, const std::string& key, const std::vector<model_call>& calls) {
     std::lock_guard<std::mutex> lock(mutex_);

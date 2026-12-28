@@ -1,7 +1,7 @@
 # Rules audit suite
 
-`rules_audit_tests` checks the engine against the Comprehensive Rules and against the text of all 552
-cube cards. [docs/rules-audit.md](../../../docs/rules-audit.md) says what was audited and found.
+`rules_audit_tests` checks the engine against the Comprehensive Rules and against the text of the 552
+cards of `CubeList.txt`. [docs/rules-audit.md](../../../docs/rules-audit.md) says what was audited and found.
 
 Each `.inc` file is a probe: it sets up positions, prints one line for each check and is run by its
 `group_*.cpp`. A line that starts with `ok` is right; `DIFF`, `FAIL`, `WRONG` or `BUG` is a failure.

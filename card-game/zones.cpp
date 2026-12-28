@@ -100,7 +100,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         // Copy effects end as it leaves (rule 400.7): it is its own card again.
         if (leaving.copied) leaving.source = leaving.uncopied;
         // Off the battlefield it is its whole card again, front face (rule 712.8a).
-        if (leaving.transformed || leaving.manifested || leaving.bestowed) leaving.source = leaving.whole_card;
+        if (leaving.transformed || leaving.manifested || leaving.bestowed || leaving.creature_elsewhere) leaving.source = leaving.whole_card;
     }
     card_instance object = remove_card(b, from);
     if (from.area == zone::exile) {   // a new object from now on: nothing is linked to it (rules 400.7, 607.2a)
@@ -196,7 +196,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 incoming.whole_card = incoming.source;
                 incoming.source = engine_detail::face_down_creature();
                 incoming.manifested = true;
-            } else if ((to.transformed || night) && incoming.source->transforms()) {
+            } else if ((to.transformed || night) && incoming.source->has_battlefield_back()) {
                 incoming.whole_card = incoming.source;
                 incoming.source = card_ref{incoming.source->face_card};
                 incoming.transformed = true;
@@ -206,13 +206,28 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 incoming.source = card_ref{to.copy_of};
                 incoming.copied = true;
             }
+            if (incoming.source->creature_elsewhere) {   // MTGO cube (Grist)
+                if (!incoming.copied) {
+                    incoming.whole_card = incoming.source;
+                    incoming.creature_elsewhere = true;
+                }
+                incoming.source = card_ref{battlefield_form(incoming.source)};
+            }
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
             incoming.dashed = to.dashed;
             incoming.warped = to.warped;   // lane U
+            incoming.unearthed = to.unearthed;   // MTGO cube
+            if (to.time_counters > 0) {
+                incoming.impending = true;
+                incoming.counters["time"] += to.time_counters;
+            }
             incoming.kicked = to.kicked;
             incoming.was_cast = to.was_cast;   // lane U
+            incoming.mana_spent = to.mana_spent;   // MTGO cube
+            if (to.delved_spells > 0)
+                for (const auto& kind : incoming.source->entering_counters_per_delved) incoming.counters[kind] += to.delved_spells;
             incoming.escaped = to.escaped;
             incoming.chosen_player = to.chosen_player;   // lane V: "as this enters, choose ..."
             incoming.chosen_name = to.chosen_name;
@@ -248,6 +263,18 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
     return new_id;
 }
 
+// MTGO cube: a card is about to leave its owner's graveyard ("whenever an instant or sorcery card leaves your
+// graveyard", which looks back in time, rule 603.10a; "if a card left your graveyard this turn").
+void leaving_graveyard(Battle& b, zone_location from) {
+    if (from.area != zone::graveyard) return;
+    const card_instance& leaving = b.players[from.player].graveyard[from.index];
+    if (leaving.source->token) return;   // not a card
+    b.players[from.player].card_left_graveyard_turn = b.turn_number;
+    engine_detail::game_event event{trigger_event::leaves_graveyard, leaving.id, from.player};
+    event.object = painted_subject(b, leaving.source, from.player);
+    engine_detail::raise_event(b, event);
+}
+
 std::optional<engine_detail::planned_zone_move> prepare_move(const Battle& b, zone_move request) {
     const auto& destination = request.destination;
     if (destination.area == zone::stack ||
@@ -256,7 +283,8 @@ std::optional<engine_detail::planned_zone_move> prepare_move(const Battle& b, zo
     const auto from = engine_detail::locate_card(b, request.object_id);
     if (!from || from->area == destination.area) return std::nullopt;
     if (destination.area == zone::battlefield) {
-        const auto& source = engine_detail::definition_at(b, *from);
+        const card& whole = engine_detail::definition_at(b, *from);
+        const card& source = destination.transformed && whole.has_battlefield_back() ? *whole.face_card : whole;
         // Any card can be manifested: face down it is a 2/2 creature (rules 701.40a, 701.40g).
         if (!destination.face_down && std::none_of(source.types.begin(), source.types.end(), is_battlefield_type)) return std::nullopt;
     }
@@ -384,6 +412,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     const int leaving_batch = b.next_event_batch++;
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
+        if (from && plan.move.destination.area != zone::graveyard) leaving_graveyard(b, *from);   // MTGO cube
         if (!from || from->area != zone::battlefield || plan.move.destination.area == zone::battlefield) continue;
         const auto& leaving = b.players[from->player].battlefield[from->index];
         game_event event{trigger_event::leaves_battlefield, leaving.id, leaving.controller,
@@ -435,6 +464,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         const int owner = identity_at(b, *from).owner;
         const int id = move(b, *from, plan.move.destination);
         ids.push_back(id);
+        if (destination == zone::graveyard) b.graveyard_arrivals.push_back(id);   // MTGO cube
         // Abilities that triggered on its leaving follow the card to where it went ("return it").
         for (auto& waiting : b.priority.pending)
             if (waiting.event_object_id == plan.move.object_id) waiting.event_moved_id = id;
@@ -493,7 +523,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             event.object = permanent_filter_subject(b, entered);
             if (event.kind == trigger_event::enters) lore = entered.counter_count("lore");
         } else {
-            event.object = card_filter_subject(definition_at(b, *location), event.player);
+            event.object = painted_subject(b, definition_at(b, *location), event.player);
         }
         raise_event(b, event);
         if (lore > 0) raise_lore_counters(b, event.object_id, 0);
@@ -671,6 +701,7 @@ bool engine_detail::transform_permanent(Battle& b, int object_id) {
     // Lane S: a copy has only the copied face's values; it can't transform (rule 701.28c).
     if (object->copied) return false;
     if (object->transformed) {
+        if (!object->whole_card->transforms()) return false;   // MTGO cube: a spell's land face stays up
         object->source = object->whole_card;
         object->whole_card = card_ref{};
         object->transformed = false;
@@ -735,6 +766,7 @@ bool engine_detail::move_spell_to_stack(Battle& b, zone_location from, int caste
                                         bool exile_on_leave_stack) {
     if (b.step == turn_step::game_over || b.zone_moves || !valid_player(caster) || !spell_cast_card_at(b, from) ||
         (from.area == zone::hand && from.player != caster)) return false;
+    leaving_graveyard(b, from);   // MTGO cube
     move(b, from, {zone::stack, caster}, std::move(targets), exile_on_leave_stack);
     return true;
 }
@@ -754,7 +786,7 @@ bool engine_detail::draw_card(Battle& b, int player) {
     if (seen) b.players[player].hand_seen_by_opponent.push_back(id);
     // raise_event ignores opening hands, and the count restarts at the first untap.
     game_event drew{trigger_event::draws, id, player, trigger_zone::library, trigger_zone::hand};
-    drew.object = card_filter_subject(b.players[player].hand.back().source, player);
+    drew.object = painted_subject(b, b.players[player].hand.back().source, player);
     drew.nth_this_turn = ++b.players[player].cards_drawn_this_turn;
     // Lane Q: the first card drawn in the player's own draw step (Orcish Bowmasters' exception).
     if (b.step == turn_step::draw && b.active_player == player &&
@@ -891,7 +923,64 @@ void engine_detail::create_tokens_together(Battle& b, int controller, std::vecto
     if (!moves.empty()) start_moves(b, moves, controller);
 }
 
+void engine_detail::phase_out(Battle& b, int object_id) {
+    const permanent* chosen = find_permanent(b, object_id);
+    if (!chosen || b.step == turn_step::game_over) return;
+    const int player = chosen->controller;   // what is attached phases in with it (rule 702.26g)
+    std::vector<int> ids{object_id};
+    for (std::size_t i = 0; i < ids.size(); ++i)
+        for (const auto& each : b.players)
+            for (const auto& object : each.battlefield)
+                if (object.attached_to == ids[i] && std::find(ids.begin(), ids.end(), object.id) == ids.end())
+                    ids.push_back(object.id);
+    for (int id : ids) {   // what abilities of theirs on the stack still know
+        const permanent& object = *find_permanent(b, id);
+        remember_leaving(b, object);
+        if (object.tapped) b.last_known_tapped.insert(id);
+        if (object.x != 0) b.last_known_x[id] = object.x;
+        b.last_known_copiable[id] = {object.bestowed && !object.copied ? object.whole_card : object.source, object.controller,
+                                     object.transformed ? object.whole_card : card_ref{}, object.transformed && !object.copied};
+    }
+    for (int id : ids) {
+        const auto from = locate_card(b, id);
+        auto object = extract(b.players[from->player].battlefield, from->index);
+        object.attacking = object.blocked = false;   // removed from combat (rule 506.4)
+        object.attacking_planeswalker = 0;
+        object.blocking_id = -1;
+        b.players[player].phased_out.push_back(std::move(object));
+    }
+}
+
+void engine_detail::phase_in(Battle& b, int player) {
+    auto returning = std::exchange(b.players[player].phased_out, {});
+    if (returning.empty()) return;
+    for (auto& object : returning) {
+        b.last_known_power.erase(object.id);   // it is here again
+        b.last_known_keywords.erase(object.id);
+        b.last_known_tapped.erase(object.id);
+        b.players[object.controller].battlefield.push_back(std::move(object));
+    }
+    turn_with_the_time(b);
+}
+
+bool engine_detail::still_exists(const Battle& b, int object_id) {
+    if (find_permanent(b, object_id)) return true;
+    for (const auto& player : b.players)
+        for (const auto& object : player.phased_out)
+            if (object.id == object_id) return true;
+    return false;
+}
+
 bool engine_detail::change_control(Battle& b, int permanent_id, int controller, bool lasting) {
+    // MTGO cube: a loan of a phased-out permanent that ends: it phases in under its other controller's control.
+    if (valid_player(controller))
+        for (auto& player : b.players)
+            for (auto& object : player.phased_out)
+                if (object.id == permanent_id) {
+                    object.controller = controller;
+                    object.summoning_sick = true;
+                    return true;
+                }
     if (b.step == turn_step::game_over || b.zone_moves || !valid_player(controller)) return false;
     const auto from = locate_card(b, permanent_id);
     // An effect that doesn't end comes after those that do: once they end it still applies (rule 613.7).

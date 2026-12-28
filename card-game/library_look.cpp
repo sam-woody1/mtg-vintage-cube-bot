@@ -20,14 +20,14 @@ const card_instance* library_card(const Battle& b, int player, int id) {
     return found == library.end() ? nullptr : &*found;
 }
 
-bool can_take(const library_look_spec& spec, const card& source, int player) {
+bool can_take(const Battle& b, const library_look_spec& spec, const card& source, int player) {
     // A milled card that is shuffled into the library instead can't be found (rule 701.17c).
     if (spec.mill_first && std::any_of(source.zone_replacements.begin(), source.zone_replacements.end(), [](const auto& rule) {
             return rule.kind == zone_replacement_kind::shuffle_into_library_instead;
         }))
         return false;
     return spec.mode == look_mode::take &&
-           (spec.filter.empty() || matches_filter(spec.filter, card_filter_subject(source, player), player));
+           (spec.filter.empty() || matches_filter(spec.filter, painted_subject(b, source, player), player));
 }
 
 // Lane Q (Atraxa): the most of `cards` that can each be matched to a different card type (rule
@@ -65,7 +65,7 @@ int must_take(const Battle& b, const library_look_request& request) {
     std::vector<int> eligible;
     for (int id : request.cards) {
         const auto* object = library_card(b, request.player, id);
-        if (object && can_take(request.spec, object->source, request.player)) eligible.push_back(id);
+        if (object && can_take(b, request.spec, object->source, request.player)) eligible.push_back(id);
     }
     const int most = request.spec.one_per_card_type ? type_matching(definitions(b, request.player, eligible))
                                                     : static_cast<int>(eligible.size());
@@ -98,7 +98,7 @@ bool valid_choice(const Battle& b, const library_look_request& request, const li
             // Lane Q (Atraxa): each card taken for a different card type.
             if (spec.one_per_card_type && type_matching(definitions(b, request.player, chosen)) != taken) return false;
             return std::all_of(chosen.begin(), chosen.end(), [&](int id) {
-                return can_take(spec, library_card(b, request.player, id)->source, request.player);
+                return can_take(b, spec, library_card(b, request.player, id)->source, request.player);
             });
         }
     }
@@ -129,7 +129,7 @@ std::optional<library_look_view> library_look_for(const Battle& b, int viewer) {
     for (int id : request->cards) {
         const auto* object = library_card(b, viewer, id);
         if (!object) continue;
-        view.cards.push_back({id, object->source->card_name, can_take(request->spec, object->source, viewer),
+        view.cards.push_back({id, object->source->card_name, can_take(b, request->spec, object->source, viewer),
                               object->source->types});
     }
     return view;
@@ -182,9 +182,10 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
         }
     } else
     for (int id : choice.hand) {
-        zone_destination to{spec.mill_first ? zone::graveyard : zone::hand};
+        zone_destination to{spec.mill_first ? zone::graveyard : spec.take_to_battlefield ? zone::battlefield : zone::hand};
+        to.enters_tapped = !spec.mill_first && spec.take_tapped;   // MTGO cube
         // "You may reveal a creature card from among them": a card with a quality is shown.
-        to.revealed = !spec.mill_first && (!spec.filter.empty() || spec.one_per_card_type);
+        to.revealed = !spec.mill_first && !spec.take_to_battlefield && (!spec.filter.empty() || spec.one_per_card_type);
         moves.push_back({id, to});
     }
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});

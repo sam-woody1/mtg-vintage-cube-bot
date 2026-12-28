@@ -98,7 +98,7 @@ std::vector<ability_cost> printed_costs(const card& c) {
             continue;
         }
         // Lane T: "Eternalize {2}{G}{G}" is an ability activated from the graveyard for that mana.
-        static const std::regex eternalize(R"(^(?:Eternalize|Embalm) ((\{[^}]+\})+)$)");
+        static const std::regex eternalize(R"(^(?:Eternalize|Embalm|Unearth) ((\{[^}]+\})+)( \(.*\))?$)");
         if (std::regex_match(line, match, eternalize)) {
             ability_cost printed;
             printed.mana = mana_in(match[1].str());
@@ -145,7 +145,7 @@ std::vector<ability_cost> printed_costs(const card& c) {
         if (colon == std::string::npos) continue;
         const std::string cost = line.substr(0, colon);
         if (cost.find('.') != std::string::npos) continue;
-        static const std::regex starts(R"(^(\{|Waterbend |Pay |Sacrifice |Discard |Exile |Remove |Tap ))");
+        static const std::regex starts(R"(^(\{|Waterbend |Pay |Sacrifice |Discard |Exile |Remove |Tap |Return an? ))");
         if (!std::regex_search(cost, starts)) continue;
         ability_cost printed{false, cost.find("{T}") != std::string::npos, mana_in(cost)};
         if (std::regex_search(cost, match, pay_life)) printed.life = std::stoi(match[1].str());
@@ -159,7 +159,8 @@ std::vector<ability_cost> printed_costs(const card& c) {
         static const std::map<std::string, int> number_words{{"two", 2}, {"three", 3}, {"four", 4}, {"five", 5}, {"ten", 10}};
         if (std::regex_search(cost, match, sacrifice_several)) printed.sacrifices += number_words.at(match[1].str());
         printed.return_to_hand = cost.find("Return this") != std::string::npos;
-        printed.from_hand = cost.find("Discard this card") != std::string::npos;   // channel (lane O)
+        printed.from_hand = cost.find("Discard this card") != std::string::npos ||   // channel (lane O)
+                            line.find("Put this card from your hand onto the battlefield") != std::string::npos;
         if (line.find(": Choose one") != std::string::npos) modal_cost = printed;   // its bullets follow
         else costs.push_back(printed);
     }
@@ -177,6 +178,7 @@ std::vector<ability_cost> loaded_costs(const card& c) {
     std::vector<ability_cost> costs;
     if (!(c.produces == mana_cost{})) costs.push_back({false, true});
     for (const auto& ability : c.activated_abilities)
+        if (!ability.from_exile)   // what another card gains (Q, Stacking the Deck) is printed in quotes
         costs.push_back({ability.from_hand, ability.tap_source, ability.mana, ability.life,
                          ability.sacrifice_source, static_cast<int>(ability.sacrifices.size()),
                          ability.return_source_to_hand, ability.loyalty, ability.loyalty_x, ability.crew});

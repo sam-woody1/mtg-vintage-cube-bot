@@ -6,82 +6,88 @@
       "file": "CubeList.txt",
       "sha256": "225fa3e6d44a2dfcd72bd1b9a6bd619f6dca9c4dc0e567a92389194c850b7334"
     },
+    "additions": {
+      "file": "CubeAdditions.txt",
+      "sha256": "e3f5820a598e151503807e33f2f1c0c33c3ba3ffbd64b4075d1a719580faa8ad"
+    },
     "catalog": {
       "file": "card-game/cards.sql",
-      "sha256": "b52fbbf0ec5f7f28d4563374213a2672f74b624fc777354f5e0d5acef4e07a7d",
-      "entries": 147
+      "sha256": "c83df4a6545fba69abc019ddcdbfadd299c9004f7076312182c7169bb2263a6d",
+      "entries": 145
     },
     "cube_cards": {
       "file": "card-game/cube_cards.sql",
-      "sha256": "18749bba90c012b663cf578288739696f27af491eaac85ed761804b052c1e0f7",
+      "sha256": "4f8ba49a6468795f9ddfc4c3800ae4f531ac7e12b779ee81dc57a80c445f125e",
       "entries": 573
     },
     "registry": {
       "file": "card-game/cube_catalog.sql",
-      "sha256": "d9211980b21661336297750a0f40ccf6b3e5f7b14e6cebe8b0a908ed6fdab716",
-      "entries": 552
+      "sha256": "c3f1a0a237854e2f244e7c13c2d6a5550d6534f5598fcd3f9d2444fb264c3346",
+      "entries": 662
     },
     "oracle": {
-      "source": "https://data.scryfall.io/oracle-cards/oracle-cards-20261209100204.jsonl.gz",
-      "sha256": "94c197aefb0243af36d2d37e7044177ff6848d78eb30dcdb41a1ad8bb099f1f6"
+      "source": "https://data.scryfall.io/oracle-cards/oracle-cards-20261227220210.jsonl.gz",
+      "sha256": "2f77425d7ae4ed536b41ad9b551dcae6c5cc7991dfc649b7bb3e818ffb977b9d"
     }
   },
   "totals": {
-    "cube_entries": 552,
+    "cube_entries": 662,
     "matches": {
-      "exact": 528,
-      "face_alias": 21,
+      "exact": 630,
+      "face_alias": 29,
       "verified_print_name": 3
     },
     "implementation": {
-      "implemented_with_behaviour_test": 552
+      "fixture_requires_rules_verification": 1,
+      "implemented_with_behaviour_test": 552,
+      "registered_without_gameplay": 109
     },
     "tags": {
-      "activated_ability": 216,
-      "alternative_or_additional_cost": 34,
-      "attachments": 16,
-      "attacks_trigger": 25,
-      "combat_keyword_or_restriction": 53,
-      "complex_mana_cost": 27,
-      "conditional": 221,
-      "control": 24,
-      "copy": 20,
-      "counter_spell": 18,
-      "counters": 61,
-      "damage": 71,
-      "destroy": 29,
-      "dies_trigger": 6,
+      "activated_ability": 253,
+      "alternative_or_additional_cost": 42,
+      "attachments": 20,
+      "attacks_trigger": 30,
+      "combat_keyword_or_restriction": 59,
+      "complex_mana_cost": 32,
+      "conditional": 280,
+      "control": 25,
+      "copy": 25,
+      "counter_spell": 20,
+      "counters": 77,
+      "damage": 85,
+      "destroy": 41,
+      "dies_trigger": 8,
       "digital_only_card": 1,
-      "discard": 45,
-      "draw": 98,
-      "enters_trigger": 118,
-      "exile": 95,
+      "discard": 54,
+      "draw": 117,
+      "enters_trigger": 146,
+      "exile": 117,
       "extra_turn_or_combat": 4,
-      "fixed_mana": 87,
-      "game_rule_change": 35,
-      "graveyard_interaction": 84,
-      "keyword": 248,
-      "keyword_gap": 220,
-      "library_selection": 76,
-      "life": 93,
-      "mana_choice_or_restriction": 64,
-      "modes": 10,
-      "multiple_faces": 23,
-      "other_trigger": 112,
-      "prevention_or_replacement": 81,
-      "sacrifice": 88,
-      "search_and_shuffle": 43,
-      "special_layout": 30,
-      "special_permanent_type": 24,
-      "static_characteristics": 26,
-      "stats": 77,
-      "tap_or_untap_effect": 17,
-      "target": 222,
-      "tokens": 69,
-      "type_and_subtype": 322,
-      "variable_stats": 4,
-      "voting_or_random": 10,
-      "zone_movement": 186
+      "fixed_mana": 98,
+      "game_rule_change": 50,
+      "graveyard_interaction": 112,
+      "keyword": 303,
+      "keyword_gap": 270,
+      "library_selection": 89,
+      "life": 105,
+      "mana_choice_or_restriction": 68,
+      "modes": 13,
+      "multiple_faces": 32,
+      "other_trigger": 131,
+      "prevention_or_replacement": 94,
+      "sacrifice": 101,
+      "search_and_shuffle": 53,
+      "special_layout": 40,
+      "special_permanent_type": 27,
+      "static_characteristics": 30,
+      "stats": 101,
+      "tap_or_untap_effect": 23,
+      "target": 272,
+      "tokens": 83,
+      "type_and_subtype": 386,
+      "variable_stats": 5,
+      "voting_or_random": 11,
+      "zone_movement": 226
     }
   },
   "mechanics": {
@@ -1238,7 +1244,7 @@
       "match": "exact",
       "oracle_name": "Loran of the Third Path",
       "oracle_id": "b3d81980-76f2-44e2-b1c9-01e30c726312",
-      "reference": "https://scryfall.com/card/trc/424/loran-of-the-third-path",
+      "reference": "https://scryfall.com/card/mkc/71/loran-of-the-third-path",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -1899,7 +1905,7 @@
       "match": "exact",
       "oracle_name": "Path to Exile",
       "oracle_id": "d683d985-9888-4d21-8b5f-69e69ce4a03b",
-      "reference": "https://scryfall.com/card/trc/425/path-to-exile",
+      "reference": "https://scryfall.com/card/frc/30/path-to-exile",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -1928,7 +1934,7 @@
       "match": "exact",
       "oracle_name": "Swords to Plowshares",
       "oracle_id": "b1544f21-7e98-461b-aed5-e748b0168c52",
-      "reference": "https://scryfall.com/card/trc/429/swords-to-plowshares",
+      "reference": "https://scryfall.com/card/frc/37/swords-to-plowshares",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -4001,7 +4007,7 @@
       "match": "exact",
       "oracle_name": "Brainstorm",
       "oracle_id": "36cd2364-d113-47d1-b2c4-b088d9eb88dd",
-      "reference": "https://scryfall.com/card/trc/434/brainstorm",
+      "reference": "https://scryfall.com/card/frc/39/brainstorm",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -4529,10 +4535,11 @@
       "match": "exact",
       "oracle_name": "Frantic Search",
       "oracle_id": "16e015b2-f8a3-4b1a-80be-58a8f5fb5e8c",
-      "reference": "https://scryfall.com/card/trc/438/frantic-search",
+      "reference": "https://scryfall.com/card/tle/159/frantic-search",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
+        "arena",
         "mtgo"
       ],
       "faces": [
@@ -4688,7 +4695,7 @@
       "match": "exact",
       "oracle_name": "Ponder",
       "oracle_id": "02090581-61aa-4348-ad57-451be8ee91c2",
-      "reference": "https://scryfall.com/card/trc/440/ponder",
+      "reference": "https://scryfall.com/card/tdc/159/ponder",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -4961,7 +4968,7 @@
       "match": "exact",
       "oracle_name": "Echo of Eons",
       "oracle_id": "23d3e5fe-3f82-44cf-91a1-6646a12a0255",
-      "reference": "https://scryfall.com/card/trc/437/echo-of-eons",
+      "reference": "https://scryfall.com/card/mh1/46/echo-of-eons",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -6248,7 +6255,7 @@
       "match": "exact",
       "oracle_name": "Bitter Triumph",
       "oracle_id": "776341cb-d2ec-423f-9250-92dc8bd8d503",
-      "reference": "https://scryfall.com/card/trc/445/bitter-triumph",
+      "reference": "https://scryfall.com/card/tdc/173/bitter-triumph",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -6897,10 +6904,11 @@
       "match": "exact",
       "oracle_name": "Night's Whisper",
       "oracle_id": "7ffae8f8-3006-4969-a339-6d30678f87ea",
-      "reference": "https://scryfall.com/card/trc/446/nights-whisper",
+      "reference": "https://scryfall.com/card/hoc/189/nights-whisper",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
+        "arena",
         "mtgo"
       ],
       "faces": [
@@ -6994,7 +7002,7 @@
       "match": "exact",
       "oracle_name": "Toxic Deluge",
       "oracle_id": "afaef788-34d1-460b-b884-9d7ae6ddeb18",
-      "reference": "https://scryfall.com/card/trc/448/toxic-deluge",
+      "reference": "https://scryfall.com/card/msc/161/toxic-deluge",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -8984,7 +8992,7 @@
       "match": "exact",
       "oracle_name": "Abrade",
       "oracle_id": "f9db72dc-9a5b-48a4-a86e-7464d9a2166a",
-      "reference": "https://scryfall.com/card/trc/449/abrade",
+      "reference": "https://scryfall.com/card/soc/234/abrade",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -10324,11 +10332,11 @@
       "match": "exact",
       "oracle_name": "Lotus Cobra",
       "oracle_id": "8ad91f64-ccab-4edc-bd54-b2ee9267d614",
-      "reference": "https://scryfall.com/card/trc/466/lotus-cobra",
+      "reference": "https://scryfall.com/card/j25/685/lotus-cobra",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
-        "mtgo"
+        "arena"
       ],
       "faces": [
         {
@@ -10925,7 +10933,7 @@
       "match": "exact",
       "oracle_name": "Tireless Tracker",
       "oracle_id": "e6555cca-e608-4c87-b835-9cd47fd1f543",
-      "reference": "https://scryfall.com/card/trc/471/tireless-tracker",
+      "reference": "https://scryfall.com/card/eoc/110/tireless-tracker",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -10944,10 +10952,10 @@
       ],
       "related_objects": [
         {
-          "id": "24c80ef6-747d-47b7-8e1f-148f5dfacc32",
+          "id": "15866ed4-1ca3-427f-99ba-ee26ede9ae18",
           "component": "token",
           "name": "Clue",
-          "reference": "https://api.scryfall.com/cards/24c80ef6-747d-47b7-8e1f-148f5dfacc32"
+          "reference": "https://api.scryfall.com/cards/15866ed4-1ca3-427f-99ba-ee26ede9ae18"
         }
       ],
       "tags": [
@@ -13300,7 +13308,7 @@
       "match": "exact",
       "oracle_name": "Skullclamp",
       "oracle_id": "65986c1b-8e51-4604-b685-d82fa7d1263a",
-      "reference": "https://scryfall.com/card/trc/498/skullclamp",
+      "reference": "https://scryfall.com/card/msc/210/skullclamp",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13337,7 +13345,7 @@
       "match": "exact",
       "oracle_name": "Sol Ring",
       "oracle_id": "6ad8011d-3471-4369-9d68-b264cc027487",
-      "reference": "https://scryfall.com/card/trc/499/sol-ring",
+      "reference": "https://scryfall.com/card/frc/21/sol-ring",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13427,7 +13435,7 @@
       "match": "exact",
       "oracle_name": "Lightning Greaves",
       "oracle_id": "ca204b66-8d0c-431a-8d34-282f7c2d17da",
-      "reference": "https://scryfall.com/card/trc/496/lightning-greaves",
+      "reference": "https://scryfall.com/card/soc/350/lightning-greaves",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13461,7 +13469,7 @@
       "match": "exact",
       "oracle_name": "Mind Stone",
       "oracle_id": "c97361b5-af16-4a7b-af85-a429dbaf4ad2",
-      "reference": "https://scryfall.com/card/trc/497/mind-stone",
+      "reference": "https://scryfall.com/card/soc/352/mind-stone",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13672,7 +13680,7 @@
       "match": "exact",
       "oracle_name": "Talisman of Conviction",
       "oracle_id": "6c326439-5620-4ec6-a56a-fe9c3d5d2a46",
-      "reference": "https://scryfall.com/card/trc/503/talisman-of-conviction",
+      "reference": "https://scryfall.com/card/msc/217/talisman-of-conviction",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13703,7 +13711,7 @@
       "match": "exact",
       "oracle_name": "Talisman of Creativity",
       "oracle_id": "14d2979d-5728-42d7-a027-0eb1f754655d",
-      "reference": "https://scryfall.com/card/trc/504/talisman-of-creativity",
+      "reference": "https://scryfall.com/card/frc/61/talisman-of-creativity",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13765,7 +13773,7 @@
       "match": "exact",
       "oracle_name": "Talisman of Dominance",
       "oracle_id": "4c0a0448-b9d6-43a0-8549-64066dac63f0",
-      "reference": "https://scryfall.com/card/trc/505/talisman-of-dominance",
+      "reference": "https://scryfall.com/card/frc/62/talisman-of-dominance",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13796,7 +13804,7 @@
       "match": "exact",
       "oracle_name": "Talisman of Indulgence",
       "oracle_id": "1d9aeaaa-66f6-41cb-9bac-162d6fd8662c",
-      "reference": "https://scryfall.com/card/trc/507/talisman-of-indulgence",
+      "reference": "https://scryfall.com/card/frc/63/talisman-of-indulgence",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -13827,7 +13835,7 @@
       "match": "exact",
       "oracle_name": "Talisman of Progress",
       "oracle_id": "00e35322-1a9a-41e3-9ce1-359c8eaa3bc7",
-      "reference": "https://scryfall.com/card/trc/508/talisman-of-progress",
+      "reference": "https://scryfall.com/card/frc/64/talisman-of-progress",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -14675,7 +14683,7 @@
       "match": "exact",
       "oracle_name": "Fractured Identity",
       "oracle_id": "1515b0c2-1b55-4cd4-ad81-fb6b1f3e8188",
-      "reference": "https://scryfall.com/card/trc/475/fractured-identity",
+      "reference": "https://scryfall.com/card/c17/37/fractured-identity",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
@@ -15953,11 +15961,12 @@
       "match": "exact",
       "oracle_name": "Vindicate",
       "oracle_id": "63c1ac21-e3d8-40c2-8c09-3f31c52992ef",
-      "reference": "https://scryfall.com/card/trc/482/vindicate",
+      "reference": "https://scryfall.com/card/mh2/294/vindicate",
       "layout": "normal",
       "snapshot_printing_games": [
         "paper",
-        "mtgo"
+        "mtgo",
+        "arena"
       ],
       "faces": [
         {
@@ -21027,6 +21036,4219 @@
       ],
       "missing_primitives": [],
       "implementation": "implemented_with_behaviour_test"
+    },
+    {
+      "line": 601,
+      "name": "Damn",
+      "match": "exact",
+      "oracle_name": "Damn",
+      "oracle_id": "b01d61cc-9844-4191-86a0-f2db6d42d6e5",
+      "reference": "https://scryfall.com/card/lcc/191/damn",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Damn",
+          "type_line": "Sorcery",
+          "mana_cost": "{B}{B}"
+        }
+      ],
+      "keywords": [
+        "Overload"
+      ],
+      "tags": [
+        "destroy",
+        "keyword",
+        "keyword_gap",
+        "target"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 602,
+      "name": "Erode",
+      "match": "exact",
+      "oracle_name": "Erode",
+      "oracle_id": "2e467fab-e808-44d3-99bf-e3621baeb7cb",
+      "reference": "https://scryfall.com/card/sos/15/erode",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Erode",
+          "type_line": "Instant",
+          "mana_cost": "{W}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "destroy",
+        "search_and_shuffle",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 603,
+      "name": "Mana Tithe",
+      "match": "exact",
+      "oracle_name": "Mana Tithe",
+      "oracle_id": "948217ac-289e-455f-8c7c-519aa75fa345",
+      "reference": "https://scryfall.com/card/tsr/26/mana-tithe",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Mana Tithe",
+          "type_line": "Instant",
+          "mana_cost": "{W}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "counter_spell",
+        "target"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 604,
+      "name": "Night Nurse, Healer of Heroes",
+      "match": "exact",
+      "oracle_name": "Night Nurse, Healer of Heroes",
+      "oracle_id": "e3559565-0512-4525-addb-bf27903bcd13",
+      "reference": "https://scryfall.com/card/msh/26/night-nurse-healer-of-heroes",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Night Nurse, Healer of Heroes",
+          "type_line": "Legendary Creature — Human Doctor Hero",
+          "mana_cost": "{1}{W}"
+        }
+      ],
+      "keywords": [
+        "Lifelink",
+        "Flash"
+      ],
+      "tags": [
+        "enters_trigger",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "life",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 605,
+      "name": "Witch Enchanter",
+      "match": "face_alias",
+      "oracle_name": "Witch Enchanter // Witch-Blessed Meadow",
+      "oracle_id": "0355249a-8e4e-41db-9cea-1b901faffbe6",
+      "reference": "https://scryfall.com/card/mh3/239/witch-enchanter-witch-blessed-meadow",
+      "layout": "modal_dfc",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Witch Enchanter",
+          "type_line": "Creature — Human Warlock",
+          "mana_cost": "{3}{W}"
+        },
+        {
+          "name": "Witch-Blessed Meadow",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "destroy",
+        "enters_trigger",
+        "fixed_mana",
+        "life",
+        "multiple_faces",
+        "prevention_or_replacement",
+        "special_layout",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 606,
+      "name": "Astrologian's Planisphere",
+      "match": "exact",
+      "oracle_name": "Astrologian's Planisphere",
+      "oracle_id": "4dcd0583-cee0-46a6-ba43-93bca5eb0428",
+      "reference": "https://scryfall.com/card/fin/46/astrologians-planisphere",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Astrologian's Planisphere",
+          "type_line": "Artifact — Equipment",
+          "mana_cost": "{1}{U}"
+        }
+      ],
+      "keywords": [
+        "Job select",
+        "Diana",
+        "Equip"
+      ],
+      "related_objects": [
+        {
+          "id": "a0f6e2d7-58b5-4a7d-8c42-e25185cd173f",
+          "component": "combo_piece",
+          "name": "Astrologian's Planisphere",
+          "reference": "https://api.scryfall.com/cards/a0f6e2d7-58b5-4a7d-8c42-e25185cd173f"
+        },
+        {
+          "id": "17fa0c1f-6737-487c-9101-0bec2e586795",
+          "component": "token",
+          "name": "Hero",
+          "reference": "https://api.scryfall.com/cards/17fa0c1f-6737-487c-9101-0bec2e586795"
+        }
+      ],
+      "tags": [
+        "attachments",
+        "counters",
+        "keyword",
+        "keyword_gap",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "attachments",
+        "counters",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 607,
+      "name": "Bilbo, Thief in the Night",
+      "match": "exact",
+      "oracle_name": "Bilbo, Thief in the Night",
+      "oracle_id": "72a9a85d-7cfc-4b3c-82db-9d35be6c0982",
+      "reference": "https://scryfall.com/card/hob/33/bilbo-thief-in-the-night",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Bilbo, Thief in the Night",
+          "type_line": "Legendary Creature — Halfling Rogue",
+          "mana_cost": "{1}{U}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "alternative_or_additional_cost",
+        "attacks_trigger",
+        "conditional",
+        "exile",
+        "game_rule_change",
+        "graveyard_interaction",
+        "prevention_or_replacement",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 608,
+      "name": "Boomerang Basics",
+      "match": "exact",
+      "oracle_name": "Boomerang Basics",
+      "oracle_id": "acd881eb-f3b4-4174-9fc2-e3c7c213886b",
+      "reference": "https://scryfall.com/card/tla/46/boomerang-basics",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Boomerang Basics",
+          "type_line": "Sorcery — Lesson",
+          "mana_cost": "{U}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "draw",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 609,
+      "name": "Consider",
+      "match": "exact",
+      "oracle_name": "Consider",
+      "oracle_id": "4c9bcba6-87b5-4fb3-97ee-6fe5b739337d",
+      "reference": "https://scryfall.com/card/tle/157/consider",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Consider",
+          "type_line": "Instant",
+          "mana_cost": "{U}"
+        }
+      ],
+      "keywords": [
+        "Surveil"
+      ],
+      "tags": [
+        "draw",
+        "keyword",
+        "keyword_gap",
+        "library_selection"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 610,
+      "name": "Council of Reeds",
+      "match": "exact",
+      "oracle_name": "Council of Reeds",
+      "oracle_id": "33fa949c-f29e-4a98-9381-ecfa9e5c3f6d",
+      "reference": "https://scryfall.com/card/msc/28/council-of-reeds",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Council of Reeds",
+          "type_line": "Legendary Creature — Human Scientist Hero",
+          "mana_cost": "{2}{U}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "2aa10540-b082-43d1-94d2-c78ebe6e4805",
+          "component": "combo_piece",
+          "name": "Council of Reeds",
+          "reference": "https://api.scryfall.com/cards/2aa10540-b082-43d1-94d2-c78ebe6e4805"
+        },
+        {
+          "id": "7f625f8c-e842-4090-8e9a-3d0367d44635",
+          "component": "token",
+          "name": "Council of Reeds",
+          "reference": "https://api.scryfall.com/cards/7f625f8c-e842-4090-8e9a-3d0367d44635"
+        }
+      ],
+      "tags": [
+        "conditional",
+        "copy",
+        "other_trigger",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "copy",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 611,
+      "name": "Emry, Lurker of the Loch",
+      "match": "exact",
+      "oracle_name": "Emry, Lurker of the Loch",
+      "oracle_id": "da3e7d3d-2ca0-40c3-9602-fca37c92f507",
+      "reference": "https://scryfall.com/card/eoc/71/emry-lurker-of-the-loch",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Emry, Lurker of the Loch",
+          "type_line": "Legendary Creature — Merfolk Wizard",
+          "mana_cost": "{2}{U}"
+        }
+      ],
+      "keywords": [
+        "Affinity",
+        "Mill"
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "enters_trigger",
+        "game_rule_change",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 612,
+      "name": "Geist of Saint Thalia",
+      "match": "exact",
+      "oracle_name": "Geist of Saint Thalia",
+      "oracle_id": "ef32a4a9-14e2-4738-b4c2-53ce5e1d2a53",
+      "reference": "https://scryfall.com/card/fra/214/geist-of-saint-thalia",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Geist of Saint Thalia",
+          "type_line": "Legendary Creature — Spirit Cleric",
+          "mana_cost": "{1}{U}"
+        }
+      ],
+      "keywords": [
+        "Flying"
+      ],
+      "tags": [
+        "alternative_or_additional_cost",
+        "keyword",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 613,
+      "name": "Into the Flood Maw",
+      "match": "exact",
+      "oracle_name": "Into the Flood Maw",
+      "oracle_id": "8cb36a67-9206-4665-a03f-64f52ba559c4",
+      "reference": "https://scryfall.com/card/blb/52/into-the-flood-maw",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Into the Flood Maw",
+          "type_line": "Instant",
+          "mana_cost": "{U}"
+        }
+      ],
+      "keywords": [
+        "Gift"
+      ],
+      "related_objects": [
+        {
+          "id": "de0d6700-49f0-4233-97ba-cef7821c30ed",
+          "component": "token",
+          "name": "Fish",
+          "reference": "https://api.scryfall.com/cards/de0d6700-49f0-4233-97ba-cef7821c30ed"
+        }
+      ],
+      "tags": [
+        "conditional",
+        "keyword",
+        "keyword_gap",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 614,
+      "name": "Ledger Shredder",
+      "match": "exact",
+      "oracle_name": "Ledger Shredder",
+      "oracle_id": "e9117015-1050-44dd-a46b-e7ffe2085fae",
+      "reference": "https://scryfall.com/card/snc/46/ledger-shredder",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Ledger Shredder",
+          "type_line": "Creature — Bird Advisor",
+          "mana_cost": "{1}{U}"
+        }
+      ],
+      "keywords": [
+        "Flying",
+        "Connive"
+      ],
+      "tags": [
+        "keyword",
+        "keyword_gap",
+        "other_trigger",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 615,
+      "name": "Mental Note",
+      "match": "exact",
+      "oracle_name": "Mental Note",
+      "oracle_id": "e8d5f31c-7abf-4fbb-977e-8353a97daf7a",
+      "reference": "https://scryfall.com/card/jud/46/mental-note",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Mental Note",
+          "type_line": "Instant",
+          "mana_cost": "{U}"
+        }
+      ],
+      "keywords": [
+        "Mill"
+      ],
+      "tags": [
+        "draw",
+        "keyword",
+        "keyword_gap"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 616,
+      "name": "Murktide Regent",
+      "match": "exact",
+      "oracle_name": "Murktide Regent",
+      "oracle_id": "7f993ac7-c2cd-413c-a106-2c051a77ebf6",
+      "reference": "https://scryfall.com/card/mh2/52/murktide-regent",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Murktide Regent",
+          "type_line": "Creature — Dragon",
+          "mana_cost": "{5}{U}{U}"
+        }
+      ],
+      "keywords": [
+        "Flying",
+        "Delve"
+      ],
+      "tags": [
+        "conditional",
+        "counters",
+        "exile",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "other_trigger",
+        "prevention_or_replacement",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "counters",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 617,
+      "name": "Paradoxical Outcome",
+      "match": "exact",
+      "oracle_name": "Paradoxical Outcome",
+      "oracle_id": "2cce7250-f8f9-4c0a-87b1-ba3c5b8ed6b3",
+      "reference": "https://scryfall.com/card/kld/60/paradoxical-outcome",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Paradoxical Outcome",
+          "type_line": "Instant",
+          "mana_cost": "{3}{U}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "draw",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 618,
+      "name": "Proft's Eidetic Memory",
+      "match": "exact",
+      "oracle_name": "Proft's Eidetic Memory",
+      "oracle_id": "b749e9e4-0f2a-4157-8cca-facd6b48157f",
+      "reference": "https://scryfall.com/card/mkm/67/profts-eidetic-memory",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Proft's Eidetic Memory",
+          "type_line": "Legendary Enchantment",
+          "mana_cost": "{1}{U}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "counters",
+        "draw",
+        "enters_trigger",
+        "game_rule_change",
+        "other_trigger",
+        "stats",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "counters"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 619,
+      "name": "Seasoned Cryomancer",
+      "match": "exact",
+      "oracle_name": "Seasoned Cryomancer",
+      "oracle_id": "c3936db3-d3b6-4a92-9773-6f3c52dc419d",
+      "reference": "https://scryfall.com/card/fra/38/seasoned-cryomancer",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Seasoned Cryomancer",
+          "type_line": "Creature — Human Wizard",
+          "mana_cost": "{1}{U}{U}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "counters",
+        "discard",
+        "draw",
+        "enters_trigger",
+        "exile",
+        "graveyard_interaction",
+        "other_trigger",
+        "tap_or_untap_effect",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "counters",
+        "tap_or_untap_effect"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 620,
+      "name": "Sink into Stupor",
+      "match": "face_alias",
+      "oracle_name": "Sink into Stupor // Soporific Springs",
+      "oracle_id": "bcc6eece-75ea-494c-b33a-d4477d504e0b",
+      "reference": "https://scryfall.com/card/mh3/241/sink-into-stupor-soporific-springs",
+      "layout": "modal_dfc",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Sink into Stupor",
+          "type_line": "Instant",
+          "mana_cost": "{1}{U}{U}"
+        },
+        {
+          "name": "Soporific Springs",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "fixed_mana",
+        "life",
+        "multiple_faces",
+        "prevention_or_replacement",
+        "special_layout",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 621,
+      "name": "The Theorist, Jace Beleren",
+      "match": "exact",
+      "oracle_name": "The Theorist, Jace Beleren",
+      "oracle_id": "89a6e876-0b00-4671-9652-766fd7ef9bf2",
+      "reference": "https://scryfall.com/card/fra/43/the-theorist-jace-beleren",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "The Theorist, Jace Beleren",
+          "type_line": "Legendary Planeswalker — Jace",
+          "mana_cost": "{2}{U}{U}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "7bda0b63-fd0f-495d-9eb0-20057571c0ee",
+          "component": "token",
+          "name": "Illusion",
+          "reference": "https://api.scryfall.com/cards/7bda0b63-fd0f-495d-9eb0-20057571c0ee"
+        },
+        {
+          "id": "29a7f3e8-efcd-42bb-b315-9e9c0794dddb",
+          "component": "combo_piece",
+          "name": "The Theorist, Jace Beleren",
+          "reference": "https://api.scryfall.com/cards/29a7f3e8-efcd-42bb-b315-9e9c0794dddb"
+        }
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "counters",
+        "draw",
+        "other_trigger",
+        "special_permanent_type",
+        "stats",
+        "target",
+        "tokens",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "counters",
+        "special_permanent_type",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 622,
+      "name": "Thought Scour",
+      "match": "exact",
+      "oracle_name": "Thought Scour",
+      "oracle_id": "83101ba8-a569-4827-8c53-9ca0dfcd59a7",
+      "reference": "https://scryfall.com/card/2x2/65/thought-scour",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Thought Scour",
+          "type_line": "Instant",
+          "mana_cost": "{U}"
+        }
+      ],
+      "keywords": [
+        "Mill"
+      ],
+      "tags": [
+        "draw",
+        "keyword",
+        "keyword_gap",
+        "target"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 623,
+      "name": "Treasure Cruise",
+      "match": "exact",
+      "oracle_name": "Treasure Cruise",
+      "oracle_id": "5b6bdf5a-2742-4851-92cd-a857a3852836",
+      "reference": "https://scryfall.com/card/soc/205/treasure-cruise",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Treasure Cruise",
+          "type_line": "Sorcery",
+          "mana_cost": "{7}{U}"
+        }
+      ],
+      "keywords": [
+        "Delve"
+      ],
+      "tags": [
+        "draw",
+        "keyword",
+        "keyword_gap"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 624,
+      "name": "Wan Shi Tong, Librarian",
+      "match": "exact",
+      "oracle_name": "Wan Shi Tong, Librarian",
+      "oracle_id": "2bace3ea-7d28-4a1c-857a-d3c3a1c11b59",
+      "reference": "https://scryfall.com/card/tla/78/wan-shi-tong-librarian",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Wan Shi Tong, Librarian",
+          "type_line": "Legendary Creature — Bird Spirit",
+          "mana_cost": "{X}{U}{U}"
+        }
+      ],
+      "keywords": [
+        "Flying",
+        "Vigilance",
+        "Flash"
+      ],
+      "tags": [
+        "complex_mana_cost",
+        "counters",
+        "draw",
+        "enters_trigger",
+        "keyword",
+        "keyword_gap",
+        "other_trigger",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "complex_mana_cost",
+        "counters",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 625,
+      "name": "Armus, Skin of Evil",
+      "match": "exact",
+      "oracle_name": "Armus, Skin of Evil",
+      "oracle_id": "42c77c4d-90bb-45d6-a9e0-36704b5a2b11",
+      "reference": "https://scryfall.com/card/trk/91/armus-skin-of-evil",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Armus, Skin of Evil",
+          "type_line": "Legendary Creature — Ooze Horror",
+          "mana_cost": "{5}{B}{B}"
+        }
+      ],
+      "keywords": [
+        "Menace"
+      ],
+      "tags": [
+        "activated_ability",
+        "combat_keyword_or_restriction",
+        "discard",
+        "keyword",
+        "keyword_gap",
+        "other_trigger",
+        "stats",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 626,
+      "name": "Beseech the Mirror",
+      "match": "exact",
+      "oracle_name": "Beseech the Mirror",
+      "oracle_id": "cbbe535b-12d6-4e6c-8b26-9220f06a1604",
+      "reference": "https://scryfall.com/card/woe/82/beseech-the-mirror",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Beseech the Mirror",
+          "type_line": "Sorcery",
+          "mana_cost": "{1}{B}{B}{B}"
+        }
+      ],
+      "keywords": [
+        "Bargain"
+      ],
+      "tags": [
+        "alternative_or_additional_cost",
+        "conditional",
+        "exile",
+        "game_rule_change",
+        "keyword",
+        "keyword_gap",
+        "search_and_shuffle",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 627,
+      "name": "Bloodchief's Thirst",
+      "match": "exact",
+      "oracle_name": "Bloodchief's Thirst",
+      "oracle_id": "4236851b-5366-43a1-bde4-f525b4fbcbce",
+      "reference": "https://scryfall.com/card/znr/94/bloodchiefs-thirst",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "arena",
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Bloodchief's Thirst",
+          "type_line": "Sorcery",
+          "mana_cost": "{B}"
+        }
+      ],
+      "keywords": [
+        "Kicker"
+      ],
+      "tags": [
+        "conditional",
+        "destroy",
+        "keyword",
+        "keyword_gap",
+        "target"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 628,
+      "name": "Cecil, Dark Knight",
+      "match": "face_alias",
+      "oracle_name": "Cecil, Dark Knight // Cecil, Redeemed Paladin",
+      "oracle_id": "e4719557-d94e-490f-8a56-c1867a01d2ef",
+      "reference": "https://scryfall.com/card/fin/91/cecil-dark-knight-cecil-redeemed-paladin",
+      "layout": "transform",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Cecil, Dark Knight",
+          "type_line": "Legendary Creature — Human Knight",
+          "mana_cost": "{B}"
+        },
+        {
+          "name": "Cecil, Redeemed Paladin",
+          "type_line": "Legendary Creature — Human Knight",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [
+        "Lifelink",
+        "Protect",
+        "Transform",
+        "Darkness",
+        "Deathtouch"
+      ],
+      "tags": [
+        "attacks_trigger",
+        "conditional",
+        "damage",
+        "keyword",
+        "keyword_gap",
+        "life",
+        "multiple_faces",
+        "other_trigger",
+        "special_layout",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 629,
+      "name": "Crabomination",
+      "match": "exact",
+      "oracle_name": "Crabomination",
+      "oracle_id": "5c26c30b-bc4a-4d20-8406-ef9022256e0d",
+      "reference": "https://scryfall.com/card/mh3/85/crabomination",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Crabomination",
+          "type_line": "Creature — Crab Demon",
+          "mana_cost": "{4}{B}{B}"
+        }
+      ],
+      "keywords": [
+        "Emerge"
+      ],
+      "tags": [
+        "alternative_or_additional_cost",
+        "conditional",
+        "enters_trigger",
+        "exile",
+        "game_rule_change",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "library_selection",
+        "target",
+        "type_and_subtype",
+        "voting_or_random"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost",
+        "keyword_gap",
+        "voting_or_random"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 630,
+      "name": "Damnation",
+      "match": "exact",
+      "oracle_name": "Damnation",
+      "oracle_id": "d57a8f0b-7989-4db5-8756-6f2690097252",
+      "reference": "https://scryfall.com/card/2x2/73/damnation",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Damnation",
+          "type_line": "Sorcery",
+          "mana_cost": "{2}{B}{B}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "destroy"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 631,
+      "name": "Exhume",
+      "match": "exact",
+      "oracle_name": "Exhume",
+      "oracle_id": "fbe61f74-1b3c-4e12-8758-7029872c9ff1",
+      "reference": "https://scryfall.com/card/jmp/230/exhume",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper"
+      ],
+      "faces": [
+        {
+          "name": "Exhume",
+          "type_line": "Sorcery",
+          "mana_cost": "{1}{B}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "graveyard_interaction"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 632,
+      "name": "Graveyard Trespasser",
+      "match": "face_alias",
+      "oracle_name": "Graveyard Trespasser // Graveyard Glutton",
+      "oracle_id": "0bbd6cad-9b6f-45a6-9f2e-d7b4853586ae",
+      "reference": "https://scryfall.com/card/mid/104/graveyard-trespasser-graveyard-glutton",
+      "layout": "transform",
+      "snapshot_printing_games": [
+        "arena",
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Graveyard Trespasser",
+          "type_line": "Creature — Human Werewolf",
+          "mana_cost": "{2}{B}"
+        },
+        {
+          "name": "Graveyard Glutton",
+          "type_line": "Creature — Werewolf",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [
+        "Transform",
+        "Daybound",
+        "Ward",
+        "Nightbound"
+      ],
+      "related_objects": [
+        {
+          "id": "41932ef6-0f64-40c1-946c-679976326e2d",
+          "component": "combo_piece",
+          "name": "Graveyard Trespasser // Graveyard Glutton",
+          "reference": "https://api.scryfall.com/cards/41932ef6-0f64-40c1-946c-679976326e2d"
+        },
+        {
+          "id": "dc26e13b-7a0f-4e7f-8593-4f22234f4517",
+          "component": "combo_piece",
+          "name": "Day // Night",
+          "reference": "https://api.scryfall.com/cards/dc26e13b-7a0f-4e7f-8593-4f22234f4517"
+        }
+      ],
+      "tags": [
+        "conditional",
+        "discard",
+        "enters_trigger",
+        "exile",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "life",
+        "multiple_faces",
+        "special_layout",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 633,
+      "name": "Harvester of Misery",
+      "match": "exact",
+      "oracle_name": "Harvester of Misery",
+      "oracle_id": "a0d3bb63-2977-41b2-bcc3-2488e6696cb8",
+      "reference": "https://scryfall.com/card/big/9/harvester-of-misery",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Harvester of Misery",
+          "type_line": "Creature — Spirit",
+          "mana_cost": "{3}{B}{B}"
+        }
+      ],
+      "keywords": [
+        "Menace"
+      ],
+      "tags": [
+        "activated_ability",
+        "combat_keyword_or_restriction",
+        "discard",
+        "enters_trigger",
+        "keyword",
+        "keyword_gap",
+        "stats",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 634,
+      "name": "Infernal Grasp",
+      "match": "exact",
+      "oracle_name": "Infernal Grasp",
+      "oracle_id": "94f0a572-e91c-4b56-a5d1-6cbbeabd210d",
+      "reference": "https://scryfall.com/card/soc/216/infernal-grasp",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Infernal Grasp",
+          "type_line": "Instant",
+          "mana_cost": "{1}{B}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "destroy",
+        "life",
+        "target"
+      ],
+      "missing_primitives": [],
+      "implementation": "fixture_requires_rules_verification"
+    },
+    {
+      "line": 635,
+      "name": "Iron-Shield Elf",
+      "match": "exact",
+      "oracle_name": "Iron-Shield Elf",
+      "oracle_id": "1c77b4da-b580-4ce9-b127-76de674f5694",
+      "reference": "https://scryfall.com/card/ecl/108/iron-shield-elf",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Iron-Shield Elf",
+          "type_line": "Creature — Elf Warrior",
+          "mana_cost": "{1}{B}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "discard",
+        "tap_or_untap_effect",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "tap_or_untap_effect"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 636,
+      "name": "Nethergoyf",
+      "match": "exact",
+      "oracle_name": "Nethergoyf",
+      "oracle_id": "040cbd8a-a9e5-454b-a5ae-9b66bb66b8e9",
+      "reference": "https://scryfall.com/card/mh3/103/nethergoyf",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Nethergoyf",
+          "type_line": "Creature — Lhurgoyf",
+          "mana_cost": "{B}"
+        }
+      ],
+      "keywords": [
+        "Escape"
+      ],
+      "tags": [
+        "exile",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "type_and_subtype",
+        "variable_stats",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "variable_stats"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 637,
+      "name": "Overlord of the Balemurk",
+      "match": "exact",
+      "oracle_name": "Overlord of the Balemurk",
+      "oracle_id": "652e87af-7cf0-407f-9fb7-1a630fb8dd47",
+      "reference": "https://scryfall.com/card/dsk/113/overlord-of-the-balemurk",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Overlord of the Balemurk",
+          "type_line": "Enchantment Creature — Avatar Horror",
+          "mana_cost": "{3}{B}{B}"
+        }
+      ],
+      "keywords": [
+        "Impending",
+        "Mill"
+      ],
+      "tags": [
+        "conditional",
+        "enters_trigger",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 638,
+      "name": "Salt Vampire",
+      "match": "exact",
+      "oracle_name": "Salt Vampire",
+      "oracle_id": "31c7453e-33b8-4eb6-abac-28cdb35fb993",
+      "reference": "https://scryfall.com/card/trk/127/salt-vampire",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Salt Vampire",
+          "type_line": "Creature — Vampire Shapeshifter",
+          "mana_cost": "{1}{B}"
+        }
+      ],
+      "keywords": [
+        "Lifelink"
+      ],
+      "tags": [
+        "conditional",
+        "draw",
+        "enters_trigger",
+        "exile",
+        "keyword",
+        "keyword_gap",
+        "library_selection",
+        "life",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 639,
+      "name": "Voq, Torchbearer",
+      "match": "exact",
+      "oracle_name": "Voq, Torchbearer",
+      "oracle_id": "1b8be000-e2fd-4157-ace2-7b8603c03fba",
+      "reference": "https://scryfall.com/card/trc/63/voq-torchbearer",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Voq, Torchbearer",
+          "type_line": "Legendary Creature — Klingon Spy",
+          "mana_cost": "{3}{B}"
+        }
+      ],
+      "keywords": [
+        "Menace"
+      ],
+      "tags": [
+        "combat_keyword_or_restriction",
+        "conditional",
+        "copy",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "prevention_or_replacement",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "copy",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 640,
+      "name": "Bonecrusher Giant",
+      "match": "face_alias",
+      "oracle_name": "Bonecrusher Giant // Stomp",
+      "oracle_id": "d6d72f5f-8f5d-4180-b514-f22ff5482902",
+      "reference": "https://scryfall.com/card/clb/781/bonecrusher-giant-stomp",
+      "layout": "adventure",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Bonecrusher Giant",
+          "type_line": "Creature — Giant",
+          "mana_cost": "{2}{R}"
+        },
+        {
+          "name": "Stomp",
+          "type_line": "Instant — Adventure",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "5e289bb3-f6de-450d-9f7e-77e2e70cb7cc",
+          "component": "combo_piece",
+          "name": "On an Adventure",
+          "reference": "https://api.scryfall.com/cards/5e289bb3-f6de-450d-9f7e-77e2e70cb7cc"
+        }
+      ],
+      "tags": [
+        "damage",
+        "multiple_faces",
+        "other_trigger",
+        "special_layout",
+        "static_characteristics",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 641,
+      "name": "Dead // Gone",
+      "match": "exact",
+      "oracle_name": "Dead // Gone",
+      "oracle_id": "86790a10-c564-44b7-a177-1e66ab9afe77",
+      "reference": "https://scryfall.com/card/tsr/161/dead-gone",
+      "layout": "split",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Dead",
+          "type_line": "Instant",
+          "mana_cost": "{R}"
+        },
+        {
+          "name": "Gone",
+          "type_line": "Instant",
+          "mana_cost": "{2}{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "damage",
+        "multiple_faces",
+        "special_layout",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 642,
+      "name": "Delayed Blast Fireball",
+      "match": "exact",
+      "oracle_name": "Delayed Blast Fireball",
+      "oracle_id": "99915b5a-5092-4900-8824-6de2aab1b2c1",
+      "reference": "https://scryfall.com/card/clb/676/delayed-blast-fireball",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Delayed Blast Fireball",
+          "type_line": "Instant",
+          "mana_cost": "{1}{R}{R}"
+        }
+      ],
+      "keywords": [
+        "Foretell"
+      ],
+      "related_objects": [
+        {
+          "id": "207b3d62-2541-4a51-8152-3c54218ab6f7",
+          "component": "combo_piece",
+          "name": "Foretell",
+          "reference": "https://api.scryfall.com/cards/207b3d62-2541-4a51-8152-3c54218ab6f7"
+        }
+      ],
+      "tags": [
+        "conditional",
+        "damage",
+        "exile",
+        "keyword",
+        "keyword_gap",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 643,
+      "name": "Den of the Bugbear",
+      "match": "exact",
+      "oracle_name": "Den of the Bugbear",
+      "oracle_id": "f451b8f0-1ff5-4e8d-9f30-9352d83ed687",
+      "reference": "https://scryfall.com/card/afr/254/den-of-the-bugbear",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "arena",
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Den of the Bugbear",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "1425e965-7eea-419c-a7ec-c8169fa9edbf",
+          "component": "token",
+          "name": "Goblin",
+          "reference": "https://api.scryfall.com/cards/1425e965-7eea-419c-a7ec-c8169fa9edbf"
+        },
+        {
+          "id": "565be37a-4c14-420b-a07c-18e21f7fd731",
+          "component": "combo_piece",
+          "name": "Den of the Bugbear",
+          "reference": "https://api.scryfall.com/cards/565be37a-4c14-420b-a07c-18e21f7fd731"
+        }
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "fixed_mana",
+        "prevention_or_replacement",
+        "static_characteristics",
+        "tokens"
+      ],
+      "missing_primitives": [
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 644,
+      "name": "Detective's Phoenix",
+      "match": "exact",
+      "oracle_name": "Detective's Phoenix",
+      "oracle_id": "52c3fe55-74ee-44cb-b62b-dc6c5dfdc33e",
+      "reference": "https://scryfall.com/card/mh3/116/detectives-phoenix",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Detective's Phoenix",
+          "type_line": "Enchantment Creature — Phoenix",
+          "mana_cost": "{2}{R}"
+        }
+      ],
+      "keywords": [
+        "Flying",
+        "Collect evidence",
+        "Haste",
+        "Bestow"
+      ],
+      "tags": [
+        "attachments",
+        "conditional",
+        "game_rule_change",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "attachments",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 645,
+      "name": "Fireblast",
+      "match": "exact",
+      "oracle_name": "Fireblast",
+      "oracle_id": "9dd7f27a-e862-47d7-9158-034cf4d353b8",
+      "reference": "https://scryfall.com/card/dmr/119/fireblast",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Fireblast",
+          "type_line": "Instant",
+          "mana_cost": "{4}{R}{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "alternative_or_additional_cost",
+        "conditional",
+        "damage",
+        "sacrifice",
+        "target"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 646,
+      "name": "Gau, Feral Youth",
+      "match": "exact",
+      "oracle_name": "Gau, Feral Youth",
+      "oracle_id": "9e96d12b-8381-4706-8089-3521aa2b5422",
+      "reference": "https://scryfall.com/card/fic/55/gau-feral-youth",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Gau, Feral Youth",
+          "type_line": "Legendary Creature — Human Berserker",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [
+        "Rage"
+      ],
+      "tags": [
+        "attacks_trigger",
+        "conditional",
+        "counters",
+        "damage",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "other_trigger",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "counters",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 647,
+      "name": "Goblin Engineer",
+      "match": "exact",
+      "oracle_name": "Goblin Engineer",
+      "oracle_id": "c1d6cce8-085f-42cb-8b0c-b6fbbf88b16a",
+      "reference": "https://scryfall.com/card/mh1/128/goblin-engineer",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Goblin Engineer",
+          "type_line": "Creature — Goblin Artificer",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "enters_trigger",
+        "graveyard_interaction",
+        "sacrifice",
+        "search_and_shuffle",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 648,
+      "name": "Lava Dart",
+      "match": "exact",
+      "oracle_name": "Lava Dart",
+      "oracle_id": "e48891e3-30a2-4fc8-a858-cec33c6e4ab5",
+      "reference": "https://scryfall.com/card/mh1/134/lava-dart",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Lava Dart",
+          "type_line": "Instant",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [
+        "Flashback"
+      ],
+      "tags": [
+        "damage",
+        "keyword",
+        "keyword_gap",
+        "sacrifice",
+        "target"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 649,
+      "name": "Monastery Swiftspear",
+      "match": "exact",
+      "oracle_name": "Monastery Swiftspear",
+      "oracle_id": "dafd2713-d1bc-474b-b390-d2ff20b5375e",
+      "reference": "https://scryfall.com/card/bro/144/monastery-swiftspear",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Monastery Swiftspear",
+          "type_line": "Creature — Human Monk",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [
+        "Prowess",
+        "Haste"
+      ],
+      "tags": [
+        "keyword",
+        "keyword_gap",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 650,
+      "name": "Monstrous Rage",
+      "match": "exact",
+      "oracle_name": "Monstrous Rage",
+      "oracle_id": "646a2371-54c0-4492-ac2f-20f109d6108c",
+      "reference": "https://scryfall.com/card/woe/142/monstrous-rage",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Monstrous Rage",
+          "type_line": "Instant",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [
+        "Role token"
+      ],
+      "related_objects": [
+        {
+          "id": "6b8a810b-8538-41c3-a792-dbd1a1845faa",
+          "component": "token",
+          "name": "Monster // Sorcerer",
+          "reference": "https://api.scryfall.com/cards/6b8a810b-8538-41c3-a792-dbd1a1845faa"
+        }
+      ],
+      "tags": [
+        "attachments",
+        "keyword",
+        "keyword_gap",
+        "stats",
+        "target",
+        "tokens"
+      ],
+      "missing_primitives": [
+        "attachments",
+        "keyword_gap",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 651,
+      "name": "Phyrexian Dragon Engine",
+      "match": "exact",
+      "oracle_name": "Phyrexian Dragon Engine",
+      "oracle_id": "022b42a6-ee0f-4080-b973-c1b68938c3be",
+      "reference": "https://scryfall.com/card/bro/163/phyrexian-dragon-engine",
+      "layout": "meld",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Phyrexian Dragon Engine",
+          "type_line": "Artifact Creature — Phyrexian Dragon",
+          "mana_cost": "{3}"
+        }
+      ],
+      "keywords": [
+        "Unearth",
+        "Double strike"
+      ],
+      "related_objects": [
+        {
+          "id": "a469d7ec-42de-45de-9d8f-469bb979de58",
+          "component": "meld_part",
+          "name": "Mishra, Claimed by Gix",
+          "reference": "https://api.scryfall.com/cards/a469d7ec-42de-45de-9d8f-469bb979de58"
+        },
+        {
+          "id": "0220c1e9-07bc-44f0-b39e-ca345ec4ea28",
+          "component": "meld_result",
+          "name": "Mishra, Lost to Phyrexia",
+          "reference": "https://api.scryfall.com/cards/0220c1e9-07bc-44f0-b39e-ca345ec4ea28"
+        }
+      ],
+      "tags": [
+        "combat_keyword_or_restriction",
+        "conditional",
+        "discard",
+        "draw",
+        "enters_trigger",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "special_layout",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 652,
+      "name": "Pompous Battlemage",
+      "match": "face_alias",
+      "oracle_name": "Pompous Battlemage // Improvised Act",
+      "oracle_id": "33e3793c-098f-4897-88f3-9f9ce9081e0f",
+      "reference": "https://scryfall.com/card/fra/90/pompous-battlemage-improvised-act",
+      "layout": "prepare",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Pompous Battlemage",
+          "type_line": "Creature — Goblin Sorcerer",
+          "mana_cost": "{R}"
+        },
+        {
+          "name": "Improvised Act",
+          "type_line": "Sorcery",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [
+        "Prowess",
+        "Prepared"
+      ],
+      "tags": [
+        "conditional",
+        "discard",
+        "draw",
+        "keyword",
+        "keyword_gap",
+        "multiple_faces",
+        "special_layout",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 653,
+      "name": "Q, Stacking the Deck",
+      "match": "exact",
+      "oracle_name": "Q, Stacking the Deck",
+      "oracle_id": "6866f0a4-5fe6-40d9-bbfc-6f116f4e415d",
+      "reference": "https://scryfall.com/card/trk/165/q-stacking-the-deck",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Q, Stacking the Deck",
+          "type_line": "Legendary Creature — Q",
+          "mana_cost": "{2}{R}{R}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "b1126734-d3df-42f0-ba4e-39cbf8f3c4d5",
+          "component": "combo_piece",
+          "name": "Q, Stacking the Deck",
+          "reference": "https://api.scryfall.com/cards/b1126734-d3df-42f0-ba4e-39cbf8f3c4d5"
+        },
+        {
+          "id": "2115c141-f2fb-4bfd-a8b5-2943bad9f418",
+          "component": "token",
+          "name": "Copy",
+          "reference": "https://api.scryfall.com/cards/2115c141-f2fb-4bfd-a8b5-2943bad9f418"
+        }
+      ],
+      "tags": [
+        "conditional",
+        "copy",
+        "enters_trigger",
+        "exile",
+        "game_rule_change",
+        "library_selection",
+        "search_and_shuffle",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "copy"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 654,
+      "name": "Samut, Hazoret's Champion",
+      "match": "exact",
+      "oracle_name": "Samut, Hazoret's Champion",
+      "oracle_id": "add02a36-8811-438b-a8e1-f5c8a8146b4e",
+      "reference": "https://scryfall.com/card/fra/251/samut-hazorets-champion",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Samut, Hazoret's Champion",
+          "type_line": "Legendary Creature — Human Warrior Cleric",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "type_and_subtype"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 655,
+      "name": "Seal of Fire",
+      "match": "exact",
+      "oracle_name": "Seal of Fire",
+      "oracle_id": "348a345e-4639-41ca-b015-a5d43459eb64",
+      "reference": "https://scryfall.com/card/jvc/50/seal-of-fire",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper"
+      ],
+      "faces": [
+        {
+          "name": "Seal of Fire",
+          "type_line": "Enchantment",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "damage",
+        "sacrifice",
+        "target"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 656,
+      "name": "Slickshot Show-Off",
+      "match": "exact",
+      "oracle_name": "Slickshot Show-Off",
+      "oracle_id": "74c7a029-59aa-4511-8e4c-f8f167cda4e2",
+      "reference": "https://scryfall.com/card/otj/146/slickshot-show-off",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Slickshot Show-Off",
+          "type_line": "Creature — Bird Wizard",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [
+        "Flying",
+        "Plot",
+        "Haste"
+      ],
+      "related_objects": [
+        {
+          "id": "304523e7-f332-4c1d-9590-ff9a70daff26",
+          "component": "combo_piece",
+          "name": "Slickshot Show-Off",
+          "reference": "https://api.scryfall.com/cards/304523e7-f332-4c1d-9590-ff9a70daff26"
+        },
+        {
+          "id": "f07677af-88a4-4ff5-b591-e1e3ac05235d",
+          "component": "combo_piece",
+          "name": "Plot",
+          "reference": "https://api.scryfall.com/cards/f07677af-88a4-4ff5-b591-e1e3ac05235d"
+        }
+      ],
+      "tags": [
+        "keyword",
+        "keyword_gap",
+        "other_trigger",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 657,
+      "name": "Soul-Scar Mage",
+      "match": "exact",
+      "oracle_name": "Soul-Scar Mage",
+      "oracle_id": "009240f3-b7f8-4cbe-a3e9-974da66fb62c",
+      "reference": "https://scryfall.com/card/akh/148/soul-scar-mage",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Soul-Scar Mage",
+          "type_line": "Creature — Human Wizard",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [
+        "Prowess"
+      ],
+      "tags": [
+        "conditional",
+        "counters",
+        "damage",
+        "keyword",
+        "keyword_gap",
+        "prevention_or_replacement",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "counters",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 658,
+      "name": "Stingcaster Mage",
+      "match": "exact",
+      "oracle_name": "Stingcaster Mage",
+      "oracle_id": "056b651e-e0e2-4333-9235-d1ffe8fcca29",
+      "reference": "https://scryfall.com/card/fra/93/stingcaster-mage",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Stingcaster Mage",
+          "type_line": "Creature — Human Wizard",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [
+        "Haste"
+      ],
+      "tags": [
+        "enters_trigger",
+        "graveyard_interaction",
+        "keyword",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 659,
+      "name": "Tarfire",
+      "match": "exact",
+      "oracle_name": "Tarfire",
+      "oracle_id": "f07b821c-bbc1-4def-b009-6c03689478d0",
+      "reference": "https://scryfall.com/card/ddt/55/tarfire",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper"
+      ],
+      "faces": [
+        {
+          "name": "Tarfire",
+          "type_line": "Kindred Instant — Goblin",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "damage",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 660,
+      "name": "Tasha Yar, Out of Time",
+      "match": "exact",
+      "oracle_name": "Tasha Yar, Out of Time",
+      "oracle_id": "1a9607a2-58cb-4bb8-b454-4813528221f8",
+      "reference": "https://scryfall.com/card/trk/176/tasha-yar-out-of-time",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Tasha Yar, Out of Time",
+          "type_line": "Legendary Creature — Human Officer",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [
+        "Haste"
+      ],
+      "related_objects": [
+        {
+          "id": "701dfdf6-c8ea-4476-bf02-6b91ed3b4c57",
+          "component": "combo_piece",
+          "name": "Tasha Yar, Out of Time",
+          "reference": "https://api.scryfall.com/cards/701dfdf6-c8ea-4476-bf02-6b91ed3b4c57"
+        },
+        {
+          "id": "2115c141-f2fb-4bfd-a8b5-2943bad9f418",
+          "component": "token",
+          "name": "Copy",
+          "reference": "https://api.scryfall.com/cards/2115c141-f2fb-4bfd-a8b5-2943bad9f418"
+        }
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "copy",
+        "dies_trigger",
+        "exile",
+        "game_rule_change",
+        "graveyard_interaction",
+        "keyword",
+        "library_selection",
+        "sacrifice",
+        "tokens",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "copy",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 661,
+      "name": "Voldaren Epicure",
+      "match": "exact",
+      "oracle_name": "Voldaren Epicure",
+      "oracle_id": "cef82674-1f61-407b-801b-a76a3803e598",
+      "reference": "https://scryfall.com/card/inr/182/voldaren-epicure",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Voldaren Epicure",
+          "type_line": "Creature — Vampire",
+          "mana_cost": "{R}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "92a3afe7-bd9f-43f9-adc3-4819e60dc7a5",
+          "component": "token",
+          "name": "Blood",
+          "reference": "https://api.scryfall.com/cards/92a3afe7-bd9f-43f9-adc3-4819e60dc7a5"
+        },
+        {
+          "id": "1cd8c532-132d-4291-b111-8f1ff6064bf6",
+          "component": "combo_piece",
+          "name": "Voldaren Epicure",
+          "reference": "https://api.scryfall.com/cards/1cd8c532-132d-4291-b111-8f1ff6064bf6"
+        }
+      ],
+      "tags": [
+        "damage",
+        "enters_trigger",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 662,
+      "name": "Ba Sing Se",
+      "match": "exact",
+      "oracle_name": "Ba Sing Se",
+      "oracle_id": "de1ae205-ca5b-4d26-8194-ca85f1406e53",
+      "reference": "https://scryfall.com/card/tla/266/ba-sing-se",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Ba Sing Se",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [
+        "Earthbend"
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "fixed_mana",
+        "keyword",
+        "keyword_gap",
+        "prevention_or_replacement"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 663,
+      "name": "Carnivorous Cultivator",
+      "match": "face_alias",
+      "oracle_name": "Carnivorous Cultivator // Enroot",
+      "oracle_id": "db655c5a-06f6-42bc-8180-d9ca1c1d939a",
+      "reference": "https://scryfall.com/card/fra/100/carnivorous-cultivator-enroot",
+      "layout": "prepare",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Carnivorous Cultivator",
+          "type_line": "Creature — Elf Warlock",
+          "mana_cost": "{1}{G}"
+        },
+        {
+          "name": "Enroot",
+          "type_line": "Sorcery",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [
+        "Prepared",
+        "Deathtouch"
+      ],
+      "tags": [
+        "damage",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "multiple_faces",
+        "other_trigger",
+        "search_and_shuffle",
+        "special_layout",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 664,
+      "name": "Crop Rotation",
+      "match": "exact",
+      "oracle_name": "Crop Rotation",
+      "oracle_id": "28b46183-c62f-47b1-9fee-3ba148202cab",
+      "reference": "https://scryfall.com/card/dmr/154/crop-rotation",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Crop Rotation",
+          "type_line": "Instant",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "alternative_or_additional_cost",
+        "sacrifice",
+        "search_and_shuffle",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 665,
+      "name": "Dr. Leonard \"Bones\" McCoy",
+      "match": "exact",
+      "oracle_name": "Dr. Leonard \"Bones\" McCoy",
+      "oracle_id": "0157faee-f307-43c0-b308-bbf36ce02e32",
+      "reference": "https://scryfall.com/card/trk/197/dr-leonard-bones-mccoy",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Dr. Leonard \"Bones\" McCoy",
+          "type_line": "Legendary Creature — Human Doctor",
+          "mana_cost": "{1}{G}{G}"
+        }
+      ],
+      "keywords": [
+        "Flash"
+      ],
+      "tags": [
+        "control",
+        "counters",
+        "dies_trigger",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "modes",
+        "other_trigger",
+        "stats",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "counters",
+        "keyword_gap",
+        "modes"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 666,
+      "name": "Elvish Reclaimer",
+      "match": "exact",
+      "oracle_name": "Elvish Reclaimer",
+      "oracle_id": "94f01534-7bb3-4b1e-8f77-e84156408686",
+      "reference": "https://scryfall.com/card/m20/169/elvish-reclaimer",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "arena",
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Elvish Reclaimer",
+          "type_line": "Creature — Elf Warrior",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "graveyard_interaction",
+        "sacrifice",
+        "search_and_shuffle",
+        "stats",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 667,
+      "name": "Exploration",
+      "match": "exact",
+      "oracle_name": "Exploration",
+      "oracle_id": "0c2841bb-038c-4fbf-8360-bc0a1522b58d",
+      "reference": "https://scryfall.com/card/dmr/159/exploration",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Exploration",
+          "type_line": "Enchantment",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "game_rule_change"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 668,
+      "name": "Force of Vigor",
+      "match": "exact",
+      "oracle_name": "Force of Vigor",
+      "oracle_id": "5f627e45-deee-4a4f-8128-57b0d8ebc553",
+      "reference": "https://scryfall.com/card/mh1/164/force-of-vigor",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Force of Vigor",
+          "type_line": "Instant",
+          "mana_cost": "{2}{G}{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "alternative_or_additional_cost",
+        "conditional",
+        "destroy",
+        "exile",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 669,
+      "name": "Fyndhorn Elves",
+      "match": "exact",
+      "oracle_name": "Fyndhorn Elves",
+      "oracle_id": "df317532-7d36-40fd-938f-e972749c8792",
+      "reference": "https://scryfall.com/card/cmr/228/fyndhorn-elves",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Fyndhorn Elves",
+          "type_line": "Creature — Elf Druid",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "fixed_mana",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 670,
+      "name": "Garruk, Curse Breaker",
+      "match": "exact",
+      "oracle_name": "Garruk, Curse Breaker",
+      "oracle_id": "184d4672-05a9-4182-8b3f-3561fb33ed62",
+      "reference": "https://scryfall.com/card/fra/259/garruk-curse-breaker",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Garruk, Curse Breaker",
+          "type_line": "Legendary Planeswalker — Garruk",
+          "mana_cost": "{3}{G}{G}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "90c84a1c-ee2b-4b63-8d81-d4e940a16162",
+          "component": "combo_piece",
+          "name": "Garruk, Curse Breaker",
+          "reference": "https://api.scryfall.com/cards/90c84a1c-ee2b-4b63-8d81-d4e940a16162"
+        },
+        {
+          "id": "859bda9a-fa90-4ad3-b0c1-6fc62e27c12f",
+          "component": "token",
+          "name": "Beast",
+          "reference": "https://api.scryfall.com/cards/859bda9a-fa90-4ad3-b0c1-6fc62e27c12f"
+        }
+      ],
+      "tags": [
+        "activated_ability",
+        "draw",
+        "enters_trigger",
+        "special_permanent_type",
+        "stats",
+        "tap_or_untap_effect",
+        "target",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "special_permanent_type",
+        "tap_or_untap_effect",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 671,
+      "name": "Mole Man, Moloid Master",
+      "match": "exact",
+      "oracle_name": "Mole Man, Moloid Master",
+      "oracle_id": "34994475-b914-44f6-8ca1-c2747b6d5956",
+      "reference": "https://scryfall.com/card/msh/177/mole-man-moloid-master",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Mole Man, Moloid Master",
+          "type_line": "Legendary Creature — Human Villain",
+          "mana_cost": "{2}{G}"
+        }
+      ],
+      "keywords": [
+        "Mill",
+        "Landfall"
+      ],
+      "related_objects": [
+        {
+          "id": "57bcf5f4-da1e-4b6a-85ef-aad91d2276cf",
+          "component": "token",
+          "name": "Moloid",
+          "reference": "https://api.scryfall.com/cards/57bcf5f4-da1e-4b6a-85ef-aad91d2276cf"
+        },
+        {
+          "id": "f1fbac4b-574e-4f30-9ee7-6054081b278c",
+          "component": "combo_piece",
+          "name": "Mole Man, Moloid Master",
+          "reference": "https://api.scryfall.com/cards/f1fbac4b-574e-4f30-9ee7-6054081b278c"
+        }
+      ],
+      "tags": [
+        "conditional",
+        "enters_trigger",
+        "game_rule_change",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 672,
+      "name": "Primeval Titan",
+      "match": "exact",
+      "oracle_name": "Primeval Titan",
+      "oracle_id": "ae83ef2c-960f-4c5b-97cc-52465c687c18",
+      "reference": "https://scryfall.com/card/ima/183/primeval-titan",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Primeval Titan",
+          "type_line": "Creature — Giant",
+          "mana_cost": "{4}{G}{G}"
+        }
+      ],
+      "keywords": [
+        "Trample"
+      ],
+      "tags": [
+        "conditional",
+        "enters_trigger",
+        "keyword",
+        "search_and_shuffle",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 673,
+      "name": "Quirion Ranger",
+      "match": "exact",
+      "oracle_name": "Quirion Ranger",
+      "oracle_id": "3ecaefc8-ead2-47a3-a7ea-b030faab65a7",
+      "reference": "https://scryfall.com/card/mh2/285/quirion-ranger",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Quirion Ranger",
+          "type_line": "Creature — Elf Ranger",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "tap_or_untap_effect",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "tap_or_untap_effect"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 674,
+      "name": "Roiling Canopy",
+      "match": "exact",
+      "oracle_name": "Roiling Canopy",
+      "oracle_id": "c6e87760-4cd0-4281-82d4-7a377ea960ad",
+      "reference": "https://scryfall.com/card/fra/187/roiling-canopy",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Roiling Canopy",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "enters_trigger",
+        "fixed_mana",
+        "prevention_or_replacement",
+        "stats",
+        "target"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 675,
+      "name": "Tamiyo's Safekeeping",
+      "match": "exact",
+      "oracle_name": "Tamiyo's Safekeeping",
+      "oracle_id": "bb2b324c-970a-4920-884e-c92ba49669f0",
+      "reference": "https://scryfall.com/card/neo/211/tamiyos-safekeeping",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Tamiyo's Safekeeping",
+          "type_line": "Instant",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "life",
+        "target"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 676,
+      "name": "Test of Courage",
+      "match": "exact",
+      "oracle_name": "Test of Courage",
+      "oracle_id": "101b2387-58a1-4ef9-8395-0024713e217b",
+      "reference": "https://scryfall.com/card/trk/220/test-of-courage",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Test of Courage",
+          "type_line": "Instant",
+          "mana_cost": "{G}"
+        }
+      ],
+      "keywords": [
+        "Obliterate the Transwarp Network",
+        "Alter the Past"
+      ],
+      "tags": [
+        "destroy",
+        "exile",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "life",
+        "modes",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "modes"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 677,
+      "name": "Shorikai, Genesis Engine",
+      "match": "exact",
+      "oracle_name": "Shorikai, Genesis Engine",
+      "oracle_id": "e2962883-6daf-4a84-af73-917afc73092c",
+      "reference": "https://scryfall.com/card/nec/4/shorikai-genesis-engine",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper"
+      ],
+      "faces": [
+        {
+          "name": "Shorikai, Genesis Engine",
+          "type_line": "Legendary Artifact — Vehicle",
+          "mana_cost": "{2}{W}{U}"
+        }
+      ],
+      "keywords": [
+        "Crew"
+      ],
+      "related_objects": [
+        {
+          "id": "be84f259-2809-48c9-9c70-861437f08c23",
+          "component": "token",
+          "name": "Pilot",
+          "reference": "https://api.scryfall.com/cards/be84f259-2809-48c9-9c70-861437f08c23"
+        },
+        {
+          "id": "0347cf84-42f5-4674-99de-619b0ae51d62",
+          "component": "combo_piece",
+          "name": "Shorikai, Genesis Engine",
+          "reference": "https://api.scryfall.com/cards/0347cf84-42f5-4674-99de-619b0ae51d62"
+        }
+      ],
+      "tags": [
+        "activated_ability",
+        "discard",
+        "draw",
+        "keyword",
+        "keyword_gap",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 678,
+      "name": "Spider-Woman, Stunning Savior",
+      "match": "exact",
+      "oracle_name": "Spider-Woman, Stunning Savior",
+      "oracle_id": "be2b9c6d-4ecb-49ec-b276-4aa93c5dfc00",
+      "reference": "https://scryfall.com/card/spm/152/spider-woman-stunning-savior",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Spider-Woman, Stunning Savior",
+          "type_line": "Legendary Creature — Spider Human Hero",
+          "mana_cost": "{1}{W/U}"
+        }
+      ],
+      "keywords": [
+        "Flying",
+        "Venom Blast"
+      ],
+      "tags": [
+        "complex_mana_cost",
+        "keyword",
+        "keyword_gap",
+        "prevention_or_replacement",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "complex_mana_cost",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 679,
+      "name": "Gloomlake Verge",
+      "match": "exact",
+      "oracle_name": "Gloomlake Verge",
+      "oracle_id": "d71bda4c-3dee-4398-8fd0-f77d8743b887",
+      "reference": "https://scryfall.com/card/dsk/260/gloomlake-verge",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Gloomlake Verge",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "fixed_mana"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 680,
+      "name": "Theorix Charm",
+      "match": "exact",
+      "oracle_name": "Theorix Charm",
+      "oracle_id": "cf527bbd-e898-4aa9-909d-daec2f4b62ad",
+      "reference": "https://scryfall.com/card/fra/155/theorix-charm",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Theorix Charm",
+          "type_line": "Instant",
+          "mana_cost": "{U}{B}"
+        }
+      ],
+      "keywords": [
+        "Mill"
+      ],
+      "tags": [
+        "conditional",
+        "counter_spell",
+        "draw",
+        "keyword",
+        "keyword_gap",
+        "modes",
+        "stats",
+        "target"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "modes"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 681,
+      "name": "Grist, the Hunger Tide",
+      "match": "exact",
+      "oracle_name": "Grist, the Hunger Tide",
+      "oracle_id": "0efb0d7e-dea0-4817-a243-15066e9ef333",
+      "reference": "https://scryfall.com/card/dsc/220/grist-the-hunger-tide",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Grist, the Hunger Tide",
+          "type_line": "Legendary Planeswalker — Grist",
+          "mana_cost": "{1}{B}{G}"
+        }
+      ],
+      "keywords": [
+        "Mill"
+      ],
+      "related_objects": [
+        {
+          "id": "f120bca2-9ecf-429a-bc01-ba29729e19c9",
+          "component": "token",
+          "name": "Insect",
+          "reference": "https://api.scryfall.com/cards/f120bca2-9ecf-429a-bc01-ba29729e19c9"
+        }
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "counters",
+        "destroy",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "life",
+        "other_trigger",
+        "sacrifice",
+        "special_permanent_type",
+        "target",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "counters",
+        "keyword_gap",
+        "special_permanent_type",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 682,
+      "name": "Nog, Ambitious Cadet",
+      "match": "exact",
+      "oracle_name": "Nog, Ambitious Cadet",
+      "oracle_id": "5a8ae1c0-1935-4d03-aa94-9e9088650821",
+      "reference": "https://scryfall.com/card/trk/249/nog-ambitious-cadet",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Nog, Ambitious Cadet",
+          "type_line": "Legendary Creature — Ferengi Rogue",
+          "mana_cost": "{B}{G}"
+        }
+      ],
+      "keywords": [
+        "Surveil",
+        "Menace"
+      ],
+      "tags": [
+        "activated_ability",
+        "combat_keyword_or_restriction",
+        "conditional",
+        "game_rule_change",
+        "graveyard_interaction",
+        "keyword",
+        "keyword_gap",
+        "library_selection",
+        "static_characteristics",
+        "stats",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 683,
+      "name": "Wight of the Reliquary",
+      "match": "exact",
+      "oracle_name": "Wight of the Reliquary",
+      "oracle_id": "4507df69-6bf7-43d6-a609-c032b61835d5",
+      "reference": "https://scryfall.com/card/soc/338/wight-of-the-reliquary",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Wight of the Reliquary",
+          "type_line": "Creature — Zombie Knight",
+          "mana_cost": "{B}{G}"
+        }
+      ],
+      "keywords": [
+        "Vigilance"
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "graveyard_interaction",
+        "keyword",
+        "sacrifice",
+        "search_and_shuffle",
+        "stats",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 684,
+      "name": "Escape to the Wilds",
+      "match": "exact",
+      "oracle_name": "Escape to the Wilds",
+      "oracle_id": "45a8c126-5396-4736-a37e-460a50706a98",
+      "reference": "https://scryfall.com/card/eoc/115/escape-to-the-wilds",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Escape to the Wilds",
+          "type_line": "Sorcery",
+          "mana_cost": "{3}{R}{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "exile",
+        "game_rule_change",
+        "library_selection",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 685,
+      "name": "Hit It!",
+      "match": "exact",
+      "oracle_name": "Hit It!",
+      "oracle_id": "62361438-3da4-4ce9-95b8-fc361b824f58",
+      "reference": "https://scryfall.com/card/trk/240/hit-it!",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Hit It!",
+          "type_line": "Enchantment",
+          "mana_cost": "{1}{R}{G}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "enters_trigger",
+        "graveyard_interaction",
+        "library_selection",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 686,
+      "name": "Questing Druid",
+      "match": "face_alias",
+      "oracle_name": "Questing Druid // Seek the Beast",
+      "oracle_id": "555df32f-f8e9-49af-bc4a-1194ea325a97",
+      "reference": "https://scryfall.com/card/woe/234/questing-druid-seek-the-beast",
+      "layout": "adventure",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Questing Druid",
+          "type_line": "Creature — Human Druid",
+          "mana_cost": "{1}{G}"
+        },
+        {
+          "name": "Seek the Beast",
+          "type_line": "Instant — Adventure",
+          "mana_cost": "{1}{R}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "c6406eba-da58-4264-a213-20e22c1c3bec",
+          "component": "combo_piece",
+          "name": "Questing Druid // Seek the Beast",
+          "reference": "https://api.scryfall.com/cards/c6406eba-da58-4264-a213-20e22c1c3bec"
+        },
+        {
+          "id": "fcf4c7fb-7859-4c11-8552-6817f5119d2e",
+          "component": "combo_piece",
+          "name": "On an Adventure",
+          "reference": "https://api.scryfall.com/cards/fcf4c7fb-7859-4c11-8552-6817f5119d2e"
+        }
+      ],
+      "tags": [
+        "conditional",
+        "counters",
+        "exile",
+        "game_rule_change",
+        "library_selection",
+        "multiple_faces",
+        "other_trigger",
+        "special_layout",
+        "stats",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "counters",
+        "multiple_faces"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 687,
+      "name": "Toph, Greatest Earthbender",
+      "match": "exact",
+      "oracle_name": "Toph, Greatest Earthbender",
+      "oracle_id": "3741206f-8ef5-4b8f-ae4c-df3ab0a17683",
+      "reference": "https://scryfall.com/card/tle/70/toph-greatest-earthbender",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Toph, Greatest Earthbender",
+          "type_line": "Legendary Creature — Human Warrior Ally",
+          "mana_cost": "{2}{R}{G}"
+        }
+      ],
+      "keywords": [
+        "Earthbend"
+      ],
+      "tags": [
+        "combat_keyword_or_restriction",
+        "enters_trigger",
+        "keyword",
+        "keyword_gap",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 688,
+      "name": "Expressive Iteration",
+      "match": "exact",
+      "oracle_name": "Expressive Iteration",
+      "oracle_id": "c7aecca5-2f67-4245-ab2d-e723d8b23a67",
+      "reference": "https://scryfall.com/card/msc/183/expressive-iteration",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Expressive Iteration",
+          "type_line": "Sorcery",
+          "mana_cost": "{U}{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "exile",
+        "game_rule_change",
+        "library_selection",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 689,
+      "name": "Flame of Anor",
+      "match": "exact",
+      "oracle_name": "Flame of Anor",
+      "oracle_id": "ecd49d85-9c8c-4cc9-9a83-072ecd433677",
+      "reference": "https://scryfall.com/card/ltr/203/flame-of-anor",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Flame of Anor",
+          "type_line": "Instant",
+          "mana_cost": "{1}{U}{R}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "conditional",
+        "damage",
+        "destroy",
+        "draw",
+        "target"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 690,
+      "name": "Riverpyre Verge",
+      "match": "exact",
+      "oracle_name": "Riverpyre Verge",
+      "oracle_id": "510a6ac5-f098-4145-ac07-771b1b6f7cdf",
+      "reference": "https://scryfall.com/card/dft/260/riverpyre-verge",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Riverpyre Verge",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "fixed_mana"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 691,
+      "name": "Deliver from Chaos",
+      "match": "exact",
+      "oracle_name": "Deliver from Chaos",
+      "oracle_id": "edea104c-b563-4fae-9e74-82164a8e090b",
+      "reference": "https://scryfall.com/card/trc/93/deliver-from-chaos",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Deliver from Chaos",
+          "type_line": "Instant",
+          "mana_cost": "{3}{W}{B}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "662d060a-719c-42bf-8bee-cf602a045ff0",
+          "component": "token",
+          "name": "Borg",
+          "reference": "https://api.scryfall.com/cards/662d060a-719c-42bf-8bee-cf602a045ff0"
+        },
+        {
+          "id": "2f5b9460-53e8-4a1e-b635-8e6299fa4ae5",
+          "component": "combo_piece",
+          "name": "Deliver from Chaos",
+          "reference": "https://api.scryfall.com/cards/2f5b9460-53e8-4a1e-b635-8e6299fa4ae5"
+        }
+      ],
+      "tags": [
+        "exile",
+        "target",
+        "tokens",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 692,
+      "name": "Zero, Incorporeal Sensate",
+      "match": "exact",
+      "oracle_name": "Zero, Incorporeal Sensate",
+      "oracle_id": "746e494e-fdc4-415e-8a82-d35e11ebeccb",
+      "reference": "https://scryfall.com/card/trk/258/zero-incorporeal-sensate",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Zero, Incorporeal Sensate",
+          "type_line": "Legendary Artifact Creature — Medusan Scientist",
+          "mana_cost": "{1}{W/B}{W/B}"
+        }
+      ],
+      "keywords": [
+        "Lifelink"
+      ],
+      "tags": [
+        "alternative_or_additional_cost",
+        "complex_mana_cost",
+        "conditional",
+        "enters_trigger",
+        "exile",
+        "keyword",
+        "keyword_gap",
+        "library_selection",
+        "life",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "alternative_or_additional_cost",
+        "complex_mana_cost",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 693,
+      "name": "Kinnan, Bonder Prodigy",
+      "match": "exact",
+      "oracle_name": "Kinnan, Bonder Prodigy",
+      "oracle_id": "8d11aa49-d4cd-48b1-aa0f-8548fa733416",
+      "reference": "https://scryfall.com/card/iko/192/kinnan-bonder-prodigy",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "arena",
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Kinnan, Bonder Prodigy",
+          "type_line": "Legendary Creature — Human Druid",
+          "mana_cost": "{G}{U}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "library_selection",
+        "mana_choice_or_restriction",
+        "other_trigger",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "mana_choice_or_restriction"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 694,
+      "name": "Fabled Passage",
+      "match": "exact",
+      "oracle_name": "Fabled Passage",
+      "oracle_id": "0c85b8f7-0bd0-4680-9ec5-d4b110460a54",
+      "reference": "https://scryfall.com/card/frc/71/fabled-passage",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Fabled Passage",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "sacrifice",
+        "search_and_shuffle",
+        "tap_or_untap_effect",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "tap_or_untap_effect"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 695,
+      "name": "Talon Gates of Madara",
+      "match": "exact",
+      "oracle_name": "Talon Gates of Madara",
+      "oracle_id": "8c45bf9d-a017-43bf-9e32-67810a8a217b",
+      "reference": "https://scryfall.com/card/sds/28/talon-gates-of-madara",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Talon Gates of Madara",
+          "type_line": "Land — Gate",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "enters_trigger",
+        "fixed_mana",
+        "mana_choice_or_restriction",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "mana_choice_or_restriction"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 696,
+      "name": "Agatha's Soul Cauldron",
+      "match": "exact",
+      "oracle_name": "Agatha's Soul Cauldron",
+      "oracle_id": "c259e16f-2a44-4552-8678-815f757a02e8",
+      "reference": "https://scryfall.com/card/woe/242/agathas-soul-cauldron",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Agatha's Soul Cauldron",
+          "type_line": "Legendary Artifact",
+          "mana_cost": "{2}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "counters",
+        "exile",
+        "graveyard_interaction",
+        "mana_choice_or_restriction",
+        "other_trigger",
+        "stats",
+        "target",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [
+        "counters",
+        "mana_choice_or_restriction"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 697,
+      "name": "Dark Depths",
+      "match": "exact",
+      "oracle_name": "Dark Depths",
+      "oracle_id": "c9b82110-7dfd-4617-9399-9510be449043",
+      "reference": "https://scryfall.com/card/dmr/244/dark-depths",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Dark Depths",
+          "type_line": "Legendary Snow Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "34db5e62-4792-4207-b008-7d62bae683a7",
+          "component": "token",
+          "name": "Marit Lage",
+          "reference": "https://api.scryfall.com/cards/34db5e62-4792-4207-b008-7d62bae683a7"
+        },
+        {
+          "id": "3e6ebe92-1ea2-4bfa-8464-851b808fef0b",
+          "component": "combo_piece",
+          "name": "Dark Depths",
+          "reference": "https://api.scryfall.com/cards/3e6ebe92-1ea2-4bfa-8464-851b808fef0b"
+        }
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "counters",
+        "other_trigger",
+        "prevention_or_replacement",
+        "sacrifice",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "counters",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 698,
+      "name": "Engineered Explosives",
+      "match": "exact",
+      "oracle_name": "Engineered Explosives",
+      "oracle_id": "95fd897e-9086-42c4-8e0d-61bb02333c5f",
+      "reference": "https://scryfall.com/card/2xm/252/engineered-explosives",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Engineered Explosives",
+          "type_line": "Artifact",
+          "mana_cost": "{X}"
+        }
+      ],
+      "keywords": [
+        "Sunburst"
+      ],
+      "tags": [
+        "activated_ability",
+        "complex_mana_cost",
+        "counters",
+        "destroy",
+        "keyword",
+        "keyword_gap",
+        "sacrifice"
+      ],
+      "missing_primitives": [
+        "complex_mana_cost",
+        "counters",
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 699,
+      "name": "Everflowing Chalice",
+      "match": "exact",
+      "oracle_name": "Everflowing Chalice",
+      "oracle_id": "0a79237e-0811-4a8a-bd4d-db3ca91bff22",
+      "reference": "https://scryfall.com/card/eoc/137/everflowing-chalice",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Everflowing Chalice",
+          "type_line": "Artifact",
+          "mana_cost": "{0}"
+        }
+      ],
+      "keywords": [
+        "Multikicker"
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "counters",
+        "fixed_mana",
+        "keyword",
+        "keyword_gap",
+        "mana_choice_or_restriction",
+        "prevention_or_replacement"
+      ],
+      "missing_primitives": [
+        "counters",
+        "keyword_gap",
+        "mana_choice_or_restriction"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 700,
+      "name": "Grindstone",
+      "match": "exact",
+      "oracle_name": "Grindstone",
+      "oracle_id": "97560adc-814e-450c-9ca7-f9364e910a0b",
+      "reference": "https://scryfall.com/card/tpr/223/grindstone",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Grindstone",
+          "type_line": "Artifact",
+          "mana_cost": "{1}"
+        }
+      ],
+      "keywords": [
+        "Mill"
+      ],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "keyword",
+        "keyword_gap",
+        "target"
+      ],
+      "missing_primitives": [
+        "keyword_gap"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 701,
+      "name": "Jeweled Amulet",
+      "match": "exact",
+      "oracle_name": "Jeweled Amulet",
+      "oracle_id": "e2ad4b4d-d5fe-4a64-9b40-296c8fc8bcce",
+      "reference": "https://scryfall.com/card/mbc/75/jeweled-amulet",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper"
+      ],
+      "faces": [
+        {
+          "name": "Jeweled Amulet",
+          "type_line": "Artifact",
+          "mana_cost": "{0}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "counters"
+      ],
+      "missing_primitives": [
+        "counters"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 702,
+      "name": "Memnarch, the Warden",
+      "match": "exact",
+      "oracle_name": "Memnarch, the Warden",
+      "oracle_id": "f2630b02-fb48-4167-8a47-8284f7d4c484",
+      "reference": "https://scryfall.com/card/frc/15/memnarch-the-warden",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Memnarch, the Warden",
+          "type_line": "Legendary Artifact Creature — Wizard",
+          "mana_cost": "{10}"
+        }
+      ],
+      "keywords": [
+        "Indestructible"
+      ],
+      "related_objects": [
+        {
+          "id": "e41f83c6-c20f-455a-b630-5fad99fa54ad",
+          "component": "token",
+          "name": "Myr",
+          "reference": "https://api.scryfall.com/cards/e41f83c6-c20f-455a-b630-5fad99fa54ad"
+        },
+        {
+          "id": "264ff4ea-8dd3-4a57-9829-8f127956b108",
+          "component": "combo_piece",
+          "name": "Memnarch, the Warden",
+          "reference": "https://api.scryfall.com/cards/264ff4ea-8dd3-4a57-9829-8f127956b108"
+        }
+      ],
+      "tags": [
+        "attacks_trigger",
+        "conditional",
+        "draw",
+        "enters_trigger",
+        "keyword",
+        "keyword_gap",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "keyword_gap",
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 703,
+      "name": "Mutagenic Growth",
+      "match": "exact",
+      "oracle_name": "Mutagenic Growth",
+      "oracle_id": "c17b9e5b-58b6-4ccf-8283-945ba77429e7",
+      "reference": "https://scryfall.com/card/mm2/149/mutagenic-growth",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Mutagenic Growth",
+          "type_line": "Instant",
+          "mana_cost": "{G/P}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "complex_mana_cost",
+        "stats",
+        "target"
+      ],
+      "missing_primitives": [
+        "complex_mana_cost"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 704,
+      "name": "Myr Battlesphere",
+      "match": "exact",
+      "oracle_name": "Myr Battlesphere",
+      "oracle_id": "c53ba31a-ba27-4e17-9a92-311acb1cab29",
+      "reference": "https://scryfall.com/card/tdc/322/myr-battlesphere",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Myr Battlesphere",
+          "type_line": "Artifact Creature — Myr Construct",
+          "mana_cost": "{7}"
+        }
+      ],
+      "keywords": [],
+      "related_objects": [
+        {
+          "id": "cf455c08-adf5-486b-9661-d6c0099afce3",
+          "component": "token",
+          "name": "Myr",
+          "reference": "https://api.scryfall.com/cards/cf455c08-adf5-486b-9661-d6c0099afce3"
+        }
+      ],
+      "tags": [
+        "attacks_trigger",
+        "conditional",
+        "damage",
+        "enters_trigger",
+        "stats",
+        "tokens",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "tokens"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 705,
+      "name": "Mystic Forge",
+      "match": "exact",
+      "oracle_name": "Mystic Forge",
+      "oracle_id": "994bc16d-fdc6-475c-96df-beeb4d5aa03e",
+      "reference": "https://scryfall.com/card/cmm/964/mystic-forge",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Mystic Forge",
+          "type_line": "Artifact",
+          "mana_cost": "{4}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "conditional",
+        "exile",
+        "game_rule_change",
+        "library_selection",
+        "life",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 706,
+      "name": "Painter's Servant",
+      "match": "exact",
+      "oracle_name": "Painter's Servant",
+      "oracle_id": "baf93873-35e6-4bf2-bdcc-78a5206422fb",
+      "reference": "https://scryfall.com/card/shm/257/painters-servant",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "Painter's Servant",
+          "type_line": "Artifact Creature — Scarecrow",
+          "mana_cost": "{2}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "prevention_or_replacement",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 707,
+      "name": "Skateboard",
+      "match": "exact",
+      "oracle_name": "Skateboard",
+      "oracle_id": "decfde5e-ea53-4b15-8f69-51da7ef39d15",
+      "reference": "https://scryfall.com/card/tmt/178/skateboard",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "arena",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Skateboard",
+          "type_line": "Artifact — Equipment",
+          "mana_cost": "{1}"
+        }
+      ],
+      "keywords": [
+        "Equip"
+      ],
+      "tags": [
+        "attachments",
+        "enters_trigger",
+        "keyword",
+        "keyword_gap",
+        "stats",
+        "tap_or_untap_effect",
+        "target",
+        "type_and_subtype"
+      ],
+      "missing_primitives": [
+        "attachments",
+        "keyword_gap",
+        "tap_or_untap_effect"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 708,
+      "name": "The Echoverse Fulcrum",
+      "match": "exact",
+      "oracle_name": "The Echoverse Fulcrum",
+      "oracle_id": "c04197ad-d2f3-499f-b863-bed0c869519c",
+      "reference": "https://scryfall.com/card/fra/169/the-echoverse-fulcrum",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo",
+        "arena"
+      ],
+      "faces": [
+        {
+          "name": "The Echoverse Fulcrum",
+          "type_line": "Legendary Artifact",
+          "mana_cost": "{2}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "destroy",
+        "discard",
+        "draw",
+        "enters_trigger",
+        "exile",
+        "type_and_subtype",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 709,
+      "name": "Thespian's Stage",
+      "match": "exact",
+      "oracle_name": "Thespian's Stage",
+      "oracle_id": "b01e698b-608a-4fc7-8073-b01d044743ec",
+      "reference": "https://scryfall.com/card/2xm/327/thespians-stage",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Thespian's Stage",
+          "type_line": "Land",
+          "mana_cost": ""
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "copy",
+        "fixed_mana",
+        "static_characteristics",
+        "target"
+      ],
+      "missing_primitives": [
+        "copy"
+      ],
+      "implementation": "registered_without_gameplay"
+    },
+    {
+      "line": 710,
+      "name": "Tormod's Crypt",
+      "match": "exact",
+      "oracle_name": "Tormod's Crypt",
+      "oracle_id": "1573f7f9-672c-421a-b1ac-3d0d8aea59ca",
+      "reference": "https://scryfall.com/card/dmr/235/tormods-crypt",
+      "layout": "normal",
+      "snapshot_printing_games": [
+        "paper",
+        "mtgo"
+      ],
+      "faces": [
+        {
+          "name": "Tormod's Crypt",
+          "type_line": "Artifact",
+          "mana_cost": "{0}"
+        }
+      ],
+      "keywords": [],
+      "tags": [
+        "activated_ability",
+        "exile",
+        "graveyard_interaction",
+        "sacrifice",
+        "target",
+        "zone_movement"
+      ],
+      "missing_primitives": [],
+      "implementation": "registered_without_gameplay"
     }
   ]
 }

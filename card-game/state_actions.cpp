@@ -86,6 +86,25 @@ bool check_state_based_actions(Battle& b) {
             engine_detail::raise_event(b, event);
         }
 
+    // MTGO cube: state triggers (rule 603.8), once until the ability has left the stack.
+    std::vector<const permanent*> states;
+    for (const auto& player : b.players)
+        for (const auto& object : player.battlefield)
+            for (const auto& ability : object.source->triggers)
+                if (ability.condition.event == trigger_event::no_counters &&
+                    object.counter_count(ability.if_source_counter) == 0 && has_printed_abilities(b, object)) {
+                    const auto already = [&](const stack_entry& entry) {
+                        return entry.kind == stack_entry_kind::trigger && entry.source_object_id == object.id &&
+                               entry.event == effect_event::triggered && entry.ability_index == ability.ability_index;
+                    };
+                    if (std::none_of(b.priority.stack.begin(), b.priority.stack.end(), already) &&
+                        std::none_of(b.priority.pending.begin(), b.priority.pending.end(), already))
+                        states.push_back(&object);
+                }
+    for (const permanent* object : states)
+        engine_detail::raise_event_for(b, object->source, object->controller, object->id,
+                                       {trigger_event::no_counters, object->id, object->controller});
+
     bool changed = false;
     // A token that has left the battlefield ceases to exist (rule 704.5d).
     const auto gone = [](const card_instance& object) { return object.source->token; };
@@ -170,6 +189,17 @@ bool check_state_based_actions(Battle& b) {
                     deaths.push_back(object.id);
             }
         }
+        // MTGO cube (704.5y): of a player's Roles attached to one permanent only the newest stays.
+        for (const auto& player : b.players)
+            for (const auto& role : player.battlefield) {
+                if (role.attached_to == 0 || !role.source->has_subtype("Role") ||
+                    std::find(deaths.begin(), deaths.end(), role.id) != deaths.end()) continue;
+                if (std::any_of(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& other) {
+                        return other.id != role.id && other.attached_to == role.attached_to &&
+                               other.source->has_subtype("Role") && other.timestamp > role.timestamp;
+                    }))
+                    deaths.push_back(role.id);
+            }
         for (int id : std::exchange(b.legend_rule_losers, {}))
             if (find_permanent(b, id) && std::find(deaths.begin(), deaths.end(), id) == deaths.end()) deaths.push_back(id);
         // Deathtouch counts only damage dealt since the last check (704.5h): an indestructible

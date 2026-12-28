@@ -65,6 +65,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
         case target_kind::you:
             result.push_back(target{controller, -1});
             break;
+        case target_kind::event_player:
         case target_kind::target_controller:   // resolution fills in the player
             if (chosen.player_index >= 0 && chosen.permanent_index < 0) result.push_back(chosen);
             break;
@@ -74,6 +75,7 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
             break;
         case target_kind::self:               // resolution finds the source, if it is still there
         case target_kind::created_token:      // resolution finds the token
+        case target_kind::event_attackers:    // resolution carries it out for each
         case target_kind::event_targets:      // resolution finds the permanents
         case target_kind::event_object:       // resolution finds the event's object
         case target_kind::countered_source:   // resolution finds the countered ability's source
@@ -255,6 +257,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::put_from_hand:
         case effect_action::sacrifice:
         case effect_action::untap_chosen:
+        case effect_action::tap_chosen_for_damage:
         case effect_action::hand_to_library_top:
         case effect_action::return_top_graveyard_creature:
         case effect_action::sacrifice_it:
@@ -284,6 +287,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::additional_combat:
         case effect_action::incubate:
         case effect_action::return_this_card:
+        case effect_action::unearth:
+        case effect_action::graveyard_choice_to_hand:
+        case effect_action::cast_or_take_searched:
         case effect_action::random_permanent_copy:
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
@@ -303,6 +309,17 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::airbend:
         case effect_action::reveal_two_opponent_chooses:
         case effect_action::silver_to_hand:
+        case effect_action::extra_land_play:
+        case effect_action::mill_repeat:
+        case effect_action::exile_three_cast_one:
+        case effect_action::exile_copyable:
+        case effect_action::cast_copy_of_this:
+        case effect_action::grist_mill:
+        case effect_action::note_mana:
+        case effect_action::exhume:
+        case effect_action::split_top_three:
+        case effect_action::cast_from_own_graveyard:
+        case effect_action::untap_put:
         case effect_action::exile_until_nonland_cast:
         case effect_action::poison_event_amount:
         case effect_action::roll_for_red_mana:
@@ -437,6 +454,16 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             for (const target& each : targets)
                 engine_detail::counter_spell(b, each.stack_id, e.counter().destination);
             break;
+        case effect_action::phase_out:   // MTGO cube
+            for (int id : permanent_ids(b, targets)) engine_detail::phase_out(b, id);
+            break;
+        case effect_action::tap_stun:   // MTGO cube
+            for (const target& each : targets) {
+                const int id = b.players[each.player_index].battlefield[each.permanent_index].id;
+                engine_detail::tap_permanent(b, id);
+                if (permanent* object = find_permanent(b, id)) ++object->counters["stun"];
+            }
+            break;
         case effect_action::return_to_hand: {
             std::vector<zone_move> moves;
             for (const target& each : targets)
@@ -520,7 +547,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 for (const target& each : targets) {
                     const int id = each.graveyard_id > 0 ? each.graveyard_id : each.exile_id;
                     play_permission_terms terms;
-                    terms.alternatives = terms.only_graveyard_exiled = cast->plain_cast;
+                    terms.alternatives = cast->plain_cast;
+                    terms.only_graveyard_exiled = cast->plain_cast && cast->exile_on_leave_stack;
                     grant_temporary_cast_permission(b, controller, id, cast->alternate_cost,
                                                     cast->exile_on_leave_stack, false, terms);
                 }

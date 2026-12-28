@@ -1,13 +1,13 @@
 -- Drafts, decks, matches and every decision made in them. Seats count from 0.
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY, started TEXT NOT NULL DEFAULT (datetime('now')), ended TEXT,
-    status TEXT NOT NULL DEFAULT 'running',      -- running, paused, finished
+    status TEXT NOT NULL DEFAULT 'running',      -- running, paused, drafted (decks built, waiting to play), finished
     note TEXT NOT NULL DEFAULT '',               -- why it is paused
     seed INTEGER NOT NULL, rules TEXT NOT NULL, settings TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS seats (
     run_id INTEGER NOT NULL REFERENCES runs(id), seat INTEGER NOT NULL, agent TEXT NOT NULL, kind TEXT NOT NULL,
-    settings TEXT NOT NULL, notebook TEXT NOT NULL DEFAULT '',   -- the notebook as it is now; decisions.notes has every version
+    settings TEXT NOT NULL, notebook TEXT NOT NULL DEFAULT '',   -- the whole notebook as it is now: draft log, deck, own notes; decisions.notes has every version of the notes
     PRIMARY KEY (run_id, seat)
 );
 CREATE TABLE IF NOT EXISTS picks (

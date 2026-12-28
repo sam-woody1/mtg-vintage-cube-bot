@@ -25,7 +25,8 @@ struct question {
     draft_rules rules{};
     std::string key;                       // names the question within the run: "pick:1:3", "deck", "game:4:1:57"
     std::uint32_t seed = 0;                // for agents that roll dice: the same question always has the same seed
-    std::string notes;                     // the agent's own notebook
+    std::string log;                       // its notebook's draft log, kept by the simulator: seat, model, and every pack it saw, card it took and why
+    std::string notes;                     // the notebook's other half: what the agent itself wrote
     std::vector<memory_entry> recent{};    // its latest decisions
     std::string problem;                   // why its last answer to this question was refused; empty the first time
 };
@@ -49,6 +50,7 @@ struct answer {
     int choice = -1;                       // an index into the cards or options
     std::vector<int> main{};               // deck: indexes into the pool
     std::array<int, 5> basics{};           // deck: Plains, Island, Swamp, Mountain, Forest
+    int companion = -1;                    // deck: an index into the pool, a card that isn't in main (-1: no companion)
     std::vector<int> attackers{};          // instead of a choice (-1): these creatures attack the opponent
     std::vector<block_choice> blocks{};    // instead of a choice (-1): these blocks
     std::string until;                     // after a pass: "end_of_turn" or "my_main" (keep passing until the turn ends, or until the

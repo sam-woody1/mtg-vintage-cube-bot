@@ -135,6 +135,11 @@ public:
         a.basics[static_cast<std::size_t>(last)] += left;
         a.main = main;
         a.thoughts = "The best two colors in the pool, with " + std::to_string(nonbasic) + " nonbasic lands.";
+        std::vector<card> deck;
+        for (int i : a.main) deck.push_back(q.pool[static_cast<std::size_t>(i)]);   // basic lands meet every companion's condition
+        for (std::size_t i = 0; i < q.pool.size(); ++i)
+            if (std::find(a.main.begin(), a.main.end(), static_cast<int>(i)) == a.main.end() && (printed_colors(q.pool[i]) & ~colors) == 0 && companion_problem(q.pool[i], deck).empty())
+                a.companion = static_cast<int>(i);
         return a;
     }
 
@@ -352,7 +357,7 @@ private:
                 double wanted = 0;
                 for (const auto& c : me.hand) wanted += (printed_colors(c.definition) & a.color) != 0;
                 return wanted;
-            } else if constexpr (std::is_same_v<T, begin_action> || std::is_same_v<T, turn_up_action>) return 3;
+            } else if constexpr (std::is_same_v<T, begin_action> || std::is_same_v<T, turn_up_action> || std::is_same_v<T, companion_action>) return 3;
             else return 0;
         }, each.main().payload);
     }

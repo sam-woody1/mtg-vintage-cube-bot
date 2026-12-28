@@ -37,6 +37,7 @@ const rules = { seats: 8, packs: 3, pack_size: 15, deck_size: 40, rounds: 3, win
 const common = { seat: 3, rules, notes: 'my plan is blue', recent: [{ when: 'pack 1 pick 1', choice: 'Time Walk', thoughts: 'strong' }], problem: '' };
 const pick = { ...common, type: 'pick', key: 'pick:1:2', pack: 1, pick: 2, cards: [{ text: 'Mana Drain {U}{U}' }, { text: 'Shock {R}' }], pool: [{ text: 'Time Walk {1}{U}' }] };
 const game = { ...common, type: 'game', key: 'game:101:1:5', match: 101, game: 1, wins: 0, losses: 0, opponent: 'seat 6', deck: { Island: 9, 'Time Walk': 1 }, events: ['opponent: life 20 -> 18'], state: 'Turn 3', decision: 'priority', options: [{ kind: 'pass', text: 'Pass priority' }, { kind: 'play', text: 'Cast Time Walk #4' }] };
+const logged = { ...pick, log: 'Seat: 3 of 8\nTook: Time Walk\nWhy: strong' };
 const good = JSON.stringify({ thoughts: 'blue again', choice: 0, notes: 'new plan' });
 
 respond = (r) => stream(r, good, { reasoning: 'hm' });
@@ -46,6 +47,11 @@ check('the call is reported', a.calls.length === 1 && a.calls[0].model === 'pret
 check('the key goes in the header and nowhere else', requests[0].headers.authorization === 'Bearer k123' && !JSON.stringify([requests[0].body, a]).includes('k123'));
 const sent = requests[0].body.messages.map((m) => m.content).join('\n');
 check('the message has the pack, the pool, the notebook and the latest decisions', ['0. Mana Drain', '1. Shock', '- Time Walk {1}{U}', 'my plan is blue', 'pack 1 pick 1: Time Walk (strong)', 'seat 3 of 8'].every((t) => sent.includes(t)));
+requests.length = 0;
+a = await ask(logged);
+check('a pick comes with the draft log', requests[0].body.messages[1].content.includes('Took: Time Walk\nWhy: strong') && !requests[0].body.messages[1].content.includes('YOUR LATEST DECISIONS'));
+requests.length = 0;
+await ask(pick, { key_env: 'PRETEND_KEY', effort: 'high' }, { PRETEND_KEY: 'k123' });
 check('the form is sent', requests[0].body.response_format.json_schema.schema.required.includes('choice') && requests[0].body.reasoning_effort === 'high' && requests[0].url === '/v1/chat/completions');
 
 respond = (r) => stream(r, `<think>long</think>Sure:\n\`\`\`json\n${JSON.stringify({ thoughts: 't', choice: 1, until: 'my_main', notes: null })}\n\`\`\``);
@@ -53,9 +59,9 @@ a = await ask(game);
 check('JSON is found among other words', a.choice === 1 && a.until === 'my_main' && a.notes === null && a.calls[0].reasoning === 'long');
 check('the game message', ['SINCE YOUR LAST DECISION:\nopponent: life 20 -> 18', '1. Cast Time Walk #4', '9 Island', 'against seat 6'].every((t) => requests[0].body.messages[1].content.includes(t)));
 
-respond = (r) => stream(r, JSON.stringify({ thoughts: '', main: [0, 2], plains: 0, island: 9, swamp: 8, mountain: 0, forest: 0, notes: null }));
+respond = (r) => stream(r, JSON.stringify({ thoughts: '', main: [0, 2], companion: 1, plains: 0, island: 9, swamp: 8, mountain: 0, forest: 0, notes: null }));
 a = await ask({ ...common, type: 'deck', key: 'deck', pool: [{ text: 'A' }, { text: 'B' }, { text: 'C' }] });
-check('a deck', JSON.stringify([a.main, a.basics]) === '[[0,2],[0,9,8,0,0]]');
+check('a deck', JSON.stringify([a.main, a.basics, a.companion]) === '[[0,2],[0,9,8,0,0],1]');
 
 respond = (r, n) => (n === 1 ? stream(r, 'I take Shock!') : stream(r, good));
 a = await ask(pick);

@@ -4,7 +4,11 @@ game_decision current_decision(const Battle& b) {
     if (b.step == turn_step::game_over) return {decision_kind::finished, -1};
     if (b.step == turn_step::opening_hand) {
         // (With both hands kept, that is Battle::begin_choice, lane Y.)
-        const int player = b.players[b.active_player].kept_hand ? 1 - b.active_player : b.active_player;
+        const auto& starting = b.players[b.active_player];
+        const auto& other = b.players[1 - b.active_player];
+        // In rounds, the starting player first (rule 103.5).
+        const int player = starting.kept_hand || (!other.kept_hand && other.mulligans < starting.mulligans)
+                               ? 1 - b.active_player : b.active_player;
         return {decision_kind::opening_hand, player};
     }
     if (const int chooser = zone_choice_player(b); chooser >= 0)
@@ -209,6 +213,9 @@ struct dispatch {
     bool operator()(const plot_action& action) const {   // lane U
         return decision == decision_kind::priority && plot_card(b, player, action.object_id, action.allocation);
     }
+    bool operator()(const companion_action& action) const {
+        return decision == decision_kind::priority && companion_to_hand(b, player, action.allocation);
+    }
     bool operator()(const prepared_cast_action& action) const {
         const auto targets = located(b, action.targets);
         return decision == decision_kind::priority && targets &&
@@ -270,7 +277,7 @@ bool is_legal_game_action(const Battle& b, const game_action& action) {
 
 std::optional<std::size_t> replay_game(Battle& b, const game_setup& setup,
                                        const std::vector<game_action>& actions) {
-    start_battle(b, setup.decks[0], setup.decks[1], setup.seed, setup.starting_player);
+    start_battle(b, setup.decks[0], setup.decks[1], setup.seed, setup.starting_player, setup.companions);
     for (std::size_t i = 0; i < actions.size(); ++i)
         if (!apply_game_action(b, actions[i])) return i;
     return std::nullopt;

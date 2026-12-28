@@ -74,6 +74,7 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
         const auto& attacker = p.battlefield[index];
         engine_detail::game_event event{trigger_event::attacks, attacker.id, b.active_player};
         event.object = permanent_filter_subject(b, attacker);
+        event.amount = attacker.attacking_planeswalker;   // what it attacks, for "the player or planeswalker it's attacking"
         engine_detail::raise_event(b, event);
     }
     if (attacker_indexes.size() == 1) {   // "attacks alone" (rule 506.5)
