@@ -12,7 +12,10 @@ struct Battle;
 // mana: options are the mana an effect can add; the selected one is added.
 // exiled_card (lane W): options are cards in exile (source_id: the card's object ID); the resolving
 // spell or ability acts on the selected one ("Put a card exiled with this artifact into ...").
-enum class event_choice_kind { damage_prevention, damage_distribution, draw_replacement, legend_rule, mana, exiled_card };
+// graveyard_order: options are creature cards just put into the player's graveyard together, the top one first; the
+// selected one goes on top of the others. The last option (source_id 0) leaves them as they are (graveyard_order.h).
+enum class event_choice_kind { damage_prevention, damage_distribution, draw_replacement, legend_rule, mana, exiled_card,
+                               graveyard_order };
 
 struct event_choice_option {
     int source_id;

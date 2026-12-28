@@ -20,7 +20,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(card_game_sqlite PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 add_library(card_engine STATIC
     abilities.cpp battle.cpp cards.cpp casting_permissions.cpp combat.cpp combat_damage.cpp
-    continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp endless_loops.cpp move_builder.cpp legal_actions.cpp action_text.cpp graveyard_effects.cpp
+    continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp graveyard_order.cpp game_actions.cpp endless_loops.cpp move_builder.cpp legal_actions.cpp action_text.cpp graveyard_effects.cpp
     hand_choice.cpp library_look.cpp optional_choice.cpp protection.cpp color_choice.cpp mana_payment.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
     zone_replacements.cpp sacrifice_costs.cpp permanent_choice.cpp static_abilities.cpp triggers.cpp zones.cpp
     spell_copies.cpp monarch.cpp auras.cpp sagas.cpp player_view.cpp)

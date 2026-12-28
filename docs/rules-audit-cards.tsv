@@ -3,7 +3,7 @@ cube line	card	status	evidence
 3	Giver of Runes	OK	another, you control, colorless or color, end of turn; c1_p; existing tests: stage3a
 4	Guide of Souls	OK	another creature ETB life+energy, may pay EEE, reflexive target attacking, counters, flying counter, Angel in addition, lasting; c1_i c1_j; existing tests: stage7w
 5	Mother of Runes	OK	you control, own choice of color, sick rules; used in c1_l c1_d; existing tests: stage3a,stage7s,stage7u
-6	Ocelot Pride	LIMIT	first strike, lifelink, ascend, end step gained life, copies: ok in c1_b; c1-4 (copied Incubator has no back face), c1-15; existing tests: stage8b (copies are created one at a time: c1-15)
+6	Ocelot Pride	FIXED	first strike, lifelink, ascend, end step gained life, copies: ok in c1_b; c1-4 (a copied Incubator keeps its back face), c1-15 (the copies are created together); existing tests: stage8b
 7	Thraben Inspector	OK	ETB Clue, Clue {2} sac draw; c1_f; existing tests: stage3c
 8	Spectacular Spider-Man	OK	flash, {1} flying, sac: only creatures present get hexproof+indestructible; c1_p; existing tests: stage7c
 9	Cathar Commando	OK	flash, sac cost, artifact or enchantment; c1_i; existing tests: stage3a
@@ -123,7 +123,7 @@ cube line	card	status	evidence
 123	Lórien Revealed	OK	all clauses compared with rows; islandcycling finds a dual (c2_g); draw three by row+test; tests: cube_stage2b_tests.cpp
 124	Time Warp	OK	all clauses compared with rows; opponent as target takes the extra turn; protected player refused (c2_l); tests: cube_stage4c_tests.cpp
 125	Echo of Eons	OK	all clauses compared with rows; flashback, exiled, both draw 7 (c2_j); tests: cube_stage5b_tests.cpp
-126	Time Spiral	LIMIT	all clauses compared with rows; exiled, both draw 7 (c2_d); up to six by rows (choices listed in c2_e). Offers only your own lands, by code; tests: cube_stage4c_tests.cpp
+126	Time Spiral	FIXED	all clauses compared with rows; exiled, both draw 7 (c2_d); up to six by rows (choices listed in c2_e). Any lands, the opponent's too; tests: cube_stage4c_tests.cpp
 127	Upheaval	OK	all clauses compared with rows; all permanents incl. opponent's to owners (c2_f); tests: cube_stage4c_tests.cpp
 128	Aether Spellbomb	OK	all clauses compared with rows; draw ability (c2_d,c2_i); bounce by rows+test; tests: cube_stage2e_tests.cpp
 129	Sewer-veillance Cam	OK	all clauses compared with rows; tap on entering, untap on leaving, draw two (c2_d); tests: cube_stage7d_tests.cpp
@@ -145,7 +145,7 @@ cube line	card	status	evidence
 145	Grief	OK	all clauses compared with rows; evoke with a black split card, targets the opponent (c2_b,c2_c); tests: cube_stage5b_tests.cpp
 146	Sheoldred, the Apocalypse	OK	all clauses compared with rows; both draw triggers over 7 cards (c2_g); tests: cube_stage3f_tests.cpp cube_stage4b_tests.cpp cube_stage4c_tests.cpp
 147	Doctor Doom	OK	all clauses compared with rows; Doombots 3/3 artifact Robot Villain, conditional indestructible, end step (c2_d,c2_f); tests: cube_stage7d_tests.cpp
-148	Metamorphosis Fanatic	LIMIT	all clauses compared with rows; returned with a lifelink counter that gives lifelink (c2_f). LIMIT: miracle not revealed (documented); tests: cube_stage7x_tests.cpp
+148	Metamorphosis Fanatic	FIXED	all clauses compared with rows; returned with a lifelink counter that gives lifelink (c2_f). The miracle card is revealed, or not, by its owner; tests: cube_stage7x_tests.cpp
 149	Troll of Khazad-dûm	OK	all clauses compared with rows; blocked only by three (c2_d); swampcycling by rows+test; tests: cube_stage7i_tests.cpp
 150	Archon of Cruelty	OK	all clauses compared with rows; enters and attacks, empty board still drains, targets the opponent (c2_c,c2_d,c2_j); tests: cube_stage6a_tests.cpp
 151	Griselbrand	OK	all clauses compared with rows; pay 7 at 6 refused, at 7 loses (c2_c); tests: cube_stage3a_tests.cpp cube_stage7l_tests.cpp
@@ -216,7 +216,7 @@ cube line	card	status	evidence
 216	Tersa Lightshatter	FIXED	all clauses compared with rows; discard none, random exile playable (c2_g). BUG c2-4 (shared code, not probed on this card); tests: cube_stage7j_tests.cpp
 217	Emberwilde Captain	OK	all clauses compared with rows; damage = cards in hand (c2_g); tests: cube_stage7l_tests.cpp
 218	Flametongue Kavu	OK	all clauses compared with rows; must target itself when alone (c2_l); tests: cube_card_tests.cpp cube_stage2f_tests.cpp cube_stage2h_tests.cpp keyword_tests.cpp
-219	Headliner Scarlett	FIXED	all clauses compared with rows; later creature cannot block (c2_b). BUG c2-16: face up (documented limit), c2-4 (shared code); tests: cube_stage7w_tests.cpp
+219	Headliner Scarlett	FIXED	all clauses compared with rows; later creature cannot block (c2_b). BUG c2-16: exiled face up, now face down, c2-4 (shared code); tests: cube_stage7w_tests.cpp
 220	Pyrogoyf	OK	all clauses compared with rows; itself and Barrowgoyf (c2_g); tests: cube_stage7r_tests.cpp
 221	Fury	OK	all clauses compared with rows; divided 1/3, evoke sacrifices (c2_g,c2_i); tests: cube_stage7k_tests.cpp
 222	Thor, God of Thunder	FIXED	all clauses compared with rows; MV of X spells, adventures, prepare copies (c2_c,c2_k); ETB by rows+test. BUG c2-4 (shared code, not probed on this card); tests: cube_stage7o_tests.cpp
@@ -246,9 +246,9 @@ cube line	card	status	evidence
 246	Legion Extruder	OK	ETB 2 any target; {2},{T}, sacrifice ANOTHER artifact (alone: not activatable, c3_red); Golem 3/3 colorless [tests: cube_stage3c_tests/test_legion_extruder]
 247	Goblin Bombardment	OK	creature only, 1 damage any target [tests: cube_stage2f_tests/test_goblin_bombardment, cube_stage7g_tests/test_leovold]
 248	Underworld Breach	FIXED	c3-2 (escape as Adventure/split half/back face refused). Checked OK: exile three others, mana cost, kicker, returns to graveyard, lands excluded, sacrificed at each end step [tests: cube_stage7t_tests/test_underworld_breach, cube_stage7t_tests/test_atraxa, cube_stage7u_tests/test_nettlecyst]
-249	Fable of the Mirror-Breaker	FIXED	c3-3 and c3-4 for Reflection's token copies. Checked OK: chapters I-III, up to two discards, nonlegendary/another/you control, haste, end-step sacrifice. LIMIT: chapter III returns it under its owner's control (unproven, needs a control change) [tests: cube_stage7q_tests/test_fable]
+249	Fable of the Mirror-Breaker	FIXED	c3-3 and c3-4 for Reflection's token copies. Checked OK: chapters I-III, up to two discards, nonlegendary/another/you control, haste, end-step sacrifice. Chapter III returns it under the control of the one who controls the ability [tests: cube_stage7q_tests/test_fable]
 250	Sneak Attack	OK	{R}, may put one creature, haste, sacrificed next end step; Emrakul annihilates then shuffles (c3_more) [tests: cube_stage2h_tests/test_sneak_attack, cube_stage2h_tests/test_sneak_attack_one_card, cube_stage3a_tests/test_cathar_commando]
-251	The Legend of Roku	FIXED	c3-2 for chapter I's cards. Checked OK: three cards until end of your next turn incl. lands, one mana any color, transformed 4/4 firebending 4, {8} Dragon 4/4 flying firebending 4. LIMIT as 1249 for chapter III [tests: cube_stage7q_tests/test_legend_of_roku]
+251	The Legend of Roku	FIXED	c3-2 for chapter I's cards. Checked OK: three cards until end of your next turn incl. lands, one mana any color, transformed 4/4 firebending 4, {8} Dragon 4/4 flying firebending 4. Chapter III as for 1249 [tests: cube_stage7q_tests/test_legend_of_roku]
 252	Avacyn's Pilgrim	OK	{T}: Add {W}; types, cost, P/T compared with the text [tests: cube_stage7e_tests/test_brightglass_gearhulk, cube_card_tests/test_fixed_mana_sources]
 253	Birds of Paradise	OK	flying 0/1, one mana of any color [tests: cube_stage1_tests/test_any_color_sources]
 254	Delighted Halfling	OK	{C}; any-color mana refused for a nonlegendary spell, legendary spell resolves through Counterspell (c3_more) [tests: cube_stage1b_tests/test_delighted_halfling]
@@ -259,7 +259,7 @@ cube line	card	status	evidence
 259	Llanowar Elves	OK	{T}: Add {G}; types, cost, P/T compared with the text [tests: cube_stage2f_tests/test_natural_order, cube_card_tests/test_fixed_mana_sources]
 260	Noble Hierarch	OK	exalted as above (c3_green); G/W/U
 261	Sylvan Safekeeper	OK	sacrifice a land, your creature only, shroud until end of turn [tests: cube_stage3f_tests/test_sylvan_safekeeper]
-262	Badgermole Cub	FIXED	c3-7. Checked OK: earthbend 1 land creature with haste and counter, +{G} for tapped creatures and earthbent lands, nothing for non-mana taps, returns tapped after dying or exile (c3_green). LIMIT: returned under the owner's, not "your", control (701.66a; unproven) [tests: cube_stage8b_tests/test_badgermole_cub]
+262	Badgermole Cub	FIXED	c3-7. Checked OK: earthbend 1 land creature with haste and counter, +{G} for tapped creatures and earthbent lands, nothing for non-mana taps, returns tapped after dying or exile (c3_green). Returned under "your" control (701.66a) [tests: cube_stage8b_tests/test_badgermole_cub]
 263	Bristly Bill, Spine Sower	OK	landfall any creature target; {3}{G}{G} doubles on your creatures only [tests: cube_stage3b_tests/test_bristly_bill]
 264	Cankerbloom	OK	the three modes as three abilities with the same cost; proliferate permanents and players [tests: cube_stage7y_tests/test_cankerbloom]
 265	Environmental Scientist	OK	may search basic land, to hand, shuffle [tests: cube_stage2b_tests/test_enter_searches]
@@ -294,7 +294,7 @@ cube line	card	status	evidence
 294	Vaultborn Tyrant	OK	self or another with power 4+; token copy is an artifact and makes no copy (c3_tok) [tests: cube_stage7v_tests/test_vaultborn_tyrant]
 295	Woodfall Primus	OK	noncreature permanent, persist, counters annihilate then persists again (c3_misc) [tests: cube_stage7n_tests/test_woodfall_primus]
 296	Worldspine Wurm	OK	three 5/5 tramplers, shuffled in from anywhere [tests: cube_stage7n_tests/test_worldspine_wurm]
-297	Nissa, Who Shakes the World	LIMIT	c3-7: a Forest sacrificed for its own mana gives no extra {G} (documented limit). Checked OK: +{G} for your Forests, +1 up to one target, -8 emblem and tapped Forests [tests: cube_stage7s_tests/test_nissa]
+297	Nissa, Who Shakes the World	FIXED	c3-7: a Forest sacrificed for its own mana gives the extra {G} too. Checked OK: +{G} for your Forests, +1 up to one target, -8 emblem and tapped Forests [tests: cube_stage7s_tests/test_nissa]
 298	Once Upon a Time	OK	free only as your first spell of the game; look at five [tests: cube_stage7z_tests/test_once_upon_a_time]
 299	Tear Asunder	OK	unkicked and kicked targets differ, exile; kickable via Etali [tests: cube_stage7t_tests/test_tear_asunder]
 300	Green Sun's Zenith	OK	green, MV <= X, devoid excluded, shuffled into library (c3_green) [tests: cube_stage4b_tests/test_green_suns_zenith]
@@ -303,7 +303,7 @@ cube line	card	status	evidence
 303	Natural Order	OK	sacrifice green creature, search green creature [tests: cube_stage2f_tests/test_natural_order]
 304	Esika's Chariot	OK	two Cats, crew 4, attack trigger copies target token (Clue probed, c3_tok). A copied double-faced token would hit c3-3 [tests: cube_stage7u_tests/test_esikas_chariot]
 305	Fastbond	OK	any number of lands; 1 damage from the second land on, graveyard lands too (c3_more) [tests: cube_stage5a_tests/test_fastbond, cube_stage7e_tests/test_brightglass_gearhulk]
-306	Oath of Druids	OK	upkeep player decides, more creatures checked twice, Emrakul put in without an extra turn (c3_more). LIMIT: with two players the target is automatic [tests: cube_stage8b_tests/test_oath_of_druids]
+306	Oath of Druids	OK	upkeep player decides, more creatures checked twice, Emrakul put in without an extra turn (c3_more). With two players there is only one possible target, so it isn't asked for [tests: cube_stage8b_tests/test_oath_of_druids]
 307	Walking Ballista	OK	X counters, {4}, remove counter: 1 damage; a token copy is 0/0 and dies (c3_tok) [tests: cube_stage4b_tests/test_walking_ballista, cube_stage7u_tests/test_urzas_saga]
 308	Phyrexian Revoker	FIXED	c3-4 for token copies. Card itself OK: nonland names incl. back faces; stops loyalty, crew, mana, hand and cycling abilities (c3_misc) [tests: cube_stage7y_tests/test_phyrexian_revoker]
 309	Ultron, Artificial Malevolence	FIXED	c3-3 and c3-4 through its token copies. Checked OK: another nontoken artifact, may pay {2}, 2/2 Robot Villain only if not a creature, imprint of a Chrome Mox token, legend rule (c3_tok) [tests: cube_stage7v_tests/test_ultron]
@@ -365,7 +365,7 @@ cube line	card	status	evidence
 365	Iron Man Armor	FIXED	c4-9 (shared code, not probed on this card); ETB attach, +2/+1 flying, animate once ok: c4_b
 366	Nettlecyst	FIXED	c4-9 (shared code, not probed on this card); living weapon and count ok: c4_j
 367	Palantír of Orthanc	OK	probed: c4_h,c4_k
-368	The Fantasticar	LIMIT	token name only; animate and fourth-spell sacrifice ok: c4_n,c4_o
+368	The Fantasticar	OK	the token is listed under a name of its own; nothing in the cube asks for a token's name. Animate and fourth-spell sacrifice ok: c4_n,c4_o
 369	The One Ring	OK	probed: c4_m,c4_n
 370	Memory Jar	OK	probed: c4_h,c4_l
 371	The Mightstone and Weakstone	OK	probed: c4_n mana restriction; ETB modes: row and code read against text; meld irrelevant in cube
@@ -378,7 +378,7 @@ cube line	card	status	evidence
 378	Plagon, Lord of the Beach	OK	probed: c4_f
 379	Teferi, Time Raveler	FIXED	c4-6 (cascade); static vs normal casts, +1, -3 with/without/illegal target ok: c4_c
 380	Fractured Identity	FIXED	c4-8; exile, opponent-of-controller gets token, loyalty, ring copy ok: c4_b
-381	Teferi, Hero of Dominaria	LIMIT	+1 untaps only own lands; -3, -8 and emblem ok: c4_f
+381	Teferi, Hero of Dominaria	FIXED	+1 untaps any two lands; -3, -8 and emblem ok: c4_f
 382	Baleful Strix	OK	probed: c4_q
 383	Psychic Frog	FIXED	c4-1; damage to player, discard for counter, exile three for flying ok: c4_a,c4_m
 384	Ertai Resurrected	OK	probed: c4_f both modes
@@ -407,7 +407,7 @@ cube line	card	status	evidence
 407	Tidehollow Sculler	FIXED	c4-2; return, leaves-first exile ok: c4_g
 408	Cloak and Dagger, Entwined	FIXED	c4-3: c4_a
 409	Lingering Souls	OK	probed: c4_j flashback, c4_j cast
-410	Lurrus of the Dream-Den	FIXED	c4-5; once per turn, permanents only, timing ok: c4_c. LIMIT: companion; companion: tests/companion_tests.cpp
+410	Lurrus of the Dream-Den	FIXED	c4-5; once per turn, permanents only, timing ok: c4_c. Companion: tests/companion_tests.cpp
 411	Vindicate	OK	probed: c4_g
 412	Third Path Iconoclast	OK	probed: c4_d creature spell makes none; token: row and code read against text
 413	Traumatic Critique	OK	probed: c4_q
@@ -435,7 +435,7 @@ cube line	card	status	evidence
 435	Nadu, Winged Wisdom	OK	probed: c4_e
 436	Oko, Thief of Crowns	OK	probed: c4_e +1, -5; Food: row and code read against text
 437	Uro, Titan of Nature's Wrath	OK	probed: c4_e
-438	Tamiyo, Collector of Tales	LIMIT	+1 names limited to own cards; discard/sacrifice static ok c4_l; -3: row and code read against text
+438	Tamiyo, Collector of Tales	FIXED	+1 names any nonland card: the names of your own cards, or "any other name", which finds nothing; discard/sacrifice static ok c4_l; -3: row and code read against text
 439	Thopter Foundry	OK	probed: c4_h
 440	Raffine, Scheming Seer	OK	probed: c4_e,c4_h
 441	Norman Osborn	OK	probed: c4_m unblockable, c4_l back-face reduction; connive and mayhem: row and code read against text
@@ -456,7 +456,7 @@ cube line	card	status	evidence
 456	Creeping Tar Pit	OK	enters tapped, mana c5_lands; unblockable, 3 damage, summoning sick when new: c5_misc2; 7h tests
 457	Darkslick Shores	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): This land enters tapped unless you control two or fewer other lands. {T}: Add {U} or {B}.
 458	Hidden Lair	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}: Add {C}. {T}: Add {U} or {B}. Activate only if this land entered this turn or if you control a basic land.
-459	Sunken Ruins	LIMIT	both abilities and all options c5_lands; the {U/B} payment colour is not offered in the action list (c5-6); c5_misc3
+459	Sunken Ruins	OK	both abilities and all options c5_lands; the action list leaves out some ways to pay {U/B} (c5-6), the move builder has them all; c5_misc3
 460	Undercity Sewers	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {B}.) This land enters tapped. When this land enters, surveil 1. (Look at the top card of your library. You may put it into
 461	Underground Sea	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {B}.)
 462	Watery Grave	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): ({T}: Add {U} or {B}.) As this land enters, you may pay 2 life. If you don't, it enters tapped.
@@ -539,7 +539,7 @@ cube line	card	status	evidence
 539	Polluted Delta	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.
 540	Prismatic Vista	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield, then shuffle.
 541	Scalding Tarn	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
-542	Shelldock Isle	FIXED	hideaway, library 20 or fewer, cast on either turn, X=0: ok; c5-7 (hidden land, Adventure, other half not playable; land part is a documented limit); c5_misc + 7y tests
+542	Shelldock Isle	FIXED	hideaway, library 20 or fewer, cast on either turn, X=0: ok; c5-7 (hidden land, Adventure, other half not playable; a hidden land can be played on your turn); c5_misc + 7y tests
 543	Shifting Woodland	OK	tapped condition c5_lands; delirium, copies of planeswalker, creature, legend, Aura, land, Saga, revert; c5_misc + 7v tests; c5_combat
 544	Starting Town	OK	turns 1-4, extra turn c5_misc2; {C} and any colour for 1 life c5_lands
 545	Strip Mine	OK	mana c5_lands; destroys a basic, sacrificed as cost; c5_misc4

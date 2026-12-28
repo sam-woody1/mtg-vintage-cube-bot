@@ -12,11 +12,11 @@ Goal: the engine plays by the rules, so training and benchmarks measure play and
 
 | Verdict | Rules | Cards |
 |---|---|---|
-| Right (`OK`) | 1,051 | 564 |
-| Was wrong or missing, now fixed (`FIXED`) | 121 | 90 |
-| Known limit (`LIMIT`) | 30 | 8 |
+| Right (`OK`) | 1,059 | 566 |
+| Was wrong or missing, now fixed (`FIXED`) | 126 | 96 |
+| Done differently, with no effect these cards can show (`LIMIT`) | 13 | 0 |
 | Only a definition (`DEF`) | 413 | |
-| Can't come up with two players and these cards (`NA`) | 1,568 | |
+| Can't come up with two players and these cards (`NA`) | 1,572 | |
 
 The table includes the 110 cards added for the MTGO Vintage Cube on 2026-12-27 (`add` in the card table). They came
 after the audit: each has a test and was read twice against its text by whoever wrote it, not by separate auditors.
@@ -115,12 +115,28 @@ describing the card crashed it. That is fixed.
 - **Endless loops** (104.4b): a loop in which every step is forced ends the game in a draw. The engine compares positions
   after 100 actions without a choice.
 
+A second round the same day closed what was left:
+
+- **Order in the graveyard** (404.3): the owner of several creature cards put into a graveyard together chooses their
+  order, which only Corpse Dance and Shallow Grave look at. So a player is asked only if they own one of those or have
+  seen one, and the opponent isn't shown that they were asked.
+- **Loops somebody could stop** (733.3 to 733.6): after 300 actions in one turn, a position that comes up again bars the
+  choice that led around: the active player has to choose differently, or the other player if the active one had no
+  choice in it. Passing and declining are never barred. Untapping Basalt Monolith with its own mana for ever is over now.
+- **Loops that only gain** (733.4): a loop without choices in which only life, mana, energy, experience or +1/+1 counters
+  grow is a draw too, after 50 rounds.
+- **Tamiyo, Collector of Tales** can name a card its controller doesn't have ("any other name").
+- **Timestamps** (613.7m): of permanents that enter together, the active player's are older.
+- Several notes in the tables were out of date and have been corrected; the engine had those rules right already.
+
 ## Known limits
 
 **Things training code must handle**
-- The engine has no turn limit. It ends a loop only if every step is forced. If a player could stop a loop but doesn't,
-  or something changes each round (life, counters), the game goes on, so a harness still needs a cap on actions. The
-  rule that a player must make a different choice to end such a loop (733.4 to 733.6) isn't enforced.
+- The engine has no turn limit. A loop that changes something by a player's choice (gaining life each time around, say)
+  goes on for as long as they like, as the rules allow, so a harness still needs a high cap on actions. A loop longer than
+  about 2,000 actions, or one that spans turns, isn't recognised.
+- A client that keeps showing the opponent's view while a player is being asked for a graveyard order could give the
+  question away by the pause or the changed order. Show a new view when somebody decides something.
 - `Battle` holds both hands and libraries, so never give a model the raw state. Build the observation from
   `view_for` (`player_view.h`), and leave out the request IDs in the listed actions.
 - `known_hand_cards` lists only cards that are certain. After an unseen card goes from hand to library it lists none of
@@ -132,10 +148,10 @@ describing the card crashed it. That is fixed.
 - Listing the actions takes most of the running time, and gets slower as the board grows.
 
 **Rules that aren't modelled**
-- In a mana ability used while paying, damage that would have to be divided among prevention effects at that moment
-  can't be; that way of paying is refused, and the mana can be made before the spell instead.
-- The owner of several cards put into a graveyard together doesn't choose their order (404.3). Only Corpse Dance and
-  Shallow Grave could tell.
+- A player isn't asked for a graveyard order just because the opponent has Corpse Dance or Shallow Grave: that would tell
+  them. If they later get to use that card themselves, earlier cards lie in the order they were put there.
+- Of permanents one player puts onto the battlefield together, the engine decides which is older. No two cards were found
+  for which it matters.
 - Figure of Fable's "protection from each of your opponents" stays with whoever activated it if the creature changes
   hands. The rules can be read either way.
 - Some kinds of token have a slightly different name from the printed one (such as "Construct", "White Cat" and
@@ -147,10 +163,10 @@ describing the card crashed it. That is fixed.
 |---|---|
 | Release build | no warnings |
 | CTest | 40 of 40 pass |
-| Engine tests | 19,052 checks, 0 failures |
+| Engine tests | 19,402 checks, 0 failures |
 | Rules audit suite (new, [tests/rules_audit](../card-game/tests/rules_audit/README.md)) | 8,023 checks, 0 failures |
 | Random games | 1,320 games of up to 40 turns before the new cards, 720 of up to 30 turns with them, 0 failures |
-| Random games with every move built step by step, or comparing the builder with the list | about 1,300 games of up to 30 turns, 0 failures |
+| Random games with every move built step by step, or comparing the builder with the list | about 1,850 games of up to 30 turns, 0 failures |
 | Every pair of cards | 152,628 short games before the new cards, then all 66,825 pairs that include one, 0 failures |
 
 The audit suite holds the checks made during the audit, so the fixes stay fixed. It includes 4,000 random combats

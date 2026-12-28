@@ -187,6 +187,15 @@ std::optional<View> without_id(std::optional<View> view) {
 
 void show_choice(const Battle& b, player_view& view) {
     const auto decision = current_decision(b);
+    // Being asked for the order of a graveyard says something about a player's cards: the opponent sees the game as if
+    // it were answered (graveyard_order.h).
+    if (const int asked = graveyard_order_player(b); asked >= 0 && asked == decision.player && asked != view.viewer) {
+        Battle answered = b;
+        auto& orders = answered.graveyard_orders;
+        orders.erase(std::remove_if(orders.begin(), orders.end(), [&](const auto& each) { return each.player == asked; }), orders.end());
+        show_choice(answered, view);
+        return;
+    }
     view.deciding = decision.player;
     if (const auto& resolving = b.priority.resolving) {
         // The permanents and graveyard cards picked are announced; a card in a hand or library only its owner picked.

@@ -1,9 +1,11 @@
 // Simplifications that are gone: proliferating players is a choice, mana can be made while a spell or ability is being
-// paid for, and a loop of mandatory actions is a draw.
+// paid for, loops end as the rules say, and cards put into a graveyard together are put in order.
 #include "endless_loops.h"
+#include "graveyard_order.h"
 #include "game_actions.h"
 #include "move_builder.h"
 #include "mtgo_support.h"
+#include "player_view.h"
 
 #include <functional>
 #include <set>
@@ -229,11 +231,237 @@ void test_loops(const std::vector<card>& deck, const std::vector<card>& all) {
             if (!apply_game_action(f.b, *chosen)) break;
             most_mandatory = std::max(most_mandatory, f.b.actions_since_choice);
         }
-        if (way_out) report(f.b.winner == -1 && actions == 3000, name, "not a draw while a player could choose another target");
+        if (way_out) report(f.b.winner != draw_result && f.you.battlefield.empty() && fixture::in(f.b.exile, "Goblin Bombardment"), name,
+                            "whoever could choose another target has to, in the end");
         else report(f.b.step == turn_step::game_over && f.b.winner == draw_result && actions < 400, name,
                     "a loop of mandatory actions is a draw");
         report(most_mandatory > 100, name, "the loop went on");
     }
+    {   // The same loop, gaining a life each time around: nothing ends it, so it is a draw as well.
+        fixture f(deck, all);
+        for (auto& player : f.b.players) player.hand.clear(), player.graveyard.clear();
+        card dragon = f.get("Grizzly Bear");
+        const card binding = f.get("Leyline Binding");
+        dragon.card_name = "Loop Dragon";
+        dragon.effects = binding.effects;
+        dragon.triggers = binding.triggers;
+        for (auto& each : dragon.effects) {
+            target_alternative enchantment;
+            enchantment.types = {card_type::enchantment};
+            each.filter.alternatives = {enchantment};
+        }
+        effect gain;
+        gain.event = effect_event::triggered;
+        gain.action = effect_action::gain_life;
+        gain.amount = 1;
+        gain.target = target_kind::you;
+        gain.ability_index = dragon.effects.front().ability_index;
+        dragon.effects.push_back(gain);
+        const int id = add_to_graveyard(f.b, 0, dragon);
+        report(f.put(0, "Animate Dead", pool_of(0, 0, 1, 0, 0, 1), {on_card(id)}) != 0, name, "Animate Dead");
+        int actions = 0;
+        for (; actions < 5000 && f.b.step != turn_step::game_over; ++actions)
+            if (!apply_game_action(f.b, legal_game_actions(f.b).front())) break;
+        report(f.b.winner == draw_result && f.me.life > 60 && actions > 300, name, "a loop that only gains life is a draw");
+    }
+    {   // Basalt Monolith untaps itself with its own mana. Nothing changes, so its controller has to stop.
+        fixture f(deck, all);
+        for (auto& player : f.b.players) player.hand.clear(), player.graveyard.clear();
+        const int monolith = f.field(0, "Basalt Monolith");
+        engine_detail::grant_priority(f.b, 0);
+        int actions = 0, mana = 0;
+        const int turn = f.b.turn_number;
+        bool stopped = false;
+        for (; actions < 3000 && f.b.turn_number == turn && !stopped; ++actions) {
+            const auto choices = legal_game_actions(f.b);
+            if (choices.empty()) break;
+            const game_action* chosen = nullptr;
+            for (const auto& each : choices) {
+                if (f.me.mana.total() == 0 && std::holds_alternative<mana_action>(each.payload)) chosen = &each;
+                if (f.b.priority.stack.empty() && std::holds_alternative<activate_action>(each.payload)) chosen = &each;
+            }
+            if (!chosen && f.b.priority.stack.empty()) { stopped = true; break; }
+            if (!chosen) chosen = &choices.front();
+            if (std::holds_alternative<mana_action>(chosen->payload)) ++mana;
+            const auto taken = *chosen;
+            report(is_legal_game_action(f.b, taken), name, "what is listed is legal");
+            if (!apply_game_action(f.b, taken)) break;
+        }
+        report(stopped && mana > 50 && actions < 600 && f.b.winner == -1, name, "a loop of a player's own choices has to end");
+        report(f.find(monolith) && !legal_game_actions(f.b).empty(), name, "they can go on in another way");
+        move_builder build(f.b);
+        while (!build.finished()) build.choose(0);
+        report(is_legal_game_action(f.b, build.action()), name, "building a move leaves the loop out too");
+        f.next_turn_of(0);
+        report(apply_game_action(f.b, legal_game_actions(f.b).front()), name, "the game goes on");
+        report(f.b.loop_bans == nullptr && f.b.barred_results == nullptr, name, "a new turn: nothing is barred");
+    }
+}
+
+// Which of the cards put into a graveyard together is on top matters to Corpse Dance and Shallow Grave (rule 404.3).
+void test_graveyard_order(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "graveyard order";
+    enum class where { nowhere, mine, theirs_unseen, theirs_seen, theirs_buried };
+    const auto killed = [&](where dance, bool same = false) {
+        auto f = std::make_unique<fixture>(deck, all);
+        for (auto& player : f->b.players) player.hand.clear(), player.graveyard.clear();
+        f->stock(0, dance == where::mine ? "Corpse Dance" : "Swamp");
+        const bool theirs = dance == where::theirs_unseen || dance == where::theirs_seen;
+        const int held = f->hold(1, theirs ? "Shallow Grave" : "Swamp");
+        if (dance == where::theirs_seen) f->you.hand_seen_by_opponent.push_back(held);
+        if (dance == where::theirs_buried) f->bury(1, "Shallow Grave");
+        f->field(0, "Grizzly Bear");
+        f->field(0, same ? "Grizzly Bear" : "Myr Battlesphere");
+        f->field(1, "Grizzly Bear");
+        f->field(1, "Myr Battlesphere");
+        report(f->put(0, "Damnation", pool_of(0, 0, 2, 0, 0, 2)) != 0 && pass_pair(f->b), name, "Damnation");
+        return f;
+    };
+    for (const where dance : {where::nowhere, where::theirs_unseen})
+        report(graveyard_order_player(killed(dance)->b) != 0, name, "nobody is asked, nor told that the opponent has such a card");
+    for (const where dance : {where::theirs_seen, where::theirs_buried})
+        report(graveyard_order_player(killed(dance)->b) == 0 || graveyard_order_player(killed(dance)->b) == 1, name, "a card both know of");
+    report(graveyard_order_player(killed(where::mine, true)->b) == -1, name, "two of the same card: no choice");
+
+    const auto f = killed(where::mine);
+    const auto without = killed(where::nowhere);
+    const auto view = event_choice_for(f->b, 0);
+    report(view && view->kind == event_choice_kind::graveyard_order && view->options.size() == 3 && !event_choice_for(f->b, 1), name,
+           "the owner of Corpse Dance is asked");
+    report(format_player_view(view_for(f->b, 1)) == format_player_view(view_for(without->b, 1)), name, "the opponent sees nothing of it");
+    report(view_for(f->b, 0).event.has_value() && view_for(f->b, 0).deciding == 0, name, "its owner does");
+    report(current_decision(f->b).kind == decision_kind::game_event && legal_game_actions(f->b).size() == 3, name, "three answers");
+    if (!view) return;
+    const auto on_top = [&] {
+        const auto& cards = f->me.graveyard;
+        return std::find_if(cards.rbegin(), cards.rend(), [](const card_instance& each) { return each.source->has_type(card_type::creature); });
+    };
+    const int second = view->options[1].source_id;
+    report(on_top()->id == view->options[0].source_id, name, "the first is on top now");
+    report(!choose_game_event(f->b, 0, view->id, 3) && !choose_game_event(f->b, 1, view->id, 0), name, "refused");
+    report(apply_game_action(f->b, {0, game_event_action{view->id, 1}}), name, "the other one on top");
+    report(on_top()->id == second && graveyard_order_player(f->b) == -1 && f->me.graveyard.size() == 3, name, "it is on top");
+    const std::string top = on_top()->source->card_name;
+    report(f->b.next_event_choice_id == without->b.next_event_choice_id, name, "nothing the opponent could count has gone up");
+    f->next_turn_of(0);
+    report(f->put(0, "Shallow Grave", pool_of(0, 0, 1, 0, 0, 1)) != 0 && pass_pair(f->b), name, "Shallow Grave");
+    report(std::any_of(f->me.battlefield.begin(), f->me.battlefield.end(), [&](const permanent& each) { return each.source->card_name == top; }),
+           name, "the one put on top returns");
+
+    // Three cards: one after another, or leaving the rest as it is.
+    for (const bool leave : {false, true}) {
+        fixture g(deck, all);
+        for (auto& player : g.b.players) player.hand.clear(), player.graveyard.clear();
+        g.stock(0, "Shallow Grave");
+        std::vector<int> ids;
+        for (const char* each : {"Grizzly Bear", "Myr Battlesphere", "Walking Ballista"}) ids.push_back(g.hold(0, each));
+        g.hold(0, "Swamp");
+        std::vector<zone_move> moves;
+        for (const auto& each : g.me.hand) moves.push_back({each.id, {zone::graveyard}, true});
+        engine_detail::move_cards_simultaneously(g.b, moves);
+        const auto pick = [&](const std::string& what) {
+            const auto now = event_choice_for(g.b, 0);
+            if (!now) return false;
+            for (std::size_t i = 0; i < now->options.size(); ++i)
+                if (now->options[i].description.find(what) == 0) return choose_game_event(g.b, 0, now->id, static_cast<int>(i));
+            return false;
+        };
+        report(pick("Grizzly Bear") && pick(leave ? "leave" : "Myr Battlesphere") && graveyard_order_player(g.b) == -1, name, "put in order");
+        std::vector<std::string> order;
+        for (const auto& each : g.me.graveyard) if (each.source->has_type(card_type::creature)) order.push_back(each.source->card_name);
+        report(order == (leave ? std::vector<std::string>{"Myr Battlesphere", "Walking Ballista", "Grizzly Bear"}
+                               : std::vector<std::string>{"Walking Ballista", "Myr Battlesphere", "Grizzly Bear"}), name, "the order chosen");
+        report(g.me.graveyard.size() == 4, name, "nothing is lost");
+    }
+}
+
+// Random games full of creatures, sweepers and both cards. Whenever a player is asked for an order, the opponent's view is
+// the one they would have without the question; only the player who has such a card, or has seen one, is asked.
+void test_random_orders(const std::vector<card>& all) {
+    const std::string name = "graveyard order in random games";
+    std::map<std::string, card> by_name;
+    for (const auto& each : all) if (!each.is_face && !each.token) by_name.emplace(each.card_name, each);
+    const char* const sweepers[] = {"Damnation", "Toxic Deluge", "Balance"};
+    const char* const creatures[] = {"Grizzly Bear", "Myr Battlesphere", "Walking Ballista", "Snapcaster Mage", "Emrakul, the Aeons Torn",
+                                     "Griselbrand", "Dark Confidant", "Blightsteel Colossus"};
+    int asked = 0, shown = 0, wrong = 0, reordered = 0;
+    for (unsigned seed = 1; seed <= 24; ++seed) {
+        std::mt19937 rng(seed);
+        std::vector<card> decks[2];
+        for (int player = 0; player < 2; ++player) {
+            // In a third of the games only one player has the cards that care.
+            const bool has = seed % 3 != 0 || player == 0;
+            for (int i = 0; i < 40; ++i) {
+                const auto found = by_name.find(i % 8 == 0 ? (has ? (i % 16 ? "Corpse Dance" : "Shallow Grave") : "Swamp")
+                                                : i % 4 == 1 ? sweepers[rng() % 3] : i % 4 == 3 ? "Swamp" : creatures[rng() % 8]);
+                if (found != by_name.end()) decks[player].push_back(found->second);
+            }
+        }
+        Battle b;
+        start_battle(b, decks[0], decks[1], seed, static_cast<int>(seed % 2));
+        for (int n = 0; n < 500 && b.step != turn_step::game_over; ++n) {
+            const auto decision = current_decision(b);
+            if (decision.kind == decision_kind::priority && b.step >= turn_step::main1) b.players[decision.player].mana = {6, 6, 6, 6, 6, 6};
+            const int player = graveyard_order_player(b);
+            if (player >= 0) {
+                ++asked;
+                Battle without = b;
+                auto& orders = without.graveyard_orders;   // the opponent may have a question of their own coming
+                orders.erase(std::remove_if(orders.begin(), orders.end(), [&](const auto& each) { return each.player == player; }), orders.end());
+                if (format_player_view(view_for(b, 1 - player)) != format_player_view(view_for(without, 1 - player))) ++shown;
+                if (seed % 3 == 0 && player == 1 && fixture::in(b.players[0].graveyard, "Corpse Dance") == 0 &&
+                    fixture::in(b.players[0].graveyard, "Shallow Grave") == 0 && b.priority.stack.empty() && b.exile.empty() &&
+                    b.players[0].hand_seen_by_opponent.empty() && b.players[0].library_seen_by[1].empty()) ++wrong;
+                move_builder build(b);
+                while (!build.finished()) build.choose(rng() % build.options().size());
+                const auto before = b.players[player].graveyard;
+                const auto more = b.graveyard_orders.size();
+                if (!apply_game_action(b, build.action())) { ++wrong; break; }
+                const auto& after = b.players[player].graveyard;
+                if (after.size() != before.size() || b.graveyard_orders.size() > more) ++wrong;
+                for (std::size_t i = 0; i < before.size() && i < after.size(); ++i) if (before[i].id != after[i].id) { ++reordered; break; }
+                continue;
+            }
+            const auto actions = legal_game_actions(b);
+            if (actions.empty()) { ++wrong; break; }
+            std::size_t at = rng() % actions.size();
+            if (decision.kind == decision_kind::opening_hand) at = 0;
+            if (!apply_game_action(b, actions[at])) { ++wrong; break; }
+        }
+    }
+    report(asked > 30 && reordered > 10, name, "it comes up often enough");
+    if (asked <= 30 || reordered <= 10) std::cout << "asked " << asked << ", reordered " << reordered << "\n";
+    report(shown == 0, name, "the opponent sees nothing of it");
+    report(wrong == 0, name, "nothing goes wrong");
+}
+
+// Permanents that enter together: the active player's are older (rule 613.7m).
+void test_entering_together(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "entering together";
+    for (const bool mine_first : {false, true}) {
+        fixture f(deck, all);
+        const int mine = f.bury(0, "Grizzly Bear"), theirs = f.bury(1, "Grizzly Bear");
+        std::vector<zone_move> moves{{theirs, {zone::battlefield}}, {mine, {zone::battlefield}}};
+        if (mine_first) std::swap(moves[0], moves[1]);
+        const int active = f.b.active_player;
+        engine_detail::move_cards_simultaneously(f.b, moves);
+        report(f.b.players[active].battlefield.back().timestamp < f.b.players[1 - active].battlefield.back().timestamp, name,
+               "in turn order, however they were listed");
+    }
+}
+
+// "Choose a nonland card name": also one that none of your cards has.
+void test_any_name(const std::vector<card>& deck, const std::vector<card>& all) {
+    const std::string name = "Tamiyo, Collector of Tales";
+    fixture f(deck, all);
+    const int tamiyo = f.field(0, name);
+    for (int i = 0; i < 4; ++i) f.stock(0, "Lightning Bolt");
+    report(f.activate(0, tamiyo, 1) && pass_pair(f.b), name, "+1");
+    const auto view = event_choice_for(f.b, 0);
+    report(view && view->options.back().source_id == 0 && view->options.back().description == "any other name", name, "offered");
+    const auto before = f.me.graveyard.size();
+    report(view && choose_game_event(f.b, 0, view->id, static_cast<int>(view->options.size()) - 1), name, "chosen");
+    report(f.me.graveyard.size() == before + 4, name, "all four into the graveyard");
 }
 }
 
@@ -243,4 +471,8 @@ void run_exact_rules_tests(const std::vector<card>& deck, const std::vector<card
     test_mana_while_casting(deck, all);
     test_building_moves(deck, all);
     test_loops(deck, all);
+    test_graveyard_order(deck, all);
+    test_random_orders(all);
+    test_entering_together(deck, all);
+    test_any_name(deck, all);
 }

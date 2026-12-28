@@ -239,8 +239,8 @@ enum class effect_action {
     // only player counters in the engine; choosing them never hurts the controller).
     proliferate,
     // Lane V, hideaway: "you may play the exiled card without paying its mana cost": the card the
-    // source's hideaway exiled, if still in exile, may be cast now (cast_during_resolution). A land
-    // card can't be played this way here.
+    // source's hideaway exiled, if still in exile, may be played now (cast_during_resolution); a land
+    // only on its player's turn with a land play left.
     play_hidden,
     // Lane W: cards exiled with the source (link 'exiled_with_source') and marked exiled cards.
     exile_it_from_graveyard, // "you may exile that card from your graveyard": the card the trigger's event

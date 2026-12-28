@@ -1,5 +1,6 @@
 #include "event_choice.h"
 #include "battle.h"
+#include "graveyard_order.h"
 #include "static_abilities.h"
 #include "zones.h"
 
@@ -7,17 +8,20 @@
 #include <map>
 
 int event_choice_player(const Battle& b) {
+    if (const int player = graveyard_order_player(b); player >= 0) return player;
     return b.step != turn_step::game_over && !b.zone_moves && b.pending_event_choice ?
         b.pending_event_choice->player : -1;
 }
 
 std::optional<event_choice> event_choice_for(const Battle& b, int viewer) {
     if (viewer < 0 || event_choice_player(b) != viewer) return std::nullopt;
-    return b.pending_event_choice;
+    return graveyard_order_player(b) >= 0 ? engine_detail::graveyard_order_choice(b) : b.pending_event_choice;
 }
 
 bool choose_game_event(Battle& b, int player, int request_id, int selection,
                        const std::vector<int>& distribution) {
+    if (player >= 0 && graveyard_order_player(b) == player)
+        return distribution.empty() && engine_detail::answer_graveyard_order(b, request_id, selection);
     if (player < 0 || event_choice_player(b) != player || selection < 0 ||
         b.pending_event_choice->id != request_id) return false;
     bool accepted = false;

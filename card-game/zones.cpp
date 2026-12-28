@@ -2,6 +2,7 @@
 #include "rng.h"
 #include "auras.h"
 #include "battle.h"
+#include "graveyard_order.h"
 #include "continuous_effects.h"
 #include "casting_permissions.h"
 #include "static_abilities.h"
@@ -441,6 +442,22 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     std::vector<int> left_battlefield;
     int exile_batch = 0;   // "one or more cards are put into exile": these cards together
     int discard_batch = 0;   // lane T: "one or more cards are discarded"
+    // Those entering at the same time get their timestamps in turn order (rule 613.7m).
+    std::vector<std::size_t> entering;
+    for (std::size_t i = 0; i < batch.moves.size(); ++i)
+        if (batch.moves[i].move.destination.area == zone::battlefield) entering.push_back(i);
+    if (entering.size() > 1) {
+        std::vector<planned_zone_move> in_turn;
+        for (const bool active : {true, false})
+            for (std::size_t i : entering) {
+                const auto from = locate_card(b, batch.moves[i].move.object_id);
+                const int to = batch.moves[i].move.destination.controller;
+                const int controller = to >= 0 || !from ? to : identity_at(b, *from).owner;
+                if ((controller == b.active_player) == active) in_turn.push_back(batch.moves[i]);
+            }
+        for (std::size_t i = 0; i < entering.size(); ++i) batch.moves[entering[i]] = std::move(in_turn[i]);
+    }
+    std::vector<int> buried;   // put into graveyards
     // They leave at the same time: each as it was while all were still there.
     for (const auto& plan : batch.moves)
         if (const permanent* leaving = find_permanent(b, plan.move.object_id);
@@ -464,7 +481,10 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         const int owner = identity_at(b, *from).owner;
         const int id = move(b, *from, plan.move.destination);
         ids.push_back(id);
-        if (destination == zone::graveyard) b.graveyard_arrivals.push_back(id);   // MTGO cube
+        if (destination == zone::graveyard) {
+            b.graveyard_arrivals.push_back(id);   // MTGO cube
+            buried.push_back(id);
+        }
         // Abilities that triggered on its leaving follow the card to where it went ("return it").
         for (auto& waiting : b.priority.pending)
             if (waiting.event_object_id == plan.move.object_id) waiting.event_moved_id = id;
@@ -528,6 +548,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         raise_event(b, event);
         if (lore > 0) raise_lore_counters(b, event.object_id, 0);
     }
+    if (buried.size() > 1) ask_graveyard_order(b, buried);
     // "Shuffle it into its owner's library instead": once for each library. After the
     // events, which find the cards by the object IDs a shuffle deals out again.
     for (int player = 0; player < 2; ++player)
