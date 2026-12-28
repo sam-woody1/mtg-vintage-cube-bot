@@ -267,6 +267,44 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         f.resolve();
         report(f.count(1, "Fish") == 0 && f.in(f.me.graveyard, name), name, "no Fish if the spell doesn't resolve");
     }
+    {   // "For as long as this creature remains" ends when it phases out (rule 702.26f), and doesn't start again.
+        const std::string name = "Talon Gates of Madara and The Wondrous Wasp";
+        fixture f(deck, all);
+        f.next_turn_of(1);
+        const int swift = f.field(0, "Monastery Swiftspear");
+        f.put(1, "The Wondrous Wasp", any_mana());
+        pass_pair(f.b);
+        report(f.aim(1, {on(swift)}), name, "the Wasp stings a creature");
+        f.resolve();
+        report(!f.keyword_of(swift, keyword::haste), name, "it has no abilities");
+        const int wasp = f.first(1, "The Wondrous Wasp");
+        report(f.activate(0, f.hold(0, "Talon Gates of Madara"), 2, pool_of(0, 0, 0, 0, 0, 4)) && f.aim(0, {on(wasp)}), name, "phase the Wasp out");
+        f.resolve();
+        report(!f.find(wasp) && f.keyword_of(swift, keyword::haste), name, "its abilities are back");
+        f.next_turn_of(0);
+        f.next_turn_of(1);
+        report(f.find(wasp) && f.keyword_of(swift, keyword::haste), name, "also once the Wasp has phased in");
+    }
+    {
+        const std::string name = "Bonecrusher Giant";
+        fixture f(deck, all);
+        const int giant = f.field(0, name);
+        report(f.put(0, "Mutagenic Growth", pool_of(0, 0, 0, 0, 1, 0), {on(giant)}) > 0, name, "your own spell targets it");
+        f.resolve();
+        report(f.me.life == 18, name, "2 damage to you");
+    }
+    {
+        const std::string name = "Phyrexian Dragon Engine";
+        fixture f(deck, all);
+        const int engine = f.bury(0, name);
+        f.me.hand.clear();
+        for (int i = 0; i < 8; ++i) f.stock(0, "Island");
+        report(f.activate(0, engine, 2, pool_of(0, 0, 0, 2, 0, 3)), name, "unearthed with no cards in hand");
+        pass_pair(f.b);
+        pass_pair(f.b);
+        f.answer(0, true);
+        report(f.me.hand.size() == 3, name, "an empty hand may be discarded for three cards");
+    }
     {   // Connive with the creature gone (rule 701.50b): its controller still draws and discards.
         const std::string name = "Ledger Shredder";
         fixture f(deck, all);

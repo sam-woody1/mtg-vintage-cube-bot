@@ -38,7 +38,7 @@ rule	status	evidence
 103.1c	NA	multiplayer/variant/tournament rule; engine is two-player only
 103.2	NA	no sideboards
 103.2a	NA	no sideboards
-103.2b	LIMIT	companions (Lurrus, Lutri, Zirda) are not implemented as companions, only as main-deck cards; documented; no sideboard in scope
+103.2b	FIXED	tests/companion_tests.cpp
 103.2c	NA	Commander/sticker/Conspiracy Draft
 103.2d	NA	Commander/sticker/Conspiracy Draft
 103.2e	NA	Commander/sticker/Conspiracy Draft
@@ -50,7 +50,7 @@ rule	status	evidence
 103.4c	NA	multiplayer/variant/tournament rule; engine is two-player only
 103.4d	NA	multiplayer/variant/tournament rule; engine is two-player only
 103.4e	NA	multiplayer/variant/tournament rule; engine is two-player only
-103.5	LIMIT	draw 7, London mulligan, bottom N, keep-0 all right (probe r1_start); each player declares all mulligans before the other instead of in rounds: only the information order differs
+103.5	FIXED	tests/rules_gaps_tests.cpp (mulligans in rounds)
 103.5a	NA	multiplayer/variant/tournament rule; engine is two-player only
 103.5b	NA	no card with "any time you could mulligan" (grep Oracle text)
 103.5c	NA	multiplayer/variant/tournament rule; engine is two-player only
@@ -71,7 +71,7 @@ rule	status	evidence
 104.2c	NA	multiplayer/variant/tournament rule; engine is two-player only
 104.2d	NA	multiplayer/variant/tournament rule; engine is two-player only
 104.3	DEF	introduction
-104.3a	LIMIT	no concede action; a bot or harness can stop a game itself
+104.3a	FIXED	lose_game(b, player) is how a harness has a player concede; it is never a listed action
 104.3b	OK	state_actions.cpp; probe r1_life, r1_last2 (also negative life)
 104.3c	OK	probe r1_life (Ancestral, 1 card left), r1_start
 104.3d	OK	probe r1_life (Blightsteel), r1_last2
@@ -334,8 +334,8 @@ rule	status	evidence
 116.2d	NA	no such text (grep)
 116.2e	NA	no such text (grep)
 116.2f	NA	no suspend card (grep)
-116.2g	LIMIT	companion not implemented (see 103.2b)
-116.2h	NA	no foretell card (grep)
+116.2g	FIXED	tests/companion_tests.cpp
+116.2h	OK	foretell: tests/cube_mtgo6_tests.cpp
 116.2i	NA	no planar die, conspiracy or Room (grep)
 116.2j	NA	no planar die, conspiracy or Room (grep)
 116.2k	OK	plot: probe r1_priority
@@ -345,7 +345,7 @@ rule	status	evidence
 117.1a	OK	timing: probe r1_priority; Teferi: sorcery timing
 117.1b	OK	timing: probe r1_priority; Teferi: sorcery timing
 117.1c	OK	timing: probe r1_priority; Teferi: sorcery timing
-117.1d	LIMIT	mana must be in the pool before casting: no mana abilities during a cast; when a payment is asked at resolution they can be used (probe r1_misc, Mana Leak)
+117.1d	FIXED	tests/rules_gaps_tests.cpp (mana is made first, but the cost is locked in as if it were made during the cast)
 117.2	DEF	automatic things; covered by 117.5
 117.2a	DEF	automatic things; covered by 117.5
 117.2b	DEF	automatic things; covered by 117.5
@@ -372,7 +372,7 @@ rule	status	evidence
 118.13b	FIXED	r1-13
 118.13c	NA	no special action with such a cost
 118.14	OK	Black Widow is the only card; code read casting_permissions.cpp, not probed
-118.2	LIMIT	as 117.1d
+118.2	FIXED	tests/rules_gaps_tests.cpp (mana is made first, but the cost is locked in as if it were made during the cast)
 118.3	OK	probe r1_costs, r1_x (life, partial payment refused)
 118.3a	OK	probe r1_costs, r1_x (life, partial payment refused)
 118.3b	OK	probe r1_costs, r1_x (life, partial payment refused)
@@ -457,7 +457,7 @@ rule	status	evidence
 121.6b	OK	Hullbreacher, also with an empty library: probe r1_draw
 121.6c	NA	no replaced draw with an action on the card
 121.7	OK	draw_replacement_tests.cpp
-121.8	LIMIT	no draw can occur while a spell is being cast (mana first)
+121.8	FIXED	tests/rules_gaps_tests.cpp (mana is made first, but the cost is locked in as if it were made during the cast)
 121.9	OK	miracle (Metamorphosis Fanatic): first draw of the turn only: probe r1_begin
 122.1	OK	counters map, keyword counters: probe r1_lki (lifelink counter)
 122.1a	OK	counters map, keyword counters: probe r1_lki (lifelink counter)
@@ -672,8 +672,8 @@ rule	status	evidence
 303.4m	DEF	wording
 303.5	OK	saga and Class cube tests
 303.6	OK	saga and Class cube tests
-303.7	NA	no Roles (grep)
-303.7a	NA	no Roles (grep)
+303.7	OK	tests/cube_mtgo4_tests.cpp Monstrous Rage
+303.7a	OK	tests/cube_mtgo4_tests.cpp Monstrous Rage
 304.1	OK	instants; Show and Tell refuses them: probe r1_zone
 304.2	OK	instants; Show and Tell refuses them: probe r1_zone
 304.3	OK	instants; Show and Tell refuses them: probe r1_zone
@@ -791,10 +791,10 @@ rule	status	evidence
 315.7	NA	planes, phenomena, vanguards, schemes, conspiracies not used in a game
 400.1	DEF	zones
 400.10	NA	only emblems use the command zone
-400.11	LIMIT	nothing outside the game; companions not implemented
-400.11a	LIMIT	nothing outside the game; companions not implemented
-400.11b	LIMIT	nothing outside the game; companions not implemented
-400.11c	LIMIT	nothing outside the game; companions not implemented
+400.11	FIXED	tests/companion_tests.cpp
+400.11a	FIXED	tests/companion_tests.cpp
+400.11b	FIXED	tests/companion_tests.cpp
+400.11c	FIXED	tests/companion_tests.cpp
 400.12	OK	Timetwister: probe r1_start
 400.2	FIXED	r1-3 (hidden cards shown through the name choice); other views right: probe r1_hidden
 400.3	OK	owner's zone: probe r1_zone
@@ -848,7 +848,7 @@ rule	status	evidence
 405.6d	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
 405.6e	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
 405.6f	OK	no stack use for effects, mana, special, turn-based, state-based: probe r1_priority
-405.6g	LIMIT	as 104.3a
+405.6g	FIXED	as 104.3a
 405.6h	NA	multiplayer/variant/tournament rule; engine is two-player only
 406.1	DEF	exile
 406.2	DEF	exile
@@ -883,7 +883,7 @@ rule	status	evidence
 500.8	OK	r2_misc: Fear of Missing Out
 500.9	NA	no cube card adds a step (Oracle text checked: only Fear of Missing Out adds a phase, only on its controller's attack)
 501.1	OK	turn_step enum order; r2_turn
-502.1	NA	no phasing in the cube
+502.1	OK	tests/cube_mtgo6_tests.cpp Talon Gates
 502.2	OK	r2_misc: day becomes night; tests cube_stage7y
 502.2a	NA	team game
 502.3	OK	untap_step; r2_turn, r2_clean (Mana Vault, stun)
@@ -1205,11 +1205,11 @@ rule	status	evidence
 610.3b	OK	r4_actions2 N (Iceberg gone before its trigger resolves)
 610.3c	OK	r4_actions3 G returns under owner
 610.3d	OK	code read, no probe: linked returns move together in zones.cpp
-610.4	NA	no phasing in the cube (checked against out/r4-cards.txt)
-610.4a	NA	no phasing in the cube (checked against out/r4-cards.txt)
-610.4b	NA	no phasing in the cube (checked against out/r4-cards.txt)
-610.4c	NA	no phasing in the cube (checked against out/r4-cards.txt)
-610.4d	NA	no phasing in the cube (checked against out/r4-cards.txt)
+610.4	NA	no card phases something out "until" an event
+610.4a	NA	no card phases something out "until" an event
+610.4b	NA	no card phases something out "until" an event
+610.4c	NA	no card phases something out "until" an event
+610.4d	NA	no card phases something out "until" an event
 610.5	NA	no static ability grants a one-shot ability to a spell as it is cast; not probed for Arena of Glory haste mana, which is a mana effect (checked against out/r4-cards.txt)
 611.1	DEF	definition or pointer to other rules
 611.2	DEF	definition or pointer to other rules
@@ -1616,9 +1616,9 @@ rule	status	evidence
 701.58g	NA	no cube card uses cloak (checked against out/r4-cards.txt)
 701.58h	NA	no cube card uses cloak (checked against out/r4-cards.txt)
 701.59	DEF	heading
-701.59a	NA	no cube card uses collect evidence (checked against out/r4-cards.txt)
-701.59b	NA	no cube card uses collect evidence (checked against out/r4-cards.txt)
-701.59c	NA	no cube card uses collect evidence (checked against out/r4-cards.txt)
+701.59a	OK	tests/cube_mtgo7_tests.cpp Detective's Phoenix
+701.59b	OK	tests/cube_mtgo7_tests.cpp Detective's Phoenix
+701.59c	NA	Detective's Phoenix doesn't look back at it
 701.5a	OK	r4_actions1
 701.5b	DEF	definition or pointer to other rules
 701.6	DEF	heading
@@ -1753,10 +1753,10 @@ rule	status	evidence
 702.118a	NA	skulk: not on any cube card, token or emblem (grep)
 702.118b	NA	skulk: not on any cube card, token or emblem (grep)
 702.118c	NA	skulk: not on any cube card, token or emblem (grep)
-702.119	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.119a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.119b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.119c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.119	DEF	heading; see its subrules
+702.119a	OK	tests/cube_mtgo8_tests.cpp Crabomination
+702.119b	OK	tests/cube_mtgo8_tests.cpp Crabomination
+702.119c	OK	tests/cube_mtgo8_tests.cpp Crabomination
 702.11a	DEF	definition or cross-reference
 702.11b	OK	r5_kw7 (Caryatid; gained in response)
 702.11c	NA	no hexproof player and no "hexproof from" in the cube (Oracle grep)
@@ -1843,9 +1843,9 @@ rule	status	evidence
 702.138c	NA	no "escapes with" in the cube
 702.138d	NA	no "escapes with" in the cube
 702.139	DEF	heading; see its subrules
-702.139a	LIMIT	companion is not implemented; Lurrus, Lutri and Zirda are main-deck cards (r5-15)
-702.139b	LIMIT	companion not implemented (r5-15); no sideboard in scope
-702.139c	LIMIT	companion not implemented (r5-15); no sideboard in scope
+702.139a	FIXED	tests/companion_tests.cpp
+702.139b	FIXED	tests/companion_tests.cpp
+702.139c	FIXED	tests/companion_tests.cpp
 702.139d	NA	Commander only
 702.13a	NA	intimidate: not on any cube card, token or emblem (grep)
 702.13b	NA	intimidate: not on any cube card, token or emblem (grep)
@@ -1863,13 +1863,13 @@ rule	status	evidence
 702.142	DEF	keyword title
 702.142a	OK	Broadside Bombardiers tests
 702.142b	NA	no text uses it
-702.143	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.143a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.143b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.143c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.143d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.143e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.143f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.143	DEF	heading; see its subrules
+702.143a	OK	tests/cube_mtgo5_tests.cpp Delayed Blast Fireball
+702.143b	OK	tests/cube_mtgo5_tests.cpp Delayed Blast Fireball
+702.143c	OK	tests/cube_mtgo5_tests.cpp Delayed Blast Fireball
+702.143d	NA	nothing else foretells a card
+702.143e	OK	object IDs tell them apart
+702.143f	NA	no play follows the end of the game
 702.144	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.144a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.145	DEF	keyword title
@@ -1956,11 +1956,11 @@ rule	status	evidence
 702.165b	LIMIT	a copy keeps the abilities in the row order; not probed
 702.165c	OK	granted ability comes from the printed row (cube_abilities.sql read)
 702.165d	OK	r5_kw5, r5_kw10
-702.166	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.166a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.166b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.166c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.166d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.166	DEF	heading; see its subrules
+702.166a	OK	tests/cube_mtgo5_tests.cpp Beseech the Mirror
+702.166b	OK	tests/cube_mtgo5_tests.cpp Beseech the Mirror
+702.166c	OK	tests/cube_mtgo5_tests.cpp Beseech the Mirror
+702.166d	NA	Beseech the Mirror has no targets
 702.167	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.167a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.167b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
@@ -2008,24 +2008,24 @@ rule	status	evidence
 702.172b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.173	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.173a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174g	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174h	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174i	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174j	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174k	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.174m	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.174	DEF	heading; see its subrules
+702.174a	OK	tests/cube_mtgo3_tests.cpp Into the Flood Maw; tests/rules_gaps_tests.cpp
+702.174b	OK	tests/cube_mtgo3_tests.cpp Into the Flood Maw; tests/rules_gaps_tests.cpp
+702.174c	NA	not on a cube card
+702.174d	NA	not on a cube card
+702.174e	NA	not on a cube card
+702.174f	OK	tests/cube_mtgo3_tests.cpp Into the Flood Maw; tests/rules_gaps_tests.cpp
+702.174g	NA	not on a cube card
+702.174h	NA	not on a cube card
+702.174i	NA	not on a cube card
+702.174j	OK	tests/cube_mtgo3_tests.cpp Into the Flood Maw; tests/rules_gaps_tests.cpp
+702.174k	OK	tests/cube_mtgo3_tests.cpp Into the Flood Maw; tests/rules_gaps_tests.cpp
+702.174m	OK	tests/cube_mtgo3_tests.cpp Into the Flood Maw; tests/rules_gaps_tests.cpp
 702.175	DEF	heading; see its subrules
 702.175a	OK	r5_kw5, r5_kw10
 702.175b	NA	no cube card has or gains several instances
-702.176	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.176a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.176	DEF	heading; see its subrules
+702.176a	OK	tests/cube_mtgo5_tests.cpp Overlord of the Balemurk
 702.177	DEF	heading; see its subrules
 702.177a	OK	r5_kw5 Loot
 702.177b	NA	no such effect
@@ -2048,8 +2048,8 @@ rule	status	evidence
 702.180b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.181	DEF	keyword title
 702.181a	FIXED	r2-5 (choice of what it attacks); sacrifice OK, r2_cards Voice of Victory
-702.182	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.182a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.182	DEF	heading; see its subrules
+702.182a	OK	tests/cube_mtgo8_tests.cpp Astrologian's Planisphere
 702.183	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.183a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.184	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
@@ -2139,21 +2139,21 @@ rule	status	evidence
 702.25	DEF	keyword title
 702.25a	NA	flanking: not on any cube card, token or emblem (grep)
 702.25b	NA	flanking: not on any cube card, token or emblem (grep)
-702.26	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26d	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26e	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26f	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26g	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26h	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26i	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26j	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26k	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26m	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26n	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.26p	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.26	DEF	heading; see its subrules
+702.26a	NA	no card has phasing itself, phases out an Aura or Equipment directly, or skips an untap step
+702.26b	OK	tests/cube_mtgo6_tests.cpp Talon Gates; tests/rules_gaps_tests.cpp (what tracks a phased-out permanent)
+702.26c	OK	tests/cube_mtgo6_tests.cpp Talon Gates; tests/rules_gaps_tests.cpp (what tracks a phased-out permanent)
+702.26d	OK	tests/cube_mtgo6_tests.cpp Talon Gates; tests/rules_gaps_tests.cpp (what tracks a phased-out permanent)
+702.26e	OK	tests/cube_mtgo6_tests.cpp Talon Gates; tests/rules_gaps_tests.cpp (what tracks a phased-out permanent)
+702.26f	OK	tests/cube_mtgo6_tests.cpp Talon Gates; tests/rules_gaps_tests.cpp (what tracks a phased-out permanent)
+702.26g	OK	tests/cube_mtgo6_tests.cpp Talon Gates; tests/rules_gaps_tests.cpp (what tracks a phased-out permanent)
+702.26h	OK	tests/cube_mtgo6_tests.cpp Talon Gates; tests/rules_gaps_tests.cpp (what tracks a phased-out permanent)
+702.26i	NA	no card has phasing itself, phases out an Aura or Equipment directly, or skips an untap step
+702.26j	NA	nothing triggers on attaching
+702.26k	NA	more than two players
+702.26m	NA	no card has phasing itself, phases out an Aura or Equipment directly, or skips an untap step
+702.26n	NA	more than two players
+702.26p	NA	no card has phasing itself, phases out an Aura or Equipment directly, or skips an untap step
 702.27	DEF	heading; see its subrules
 702.27a	OK	r5_kw1 Corpse Dance
 702.28	DEF	keyword title
@@ -2223,9 +2223,9 @@ rule	status	evidence
 702.40	DEF	heading; see its subrules
 702.40a	OK	r5_kw1 Tendrils, Brain Freeze
 702.40b	NA	no cube card has or gains several instances
-702.41	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.41a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.41b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.41	DEF	heading; see its subrules
+702.41a	OK	tests/cube_mtgo2_tests.cpp Emry
+702.41b	NA	no spell has affinity twice
 702.42	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.42a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.42b	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
@@ -2390,8 +2390,8 @@ rule	status	evidence
 702.83	DEF	keyword title
 702.83a	OK	r2_cards Noble Hierarch
 702.83b	OK	triggers.cpp counts attackers
-702.84	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
-702.84a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
+702.84	DEF	heading; see its subrules
+702.84a	OK	tests/cube_mtgo5_tests.cpp Phyrexian Dragon Engine
 702.85	DEF	heading; see its subrules
 702.85a	FIXED	r5-2 (halves and faces); base OK in r5_kw3
 702.85b	NA	no "as you cascade" effect in the cube
@@ -2428,8 +2428,8 @@ rule	status	evidence
 702.93	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.93a	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.94	DEF	heading; see its subrules
-702.94a	LIMIT	the cast is right (r5_kw2, r5_kw10); the trigger goes on the stack before the player privately says yes or no, so the opponent sees that a miracle card was drawn
-702.94b	LIMIT	card visible through the trigger until it resolves; see r5-13
+702.94a	FIXED	tests/rules_gaps_tests.cpp (reveal or not, before the opponent learns anything)
+702.94b	FIXED	tests/rules_gaps_tests.cpp
 702.95	DEF	keyword title
 702.95a	NA	soulbond: not on any cube card, token or emblem (grep)
 702.95b	NA	soulbond: not on any cube card, token or emblem (grep)
@@ -2456,7 +2456,7 @@ rule	status	evidence
 703.2	DEF	definition
 703.3	OK	enter_step order
 703.4	DEF	intro
-703.4a	NA	no phasing
+703.4a	OK	as 502.1
 703.4b	OK	see 502.2
 703.4c	OK	see 502.3
 703.4d	OK	see 504.1
@@ -2500,7 +2500,7 @@ rule	status	evidence
 704.5v	NA	no dungeons, space sculptor, battles, Roles or start your engines!
 704.5w	NA	no dungeons, space sculptor, battles, Roles or start your engines!
 704.5x	NA	no dungeons, space sculptor, battles, Roles or start your engines!
-704.5y	NA	no dungeons, space sculptor, battles, Roles or start your engines!
+704.5y	NA	no battles
 704.5z	NA	no dungeons, space sculptor, battles, Roles or start your engines!
 704.6	NA	variant games
 704.6a	NA	variant games

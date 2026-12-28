@@ -228,6 +228,7 @@ std::string check_state(const Battle& b, const std::set<int>& starting_cards) {
         for (const auto& each : p.hand) object(each.id, each.identity, "hand");
         for (const auto& each : p.graveyard) object(each.id, each.identity, "graveyard");
         if (p.companion) object(p.companion->id, p.companion->identity, "companion");
+        for (const auto& each : p.phased_out) object(each.id, each.identity, "phased out");
         for (const auto& each : p.battlefield) {
             object(each.id, each.identity, "battlefield");
             if (each.controller != seat) problem = each.source->card_name + " controlled by the wrong seat";

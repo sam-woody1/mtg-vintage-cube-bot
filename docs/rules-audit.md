@@ -6,17 +6,20 @@ Goal: the engine plays by the rules, so training and benchmarks measure play and
 
 - **Every rule.** All 3,183 numbered rules of the Comprehensive Rules (November 6, 2026) have a verdict and a
   line of evidence in [rules-audit-rules.tsv](rules-audit-rules.tsv).
-- **Every card.** All 552 cards were compared with their Oracle text, clause by clause:
+- **Every card.** All 552 cards of the first list were compared with their Oracle text, clause by clause:
   [rules-audit-cards.tsv](rules-audit-cards.tsv).
 - **What a training program sees.** The listed actions, the records of known cards, object IDs, shuffles, replay.
 
 | Verdict | Rules | Cards |
 |---|---|---|
-| Right (`OK`) | 1,018 | 454 |
-| Was wrong, now fixed (`FIXED`) | 101 | 87 |
-| Known limit (`LIMIT`) | 49 | 11 |
-| Only a definition (`DEF`) | 404 | |
-| Can't come up with two players and these cards (`NA`) | 1,611 | |
+| Right (`OK`) | 1,052 | 564 |
+| Was wrong or missing, now fixed (`FIXED`) | 118 | 90 |
+| Known limit (`LIMIT`) | 32 | 8 |
+| Only a definition (`DEF`) | 413 | |
+| Can't come up with two players and these cards (`NA`) | 1,568 | |
+
+The table includes the 110 cards added for the MTGO Vintage Cube on 2026-12-27 (`add` in the card table). They came
+after the audit: each has a test and was read twice against its text by whoever wrote it, not by separate auditors.
 
 `OK` means the behaviour was tested, or the code was read against the rule; the evidence says which. IDs such as
 `r2-5` name a finding.
@@ -84,6 +87,23 @@ Fable of the Mirror-Breaker and Tersa Lightshatter no longer show the opponent t
 order of the library, and protection from colorless (Giver of Runes) no longer stops colored spells. When a player puts
 cards from hand back on the library (Brainstorm, Jace, the Mind Sculptor), the opponent no longer learns which ones.
 
+## The MTGO cube and the gaps closed with it
+
+The audit had listed these as known limits, though the rules ask for them. They were closed on 2026-12-27.
+
+- **Companion** (702.139): a companion waits outside the game and can be put into hand for {3}, once.
+  Lurrus, Lutri and Zirda check the starting deck.
+- **Costs are locked in** (601.2f): mana is still made before the spell is cast, but sacrificing something for mana no
+  longer changes what the spell or ability costs.
+- **Mulligans go in rounds** (103.5): both players decide before anyone takes another mulligan.
+- **Miracle** (702.94): the player decides whether to reveal the card, and the opponent learns nothing if not.
+- **"Remove a counter"** as a cost: the player chooses which kind.
+- **Conceding** (104.3a): a harness calls `lose_game`. It is never a listed action.
+
+The new cards brought phasing, foretell, emerge, unearth, bargain, gift, impending, Roles, job select, collect evidence
+and connive on a creature that has left. Tarfire brought the card type Kindred, which the draft simulator had no name for:
+describing the card crashed it. That is fixed.
+
 ## Known limits
 
 **Things training code must handle**
@@ -99,12 +119,9 @@ cards from hand back on the library (Brainstorm, Jace, the Mind Sculptor), the o
 - Listing the actions takes most of the running time, and gets slower as the board grows.
 
 **Rules that aren't modelled**
-- Companion: Lurrus, Lutri and Zirda are only main-deck cards.
-- Miracle: the trigger goes on the stack before the player answers, so the opponent sees that one was drawn.
-- Mana must be made before a spell is cast, not during it.
-- Players finish their mulligans one after the other, and there is no concede action.
-- "Remove a counter" as a cost (Glen Elendra Guardian, Flitterwing Nuisance): the engine takes a -1/-1 counter first
-  instead of asking, which matters only if the creature also has stun counters.
+- Mana is made before a spell is cast, not during it. The cost is what it would have been, so this only changes the
+  order of actions.
+- Endless loops that no player can stop (104.4b) aren't noticed. None is known with these cards.
 - Figure of Fable's "protection from each of your opponents" stays with whoever activated it if the creature changes
   hands. The rules can be read either way.
 - Proliferate adds counters to a player whenever it can; the engine doesn't ask.
@@ -116,17 +133,19 @@ cards from hand back on the library (Brainstorm, Jace, the Mind Sculptor), the o
 | Run on the final code | Result |
 |---|---|
 | Release build | no warnings |
-| CTest | 33 of 33 pass |
-| Engine tests | 17,736 checks, 0 failures |
+| CTest | 39 of 39 pass |
+| Engine tests | 18,973 checks, 0 failures |
 | Rules audit suite (new, [tests/rules_audit](../card-game/tests/rules_audit/README.md)) | 8,023 checks, 0 failures |
-| Random games | 1,320 games of up to 40 turns, 0 failures |
-| Every pair of cards | 152,628 short games, about 45 million actions, 0 failures |
+| Random games | 1,320 games of up to 40 turns before the new cards, 720 of up to 30 turns with them, 0 failures |
+| Every pair of cards | 152,628 short games before the new cards, then all 66,825 pairs that include one, 0 failures |
 
 The audit suite holds the checks made during the audit, so the fixes stay fixed. It includes 4,000 random combats
 compared with a second combat model, about 130 actions that must be refused, and 56 recorded games in which every
 listed action and every state must stay the same.
 
 ## Mutation testing
+
+This was done before the 110 new cards and hasn't been run again.
 
 A mutation breaks one thing on purpose; a test should then fail.
 

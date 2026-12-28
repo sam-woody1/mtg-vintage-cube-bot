@@ -1745,6 +1745,12 @@ worktrees and are merged, tested and mutation-checked together.
   everything since the last check. `legal_game_actions` lists at most one card spliced onto a spell.
 - Not yet: mutation lists for this lane (run on request).
 
+### The MTGO Vintage Cube (done, 662 playable)
+
+`MtgoVintageCube.txt` is the official list; `CubeAdditions.txt` holds the 110 cards the first list didn't have. The old
+cards and their IDs stay. The new cards are tested in `cube_mtgo1_tests.cpp` to `cube_mtgo8_tests.cpp`, companions in
+`companion_tests.cpp` and the closed rules gaps in `rules_gaps_tests.cpp`; see [the audit](rules-audit.md).
+
 ## Per-mechanic workflow
 
 1. Design the data shape, meaning the schema columns or table and the loader validation.

@@ -2,6 +2,8 @@
 
 Drafts the cube, builds decks and plays Swiss rounds between any mix of agents: bots in the engine, Claude Code or Codex on a subscription, models behind an API, and programs of your own. Everything that happens is recorded.
 
+The cards are the 540 of the MTGO Vintage Cube ([MtgoVintageCube.txt](../../MtgoVintageCube.txt)). `--cube FILE` drafts another list of playable cards, one name on each line.
+
 Build with the engine (`ninja draft_sim`), then from the build directory:
 
     draft_sim --agents claude,chatgpt,heuristic*6

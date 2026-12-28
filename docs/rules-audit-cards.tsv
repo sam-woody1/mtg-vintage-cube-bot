@@ -407,12 +407,12 @@ cube line	card	status	evidence
 407	Tidehollow Sculler	FIXED	c4-2; return, leaves-first exile ok: c4_g
 408	Cloak and Dagger, Entwined	FIXED	c4-3: c4_a
 409	Lingering Souls	OK	probed: c4_j flashback, c4_j cast
-410	Lurrus of the Dream-Den	LIMIT	c4-5; once per turn, permanents only, timing ok: c4_c. LIMIT: companion
+410	Lurrus of the Dream-Den	FIXED	c4-5; once per turn, permanents only, timing ok: c4_c. LIMIT: companion; companion: tests/companion_tests.cpp
 411	Vindicate	OK	probed: c4_g
 412	Third Path Iconoclast	OK	probed: c4_d creature spell makes none; token: row and code read against text
 413	Traumatic Critique	OK	probed: c4_q
 414	Dack Fayden	OK	probed: c4_c -2, c4_d +1 and emblem
-415	Lutri, the Spellchaser	LIMIT	companion missing; flash, copy with new targets ok: c4_c,c4_l; "if you cast it": row and code read against text
+415	Lutri, the Spellchaser	FIXED	flash, copy with new targets ok: c4_c,c4_l; "if you cast it": row and code read against text; companion: tests/companion_tests.cpp
 416	Pinnacle Emissary	OK	probed: c4_g warp, Drone, recast
 417	Saheeli, Sublime Artificer	OK	probed: c4_d,c4_e
 418	Vivi Ornitier	OK	probed: c4_c
@@ -428,7 +428,7 @@ cube line	card	status	evidence
 428	Monica Rambeau	OK	probed: c4_j both faces
 429	Phlage, Titan of Fire's Fury	OK	probed: c4_j
 430	Practiced Scrollsmith	OK	probed: c4_h
-431	Zirda, the Dawnwaker	LIMIT	companion missing; reduction with one-mana floor ok: c4_l; can't-block ability: row and code read against text
+431	Zirda, the Dawnwaker	FIXED	reduction with one-mana floor ok: c4_l; can't-block ability: row and code read against text; companion: tests/companion_tests.cpp
 432	Otharri, Suns' Glory	OK	probed: c4_i attack, c4_k return
 433	The Super Hero Civil War	OK	probed: c4_e all chapters
 434	Tamiyo, Inquisitive Student	OK	probed: c4_e flip and all loyalty abilities; attack trigger: row and code read against text
@@ -551,3 +551,113 @@ cube line	card	status	evidence
 551	Windswept Heath	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
 552	Wooded Foothills	OK	all clauses checked in c5_lands (types, tapped/untapped entry, mana options, other abilities): {T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.
 553	Yavimaya, Cradle of Growth	FIXED	every land both players incl. a Saga c5_misc4, Woodland condition c5_lands; c5-8 by the same code (probed on Urborg)
+add 3	Damn	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 4	Erode	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 5	Mana Tithe	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 6	Night Nurse, Healer of Heroes	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 7	Witch Enchanter	OK	text read twice against its data; scenario in tests/cube_mtgo6_tests.cpp
+add 8	Astrologian's Planisphere	OK	text read twice against its data; scenario in tests/cube_mtgo8_tests.cpp
+add 9	Bilbo, Thief in the Night	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 10	Boomerang Basics	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 11	Consider	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 12	Council of Reeds	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 13	Emry, Lurker of the Loch	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 14	Geist of Saint Thalia	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 15	Into the Flood Maw	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 16	Ledger Shredder	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 17	Mental Note	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 18	Murktide Regent	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 19	Paradoxical Outcome	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 20	Proft's Eidetic Memory	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 21	Seasoned Cryomancer	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 22	Sink into Stupor	OK	text read twice against its data; scenario in tests/cube_mtgo6_tests.cpp
+add 23	The Theorist, Jace Beleren	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 24	Thought Scour	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 25	Treasure Cruise	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 26	Wan Shi Tong, Librarian	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 27	Armus, Skin of Evil	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 28	Beseech the Mirror	OK	text read twice against its data; scenario in tests/cube_mtgo5_tests.cpp
+add 29	Bloodchief's Thirst	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 30	Cecil, Dark Knight	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 31	Crabomination	OK	text read twice against its data; scenario in tests/cube_mtgo8_tests.cpp
+add 32	Damnation	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 33	Exhume	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 34	Graveyard Trespasser	OK	text read twice against its data; scenario in tests/cube_mtgo6_tests.cpp
+add 35	Harvester of Misery	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 36	Infernal Grasp	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 37	Iron-Shield Elf	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 38	Nethergoyf	OK	text read twice against its data; scenario in tests/cube_mtgo5_tests.cpp
+add 39	Overlord of the Balemurk	OK	text read twice against its data; scenario in tests/cube_mtgo5_tests.cpp
+add 40	Salt Vampire	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 41	Voq, Torchbearer	OK	text read twice against its data; scenario in tests/cube_mtgo7_tests.cpp
+add 42	Bonecrusher Giant	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 43	Dead // Gone	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 44	Delayed Blast Fireball	OK	text read twice against its data; scenario in tests/cube_mtgo5_tests.cpp
+add 45	Den of the Bugbear	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 46	Detective's Phoenix	OK	text read twice against its data; scenario in tests/cube_mtgo7_tests.cpp
+add 47	Fireblast	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 48	Gau, Feral Youth	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 49	Goblin Engineer	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 50	Lava Dart	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 51	Monastery Swiftspear	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 52	Monstrous Rage	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 53	Phyrexian Dragon Engine	OK	text read twice against its data; scenario in tests/cube_mtgo5_tests.cpp
+add 54	Pompous Battlemage	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 55	Q, Stacking the Deck	OK	text read twice against its data; scenario in tests/cube_mtgo8_tests.cpp
+add 56	Samut, Hazoret's Champion	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 57	Seal of Fire	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 58	Slickshot Show-Off	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 59	Soul-Scar Mage	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 60	Stingcaster Mage	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 61	Tarfire	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 62	Tasha Yar, Out of Time	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 63	Voldaren Epicure	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 64	Ba Sing Se	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 65	Carnivorous Cultivator	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 66	Crop Rotation	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 67	Dr. Leonard "Bones" McCoy	OK	text read twice against its data; scenario in tests/cube_mtgo7_tests.cpp
+add 68	Elvish Reclaimer	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 69	Exploration	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 70	Force of Vigor	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 71	Fyndhorn Elves	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 72	Garruk, Curse Breaker	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 73	Mole Man, Moloid Master	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 74	Primeval Titan	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 75	Quirion Ranger	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 76	Roiling Canopy	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 77	Tamiyo's Safekeeping	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 78	Test of Courage	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 79	Shorikai, Genesis Engine	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 80	Spider-Woman, Stunning Savior	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 81	Gloomlake Verge	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 82	Theorix Charm	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 83	Grist, the Hunger Tide	OK	text read twice against its data; scenario in tests/cube_mtgo7_tests.cpp
+add 84	Nog, Ambitious Cadet	OK	text read twice against its data; scenario in tests/cube_mtgo7_tests.cpp
+add 85	Wight of the Reliquary	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 86	Escape to the Wilds	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 87	Hit It!	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 88	Questing Druid	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 89	Toph, Greatest Earthbender	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 90	Expressive Iteration	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 91	Flame of Anor	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 92	Riverpyre Verge	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 93	Deliver from Chaos	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 94	Zero, Incorporeal Sensate	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 95	Kinnan, Bonder Prodigy	OK	text read twice against its data; scenario in tests/cube_mtgo5_tests.cpp
+add 96	Fabled Passage	OK	text read twice against its data; scenario in tests/cube_mtgo3_tests.cpp
+add 97	Talon Gates of Madara	OK	text read twice against its data; scenario in tests/cube_mtgo6_tests.cpp
+add 98	Agatha's Soul Cauldron	OK	text read twice against its data; scenario in tests/cube_mtgo8_tests.cpp
+add 99	Dark Depths	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 100	Engineered Explosives	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 101	Everflowing Chalice	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 102	Grindstone	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 103	Jeweled Amulet	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 104	Memnarch, the Warden	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 105	Mutagenic Growth	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 106	Myr Battlesphere	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 107	Mystic Forge	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 108	Painter's Servant	OK	text read twice against its data; scenario in tests/cube_mtgo8_tests.cpp
+add 109	Skateboard	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
+add 110	The Echoverse Fulcrum	OK	text read twice against its data; scenario in tests/cube_mtgo2_tests.cpp
+add 111	Thespian's Stage	OK	text read twice against its data; scenario in tests/cube_mtgo4_tests.cpp
+add 112	Tormod's Crypt	OK	text read twice against its data; scenario in tests/cube_mtgo1_tests.cpp
