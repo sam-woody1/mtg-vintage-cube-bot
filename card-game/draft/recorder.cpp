@@ -134,8 +134,15 @@ void recorder::decision(const decision_record& what, const answer& given, bool f
     for (const auto& c : what.calls)
         query("INSERT INTO model_calls (run_id, seat, decision_id, key, model, prompt, reply, reasoning, error, input_tokens, output_tokens, cost, seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
               run_, what.seat, id, what.key, c.model, c.prompt, c.reply, c.reasoning, c.error, c.input_tokens, c.output_tokens, c.cost, c.seconds);
-    if (given.notes) query("UPDATE seats SET notebook = ? WHERE run_id = ? AND seat = ?", *given.notes, run_, what.seat);
     execute("COMMIT");
+}
+void recorder::notebook(int seat, const std::string& text) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    query("UPDATE seats SET notebook = ? WHERE run_id = ? AND seat = ?", text, run_, seat);
+}
+void recorder::save_settings(const json& settings) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    query("UPDATE runs SET settings = ? WHERE id = ?", settings.dump(), run_);
 }
 void recorder::failed_calls(int seat, const std::string& key, const std::vector<model_call>& calls) {
     std::lock_guard<std::mutex> lock(mutex_);

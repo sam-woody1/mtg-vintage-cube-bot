@@ -12,8 +12,9 @@ namespace {
 const char* const usage =
     "usage: draft_sim --agents NAME,NAME*3,...   (names from agents.json; one seat each)\n"
     "                 [--seed N] [--rounds 3] [--wins 2] [--packs 3] [--pack-size 15] [--deck-size 40]\n"
-    "                 [--jobs N] [--max-moves 20000] [--at-limit pause|draw] [--record full|light|none] [--db FILE] [--settings agents.json]\n"
-    "       draft_sim --resume [DRAFT]            go on with a paused draft (the latest one by default);\n"
+    "                 [--draft-only] [--jobs N] [--max-moves 20000] [--at-limit pause|draw] [--record full|light|none] [--db FILE] [--settings agents.json]\n"
+    "       draft_sim --resume [DRAFT] [--play]   go on with a paused draft (the latest one by default);\n"
+    "                                       --play plays the games of one made with --draft-only;\n"
     "                                       --max-moves, --at-limit and --jobs may be changed\n"
     "       draft_sim --list                      the drafts in the database\n";
 
@@ -28,12 +29,14 @@ int main(int argc, char* argv[]) {
     draft::run_options options;
     std::string agents, db = DRAFT_DATABASE, settings_path = DRAFT_DIRECTORY "/agents.json", mode = "full";
     int resume = -1;
-    bool list = false, seeded = false, limited = false, ending = false;
+    bool list = false, play = false, seeded = false, limited = false, ending = false;
     try {
         for (int i = 1; i < argc; ++i) {
             const std::string flag = argv[i];
             const bool more = i + 1 < argc && std::strncmp(argv[i + 1], "--", 2) != 0;
             if (flag == "--list") { list = true; continue; }
+            if (flag == "--draft-only") { options.draft_only = true; continue; }
+            if (flag == "--play") { play = true; continue; }
             if (flag == "--resume") { resume = more ? std::stoi(argv[++i]) : 0; continue; }
             if (!more) { std::cerr << usage; return 2; }
             const std::string value = argv[++i];
@@ -57,6 +60,7 @@ int main(int argc, char* argv[]) {
         if (mode != "none" || resume >= 0 || list) record = std::make_unique<draft::recorder>(db);
         if (list) { std::cout << record->list_runs(); return 0; }
 
+        const auto pool = draft::load_card_pool(CARDS_DATABASE, CUBE_LIST);
         int run = 0;
         if (resume >= 0) {
             run = resume > 0 ? resume : record->latest_unfinished();
@@ -66,6 +70,9 @@ int main(int argc, char* argv[]) {
             if (!limited) options.max_moves = static_cast<long>(saved["max_moves"].as_number());
             if (!ending) options.draw_at_limit = saved["draw_at_limit"].as_bool();
             options.full_record = saved["record"].as_text() != "light";
+            for (const auto& each : saved["cards"].items()) options.cards.push_back(each.as_text());
+            options.draft_only = saved["draft_only"].as_bool() && !play;
+            if (play) record->save_settings(saved.set("draft_only", false));
         } else {
             const auto known = read_settings(settings_path);
             std::stringstream names(agents);
@@ -81,14 +88,20 @@ int main(int argc, char* argv[]) {
             options.rules.seats = static_cast<int>(options.seats.size());
             if (!seeded) options.seed = std::random_device{}() % 1000000000u;
             options.full_record = mode == "full";
-            if (record) run = record->new_run(options.seed, options.rules, options.seats, draft::json::object().set("max_moves", static_cast<double>(options.max_moves)).set("draw_at_limit", options.draw_at_limit).set("record", mode));
+            options.cards = draft::deal(pool, options.seed, options.rules);
+            if (record) run = record->new_run(options.seed, options.rules, options.seats, draft::json::object().set("max_moves", static_cast<double>(options.max_moves)).set("draw_at_limit", options.draw_at_limit).set("record", mode).set("draft_only", options.draft_only).set("cards", options.cards));
         }
         for (auto& each : options.seats) each.settings.set("helper", DRAFT_DIRECTORY "/helper.mjs");
         options.log = &std::cout;
         std::cout << (run ? "draft " + std::to_string(run) + ", " : "") << "seed " << options.seed << ", " << options.rules.seats << " seats\n";
         try {
-            const auto pool = draft::load_card_pool(CARDS_DATABASE, CUBE_LIST);
             const auto results = draft::run_draft(pool, options, record.get());
+            if (options.draft_only) {
+                const auto next = "draft_sim --resume " + std::to_string(run) + " --play";
+                if (record) record->finish_run("drafted", "the decks are built and no game has been played; play with: " + next);
+                std::cout << "\nThe decks are built and nothing has been played.\n" << (run ? "Play the games with: " + next + "\n" : "");
+                return 0;
+            }
             if (record) record->finish_run("finished", "");
             std::cout << "\nseat  matches  games  agent\n";
             for (std::size_t i = 0; i < results.size(); ++i)

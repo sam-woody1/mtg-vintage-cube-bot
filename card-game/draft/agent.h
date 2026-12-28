@@ -25,7 +25,8 @@ struct question {
     draft_rules rules{};
     std::string key;                       // names the question within the run: "pick:1:3", "deck", "game:4:1:57"
     std::uint32_t seed = 0;                // for agents that roll dice: the same question always has the same seed
-    std::string notes;                     // the agent's own notebook
+    std::string log;                       // its notebook's draft log, kept by the simulator: seat, model, and every pack it saw, card it took and why
+    std::string notes;                     // the notebook's other half: what the agent itself wrote
     std::vector<memory_entry> recent{};    // its latest decisions
     std::string problem;                   // why its last answer to this question was refused; empty the first time
 };

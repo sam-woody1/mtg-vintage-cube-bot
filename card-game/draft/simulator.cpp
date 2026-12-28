@@ -29,7 +29,8 @@ template <class T> void shuffle(std::vector<T>& items, std::uint32_t seed) {
 
 struct seat_state {
     std::unique_ptr<agent> player;
-    std::string notes;
+    std::string log, notes;   // the two halves of its notebook
+    std::map<int, std::pair<std::vector<std::string>, std::string>> packs;   // this round's packs as it saw them, and what it took, by pick
     std::deque<memory_entry> recent;
     std::vector<card_ref> pool, deck;
     seat_result result;
@@ -56,6 +57,7 @@ struct context {
         q.seat = seat;
         q.rules = options.rules;
         q.seed = mix(options.seed + 7919u * static_cast<unsigned>(seat), q.key);
+        q.log = state.log;
         q.notes = state.notes;
         q.recent.assign(state.recent.begin(), state.recent.end());
         answer given;
@@ -94,7 +96,13 @@ struct context {
         if (given.notes) state.notes = *given.notes;
         state.recent.push_back({when, describe(given), given.thoughts});
         if (state.recent.size() > remembered) state.recent.pop_front();
+        if (record && what.phase == "game" && given.notes) save_notebook(seat);
         return given;
+    }
+
+    void save_notebook(int seat) {
+        const auto& state = seats[static_cast<std::size_t>(seat)];
+        if (record) record->notebook(seat, state.log + "\n## My notes\n\n" + (state.notes.empty() ? "(none)" : state.notes) + "\n");
     }
 };
 
@@ -130,12 +138,43 @@ template <class Work> void side_by_side(int count, int threads, Work work) {
     for (const auto& each : errors) if (each) std::rethrow_exception(each);
 }
 
+// The start of a notebook: who and where the agent is.
+std::string first_page(const run_options& options, int seat) {
+    const auto& settings = options.seats[static_cast<std::size_t>(seat)].settings;
+    const int seats = options.rules.seats;
+    const auto model = settings["model"].as_text(), effort = settings["effort"].as_text(), kind = settings["kind"].as_text();
+    return "# Draft notebook of seat " + std::to_string(seat) + "\n\nSeat: " + std::to_string(seat) + " of " + std::to_string(seats) + " (counted from 0)\nModel: " +
+           (model.empty() ? kind : model + " (" + kind + ")") + (effort.empty() ? "" : ", " + effort + " effort") + "\nPasses to seat " + std::to_string((seat + 1) % seats) +
+           " in odd packs and to seat " + std::to_string((seat + seats - 1) % seats) + " in even packs\n";
+}
+
+// Writes a pick in the draft log: what was in the pack, what was taken and why.
+void log_pick(seat_state& state, int seats, int pack, int pick, const std::vector<std::string>& cards, const std::string& taken, const std::string& thoughts) {
+    if (pick == 1) state.packs.clear();
+    state.log += "\n## Pack " + std::to_string(pack) + ", pick " + std::to_string(pick) + "\n\nIn the pack (" + std::to_string(cards.size()) + "): " + joined(cards, "; ") + "\n";
+    if (const auto before = state.packs.find(pick - seats); before != state.packs.end()) {
+        std::vector<std::string> gone;
+        for (const auto& name : before->second.first)
+            if (name != before->second.second && std::find(cards.begin(), cards.end(), name) == cards.end()) gone.push_back(name);
+        state.log += "Seen before at pick " + std::to_string(pick - seats) + "; the others took: " + joined(gone, "; ") + "\n";
+    }
+    state.log += "Took: " + taken + "\nWhy: " + (thoughts.empty() ? "(nothing written)" : thoughts) + "\n";
+    state.packs[pick] = {cards, taken};
+}
+
 void draft_cards(context& run, const card_pool& pool) {
     const auto& rules = run.options.rules;
     const auto needed = static_cast<std::size_t>(rules.seats * rules.packs * rules.pack_size);
-    if (needed > pool.cube.size()) throw std::runtime_error("the cube has " + std::to_string(pool.cube.size()) + " cards; this draft needs " + std::to_string(needed));
-    auto cube = pool.cube;
-    shuffle(cube, mix(run.options.seed, "cube"));
+    std::map<std::string, card_ref> by_name;
+    for (const auto& each : pool.cube) by_name.emplace(each->card_name, each);
+    std::vector<card_ref> cube;
+    for (const auto& name : run.options.cards.empty() ? deal(pool, run.options.seed, rules) : run.options.cards) {
+        const auto found = by_name.find(name);
+        if (found == by_name.end()) throw std::runtime_error("a card of this draft is no longer in the cube: " + name);
+        cube.push_back(found->second);
+    }
+    if (cube.size() < needed) throw std::runtime_error("this draft was dealt too few cards");
+    for (int seat = 0; seat < rules.seats; ++seat) { run.seats[static_cast<std::size_t>(seat)].log = first_page(run.options, seat); run.save_notebook(seat); }
     std::size_t at = 0;
     for (int pack = 1; pack <= rules.packs; ++pack) {
         std::vector<std::vector<card_ref>> packs(static_cast<std::size_t>(rules.seats));
@@ -150,6 +189,8 @@ void draft_cards(context& run, const card_pool& pool) {
                     if (run.record) run.record->pick(seat, pack, pick, names_of(cards), cards.front()->card_name);
                     state.result.picks.push_back(cards.front()->card_name);
                     state.pool.push_back(cards.front());
+                    log_pick(state, rules.seats, pack, pick, names_of(cards), cards.front()->card_name, "It was the only card left.");
+                    run.save_notebook(seat);
                     cards.clear();
                     return;
                 }
@@ -172,6 +213,8 @@ void draft_cards(context& run, const card_pool& pool) {
                 if (run.record) run.record->pick(seat, pack, pick, names_of(cards), (*chosen)->card_name);
                 state.result.picks.push_back((*chosen)->card_name);
                 state.pool.push_back(*chosen);
+                log_pick(state, rules.seats, pack, pick, names_of(cards), (*chosen)->card_name, given.thoughts);
+                run.save_notebook(seat);
                 cards.erase(chosen);
             });
         }
@@ -211,15 +254,15 @@ void build_decks(context& run, const card_pool& pool) {
                 for (const card& each : deck_of(a)) ++counts[each.card_name];
                 std::vector<std::string> parts;
                 for (const auto& [name, count] : counts) parts.push_back((count > 1 ? std::to_string(count) + " " : "") + name);
-                return joined(parts, ", ");
+                return joined(parts, "; ");
             });
         state.deck = deck_of(given);
         state.result.deck = names_of(state.deck);
-        if (run.record) {
-            std::vector<std::string> side;
-            for (std::size_t i = 0; i < state.pool.size(); ++i) if (std::find(given.main.begin(), given.main.end(), static_cast<int>(i)) == given.main.end()) side.push_back(state.pool[i]->card_name);
-            run.record->deck(seat, state.result.deck, side);
-        }
+        std::vector<std::string> side;
+        for (std::size_t i = 0; i < state.pool.size(); ++i) if (std::find(given.main.begin(), given.main.end(), static_cast<int>(i)) == given.main.end()) side.push_back(state.pool[i]->card_name);
+        state.log += "\n## Deck\n\nMain deck (" + std::to_string(state.deck.size()) + "): " + state.recent.back().choice + "\nSideboard: " + joined(side, "; ") + "\nWhy: " + (given.thoughts.empty() ? "(nothing written)" : given.thoughts) + "\n";
+        if (run.record) run.record->deck(seat, state.result.deck, side);
+        run.save_notebook(seat);
     });
     run.log("decks built");
 }
@@ -454,6 +497,15 @@ card_pool load_card_pool(const std::string& cards_db, const std::string& impleme
     return pool;
 }
 
+std::vector<std::string> deal(const card_pool& pool, unsigned seed, const draft_rules& rules) {
+    const auto needed = static_cast<std::size_t>(rules.seats * rules.packs * rules.pack_size);
+    if (needed > pool.cube.size()) throw std::runtime_error("the cube has " + std::to_string(pool.cube.size()) + " cards; this draft needs " + std::to_string(needed));
+    auto cube = pool.cube;
+    shuffle(cube, mix(seed, "cube"));
+    cube.resize(needed);
+    return names_of(cube);
+}
+
 std::vector<seat_result> run_draft(const card_pool& pool, const run_options& options, recorder* record) {
     if (options.rules.seats < 2 || options.rules.seats != static_cast<int>(options.seats.size())) throw std::runtime_error("a draft needs two or more seats, with an agent for each");
     std::vector<seat_state> seats(options.seats.size());
@@ -461,7 +513,7 @@ std::vector<seat_result> run_draft(const card_pool& pool, const run_options& opt
     context run{options, record, seats};
     draft_cards(run, pool);
     build_decks(run, pool);
-    for (int round = 1; round <= options.rules.rounds; ++round) {
+    for (int round = 1; !options.draft_only && round <= options.rules.rounds; ++round) {
         const auto pairs = pair_up(run, round);
         side_by_side(static_cast<int>(pairs.size()), options.jobs > 0 ? options.jobs : static_cast<int>(pairs.size()), [&](int i) {
             play_match(run, round, i + 1, pairs[static_cast<std::size_t>(i)].first, pairs[static_cast<std::size_t>(i)].second);

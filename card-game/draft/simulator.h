@@ -19,6 +19,8 @@ struct run_options {
     // pauses the draft, or with draw_at_limit is a draw (0: no limit). An ordinary game has about a thousand.
     long max_moves = 20000;
     bool draw_at_limit = false;
+    bool draft_only = false;   // stop when the decks are built; running it again without this plays the games
+    std::vector<std::string> cards{};   // the order the cube is dealt in, from deal() (empty: worked out from the seed)
     bool full_record = true;   // states and options too, not just what was chosen
     std::ostream* log = nullptr;
 };
@@ -26,6 +28,8 @@ struct seat_result {
     std::vector<std::string> picks, deck;
     int match_wins = 0, match_losses = 0, match_ties = 0, game_wins = 0, game_losses = 0;
 };
+// The cards of this draft in the order they are dealt. Kept with a run, so later changes to the cube can't change its packs.
+std::vector<std::string> deal(const card_pool& pool, unsigned seed, const draft_rules& rules);
 // Drafts, builds decks and plays Swiss rounds. `record` may be null. Answers it already holds for this run are used
 // again instead of asking, so running a paused draft once more goes on where it stopped.
 // Throws agent_unavailable when an agent can't answer.

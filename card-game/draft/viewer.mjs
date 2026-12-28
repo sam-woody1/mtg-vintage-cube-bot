@@ -51,7 +51,7 @@ function decision(d, calls) {
   const list = options.length ? `<details><summary>${options.length} choices</summary><ol start=0>${options.map((o, i) => `<li${i === chosen ? ' class=took' : ''}>${safe(o)}</li>`).join('')}</ol></details>` : '';
   const spent = calls.reduce((sum, c) => sum + (c.input_tokens ?? 0) + (c.output_tokens ?? 0), 0);
   return `<article id=d${d.id}><p class=small>Seat ${d.seat}${d.phase === 'game' ? `, turn ${d.turn}, ${safe(d.step)}: ${safe(d.kind)}` : `, ${safe(d.key)}`}${calls.length ? `, ${d.seconds.toFixed(1)} s, ${count(spent)} tokens` : ''}</p>
-<p><span class=chosen>${safe(d.chosen)}</span></p>${d.thoughts ? `<p>${safe(d.thoughts)}</p>` : ''}${fold('What it saw happen', d.events)}${fold('The game as it saw it', d.state)}${fold('What it could not see', d.hidden)}${list}${fold('New notebook', d.notes)}${calls.map((c, i) =>
+<p><span class=chosen>${safe(d.chosen)}</span></p>${d.thoughts ? `<p>${safe(d.thoughts)}</p>` : ''}${fold('What it saw happen', d.events)}${fold('The game as it saw it', d.state)}${fold('What it could not see', d.hidden)}${list}${fold('New notes', d.notes)}${calls.map((c, i) =>
     fold(`Message to ${safe(c.model)}${calls.length > 1 ? ` ${i + 1}` : ''}${c.error ? `: ${safe(c.error)}` : ''}`, `${c.prompt}\n\n===== REPLY =====\n${c.reply}${c.reasoning ? `\n\n===== REASONING =====\n${c.reasoning}` : ''}`)).join('')}</article>`;
 }
 function decisions(rows) {
@@ -65,7 +65,7 @@ function seat(run, number) {
   const cards = all('SELECT * FROM deck_cards WHERE run_id = ? AND seat = ? ORDER BY card', run, number);
   const list = (main) => cards.filter((c) => c.main === main).map((c) => (c.copies > 1 ? `${c.copies} ` : '') + c.card).join(', ');
   const failed = all('SELECT * FROM model_calls WHERE run_id = ? AND seat = ? AND decision_id IS NULL ORDER BY id DESC LIMIT 20', run, number);
-  return page(`Seat ${number}: ${s.agent}`, `<h2>Deck</h2><p>${safe(list(1)) || 'Not built yet.'}</p>${fold('Sideboard', list(0))}<h2>Notebook now</h2><pre>${safe(s.notebook || '(empty)')}</pre>
+  return page(`Seat ${number}: ${s.agent}`, `<h2>Deck</h2><p>${safe(list(1)) || 'Not built yet.'}</p>${fold('Sideboard', list(0))}${fold('The whole notebook: draft log, deck and notes', s.notebook || '(empty)', true)}
 ${failed.length ? `<h2>Requests that failed</h2>${failed.map((c) => fold(`${safe(c.at)}: ${safe(c.error || 'unusable answer')}`, `${c.prompt}\n\n===== REPLY =====\n${c.reply}`)).join('')}` : ''}
 <h2>Draft and deck</h2>${decisions(all("SELECT * FROM decisions WHERE run_id = ? AND seat = ? AND phase <> 'game' ORDER BY id", run, number))}`, [link(`/draft/${run}`, `Draft ${run}`)]);
 }

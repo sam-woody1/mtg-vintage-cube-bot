@@ -184,7 +184,7 @@ private:
         json rules = json::object(), recent = json::array();
         rules.set("seats", q.rules.seats).set("packs", q.rules.packs).set("pack_size", q.rules.pack_size).set("deck_size", q.rules.deck_size).set("rounds", q.rules.rounds).set("wins_needed", q.rules.wins_needed);
         for (const auto& each : q.recent) recent.push(json::object().set("when", each.when).set("choice", each.choice).set("thoughts", each.thoughts));
-        return json::object().set("type", type).set("key", q.key).set("seat", q.seat).set("rules", rules).set("notes", q.notes).set("recent", recent).set("problem", q.problem);
+        return json::object().set("type", type).set("key", q.key).set("seat", q.seat).set("rules", rules).set("log", q.log).set("notes", q.notes).set("recent", recent).set("problem", q.problem);
     }
     answer ask(const json& message) {
         if (!process_) {

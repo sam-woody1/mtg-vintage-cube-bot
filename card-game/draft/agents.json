@@ -6,6 +6,8 @@
   "claude-fast": { "kind": "claude-code", "model": "haiku", "effort": "low" },
   "chatgpt": { "kind": "codex", "effort": "medium" },
   "chatgpt-fast": { "kind": "codex", "effort": "low" },
+  "fable-max": { "kind": "claude-code", "model": "claude-fable-5-2", "effort": "max", "timeout_minutes": 90 },
+  "gpt-6.3-max": { "kind": "codex", "model": "gpt-6.3-astra", "effort": "max", "timeout_minutes": 90 },
 
   "local": { "kind": "api", "url": "http://localhost:11434/v1", "model": "qwen3:8b" },
   "open-model": { "kind": "api", "url": "https://openrouter.ai/api/v1", "model": "deepseek/deepseek-chat", "key_env": "OPENROUTER_API_KEY" },

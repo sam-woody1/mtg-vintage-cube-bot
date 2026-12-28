@@ -159,6 +159,7 @@ struct spy : agent {
         {
             std::lock_guard<std::mutex> lock(mutex);
             notes[q.seat].push_back(q.notes);
+            logs[q.seat] = q.log;
             for (const auto& each : q.recent) notes[q.seat].push_back(each.thoughts);
         }
         a.notes = "notebook of seat " + std::to_string(q.seat) + ", entry " + q.key;
@@ -167,6 +168,7 @@ struct spy : agent {
         if (!q.problem.empty()) ++problems;
         return a;
     }
+    static inline std::map<int, std::string> logs{};
     void maybe_stop() { if (stop_after >= 0 && asked >= stop_after) throw agent_unavailable("usage limit"); }
     answer pick(const pick_question& q) override {
         maybe_stop();
@@ -208,6 +210,17 @@ void separate_seats() {
         for (const auto& each : texts) { only_own = only_own && (each.empty() || contains(each, own)); some = some || contains(each, "notebook"); }
         check("a seat gets back its own notebook and thoughts, and nobody else's", only_own && some);
         const std::set<std::string> picked(results[static_cast<std::size_t>(seat)].picks.begin(), results[static_cast<std::size_t>(seat)].picks.end());
+        const auto& log = spy::logs[seat];
+        std::size_t entries = 0, reasons = 0;
+        for (std::size_t p = 0; (p = log.find("\nTook: ", p)) != std::string::npos; ++p) ++entries;
+        for (std::size_t p = 0; (p = log.find("\nWhy: thoughts " + own, p)) != std::string::npos; ++p) ++reasons;
+        check("the draft log has the seat, the model, every pick and the deck", entries == 24 && reasons == 23 && contains(log, "Seat: " + std::to_string(seat) + " of 4") && contains(log, "Model: spy") && contains(log, "Main deck (40)"));
+        bool others = false;
+        for (int other = 0; other < 4; ++other) if (other != seat && contains(log, "of seat " + std::to_string(other))) others = true;
+        check("it holds nothing of another seat", !others);
+        for (const auto& name : results[static_cast<std::size_t>(seat)].picks) if (!contains(log, "\nTook: " + name + "\n")) others = true;
+        check("it holds every card it took", !others);
+        check("it says what the others took from a pack that came back", contains(log, "Seen before at pick 1; the others took: "));
         bool own_pool = true;
         for (const auto& name : spy::seen[seat]) own_pool = own_pool && picked.count(name) > 0;
         check("a seat is shown only its own picks", own_pool);
@@ -239,6 +252,23 @@ void again_and_paused() {
         check("a paused draft ends as if it had never stopped", result == whole);
         record.finish_run("finished", "");
         check("nothing is left to resume", record.latest_unfinished() == 0);
+    }
+    clear();
+    {   // drafted now, played later, by a program whose cube is in another order
+        register_agent("spy", [](const json&) { return std::make_unique<spy>(); });
+        recorder record(file);
+        auto options = small({"spy", "heuristic", "random", "spy"}, 7);
+        options.cards = deal(cards(), options.seed, options.rules);
+        options.draft_only = true;
+        record.new_run(options.seed, options.rules, options.seats, json::object());
+        const auto drafted = run_draft(cards(), options, &record);
+        bool none = true, decks = true;
+        for (const auto& each : drafted) { none = none && each.game_wins + each.game_losses == 0; decks = decks && each.deck.size() == 40; }
+        check("a draft can stop when the decks are built", none && decks);
+        auto turned = cards();
+        std::reverse(turned.cube.begin(), turned.cube.end());
+        options.draft_only = false;
+        check("and be played later with the same decks", summary(run_draft(turned, options, &record)) == whole);
     }
     clear();
     register_agent("spy", [](const json&) { auto a = std::make_unique<spy>(); a->careless = true; return a; });
