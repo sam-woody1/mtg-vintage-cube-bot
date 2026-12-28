@@ -49,6 +49,7 @@ bool same_object(const stack_target& a, const stack_target& b) {
 // finishes, so the copy ends up on top) and raises its events.
 void put_copy_on_stack(Battle& b, stack_entry copy) {
     copy.id = b.next_object_id++;
+    copy.cast_from_exile = false;   // a copy isn't cast
     auto& stack = b.priority.stack;
     const auto at = b.priority.resolving && !stack.empty() ? stack.end() - 1 : stack.end();
     const stack_entry placed = *stack.insert(at, std::move(copy));

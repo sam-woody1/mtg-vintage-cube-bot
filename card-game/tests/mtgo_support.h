@@ -28,6 +28,7 @@ inline mana_pool any_mana(int each = 5) { return pool_of(each, each, each, each,
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
+    fixture(const fixture& other) : game_fixture(other) {}   // me and you are its own players
     Player& me = b.players[0];
     Player& you = b.players[1];
     permanent* find(int id) { return find_permanent(b, id); }
@@ -130,6 +131,7 @@ using scenario = void (*)(const std::vector<card>& deck, const std::vector<card>
 struct card_scenario { const char* name; scenario run; };
 template <std::size_t N>
 void run_scenarios(const card_scenario (&table)[N], const std::vector<card>& deck, const std::vector<card>& all) {
+    std::cout << std::unitbuf;   // what failed is seen even if a test then crashes
     for (const auto& each : table) {
         try {
             // "Front // Back" is registered by both faces' names and played by the front's.

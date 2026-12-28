@@ -4182,6 +4182,18 @@ INSERT INTO card_supertypes VALUES (1604, 'Legendary');
 INSERT INTO card_subtypes VALUES (1604, 'Human'), (1604, 'Doctor'), (1604, 'Hero');
 INSERT INTO card_keywords VALUES (1604, 'lifelink'), (1604, 'flash');
 
+-- Witch Enchanter // Witch-Blessed Meadow (CubeAdditions.txt line 7) https://scryfall.com/card/mh3/239/witch-enchanter-witch-blessed-meadow
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1605, 'Witch Enchanter', '{3}{W}', 'When this creature enters, destroy target artifact or enchantment an opponent controls.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1605, 'Creature');
+INSERT INTO card_subtypes VALUES (1605, 'Human'), (1605, 'Warlock');
+-- Witch Enchanter // Witch-Blessed Meadow, face Witch-Blessed Meadow (CubeAdditions.txt line 7) https://scryfall.com/card/mh3/239/witch-enchanter-witch-blessed-meadow
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4605, 'Witch-Blessed Meadow', '', 'As this land enters, you may pay 3 life. If you don''t, it enters tapped.
+{T}: Add {W}.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4605, 'Land');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1605, 4605, 'modal');
+
 -- Bilbo, Thief in the Night (CubeAdditions.txt line 9) https://scryfall.com/card/hob/33/bilbo-thief-in-the-night
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1607, 'Bilbo, Thief in the Night', '{1}{U}', 'Spells you cast from anywhere other than your hand cost {1} less to cast.
@@ -4278,6 +4290,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1619, 'Creature');
 INSERT INTO card_subtypes VALUES (1619, 'Human'), (1619, 'Wizard');
 
+-- Sink into Stupor // Soporific Springs (CubeAdditions.txt line 22) https://scryfall.com/card/mh3/241/sink-into-stupor-soporific-springs
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1620, 'Sink into Stupor', '{1}{U}{U}', 'Return target spell or nonland permanent an opponent controls to its owner''s hand.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1620, 'Instant');
+-- Sink into Stupor // Soporific Springs, face Soporific Springs (CubeAdditions.txt line 22) https://scryfall.com/card/mh3/241/sink-into-stupor-soporific-springs
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4620, 'Soporific Springs', '', 'As this land enters, you may pay 3 life. If you don''t, it enters tapped.
+{T}: Add {U}.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4620, 'Land');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1620, 4620, 'modal');
+
 -- The Theorist, Jace Beleren (CubeAdditions.txt line 23) https://scryfall.com/card/fra/43/the-theorist-jace-beleren
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
     VALUES (1621, 'The Theorist, Jace Beleren', '{2}{U}{U}', 'At the beginning of each opponent''s draw step, you draw a card.
@@ -4321,6 +4344,12 @@ INSERT INTO card_supertypes VALUES (1625, 'Legendary');
 INSERT INTO card_subtypes VALUES (1625, 'Ooze'), (1625, 'Horror');
 INSERT INTO card_keywords VALUES (1625, 'menace');
 
+-- Beseech the Mirror (CubeAdditions.txt line 28) https://scryfall.com/card/woe/82/beseech-the-mirror
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1626, 'Beseech the Mirror', '{1}{B}{B}{B}', 'Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)
+Search your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell''s mana value is 4 or less. Put the exiled card into your hand if it wasn''t cast this way.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1626, 'Sorcery');
+
 -- Bloodchief's Thirst (CubeAdditions.txt line 29) https://scryfall.com/card/znr/94/bloodchiefs-thirst
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1627, 'Bloodchief''s Thirst', '{B}', 'Kicker {2}{B} (You may pay an additional {2}{B} as you cast this spell.)
@@ -4355,6 +4384,24 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1631, 'Exhume', '{1}{B}', 'Each player puts a creature card from their graveyard onto the battlefield.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1631, 'Sorcery');
 
+-- Graveyard Trespasser // Graveyard Glutton (CubeAdditions.txt line 34) https://scryfall.com/card/mid/104/graveyard-trespasser-graveyard-glutton
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1632, 'Graveyard Trespasser', '{2}{B}', 'Ward—Discard a card.
+Whenever this creature enters or attacks, exile up to one target card from a graveyard. If a creature card was exiled this way, each opponent loses 1 life and you gain 1 life.
+Daybound (If a player casts no spells during their own turn, it becomes night next turn.)', 3, 3, NULL);
+INSERT INTO card_types VALUES (1632, 'Creature');
+INSERT INTO card_subtypes VALUES (1632, 'Human'), (1632, 'Werewolf');
+INSERT INTO card_keywords VALUES (1632, 'daybound');
+-- Graveyard Trespasser // Graveyard Glutton, face Graveyard Glutton (CubeAdditions.txt line 34) https://scryfall.com/card/mid/104/graveyard-trespasser-graveyard-glutton
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4632, 'Graveyard Glutton', '', 'Ward—Discard a card.
+Whenever this creature enters or attacks, exile up to two target cards from graveyards. For each creature card exiled this way, each opponent loses 1 life and you gain 1 life.
+Nightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)', 4, 4, NULL, 1);
+INSERT INTO card_types VALUES (4632, 'Creature');
+INSERT INTO card_subtypes VALUES (4632, 'Werewolf');
+INSERT INTO card_keywords VALUES (4632, 'nightbound');
+INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1632, 4632, 'transform', 'B');
+
 -- Harvester of Misery (CubeAdditions.txt line 35) https://scryfall.com/card/big/9/harvester-of-misery
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1633, 'Harvester of Misery', '{3}{B}{B}', 'Menace
@@ -4374,6 +4421,20 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1635, 'Iron-Shield Elf', '{1}{B}', 'Discard a card: This creature gains indestructible until end of turn. Tap it. (Damage and effects that say "destroy" don''t destroy it. If its toughness is 0 or less, it still dies.)', 3, 1, NULL);
 INSERT INTO card_types VALUES (1635, 'Creature');
 INSERT INTO card_subtypes VALUES (1635, 'Elf'), (1635, 'Warrior');
+
+-- Nethergoyf (CubeAdditions.txt line 38) https://scryfall.com/card/mh3/103/nethergoyf
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1636, 'Nethergoyf', '{B}', 'Nethergoyf''s power is equal to the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.
+Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them. (You may cast this card from your graveyard for its escape cost.)', 0, 1, NULL);
+INSERT INTO card_types VALUES (1636, 'Creature');
+INSERT INTO card_subtypes VALUES (1636, 'Lhurgoyf');
+
+-- Overlord of the Balemurk (CubeAdditions.txt line 39) https://scryfall.com/card/dsk/113/overlord-of-the-balemurk
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1637, 'Overlord of the Balemurk', '{3}{B}{B}', 'Impending 5—{1}{B} (If you cast this spell for its impending cost, it enters with five time counters and isn''t a creature until the last is removed. At the beginning of your end step, remove a time counter from it.)
+Whenever this permanent enters or attacks, mill four cards, then you may return a non-Avatar creature card or a planeswalker card from your graveyard to your hand.', 5, 5, NULL);
+INSERT INTO card_types VALUES (1637, 'Enchantment'), (1637, 'Creature');
+INSERT INTO card_subtypes VALUES (1637, 'Avatar'), (1637, 'Horror');
 
 -- Salt Vampire (CubeAdditions.txt line 40) https://scryfall.com/card/trk/127/salt-vampire
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4404,6 +4465,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
     VALUES (4641, 'Gone', '{2}{R}', 'Return target creature you don''t control to its owner''s hand.', NULL, NULL, NULL, 1);
 INSERT INTO card_types VALUES (4641, 'Instant');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1641, 4641, 'split');
+
+-- Delayed Blast Fireball (CubeAdditions.txt line 44) https://scryfall.com/card/clb/676/delayed-blast-fireball
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1642, 'Delayed Blast Fireball', '{1}{R}{R}', 'Delayed Blast Fireball deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead.
+Foretell {4}{R}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1642, 'Instant');
 
 -- Den of the Bugbear (CubeAdditions.txt line 45) https://scryfall.com/card/afr/254/den-of-the-bugbear
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4451,6 +4518,16 @@ INSERT INTO card_keywords VALUES (1649, 'prowess'), (1649, 'haste');
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1650, 'Monstrous Rage', '{R}', 'Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has trample.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1650, 'Instant');
+
+-- Phyrexian Dragon Engine (CubeAdditions.txt line 53) https://scryfall.com/card/bro/163/phyrexian-dragon-engine
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1651, 'Phyrexian Dragon Engine', '{3}', 'Double strike
+When this creature enters from your graveyard, you may discard your hand. If you do, draw three cards.
+Unearth {3}{R}{R}
+(Melds with Mishra, Claimed by Gix.)', 2, 2, NULL);
+INSERT INTO card_types VALUES (1651, 'Artifact'), (1651, 'Creature');
+INSERT INTO card_subtypes VALUES (1651, 'Phyrexian'), (1651, 'Dragon');
+INSERT INTO card_keywords VALUES (1651, 'double_strike');
 
 -- Pompous Battlemage // Improvised Act (CubeAdditions.txt line 54) https://scryfall.com/card/fra/90/pompous-battlemage-improvised-act
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4731,10 +4808,27 @@ INSERT INTO card_supertypes VALUES (1692, 'Legendary');
 INSERT INTO card_subtypes VALUES (1692, 'Medusan'), (1692, 'Scientist');
 INSERT INTO card_keywords VALUES (1692, 'lifelink');
 
+-- Kinnan, Bonder Prodigy (CubeAdditions.txt line 95) https://scryfall.com/card/iko/192/kinnan-bonder-prodigy
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1693, 'Kinnan, Bonder Prodigy', '{G}{U}', 'Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.
+{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1693, 'Creature');
+INSERT INTO card_supertypes VALUES (1693, 'Legendary');
+INSERT INTO card_subtypes VALUES (1693, 'Human'), (1693, 'Druid');
+
 -- Fabled Passage (CubeAdditions.txt line 96) https://scryfall.com/card/frc/71/fabled-passage
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1694, 'Fabled Passage', '', '{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. Then if you control four or more lands, untap that land.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1694, 'Land');
+
+-- Talon Gates of Madara (CubeAdditions.txt line 97) https://scryfall.com/card/sds/28/talon-gates-of-madara
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1695, 'Talon Gates of Madara', '', 'When this land enters, up to one target creature phases out.
+{T}: Add {C}.
+{1}, {T}: Add one mana of any color.
+{4}: Put this card from your hand onto the battlefield.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1695, 'Land');
+INSERT INTO card_subtypes VALUES (1695, 'Gate');
 
 -- Dark Depths (CubeAdditions.txt line 99) https://scryfall.com/card/dmr/244/dark-depths
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

@@ -43,7 +43,9 @@ static bool play_land_object(Battle& b, int player_index, int object_id, card_re
 
     const auto from = engine_detail::locate_card(b, object_id);
     const int card_id = from ? engine_detail::identity_at(b, *from).id : 0;
-    if (!engine_detail::request_card_move(b, object_id, {zone::battlefield, player_index}))
+    zone_destination to{zone::battlefield, player_index};
+    to.transformed = land->is_face;   // MTGO cube: a modal double-faced card's land face
+    if (!engine_detail::request_card_move(b, object_id, to))
         return false;
     p.lands_played_this_turn++;
     // The land played ("When you play another land"): the permanent it became, or the card where
@@ -59,10 +61,16 @@ static bool play_land_object(Battle& b, int player_index, int object_id, card_re
     return true;
 }
 
-static bool play_land(Battle& b, int player_index, int hand_index){
-    const card_instance& object = b.players[player_index].hand[hand_index];
-    const card_ref land = object.source;
-    return play_land_object(b, player_index, object.id, land);
+static bool play_land(Battle& b, int player_index, int hand_index, const card_ref& land){
+    return play_land_object(b, player_index, b.players[player_index].hand[hand_index].id, land);
+}
+
+// The land this choice plays `whole` as: a land card, or the land on a modal double-faced card's back
+// (rule 712.12: the player chooses which face they are playing). Null: it isn't a land play.
+static std::optional<card_ref> land_face(const card_ref& whole, const cost_choice& choice) {
+    if (choice.adventure) return std::nullopt;
+    if (choice.back_face) return whole->has_land_back() ? std::optional<card_ref>{card_ref{whole->face_card}} : std::nullopt;
+    return whole->has_type(card_type::land) ? std::optional<card_ref>{whole} : std::nullopt;
 }
 
 // A land play takes no targets, mana or cost choices.
@@ -71,8 +79,8 @@ static bool plain_land_play(const std::vector<target>& targets, const std::optio
     return targets.empty() && !allocation && choice.x == 0 &&
            choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
            choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
-           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure && !choice.back_face &&
-           choice.splice_ids.empty();
+           choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure &&
+           choice.splice_ids.empty();   // back_face: see land_face
 }
 
 namespace {
@@ -314,7 +322,7 @@ struct extra_costs {
     int life = 0;
 };
 static std::optional<extra_costs> chosen_extra_costs(const card& definition, const cost_option* option,
-                                                     const cost_choice& choice) {
+                                                     const cost_option* kicker, const cost_choice& choice) {
     extra_costs result{definition.additional_sacrifices};
     const auto add = [&result](const additional_cost& cost) {
         switch (cost.kind) {
@@ -337,6 +345,8 @@ static std::optional<extra_costs> chosen_extra_costs(const card& definition, con
     }
     if (option)
         for (int i = 0; i < option->sacrifice; ++i) result.sacrifices.push_back({option->sacrifice_filter, false});
+    if (kicker)   // MTGO cube: bargain
+        for (int i = 0; i < kicker->sacrifice; ++i) result.sacrifices.push_back({kicker->sacrifice_filter, false});
     return result;
 }
 
@@ -345,8 +355,15 @@ static std::optional<extra_costs> chosen_extra_costs(const card& definition, con
 // card in the caster's graveyard other than the spell itself. Escape may also exile cards that another of
 // its costs puts there (Underworld Breach's rulings): discarded cards and sacrificed permanents.
 static bool graveyard_exiles_fit(const Battle& b, int player, int spell_id, const card& definition, int wanted,
-                                 bool escape, const cost_choice& choice) {
-    if (static_cast<int>(choice.exile_ids.size()) != wanted) return false;
+                                 bool escape, int escape_types, const cost_choice& choice) {
+    const int exiled = static_cast<int>(choice.exile_ids.size());
+    if (escape_types > 0 ? exiled < wanted : exiled != wanted) return false;
+    if (escape_types > 0) {   // MTGO cube (Nethergoyf): "any number of other cards ... with four or more card types among them"
+        unsigned types = 0;
+        for (int id : choice.exile_ids)
+            if (const auto at = engine_detail::locate_card(b, id)) types |= card_type_bits(engine_detail::definition_at(b, *at));
+        if (count_bits(types) < escape_types) return false;
+    }
     const bool delve = std::any_of(definition.cost_options.begin(), definition.cost_options.end(),
                                    [](const cost_option& each) { return each.kind == cost_option_kind::delve; });
     if (!delve && !choice.delve_ids.empty()) return false;
@@ -418,6 +435,7 @@ struct cast_form {
     // Retrace (rule 702.81a): discarding a land card is an additional cost.
     bool retrace = false;
     int escape_exiles = 0;    // escape: this many other graveyard cards are exiled as a cost
+    int escape_types = 0;     // MTGO cube: escape: any number of them, with this many card types among them
     int life = 0;             // lane Y (Bolas's Citadel): life paid rather than the mana cost
     // Lane Y: splice: the card itself (the spell has other cards' effects added) and the splice costs.
     std::optional<card_ref> spliced{};
@@ -525,7 +543,8 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         if (!alternatives || !option ||
             (option->kind != cost_option_kind::alternative && option->kind != cost_option_kind::evoke &&
              option->kind != cost_option_kind::dash && option->kind != cost_option_kind::warp &&
-             option->kind != cost_option_kind::overload && option->kind != cost_option_kind::bestow) ||
+             option->kind != cost_option_kind::overload && option->kind != cost_option_kind::bestow &&
+             option->kind != cost_option_kind::impending) ||
             (option->kind == cost_option_kind::warp && from.area != zone::hand) ||   // lane U: from the hand only
             !cost_option_allowed(b, player_index, *option))
             return false;
@@ -546,7 +565,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         if (found == definition.cost_options.end()) return false;
         buyback = &*found;
     }
-    auto extra = chosen_extra_costs(definition, option, choice);
+    auto extra = chosen_extra_costs(definition, option, kicker, choice);
     if (!extra) return false;
     if (form.sacrifice) extra->sacrifices.push_back({*form.sacrifice, false});
     if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
@@ -566,7 +585,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         }))
         return false;
     if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile + form.escape_exiles,
-                              form.escape_exiles > 0, choice))
+                              form.escape_exiles > 0, form.escape_types, choice))
         return false;
     mana_cost base = option ? option->mana : cost;
     if (kicker) base += kicker->mana;
@@ -703,7 +722,9 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.storm_count = b.players[0].spells_cast_this_turn + b.players[1].spells_cast_this_turn;
     entry.uncounterable = payment->uncounterable || definition.has_keyword(keyword::cant_be_countered);
     entry.gains_haste = payment->gains_haste;   // lane Y
-    entry.escaped = form.escape_exiles > 0;
+    entry.escaped = form.escape_exiles > 0 || form.escape_types > 0;
+    entry.cast_from_exile = from.area == zone::exile;   // MTGO cube
+    if (option && option->kind == cost_option_kind::impending) entry.time_counters = option->time_counters;
     entry.colors_spent = payment->colors;
     const auto mana_in_pool = [](const mana_pool& pool, const auto& restricted) {   // MTGO cube
         int total = pool.total();
@@ -772,12 +793,12 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     Player& p = b.players[player_index];
     if(hand_index < 0 || static_cast<std::size_t>(hand_index) >= p.hand.size()) return false; 
 
-    if(p.hand[hand_index].source->has_type(card_type::land) && !choice.adventure && !choice.back_face)
+    if (const auto land = land_face(p.hand[hand_index].source, choice))
         return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() &&
                choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback && choice.tap_ids.empty() &&
-               choice.division.empty() && choice.replicate == 0 && choice.splice_ids.empty() && play_land(b, player_index, hand_index);
+               choice.division.empty() && choice.replicate == 0 && choice.splice_ids.empty() && play_land(b, player_index, hand_index, *land);
     // A copy: the hand card is gone once the spell is on the stack.
     cast_form form;
     const auto face = chosen_face(p.hand[hand_index].source, choice, form);
@@ -799,8 +820,8 @@ static bool play_library_top(Battle& b, int player_index, zone_location from, co
     const card_ref whole = library.back().source;
     const int id = library.back().id;
     const auto identity = library.back().identity;
-    if (whole->has_type(card_type::land) && !choice.back_face)
-        return for_life && plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, id, whole);
+    if (const auto land = land_face(whole, choice))
+        return for_life && plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, id, *land);
     cast_form form;
     const auto spell = chosen_face(whole, choice, form);
     if (!spell) return false;
@@ -832,9 +853,8 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
         return play_library_top(b, player_index, *location, targets, allocation, choice);
     if (!location || location->area != zone::graveyard || location->player != player_index) return false;
     const auto& object = b.players[player_index].graveyard[location->index];
-    const bool other_face = choice.adventure || choice.back_face;
-    if (object.source->has_type(card_type::land) && !other_face) {   // "You may play lands from your graveyard"
-        const card_ref land = object.source;
+    if (const auto played = land_face(object.source, choice)) {   // "You may play lands from your graveyard"
+        const card_ref land = *played;
         if (const int grant = graveyard_cast_source(b, player_index, land, 0, choice.graveyard_source);   // lane Y (Serra Paragon)
             grant != 0 && object.identity.owner == player_index &&
             (choice.graveyard_source != 0 ||
@@ -874,6 +894,7 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     } else {
         cast_form form = plain;
         form.escape_exiles = permission->escape_exiles;
+        form.escape_types = permission->escape_types;
         form.sacrifice = permission->sacrifice_filter;
         if (cast_spell(b, player_index, *location, spell, permission->cost, permission->exile_on_leave_stack,
                        targets, allocation, choice, false, form))
@@ -925,31 +946,44 @@ bool may_play_from_graveyard(const Battle& b, int player) {
 // pay the plot cost and exile the card from their hand. On a later turn they may cast it from
 // exile without paying its mana cost (as a sorcery: plot cards are never instants or flash).
 bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_pool>& allocation) {
-    if (player < 0 || player > 1 || priority_player(b) != player || !engine_detail::sorcery_timing(b, player))
-        return false;
+    if (player < 0 || player > 1 || priority_player(b) != player) return false;
     auto& state = b.players[player];
     const auto in_hand = std::find_if(state.hand.begin(), state.hand.end(),
                                       [object_id](const card_instance& each) { return each.id == object_id; });
     if (in_hand == state.hand.end()) return false;
     const card& definition = in_hand->source;
     const auto plot = std::find_if(definition.cost_options.begin(), definition.cost_options.end(),
-                                   [](const cost_option& option) { return option.kind == cost_option_kind::plot; });
+                                   [](const cost_option& option) {
+                                       return option.kind == cost_option_kind::plot || option.kind == cost_option_kind::foretell;
+                                   });
     if (plot == definition.cost_options.end()) return false;
-    const auto payment = engine_detail::plan_cost_payment(state, state.life, plot->mana, cost_choice{}, allocation);
+    // MTGO cube, foretell (rule 702.143a): any time the player has priority during their turn, for {2}; the card is exiled
+    // face down and may be cast on a later turn for its foretell cost.
+    const bool foretell = plot->kind == cost_option_kind::foretell;
+    if (foretell ? b.active_player != player : !engine_detail::sorcery_timing(b, player)) return false;
+    mana_cost price = plot->mana, later_cost;
+    if (foretell) {
+        later_cost = plot->mana;
+        price = mana_cost{};
+        price.generic_cost = 2;
+    }
+    const auto payment = engine_detail::plan_cost_payment(state, state.life, price, cost_choice{}, allocation);
     if (!payment) return false;
     state.mana = payment->mana;
     spend_combat_mana(state);
     state.restricted_mana = payment->restricted;
     if (payment->life > 0) lose_life(state, payment->life);
-    const auto exiled = engine_detail::move_card(b, object_id, zone_destination{zone::exile});
+    zone_destination to{zone::exile};
+    to.face_down = foretell;
+    const auto exiled = engine_detail::move_card(b, object_id, to);
     if (!exiled) {   // the cost is paid; a replacement may have put it elsewhere
         engine_detail::grant_priority(b, player);
         return true;
     }
     play_permission_terms later;
     later.later_turn = true;
-    later.plotted = true;
-    grant_temporary_cast_permission(b, player, *exiled, mana_cost{}, false, true, later);
+    later.plotted = !foretell;
+    grant_temporary_cast_permission(b, player, *exiled, later_cost, false, true, later);
     engine_detail::grant_priority(b, player);   // a special action: they keep priority (rule 116.3c)
     return true;
 }
@@ -1055,9 +1089,9 @@ bool cast_during_resolution(Battle& b, int player, int object_id, const std::vec
     const card_instance card = *object;
     for (const auto& option : temporary_cast_options(b, player, object_id)) {
         if (permission_id != 0 && permission_id != option.id) continue;
-        if (card.source->has_type(card_type::land) && !other_face) {   // "you may play that card" (rule 305.2)
+        if (const auto land = land_face(card.source, choice)) {   // "you may play that card" (rule 305.2)
             if (!option.terms.lands || b.active_player != player || !plain_land_play(targets, allocation, choice) ||
-                !play_land_object(b, player, object_id, card.source, true))
+                (other_face && option.terms.front_only) || !play_land_object(b, player, object_id, *land, true))
                 continue;
             b.priority.resolving->optional_answer = true;
             engine_detail::finish_resolution_choice(b);
@@ -1092,16 +1126,18 @@ bool cast_with_permission(Battle& b, int player, int object_id, const std::vecto
     const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
     if (!object) return false;
     const bool other_face = choice.adventure || choice.back_face;
-    const bool land = object->source->has_type(card_type::land) && !other_face;
+    const auto land = land_face(object->source, choice);
     const bool plain = targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
                        choice.phyrexian_life.empty() && choice.sacrifice_ids.empty() && choice.discard_ids.empty() &&
                        choice.exile_ids.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                        choice.return_ids.empty() && choice.modes.empty() && choice.tap_ids.empty() &&
-                       !choice.adventure && !choice.back_face && choice.splice_ids.empty();
+                       !choice.adventure && choice.splice_ids.empty();
     for (const auto& option : options) {
         if (permission_id != 0 && permission_id != option.id) continue;
         if (land) {   // "You may play that card": a land play (rule 305.1)
-            if (option.terms.lands && plain && play_land_object(b, player, object_id, object->source)) return true;
+            if (option.terms.lands && plain && !(other_face && option.terms.front_only) &&
+                play_land_object(b, player, object_id, *land))
+                return true;
             continue;
         }
         cast_form form = permitted_form(option);
@@ -1149,6 +1185,7 @@ void engine_detail::turn_with_the_time(Battle& b) {
 }
 
 static void untap_step(Battle& b){
+    engine_detail::phase_in(b, b.active_player);   // before anything else (rule 502.1)
     // Lane V (rule 726.3a): as the untap step begins, day becomes night if the previous turn's active
     // player cast no spells that turn, and night becomes day if they cast two or more.
     if (b.last_turn_player >= 0 && b.time_of_day != Battle::day_night::neither) {
@@ -1208,11 +1245,12 @@ void engine_detail::complete_cleanup(Battle& b){
                                          [](const turn_trigger& each) { return each.until_turn_of < 0; }),
                           b.turn_triggers.end());
     for (Player& pl : b.players)
-        for(permanent& c : pl.battlefield){
-            c.damage_marked = 0;
-            c.hit_by_deathtouch = false;
-            expire_stat_modifiers(c);
-        }
+        for (auto* list : {&pl.battlefield, &pl.phased_out})   // phased-out permanents too (rule 514.2)
+            for(permanent& c : *list){
+                c.damage_marked = 0;
+                c.hit_by_deathtouch = false;
+                expire_stat_modifiers(c);
+            }
     const bool changed = check_state_based_actions(b);
     if (b.step != turn_step::game_over && (changed || !b.priority.pending.empty())) {
         b.cleanup_priority = true;

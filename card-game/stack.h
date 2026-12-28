@@ -72,6 +72,8 @@ struct stack_entry {
     bool dashed = false;         // a spell cast for its dash cost (rule 702.109)
     bool gains_haste = false;    // lane Y: haste until end of turn, from the mana spent on it (Arena of Glory)
     bool warped = false;         // lane U: a spell cast for its warp cost (rule 702.185)
+    int time_counters = 0;       // MTGO cube: a spell cast for its impending cost: the time counters it enters with
+    bool cast_from_exile = false;   // MTGO cube: a spell cast from exile (not a copy of one)
     bool escaped = false;        // a spell cast with escape (rule 702.138); so is the permanent it becomes
     bool alternative = false;    // a spell cast for an alternative cost (card_cost_options kind 'alternative')
     std::vector<int> modes{};    // a modal spell's chosen modes, in printed order (rule 700.2)
@@ -211,6 +213,9 @@ struct resolution_progress {
     // Lane W: the exiled card (object ID) the controller chose for the current instruction (linked_to_graveyard,
     // play_marked_exiled), once chosen.
     std::optional<int> exiled_choice;
+    int searched_card = 0;      // MTGO cube: the physical card this ability's last search into exile found
+    bool ward_discard = false;    // MTGO cube: a counter's "unless they discard a card" is being asked
+    int exiled_creatures = 0;     // MTGO cube: the creature cards exile_graveyard_card exiled
     int returned_to_hand = 0;   // MTGO cube: the cards return_to_hand returned to the controller's own hand
     int times_paid = 0;   // lane Y, pay_one_repeatedly
     // Lane Y, exile_own_graveyard: whether the player is picking cards, and those picked so far (object IDs).

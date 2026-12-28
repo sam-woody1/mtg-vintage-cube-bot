@@ -96,6 +96,8 @@ void run_cube_catalog_tests() {
     all_tested.insert(all_tested.end(), cube_mtgo2_cards_with_tests.begin(), cube_mtgo2_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_mtgo3_cards_with_tests.begin(), cube_mtgo3_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_mtgo4_cards_with_tests.begin(), cube_mtgo4_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_mtgo5_cards_with_tests.begin(), cube_mtgo5_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_mtgo6_cards_with_tests.begin(), cube_mtgo6_cards_with_tests.end());
     const std::set<std::string> tested(all_tested.begin(), all_tested.end());
     CHECK(tested.size() == all_tested.size());
     CHECK(linked == tested);

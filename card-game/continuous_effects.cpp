@@ -39,7 +39,9 @@ projection printed(const permanent& object) {
     if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
     // Lane R, reconfigure: "attached to a creature, it isn't a creature and has no creature types"
     // (rule 702.151b), as part of its printed characteristics.
-    if (object.attached_to != 0 && result.view.has_keyword(keyword::reconfigure)) {
+    // MTGO cube, impending: "it's not a creature" while it has a time counter (rule 702.176a).
+    if ((object.attached_to != 0 && result.view.has_keyword(keyword::reconfigure)) ||
+        (object.impending && object.counter_count("time") > 0)) {
         auto& types = result.view.types;
         types.erase(std::remove(types.begin(), types.end(), card_type::creature), types.end());
         auto& subtypes = result.view.subtypes;
@@ -381,7 +383,7 @@ void expire_until_turn_of(Battle& b, int player) {
 void expire_continuous_effects(Battle& b) {
     auto& effects = b.continuous_effects;
     const auto expired = [&](const continuous_effect& effect) {
-        return effect.expires_at_cleanup || (effect.target_id != 0 && !find_permanent(b, effect.target_id)) ||
+        return effect.expires_at_cleanup || (effect.target_id != 0 && !engine_detail::still_exists(b, effect.target_id)) ||
                (effect.while_source_id != 0 && !find_permanent(b, effect.while_source_id));
     };
     effects.erase(std::remove_if(effects.begin(), effects.end(), expired), effects.end());
@@ -540,7 +542,8 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         for (std::size_t i = 0; i < board.size(); ++i) {
             if (board[i].object->id != active.source->id) continue;
             if (active.ability->effect == static_effect::stats_equal_graveyard_types) {
-                defined.push_back({i, graveyard_card_types(b), true, active.ability->amount});
+                defined.push_back({i, active.ability->own_graveyard ? graveyard_card_types(b, active.source->controller)
+                                                                    : graveyard_card_types(b), true, active.ability->amount});
                 continue;
             }
             std::int64_t count = 0;

@@ -121,7 +121,7 @@ std::vector<active_static> active_statics(const Battle& b, bool characteristics)
 bool any_characteristic_statics(const Battle& b) {
     for (const auto& player : b.players)
         for (const auto& source : player.battlefield)
-            if (source.source->has_characteristic_statics()) return true;
+            if (source.source->has_characteristic_statics() || source.impending) return true;
     return false;
 }
 
@@ -160,6 +160,21 @@ bool has_delirium(const Battle& b, int player) {
     for (const auto kind : every_card_type)
         if (graveyard_has_type(b, player, kind)) ++found;
     return found >= 4;
+}
+
+unsigned card_type_bits(const card& c) {
+    unsigned bits = 0, bit = 1;
+    for (const auto kind : every_card_type) {
+        if (c.has_type(kind)) bits |= bit;
+        bit <<= 1;
+    }
+    return bits;
+}
+
+int count_bits(unsigned bits) {
+    int found = 0;
+    for (; bits != 0; bits &= bits - 1) ++found;
+    return found;
 }
 
 int graveyard_card_types(const Battle& b, int player) {   // lane X: one player's graveyard
@@ -398,6 +413,14 @@ bool combat_damage_unpreventable(const Battle& b, const permanent& source) {
         if (active.ability->effect == static_effect::combat_damage_unpreventable && static_affects(b, active, source))
             return true;
     return false;
+}
+
+int extra_produced_mana(const Battle& b, int player, const permanent& tapped) {
+    int times = 0;
+    for (const auto& active : active_statics(b))
+        times += active.ability->effect == static_effect::extra_produced_mana_when_tapped && active.source->controller == player &&
+                 matches_filter(active.ability->object_filter, permanent_filter_subject(b, tapped), player);
+    return times;
 }
 
 mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& tapped) {

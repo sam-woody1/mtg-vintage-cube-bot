@@ -102,7 +102,7 @@ if(BUILD_TESTING)
         tests/entry_choice_tests.cpp tests/cube_stage7y_tests.cpp
         tests/replacement_exile_tests.cpp tests/cube_stage7z_tests.cpp
         tests/one_off_tests.cpp tests/cube_stage8a_tests.cpp
-        tests/cube_stage8b_tests.cpp tests/cube_mtgo1_tests.cpp tests/cube_mtgo2_tests.cpp tests/cube_mtgo3_tests.cpp tests/cube_mtgo4_tests.cpp tests/companion_tests.cpp)
+        tests/cube_stage8b_tests.cpp tests/cube_mtgo1_tests.cpp tests/cube_mtgo2_tests.cpp tests/cube_mtgo3_tests.cpp tests/cube_mtgo4_tests.cpp tests/cube_mtgo5_tests.cpp tests/cube_mtgo6_tests.cpp tests/companion_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)

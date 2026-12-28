@@ -152,7 +152,8 @@ CREATE TABLE card_activated_abilities (
     ninjutsu INTEGER NOT NULL DEFAULT 0 CHECK (ninjutsu IN (0, 1)),
     -- Lane Y: tap_filter: tapping one untapped permanent you control that matches is part of the cost.
     -- stays_in_graveyard 1 (with from_graveyard 1): the card isn't exiled as a cost; its one effect row is
-    -- 'return_this_card' ("Return this card from your graveyard to the battlefield tapped").
+    -- 'return_this_card' ("Return this card from your graveyard to the battlefield tapped"). With from_hand 1 the
+    -- card isn't discarded: "Put this card from your hand onto the battlefield" (untapped).
     tap_filter TEXT,
     -- Lane Y: waterbend 1 ("Waterbend {3}"): while paying the cost you can tap your artifacts and creatures to help;
     -- each one pays for {1}.
@@ -263,7 +264,9 @@ CREATE TABLE card_graveyard_casting (
     mana_cost TEXT NOT NULL DEFAULT '',
     exile_on_leave_stack INTEGER NOT NULL DEFAULT 0 CHECK (exile_on_leave_stack IN (0, 1)),
     escape_exiles INTEGER NOT NULL DEFAULT 0 CHECK (escape_exiles >= 0),
-    sacrifice_filter TEXT   -- MTGO cube: also sacrifice one permanent matching this ("Flashback—Sacrifice a Mountain")
+    sacrifice_filter TEXT,  -- MTGO cube: also sacrifice one permanent matching this ("Flashback—Sacrifice a Mountain")
+    -- MTGO cube: escape by exiling any number of other cards from your graveyard with this many card types among them
+    escape_types INTEGER NOT NULL DEFAULT 0 CHECK (escape_types >= 0)
 );
 
 -- Other ways to pay for a spell cast from hand. kind:
@@ -315,6 +318,11 @@ CREATE TABLE card_cost_options (
                                        -- Lane Y: overload (rule 702.96), an alternative cost: the spell's effect
                                        -- rows are then its rows with event 'overloaded' instead of 'cast'.
                                        'overload',
+                                       -- MTGO cube. foretell (rule 702.143): plot_action pays {2} during its owner's turn
+                                       -- and exiles it face down; on a later turn they may cast it for mana_cost.
+                                       -- impending (rule 702.176): an alternative mana_cost; it enters with
+                                       -- time_counters time counters and isn't a creature while it has one.
+                                       'foretell', 'impending',
                                        'bestow')),     -- lane Y: rule 702.103, an enchantment creature's
     mana_cost TEXT NOT NULL DEFAULT '',
     life INTEGER NOT NULL DEFAULT 0 CHECK (life >= 0),
@@ -326,7 +334,8 @@ CREATE TABLE card_cost_options (
     condition TEXT CHECK (condition IN ('not_your_turn', 'your_turn', 'control', 'first_spell_this_game')),
     condition_filter TEXT,
     sacrifice INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice >= 0),
-    sacrifice_filter TEXT,
+    sacrifice_filter TEXT,   -- MTGO cube: a kicker of '{0}' with sacrifice 1 is bargain
+    time_counters INTEGER NOT NULL DEFAULT 0 CHECK (time_counters >= 0),   -- impending: how many
     PRIMARY KEY (card_id, position)
 );
 
@@ -623,7 +632,10 @@ CREATE TABLE card_static_abilities (
         'prevent_damage_to_self', 'play_lands_from_graveyard', 'draw_limit', 'sorcery_speed_casting',
         'add_subtype', 'min_blockers', 'cant_be_blocked_by', 'combat_damage_unpreventable',
         'power_equals_count', 'double_tokens', 'domain_cost_reduction', 'stats_equal_domain',
-        'stats_equal_graveyard_types', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
+        'stats_equal_graveyard_types',   -- MTGO cube: with player 'you', only your graveyard (Nethergoyf)
+        -- MTGO cube (Kinnan): whenever you tap a permanent matching object_filter for mana, add one mana of any type it
+        -- produced
+        'extra_produced_mana_when_tapped', 'extra_mana_when_tapped', 'grant_retrace', 'grant_escape',
         'cant_cast_spells', 'ability_cost_reduction', 'grant_graveyard_cast', 'cant_activate_named',
         'ability_cost_increase', 'extra_draws', 'connive_extra_draw', 'damage_heals',
         'spells_cant_be_countered',     -- lane X: player 'you' (Hexing Squelcher)
@@ -1339,6 +1351,14 @@ CREATE TABLE card_triggers (
 --   (targets_x, a reflexive ability): tap up to X target creatures and put a stun counter on each. Targets 'event_player'
 --   (the player a trigger's event was about) and 'event_attackers' (the creatures attacking a player as a
 --   player_attacks ability triggered). Filter terms like 'non-Human' leave out a subtype.
+--   phase_out (a creature or permanent target, amount 0): it and what is attached to it phase out (rule 702.26)
+--   until its controller's next untap step. Target 'spell_or_permanent' (return_to_hand): "target spell or nonland
+--   permanent an opponent controls", with the filter for both.
+--   unearth (target 'none', amount 0; a stays_in_graveyard ability's effect, with then_gains 'haste' and then_delayed):
+--   the card returns to the battlefield, and is exiled if it would leave it. graveyard_choice_to_hand (target 'none',
+--   count_filter): you may return a matching card from your graveyard to your hand, chosen now. cast_or_take_searched
+--   (target 'none', amount N, after a search into exile): if the spell was kicked (bargained), you may cast the card
+--   found free if the spell's mana value is N or less; if it wasn't cast, it goes to your hand (Beseech the Mirror).
 --   exile_until_nonland_cast (target 'none', amount 0): each player exiles cards from the top of their library until
 --   they exile a nonland card; you may cast any number of those nonland cards without paying their mana costs, one
 --   after another as the ability resolves (Etali).
@@ -1410,7 +1430,8 @@ CREATE TABLE card_effects (
     search_type TEXT,
     search_supertype TEXT,
     search_subtype TEXT,
-    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top', 'exile')),
+    search_destination TEXT CHECK (search_destination IN ('hand', 'battlefield', 'graveyard', 'library_top', 'exile',
+                                                                       'exile_face_down')),
     search_enters_tapped INTEGER CHECK (search_enters_tapped IN (0, 1)),
     cast_permission_cost TEXT,
     cast_permission_exile INTEGER CHECK (cast_permission_exile IN (0, 1, 2, 3)),   -- 3: as 2, never exiled (Emry)
@@ -1436,6 +1457,7 @@ CREATE TABLE card_effects (
                                         'cards_drawn_at_least',   -- MTGO cube: you've drawn condition_count this turn
                                         'life_at_most',           -- MTGO cube: your life total is condition_count or less
                                         'discarded_nonland',      -- MTGO cube: this ability's discard took a nonland card
+                                        'cast_from_exile', 'not_cast_from_exile',   -- MTGO cube: a spell's own rows
                                         'library_at_most')),   -- lane V: a library has condition_count or fewer cards
     condition_filter TEXT,   -- target_matches: "if it's blue"; controls_at_least: what is counted;
                              -- target_card_matches: what the ability's targeted card (in a graveyard,
@@ -1465,6 +1487,7 @@ CREATE TABLE card_effects (
     look_one_per_type INTEGER CHECK (look_one_per_type IN (0, 1)),
     unless_pays TEXT,
     unless_pays_life INTEGER CHECK (unless_pays_life > 0),
+    unless_discards INTEGER CHECK (unless_discards = 1),   -- MTGO cube: counter: "unless its controller discards a card"
     spell_destination TEXT CHECK (spell_destination IN ('library_top', 'hand', 'exile')),
     choice_filter TEXT,
     amount_from TEXT CHECK (amount_from IN ('target_mana_value', 'recipient_artifacts', 'target_power',
@@ -1479,6 +1502,7 @@ CREATE TABLE card_effects (
                                             -- MTGO cube: the cards in your hand; half X, rounded down; the mana spent to cast
                                             -- the source permanent; the cards the spell returned to your hand
                                             'hand_size', 'half_x', 'mana_spent', 'returned_to_hand',
+                                            'exiled_creatures',   -- the creature cards it exiled from graveyards
                                             'exiled_this_way')),   -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),
@@ -1580,7 +1604,8 @@ CREATE TABLE card_effects (
 --         be cast from exile) or 'prepare' (while the permanent is prepared, its controller may
 --         cast a copy of this spell); 'transform' (a transforming double-faced card's back face,
 --         rule 712: no mana cost, up only after transforming) or 'modal' (a modal double-faced
---         card's back face: castable from hand for its own cost, and it can transform too);
+--         card's back face: castable from hand for its own cost, and it can transform too; or a land, played
+--         with a land play, whose front may be an instant or sorcery);
 --         'split' (lane Y, rule 709: a split card's right half; the card itself is the left half, with both
 --         halves' colors and mana value while it isn't a spell. From other zones only the left half is castable).
 --   enters_prepared: "This creature enters prepared." (prepare only)

@@ -5731,4 +5731,117 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_sou
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, copy_keeps_ability)
     VALUES (1709, 1, 'activated', 'become_copy', 0, 'permanent', 'land', 1);
 
+-- MTGO cube, part 5: Nethergoyf to Delayed Blast Fireball.
+
+-- Nethergoyf: Its power is equal to the number of card types among cards in your graveyard and its toughness is equal to
+-- that number plus 1. / Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types
+-- among them.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, amount, player)
+    VALUES (1636, 1, 'stats_equal_graveyard_types', 'self', 1, 'you');
+INSERT INTO card_graveyard_casting (card_id, mana_cost, escape_types) VALUES (1636, '{2}{B}', 4);
+
+-- Kinnan, Bonder Prodigy: Whenever you tap a nonland permanent for mana, add one mana of any type that permanent
+-- produced. / {5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among
+-- them onto the battlefield. Put the rest on the bottom of your library in a random order.
+INSERT INTO card_static_abilities (card_id, position, effect, object_filter)
+    VALUES (1693, 1, 'extra_produced_mana_when_tapped', 'nonland');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1693, 1, '{5}{G}{U}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, look_take, look_filter, look_optional, look_rest)
+    VALUES (1693, 1, 'activated', 'look_take', 5, 'you', 1, 'creature non-Human', 1, 'random_battlefield');
+
+-- Phyrexian Dragon Engine: Double strike / When this creature enters from your graveyard, you may discard your hand. If
+-- you do, draw three cards. / Unearth {3}{R}{R} / (Melds with Mishra, Claimed by Gix, which isn't in the cube.)
+INSERT INTO card_triggers (card_id, ability_index, event, subject, from_zone) VALUES (1651, 1, 'enters', 'self', 'graveyard');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_graveyard, stays_in_graveyard, sorcery_speed)
+    VALUES (1651, 2, '{3}{R}{R}', 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional, condition, then_gains, then_delayed) VALUES
+    (1651, 1, 'triggered', 'discard_hand', 0, 'you', 1, 1, NULL, NULL, NULL),
+    (1651, 2, 'triggered', 'draw', 3, 'you', 1, NULL, 'if_you_did', NULL, NULL),
+    (1651, 3, 'activated', 'unearth', 0, 'none', 2, NULL, NULL, 'haste', 1),
+    (1651, 4, 'delayed', 'exile_it', 0, 'none', 2, NULL, NULL, NULL, NULL);
+
+-- Overlord of the Balemurk: Impending 5—{1}{B} / Whenever this permanent enters or attacks, mill four cards, then you may
+-- return a non-Avatar creature card or a planeswalker card from your graveyard to your hand.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, time_counters) VALUES (1637, 1, 'impending', '{1}{B}', 5);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1637, 1, 'enters', 'self'), (1637, 2, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, count_filter) VALUES
+    (1637, 1, 'triggered', 'mill', 4, 'you', 1, NULL),
+    (1637, 2, 'triggered', 'graveyard_choice_to_hand', 0, 'none', 1, 'creature non-Avatar|planeswalker'),
+    (1637, 3, 'triggered', 'mill', 4, 'you', 2, NULL),
+    (1637, 4, 'triggered', 'graveyard_choice_to_hand', 0, 'none', 2, 'creature non-Avatar|planeswalker');
+
+-- Beseech the Mirror: Bargain / Search your library for a card, exile it face down, then shuffle. If this spell was
+-- bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the
+-- exiled card into your hand if it wasn't cast this way.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, sacrifice, sacrifice_filter)
+    VALUES (1626, 1, 'kicker', '{0}', 1, 'artifact|enchantment|token');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_destination) VALUES
+    (1626, 1, 'cast', 'search_library', 0, 'you', 'exile_face_down'),
+    (1626, 2, 'cast', 'cast_or_take_searched', 4, 'none', NULL);
+
+-- Delayed Blast Fireball: It deals 2 damage to each opponent and each creature they control. If this spell was cast from
+-- exile, it deals 5 damage to each opponent and each creature they control instead. / Foretell {4}{R}{R}
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1642, 1, 'foretell', '{4}{R}{R}');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, condition) VALUES
+    (1642, 1, 'cast', 'damage', 2, 'each_opponent', NULL, 'not_cast_from_exile'),
+    (1642, 2, 'cast', 'damage', 2, 'each_creature', 'opponent_controls', 'not_cast_from_exile'),
+    (1642, 3, 'cast', 'damage', 5, 'each_opponent', NULL, 'cast_from_exile'),
+    (1642, 4, 'cast', 'damage', 5, 'each_creature', 'opponent_controls', 'cast_from_exile');
+
+-- MTGO cube, part 6: Talon Gates of Madara to Graveyard Trespasser.
+
+-- Talon Gates of Madara: When this land enters, up to one target creature phases out. / {T}: Add {C}. / {1}, {T}: Add
+-- one mana of any color. / {4}: Put this card from your hand onto the battlefield.
+INSERT INTO card_mana_abilities (card_id, ability_index, mana_cost, produces) VALUES
+    (1695, 1, '{0}', '{C}'), (1695, 2, '{1}', '{W}|{U}|{B}|{R}|{G}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1695, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, from_hand, stays_in_graveyard)
+    VALUES (1695, 2, '{4}', 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_optional) VALUES
+    (1695, 1, 'triggered', 'phase_out', 0, 'creature', 1, 1),
+    (1695, 2, 'activated', 'return_this_card', 0, 'none', 2, NULL);
+
+-- Witch Enchanter: When this creature enters, destroy target artifact or enchantment an opponent controls.
+-- // Witch-Blessed Meadow: As this land enters, you may pay 3 life. If you don't, it enters tapped. / {T}: Add {W}.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1605, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter) VALUES
+    (1605, 1, 'triggered', 'destroy', 0, 'permanent', 'artifact opponent_controls|enchantment opponent_controls');
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (4605, 1, 'pay_life_or_enter_tapped', 3);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (4605, 1, '{W}');
+
+-- Sink into Stupor: Return target spell or nonland permanent an opponent controls to its owner's hand.
+-- // Soporific Springs: As this land enters, you may pay 3 life. If you don't, it enters tapped. / {T}: Add {U}.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter) VALUES
+    (1620, 1, 'cast', 'return_to_hand', 0, 'spell_or_permanent', 'nonland opponent_controls');
+INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (4620, 1, 'pay_life_or_enter_tapped', 3);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (4620, 1, '{U}');
+
+-- Graveyard Trespasser: Ward—Discard a card. / Whenever this creature enters or attacks, exile up to one target card from
+-- a graveyard. If a creature card was exiled this way, each opponent loses 1 life and you gain 1 life. / Daybound
+-- // Graveyard Glutton: the same with up to two target cards and 1 life for each creature card. / Nightbound
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player) VALUES
+    (1632, 1, 'becomes_target', 'self', 'opponent'), (4632, 1, 'becomes_target', 'self', 'opponent');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1632, 2, 'enters', 'self'), (1632, 3, 'attacks', 'self'),
+    (4632, 2, 'enters', 'self'), (4632, 3, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, unless_discards, target_optional,
+                          target_group, amount_from) VALUES
+    (1632, 1, 'triggered', 'counter', 0, 'targeting_object', 1, 1, NULL, 0, NULL),
+    (1632, 2, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 2, NULL, 1, 0, NULL),
+    (1632, 3, 'triggered', 'lose_life', 0, 'each_opponent', 2, NULL, NULL, 0, 'exiled_creatures'),
+    (1632, 4, 'triggered', 'gain_life', 0, 'you', 2, NULL, NULL, 0, 'exiled_creatures'),
+    (1632, 5, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 3, NULL, 1, 0, NULL),
+    (1632, 6, 'triggered', 'lose_life', 0, 'each_opponent', 3, NULL, NULL, 0, 'exiled_creatures'),
+    (1632, 7, 'triggered', 'gain_life', 0, 'you', 3, NULL, NULL, 0, 'exiled_creatures'),
+    (4632, 1, 'triggered', 'counter', 0, 'targeting_object', 1, 1, NULL, 0, NULL),
+    (4632, 2, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 2, NULL, 1, 1, NULL),
+    (4632, 3, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 2, NULL, 1, 1, NULL),
+    (4632, 4, 'triggered', 'lose_life', 0, 'each_opponent', 2, NULL, NULL, 0, 'exiled_creatures'),
+    (4632, 5, 'triggered', 'gain_life', 0, 'you', 2, NULL, NULL, 0, 'exiled_creatures'),
+    (4632, 6, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 3, NULL, 1, 1, NULL),
+    (4632, 7, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 3, NULL, 1, 1, NULL),
+    (4632, 8, 'triggered', 'lose_life', 0, 'each_opponent', 3, NULL, NULL, 0, 'exiled_creatures'),
+    (4632, 9, 'triggered', 'gain_life', 0, 'you', 3, NULL, NULL, 0, 'exiled_creatures');
+
 COMMIT;

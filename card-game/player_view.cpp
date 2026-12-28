@@ -56,6 +56,8 @@ visible_permanent show_permanent(const Battle& b, const permanent& object, int v
     result.dashed = object.dashed;
     result.warped = object.warped;
     result.escaped = object.escaped;
+    result.impending = object.impending;
+    result.unearthed = object.unearthed;
     result.monstrous = object.monstrous;
     result.prepared = object.prepared;
     result.bestowed = object.bestowed;
@@ -97,6 +99,8 @@ visible_stack_entry show_entry(const stack_entry& entry) {
     result.dashed = entry.dashed;
     result.warped = entry.warped;
     result.escaped = entry.escaped;
+    result.cast_from_exile = entry.cast_from_exile;
+    result.impending = entry.time_counters > 0;
     result.copy = entry.copy;
     result.bought_back = entry.bought_back;
     result.uncounterable = entry.uncounterable;
@@ -142,6 +146,7 @@ visible_player show_player(const Battle& b, int player, int viewer) {
     }
     for (const auto& object : from.graveyard) result.graveyard.push_back(shown<visible_card>(object));
     for (const auto& object : from.battlefield) result.battlefield.push_back(show_permanent(b, object, viewer));
+    for (const auto& object : from.phased_out) result.phased_out.push_back(show_permanent(b, object, viewer));
     result.lands_played = from.lands_played_this_turn;
     result.spells_cast = from.spells_cast_this_turn;
     result.noncreature_spells_cast = from.noncreature_spells_cast_this_turn;
@@ -338,6 +343,7 @@ void write_permanent(writer& w, const visible_permanent& each) {
         .field("planeswalker", each.attacking_planeswalker).field("blocking", each.blocking)
         .field("blocked", each.blocked).field("x", each.x).field("kicked", each.kicked).field("evoked", each.evoked)
         .field("dashed", each.dashed).field("warped", each.warped).field("escaped", each.escaped)
+        .field("impending", each.impending).field("unearthed", each.unearthed)
         .field("monstrous", each.monstrous).field("prepared", each.prepared).field("bestowed", each.bestowed)
         .field("saddled", each.saddled).field("attacked", each.attacked_this_turn)
         .field("loyalty_used", each.loyalty_used).field("level", each.class_level - 1)
@@ -352,7 +358,8 @@ void write_entry(writer& w, const visible_stack_entry& each) {
     w.number("kind", each.kind).number("event", each.event).field("ability", each.ability_index)
         .field("source", each.source_object_id).list("division", each.division).list("modes", each.modes)
         .field("x", each.x).field("kicked", each.kicked).field("evoked", each.evoked).field("dashed", each.dashed)
-        .field("warped", each.warped).field("escaped", each.escaped).field("copy", each.copy)
+        .field("warped", each.warped).field("escaped", each.escaped).field("from_exile", each.cast_from_exile)
+        .field("impending", each.impending).field("copy", each.copy)
         .field("buyback", each.bought_back).field("uncounterable", each.uncounterable).field("amount", each.amount)
         .field("storm", each.storm_count).field("replicate", each.replicate);
     w.targets(each.targets);
@@ -395,6 +402,8 @@ void write_player(writer& w, int player, const visible_player& each, bool own) {
     }
     if (!each.battlefield.empty()) w.out << "  battlefield\n";
     for (const auto& object : each.battlefield) write_permanent(w, object);
+    if (!each.phased_out.empty()) w.out << "  phased out\n";
+    for (const auto& object : each.phased_out) write_permanent(w, object);
 }
 
 void write_effects(writer& w, const player_view& view) {

@@ -21,7 +21,8 @@ bool engine_detail::is_chosen_target(target_kind kind) {
     return kind == target_kind::any || kind == target_kind::creature ||
            kind == target_kind::player || kind == target_kind::spell || kind == target_kind::permanent ||
            kind == target_kind::exile_card || kind == target_kind::target_opponent || is_graveyard_card_target(kind) ||
-           kind == target_kind::ability || kind == target_kind::spell_or_ability;
+           kind == target_kind::ability || kind == target_kind::spell_or_ability ||
+           kind == target_kind::spell_or_permanent;
 }
 
 std::vector<std::size_t> instruction_order(const card& c, effect_event event, int ability_index,
@@ -250,7 +251,7 @@ filter_subject card_filter_subject(const Battle& b, const card& source, int cont
             }
             subject.power = subject.toughness = domain;
         } else if (ability.effect == static_effect::stats_equal_graveyard_types) {
-            subject.power = graveyard_card_types(b);
+            subject.power = ability.own_graveyard ? graveyard_card_types(b, controller) : graveyard_card_types(b);
             subject.toughness = *subject.power + ability.amount;
         }
     }
@@ -370,7 +371,7 @@ bool refuses_target(const Battle& b, const target_spec& spec, const permanent& o
 }
 
 bool permanent_qualifies(const Battle& b, const target_spec& spec, const permanent& object, int controller) {
-    const bool kind_allows = (spec.kind == target_kind::permanent && object.id > 0) ||
+    const bool kind_allows = ((spec.kind == target_kind::permanent || spec.kind == target_kind::spell_or_permanent) && object.id > 0) ||
                              ((spec.kind == target_kind::any || spec.kind == target_kind::creature) &&
                               is_creature(b, object)) ||
                              // "Any target" is a creature, a player or a planeswalker (rule 115.4).
@@ -413,7 +414,7 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
     if (kind == target_kind::spell_or_ability)   // lane X
         return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
                (finds_ability(b, t.stack_id) || finds_spell(b, spec, controller, t.stack_id));
-    if (kind == target_kind::spell) {
+    if (kind == target_kind::spell || (kind == target_kind::spell_or_permanent && t.stack_id > 0)) {
         return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
                finds_spell(b, spec, controller, t.stack_id);
     }
@@ -497,6 +498,7 @@ bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, i
         if (is_graveyard_card_target(kind)) return finds_graveyard_card(b, spec, controller);
         if (kind == target_kind::exile_card) return finds_exiled_card(b, spec, controller);
         if (kind == target_kind::spell) return finds_spell(b, spec, controller);
+        if (kind == target_kind::spell_or_permanent && finds_spell(b, spec, controller)) return true;
         if (kind == target_kind::ability) return finds_ability(b, 0, spec.own_trigger ? controller : -1);
         if (kind == target_kind::spell_or_ability) return finds_ability(b) || finds_spell(b, spec, controller);
         // A player is a legal choice unless it has protection from everything (rule 702.16b), as
@@ -509,7 +511,8 @@ bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, i
         if (kind == target_kind::player || kind == target_kind::target_opponent)
             return player_qualifies(0) || player_qualifies(1);
         if (kind == target_kind::any && (player_qualifies(0) || player_qualifies(1))) return true;
-        if (kind != target_kind::creature && kind != target_kind::permanent && kind != target_kind::any) return true;
+        if (kind != target_kind::creature && kind != target_kind::permanent && kind != target_kind::any &&
+            kind != target_kind::spell_or_permanent) return true;
         const auto matches = [&](const permanent& object) { return permanent_qualifies(b, spec, object, controller); };
         return std::any_of(b.players[0].battlefield.begin(), b.players[0].battlefield.end(), matches) ||
                std::any_of(b.players[1].battlefield.begin(), b.players[1].battlefield.end(), matches);

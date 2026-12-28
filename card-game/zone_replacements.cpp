@@ -81,7 +81,7 @@ card_ref entering_definition(const Battle& b, const planned_zone_move& plan, zon
     const auto& to = plan.move.destination;
     if (to.face_down) return engine_detail::face_down_creature();   // lane Y: manifested
     card_ref entering = to.copy_of ? card_ref{to.copy_of} : engine_detail::source_at(b, from);
-    if (!to.copy_of && entering->transforms() &&
+    if (!to.copy_of && entering->has_battlefield_back() &&
         (to.transformed || (b.time_of_day == Battle::day_night::night && entering->has_keyword(keyword::daybound))))
         entering = card_ref{entering->face_card};
     if (to.as_enters.empty()) return entering;
@@ -274,6 +274,10 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         (to == zone::graveyard || !b.priority.stack[from.index].exile_only_from_graveyard)) {
         add({plan.move.object_id, 0, {zone_replacement_kind::exile_spell_on_exit}});
     }
+    // MTGO cube, unearth (rule 702.84a): "if it would leave the battlefield, exile it instead of putting it anywhere else".
+    const bool unearthed = from.area == zone::battlefield && b.players[from.player].battlefield[from.index].unearthed;
+    if (unearthed && to != zone::exile && to != zone::nowhere)
+        add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
     if (to != zone::battlefield && to != zone::graveyard) return result;
 
     if (to == zone::battlefield) {
@@ -299,7 +303,7 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
             add({plan.move.object_id, i + 1, rule});
     }
     // "If that creature would die this turn, exile it instead": that object, still a creature.
-    if (from.area == zone::battlefield) {
+    if (from.area == zone::battlefield && !unearthed) {
         const auto& dying = b.players[from.player].battlefield[from.index];
         if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
             current_has_type(b, dying, card_type::creature))

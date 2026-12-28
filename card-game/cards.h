@@ -369,6 +369,12 @@ enum class effect_action {
     // Tap each target and put a stun counter on it (Seasoned Cryomancer).
     tap_stun,
     mill_repeat,    // the target player mills `amount` cards; if two cards that share a color were milled, again (Grindstone)
+    unearth,        // return this card from your graveyard to the battlefield; exile it if it would leave (rule 702.84)
+    graveyard_choice_to_hand,   // you may return a card matching count_filter from your graveyard to your hand (chosen now)
+    // Beseech the Mirror: if the spell was kicked (bargained), you may cast the card the last search found, exiled, without
+    // paying its mana cost if the spell's mana value is `amount` or less; if it wasn't cast, it goes to your hand.
+    cast_or_take_searched,
+    phase_out,      // the target phases out (Talon Gates of Madara)
     note_mana       // the source notes the type of mana spent on this activation (Jeweled Amulet)
 };
 
@@ -414,7 +420,8 @@ enum class target_kind {
     // MTGO cube: the player the trigger's event was about ("that spell's controller": Bonecrusher Giant), and the
     // creatures attacking a player as a player_attacks ability triggered ("those creatures": Garruk).
     event_player,
-    event_attackers
+    event_attackers,
+    spell_or_permanent   // MTGO cube: "target spell or nonland permanent an opponent controls"
 };
 
 constexpr bool is_graveyard_card_target(target_kind kind) {
@@ -552,6 +559,7 @@ struct library_search_spec {
     std::string subtype{};   // one subtype, or alternatives separated by '|' ("Mountain|Plains")
     search_destination destination = search_destination::hand;
     bool enters_tapped = false;
+    bool face_down = false;  // MTGO cube: exile, face down
     int count = 1;           // "up to N cards": the searcher picks up to this many, which move together
     target_filter filter{};  // further restrictions, using the target filter terms
     // Lane Y (Doomsday): `count` cards from the library and the graveyard, as many as there are; the rest of
@@ -678,11 +686,15 @@ enum class effect_condition {
     life_at_most,
     // MTGO cube: one or more nonland cards were discarded by this ability's earlier discard.
     discarded_nonland,
+    // MTGO cube: the spell was (or wasn't) cast from exile.
+    cast_from_exile,
+    not_cast_from_exile,
 };
 
 // MTGO cube: amounts found as the instruction is carried out (card_effects.amount_from).
 enum class special_amount {
     none,
+    exiled_creatures,   // the creature cards this ability exiled from graveyards (Graveyard Glutton)
     hand_size,    // the cards in its controller's hand
     half_x,       // half X, rounded down
     mana_spent,   // the mana spent to cast the source permanent's spell
@@ -709,6 +721,7 @@ enum class spell_destination { graveyard, library_top, hand, exile };
 // counter: "unless its controller pays {N}", and where the spell goes.
 struct counter_spec {
     std::optional<mana_cost> unless_pays{};
+    bool unless_discards = false;   // MTGO cube: "unless its controller discards a card" (ward)
     int unless_pays_life = 0;   // "unless that player pays N life" 
     spell_destination destination = spell_destination::graveyard;
 };
@@ -1145,6 +1158,9 @@ enum class static_effect {
     // Lane O (Lhurgoyfs): power is the number of card types among cards in all graveyards, and
     // toughness that number plus `amount` (characteristic-defining, rule 604.3).
     stats_equal_graveyard_types,
+    // MTGO cube (Kinnan; object_filter): whenever its controller taps a matching permanent for mana, they add one mana of
+    // any type that permanent produced.
+    extra_produced_mana_when_tapped,
     // Lane P: "Whenever you tap a Forest for mana, add an additional {G}" (a triggered mana ability,
     // rule 605.1b, which doesn't use the stack): when its controller taps a permanent matching
     // object_filter for mana, `mana` is added too.
@@ -1247,6 +1263,7 @@ struct static_ability {
     // Lane X (ability_cost_reduction): the reduction may bring the cost to {0} (Mutagen Man has no "can't
     // reduce the mana in that cost to less than one mana").
     bool no_minimum = false;
+    bool own_graveyard = false;   // MTGO cube, stats_equal_graveyard_types: only its controller's graveyard (Nethergoyf)
 };
 
 // The condition behind an older trigger event (enters, dies, upkeep, ...), or null for cast,
@@ -1277,7 +1294,12 @@ enum class cost_option_kind { alternative, evoke, kicker, delve, buyback, dash, 
                               plot, miracle, splice, overload,
                               // Lane Y: bestow (rule 702.103): an alternative cost; the spell is then cast as
                               // bestowed_definition(card), an Aura with enchant creature.
-                              bestow };
+                              bestow,
+                              // MTGO cube. foretell (rule 702.143): not a way to cast it from hand: plot_card pays {2} during
+                              // its owner's turn and exiles it face down; on a later turn they may cast it for this cost.
+                              // impending (rule 702.176): an alternative cost; the permanent enters with time_counters time
+                              // counters, isn't a creature while it has one, and loses one at its controller's end step.
+                              foretell, impending };
 // Lane Y: overload (rule 702.96): an alternative cost; the spell is then cast as overloaded_definition(card),
 // whose instructions are the card's 'overloaded' effect rows ("each" for "target").
 // Lane Y: splice onto Arcane (rule 702.47): the splice cost, paid while casting another Arcane spell
@@ -1305,6 +1327,7 @@ struct cost_option {
     target_filter sacrifice_filter{};      // (cost_choice::sacrifice_ids, after the additional costs')
     cost_option_condition condition = cost_option_condition::none;
     target_filter condition_filter{};      // control: you control a permanent matching it
+    int time_counters = 0;                 // impending
 };
 
 // "As an additional cost to cast this spell, discard a card" and the like (card_additional_costs).
@@ -1327,6 +1350,8 @@ struct graveyard_casting {
     int escape_exiles = 0;
     // MTGO cube: "Flashback—Sacrifice a Mountain": sacrificing one permanent matching this is part of the cost.
     std::optional<target_filter> sacrifice_filter{};
+    // MTGO cube: escape by exiling any number of other cards with this many card types among them (Nethergoyf).
+    int escape_types = 0;
 };
 
 // A card's second face (card_faces): an adventure (rule 715) or a prepare spell.
@@ -1354,6 +1379,9 @@ struct card{
     bool transforms() const {
         return (face == face_kind::transform || face == face_kind::modal) && face_card && face_card->is_permanent();
     }
+    // MTGO cube: a card whose back face can be on the battlefield: one that transforms, or a modal one's land.
+    bool has_battlefield_back() const { return transforms() || has_land_back(); }
+    bool has_land_back() const { return face == face_kind::modal && face_card && face_card->has_type(card_type::land); }
     std::vector<effect> overload_effects{};   // lane Y: its instructions when cast for its overload cost
     bool bestowed = false;     // lane Y: a bestowed_definition
     bool overloaded = false;                  // lane Y: this is the overloaded form of the card

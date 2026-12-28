@@ -259,6 +259,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
     if (!ability->x_from_counters.empty() && source) entry.x = source->counter_count(ability->x_from_counters);
     if (ability->stays_in_graveyard) entry.hand_card_id = source_id;
+    if (ability->from_hand && ability->stays_in_graveyard) state.hand_seen_by_opponent.push_back(source_id);   // revealed
     if (ability->ninjutsu) {
         entry.hand_card_id = source_id;
         entry.ninja_planeswalker = ninja_planeswalker;
@@ -301,7 +302,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->return_source_to_hand) moves.push_back({source_id, {zone::hand}});
     if (ability->exile_source) moves.push_back({source_id, {zone::exile}});
     for (int id : payment.choice.return_ids) moves.push_back({id, {zone::hand}});   // lane Y: ninjutsu
-    if (ability->from_hand && !ability->ninjutsu) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
+    if (ability->from_hand && !ability->ninjutsu && !ability->stays_in_graveyard) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
     if (ability->from_graveyard && !ability->stays_in_graveyard) moves.push_back({source_id, {zone::exile}});   // "Exile this card from your graveyard"
     for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
     for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});

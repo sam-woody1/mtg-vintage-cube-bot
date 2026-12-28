@@ -439,6 +439,7 @@ struct lister {
             else if (option.kind == cost_option_kind::buyback) buyback = buyback ? buyback : &option;
             else if (option.kind == cost_option_kind::delve) delve = true;
             else if (option.kind == cost_option_kind::plot || option.kind == cost_option_kind::miracle ||
+                     option.kind == cost_option_kind::foretell ||
                      option.kind == cost_option_kind::splice)   // lane Y: paid while casting another spell
                 continue;   // lane U: a special action, or only as the miracle trigger resolves
             else if (option.kind == cost_option_kind::overload && !definition.overloaded)
@@ -500,8 +501,15 @@ struct lister {
                 requirements.push_back({*definition.cast_from_graveyard->sacrifice_filter, false});
             if (option)
                 for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
-            const auto sacrifices = sacrifice_choices(b, player, 0, requirements);
-            const auto exiles = cost_sets(graveyard, exile_cost + escape);
+            const auto plain_sacrifices = sacrifice_choices(b, player, 0, requirements);
+            auto bargained = plain_sacrifices;   // MTGO cube: with the kicker's own sacrifice
+            if (kicker && kicker->sacrifice > 0) {
+                for (int i = 0; i < kicker->sacrifice; ++i) requirements.push_back({kicker->sacrifice_filter, false});
+                bargained = sacrifice_choices(b, player, 0, requirements);
+            }
+            const int types = definition.cast_from_graveyard && paid == &definition.cast_from_graveyard->cost
+                                  ? definition.cast_from_graveyard->escape_types : 0;
+            const auto exiles = types > 0 ? type_sets(graveyard, types) : cost_sets(graveyard, exile_cost + escape);
             // Escape may exile what the other costs put into the graveyard too.
             const auto exiles_with = [&](const std::vector<int>& sacrificed, const std::vector<int>& discarded) {
                 if (escape == 0 || (sacrificed.empty() && discarded.empty())) return exiles;
@@ -525,6 +533,7 @@ struct lister {
             for (const bool kicked : {false, true})
             for (const bool bought : {false, true}) {
                 if ((kicked && !kicker) || (bought && !buyback)) continue;
+                const auto& sacrifices = kicked ? bargained : plain_sacrifices;
                 mana_cost base = option ? option->mana : paid ? *paid : definition.cost;
                 if (kicked) base += kicker->mana;
                 if (bought) base += buyback->mana;
@@ -598,6 +607,29 @@ struct lister {
             }
         }
         thin(result, cost_variants);
+        return result;
+    }
+
+    // MTGO cube (Nethergoyf): sets of graveyard cards with `types` card types among them: those that need every
+    // member, then all the cards.
+    std::vector<std::vector<int>> type_sets(const std::vector<int>& ids, int types) const {
+        std::map<int, unsigned> bits;
+        for (const auto& object : b.players[player].graveyard) bits[object.id] = card_type_bits(object.source);
+        const auto among = [&](const std::vector<int>& set, int left_out) {
+            unsigned all = 0;
+            for (int id : set)
+                if (id != left_out) all |= bits[id];
+            return count_bits(all);
+        };
+        std::vector<std::vector<int>> result;
+        for (int size = 1; size <= types; ++size)
+            for (auto& set : id_subsets(ids, size, size, 2000)) {
+                if (result.size() >= cost_card_sets) break;
+                if (among(set, 0) >= types &&
+                    std::none_of(set.begin(), set.end(), [&](int id) { return among(set, id) >= types; }))
+                    result.push_back(std::move(set));
+            }
+        if (among(ids, 0) >= types && std::find(result.begin(), result.end(), ids) == result.end()) result.push_back(ids);
         return result;
     }
 
@@ -872,15 +904,25 @@ struct lister {
         use(*whole.face_card, form);
     }
 
+    // Each land `whole` may be played as: the card itself, or the land on its back (rule 712.12).
+    template <class Use>
+    static void each_land(const card& whole, Use use) {
+        if (whole.has_type(card_type::land)) use(whole, cost_choice{});
+        if (!whole.has_land_back()) return;
+        cost_choice form;
+        form.back_face = true;
+        use(*whole.face_card, form);
+    }
+
     // The ways to use one permission to play or cast a card (permission_id 0: any of them).
     void permitted(const temporary_cast_permission& permission, int only_object = 0) const {
         if (permission.player != player || (only_object != 0 && permission.object_id != only_object)) return;
         const auto location = engine_detail::locate_card(b, permission.object_id);
         const auto* object = location ? engine_detail::spell_cast_card_at(b, *location) : nullptr;
         if (!object) return;
-        if (object->source->has_type(card_type::land)) {   // "you may play that card": a land play
-            probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, {}});
-        }
+        each_land(object->source, [&](const card&, const cost_choice& form) {   // "you may play that card": a land play
+            probe(permitted_cast_action{object->id, permission.id, {}, std::nullopt, form});
+        });
         each_face(object->source, [&](const card& face, const cost_choice& form) {
             if (permission.terms.front_only && (form.adventure || form.back_face)) return;
             spells(face, object->id, permission.terms.alternatives && !permission.alternate_cost, form,
@@ -895,7 +937,7 @@ struct lister {
         const auto& state = b.players[player];
         for (const auto& object : state.hand) {
             const card& definition = object.source;
-            if (definition.has_type(card_type::land)) probe(play_action{object.id});
+            each_land(definition, [&](const card&, const cost_choice& form) { probe(play_action{object.id, {}, form}); });
             each_face(definition, [&](const card& face, const cost_choice& form) {
                 spells(face, object.id, true, form, [&](const std::vector<target>& targets, const cost_choice& choice) {
                     return play_action{object.id, targets, choice};
@@ -904,7 +946,7 @@ struct lister {
             for (const auto& ability : definition.activated_abilities)
                 if (ability.from_hand) activations(definition, ability, object.id, nullptr);
             if (std::any_of(definition.cost_options.begin(), definition.cost_options.end(),   // lane U
-                            [](const cost_option& option) { return option.kind == cost_option_kind::plot; }))
+                            [](const cost_option& option) { return option.kind == cost_option_kind::plot || option.kind == cost_option_kind::foretell; }))
                 probe(plot_action{object.id});
         }
         if (state.companion) probe(companion_action{});
@@ -912,15 +954,15 @@ struct lister {
             // A land played from the graveyard (Crucible of Worlds) goes through cast_from_graveyard.
             // So does one played or cast because of "you may play lands and cast spells from your graveyard".
             const bool any_card = may_play_from_graveyard(b, player);
-            if (object.source->has_type(card_type::land)) {
-                if (any_card || may_play_lands_from_graveyard(b, player) || graveyard_cast_source(b, player, object.source))
-                    probe(graveyard_cast_action{object.id, {}, std::nullopt, {}});
-                for (int source : other_grants(object.source, any_card || may_play_lands_from_graveyard(b, player))) {
-                    cost_choice by;
+            each_land(object.source, [&](const card& land, const cost_choice& form) {
+                if (any_card || may_play_lands_from_graveyard(b, player) || graveyard_cast_source(b, player, land))
+                    probe(graveyard_cast_action{object.id, {}, std::nullopt, form});
+                for (int source : other_grants(land, any_card || may_play_lands_from_graveyard(b, player))) {
+                    cost_choice by = form;
                     by.graveyard_source = source;
                     probe(graveyard_cast_action{object.id, {}, std::nullopt, by});
                 }
-            }
+            });
             const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{object.id, targets, std::nullopt, choice};
             };
@@ -972,7 +1014,10 @@ struct lister {
             const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{top.id, targets, std::nullopt, choice};
             };
-            if (for_life && definition.has_type(card_type::land)) probe(graveyard_cast_action{top.id, {}, std::nullopt, {}});
+            if (for_life)
+                each_land(definition, [&](const card&, const cost_choice& form) {
+                    probe(graveyard_cast_action{top.id, {}, std::nullopt, form});
+                });
             each_face(definition, [&](const card& face, const cost_choice& form) {
                 if (for_life) spells(face, top.id, false, form, make, &no_mana);
                 if (!may_cast_from_library_top(b, player, face)) return;

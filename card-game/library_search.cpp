@@ -42,7 +42,11 @@ zone_destination search_move(const library_search_spec& spec, int player) {
             return hand;
         }
         case search_destination::graveyard: return {zone::graveyard};
-        case search_destination::exile: return {zone::exile};
+        case search_destination::exile: {
+            zone_destination exile{zone::exile};
+            exile.face_down = spec.face_down;
+            return exile;
+        }
         case search_destination::battlefield:
         case search_destination::library_top: break;
     }
@@ -61,7 +65,10 @@ void follow(Battle& b, const std::vector<int>& object_ids) {
     progress.follow_up_effect = progress.next_effect - 1;
     for (int id : object_ids)
         if (const auto location = engine_detail::locate_card(b, id))
+{
             progress.follow_up_cards.push_back(engine_detail::identity_at(b, *location).id);
+            progress.searched_card = progress.follow_up_cards.back();
+        }
 }
 
 // The end of a search for up to N cards: the picked cards move together, then the library is shuffled.

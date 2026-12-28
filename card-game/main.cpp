@@ -207,6 +207,15 @@ static void show_board(const Battle& b, int acting){
 static bool read_target_specs(const std::vector<target_spec>& specs, std::vector<target>& targets) {
     for(const target_spec& spec : specs){
         const target_kind kind = spec.kind;
+        if (kind == target_kind::spell_or_permanent) {   // MTGO cube
+            std::cout << "Target spell ID (0: a permanent): ";
+            int id;
+            if (!read_int(id)) return false;
+            if (id > 0) {
+                targets.push_back({-1, -1, id});
+                continue;
+            }
+        }
         if (kind == target_kind::spell || kind == target_kind::ability || kind == target_kind::spell_or_ability) {
             std::cout << (kind == target_kind::spell     ? "Target spell ID: "
                           : kind == target_kind::ability ? "Target ability ID: "
@@ -385,10 +394,12 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
     std::cout << "Costs: 0 = its mana cost";
     for (const auto& option : spell.cost_options) {
         if (option.kind != cost_option_kind::alternative && option.kind != cost_option_kind::evoke &&
-            option.kind != cost_option_kind::dash && option.kind != cost_option_kind::warp)
+            option.kind != cost_option_kind::dash && option.kind != cost_option_kind::warp &&
+            option.kind != cost_option_kind::impending)
             continue;
         std::cout << ", " << option.position << " = " << (option.kind == cost_option_kind::evoke ? "evoke"
                                                          : option.kind == cost_option_kind::dash ? "dash"
+                                                         : option.kind == cost_option_kind::impending ? "impending"
                                                          : option.kind == cost_option_kind::warp ? "warp (from hand)" : "alternative");
         if (!option.mana.is_free()) std::cout << " (mana)";
         if (option.life > 0) std::cout << " (" << option.life << " life)";
@@ -424,6 +435,10 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
         int kicked;
         if (!read_int(kicked)) return false;
         choice.kicked = kicked == 1;
+        for (const auto& option : spell.cost_options)   // MTGO cube: bargain
+            if (choice.kicked && option.kind == cost_option_kind::kicker &&
+                !read_sacrifices(b, player, static_cast<std::size_t>(option.sacrifice), choice))
+                return false;
     }
     for (const auto& option : spell.cost_options) {
         if (option.kind == cost_option_kind::buyback) {
@@ -840,6 +855,12 @@ static bool do_graveyard_cast(Battle& b, int player) {
         if (!read_sacrifices(b, player, definition.additional_sacrifices.size(), choice)) return false;
         if (!read_additional_costs(b, player, definition, choice)) return false;
         if (!read_cost_options(b, player, definition, choice)) return false;
+    } else if (definition.cast_from_graveyard->escape_types > 0) {   // MTGO cube (Nethergoyf)
+        std::cout << "How many other cards to exile (" << definition.cast_from_graveyard->escape_types << " card types among them) > ";
+        int count;
+        if (!read_int(count) || !read_card_picks(b.players[player].graveyard, std::max(count, 0),
+                                                 "Graveyard index of another card to exile (escape) > ", choice.exile_ids))
+            return false;
     } else if (definition.cast_from_graveyard->escape_exiles > 0 &&
                !read_card_picks(b.players[player].graveyard, definition.cast_from_graveyard->escape_exiles,
                                 "Graveyard index of another card to exile (escape) > ", choice.exile_ids)) {

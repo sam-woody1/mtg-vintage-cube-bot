@@ -51,6 +51,8 @@ int graveyard_card_types(const Battle& b);
 bool noncombat_damage_as_counters(const Battle& b, int player);   // MTGO cube: for sources this player controls
 // Lane X: the number of card types among cards in `player`'s graveyard.
 int graveyard_card_types(const Battle& b, int player);
+unsigned card_type_bits(const card& c);   // MTGO cube: a card's card types, one bit for each
+int count_bits(unsigned bits);
 // How many lands the player may play this turn (rule 305.2). INT_MAX for "any number".
 int land_plays_allowed(const Battle& b, int player);
 // The cost to cast this spell after increases (rule 601.2f).
@@ -105,6 +107,8 @@ int token_doublings(const Battle& b, int player);
 // Lane P: the additional mana triggered mana abilities add when `player` taps `tapped` for mana
 // ("Whenever you tap a Forest for mana, add an additional {G}"), one for each such ability.
 mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& tapped);
+// MTGO cube: how many times "add one mana of any type that permanent produced" triggers for it (Kinnan).
+int extra_produced_mana(const Battle& b, int player, const permanent& tapped);
 // Lane Q: whether a card `player` owns in their graveyard has retrace (rule 702.81) from a static
 // ability ("During your turn, nonland permanent cards in your graveyard have retrace") or an emblem
 // (instants and sorceries).

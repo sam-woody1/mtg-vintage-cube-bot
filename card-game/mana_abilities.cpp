@@ -260,9 +260,11 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     // Lane P: "Whenever you tap a Forest for mana, add an additional {G}": judged as it is tapped, before
     // the rest of the cost can move it.
     mana_cost additional;
+    int same_types = 0;   // MTGO cube (Kinnan)
     if (ability->tap_source) {
         engine_detail::tap_permanent(b, object_id);
         additional = extra_mana_when_tapped(b, player, *source);
+        same_types = extra_produced_mana(b, player, *source);
     }
     if (ability->exert) source->exerted_by = player;   // lane Y
     if (tapping) engine_detail::tap_permanent(b, tapping->id);   // lane W
@@ -315,6 +317,21 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (sacrifice_empty && find_permanent(b, object_id) && find_permanent(b, object_id)->controller == player)
         moved = engine_detail::request_card_move(b, object_id, engine_detail::sacrifice_destination()) || moved;
 
+    // MTGO cube (Kinnan): one mana of any type the permanent produced: the player's choice if there are several.
+    if (same_types > 0 && produced.total() > 0) {
+        std::vector<mana_cost> types;
+        const mana_cost made = to_cost(produced);
+        for (int mana_cost::*each : {&mana_cost::w_cost, &mana_cost::u_cost, &mana_cost::b_cost, &mana_cost::r_cost,
+                                     &mana_cost::g_cost, &mana_cost::colorless_cost})
+            if (made.*each > 0) {
+                types.emplace_back();
+                types.back().*each = 1;
+            }
+        if (types.size() == 1 || engine_detail::pending_game_event(b))
+            for (int i = 0; i < same_types; ++i) add_mana(state.mana, types.front());
+        else
+            engine_detail::start_mana_choice(b, player, types, same_types);
+    }
     // Paying for something mid-resolution: triggers wait until a player next gets priority.
     if (b.priority.resolving) return true;
     b.priority.one_pass = false;

@@ -135,6 +135,15 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || !object->evoked) return;
     }
+    if (ability.condition.impending) {   // MTGO cube
+        const permanent* object = find_permanent(b, source_id);
+        if (!object || !object->impending) return;
+    }
+    // MTGO cube: "when this creature enters from your graveyard": its controller's graveyard.
+    if (event.kind == trigger_event::enters && ability.condition.from == trigger_zone::graveyard) {
+        const permanent* object = find_permanent(b, event.object_id);
+        if (object && object->identity.owner != controller) return;
+    }
     if (ability.monarch == triggered_ability::monarch_rule::you_attacked) {
         // "Attacks you while you're the monarch": a creature attacking a planeswalker isn't attacking you.
         const auto& attackers = b.players[1 - controller].battlefield;

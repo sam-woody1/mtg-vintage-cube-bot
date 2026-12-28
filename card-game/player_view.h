@@ -59,6 +59,7 @@ struct visible_permanent : visible_card {
     int x = 0;
     bool kicked = false, evoked = false, dashed = false, warped = false, escaped = false;
     bool monstrous = false, prepared = false, bestowed = false, saddled = false;
+    bool impending = false, unearthed = false;
     bool attacked_this_turn = false, loyalty_used = false;
     int class_level = 1;
     int exerted_by = -1;               // it won't untap in this player's next untap step
@@ -85,6 +86,7 @@ struct visible_stack_entry {
     int x = 0;
     bool kicked = false, evoked = false, dashed = false, warped = false, escaped = false;
     bool copy = false, bought_back = false, uncounterable = false;
+    bool cast_from_exile = false, impending = false;
     int amount = 0;     // a trigger: how much its event was about
     int storm_count = 0, replicate = 0;
 };
@@ -103,6 +105,7 @@ struct visible_player {
     std::vector<visible_library_card> known_library{};   // the cards whose place you know, from the top
     std::vector<visible_card> graveyard{};               // the last one is on top
     std::vector<visible_permanent> battlefield{};
+    std::vector<visible_permanent> phased_out{};   // they don't exist until this player's next untap step
     int lands_played = 0, spells_cast = 0, noncreature_spells_cast = 0, cards_drawn = 0;   // this turn
     int spells_cast_this_game = 0, turns_started = 0, mulligans = 0;
     bool kept_hand = false;

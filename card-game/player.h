@@ -28,6 +28,8 @@ struct permanent : card_instance {
     bool evoked = false;   // its spell was cast for its evoke cost (rule 702.74)
     bool dashed = false;   // its spell was cast for its dash cost: it has haste (rule 702.109a)
     bool warped = false;   // lane U: its spell was cast for its warp cost (rule 702.185)
+    bool impending = false;   // MTGO cube: its spell was cast for its impending cost: no creature while it has a time counter
+    bool unearthed = false;   // MTGO cube: unearth returned it: it is exiled if it would leave the battlefield (702.84a)
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
     int mana_spent = 0;    // MTGO cube: how much mana was spent to cast its spell
     int noted_mana = 0;    // MTGO cube: the last mana type it noted (1-6: W U B R G C; 0: none)
@@ -154,6 +156,9 @@ struct Player {
     std::vector<card_instance> library;
     std::vector<card_instance> hand;
     std::vector<permanent> battlefield;
+    // MTGO cube: permanents that phased out under this player's control (rule 702.26). They are treated as though
+    // they don't exist, so nothing else looks here; they phase in as this player's next untap step begins.
+    std::vector<permanent> phased_out;
     std::vector<card_instance> graveyard;
     // The chosen companion (rule 702.139), revealed as the game began: outside the game until it is put into the hand.
     std::optional<card_instance> companion{};

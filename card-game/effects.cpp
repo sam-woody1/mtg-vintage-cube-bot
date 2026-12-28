@@ -287,6 +287,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::additional_combat:
         case effect_action::incubate:
         case effect_action::return_this_card:
+        case effect_action::unearth:
+        case effect_action::graveyard_choice_to_hand:
+        case effect_action::cast_or_take_searched:
         case effect_action::random_permanent_copy:
         case effect_action::copy_new_tokens:
         case effect_action::reveal_top_land:
@@ -446,6 +449,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::counter:
             for (const target& each : targets)
                 engine_detail::counter_spell(b, each.stack_id, e.counter().destination);
+            break;
+        case effect_action::phase_out:   // MTGO cube
+            for (int id : permanent_ids(b, targets)) engine_detail::phase_out(b, id);
             break;
         case effect_action::tap_stun:   // MTGO cube
             for (const target& each : targets) {

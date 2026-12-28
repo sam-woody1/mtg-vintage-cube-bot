@@ -104,7 +104,7 @@ std::string ability_cost(const activated_ability& a) {
     if (a.discard_cost > 0) parts.push_back("discard " + std::to_string(a.discard_cost));
     if (a.crew > 0) parts.push_back((a.saddle ? "saddle " : "crew ") + std::to_string(a.crew));
     if (a.level_up > 0) parts.push_back("level " + std::to_string(a.level_up));
-    if (a.from_hand) parts.push_back(a.ninjutsu ? "ninjutsu from hand" : "discard it from hand");
+    if (a.from_hand) parts.push_back(a.ninjutsu ? "ninjutsu from hand" : a.stays_in_graveyard ? "from your hand" : "discard it from hand");
     if (a.from_graveyard) parts.push_back("from your graveyard");
     return join(parts);
 }
@@ -230,6 +230,7 @@ object_index::object_index(const player_view& view) {
         for (const auto& each : player.known_library) add(each, each.owner);
         for (const auto& each : player.graveyard) add(each, each.owner);
         for (const auto& each : player.battlefield) add(each, each.controller).permanent = &each;
+        for (const auto& each : player.phased_out) add(each, each.controller).permanent = &each;
     }
     for (const auto& each : view.exile) add(each, each.owner);
     for (const auto* list : {&view.stack, &view.waiting})
@@ -293,6 +294,10 @@ std::string state_text(const player_view& view) {
             note(each);
             if (!each.real_name.empty() && each.real_name != each.name) cards.emplace(each.real_name, each.real_definition);
             out << "    " << permanent_line(view, objects, each) << "\n";
+        }
+        if (!p.phased_out.empty()) {
+            out << "  Phased out (they don't exist until " << (mine ? "your" : "their") << " next untap step):\n";
+            for (const auto& each : p.phased_out) { note(each); out << "    " << permanent_line(view, objects, each) << "\n"; }
         }
         if (!p.graveyard.empty()) {
             std::vector<std::string> parts;
@@ -404,6 +409,11 @@ json state_json(const player_view& view) {
             object.set("counters", counters);
             battlefield.push(object);
         }
+        if (!p.phased_out.empty()) {
+            json away = json::array();
+            for (const auto& each : p.phased_out) away.push(card_json(each));
+            player.set("phased_out", away);
+        }
         if (p.companion) player.set("companion", card_json(*p.companion));
         player.set("hand", hand).set("known_library", library).set("graveyard", graveyard).set("battlefield", battlefield);
         players.push(player);
@@ -459,7 +469,7 @@ struct action_writer {
     std::string operator()(const pass_action&) const { return view.stack.empty() ? "Pass priority (move on)" : "Pass priority (let the top of the stack resolve)"; }
     std::string operator()(const play_action& a) const {
         const auto* c = definition(a.object_id);
-        return cast(c && c->has_type(card_type::land) ? "Play land " : "Cast ", a.object_id, a.targets, a.choice);
+        return cast(c && (c->has_type(card_type::land) || (a.choice.back_face && c->has_land_back())) ? "Play land " : "Cast ", a.object_id, a.targets, a.choice);
     }
     std::string operator()(const tap_action& a) const { return "Tap " + objects.name(a.object_id) + " for mana"; }
     std::string operator()(const graveyard_cast_action& a) const { return cast("From your graveyard, play ", a.object_id, a.targets, a.choice); }
@@ -532,7 +542,12 @@ struct action_writer {
         const bool same = std::all_of(a.targets.begin(), a.targets.end(), [&](const target& t) { return target_text(view, objects, t) == "nothing"; });
         return same ? "Keep the copy's targets" : "New targets for the copy:" + targets_text(view, objects, a.targets, {});
     }
-    std::string operator()(const plot_action& a) const { return "Plot " + objects.name(a.object_id); }
+    std::string operator()(const plot_action& a) const {
+        const auto* card = definition(a.object_id);
+        const bool foretell = card && std::any_of(card->cost_options.begin(), card->cost_options.end(),
+                                                  [](const cost_option& option) { return option.kind == cost_option_kind::foretell; });
+        return foretell ? "Foretell " + objects.name(a.object_id) + " (pay {2} and exile it face down)" : "Plot " + objects.name(a.object_id);
+    }
     std::string operator()(const companion_action&) const {
         const auto& mine = view.players[static_cast<std::size_t>(view.viewer)].companion;
         return "Pay {3} to put your companion " + (mine ? mine->name : std::string()) + " into your hand";
@@ -585,8 +600,12 @@ std::vector<std::string> events_between(const player_view& before, const player_
     std::map<int, const visible_permanent*> old_board, new_board;
     for (const auto& p : before.players) for (const auto& each : p.battlefield) old_board[each.id] = &each;
     for (const auto& p : after.players) for (const auto& each : p.battlefield) new_board[each.id] = &each;
+    std::set<int> away, was_away;
+    for (const auto& p : before.players) for (const auto& each : p.phased_out) was_away.insert(each.id);
+    for (const auto& p : after.players) for (const auto& each : p.phased_out) away.insert(each.id);
     for (const auto& [id, p] : new_board) {
         const auto found = old_board.find(id);
+        if (found == old_board.end() && was_away.count(id)) { say(is.name(id) + " phased in"); continue; }
         if (found == old_board.end()) { say(permanent_line(after, is, *p) + " entered the battlefield under " + whose(after, p->controller) + " control"); continue; }
         const auto& old = *found->second;
         const auto name = is.name(id);
@@ -599,7 +618,7 @@ std::vector<std::string> events_between(const player_view& before, const player_
         if (p->attached_to != old.attached_to) say(name + (p->attached_to > 0 ? " is attached to " + is.name(p->attached_to) : " came off"));
         if (p->name != old.name) say(was.name(id) + " became " + name);
     }
-    for (const auto& [id, p] : old_board) if (!new_board.count(id)) say(was.name(id) + " (" + whose(before, p->controller) + ") left the battlefield");
+    for (const auto& [id, p] : old_board) if (!new_board.count(id)) say(was.name(id) + " (" + whose(before, p->controller) + ") " + (away.count(id) ? "phased out" : "left the battlefield"));
     std::set<int> old_exile;
     for (const auto& each : before.exile) old_exile.insert(each.id);
     for (const auto& each : after.exile) if (!old_exile.count(each.id)) say((each.name.empty() ? "a face-down card" : each.name) + " (" + whose(after, each.owner) + ") was exiled");
