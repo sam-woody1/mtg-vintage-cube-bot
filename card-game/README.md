@@ -332,7 +332,11 @@ libraries.
 Pick the action from `legal_game_actions(b, viewer)`: object IDs are the same in both. Don't feed a model the
 actions' request IDs, which count questions the opponent was asked. `format_player_view` writes a view as text.
 The engine has no turn limit; a game ends when a player wins or it is a draw. A loop in which neither player ever has a
-choice is a draw (rule 104.4b). A loop someone could leave but doesn't goes on, so a harness still needs a move limit.
+choice is a draw (rule 104.4b). If a position comes up again after very many actions in a turn, the choice that led around
+is no longer legal (`endless_loops.h`). A loop that changes something goes on, so a harness still needs a move limit.
+
+A player who owns Corpse Dance or Shallow Grave, or has seen one, chooses the order of creature cards put into their
+graveyard together (`graveyard_order.h`). The opponent's view doesn't show that question.
 
 ## Legal actions and fuzzing
 

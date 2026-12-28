@@ -1,4 +1,5 @@
 #include "endless_loops.h"
+#include "graveyard_order.h"
 #include "player_view.h"
 
 #include <algorithm>
@@ -54,9 +55,12 @@ std::string renumbered(const std::string& text) {
     return result;
 }
 
-// Whether the player had no other answer, except to put triggers on the stack in another order.
+// Whether the player had no other answer, or none that the rules ask them for: another order of triggers or of cards in a
+// graveyard, something to do rather than pass, an offer to accept.
 bool forced(const Battle& b, const game_action& action) {
-    if (std::holds_alternative<pass_action>(action.payload)) return true;
+    if (std::holds_alternative<pass_action>(action.payload) || graveyard_order_player(b) == action.player) return true;
+    if (const auto* answer = std::get_if<optional_action>(&action.payload); answer && !answer->accept) return true;
+    if (const auto* answer = std::get_if<payment_action>(&action.payload); answer && !answer->pay) return true;
     const auto* chosen = std::get_if<trigger_action>(&action.payload);
     const auto others = legal_game_actions(b);
     if (!chosen) return others.size() == 1;
@@ -68,11 +72,88 @@ bool forced(const Battle& b, const game_action& action) {
     return true;
 }
 
-bool mandatory(const loop_watch& watch) {
+bool all_forced(const loop_watch& watch) {
     Battle b = *watch.start;
     for (const auto& each : watch.actions)
-        if (!forced(b, each) || !apply_game_action(b, each)) return false;
+        if (!forced(b, each) || !engine_detail::carry_out_action(b, each)) return false;
     return true;
+}
+
+// What an action from this position may not lead to.
+std::shared_ptr<const std::vector<std::string>> barred_from(const std::vector<loop_ban>& bans, const std::string& position) {
+    std::vector<std::string> results;
+    for (const auto& each : bans)
+        if (each.position == position) results.push_back(each.result);
+    return results.empty() ? nullptr : std::make_shared<const std::vector<std::string>>(std::move(results));
+}
+
+// The same position has come up again. Makes the game a draw, or bars the choice its player must make differently.
+void went_around(Battle& b, const loop_watch& watch) {
+    struct choice { Battle before; loop_ban ban; };
+    std::vector<choice> choices[2];   // the last few of each player
+    Battle game = *watch.start;
+    const auto bans = b.loop_bans ? *b.loop_bans : std::vector<loop_ban>{};
+    for (const auto& each : watch.actions) {
+        const std::string position = engine_detail::loop_state(game);
+        game.barred_results = barred_from(bans, position);
+        const bool free = !forced(game, each);
+        std::optional<Battle> before;
+        if (free) before = game;
+        if (!engine_detail::carry_out_action(game, each)) return;
+        if (!free) continue;
+        auto& theirs = choices[each.player];
+        theirs.push_back({std::move(*before), {position, engine_detail::loop_state(game)}});
+        if (theirs.size() > 32) theirs.erase(theirs.begin());
+    }
+    for (const int player : {b.active_player, 1 - b.active_player})
+        for (auto last = choices[player].rbegin(); last != choices[player].rend(); ++last) {
+            auto more = bans;
+            more.push_back(last->ban);
+            last->before.barred_results = barred_from(more, last->ban.position);
+            if (legal_game_actions(last->before).empty()) continue;   // it comes to the same whatever they choose
+            b.loop_bans = std::make_shared<const std::vector<loop_ban>>(std::move(more));
+            return;
+        }
+    engine_detail::finish_game(b, draw_result);
+}
+
+// The amounts that may grow without end in a loop; the rest must be the same each time around.
+struct amounts {
+    int life, energy, experience, mana, counters;
+    bool operator<=(const amounts& o) const {
+        return life <= o.life && energy <= o.energy && experience <= o.experience && mana <= o.mana && counters <= o.counters;
+    }
+};
+amounts take_amounts(Player& player) {
+    amounts taken{player.life, player.energy, player.experience, player.mana.total(), 0};
+    player.life = 1;
+    player.energy = player.experience = 0;
+    player.mana = {};
+    player.combat_mana = {};
+    for (auto& object : player.battlefield)
+        if (const auto found = object.counters.find("+1/+1"); found != object.counters.end() && found->second > 1) {
+            taken.counters += found->second - 1;
+            found->second = 1;
+        }
+    return taken;
+}
+bool same_but_for_growth(Battle before, Battle after) {
+    for (int player = 0; player < 2; ++player) {
+        const auto was = take_amounts(before.players[player]), is = take_amounts(after.players[player]);
+        if (!(was <= is)) return false;
+    }
+    return engine_detail::loop_state(before) == engine_detail::loop_state(after);
+}
+
+// Quick to compare, and the same whenever the position is.
+std::string outline_of(const Battle& b) {
+    std::ostringstream out;
+    out << static_cast<int>(b.step) << ' ' << b.active_player << ' ' << b.priority.holder << ' ' << b.priority.stack.size() << ' '
+        << b.priority.pending.size() << ' ' << b.exile.size() << ' ' << b.continuous_effects.size();
+    for (const auto& player : b.players)
+        out << ' ' << player.hand.size() << ' ' << player.library.size() << ' ' << player.graveyard.size() << ' '
+            << player.battlefield.size() << ' ' << player.poison;
+    return out.str();
 }
 }
 
@@ -96,7 +177,14 @@ std::string engine_detail::loop_state(const Battle& b) {
                 << (each.hit_by_deathtouch ? "d" : "") << each.stat_modifiers.size();
             for (const auto& used : each.limited_triggers) out << '/' << used.second.first << ':' << used.second.second;
             for (const auto& done : b.ability_resolutions)
-                if (done.source_object_id == each.id) out << '~' << done.ability_index << ':' << done.count;
+                if (done.source_object_id == each.id) {   // as far as anything asks how often it has resolved
+                    int asked = 0;
+                    for (const auto& effect : each.source->effects)
+                        if (effect.ability_index == done.ability_index && (effect.condition == effect_condition::nth_resolution ||
+                                                                           effect.condition == effect_condition::not_nth_resolution))
+                            asked = std::max(asked, effect.condition_count + 1);
+                    if (asked > 0) out << '~' << done.ability_index << ':' << std::min(asked, static_cast<int>(done.count));
+                }
         }
     }
     out << "\ncounts " << b.optional_done_turn.size() << ' ' << b.borrowed.size() << ' ' << b.gains_as_permanent.size() << ' '
@@ -106,28 +194,60 @@ std::string engine_detail::loop_state(const Battle& b) {
     return out.str();
 }
 
+bool engine_detail::goes_on_looping(const std::vector<std::string>& barred_results, const Battle& after) {
+    return std::find(barred_results.begin(), barred_results.end(), loop_state(after)) != barred_results.end();
+}
+
 void engine_detail::watch_for_loops(Battle& b, const game_action& action) {
-    if (!only_answers(action.payload) || b.step == turn_step::game_over) {
-        b.actions_since_choice = 0;
+    if (b.turn_number != b.loop_turn || b.step == turn_step::game_over) {
+        b.loop_turn = b.turn_number;
+        b.actions_since_choice = b.actions_this_turn = 0;
+        b.loop.reset();
+        b.loop_bans.reset();
+        b.barred_results.reset();
+        if (b.step == turn_step::game_over) return;
+    }
+    b.actions_since_choice = only_answers(action.payload) ? b.actions_since_choice + 1 : 0;
+    ++b.actions_this_turn;
+    if (b.actions_since_choice < forced_actions_before_watching && b.actions_this_turn < turn_actions_before_watching) {
         b.loop.reset();
         return;
     }
-    if (++b.actions_since_choice < forced_actions_before_watching) return;
-    const bool comparable = priority_player(b) >= 0;
+    const bool comparable = priority_player(b) >= 0 && graveyard_order_player(b) < 0;
     auto watch = b.loop ? std::make_shared<loop_watch>(*b.loop) : std::make_shared<loop_watch>();
+    bool again = false;   // the position has come up again: compare with this one from now on
     if (b.loop) {
         watch->actions.push_back(action);
-        if (comparable && loop_state(b) == watch->state && mandatory(*watch)) {
-            b.loop.reset();
-            finish_game(b, draw_result);
-            return;
+        if (comparable && outline_of(b) == watch->outline) {
+            if (loop_state(b) == loop_state(*watch->start)) {
+                went_around(b, *watch);
+                if (b.step == turn_step::game_over) {
+                    b.loop.reset();
+                    b.barred_results.reset();
+                    return;
+                }
+                again = true;
+                watch->rounds = 0;
+            } else if (same_but_for_growth(*watch->start, b) && all_forced(*watch)) {
+                again = true;
+                if (++watch->rounds >= growing_rounds_for_draw) {
+                    b.loop.reset();
+                    finish_game(b, draw_result);
+                    return;
+                }
+            }
         }
     }
-    if (comparable && (!b.loop || watch->actions.size() >= watch->patience)) {
-        if (b.loop) watch->patience *= 2;
+    b.barred_results = b.loop_bans ? barred_from(*b.loop_bans, loop_state(b)) : nullptr;
+    if (comparable && (again || !b.loop || watch->actions.size() >= watch->patience)) {
+        if (again) watch->patience = 64;
+        else {
+            if (b.loop) watch->patience = std::min<std::size_t>(watch->patience * 2, 2048);
+            watch->rounds = 0;
+        }
         b.loop.reset();
         watch->start = std::make_shared<const Battle>(b);
-        watch->state = loop_state(b);
+        watch->outline = outline_of(b);
         watch->actions.clear();
     } else if (!b.loop) {
         return;

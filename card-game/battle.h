@@ -6,6 +6,7 @@
 #include "zone_replacements.h"
 #include "damage.h"
 #include "draws.h"
+#include "graveyard_order.h"
 #include <array>
 #include <optional>
 #include <random>
@@ -104,6 +105,7 @@ struct zone_move_followup {
 }
 
 struct loop_watch;
+struct loop_ban;
 
 struct Battle {
     Player players [2];
@@ -121,7 +123,14 @@ struct Battle {
     // Endless loops (endless_loops.h): the actions in a row that started nothing, and once there are many, the position
     // the game is compared with.
     int actions_since_choice = 0;
+    int actions_this_turn = 0;
+    int loop_turn = 0;   // the turn those are of
     std::shared_ptr<const loop_watch> loop{};
+    // Choices this turn that would go on with a loop its player must end, and what they lead to from this position.
+    std::shared_ptr<const std::vector<loop_ban>> loop_bans{};
+    std::shared_ptr<const std::vector<std::string>> barred_results{};
+    std::vector<graveyard_order_request> graveyard_orders{};   // questions still to be answered
+    int next_graveyard_order_id = 1;
 
     int active_player = 0;
     int turn_number = 0;      // incremented at the start of each turn

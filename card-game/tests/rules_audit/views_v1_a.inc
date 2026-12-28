@@ -27,7 +27,8 @@ void run(D deck, D all) {
         if (k.kind == decision_kind::priority && r() % 2) b.players[k.player].mana = mana_pool{6, 6, 6, 6, 6, 6};
         for (int a = 0; a < 2; ++a) { const int o = 1 - a;
 
-                if (n % 2 == 0 || k.kind != decision_kind::priority) {
+        // A move barred to end a loop depends on the whole position being the same, hidden cards too (endless_loops.h).
+                if (!b.barred_results && (n % 2 == 0 || k.kind != decision_kind::priority)) {
           Battle c = b; ++checked; const auto kh = known_hand_cards(b, a); auto K = [](const std::vector<int>& v, int id) { return std::count(v.begin(), v.end(), id) > 0; };
           std::set<int> shown; if (auto v = hand_choice_for(b, a)) for (auto& e : v->cards) shown.insert(e.object_id); if (auto v = event_choice_for(b, a)) if (v->kind == event_choice_kind::exiled_card) for (auto& e : v->options) shown.insert(e.source_id); if (auto v = library_look_for(b, a)) for (auto& e : v->cards) shown.insert(e.object_id);
           auto rnd = [&] { return card_ref{cube[r() % cube.size()]}; };

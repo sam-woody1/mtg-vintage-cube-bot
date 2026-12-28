@@ -835,7 +835,7 @@ rule	status	evidence
 403.5	DEF	history
 404.1	OK	graveyard order kept
 404.2	OK	graveyard order kept
-404.3	LIMIT	owner does not choose the order of cards put there together; only Corpse Dance and Shallow Grave (top creature card) could tell
+404.3	FIXED	the owner orders two or more different creature cards put there together, if they have or know of Corpse Dance or Shallow Grave, the only cards that look at the order; the opponent is not shown that they were asked (tests/exact_rules_tests.cpp)
 405.1	OK	stack: probe r1_priority
 405.2	OK	stack: probe r1_priority
 405.3	OK	stack: probe r1_priority
@@ -855,7 +855,7 @@ rule	status	evidence
 406.3	FIXED	r1-16: Headliner Scarlett exiles face up; Memory Jar and Shelldock Isle hide the card (probe r1_hidden) but its exiler can't look
 406.3a	FIXED	r1-14: a hideaway land card is never offered
 406.3b	NA	no such permission (grep)
-406.4	LIMIT	ids keep piles apart
+406.4	OK	object IDs keep piles apart
 406.5	OK	linked exile: probe r1_misc (Tidehollow Sculler, Portable Hole)
 406.6	OK	linked exile: probe r1_misc (Tidehollow Sculler, Portable Hole)
 406.7	OK	as 400.8
@@ -1088,7 +1088,7 @@ rule	status	evidence
 603.2h	FIXED	r3-10
 603.3	FIXED	r3-6 (triggers of mana abilities are placed too early)
 603.3a	OK	the entry keeps the controller it triggered under; reading
-603.3b	LIMIT	APNAP and free order are right (r3_l Sheoldred, r3_r); one placement round, so a trigger triggered while placing could be ordered among its controller's own. No cube effect found
+603.3b	OK	APNAP and free order are right (r3_l Sheoldred, r3_r); what triggers while triggers are being put on the stack waits for the next round (stack_entry::placing_round)
 603.3c	OK	mode choice in choose_trigger, removed when no mode is legal; reading
 603.3d	OK	can_be_put_on_stack; targets and division r3_l
 603.4	OK	Tersa r3_h, Emeritus and FOMO r3_u, Mana Vault r3_v
@@ -1269,7 +1269,7 @@ rule	status	evidence
 613.7i	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
 613.7j	NA	plane, vanguard and conspiracy objects are out of scope (checked against out/r4-cards.txt)
 613.7k	NA	no sticker is placed (checked against out/r4-cards.txt)
-613.7m	LIMIT	no APNAP timestamp order; no cube interaction found where two simultaneous stamps matter
+613.7m	FIXED	permanents entering together get their timestamps in turn order; the order among one player's own is the order they are moved in, and no cube case was found where it matters
 613.7n	LIMIT	no timestamps, and no case found: Ghost Vacuum sets P/T in 7b over statics in 7a
 613.8	DEF	definition or pointer to other rules
 613.8a	OK	code read, no probe: dependency is handled for selectors that read their own layer; r4_layers3 D covers Urborg with Yavimaya, which are independent
@@ -1936,7 +1936,7 @@ rule	status	evidence
 702.15b	OK	r2_model
 702.15c	FIXED	r2-7
 702.15d	OK	spell lifelink; damage.cpp:52
-702.15e	LIMIT	one life-gain event per hit, so a blocked trampler with lifelink gives one per creature it damages; no cube card counts them (Sanguine-type triggers use the amount)
+702.15e	OK	one life-gain event for each source, however many it damages at once
 702.15f	OK	has_keyword is a yes/no test, so repeats are redundant
 702.16	DEF	keyword title
 702.160	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
@@ -2255,7 +2255,7 @@ rule	status	evidence
 702.48c	NA	keyword absent from cube cards, tokens and granted abilities (out/r5_kw.mjs)
 702.49	DEF	keyword title
 702.49a	OK	r2_combat; cube_stage8b_tests
-702.49b	LIMIT	the card is identified on the stack entry; the engine keeps no "revealed" mark, so an observation built from the state must show it
+702.49b	OK	the ability on the stack names the card for both players
 702.49c	OK	r2_combat Kaito at Jace
 702.49d	NA	no commander ninjutsu
 702.4a	DEF	definition
@@ -2474,7 +2474,7 @@ rule	status	evidence
 704.1	DEF	definition
 704.1a	DEF	definition
 704.2	DEF	definition
-704.3	LIMIT	checks run in a fixed order and repeat until none apply; the visible difference found is 704.8 (r2-8)
+704.3	LIMIT	all that leave go at once, but an Equipment falls off just before the deaths are worked out, within the same check; the creature dies either way, and only its last known power could differ
 704.4	OK	no check during resolution; r2_turn Ancestral Recall
 704.5	DEF	intro
 704.5a	OK	r2_sba draw, r2_model winners
@@ -2566,7 +2566,7 @@ rule	status	evidence
 707.9f	OK	Ultron's token that isn't a creature; reading
 707.9g	OK	Spider-Man; reading
 708.1	OK	manifest dread (Abhorrent Oculus) r3_r
-708.10	LIMIT	copy onto a face-down permanent not handled apart; Saheeli would need an artifact manifest, not probed
+708.10	OK	cannot happen: only Saheeli and Thespian's Stage make something on the battlefield a copy, and nothing makes a face-down creature an artifact or a land
 708.11	NA	no such text in the cube
 708.12	NA	no such text in the cube
 708.2	OK	manifest dread (Abhorrent Oculus) r3_r
@@ -2575,7 +2575,7 @@ rule	status	evidence
 708.3	OK	manifest dread (Abhorrent Oculus) r3_r
 708.4	NA	no cube card is cast face down
 708.5	OK	manifested card is known only to its controller; reading
-708.6	LIMIT	object IDs tell them apart
+708.6	OK	object IDs tell them apart
 708.7	OK	turn_face_up; tested in cube_stage8b_tests.cpp
 708.8	OK	same object, normal values; cube_stage8b_tests.cpp
 708.9	OK	whole_card is what leaves; reading
@@ -2626,7 +2626,7 @@ rule	status	evidence
 712.12	OK	manifested cards use the 2/2 values; reading
 712.12a	OK	face-down source doesn't transform; reading
 712.13	NA	nothing turns a permanent face down
-712.14	LIMIT	face-down exiled cards are shown face up (documented limit)
+712.14	OK	a face-down exiled card is shown only to players who may look at it or remember it (player_view, may_look_at_exiled)
 712.15	OK	transform_permanent keeps the object; r3_x
 712.16	OK	both faces' names listed; reading
 712.2	DEF	definition or card-frame text; nothing for the engine to do
@@ -2637,8 +2637,8 @@ rule	status	evidence
 712.3a	DEF	definition or card-frame text; nothing for the engine to do
 712.3b	DEF	definition or card-frame text; nothing for the engine to do
 712.3c	DEF	definition or card-frame text; nothing for the engine to do
-712.4	LIMIT	physical-card handling
-712.5	LIMIT	physical-card handling
+712.4	NA	physical-card handling
+712.5	NA	physical-card handling
 712.6	OK	card and face_card definitions
 712.6a	OK	r3_x whole card in hand and exile
 712.6b	OK	reading
@@ -2775,7 +2775,7 @@ rule	status	evidence
 723.3c	LIMIT	the copy is made when it is cast instead of waiting in exile; no cube card counts or touches it there
 723.3d	LIMIT	a copied prepare spell is a normal spell copy; no cube card refers to prepare spells
 723.4	OK	printed characteristics
-723.5	LIMIT	name choices: see the auditor of 201.4
+723.5	OK	a preparation card's other name can be chosen (nameable_cards)
 724.1	NA	no cube card controls a player
 724.1a	NA	no cube card controls a player
 724.1b	NA	no cube card controls a player
@@ -2873,10 +2873,10 @@ rule	status	evidence
 733.2a	NA	shortcuts are for people; the engine plays every action
 733.2b	NA	shortcuts are for people; the engine plays every action
 733.2c	NA	shortcuts are for people; the engine plays every action
-733.3	NA	shortcuts are for people; the engine plays every action
+733.3	FIXED	a position that comes up again after very many actions in a turn: the active player, or else the other one who had a choice, may not make the same choice again (endless_loops.h)
 733.4	FIXED	see 104.4b
-733.5	LIMIT	the engine never forces a choice; a harness turn/action limit has to end loops (r2-13)
-733.6	LIMIT	the engine never forces a choice; a harness turn/action limit has to end loops (r2-13)
+733.5	FIXED	passing and declining are never barred, so nobody has to act to end a loop (endless_loops.h)
+733.6	FIXED	declining to pay or to do something counts as mandatory in a loop (endless_loops.h)
 734.1	OK	r2_misc attack; actions are validated on the whole before any change
 734.2	OK	a refused action leaves priority where it was
 800.1	NA	multiplayer only; the game has two players
@@ -3173,10 +3173,10 @@ rule	status	evidence
 905.1b	NA	Conspiracy Draft; no conspiracy card in the cube
 905.1c	NA	Conspiracy Draft; no conspiracy card in the cube
 905.1d	NA	Conspiracy Draft; no conspiracy card in the cube
-905.2	LIMIT	Cogwork Librarian: draft-only ability, no effect in the game
-905.2a	LIMIT	Cogwork Librarian: draft-only ability, no effect in the game
+905.2	NA	Cogwork Librarian isn't in the MTGO cube that drafts use
+905.2a	NA	see 905.2
 905.2b	NA	Conspiracy Draft; no conspiracy card in the cube
-905.2c	LIMIT	Cogwork Librarian: draft-only ability, no effect in the game
+905.2c	NA	see 905.2
 905.3	NA	Conspiracy Draft; no conspiracy card in the cube
 905.4	NA	Conspiracy Draft; no conspiracy card in the cube
 905.4a	NA	Conspiracy Draft; no conspiracy card in the cube

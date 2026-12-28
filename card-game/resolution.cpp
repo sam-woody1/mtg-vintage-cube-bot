@@ -2850,7 +2850,9 @@ void engine_detail::resume_resolution(Battle& b) {
                 std::vector<int> ids;
                 for (const auto& [name, id] : names) ids.push_back(id);
                 if (!ids.empty()) {
+                    ids.push_back(0);
                     start_exiled_card_choice(b, entry.controller, ids);
+                    b.pending_event_choice->options.back().description = "any other name";
                     return;
                 }
             }

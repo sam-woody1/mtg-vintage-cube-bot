@@ -264,22 +264,30 @@ static bool names_unused_permission(const action_payload& payload) {
     }, payload);
 }
 
-static bool carry_out(Battle& b, const game_action& action) {
+bool engine_detail::carry_out_action(Battle& b, const game_action& action) {
     if (names_unused_permission(action.payload)) return false;
+    if (const auto barred = b.barred_results) {   // it may not go on with a loop
+        Battle after = b;
+        after.barred_results.reset();
+        if (!carry_out_action(after, action) || goes_on_looping(*barred, after)) return false;
+        after.barred_results = barred;
+        b = std::move(after);
+        return true;
+    }
     const auto decision = current_decision(b);
     return action.player == decision.player &&
         std::visit(dispatch{b, action.player, decision.kind}, action.payload);
 }
 
 bool apply_game_action(Battle& b, const game_action& action) {
-    if (!carry_out(b, action)) return false;
+    if (!engine_detail::carry_out_action(b, action)) return false;
     engine_detail::watch_for_loops(b, action);
     return true;
 }
 
 bool is_legal_game_action(const Battle& b, const game_action& action) {
     Battle trial = b;
-    return carry_out(trial, action);
+    return engine_detail::carry_out_action(trial, action);
 }
 
 std::optional<std::size_t> replay_game(Battle& b, const game_setup& setup,

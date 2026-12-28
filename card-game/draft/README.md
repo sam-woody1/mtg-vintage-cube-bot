@@ -31,7 +31,7 @@ The names are entries of [agents.json](agents.json); `*6` gives six seats the sa
 
 If an agent can't answer (a usage limit, no connection, four unusable answers) the draft is paused: nobody plays for it. Resuming goes through the draft again with the answers already given and asks only from where it stopped. Packs and decks are kept with the draft; a game that was stopped in the middle needs the same version of the engine.
 
-There is no turn limit. A single game with more than 20,000 moves pauses the draft, because some legal loops never end when both players keep accepting (Chain of Smog); an ordinary game has about a thousand. Resume with a larger `--max-moves`, or with `--at-limit draw` to call such games draws.
+There is no turn limit. A single game with more than 20,000 moves pauses the draft, because a loop that changes something each time may legally go on for as long as a player likes; an ordinary game has about a thousand. Resume with a larger `--max-moves`, or with `--at-limit draw` to call such games draws.
 
 ### A program of your own
 
