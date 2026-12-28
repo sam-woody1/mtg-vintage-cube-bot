@@ -108,28 +108,46 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (!location) return false;
     permanent* source = nullptr;
     card definition;
+    const int named_index = ability_index;   // what this permanent keeps count of
+    bool lent = false;                       // MTGO cube: it has another card's ability
     if (location->area == zone::battlefield) {
         source = find_permanent(b, source_id);
         if (!source || source->controller != player) return false;
         definition = source->source;
+        if (ability_index >= lent_ability_base) {
+            const auto all = lent_abilities(b, *source);
+            const auto found = std::find_if(all.begin(), all.end(), [&](const lent_ability& each) { return each.index == named_index; });
+            if (found == all.end()) return false;
+            definition = found->source;
+            definition.card_name = source->source->card_name;
+            ability_index = found->own_index;
+            lent = true;
+        }
     } else if (location->area == zone::hand && location->player == player) {
         definition = b.players[player].hand[location->index].source;
     } else if (location->area == zone::graveyard && location->player == player) {
         definition = b.players[player].graveyard[location->index].source;
+    } else if (location->area == zone::exile && b.exile[location->index].identity.owner == player) {   // MTGO cube (Q)
+        const auto gained = std::find_if(b.exile_abilities.begin(), b.exile_abilities.end(), [&](const auto& each) {
+            return each.object_id == source_id && each.ability_index == ability_index;
+        });
+        if (gained == b.exile_abilities.end() || activation_forbidden(b, b.exile[location->index].source->card_name)) return false;
+        definition = gained->source;
     } else {
         return false;
     }
-    if (activation_forbidden(b, definition.card_name)) return false;   // lane V: Phyrexian Revoker
+    if (location->area != zone::exile && activation_forbidden(b, definition.card_name)) return false;   // lane V: Phyrexian Revoker
     const auto& definitions = definition.activated_abilities;
     const auto ability = std::find_if(definitions.begin(), definitions.end(), [ability_index](const auto& item) {
         return item.index == ability_index;
     });
     // Each ability works from one zone: the battlefield, or its owner's hand or graveyard.
     if (ability == definitions.end() || ability->from_hand != (location->area == zone::hand) ||
-        ability->from_graveyard != (location->area == zone::graveyard))
+        ability->from_graveyard != (location->area == zone::graveyard) ||
+        ability->from_exile != (location->area == zone::exile))
         return false;
     // Lane R: an ability gained from the permanent's own gain_ability instruction.
-    if (source ? !has_ability_now(b, *source, ability->gained) : ability->gained > 0) return false;
+    if (lent ? false : source ? !has_ability_now(b, *source, ability->gained) : ability->gained > 0) return false;
     if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
     if (ability->remove_counter_count > 0 && (!source || removable_counters(*source, ability->remove_counter_kind) <
                                                          ability->remove_counter_count))
@@ -139,11 +157,11 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->level_up > 0 && (!source || source->class_level != ability->level_up - 1)) return false;
     // Exhaust: once for as long as this permanent stays the same object.
     if (ability->exhaust && std::count(source->exhausted_abilities.begin(), source->exhausted_abilities.end(),
-                                       ability_index) > 0)
+                                       named_index) > 0)
         return false;
     // Lane T: "Activate only once each turn".
     if (ability->once_each_turn && source) {
-        const auto used = source->ability_turns.find(ability_index);
+        const auto used = source->ability_turns.find(named_index);
         if (used != source->ability_turns.end() && used->second == b.turn_number) return false;
     }
     // "{X}, {T}: Untap X target lands": the ability has X targets.
@@ -204,7 +222,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     const auto sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices,
                                                            payment.choice.sacrifice_ids);
     if (!sacrifices) return false;
-    if (!cards_fit(b.players[player].hand, payment.choice.discard_ids, ability->discard_cost) ||
+    if (!cards_fit(b.players[player].hand, payment.choice.pitch_ids, ability->exile_hand_cost) ||   // MTGO cube
+        !cards_fit(b.players[player].hand, payment.choice.discard_ids, ability->discard_cost) ||
         !cards_fit(b.players[player].graveyard, payment.choice.exile_ids, ability->exile_graveyard_cost))
         return false;
 
@@ -245,6 +264,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
                 return false;
         total.generic_cost -= static_cast<int>(ids.size());
     }
+    if (source && any_color_activates(b, *source)) engine_detail::loosen_mana(total, mana_choice, false);   // MTGO cube
     const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, total,
                                                        mana_choice,
                                                        payment.mana);
@@ -258,7 +278,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         if (const permanent* gone = find_permanent(b, id)) entry.cost_sacrificed_mana_value += gone->source->mana_value();
     if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
     if (!ability->x_from_counters.empty() && source) entry.x = source->counter_count(ability->x_from_counters);
-    if (ability->stays_in_graveyard) entry.hand_card_id = source_id;
+    if (ability->stays_in_graveyard || ability->from_exile) entry.hand_card_id = source_id;
     if (ability->from_hand && ability->stays_in_graveyard) state.hand_seen_by_opponent.push_back(source_id);   // revealed
     if (ability->ninjutsu) {
         entry.hand_card_id = source_id;
@@ -283,8 +303,8 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     state.mana = cost->mana;
     spend_combat_mana(state);
     state.restricted_mana = cost->restricted;
-    if (ability->exhaust) source->exhausted_abilities.push_back(ability_index);
-    if (ability->once_each_turn && source) source->ability_turns[ability_index] = b.turn_number;
+    if (ability->exhaust) source->exhausted_abilities.push_back(named_index);
+    if (ability->once_each_turn && source) source->ability_turns[named_index] = b.turn_number;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) engine_detail::tap_permanent(b, source_id);
     for (const int id : payment.choice.tap_ids) engine_detail::tap_permanent(b, id);
@@ -306,6 +326,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->from_graveyard && !ability->stays_in_graveyard) moves.push_back({source_id, {zone::exile}});   // "Exile this card from your graveyard"
     for (int id : payment.choice.discard_ids) moves.push_back({id, {zone::graveyard}, true});
     for (int id : payment.choice.exile_ids) moves.push_back({id, {zone::exile}});
+    for (int id : payment.choice.pitch_ids) moves.push_back({id, {zone::exile}});   // MTGO cube
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     engine_detail::grant_priority(b, player);
     return true;

@@ -196,8 +196,8 @@ bool permanent_matches(const Battle& b, const permanent& object, const target_fi
     return filter.empty() || matches_filter(filter, permanent_filter_subject(b, object), player);
 }
 
-bool card_matches(const card& source, const target_filter& filter, int player) {
-    return filter.empty() || matches_filter(filter, card_filter_subject(source, player), player);
+bool card_matches(const Battle& b, const card& source, const target_filter& filter, int player) {
+    return filter.empty() || matches_filter(filter, painted_subject(b, source, player), player);
 }
 
 // One permanent the player controls for each "sacrifice a ..." requirement, each different.
@@ -412,7 +412,7 @@ struct lister {
     std::vector<int> hand_ids_except(int except, const target_filter& filter) const {
         std::vector<int> ids;
         for (const auto& object : b.players[player].hand)
-            if (object.id != except && card_matches(object.source, filter, player)) ids.push_back(object.id);
+            if (object.id != except && card_matches(b, object.source, filter, player)) ids.push_back(object.id);
         return ids;
     }
 
@@ -804,8 +804,9 @@ struct lister {
     }
 
     // An activated ability of a permanent, or one activated from hand (source_id: that card).
+    // `named`: the index actions name it by, if not its own (lent_ability).
     void activations(const card& definition, const activated_ability& ability, int source_id,
-                     const permanent* source) const {
+                     const permanent* source, int named = 0) const {
         const auto& state = b.players[player];
         std::vector<int> xs{0};
         if (ability.loyalty_x) xs = x_values(source ? source->counter_count("loyalty") : 0, opponent_life());
@@ -818,6 +819,7 @@ struct lister {
         for (const auto& object : state.graveyard) graveyard.push_back(object.id);
         const auto discards = cost_sets(hand, ability.discard_cost);
         const auto exiles = cost_sets(graveyard, ability.exile_graveyard_cost);
+        const auto pitches = cost_sets(hand, ability.exile_hand_cost);   // MTGO cube
         // Lane Y: ninjutsu: each unblocked attacker it could return.
         std::vector<std::vector<int>> returns{{}};
         if (ability.ninjutsu) {
@@ -865,6 +867,7 @@ struct lister {
                         for (const auto& discarded : discards)
                             for (const auto& exiled : exiles)
                                 for (const auto& tapped : crews)
+                                for (const auto& pitched : pitches)
                                 for (const auto& returned : returns) {
                                     if (payments.size() >= cost_variants_built) continue;
                                     activation_payment payment;
@@ -875,6 +878,7 @@ struct lister {
                                     payment.choice.exile_ids = exiled;
                                     payment.choice.tap_ids = tapped;
                                     payment.choice.return_ids = returned;
+                                    payment.choice.pitch_ids = pitched;
                                     payment.choice.modes = modes;
                                     payments.push_back(std::move(payment));
                                     payment_sets.push_back(target_sets_of.size() - 1);
@@ -882,7 +886,7 @@ struct lister {
             }
         for (const count at : spread(payments.size(), cost_variants))
             with_targets(target_sets_of[payment_sets[static_cast<std::size_t>(at)]], [&](const std::vector<target>& targets) {
-                return activate_action{source_id, ability.index, targets, payments[static_cast<std::size_t>(at)]};
+                return activate_action{source_id, named > 0 ? named : ability.index, targets, payments[static_cast<std::size_t>(at)]};
             });
     }
 
@@ -1052,6 +1056,9 @@ struct lister {
             });
         }
         for (const auto& permission : b.cast_permissions) permitted(permission);
+        for (const auto& gained : b.exile_abilities)   // MTGO cube (Q)
+            for (const auto& ability : gained.source->activated_abilities)
+                if (ability.index == gained.ability_index) activations(gained.source, ability, gained.object_id, nullptr);
         for (const auto& object : state.battlefield) {
             if (object.manifested) {   // lane Y: each way to pay its mana cost
                 const mana_cost& cost = object.whole_card->cost;
@@ -1068,8 +1075,11 @@ struct lister {
                     return prepared_cast_action{object.id, targets, std::nullopt, choice};
                 });
             for (const auto& ability : object.source->activated_abilities)
-                if (!ability.from_hand && !ability.from_graveyard)
+                if (!ability.from_hand && !ability.from_graveyard && !ability.from_exile)
                     activations(object.source, ability, object.id, &object);
+            for (const auto& lent : lent_abilities(b, object))   // MTGO cube
+                for (const auto& ability : lent.source->activated_abilities)
+                    if (ability.index == lent.own_index) activations(lent.source, ability, object.id, &object, lent.index);
         }
         all_mana_abilities();
     }

@@ -55,6 +55,14 @@ bool matches(const triggered_ability& ability, const game_event& event, int cont
 void trigger_one(Battle& b, const card_ref& source, int controller, int source_id, const game_event& event,
                  const triggered_ability& ability, int ability_index, bool self_only) {
     if (self_only && ability.condition.subject != trigger_subject::self) return;
+    int bearer = 0;
+    if (ability.equipped_has) {   // MTGO cube
+        const permanent* equipment = find_permanent(b, source_id);
+        const permanent* wearer = equipment ? find_permanent(b, equipment->attached_to) : nullptr;
+        if (!wearer || lost_abilities_since(b, *wearer, equipment->timestamp)) return;
+        controller = wearer->controller;
+        bearer = wearer->id;
+    }
     const permanent* attached = ability.condition.subject == trigger_subject::attached ? find_permanent(b, source_id)
                                                                                        : nullptr;
     // "When this card is put into a graveyard from anywhere" is read from the card there, never from the permanent
@@ -235,6 +243,7 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     stack_entry entry{stack_entry_kind::trigger, controller, source, ability.effects, {}, ability_index};
     entry.source_object_id = source_id;
     if (granted) entry.ability_object_id = event.object_id;   // its source (rule 113.7)
+    if (bearer != 0) entry.source_object_id = bearer;   // MTGO cube: "this creature"
     entry.event_batch = event.batch;
     entry.event_object_id = event.object_id;
     // Lane R: "that creature" is the creature dealt damage, not the one dealing it.

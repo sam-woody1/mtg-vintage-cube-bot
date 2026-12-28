@@ -60,6 +60,7 @@ layer operation_layer(continuous_operation operation) {
         case continuous_operation::add_subtype:
         case continuous_operation::set_subtypes:
         case continuous_operation::set_creature_types: return layer::type;
+        case continuous_operation::add_colors:
         case continuous_operation::set_colors: return layer::color;
         case continuous_operation::grant_keyword:
         case continuous_operation::remove_keyword:
@@ -139,6 +140,7 @@ void apply(const continuous_change& change, projection& object) {
         case continuous_operation::remove_type: remove_value(view.types, change.type); break;
         case continuous_operation::set_type: view.types.assign(1, change.type); break;
         case continuous_operation::set_colors: view.colors = change.colors; break;
+        case continuous_operation::add_colors: view.colors |= change.colors; break;
         case continuous_operation::grant_keyword:
             if (!view.has_keyword(change.ability)) view.keywords.push_back(change.ability);
             break;
@@ -426,6 +428,18 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             change.operation = continuous_operation::set_stats;
             change.stats = ability.change.stats;
             add();
+            continue;
+        }
+        if (ability.effect == static_effect::paint_everything) {   // MTGO cube: every permanent, in layer 5
+            static const target_filter everything{};
+            continuous_change change;
+            change.operation = continuous_operation::add_colors;
+            change.colors = color_named(active.source->chosen_name);
+            chosen_changes.push_back(change);
+            layered paint{&chosen_changes.back(), nullptr};
+            paint.selector = &everything;
+            paint.timestamp = when;
+            effects.push_back(paint);
             continue;
         }
         if (ability.effect != static_effect::adjust_stats && ability.effect != static_effect::grant_keyword &&

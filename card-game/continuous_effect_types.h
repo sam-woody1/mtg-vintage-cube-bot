@@ -41,6 +41,7 @@ struct protection {
 enum class continuous_operation {
     add_type, remove_type, set_type,
     set_colors,
+    add_colors,   // MTGO cube: in addition to its other colors (Painter's Servant)
     grant_keyword, remove_keyword, remove_abilities, grant_protection,
     set_stats, adjust_stats, swap_stats,
     add_subtype,    // layer 4: has `subtypes` in addition to its others ("It's a Phyrexian in addition")

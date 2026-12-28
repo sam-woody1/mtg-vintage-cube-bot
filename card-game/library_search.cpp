@@ -21,10 +21,10 @@ bool has_any_subtype(const card& source, const std::string& alternatives) {
     }
 }
 
-bool matches(const card& source, const library_search_spec& spec, int player) {
+bool matches(const Battle& b, const card& source, const library_search_spec& spec, int player) {
     return (!spec.type || source.has_type(*spec.type)) &&
         (!spec.mana_value || source.mana_value() == *spec.mana_value) &&   // lane Y
-        (spec.filter.empty() || matches_filter(spec.filter, card_filter_subject(source, player), player)) &&
+        (spec.filter.empty() || matches_filter(spec.filter, painted_subject(b, source, player), player)) &&
         (!spec.supertype || source.has_supertype(*spec.supertype)) &&
         (spec.subtype.empty() || has_any_subtype(source, spec.subtype));
 }
@@ -148,7 +148,7 @@ std::optional<library_search_view> library_search_for(const Battle& b, int viewe
     for (const auto& object : b.players[viewer].library) {
         view.inspected_names.push_back(object.source->card_name);
         const bool picked = std::find(request->chosen.begin(), request->chosen.end(), object.id) != request->chosen.end();
-        if (!picked && matches(object.source, request->spec, viewer))
+        if (!picked && matches(b, object.source, request->spec, viewer))
             view.options.push_back({object.id, object.source->card_name});
     }
     if (request->spec.keep_exile_rest)   // lane Y: the graveyard is searched too
@@ -173,7 +173,7 @@ bool choose_library_card(Battle& b, int player, int request_id, std::optional<in
         const auto location = engine_detail::locate_card(b, *object_id);
         if (!location || location->area != zone::library || location->player != player) return false;
         const auto& object = b.players[player].library[location->index];
-        if (!matches(object.source, request->spec, player)) return false;
+        if (!matches(b, object.source, request->spec, player)) return false;
         if (request->spec.count > 1) {   // "up to N": pick on, then move them together
             auto& chosen = std::get<library_search_request>(*b.priority.resolving->choice).chosen;
             if (std::find(chosen.begin(), chosen.end(), *object_id) != chosen.end()) return false;

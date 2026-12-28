@@ -4194,6 +4194,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (4605, 'Land');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1605, 4605, 'modal');
 
+-- Astrologian's Planisphere (CubeAdditions.txt line 8) https://scryfall.com/card/fin/46/astrologians-planisphere
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1606, 'Astrologian''s Planisphere', '{1}{U}', 'Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.)
+Equipped creature is a Wizard in addition to its other types and has "Whenever you cast a noncreature spell and whenever you draw your third card each turn, put a +1/+1 counter on this creature."
+Diana — Equip {2}', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1606, 'Artifact');
+INSERT INTO card_subtypes VALUES (1606, 'Equipment');
+
 -- Bilbo, Thief in the Night (CubeAdditions.txt line 9) https://scryfall.com/card/hob/33/bilbo-thief-in-the-night
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1607, 'Bilbo, Thief in the Night', '{1}{U}', 'Spells you cast from anywhere other than your hand cost {1} less to cast.
@@ -4373,6 +4381,13 @@ INSERT INTO card_supertypes VALUES (4628, 'Legendary');
 INSERT INTO card_subtypes VALUES (4628, 'Human'), (4628, 'Knight');
 INSERT INTO card_keywords VALUES (4628, 'lifelink');
 INSERT INTO card_faces (card_id, face_card_id, kind, face_colors) VALUES (1628, 4628, 'transform', 'W');
+
+-- Crabomination (CubeAdditions.txt line 31) https://scryfall.com/card/mh3/85/crabomination
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1629, 'Crabomination', '{4}{B}{B}', 'Emerge from artifact {5}{B}{B} (You may cast this spell by sacrificing an artifact and paying the emerge cost reduced by that artifact''s mana value.)
+When this creature enters, target opponent exiles the top card of their library, a card at random from their graveyard, and a card at random from their hand. You may cast a spell from among cards exiled this way without paying its mana cost.', 5, 5, NULL);
+INSERT INTO card_types VALUES (1629, 'Creature');
+INSERT INTO card_subtypes VALUES (1629, 'Crab'), (1629, 'Demon');
 
 -- Damnation (CubeAdditions.txt line 32) https://scryfall.com/card/2x2/73/damnation
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4560,6 +4575,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
     VALUES (4652, 'Improvised Act', '{R}', 'You may discard a card. If you do, draw a card.', NULL, NULL, NULL, 1);
 INSERT INTO card_types VALUES (4652, 'Sorcery');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1652, 4652, 'prepare');
+
+-- Q, Stacking the Deck (CubeAdditions.txt line 55) https://scryfall.com/card/trk/165/q-stacking-the-deck
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1653, 'Q, Stacking the Deck', '{2}{R}{R}', 'When Q enters, shuffle your library, then exile cards from the top of your library until you exile a nonland card. That nonland card gains "Exile a card from your hand: Create a copy of this card. You may cast the copy. Activate only during your turn and only if this card is exiled."', 4, 4, NULL);
+INSERT INTO card_types VALUES (1653, 'Creature');
+INSERT INTO card_supertypes VALUES (1653, 'Legendary');
+INSERT INTO card_subtypes VALUES (1653, 'Q');
 
 -- Samut, Hazoret's Champion (CubeAdditions.txt line 56) https://scryfall.com/card/fra/251/samut-hazorets-champion
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4880,6 +4902,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1695, 'Land');
 INSERT INTO card_subtypes VALUES (1695, 'Gate');
 
+-- Agatha's Soul Cauldron (CubeAdditions.txt line 98) https://scryfall.com/card/woe/242/agathas-soul-cauldron
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1696, 'Agatha''s Soul Cauldron', '{2}', 'You may spend mana as though it were mana of any color to activate abilities of creatures you control.
+Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with Agatha''s Soul Cauldron.
+{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1696, 'Artifact');
+INSERT INTO card_supertypes VALUES (1696, 'Legendary');
+
 -- Dark Depths (CubeAdditions.txt line 99) https://scryfall.com/card/dmr/244/dark-depths
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1697, 'Dark Depths', '', 'Dark Depths enters with ten ice counters on it.
@@ -4941,6 +4971,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 You may cast artifact spells and colorless spells from the top of your library.
 {T}, Pay 1 life: Exile the top card of your library.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1705, 'Artifact');
+
+-- Painter's Servant (CubeAdditions.txt line 108) https://scryfall.com/card/shm/257/painters-servant
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1706, 'Painter''s Servant', '{2}', 'As this creature enters, choose a color.
+All cards that aren''t on the battlefield, spells, and permanents are the chosen color in addition to their other colors.', 1, 3, NULL);
+INSERT INTO card_types VALUES (1706, 'Artifact'), (1706, 'Creature');
+INSERT INTO card_subtypes VALUES (1706, 'Scarecrow');
 
 -- Skateboard (CubeAdditions.txt line 109) https://scryfall.com/card/tmt/178/skateboard
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

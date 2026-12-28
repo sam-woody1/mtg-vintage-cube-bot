@@ -55,7 +55,7 @@ static bool play_land_object(Battle& b, int player_index, int object_id, card_re
         if (each.identity.id == card_id) played_id = each.id;
     engine_detail::game_event played{trigger_event::plays_land, played_id, player_index};
     played.nth_this_turn = p.lands_played_this_turn;
-    played.object = card_filter_subject(land, player_index);
+    played.object = painted_subject(b, land, player_index);
     engine_detail::raise_event(b, played);
     if (!resolving) engine_detail::grant_priority(b, player_index);
     return true;
@@ -286,7 +286,7 @@ static bool cost_moves_fit(const Battle& b, int player, int spell_id, const cost
         const auto& hand = b.players[player].hand;
         const auto found = std::find_if(hand.begin(), hand.end(), [id](const card_instance& each) { return each.id == id; });
         if (id == spell_id || found == hand.end() || std::count(seen.begin(), seen.end(), id) ||
-            !matches_filter(option->exile_filter, card_filter_subject(found->source, player), player))
+            !matches_filter(option->exile_filter, painted_subject(b, found->source, player), player))
             return false;
         seen.push_back(id);
     }
@@ -408,6 +408,26 @@ static bool graveyard_exiles_fit(const Battle& b, int player, int spell_id, cons
             seen.push_back(id);
         }
     return true;
+}
+
+void engine_detail::loosen_mana(mana_cost& total, cost_choice& paying, bool any_type) {
+    total.generic_cost += total.w_cost + total.u_cost + total.b_cost + total.r_cost + total.g_cost +
+                          static_cast<int>(total.hybrid.size());
+    total.w_cost = total.u_cost = total.b_cost = total.r_cost = total.g_cost = 0;
+    if (any_type) total.generic_cost += std::exchange(total.colorless_cost, 0);
+    total.hybrid.clear();
+    paying.hybrid.clear();
+    const auto with_life = std::exchange(paying.phyrexian_life, {});
+    std::size_t symbol = 0;
+    for (auto& count : total.phyrexian)
+        for (int left = std::exchange(count, 0); left > 0; --left, ++symbol) {
+            if (symbol < with_life.size() && with_life[symbol]) {
+                ++count;
+                paying.phyrexian_life.push_back(true);
+            } else {
+                ++total.generic_cost;
+            }
+        }
 }
 
 // Escalate's discards and additional discard costs (`extra`): the right number of distinct cards
@@ -646,6 +666,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         base = base.with_x(choice.x);
     }
     mana_cost total = adjusted_spell_cost(b, player_index, definition, base, from.area == zone::hand && form.prepared_id == 0);
+    if (option && option->emerge)   // MTGO cube: generic mana only (rule 702.119a)
+        for (int id : choice.sacrifice_ids)
+            if (const permanent* emerged_from = find_permanent(b, id))
+                total.generic_cost = std::max(0, total.generic_cost - emerged_from->source->mana_value());
     if (from.area == zone::graveyard)   // lane Y (Green Goblin): generic mana only
         total.generic_cost = std::max(0, total.generic_cost - graveyard_spell_reduction(b, player_index));
     // Delve (rule 702.66a): each card exiled pays for one generic mana of the total cost.
@@ -669,24 +693,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     }
     cost_choice paying = choice;
     if (x_in_cost) paying.x = 0;
-    if (form.any_mana) {   // lane Y: every symbol not paid with life takes one mana of any type
-        total.generic_cost += total.w_cost + total.u_cost + total.b_cost + total.r_cost + total.g_cost +
-                              total.colorless_cost + static_cast<int>(total.hybrid.size());
-        total.w_cost = total.u_cost = total.b_cost = total.r_cost = total.g_cost = total.colorless_cost = 0;
-        total.hybrid.clear();
-        paying.hybrid.clear();
-        paying.phyrexian_life.clear();
-        std::size_t symbol = 0;
-        for (auto& count : total.phyrexian)
-            for (int left = std::exchange(count, 0); left > 0; --left, ++symbol) {
-                if (symbol < choice.phyrexian_life.size() && choice.phyrexian_life[symbol]) {
-                    ++count;
-                    paying.phyrexian_life.push_back(true);
-                } else {
-                    ++total.generic_cost;
-                }
-            }
-    }
+    if (form.any_mana) engine_detail::loosen_mana(total, paying, true);   // lane Y
     const auto payment = plan_spell_payment(p, definition, total, paying, allocation);
     if (!payment) return false;
     const int option_life = (option ? option->life : 0) + extra->life + form.life;

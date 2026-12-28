@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cards.h"
+#include "card_instance.h"
 
 #include <vector>
 
@@ -72,6 +73,25 @@ bool may_cast_from_library_top(const Battle& b, int player, const card& spell);
 bool must_attack(const Battle& b, const permanent& object);
 // "You may activate its loyalty abilities any time you could cast an instant" (The Wandering Emperor).
 bool loyalty_at_instant_speed(const Battle& b, const permanent& object);
+// MTGO cube (Agatha's Soul Cauldron): an activated or mana ability a permanent has from a card exiled with the Cauldron.
+// Actions name it by `index`; it is ability `own_index` of `source`.
+constexpr int lent_ability_base = 1000000;
+struct lent_ability {
+    int index = 0;
+    card_ref source{};
+    int own_index = 0;
+};
+inline int lent_index(const card& source, int own_index) { return lent_ability_base + source.id * 100 + own_index; }
+// The creature cards whose activated abilities it has that way, and those abilities (mana abilities are in
+// mana_abilities_of).
+std::vector<card_ref> lending_cards(const Battle& b, const permanent& object);
+std::vector<lent_ability> lent_abilities(const Battle& b, const permanent& object);
+// "You may spend mana as though it were mana of any color to activate abilities of creatures you control".
+bool any_color_activates(const Battle& b, const permanent& object);
+// MTGO cube (Painter's Servant): the colors everything that isn't a permanent is in addition to its own. (Its effect
+// applies in layer 5, so losing its abilities in layer 6 doesn't stop it, rule 613.6.)
+color_mask painted_colors(const Battle& b);
+color_mask color_named(const std::string& name);   // "white" ... "green"; 0 for anything else
 // The power it crews Vehicles with: its power plus any crew_bonus ("as though its power were 2
 // greater", rule 702.122).
 int crew_power(const Battle& b, const permanent& object);

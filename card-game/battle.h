@@ -119,6 +119,9 @@ struct Battle {
     std::vector<continuous_effect> continuous_effects;
     std::vector<delayed_trigger> delayed_triggers;
     std::vector<linked_exile> linked_exiles;
+    // MTGO cube (Q): exiled cards that have gained an activated ability of another card (object ID, that card, index).
+    struct exile_ability { int object_id; card_ref source; int ability_index; };
+    std::vector<exile_ability> exile_abilities{};
     // Lane W: counters on cards in exile ("exile it with a void counter on it"), by the card's object ID
     // in exile. A card that leaves exile is a new object without them (rule 122.2).
     std::map<int, std::map<std::string, int>> exile_counters;
@@ -316,6 +319,8 @@ struct cost_payment {
     int life = 0;
 };
 // `life`: the life the player has left for the cost's Phyrexian symbols.
+// Every colored symbol not paid with life takes one mana of any color (with `any_type`, {C} too: mana of any type).
+void loosen_mana(mana_cost& total, cost_choice& paying, bool any_type);
 std::optional<cost_payment> plan_cost_payment(const Player& p, int life, const mana_cost& cost,
                                               const cost_choice& choice,
                                               const std::optional<mana_pool>& allocation = std::nullopt);

@@ -348,6 +348,8 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"split_top_three", effect_action::split_top_three}, {"cast_from_own_graveyard", effect_action::cast_from_own_graveyard},
     {"untap_put", effect_action::untap_put}, {"tap_stun", effect_action::tap_stun},
     {"mill_repeat", effect_action::mill_repeat}, {"note_mana", effect_action::note_mana}, {"grist_mill", effect_action::grist_mill},
+    {"exile_three_cast_one", effect_action::exile_three_cast_one}, {"exile_copyable", effect_action::exile_copyable},
+    {"cast_copy_of_this", effect_action::cast_copy_of_this},
     {"phase_out", effect_action::phase_out},
     {"copy_trigger", effect_action::copy_trigger},   // lane Y
     {"name_card_reveal", effect_action::name_card_reveal},   // lane Y
@@ -1584,6 +1586,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (condition == "target_was_yours") e.condition = effect_condition::target_was_yours;   // MTGO cube
             else if (condition == "cards_drawn_at_least") e.condition = effect_condition::cards_drawn_at_least;
             else if (condition == "life_at_most") e.condition = effect_condition::life_at_most;
+            else if (condition == "exiled_creature") e.condition = effect_condition::exiled_creature;
             else if (condition == "discarded_nonland") e.condition = effect_condition::discarded_nonland;
             else if (condition == "cast_from_exile") e.condition = effect_condition::cast_from_exile;
             else if (condition == "not_cast_from_exile") e.condition = effect_condition::not_cast_from_exile;
@@ -1861,6 +1864,11 @@ static activated_ability read_activation_row(const named_row& row, const std::st
              row.flag("return_to_hand") || (ability.exile_source && ability.sacrifice_source) || ability.mana.x_count > 0))
             throw std::runtime_error("exile_source, return_filter and x_from_counters are for a permanent's ability "
                                      "without {X}, loyalty, crew or return_to_hand");
+        ability.from_exile = row.flag("from_exile");
+        ability.exile_hand_cost = row.integer("exile_hand_cost");
+        if (ability.exile_hand_cost < 0 || (ability.from_exile && (ability.from_hand || row.flag("from_graveyard") || ability.tap_source ||
+                                                                   ability.sacrifice_source || row.supplied("loyalty"))))
+            throw std::runtime_error("a from_exile ability has no cost that needs a permanent");
         ability.ninjutsu = row.flag("ninjutsu");   // lane Y
         if (ability.ninjutsu && !ability.from_hand) throw std::runtime_error("ninjutsu is activated from hand: from_hand 1");
         ability.from_graveyard = row.flag("from_graveyard");
@@ -2407,7 +2415,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::exhume || e.action == effect_action::split_top_three ||
                            e.action == effect_action::cast_from_own_graveyard || e.action == effect_action::untap_put ||
                            e.action == effect_action::widow_exile ||
-                           e.action == effect_action::exile_hand_or_chosen ||
+                           e.action == effect_action::exile_hand_or_chosen || e.action == effect_action::cast_copy_of_this ||
                            e.action == effect_action::animate_lands ||
                            e.action == effect_action::reveal_two_opponent_chooses ||
                            e.action == effect_action::silver_to_hand ||
@@ -2425,6 +2433,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                                   e.action == effect_action::return_it_from_graveyard ||
                                   e.action == effect_action::return_and_attach ||
                                   // Lane R: these check their target 'none' with their action.
+                                  e.action == effect_action::exile_copyable ||          // MTGO cube
                                   e.action == effect_action::name_card_reveal ||        // lane Y
                                   e.action == effect_action::attach_to_source ||
                                   e.action == effect_action::return_self_attach || e.action == effect_action::unattach ||
@@ -3484,6 +3493,19 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::random_permanent_copy:   // lane Y: target 'none' and amount 0 were checked above
             if (e.optional) fail("this action isn't optional");
             break;
+        case effect_action::exile_three_cast_one:   // MTGO cube
+            if (t != target_kind::target_opponent || e.amount != 0 || e.optional) fail("exile_three_cast_one has target 'target_opponent' and amount 0");
+            break;
+        case effect_action::exile_copyable:
+            if (t != target_kind::none || e.optional ||
+                std::none_of(c.activated_abilities.begin(), c.activated_abilities.end(), [&](const activated_ability& each) {
+                    return each.from_exile && each.index == e.amount;
+                }))
+                fail("exile_copyable has target 'none' and the index of a from_exile ability as its amount");
+            break;
+        case effect_action::cast_copy_of_this:
+            if (e.event != effect_event::activated || e.optional) fail("cast_copy_of_this belongs to a from_exile ability");
+            break;
         case effect_action::extra_land_play:   // MTGO cube
             if (t != target_kind::you || e.amount <= 0 || e.optional) fail("extra_land_play has target 'you' and how many lands");
             break;
@@ -4027,6 +4049,9 @@ static triggered_ability read_trigger_row(const named_row& row) {
     if (ability.if_gained_life && ability.granted)
         throw std::runtime_error("if_gained_life is for a permanent's own trigger");
     ability.if_card_left_graveyard = row.flag("if_card_left_graveyard");   // MTGO cube
+    ability.equipped_has = row.flag("equipped_has");
+    if (ability.equipped_has && (condition.subject != trigger_subject::any || ability.granted || row.integer("gained") != 0))
+        throw std::runtime_error("equipped_has is for an Equipment's trigger with subject 'any'");
     ability.by_spell = row.flag("by_spell");
     if (ability.by_spell && condition.event != trigger_event::becomes_target)
         throw std::runtime_error("by_spell is for becomes_target");
@@ -4108,6 +4133,9 @@ static cost_option read_cost_option_row(const named_row& row) {
         fail("condition_filter goes with condition 'control', and only with it");
     if (option.condition == cost_option_condition::control)
         option.condition_filter = parse_target_filter(row.text("condition_filter"));
+    option.emerge = row.flag("emerge");
+    if (option.emerge && (option.kind != cost_option_kind::alternative || option.sacrifice != 1))
+        fail("emerge is an alternative cost with sacrifice 1");
     option.collect_evidence = row.integer("collect_evidence");
     if (option.collect_evidence < 0 || (option.collect_evidence > 0 && option.kind != cost_option_kind::bestow))
         fail("collect_evidence goes with bestow");
@@ -4189,7 +4217,9 @@ static static_ability read_static_row(const named_row& row) {
         {"affinity", static_effect::affinity}, {"no_legend_rule", static_effect::no_legend_rule},
         {"no_max_hand_size", static_effect::no_max_hand_size},
         {"cast_from_library_top", static_effect::cast_from_library_top},
-        {"noncombat_damage_as_counters", static_effect::noncombat_damage_as_counters}};
+        {"noncombat_damage_as_counters", static_effect::noncombat_damage_as_counters},
+        {"paint_everything", static_effect::paint_everything},
+        {"lend_exiled_abilities", static_effect::lend_exiled_abilities}};
     const auto found = std::find_if(std::begin(effects), std::end(effects),
                                     [&](const auto& each) { return effect == each.first; });
     if (found == std::end(effects)) throw std::runtime_error("unknown static effect: " + effect);
@@ -4845,7 +4875,8 @@ static void validate_follow_ups(const card& c) {
     });
     const bool counts_linked = std::any_of(c.statics.begin(), c.statics.end(),
                                            [](const static_ability& each) {
-                                               return each.condition == static_condition::linked_card_types;
+                                               return each.condition == static_condition::linked_card_types ||
+                                                      each.effect == static_effect::lend_exiled_abilities;   // MTGO cube
                                            });
     const int readers = (returns_linked ? 1 : 0) + (sizes_linked ? 1 : 0) + (moves_linked ? 1 : 0) +
                         (counts_linked ? 1 : 0);
@@ -5672,7 +5703,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                 if (kind == "player") rule.kind = entry_choice_kind::player;
                 else if (kind == "card_name") rule.kind = entry_choice_kind::card_name;
                 else if (kind == "basic_land_type") rule.kind = entry_choice_kind::basic_land_type;
-                else throw std::runtime_error("an entry choice is of a 'player', 'card_name' or 'basic_land_type'");
+                else if (kind == "color") rule.kind = entry_choice_kind::color;   // MTGO cube
+                else throw std::runtime_error("an entry choice is of a 'player', 'card_name', 'basic_land_type' or 'color'");
                 if (row.supplied("name_filter")) {
                     if (rule.kind != entry_choice_kind::card_name)
                         throw std::runtime_error("name_filter is for a card_name entry choice");
@@ -5799,6 +5831,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             };
             if (ability.change.shield.from_chosen_player) needs(entry_choice_kind::player, "protection from the chosen player needs a player entry choice");
             if (ability.change.chosen_subtype) needs(entry_choice_kind::basic_land_type, "'chosen_type' needs a basic_land_type entry choice");
+            if (ability.effect == static_effect::paint_everything) needs(entry_choice_kind::color, "paint_everything needs a color entry choice");
             if (ability.chosen_name || ability.effect == static_effect::cant_activate_named)
                 needs(entry_choice_kind::card_name, "the chosen name needs a card_name entry choice");
         }

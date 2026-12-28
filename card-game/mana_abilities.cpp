@@ -110,9 +110,56 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
 }
 
 std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& object) {
+    // The options of an ability that depend on this permanent.
+    const auto read_variable = [&](mana_ability& ability) {
+        auto& options = ability.options;
+        if (ability.variable == mana_variable::imprinted_colors) {
+            // "One mana of any of the exiled card's colors": the colors of the cards exiled with it.
+            color_mask colors = 0;
+            for (const auto& link : b.linked_exiles)
+                if (link.source_object_id == object.id)
+                    for (const auto& exiled : b.exile)
+                        if (exiled.identity.id == link.card) colors |= printed_colors(*exiled.source) | painted_colors(b);
+            options.erase(std::remove_if(options.begin(), options.end(), [colors](const mana_cost& option) {
+                return (cost_colors(option) & colors) == 0;
+            }), options.end());
+        } else if (ability.variable == mana_variable::noted_mana) {   // MTGO cube (Jeweled Amulet)
+            options.erase(std::remove_if(options.begin(), options.end(), [&](const mana_cost& option) {
+                const int amounts[] = {option.w_cost, option.u_cost, option.b_cost, option.r_cost, option.g_cost,
+                                       option.colorless_cost};
+                return object.noted_mana == 0 || amounts[object.noted_mana - 1] == 0;
+            }), options.end());
+        } else if (ability.variable == mana_variable::luck_counter) {   // lane Y (Gemstone Caverns)
+            if (object.counter_count("luck") > 0) options.erase(options.begin());
+            else options.resize(1);
+        } else if (ability.variable == mana_variable::source_power) {
+            // "X mana in any combination of {U} and/or {R}, where X is its power": option k is X-k
+            // of the first and k of the second. With power 0 or less there is nothing to add.
+            const auto first = options[0], second = options[1];
+            const int power = current_power(b, object);
+            options.clear();
+            for (int k = 0; power > 0 && k <= power; ++k) {
+                mana_pool mix;
+                for (int i = 0; i < power; ++i) add_mana(mix, i < power - k ? first : second);
+                options.push_back(to_cost(mix));
+            }
+        }
+    };
     std::vector<mana_ability> result;
     // Lane X: abilities an effect gave it this turn (Rain of Filth), after its own.
     const auto granted = [&] {
+        for (const auto& source : lending_cards(b, object)) {   // MTGO cube: those of cards exiled with a Cauldron
+            mana_ability own;
+            if (source->produces.mana_value() > 0) add_option(own.options, source->produces);
+            own.index = lent_index(source, 0);
+            if (!own.options.empty()) result.push_back(std::move(own));
+            for (const auto& ability : source->mana_abilities) {
+                if (ability.exile_from_hand || ability.gained != 0) continue;
+                result.push_back(ability);
+                result.back().index = lent_index(source, ability.index);
+                read_variable(result.back());
+            }
+        }
         for (const auto& each : b.granted_mana_abilities)
             if (each.object_id == object.id && !lost_abilities_since(b, object, each.timestamp)) result.push_back(each.ability);
         return result;
@@ -133,38 +180,7 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
         // Lane R: one gained from its own gain_ability instruction works only once gained.
         if (ability.gained == 0 ? !printed : !has_ability_now(b, object, ability.gained)) continue;
         result.push_back(ability);
-        auto& options = result.back().options;
-        if (ability.variable == mana_variable::imprinted_colors) {
-            // "One mana of any of the exiled card's colors": the colors of the cards exiled with it.
-            color_mask colors = 0;
-            for (const auto& link : b.linked_exiles)
-                if (link.source_object_id == object.id)
-                    for (const auto& exiled : b.exile)
-                        if (exiled.identity.id == link.card) colors |= printed_colors(*exiled.source);
-            options.erase(std::remove_if(options.begin(), options.end(), [colors](const mana_cost& option) {
-                return (cost_colors(option) & colors) == 0;
-            }), options.end());
-        } else if (ability.variable == mana_variable::noted_mana) {   // MTGO cube (Jeweled Amulet)
-            options.erase(std::remove_if(options.begin(), options.end(), [&](const mana_cost& option) {
-                const int amounts[] = {option.w_cost, option.u_cost, option.b_cost, option.r_cost, option.g_cost,
-                                       option.colorless_cost};
-                return object.noted_mana == 0 || amounts[object.noted_mana - 1] == 0;
-            }), options.end());
-        } else if (ability.variable == mana_variable::luck_counter) {   // lane Y (Gemstone Caverns)
-            if (object.counter_count("luck") > 0) options.erase(options.begin());
-            else options.resize(1);
-        } else if (ability.variable == mana_variable::source_power) {
-            // "X mana in any combination of {U} and/or {R}, where X is its power": option k is X-k
-            // of the first and k of the second. With power 0 or less there is nothing to add.
-            const auto first = ability.options[0], second = ability.options[1];
-            const int power = current_power(b, object);
-            options.clear();
-            for (int k = 0; power > 0 && k <= power; ++k) {
-                mana_pool mix;
-                for (int i = 0; i < power; ++i) add_mana(mix, i < power - k ? first : second);
-                options.push_back(to_cost(mix));
-            }
-        }
+        read_variable(result.back());
     }
     return granted();
 }
@@ -248,9 +264,10 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     if (!sacrifices) return false;
     auto& state = b.players[player];
     if (ability->life > state.life) return false;   // rule 119.4: a player can pay only life they have
-    const auto cost = engine_detail::plan_cost_payment(
-        state, state.life - ability->life,
-        source ? reduced_ability_cost(b, player, source, ability->cost) : ability->cost, choice, allocation);
+    mana_cost total = source ? reduced_ability_cost(b, player, source, ability->cost) : ability->cost;
+    cost_choice paying = choice;
+    if (source && any_color_activates(b, *source)) engine_detail::loosen_mana(total, paying, false);   // MTGO cube
+    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, total, paying, allocation);
     if (!cost) return false;
 
     // Pay every cost, then produce the mana and apply the rest of the ability.

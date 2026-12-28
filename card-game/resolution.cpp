@@ -55,6 +55,7 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         case effect_condition::target_was_yours: return progress.target_controller == entry.controller;
         case effect_condition::life_at_most: return b.players[entry.controller].life <= instruction.condition_count;
         case effect_condition::discarded_nonland: return progress.discarded_nonland > 0;
+        case effect_condition::exiled_creature: return progress.exiled_creatures > 0;
         case effect_condition::cast_from_exile: return entry.cast_from_exile;
         case effect_condition::not_cast_from_exile: return !entry.cast_from_exile;
         case effect_condition::cards_drawn_at_least:
@@ -684,7 +685,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             color_mask seen = 0;
             bool shared = false;
             for (auto it = library.rbegin(); it != library.rend() && static_cast<int>(moves.size()) < instruction.amount; ++it) {
-                const color_mask colors = printed_colors(*it->source);
+                const color_mask colors = printed_colors(*it->source) | painted_colors(b);
                 shared = shared || (seen & colors) != 0;
                 seen |= colors;
                 moves.push_back({it->id, {zone::graveyard}});
@@ -694,6 +695,18 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             if (shared) {   // "repeat this process", for the same target
                 --progress.next_effect;
                 --progress.next_target;
+            }
+            return must_wait();
+        }
+        case effect_action::exile_copyable: {   // MTGO cube (Q)
+            const int player = entry.controller;
+            shuffle_library(b, player);
+            auto& library = b.players[player].library;
+            for (bool found = false; !found && !library.empty();) {
+                found = !library.back().source->has_type(card_type::land);
+                const auto moved = move_card(b, library.back().id, zone_destination{zone::exile});
+                if (!moved) break;
+                if (found) b.exile_abilities.push_back({*moved, entry.source, instruction.amount});
             }
             return must_wait();
         }
@@ -1490,7 +1503,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
                 if (it->source_object_id == entry.source_object_id && !it->on_leave && it->until_monarch_opponent_of < 0)
                     for (const auto& each : b.exile)
                         if (each.identity.id == it->card && (!only || *only == each.id) &&
-                            matches_filter(instruction.card_choice(), card_filter_subject(each.source, entry.controller),
+                            matches_filter(instruction.card_choice(), painted_subject(b, each.source, entry.controller),
                                            entry.controller)) {
                             zone_destination to{zone::battlefield, entry.controller};
                             to.counter_kind = instruction.counter_kind;
@@ -2106,7 +2119,7 @@ bool resolve_graveyard_choice(Battle& b, const stack_entry& entry, resolution_pr
     if (!progress.exiled_choice) {
         std::vector<int> ids{0};
         for (const auto& each : b.players[entry.controller].graveyard)
-            if (matches_filter(instruction.count_filter, card_filter_subject(each.source, entry.controller), entry.controller))
+            if (matches_filter(instruction.count_filter, painted_subject(b, each.source, entry.controller), entry.controller))
                 ids.push_back(each.id);
         if (ids.size() < 2) return false;
         engine_detail::start_exiled_card_choice(b, entry.controller, ids, "into your hand");
@@ -2262,6 +2275,97 @@ bool resolve_exile_until_nonland(Battle& b, const stack_entry& entry, resolution
     progress.picking = false;
     return false;
 }
+// Asks whether to cast this exiled card now (for `cost`, or its own). False if it can't be cast at all.
+bool offer_cast(Battle& b, const stack_entry& entry, resolution_progress& progress, int id, const std::optional<mana_cost>& cost,
+                const std::string& what) {
+    play_permission_terms terms;
+    terms.alternatives = !cost;   // an alternative cost may be paid instead of its own (rule 118.9a)
+    if (!grant_temporary_cast_permission(b, entry.controller, id, cost, false, false, terms)) return false;
+    progress.picked = {id};
+    optional_choice_request request{b.priority.next_search_id++, entry.controller, entry.source->card_name, what};
+    request.cast_object_id = id;
+    progress.choice = std::move(request);
+    return true;
+}
+
+// MTGO cube (Crabomination): "target opponent exiles the top card of their library, a card at random from their
+// graveyard, and a card at random from their hand. You may cast a spell from among cards exiled this way without
+// paying its mana cost." True if resolution has to wait.
+bool resolve_exile_three(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    if (!progress.picking) {
+        progress.picking = true;
+        progress.picked.clear();
+        const auto& opponent = b.players[1 - entry.controller];
+        std::vector<zone_move> moves;
+        const auto take = [&](const card_instance& each) {
+            moves.push_back({each.id, {zone::exile}});
+            progress.picked.push_back(each.identity.id);   // the cards, until one is chosen
+        };
+        if (!opponent.library.empty()) take(opponent.library.back());
+        for (const auto* cards : {&opponent.graveyard, &opponent.hand}) {
+            std::vector<std::size_t> at(cards->size());
+            for (std::size_t i = 0; i < at.size(); ++i) at[i] = i;
+            engine_rng::shuffle(at, b.rng);
+            if (!at.empty()) take((*cards)[at.front()]);
+        }
+        if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
+        if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return true;
+    } else if (progress.optional_answer) {   // cast, or declined
+        progress.optional_answer.reset();
+        if (!progress.picked.empty()) engine_detail::revoke_cast_permissions(b, progress.picked.front());
+        progress.picked.clear();
+        progress.picking = false;
+        return false;
+    }
+    int chosen = 0;
+    if (progress.exiled_choice) {
+        chosen = *std::exchange(progress.exiled_choice, std::nullopt);
+    } else {
+        std::vector<int> ids{0};
+        for (const auto& each : b.exile)
+            if (std::count(progress.picked.begin(), progress.picked.end(), each.identity.id) &&
+                !each.source->has_type(card_type::land))
+                ids.push_back(each.id);
+        if (ids.size() > 2) {
+            engine_detail::start_exiled_card_choice(b, entry.controller, ids, "to cast");
+            return true;
+        }
+        chosen = ids.back();
+    }
+    if (const auto at = engine_detail::locate_card(b, chosen); chosen != 0 && at && at->area == zone::exile &&
+        offer_cast(b, entry, progress, chosen, mana_cost{},
+                   "cast " + engine_detail::definition_at(b, *at).card_name + " without paying its mana cost"))
+        return true;
+    progress.picked.clear();
+    progress.picking = false;
+    return false;
+}
+
+// MTGO cube (Q): "Create a copy of this card. You may cast the copy." The copy is made in exile (rule 707.12) as a card
+// that is no more than a token is: it ceases to exist unless it is on the stack or the battlefield. True if resolution
+// has to wait.
+bool resolve_cast_copy(Battle& b, const stack_entry& entry, resolution_progress& progress) {
+    if (progress.optional_answer) {   // cast, or declined
+        progress.optional_answer.reset();
+        const int copy = progress.picked.empty() ? 0 : progress.picked.front();
+        engine_detail::revoke_cast_permissions(b, copy);
+        b.exile.erase(std::remove_if(b.exile.begin(), b.exile.end(), [copy](const card_instance& each) { return each.id == copy; }),
+                      b.exile.end());
+        progress.picked.clear();
+        return false;
+    }
+    const auto at = engine_detail::locate_card(b, entry.hand_card_id);
+    if (!at || at->area != zone::exile) return false;
+    card copy = engine_detail::definition_at(b, *at);
+    copy.token = true;
+    const std::string name = copy.card_name;
+    const int id = b.next_object_id++;
+    b.exile.push_back({card_ref{std::move(copy)}, id, {b.next_card_id++, entry.controller}});
+    if (offer_cast(b, entry, progress, id, std::nullopt, "cast a copy of " + name)) return true;
+    b.exile.pop_back();
+    return false;
+}
+
 bool resolve_cascade(Battle& b, const stack_entry& entry, resolution_progress& progress) {
     if (progress.optional_answer) {   // cast, or declined
         progress.did_optional = *progress.optional_answer;
@@ -2628,6 +2732,15 @@ void engine_detail::resume_resolution(Battle& b) {
             if (b.step == turn_step::game_over || pending_game_event(b)) return;
             continue;
         }
+        if (instruction.action == effect_action::exile_three_cast_one ||
+            instruction.action == effect_action::cast_copy_of_this) {   // MTGO cube
+            if (instruction.action == effect_action::cast_copy_of_this ? resolve_cast_copy(b, entry, progress)
+                                                                       : resolve_exile_three(b, entry, progress))
+                return;
+            ++progress.next_effect;
+            if (b.step == turn_step::game_over || pending_game_event(b)) return;
+            continue;
+        }
         if (instruction.action == effect_action::exile_until_nonland_cast) {   // lane Y (Etali)
             if (resolve_exile_until_nonland(b, entry, progress)) return;
             ++progress.next_effect;
@@ -2641,7 +2754,7 @@ void engine_detail::resume_resolution(Battle& b) {
                 if (link.source_object_id == entry.source_object_id && !link.on_leave)
                     for (const auto& each : b.exile)
                         if (each.identity.id == link.card &&
-                            matches_filter(instruction.card_choice(), card_filter_subject(each.source, entry.controller),
+                            matches_filter(instruction.card_choice(), painted_subject(b, each.source, entry.controller),
                                            entry.controller))
                             ids.push_back(each.id);
             if (ids.size() > 1) {
@@ -3148,7 +3261,7 @@ void engine_detail::resume_resolution(Battle& b) {
             progress.previous_target && progress.previous_target->player_index >= 0) {
             const auto& hand = b.players[progress.previous_target->player_index].hand;
             no_card = std::none_of(hand.begin(), hand.end(), [&](const card_instance& each) {
-                return matches_filter(instruction.card_choice(), card_filter_subject(each.source, entry.controller),
+                return matches_filter(instruction.card_choice(), painted_subject(b, each.source, entry.controller),
                                       entry.controller);
             });
         }
@@ -3412,7 +3525,7 @@ void engine_detail::resume_resolution(Battle& b) {
         }
         if (instruction.condition == effect_condition::target_card_matches &&
             (!progress.target_card ||
-             !matches_filter(instruction.condition_filter, card_filter_subject(*progress.target_card, entry.controller),
+             !matches_filter(instruction.condition_filter, painted_subject(b, *progress.target_card, entry.controller),
                              entry.controller)))
             continue;
         // Converge: "if its mana value is less than or equal to the number of colors of mana spent".

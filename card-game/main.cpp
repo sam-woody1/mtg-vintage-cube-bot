@@ -124,6 +124,7 @@ static void show_battlefield(const Battle& b, const Player& p){
         for (const auto& ability : perm.source->activated_abilities)
             if (has_ability_now(b, perm, ability.gained))
                 shown.push_back(ability.index);
+        for (const auto& lent : lent_abilities(b, perm)) shown.push_back(lent.index);   // MTGO cube
         if (!shown.empty()) {
             std::cout << " (abilities";
             for (int index : shown) std::cout << ' ' << index;
@@ -521,13 +522,17 @@ static bool do_activation(Battle& b, int player) {
         return true;
     }
     const auto& source = field[index];
-    if (!has_printed_abilities(b, source) && source.gained_abilities.empty()) {
+    const auto lent_ones = lent_abilities(b, source);   // MTGO cube
+    const auto lent = std::find_if(lent_ones.begin(), lent_ones.end(), [&](const lent_ability& each) { return each.index == ability_index; });
+    if (lent == lent_ones.end() && !has_printed_abilities(b, source) && source.gained_abilities.empty()) {
         std::cout << "That permanent has lost its printed abilities.\n";
         return true;
     }
-    const auto& abilities = source.source->activated_abilities;
-    const auto ability = std::find_if(abilities.begin(), abilities.end(), [ability_index](const auto& definition) {
-        return definition.index == ability_index;
+    const card_ref ability_card = lent == lent_ones.end() ? source.source : lent->source;
+    const int own_index = lent == lent_ones.end() ? ability_index : lent->own_index;
+    const auto& abilities = ability_card->activated_abilities;
+    const auto ability = std::find_if(abilities.begin(), abilities.end(), [own_index](const auto& definition) {
+        return definition.index == own_index;
     });
     if (ability == abilities.end()) {
         std::cout << "No ability at that index.\n";
@@ -1370,6 +1375,7 @@ static bool do_zone_choice(Battle& b, int player) {
     } else if (choice->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
         const char* what = choice->entry_kind == entry_choice_kind::player      ? "a player"
                            : choice->entry_kind == entry_choice_kind::card_name ? "a card name"
+                           : choice->entry_kind == entry_choice_kind::color     ? "a color"
                                                                                  : "a basic land type";
         std::cout << "Choose " << what << ":\n";
         for (std::size_t i = 0; i < choice->options.size(); ++i)

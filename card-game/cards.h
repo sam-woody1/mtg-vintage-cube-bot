@@ -376,6 +376,11 @@ enum class effect_action {
     cast_or_take_searched,
     phase_out,      // the target phases out (Talon Gates of Madara)
     grist_mill,     // mill a card; if it's an Insect, a loyalty counter on the source and the process again (Grist)
+    exile_three_cast_one,   // the target opponent exiles the top card of their library and a random card of their
+                            // graveyard and of their hand; its controller may cast one of them free (Crabomination)
+    exile_copyable,         // shuffle, exile from the top until a nonland card, which gains the source's from_exile
+                            // ability with this index (Q)
+    cast_copy_of_this,      // create a copy of this exiled card; its controller may cast the copy (Q)
     note_mana       // the source notes the type of mana spent on this activation (Jeweled Amulet)
 };
 
@@ -686,6 +691,7 @@ enum class effect_condition {
     // MTGO cube: its controller's life total is condition_count or less.
     life_at_most,
     // MTGO cube: one or more nonland cards were discarded by this ability's earlier discard.
+    exiled_creature,   // MTGO cube: this ability exiled a creature card from a graveyard
     discarded_nonland,
     // MTGO cube: the spell was (or wasn't) cast from exile.
     cast_from_exile,
@@ -1009,6 +1015,9 @@ struct activated_ability {
     // MTGO cube: X is the number of counters of this kind on the source as the ability is activated, before
     // its costs are paid (Engineered Explosives). Empty: no such X.
     std::string x_from_counters{};
+    // MTGO cube (Q): it isn't this permanent's: an exiled card gains it (Battle::exile_abilities).
+    bool from_exile = false;
+    int exile_hand_cost = 0;   // "Exile N cards from your hand" (cost_choice::pitch_ids)
 };
 
 // What a mana ability's output is multiplied by when it resolves.
@@ -1118,6 +1127,9 @@ struct triggered_ability {
     bool sticker_goblin = false;
     bool if_cast_noncreature = false;   // lane Y: "if you've cast a noncreature spell this turn"
     bool if_gained_life = false;   // lane Y: "if you gained life this turn"
+    // MTGO cube: "Equipped creature has ...": the ability is the attached permanent's, so its controller is "you" and it
+    // is the source ('self').
+    bool equipped_has = false;
     bool if_card_left_graveyard = false;   // MTGO cube: "if a card left your graveyard this turn" (Gau)
     bool by_spell = false;                 // MTGO cube, becomes_target: "becomes the target of a spell"
     bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
@@ -1224,7 +1236,14 @@ enum class static_effect {
     cast_from_library_top,
     // "If a source you control would deal noncombat damage to a creature an opponent controls, put that many
     // -1/-1 counters on that creature instead" (Soul-Scar Mage).
-    noncombat_damage_as_counters
+    noncombat_damage_as_counters,
+    // "You may spend mana as though it were mana of any color to activate abilities of creatures you control. Creatures
+    // you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with" the source
+    // (Agatha's Soul Cauldron).
+    lend_exiled_abilities,
+    // "All cards that aren't on the battlefield, spells, and permanents are the chosen color in addition to their
+    // other colors" (Painter's Servant; an entry choice of a color).
+    paint_everything
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -1331,6 +1350,7 @@ struct cost_option {
     target_filter sacrifice_filter{};      // (cost_choice::sacrifice_ids, after the additional costs')
     cost_option_condition condition = cost_option_condition::none;
     target_filter condition_filter{};      // control: you control a permanent matching it
+    bool emerge = false;                   // MTGO cube: {1} less for each mana value of what it sacrifices (rule 702.119)
     int time_counters = 0;                 // impending
 };
 
@@ -1514,6 +1534,7 @@ struct card{
         return std::any_of(statics.begin(), statics.end(), [](const static_ability& each) {
             return each.effect == static_effect::adjust_stats || each.effect == static_effect::grant_keyword ||
                    each.effect == static_effect::add_subtype || each.effect == static_effect::become_creature ||
+                   each.effect == static_effect::paint_everything ||
                    each.effect == static_effect::power_equals_count ||
                    each.effect == static_effect::stats_equal_domain ||
                    each.effect == static_effect::stats_equal_graveyard_types;

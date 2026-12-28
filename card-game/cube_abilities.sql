@@ -5916,4 +5916,62 @@ INSERT INTO card_static_abilities (card_id, position, effect, affects, continuou
     (1644, 2, 'grant_keyword', 'attached', 'grant_keyword', 'flying', NULL, NULL),
     (1644, 3, 'grant_keyword', 'attached', 'grant_keyword', 'haste', NULL, NULL);
 
+-- Astrologian's Planisphere: Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then
+-- attach this to it.) / Equipped creature is a Wizard in addition to its other types and has "Whenever you cast a
+-- noncreature spell and whenever you draw your third card each turn, put a +1/+1 counter on this creature." / Diana --
+-- Equip {2}
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3710, 'Hero', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3710, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3710, 'Hero');
+INSERT INTO token_cards (card_id, colors) VALUES (3710, '');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument)
+    VALUES (1606, 1, 'add_subtype', 'attached', 'add_subtype', 'Wizard');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sorcery_speed) VALUES (1606, 1, '{2}', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter, nth_this_turn, equipped_has) VALUES
+    (1606, 1, 'enters', 'self', 'any', NULL, 0, 0),
+    (1606, 2, 'cast', 'any', 'you', 'noncreature', 0, 1),
+    (1606, 3, 'draws', 'any', 'you', NULL, 3, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, token_card_id,
+                          counter_kind) VALUES
+    (1606, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL, NULL),
+    (1606, 1, 'triggered', 'create_token_attach', 1, 'you', 1, NULL, 3710, NULL),
+    (1606, 1, 'triggered', 'put_counters', 1, 'self', 2, NULL, NULL, '+1/+1'),
+    (1606, 1, 'triggered', 'put_counters', 1, 'self', 3, NULL, NULL, '+1/+1');
+
+-- Crabomination: Emerge from artifact {5}{B}{B} / When this creature enters, target opponent exiles the top card of their
+-- library, a card at random from their graveyard, and a card at random from their hand. You may cast a spell from among
+-- cards exiled this way without paying its mana cost.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, sacrifice, sacrifice_filter, emerge)
+    VALUES (1629, 1, 'alternative', '{5}{B}{B}', 1, 'artifact', 1);
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1629, 1, 'enters', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
+    VALUES (1629, 1, 'triggered', 'exile_three_cast_one', 0, 'target_opponent', 1);
+
+-- Painter's Servant: As this creature enters, choose a color. / All cards that aren't on the battlefield, spells, and
+-- permanents are the chosen color in addition to their other colors.
+INSERT INTO card_entry_choices (card_id, kind) VALUES (1706, 'color');
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1706, 1, 'paint_everything');
+
+-- Q, Stacking the Deck: When Q enters, shuffle your library, then exile cards from the top of your library until you exile
+-- a nonland card. That nonland card gains "Exile a card from your hand: Create a copy of this card. You may cast the copy.
+-- Activate only during your turn and only if this card is exiled."
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1653, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, from_exile, exile_hand_cost, condition)
+    VALUES (1653, 1, 1, 1, 'your_turn');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
+    (1653, 1, 'triggered', 'exile_copyable', 1, 'none', 1),
+    (1653, 1, 'activated', 'cast_copy_of_this', 0, 'none', 1);
+
+-- Agatha's Soul Cauldron: You may spend mana as though it were mana of any color to activate abilities of creatures you
+-- control. / Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled
+-- with Agatha's Soul Cauldron. / {T}: Exile target card from a graveyard. When a creature card is exiled this way, put a
+-- +1/+1 counter on target creature you control.
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1696, 1, 'lend_exiled_abilities');
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES (1696, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, link, condition,
+                          counter_kind) VALUES
+    (1696, 1, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 1, NULL, 'exiled_with_source', NULL, NULL),
+    (1696, 2, 'activated', 'reflexive_trigger', 2, 'none', 1, NULL, NULL, 'exiled_creature', NULL),
+    (1696, 1, 'reflexive', 'put_counters', 1, 'creature', 2, 'you_control', NULL, NULL, '+1/+1');
+
 COMMIT;

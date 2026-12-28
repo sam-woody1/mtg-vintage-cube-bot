@@ -178,6 +178,7 @@ std::vector<ability_cost> loaded_costs(const card& c) {
     std::vector<ability_cost> costs;
     if (!(c.produces == mana_cost{})) costs.push_back({false, true});
     for (const auto& ability : c.activated_abilities)
+        if (!ability.from_exile)   // what another card gains (Q, Stacking the Deck) is printed in quotes
         costs.push_back({ability.from_hand, ability.tap_source, ability.mana, ability.life,
                          ability.sacrifice_source, static_cast<int>(ability.sacrifices.size()),
                          ability.return_source_to_hand, ability.loyalty, ability.loyalty_x, ability.crew});

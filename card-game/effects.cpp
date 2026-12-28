@@ -311,6 +311,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::silver_to_hand:
         case effect_action::extra_land_play:
         case effect_action::mill_repeat:
+        case effect_action::exile_three_cast_one:
+        case effect_action::exile_copyable:
+        case effect_action::cast_copy_of_this:
         case effect_action::grist_mill:
         case effect_action::note_mana:
         case effect_action::exhume:

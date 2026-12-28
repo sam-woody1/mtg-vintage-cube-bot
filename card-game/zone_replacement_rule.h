@@ -37,7 +37,7 @@ enum class zone_replacement_kind {
 };
 
 // Lane V (card_entry_choices): what "as this enters, choose ..." chooses.
-enum class entry_choice_kind { player, card_name, basic_land_type };
+enum class entry_choice_kind { player, card_name, basic_land_type, color };
 
 struct zone_replacement_rule {
     zone_replacement_kind kind;

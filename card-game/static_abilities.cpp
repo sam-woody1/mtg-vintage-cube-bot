@@ -110,7 +110,7 @@ std::vector<active_static> active_statics(const Battle& b, bool characteristics)
             const bool lost = lost_abilities(b, source);
             if (lost && !characteristics) continue;
             for (const auto& ability : source.source->statics) {
-                if (lost && ability.effect != static_effect::add_subtype &&
+                if (lost && ability.effect != static_effect::add_subtype && ability.effect != static_effect::paint_everything &&
                     ability.effect != static_effect::become_creature)
                     continue;
                 if (condition_holds(b, ability, source)) result.push_back({&source, &ability});
@@ -143,10 +143,64 @@ bool graveyard_has_type(const Battle& b, int player, card_type kind) {
 }
 }
 
+std::vector<card_ref> lending_cards(const Battle& b, const permanent& object) {
+    std::vector<card_ref> cards;
+    if (object.counter_count("+1/+1") <= 0 || object.controller < 0) return cards;
+    for (const auto& cauldron : b.players[object.controller].battlefield)
+        for (const auto& ability : cauldron.source->statics) {
+            if (ability.effect != static_effect::lend_exiled_abilities || lost_abilities(b, cauldron) ||
+                lost_abilities(b, object, cauldron.timestamp) || !current_has_type(b, object, card_type::creature))
+                continue;
+            for (const auto& link : b.linked_exiles) {
+                if (link.source_object_id != cauldron.id) continue;
+                for (const auto& each : b.exile)
+                    if (each.identity.id == link.card && !each.face_down && each.source->has_type(card_type::creature) &&
+                        std::none_of(cards.begin(), cards.end(), [&](const card_ref& other) { return other->id == each.source->id; }))
+                        cards.push_back(each.source);
+            }
+        }
+    return cards;
+}
+
+std::vector<lent_ability> lent_abilities(const Battle& b, const permanent& object) {
+    std::vector<lent_ability> result;
+    for (const auto& source : lending_cards(b, object))
+        for (const auto& ability : source->activated_abilities)
+            if (!ability.from_hand && !ability.from_graveyard && !ability.from_exile && ability.gained == 0)
+                result.push_back({lent_index(source, ability.index), source, ability.index});
+    return result;
+}
+
+bool any_color_activates(const Battle& b, const permanent& object) {
+    if (object.controller < 0) return false;
+    const auto& field = b.players[object.controller].battlefield;
+    return std::any_of(field.begin(), field.end(), [&](const permanent& each) {
+        return std::any_of(each.source->statics.begin(), each.source->statics.end(), [](const static_ability& ability) {
+                   return ability.effect == static_effect::lend_exiled_abilities;
+               }) && !lost_abilities(b, each) && current_has_type(b, object, card_type::creature);
+    });
+}
+
+color_mask color_named(const std::string& name) {
+    static const char* const names[] = {"white", "blue", "black", "red", "green"};
+    for (int i = 0; i < 5; ++i)
+        if (name == names[i]) return static_cast<color_mask>(1u << i);
+    return 0;
+}
+
+color_mask painted_colors(const Battle& b) {
+    color_mask colors = 0;
+    for (const auto& player : b.players)
+        for (const auto& source : player.battlefield)
+            for (const auto& ability : source.source->statics)
+                if (ability.effect == static_effect::paint_everything) colors |= color_named(source.chosen_name);
+    return colors;
+}
+
 int graveyard_matching(const Battle& b, int player, const target_filter& filter) {
     const auto& graveyard = b.players[player].graveyard;
     return static_cast<int>(std::count_if(graveyard.begin(), graveyard.end(), [&](const card_instance& each) {
-        return each.id != being_cast && matches_filter(filter, card_filter_subject(each.source, player), player);
+        return each.id != being_cast && matches_filter(filter, painted_subject(b, each.source, player), player);
     }));
 }
 
@@ -217,7 +271,7 @@ int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool fr
              (ability.effect == static_effect::cost_reduction_not_from_hand && !from_hand)) &&
             caster_matches(ability.player, active.source->controller, caster) &&
             (ability.spell_filter.empty() ||
-             matches_filter(ability.spell_filter, card_filter_subject(spell, caster), active.source->controller)))
+             matches_filter(ability.spell_filter, painted_subject(b, spell, caster), active.source->controller)))
             total += ability.amount;
     }
     for (const auto& ability : spell.statics)
@@ -234,7 +288,7 @@ mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, co
             !caster_matches(ability.player, active.source->controller, caster))
             continue;
         if (!ability.spell_filter.empty() &&
-            !matches_filter(ability.spell_filter, card_filter_subject(spell, caster), active.source->controller))
+            !matches_filter(ability.spell_filter, painted_subject(b, spell, caster), active.source->controller))
             continue;
         // Lane V: "spells with the chosen name" (nothing named: none).
         if (ability.chosen_name && (active.source->chosen_name.empty() || spell.card_name != active.source->chosen_name))
@@ -316,7 +370,7 @@ bool may_cast_from_library_top(const Battle& b, int player, const card& spell) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::cast_from_library_top && active.source->controller == player &&
             (active.ability->spell_filter.empty() ||
-             matches_filter(active.ability->spell_filter, card_filter_subject(spell, player), player)))
+             matches_filter(active.ability->spell_filter, painted_subject(b, spell, player), player)))
             return true;
     return false;
 }
@@ -438,7 +492,7 @@ namespace {
 const static_ability* graveyard_grant(const Battle& b, int player, const card& c, static_effect effect) {
     for (const auto& active : active_statics(b))
         if (active.ability->effect == effect && active.source->controller == player &&
-            matches_filter(active.ability->spell_filter, card_filter_subject(c, player), player))
+            matches_filter(active.ability->spell_filter, painted_subject(b, c, player), player))
             return active.ability;
     return nullptr;
 }
@@ -457,7 +511,7 @@ int granted_escape_exiles(const Battle& b, int player, const card& c) {
     int fewest = 0;
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::grant_escape && active.source->controller == player &&
-            matches_filter(active.ability->spell_filter, card_filter_subject(c, player), player))
+            matches_filter(active.ability->spell_filter, painted_subject(b, c, player), player))
             fewest = fewest == 0 ? active.ability->amount : std::min(fewest, active.ability->amount);
     return fewest;
 }
@@ -492,7 +546,7 @@ std::vector<int> graveyard_cast_sources(const Battle& b, int player, const card&
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::grant_graveyard_cast && active.source->controller == player &&
             active.source->graveyard_cast_turn != b.turn_number &&
-            matches_filter(active.ability->spell_filter, card_filter_subject(c, player, x), player))
+            matches_filter(active.ability->spell_filter, painted_subject(b, c, player, x), player))
             result.push_back(active.source->id);
     return result;
 }

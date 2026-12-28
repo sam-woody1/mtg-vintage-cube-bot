@@ -69,6 +69,8 @@ filter_subject card_filter_subject(const card& source, int controller, int x = 0
 // The same with the power and toughness its characteristic-defining abilities give it, which work in
 // every zone (rule 604.3).
 filter_subject card_filter_subject(const Battle& b, const card& source, int controller, int x = 0);
+// MTGO cube: the printed card with the colors Painter's Servant gives it (for cards that aren't permanents).
+filter_subject painted_subject(const Battle& b, const card& source, int controller, int x = 0);
 // A permanent's current characteristics (after continuous effects), controller and tapped state.
 filter_subject permanent_filter_subject(const Battle& b, const permanent& object);
 // How many permanents `player` controls that match `filter` ("eight or more lands").

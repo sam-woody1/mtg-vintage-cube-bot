@@ -58,7 +58,7 @@ void put_copy_on_stack(Battle& b, stack_entry copy) {
         return;
     }
     engine_detail::game_event copied{trigger_event::cast, placed.id, placed.controller, {}, trigger_zone::stack};
-    copied.object = card_filter_subject(placed.source, placed.controller, placed.x);
+    copied.object = painted_subject(b, placed.source, placed.controller, placed.x);
     copied.copy = true;
     engine_detail::raise_event(b, copied);
     engine_detail::raise_targeting_events(b, placed);

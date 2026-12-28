@@ -236,8 +236,14 @@ filter_subject card_filter_subject(const card& source, int controller, int x) {
     return subject;
 }
 
-filter_subject card_filter_subject(const Battle& b, const card& source, int controller, int x) {
+filter_subject painted_subject(const Battle& b, const card& source, int controller, int x) {
     auto subject = card_filter_subject(source, controller, x);
+    subject.colors |= painted_colors(b);
+    return subject;
+}
+
+filter_subject card_filter_subject(const Battle& b, const card& source, int controller, int x) {
+    auto subject = painted_subject(b, source, controller, x);
     for (const auto& ability : source.statics) {
         if (ability.effect == static_effect::power_equals_count) {
             subject.power = controlled_matching(b, controller, ability.object_filter, 0);
@@ -357,7 +363,7 @@ bool refuses_target(const Battle& b, const target_spec& spec, const permanent& o
         return true;
     // Protection: not the target of spells or abilities from sources with the quality (702.16b). A source that
     // has left has the colors it last had (rule 608.2h).
-    source_qualities quality{spec.source_colors, controller, spec.source_is_spell, spec.source_instant};
+    source_qualities quality{static_cast<color_mask>(spec.source_colors | painted_colors(b)), controller, spec.source_is_spell, spec.source_instant};
     if (spec.source_object_id > 0 && !spec.source_is_spell) {
         const auto left = b.last_known_colors.find(spec.source_object_id);
         if (const permanent* source = find_permanent(b, spec.source_object_id)) quality = permanent_qualities(b, *source);

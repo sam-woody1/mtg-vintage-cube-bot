@@ -130,7 +130,7 @@ void engine_detail::raise_spell_cast(Battle& b, int spell_id) {
     if (!spell) return;
     Player& caster = b.players[spell->controller];
     game_event cast{trigger_event::cast, spell_id, spell->controller, {}, trigger_zone::stack};
-    cast.object = card_filter_subject(spell->source.get(), spell->controller, spell->x);
+    cast.object = painted_subject(b, spell->source.get(), spell->controller, spell->x);
     cast.nth_this_turn = ++caster.spells_cast_this_turn;
     ++caster.spells_cast_this_game;   // lane W
     if (!spell->source->has_type(card_type::creature))
@@ -163,7 +163,7 @@ void engine_detail::raise_targeting_events(Battle& b, const stack_entry& entry) 
         const stack_entry* spell = find_spell(b, spell_id);
         if (!spell) continue;
         game_event event{trigger_event::spell_becomes_target, spell_id, controller};
-        event.object = card_filter_subject(spell->source.get(), spell->controller, spell->x);
+        event.object = painted_subject(b, spell->source.get(), spell->controller, spell->x);
         event.stack_object_id = id;
         raise_event(b, event);
     }

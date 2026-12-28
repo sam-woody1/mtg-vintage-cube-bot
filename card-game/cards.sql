@@ -161,6 +161,10 @@ CREATE TABLE card_activated_abilities (
     -- MTGO cube: exile_source 1: "Exile this artifact" is part of the cost. return_filter: returning one permanent
     -- you control that matches to its owner's hand is part of the cost ('Forest'). x_from_counters: X is the
     -- number of counters of that kind on it as the ability is activated ('mv<=x mv>=x' reads it).
+    -- from_exile 1: not this permanent's: the exiled card an exile_copyable row names gains it. exile_hand_cost:
+    -- exiling this many cards from your hand is part of the cost.
+    from_exile INTEGER NOT NULL DEFAULT 0 CHECK (from_exile IN (0, 1)),
+    exile_hand_cost INTEGER NOT NULL DEFAULT 0 CHECK (exile_hand_cost >= 0),
     exile_source INTEGER NOT NULL DEFAULT 0 CHECK (exile_source IN (0, 1)),
     return_filter TEXT,
     x_from_counters TEXT,
@@ -338,6 +342,7 @@ CREATE TABLE card_cost_options (
     sacrifice INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice >= 0),
     sacrifice_filter TEXT,   -- MTGO cube: a kicker of '{0}' with sacrifice 1 is bargain
     time_counters INTEGER NOT NULL DEFAULT 0 CHECK (time_counters >= 0),   -- impending: how many
+    emerge INTEGER NOT NULL DEFAULT 0 CHECK (emerge IN (0, 1)),   -- less the mana value of what sacrifice 1 takes
     collect_evidence INTEGER NOT NULL DEFAULT 0 CHECK (collect_evidence >= 0),   -- bestow: exile that much mana value
     PRIMARY KEY (card_id, position)
 );
@@ -448,7 +453,8 @@ CREATE TABLE card_copy_entries (
 -- cant_activate_named, and chosen_name on cost_increase / ability_cost_increase.
 CREATE TABLE card_entry_choices (
     card_id INTEGER PRIMARY KEY REFERENCES cards(id),
-    kind TEXT NOT NULL CHECK (kind IN ('player', 'card_name', 'basic_land_type')),
+    kind TEXT NOT NULL CHECK (kind IN ('player', 'card_name', 'basic_land_type',
+                                       'color')),   -- MTGO cube: "choose a color" (permanent::chosen_name 'white' ...)
     name_filter TEXT,
     look_opponent_hand INTEGER NOT NULL DEFAULT 0 CHECK (look_opponent_hand IN (0, 1))
 );
@@ -660,6 +666,12 @@ CREATE TABLE card_static_abilities (
         'noncombat_damage_as_counters',
         -- a planeswalker that is a 1/1 Insect creature in addition while it isn't on the battlefield (Grist)
         'insect_off_battlefield',
+        -- your creatures with +1/+1 counters have the activated abilities of the creature cards exiled with this (link
+        -- 'exiled_with_source'), and any color of mana pays for your creatures' abilities (Agatha's Soul Cauldron)
+        'lend_exiled_abilities',
+        -- all cards that aren't on the battlefield, spells and permanents are the chosen color too (an entry choice
+        -- 'color'; Painter's Servant)
+        'paint_everything',
         'become_creature')),            -- lane Y (Kaito)
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
@@ -823,6 +835,8 @@ CREATE TABLE card_triggers (
     -- Lane Y: 1, an intervening "if you've cast a noncreature spell this turn".
     if_cast_noncreature INTEGER NOT NULL DEFAULT 0 CHECK (if_cast_noncreature IN (0, 1)),
     if_gained_life INTEGER NOT NULL DEFAULT 0 CHECK (if_gained_life IN (0, 1)),
+    -- MTGO cube: "Equipped creature has '...'": the equipped creature's ability: its controller is "you" and it is 'self'
+    equipped_has INTEGER NOT NULL DEFAULT 0 CHECK (equipped_has IN (0, 1)),
     -- MTGO cube: 1, an intervening "if a card left your graveyard this turn" (which stays true that turn).
     if_card_left_graveyard INTEGER NOT NULL DEFAULT 0 CHECK (if_card_left_graveyard IN (0, 1)),
     -- MTGO cube, becomes_target: 1, only "the target of a spell", not of an ability.
@@ -1361,6 +1375,11 @@ CREATE TABLE card_triggers (
 --   phase_out (a creature or permanent target, amount 0): it and what is attached to it phase out (rule 702.26)
 --   until its controller's next untap step. Target 'spell_or_permanent' (return_to_hand): "target spell or nonland
 --   permanent an opponent controls", with the filter for both.
+--   exile_three_cast_one (target 'target_opponent', amount 0): they exile the top card of their library, a random card of
+--   their graveyard and one of their hand; you may cast one spell from among them free (Crabomination).
+--   exile_copyable (target 'none', amount N): shuffle your library, exile cards from the top until a nonland card, which
+--   gains this card's from_exile ability N. cast_copy_of_this (target 'none', amount 0; that ability's): create a copy of
+--   the exiled card; you may cast the copy (Q).
 --   grist_mill (target 'none', amount 0; right after a create_token): mill a card; if it's an Insect, put a loyalty
 --   counter on the source and repeat both rows. A 'delayed' return_it with counter_kind returns the card with one such
 --   counter; it may follow a schedule in a granted "when it dies" trigger (Dr. McCoy). grant_trigger may have a chosen
@@ -1467,6 +1486,7 @@ CREATE TABLE card_effects (
                                         'target_was_yours',       -- MTGO cube: you controlled the last chosen target
                                         'cards_drawn_at_least',   -- MTGO cube: you've drawn condition_count this turn
                                         'life_at_most',           -- MTGO cube: your life total is condition_count or less
+                                        'exiled_creature',        -- MTGO cube: it exiled a creature card from a graveyard
                                         'discarded_nonland',      -- MTGO cube: this ability's discard took a nonland card
                                         'cast_from_exile', 'not_cast_from_exile',   -- MTGO cube: a spell's own rows
                                         'library_at_most')),   -- lane V: a library has condition_count or fewer cards

@@ -24,6 +24,7 @@ Card shown(const card_instance& object) {
 visible_permanent show_permanent(const Battle& b, const permanent& object, int viewer) {
     auto result = shown<visible_permanent>(object);
     result.controller = object.controller;
+    result.lent = lent_abilities(b, object);
     result.token = object.source->token;
     result.copied = object.copied;
     result.transformed = object.transformed;
@@ -243,6 +244,8 @@ player_view view_for(const Battle& b, int viewer) {
         if (const auto counters = b.exile_counters.find(object.id); counters != b.exile_counters.end())
             card.counters = counters->second;
         card.exiled_by = linked_to(b, object);
+        for (const auto& gained : b.exile_abilities)
+            if (gained.object_id == object.id) card.lent.push_back({gained.ability_index, gained.source, gained.ability_index});
         view.exile.push_back(std::move(card));
     }
     for (const auto& object : b.players[1 - viewer].battlefield)
@@ -350,6 +353,7 @@ void write_permanent(writer& w, const visible_permanent& each) {
         .field("exerted_by", each.exerted_by + 1).list("used", each.used_abilities)
         .list("used_mana", each.used_mana_abilities).field("chose_player", each.chosen_player + 1)
         .field("chose", each.chosen_name).field("noted_mana", each.noted_mana).field("entered", each.entered_turn);
+    for (const auto& lent : each.lent) w.field("lent", lent.index).field("from", lent.source->card_name);
     w.out << '\n';
 }
 
@@ -527,6 +531,7 @@ std::string format_player_view(const player_view& view) {
     for (const auto& each : view.exile) {
         w.card("exile ", each);
         w.field("face_down", each.face_down).counters(each.counters).field("by", each.exiled_by);
+        for (const auto& lent : each.lent) w.field("lent", lent.index).field("from", lent.source->card_name);
         w.out << '\n';
     }
     if (!view.stack.empty()) w.out << "stack\n";

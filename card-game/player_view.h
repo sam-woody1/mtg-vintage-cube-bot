@@ -2,6 +2,7 @@
 
 #include "battle.h"
 #include "continuous_effects.h"
+#include "static_abilities.h"
 #include "game_actions.h"
 
 #include <array>
@@ -31,12 +32,14 @@ struct visible_library_card : visible_card {
 };
 
 struct visible_exile_card : visible_card {
+    std::vector<lent_ability> lent{};   // MTGO cube: abilities it gained while exiled (Q, Stacking the Deck)
     bool face_down = false;   // with a name: the viewer may look at it, or remembers it from the hand it came from
     std::map<std::string, int> counters{};
     int exiled_by = 0;   // the permanent it is linked to ("until this leaves the battlefield", imprint); 0: none
 };
 
 struct visible_permanent : visible_card {
+    std::vector<lent_ability> lent{};   // MTGO cube: activated abilities of cards exiled with Agatha's Soul Cauldron
     int controller = -1;
     bool token = false;
     bool copied = false;       // it is a copy of something else; `real_name` is the card it is

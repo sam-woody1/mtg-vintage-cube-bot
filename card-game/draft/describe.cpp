@@ -106,6 +106,7 @@ std::string ability_cost(const activated_ability& a) {
     if (a.level_up > 0) parts.push_back("level " + std::to_string(a.level_up));
     if (a.from_hand) parts.push_back(a.ninjutsu ? "ninjutsu from hand" : a.stays_in_graveyard ? "from your hand" : "discard it from hand");
     if (a.from_graveyard) parts.push_back("from your graveyard");
+    if (a.exile_hand_cost > 0) parts.push_back("exile " + std::to_string(a.exile_hand_cost) + " from your hand");
     return join(parts);
 }
 
@@ -113,6 +114,13 @@ std::string counters_text(const std::map<std::string, int>& counters) {
     std::vector<std::string> parts;
     for (const auto& [kind, count] : counters) if (count > 0) parts.push_back(std::to_string(count) + " " + kind);
     return parts.empty() ? "" : join(parts) + " counters";
+}
+
+// "has the abilities of ...": those a card gained from other cards, by the numbers actions name them with.
+std::string lent_text(const std::vector<lent_ability>& lent) {
+    std::vector<std::string> parts;
+    for (const auto& each : lent) parts.push_back("ability " + std::to_string(each.index) + " from " + each.source->card_name);
+    return parts.empty() ? "" : "has " + join(parts);
 }
 
 std::string permanent_line(const player_view& view, const object_index& objects, const visible_permanent& p) {
@@ -136,6 +144,7 @@ std::string permanent_line(const player_view& view, const object_index& objects,
     if (p.loyalty_used) notes.push_back("loyalty ability used this turn");
     if (p.class_level > 1) notes.push_back("level " + std::to_string(p.class_level));
     if (p.x > 0) notes.push_back("X=" + std::to_string(p.x));
+    if (!p.lent.empty()) notes.push_back(lent_text(p.lent));
     if (p.monstrous) notes.push_back("monstrous");
     if (p.prepared) notes.push_back("prepared");
     if (p.saddled) notes.push_back("saddled");
@@ -316,6 +325,7 @@ std::string state_text(const player_view& view) {
             note(each);
             auto text = objects.name(each.id) + " (" + whose(view, each.owner);
             if (each.exiled_by > 0) text += ", exiled by " + objects.name(each.exiled_by);
+            if (!each.lent.empty()) text += ", " + lent_text(each.lent);
             if (const auto counters = counters_text(each.counters); !counters.empty()) text += ", " + counters;
             parts.push_back(text + ")");
         }
@@ -478,6 +488,17 @@ struct action_writer {
         std::string cost;
         if (const auto* c = definition(a.object_id))
             for (const auto& each : c->activated_abilities) if (each.index == a.ability_index) cost = ability_cost(each);
+        const auto borrowed = [&](const auto& objects_seen) {   // MTGO cube: another card's ability
+            for (const auto& object : objects_seen)
+                if (object.id == a.object_id)
+                    for (const auto& lent : object.lent)
+                        if (lent.index == a.ability_index)
+                            for (const auto& each : lent.source->activated_abilities)
+                                if (each.index == lent.own_index) cost = ability_cost(each) + "; the ability is from " + lent.source->card_name;
+        };
+        borrowed(view.players[0].battlefield);
+        borrowed(view.players[1].battlefield);
+        borrowed(view.exile);
         return "Activate ability " + std::to_string(a.ability_index) + " of " + objects.name(a.object_id) + (cost.empty() ? "" : " [cost: " + cost + "]") +
                targets_text(view, objects, a.targets, a.payment.choice.division) + cost_text(objects, a.payment.choice, nullptr);
     }

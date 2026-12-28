@@ -271,7 +271,7 @@ void leaving_graveyard(Battle& b, zone_location from) {
     if (leaving.source->token) return;   // not a card
     b.players[from.player].card_left_graveyard_turn = b.turn_number;
     engine_detail::game_event event{trigger_event::leaves_graveyard, leaving.id, from.player};
-    event.object = card_filter_subject(leaving.source, from.player);
+    event.object = painted_subject(b, leaving.source, from.player);
     engine_detail::raise_event(b, event);
 }
 
@@ -523,7 +523,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             event.object = permanent_filter_subject(b, entered);
             if (event.kind == trigger_event::enters) lore = entered.counter_count("lore");
         } else {
-            event.object = card_filter_subject(definition_at(b, *location), event.player);
+            event.object = painted_subject(b, definition_at(b, *location), event.player);
         }
         raise_event(b, event);
         if (lore > 0) raise_lore_counters(b, event.object_id, 0);
@@ -786,7 +786,7 @@ bool engine_detail::draw_card(Battle& b, int player) {
     if (seen) b.players[player].hand_seen_by_opponent.push_back(id);
     // raise_event ignores opening hands, and the count restarts at the first untap.
     game_event drew{trigger_event::draws, id, player, trigger_zone::library, trigger_zone::hand};
-    drew.object = card_filter_subject(b.players[player].hand.back().source, player);
+    drew.object = painted_subject(b, b.players[player].hand.back().source, player);
     drew.nth_this_turn = ++b.players[player].cards_drawn_this_turn;
     // Lane Q: the first card drawn in the player's own draw step (Orcish Bowmasters' exception).
     if (b.step == turn_step::draw && b.active_player == player &&

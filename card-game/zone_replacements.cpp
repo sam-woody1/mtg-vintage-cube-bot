@@ -117,7 +117,7 @@ std::vector<int> copy_candidates(const Battle& b, const planned_zone_move& plan)
         if (rule->from_graveyard) {
             for (const auto& each : player.graveyard)
                 if (each.id != plan.move.object_id &&
-                    matches_filter(rule->filter, card_filter_subject(*each.source, each.identity.owner), controller))
+                    matches_filter(rule->filter, painted_subject(b, *each.source, each.identity.owner), controller))
                     ids.push_back(each.id);
         } else {
             for (const auto& each : player.battlefield)
@@ -193,6 +193,11 @@ std::vector<zone_replacement_option> entry_options(const Battle& b, const card::
         case entry_choice_kind::basic_land_type: {
             int index = 0;
             for (const auto& name : basic_land_type_names()) options.push_back({kind, index++, name});
+            break;
+        }
+        case entry_choice_kind::color: {   // MTGO cube
+            int index = 0;
+            for (const char* name : {"white", "blue", "black", "red", "green"}) options.push_back({kind, index++, name});
             break;
         }
         case entry_choice_kind::card_name: {
