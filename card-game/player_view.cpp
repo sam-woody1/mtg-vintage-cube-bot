@@ -253,7 +253,8 @@ player_view view_for(const Battle& b, int viewer) {
     std::sort(view.unplaced.begin(), view.unplaced.end());
 
     for (const auto& entry : b.priority.stack) view.stack.push_back(show_entry(entry));
-    for (const auto& entry : b.priority.pending) view.waiting.push_back(show_entry(entry));
+    for (const auto& entry : b.priority.pending)
+        if (entry.controller == viewer || !unrevealed_miracle(entry)) view.waiting.push_back(show_entry(entry));
 
     view.cast_permissions = b.cast_permissions;
     view.continuous_effects = b.continuous_effects;

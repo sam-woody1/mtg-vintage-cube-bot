@@ -1,4 +1,5 @@
 #include "simulator.h"
+#include "sqlite3.h"
 
 #include <algorithm>
 #include <atomic>
@@ -168,7 +169,8 @@ void draft_cards(context& run, const card_pool& pool) {
     const auto& rules = run.options.rules;
     const auto needed = static_cast<std::size_t>(rules.seats * rules.packs * rules.pack_size);
     std::map<std::string, card_ref> by_name;
-    for (const auto& each : pool.cube) by_name.emplace(each->card_name, each);
+    for (const auto* cards : {&pool.cube, &pool.others})
+        for (const auto& each : *cards) by_name.emplace(each->card_name, each);
     std::vector<card_ref> cube;
     for (const auto& name : run.options.cards.empty() ? deal(pool, run.options.seed, rules) : run.options.cards) {
         const auto found = by_name.find(name);
@@ -499,7 +501,22 @@ std::vector<std::pair<int, int>> pair_up(const context& run, int round) {
 }
 }
 
+// The database's own names of cards that a list may give another printed name (Kavaero, Mind-Bitten is Superior Spider-Man).
+static std::map<std::string, std::string> other_names(const std::string& cards_db) {
+    std::map<std::string, std::string> names;
+    sqlite3* db = nullptr;
+    sqlite3_stmt* rows = nullptr;
+    if (sqlite3_open_v2(cards_db.c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK &&
+        sqlite3_prepare_v2(db, "SELECT list_name, canonical_name FROM cube_cards WHERE list_name <> canonical_name", -1, &rows, nullptr) == SQLITE_OK)
+        while (sqlite3_step(rows) == SQLITE_ROW)
+            names[reinterpret_cast<const char*>(sqlite3_column_text(rows, 0))] = reinterpret_cast<const char*>(sqlite3_column_text(rows, 1));
+    sqlite3_finalize(rows);
+    sqlite3_close(db);
+    return names;
+}
+
 card_pool load_card_pool(const std::string& cards_db, const std::string& implemented_list) {
+    const auto others = other_names(cards_db);
     std::map<std::string, card_ref> by_name;
     for (auto& each : load_all_cards(cards_db)) if (!each.is_face && !each.token) { const auto name = each.card_name; by_name.emplace(name, std::move(each)); }
     std::ifstream in(implemented_list);
@@ -510,9 +527,11 @@ card_pool load_card_pool(const std::string& cards_db, const std::string& impleme
         if (line.empty() || line.front() == '#') continue;
         auto found = by_name.find(line);
         if (found == by_name.end()) found = by_name.find(line.substr(0, line.find(" // ")));
+        if (const auto other = others.find(line); found == by_name.end() && other != others.end()) found = by_name.find(other->second);
         if (found == by_name.end()) throw std::runtime_error("cube card not in the database: " + line);
         pool.cube.push_back(found->second);
     }
+    for (const auto& each : by_name) pool.others.push_back(each.second);
     // Some basic lands aren't in the database: they are Forest with another land type.
     const char* const names[] = {"Plains", "Island", "Swamp", "Mountain", "Forest"};
     const char* const symbols[] = {"{W}", "{U}", "{B}", "{R}", "{G}"};

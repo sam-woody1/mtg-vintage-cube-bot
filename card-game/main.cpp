@@ -334,6 +334,12 @@ static bool do_trigger_choice(Battle& b, int player) {
     std::vector<target> targets;
     std::vector<int> division;
     std::vector<int> modes;
+    if (unrevealed_miracle(entry)) {
+        std::cout << "Reveal it for its miracle cost? (1 yes, 0 no)\n";
+        int reveal;
+        if (!read_int(reveal)) return false;
+        if (reveal == 0) modes = {0};
+    }
     if (!read_ability_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes)) return false;
     int x = entry.x;   // lane U: "each of up to X targets"
     if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division, &x)) return false;

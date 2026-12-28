@@ -202,7 +202,7 @@ bool may_activate_mana_abilities(const Battle& b, int player) {
 
 bool activate_mana_ability(Battle& b, int player, int object_id, int ability_index, int option,
                            const std::optional<mana_pool>& allocation, const cost_choice& choice) {
-    if (!may_activate_mana_abilities(b, player) || option < 0) return false;
+    if (!may_activate_mana_abilities(b, player) || option < 0 || choice.counter_kind != 0) return false;
     const auto location = engine_detail::locate_card(b, object_id);
     if (!location) return false;
 
@@ -270,6 +270,14 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, total, paying, allocation);
     if (!cost) return false;
 
+    if (ability->discard_hand) {
+        b.before_mana.reset();   // "only as an instant": before any cast that follows
+    } else if ((ability->sacrifice_source || !sacrifices->empty()) && locked_battle(b, player) == nullptr &&
+               (priority_player(b) == player || optional_choice_player(b) == player)) {
+        b.before_mana.reset();
+        b.before_mana = std::make_shared<const Battle>(b);
+        b.before_mana_player = player;
+    }
     // Pay every cost, then produce the mana and apply the rest of the ability.
     state.mana = cost->mana;
     spend_combat_mana(state);

@@ -80,7 +80,7 @@ static bool plain_land_play(const std::vector<target>& targets, const std::optio
            choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
            choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
            choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure &&
-           choice.splice_ids.empty();   // back_face: see land_face
+           choice.splice_ids.empty() && choice.counter_kind == 0;   // back_face: see land_face
 }
 
 namespace {
@@ -527,6 +527,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
                        const mana_cost& cost, bool exile_on_leave_stack, const std::vector<target>& targets,
                        const std::optional<mana_pool>& allocation = std::nullopt,
                        const cost_choice& choice = {}, bool alternatives = false, cast_form form = {}){
+    if (choice.counter_kind != 0) return false;   // only a "remove a counter" cost has one
     Player& p = b.players[player_index];
     const card& definition = object.source;
     // Lane Y: splice: cast it as the card with the revealed cards' effects added (rule 702.47).

@@ -12,6 +12,7 @@ namespace {
 const char* const usage =
     "usage: draft_sim --agents NAME,NAME*3,...   (names from agents.json; one seat each)\n"
     "                 [--seed N] [--rounds 3] [--wins 2] [--packs 3] [--pack-size 15] [--deck-size 40]\n"
+    "                 [--cube FILE]                 (one card name a line; the MTGO Vintage Cube by default)\n"
     "                 [--draft-only] [--jobs N] [--max-moves 20000] [--at-limit pause|draw] [--record full|light|none] [--db FILE] [--settings agents.json]\n"
     "       draft_sim --resume [DRAFT] [--play]   go on with a paused draft (the latest one by default);\n"
     "                                       --play plays the games of one made with --draft-only;\n"
@@ -27,7 +28,7 @@ draft::json read_settings(const std::string& path) {
 
 int main(int argc, char* argv[]) {
     draft::run_options options;
-    std::string agents, db = DRAFT_DATABASE, settings_path = DRAFT_DIRECTORY "/agents.json", mode = "full";
+    std::string agents, db = DRAFT_DATABASE, settings_path = DRAFT_DIRECTORY "/agents.json", mode = "full", cube = CUBE_LIST;
     int resume = -1;
     bool list = false, play = false, seeded = false, limited = false, ending = false;
     try {
@@ -52,6 +53,7 @@ int main(int argc, char* argv[]) {
             else if (flag == "--at-limit" && (value == "pause" || value == "draw")) { options.draw_at_limit = value == "draw"; ending = true; }
             else if (flag == "--record" && (value == "full" || value == "light" || value == "none")) mode = value;
             else if (flag == "--db") db = value;
+            else if (flag == "--cube") cube = value;
             else if (flag == "--settings") settings_path = value;
             else { std::cerr << usage; return 2; }
         }
@@ -60,7 +62,7 @@ int main(int argc, char* argv[]) {
         if (mode != "none" || resume >= 0 || list) record = std::make_unique<draft::recorder>(db);
         if (list) { std::cout << record->list_runs(); return 0; }
 
-        const auto pool = draft::load_card_pool(CARDS_DATABASE, CUBE_LIST);
+        const auto pool = draft::load_card_pool(CARDS_DATABASE, cube);
         int run = 0;
         if (resume >= 0) {
             run = resume > 0 ? resume : record->latest_unfinished();

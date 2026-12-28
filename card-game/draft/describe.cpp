@@ -86,6 +86,7 @@ std::string cost_text(const object_index& objects, const cost_choice& c, const c
     if (!c.return_ids.empty()) add("returning " + names(objects, c.return_ids) + " to hand");
     if (!c.tap_ids.empty()) add("tapping " + names(objects, c.tap_ids));
     if (!c.splice_ids.empty()) add("splicing " + names(objects, c.splice_ids));
+    if (c.counter_kind > 0) add("removing a counter of its kind number " + std::to_string(c.counter_kind) + " by name");
     return out;
 }
 
@@ -474,6 +475,7 @@ struct action_writer {
     std::string operator()(const search_action& a) const { return a.object_id ? "Find " + objects.name(*a.object_id) : "Find nothing"; }
     std::string operator()(const trigger_action& a) const {
         const auto name = a.pending_index < view.waiting.size() ? view.waiting[a.pending_index].name : std::string("a triggered ability");
+        if (a.modes == std::vector<int>{0}) return "Don't reveal " + name + " (no miracle; the opponent isn't told)";
         return "Put the triggered ability of " + name + " on the stack" + (a.modes.empty() ? "" : ", mode " + numbers(a.modes)) + targets_text(view, objects, a.targets, a.division);
     }
     std::string operator()(const pass_action&) const { return view.stack.empty() ? "Pass priority (move on)" : "Pass priority (let the top of the stack resolve)"; }

@@ -27,6 +27,12 @@ int trigger_choice_player(const Battle& b) {
     return b.priority.pending.front().controller;
 }
 
+bool unrevealed_miracle(const stack_entry& entry) {
+    return std::any_of(entry.source->effects.begin(), entry.source->effects.end(), [&](const effect& each) {
+        return each.action == effect_action::miracle && each.event == entry.event && each.ability_index == entry.ability_index;
+    });
+}
+
 namespace {
 // Whether a pending trigger can be put on the stack: some allowed choice of its modes (none, if it
 // isn't modal) has legal targets. Otherwise it is removed (rules 603.3c-d).
@@ -39,12 +45,13 @@ bool can_be_put_on_stack(const Battle& b, const stack_entry& entry) {
     return false;
 }
 
-void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targets) {
+// (`placed` false: a miracle card that isn't revealed never triggers.)
+void place_trigger(Battle& b, std::size_t index, std::vector<stack_target> targets, bool placed = true) {
     auto& pending = b.priority.pending;
     pending[index].targets = std::move(targets);
     const int round = std::exchange(pending[index].placing_round, 0);
     const auto waiting = pending.size();
-    engine_detail::push_stack(b, std::move(pending[index]));
+    if (placed) engine_detail::push_stack(b, std::move(pending[index]));
     // What triggered on this waits until all the others are on the stack (rule 603.3b).
     for (std::size_t i = waiting; i < pending.size(); ++i) pending[i].placing_round = round + 1;
     pending.erase(pending.begin() + index);
@@ -63,7 +70,7 @@ void place_unambiguous_triggers(Battle& b) {
         const bool order_choice = priority.pending.size() > 1 &&
                                   can_be_placed_now(b, 1);
         // A modal ability's modes are chosen as it is put on the stack (rule 603.3c).
-        if (order_choice || !targets_needed(first.source, first.event, first.ability_index, 0, {}, engine_detail::counted_targets(first)).empty() ||
+        if (order_choice || unrevealed_miracle(first) || !targets_needed(first.source, first.event, first.ability_index, 0, {}, engine_detail::counted_targets(first)).empty() ||
             mode_rule_of(first.source, first.event, first.ability_index))
             return;
         place_trigger(b, 0, {});
@@ -81,6 +88,12 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
     auto& pending = b.priority.pending;
     if (pending_index >= pending.size() || !can_be_placed_now(b, pending_index)) return false;
     auto& entry = pending[pending_index];
+    if (unrevealed_miracle(entry) && modes == std::vector<int>{0}) {
+        if (!targets.empty() || !division.empty()) return false;
+        place_trigger(b, pending_index, {}, false);
+        place_unambiguous_triggers(b);
+        return true;
+    }
     const auto chosen_modes = sorted_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes, entry.x);
     if (!chosen_modes) return false;
     auto captured = capture_targets(b, targets_needed(entry.source, entry.event, entry.ability_index,
@@ -101,6 +114,7 @@ bool choose_trigger(Battle& b, int player, std::size_t pending_index,
 
 bool pass_priority(Battle& b, int player) {
     if (player < 0 || priority_player(b) != player) return false;
+    b.before_mana.reset();
     auto& priority = b.priority;
     // Triggers a mana ability left waiting (activate_mana_ability) go on the stack first, and the player
     // then has priority again. If none can be put there, this is the pass.
@@ -244,6 +258,7 @@ void remember_looks(Battle& b) {
 }
 
 void engine_detail::grant_priority(Battle& b, int player) {
+    b.before_mana.reset();
     if (b.step == turn_step::game_over) return;
     remember_looks(b);
     auto& priority = b.priority;

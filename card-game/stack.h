@@ -262,6 +262,9 @@ int priority_player(const Battle& b);
 bool pass_priority(Battle& b, int player);
 
 int trigger_choice_player(const Battle& b);
+// A waiting miracle trigger: the player who drew the card may reveal it (choose_trigger) or not (choose_trigger with
+// modes {0}). The opponent isn't shown it (player_view).
+bool unrevealed_miracle(const stack_entry& entry);
 // `division`: a divided instruction's amount for each of its targets (cost_choice::division).
 // `modes`: a modal ability's chosen modes (rule 603.3c), in any order; targets follow them in
 // printed order.

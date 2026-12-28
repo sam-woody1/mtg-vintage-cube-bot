@@ -59,6 +59,8 @@ int land_plays_allowed(const Battle& b, int player);
 // The cost to cast this spell after increases (rule 601.2f).
 // `from_hand`: whether it is cast from its owner's hand (Bilbo). Reductions come after increases.
 mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost, bool from_hand = true);
+// The game as costs may be counted in too: Battle::before_mana if it is this player's, or null.
+const Battle* locked_battle(const Battle& b, int player);
 // The most generic mana static abilities would take off that spell's cost: for listing values of X.
 int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool from_hand);
 // The cards in `player`'s graveyard that match (not a card being cast from there).

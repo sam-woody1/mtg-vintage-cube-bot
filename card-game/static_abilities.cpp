@@ -263,8 +263,18 @@ int land_plays_allowed(const Battle& b, int player) {
     return allowed;
 }
 
+const Battle* locked_battle(const Battle& b, int player) {
+    return b.before_mana && b.before_mana_player == player ? b.before_mana.get() : nullptr;
+}
+
 int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool from_hand) {
     int total = 0;
+    if (const Battle* before = locked_battle(b, caster)) {
+        const int then = spell_cost_reduction(*before, caster, spell, from_hand);
+        Battle now = b;
+        now.before_mana.reset();
+        return std::max(then, spell_cost_reduction(now, caster, spell, from_hand));
+    }
     for (const auto& active : active_statics(b)) {
         const auto& ability = *active.ability;
         if ((ability.effect == static_effect::cost_reduction ||
@@ -282,6 +292,13 @@ int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool fr
 
 mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost, bool from_hand) {
     mana_cost result = cost;
+    if (const Battle* before = locked_battle(b, caster)) {   // announced before the mana was made, or after
+        const auto then = adjusted_spell_cost(*before, caster, spell, cost, from_hand);
+        Battle now = b;
+        now.before_mana.reset();
+        const auto after = adjusted_spell_cost(now, caster, spell, cost, from_hand);
+        return then.generic_cost < after.generic_cost ? then : after;
+    }
     for (const auto& active : active_statics(b)) {
         const auto& ability = *active.ability;
         if (ability.effect != static_effect::cost_increase ||

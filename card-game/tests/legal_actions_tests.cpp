@@ -131,6 +131,7 @@ void test_opening_hand_and_advance(const std::vector<card>& deck) {
     auto actions = check_listing(b, decision_kind::opening_hand, "opening hand");
     CHECK(actions.size() == 2 && count_of<keep_action>(actions) == 1 && count_of<mulligan_action>(actions) == 1);
     CHECK(apply_game_action(b, {0, mulligan_action{}}));
+    CHECK(current_decision(b).player == 1 && apply_game_action(b, {1, keep_action{}}));   // in rounds (rule 103.5)
     // After a mulligan: mulligan again, or put one of the seven cards on the bottom (keeping
     // needs the bottom first).
     actions = check_listing(b, decision_kind::opening_hand, "after a mulligan");
@@ -139,7 +140,7 @@ void test_opening_hand_and_advance(const std::vector<card>& deck) {
     CHECK(apply_game_action(b, actions.back()));
     actions = check_listing(b, decision_kind::opening_hand, "after the bottom");
     CHECK(actions.size() == 1 && count_of<keep_action>(actions) == 1);
-    CHECK(apply_game_action(b, actions.front()) && apply_game_action(b, {1, keep_action{}}));
+    CHECK(apply_game_action(b, actions.front()));
     // The untap step goes on by itself: the automatic advance, for no player.
     actions = check_listing(b, decision_kind::advance, "untap");
     CHECK(actions.size() == 1 && actions.front().player == -1 && count_of<advance_action>(actions) == 1);

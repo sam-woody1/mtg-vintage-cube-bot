@@ -20,8 +20,8 @@ int removable_counters(const permanent& source, const std::string& kind) {
     return total;
 }
 
-// "Remove a counter": with several kinds, -1/-1 counters go first, then the rest in name order.
-// (The player would choose: a known limit, for a creature that also has stun counters.)
+// "Remove a counter": the kind the player chose (cost_choice::counter_kind); with none chosen -1/-1 counters go first,
+// then the rest in name order.
 void remove_cost_counters(permanent& source, const std::string& kind, int count) {
     while (count > 0 && !source.counters.empty()) {
         auto it = source.counters.find(kind == "any" ? "-1/-1" : kind);
@@ -61,6 +61,15 @@ mana_cost reduced_ability_cost(const Battle& b, int player, const permanent* sou
 
 mana_cost activation_mana_cost(const Battle& b, int player, const activated_ability& ability,
                                const permanent* source, const card* definition, int x) {
+    if (const Battle* before = locked_battle(b, player)) {
+        Battle now = b;
+        now.before_mana.reset();
+        const auto after = activation_mana_cost(now, player, ability, source ? find_permanent(now, source->id) : nullptr, definition, x);
+        const permanent* earlier = source ? find_permanent(*before, source->id) : nullptr;
+        if (source && !earlier) return after;
+        const auto then = activation_mana_cost(*before, player, ability, earlier, definition, x);
+        return then.generic_cost < after.generic_cost ? then : after;
+    }
     mana_cost cost = ability.mana;
     if (x >= 0 && x <= (1 << 16)) cost = cost.with_x(x);
     // Lane V (Anointed Peacekeeper): "cost {2} more to activate", before any reduction.
@@ -149,8 +158,13 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     // Lane R: an ability gained from the permanent's own gain_ability instruction.
     if (lent ? false : source ? !has_ability_now(b, *source, ability->gained) : ability->gained > 0) return false;
     if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
-    if (ability->remove_counter_count > 0 && (!source || removable_counters(*source, ability->remove_counter_kind) <
-                                                         ability->remove_counter_count))
+    std::string counter_kind = ability->remove_counter_kind;
+    if (const int which = payment.choice.counter_kind; which != 0) {
+        if (counter_kind != "any" || !source || which < 0 || which > static_cast<int>(source->counters.size())) return false;
+        counter_kind = std::next(source->counters.begin(), which - 1)->first;
+    }
+    if (ability->remove_counter_count > 0 &&
+        (!source || removable_counters(*source, counter_kind) < ability->remove_counter_count))
         return false;
     if (ability->sorcery_speed && !engine_detail::sorcery_timing(b, player)) return false;
     // "Level N" (rule 716.2a): only while the Class is level N-1.
@@ -308,8 +322,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) engine_detail::tap_permanent(b, source_id);
     for (const int id : payment.choice.tap_ids) engine_detail::tap_permanent(b, id);
-    if (ability->remove_counter_count > 0) remove_cost_counters(*source, ability->remove_counter_kind,
-                                                                ability->remove_counter_count);
+    if (ability->remove_counter_count > 0) remove_cost_counters(*source, counter_kind, ability->remove_counter_count);
     if (ability->loyalty) {
         source->loyalty_turn = b.turn_number;
         if (*ability->loyalty > 0) source->counters["loyalty"] += *ability->loyalty;

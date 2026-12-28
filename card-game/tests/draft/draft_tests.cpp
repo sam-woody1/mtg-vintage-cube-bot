@@ -26,6 +26,7 @@ const card_pool& cards() {
 }
 card_ref named(const std::string& name) {
     for (const auto& each : cards().cube) if (each->card_name == name) return each;
+    for (const auto& each : cards().others) if (each->card_name == name) return each;
     for (const auto& each : cards().basics) if (each->card_name == name) return each;
     throw std::runtime_error("no card " + name);
 }
@@ -237,6 +238,57 @@ void separate_seats() {
     }
 }
 
+// Takes a companion card if it can, first names one that is in its deck, and then plays with it outside the game.
+struct companion_fan : spy {
+    static inline std::atomic<int> refused{0}, named{0}, offered{0};
+    answer pick(const pick_question& q) override {
+        auto a = spy::pick(q);
+        for (std::size_t i = 0; i < q.cards.size(); ++i) if (q.cards[i]->card_name == "Lurrus of the Dream-Den") a.choice = static_cast<int>(i);
+        return a;
+    }
+    answer build(const deck_question& q) override {
+        auto a = spy::build(q);
+        a.companion = -1;
+        for (std::size_t i = 0; i < q.pool.size(); ++i) {
+            if (q.pool[i]->card_name != "Lurrus of the Dream-Den") continue;
+            const auto at = std::find(a.main.begin(), a.main.end(), static_cast<int>(i));
+            if (q.problem.empty()) {
+                if (at == a.main.end()) a.main.push_back(static_cast<int>(i));
+            } else {
+                ++refused;
+                if (at != a.main.end()) { a.main.erase(at); ++a.basics[0]; }
+                ++named;
+            }
+            a.companion = static_cast<int>(i);
+        }
+        return a;
+    }
+    answer act(const game_question& q) override {
+        for (const auto& each : *q.options) if (contains(each.text, "Pay {3} to put your companion")) ++offered;
+        return spy::act(q);
+    }
+};
+void whole_list() {
+    std::set<std::string> names;
+    for (const auto& each : cards().cube) names.insert(each->card_name);
+    check("the MTGO list has 540 different cards", cards().cube.size() == 540 && names.size() == 540);
+    check("a card listed under another printed name", names.count("Superior Spider-Man") == 1);
+}
+void companions() {
+    register_agent("companion fan", [](const json&) { return std::make_unique<companion_fan>(); });
+    auto options = small({"companion fan", "companion fan"}, 5);
+    options.cards = {"Lurrus of the Dream-Den"};
+    for (const auto& each : cards().cube) {   // only cards that Lurrus allows
+        if (options.cards.size() == 48) break;
+        if (each->card_name != options.cards.front() && companion_problem(named(options.cards.front()), {each}).empty()) options.cards.push_back(each->card_name);
+    }
+    const auto results = run_draft(cards(), options, nullptr);
+    check("a companion that is also in the deck is refused", companion_fan::refused == 1);
+    check("a companion outside the deck is accepted", companion_fan::named == 1);
+    check("and may be put into hand during a game", companion_fan::offered > 0);
+    check("the deck is played", results.size() == 2);
+}
+
 void again_and_paused() {
     register_agent("spy", [](const json&) { return std::make_unique<spy>(); });
     const std::string file = "draft-test.db";
@@ -387,6 +439,8 @@ int main(int argc, char* argv[]) {
             json_values();
             paying();
             separate_seats();
+            companions();
+            whole_list();
             lap("seats");
             endless_loops();
             passing_ahead();

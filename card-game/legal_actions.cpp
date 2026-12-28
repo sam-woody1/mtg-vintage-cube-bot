@@ -849,6 +849,11 @@ struct lister {
         const bool x_targets = std::any_of(definition.effects.begin(), definition.effects.end(), [&](const effect& e) {
             return e.targets_x && e.event == effect_event::activated && e.ability_index == ability.index;
         });
+        std::vector<int> kinds{0};   // "remove a counter": which kind, if there are several
+        if (ability.remove_counter_kind == "any" && source && source->counters.size() > 1) {
+            kinds.clear();
+            for (std::size_t i = 1; i <= source->counters.size(); ++i) kinds.push_back(static_cast<int>(i));
+        }
         std::vector<activation_payment> payments;
         std::vector<std::vector<std::vector<target>>> target_sets_of;
         std::vector<std::size_t> payment_sets;   // which of those each payment goes with
@@ -868,6 +873,7 @@ struct lister {
                             for (const auto& exiled : exiles)
                                 for (const auto& tapped : crews)
                                 for (const auto& pitched : pitches)
+                                for (const int kind : kinds)
                                 for (const auto& returned : returns) {
                                     if (payments.size() >= cost_variants_built) continue;
                                     activation_payment payment;
@@ -879,6 +885,7 @@ struct lister {
                                     payment.choice.tap_ids = tapped;
                                     payment.choice.return_ids = returned;
                                     payment.choice.pitch_ids = pitched;
+                                    payment.choice.counter_kind = kind;
                                     payment.choice.modes = modes;
                                     payments.push_back(std::move(payment));
                                     payment_sets.push_back(target_sets_of.size() - 1);
@@ -1122,6 +1129,7 @@ struct lister {
                                      return trigger_action{i, targets, division, modes};
                                  });
             }
+            if (unrevealed_miracle(entry)) probe(trigger_action{i, {}, {}, {0}});
         }
     }
 

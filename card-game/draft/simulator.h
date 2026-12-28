@@ -6,6 +6,7 @@
 namespace draft {
 struct card_pool {
     std::vector<card_ref> cube;
+    std::vector<card_ref> others{};   // the other cards the engine can play: a draft of an earlier list can go on
     std::array<card_ref, 5> basics;   // Plains, Island, Swamp, Mountain, Forest
 };
 card_pool load_card_pool(const std::string& cards_db, const std::string& implemented_list);

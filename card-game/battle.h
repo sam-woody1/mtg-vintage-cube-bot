@@ -106,6 +106,12 @@ struct zone_move_followup {
 struct Battle {
     Player players [2];
 
+    // The rules let a player make mana during a cast, after its total cost is fixed (rules 601.2f-g); here it is made
+    // before. So that a Treasure sacrificed for an affinity spell still counts, this is the game as it was before the
+    // first permanent sacrificed for mana since the player last did anything else (locked_battle).
+    std::shared_ptr<const Battle> before_mana{};
+    int before_mana_player = -1;
+
     int active_player = 0;
     int turn_number = 0;      // incremented at the start of each turn
     turn_step step = turn_step::untap;
@@ -243,6 +249,7 @@ inline std::size_t hand_size_limit(const Battle& b, int player) {
 constexpr int draw_result = -2;
 
 void advance_step(Battle& b);
+// Also how a harness has a player concede (rule 104.3a), at any time: it is never among the listed actions.
 void lose_game(Battle& b, int loser);
 bool check_state_based_actions(Battle& b);
 // `choice` settles hybrid, Phyrexian and X symbols; `allocation` pays the resulting mana exactly.

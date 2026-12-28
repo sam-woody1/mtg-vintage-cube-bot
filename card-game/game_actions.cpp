@@ -4,7 +4,11 @@ game_decision current_decision(const Battle& b) {
     if (b.step == turn_step::game_over) return {decision_kind::finished, -1};
     if (b.step == turn_step::opening_hand) {
         // (With both hands kept, that is Battle::begin_choice, lane Y.)
-        const int player = b.players[b.active_player].kept_hand ? 1 - b.active_player : b.active_player;
+        const auto& starting = b.players[b.active_player];
+        const auto& other = b.players[1 - b.active_player];
+        // In rounds, the starting player first (rule 103.5).
+        const int player = starting.kept_hand || (!other.kept_hand && other.mulligans < starting.mulligans)
+                               ? 1 - b.active_player : b.active_player;
         return {decision_kind::opening_hand, player};
     }
     if (const int chooser = zone_choice_player(b); chooser >= 0)
