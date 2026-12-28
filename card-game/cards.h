@@ -375,6 +375,7 @@ enum class effect_action {
     // paying its mana cost if the spell's mana value is `amount` or less; if it wasn't cast, it goes to your hand.
     cast_or_take_searched,
     phase_out,      // the target phases out (Talon Gates of Madara)
+    grist_mill,     // mill a card; if it's an Insect, a loyalty counter on the source and the process again (Grist)
     note_mana       // the source notes the type of mana spent on this activation (Jeweled Amulet)
 };
 
@@ -694,6 +695,7 @@ enum class effect_condition {
 // MTGO cube: amounts found as the instruction is carried out (card_effects.amount_from).
 enum class special_amount {
     none,
+    graveyard_creatures,   // the creature cards in its controller's graveyard (Grist)
     exiled_creatures,   // the creature cards this ability exiled from graveyards (Graveyard Glutton)
     hand_size,    // the cards in its controller's hand
     half_x,       // half X, rounded down
@@ -1234,6 +1236,7 @@ enum class static_effect {
 enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn,
                               your_turn_with_loyalty,   // lane Y: ... and only while it has a loyalty counter
                               level, linked_card_types,
+                              gained,   // MTGO cube: a gain_ability instruction with key condition_count gave it
                               // MTGO cube: condition_count or more cards matching condition_filter in its
                               // controller's graveyard.
                               graveyard_matching };
@@ -1323,6 +1326,7 @@ struct cost_option {
     target_filter exile_filter{};
     int return_to_hand = 0;                // return N permanents you control matching return_filter
     target_filter return_filter{};
+    int collect_evidence = 0;              // MTGO cube: exile cards with total mana value N or more from your graveyard
     int sacrifice = 0;                     // sacrifice N permanents matching sacrifice_filter
     target_filter sacrifice_filter{};      // (cost_choice::sacrifice_ids, after the additional costs')
     cost_option_condition condition = cost_option_condition::none;
@@ -1350,6 +1354,7 @@ struct graveyard_casting {
     int escape_exiles = 0;
     // MTGO cube: "Flashback—Sacrifice a Mountain": sacrificing one permanent matching this is part of the cost.
     std::optional<target_filter> sacrifice_filter{};
+    bool by_bestow = false;   // MTGO cube: "You may cast this card from your graveyard using its bestow ability"
     // MTGO cube: escape by exiling any number of other cards with this many card types among them (Nethergoyf).
     int escape_types = 0;
 };
@@ -1382,6 +1387,9 @@ struct card{
     // MTGO cube: a card whose back face can be on the battlefield: one that transforms, or a modal one's land.
     bool has_battlefield_back() const { return transforms() || has_land_back(); }
     bool has_land_back() const { return face == face_kind::modal && face_card && face_card->has_type(card_type::land); }
+    // MTGO cube (Grist): "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its
+    // other types": the card is loaded as that, and enters the battlefield as battlefield_form.
+    bool creature_elsewhere = false;
     std::vector<effect> overload_effects{};   // lane Y: its instructions when cast for its overload cost
     bool bestowed = false;     // lane Y: a bestowed_definition
     bool overloaded = false;                  // lane Y: this is the overloaded form of the card
@@ -1481,6 +1489,7 @@ struct card{
         bool keep_stats = false;               // "... and he's a 4/4" (this card's printed power and toughness)
         bool add_own_subtypes = false;         // "... Spider Human Hero in addition to his other types"
         bool exile_copied = false;             // "When you do, exile that card" (a reflexive trigger)
+        bool add_own_keywords = false;         // MTGO cube: "... and has menace": this card's printed keywords
     };
     std::optional<copy_entry_rule> enters_as_copy{};   // its exile_copied row: copy_exile_ability_index
     // Lane V (card_entry_choices; rule 614.12): "As this enters, choose ...". The loader adds its
@@ -1559,6 +1568,8 @@ card overloaded_definition(const card& definition);
 // Lane Y: the card cast for its bestow cost: an Aura enchantment with enchant creature, and not a creature. While
 // attached the permanent is this too; unattached, it is the card again (rule 702.103f).
 card bestowed_definition(const card& definition);
+// MTGO cube (Grist): what a creature_elsewhere card is on the battlefield.
+card battlefield_form(const card& definition);
 std::vector<card> load_all_cards(const std::string& database_path);
 // Parses a cost such as "{2}{U/B}{G/P}"; throws on an unknown symbol.
 mana_cost parse_mana_cost(std::string_view text);

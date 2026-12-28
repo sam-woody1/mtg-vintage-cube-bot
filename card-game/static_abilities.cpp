@@ -64,6 +64,7 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
             const int level = source.counter_count("level");
             return level >= ability.condition_count && (ability.condition_max < 0 || level <= ability.condition_max);
         }
+        case static_condition::gained: return has_ability_now(b, source, ability.condition_count);   // MTGO cube
         case static_condition::graveyard_matching:
             return graveyard_matching(b, source.controller, ability.condition_filter) >= ability.condition_count;
         case static_condition::linked_card_types: {   // lane W: card types among the cards exiled with it

@@ -1183,6 +1183,17 @@ static bool do_priority(Battle& b, int player){
                 if (!read_int(bestow)) return false;
                 if (bestow == 1) {
                     choice.option = option.position;
+                    if (option.collect_evidence > 0) {   // MTGO cube
+                        std::cout << "Collect evidence " << option.collect_evidence << ": how many cards from your graveyard? > ";
+                        int cards;
+                        if (!read_int(cards)) return false;
+                        for (int n = 0; n < cards; ++n) {
+                            int id;
+                            std::cout << "Card ID: ";
+                            if (!read_int(id)) return false;
+                            choice.exile_ids.push_back(id);
+                        }
+                    }
                     spell = bestowed_definition(spell);
                 }
             }

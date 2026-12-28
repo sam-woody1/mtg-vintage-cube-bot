@@ -347,7 +347,7 @@ static const std::pair<const char*, effect_action> action_names[] = {
     {"extra_land_play", effect_action::extra_land_play}, {"exhume", effect_action::exhume},   // MTGO cube
     {"split_top_three", effect_action::split_top_three}, {"cast_from_own_graveyard", effect_action::cast_from_own_graveyard},
     {"untap_put", effect_action::untap_put}, {"tap_stun", effect_action::tap_stun},
-    {"mill_repeat", effect_action::mill_repeat}, {"note_mana", effect_action::note_mana},
+    {"mill_repeat", effect_action::mill_repeat}, {"note_mana", effect_action::note_mana}, {"grist_mill", effect_action::grist_mill},
     {"phase_out", effect_action::phase_out},
     {"copy_trigger", effect_action::copy_trigger},   // lane Y
     {"name_card_reveal", effect_action::name_card_reveal},   // lane Y
@@ -1392,6 +1392,7 @@ static effect read_effect_row(const named_row& row, const std::string& card_name
             else if (from == "experience") e.amount_is_experience = true;                     // lane Y (Otharri)
             else if (from == "one_plus_sacrificed") e.amount_is_one_plus_sacrificed = true;   // lane Y (Iron Man)
             else if (from == "draws_minus_one") e.amount_is_draws_minus_one = true;   // MTGO cube
+            else if (from == "graveyard_creatures") e.special = special_amount::graveyard_creatures;
             else if (from == "exiled_creatures") e.special = special_amount::exiled_creatures;
             else if (from == "hand_size") e.special = special_amount::hand_size;
             else if (from == "half_x") e.special = special_amount::half_x;
@@ -2080,6 +2081,9 @@ static graveyard_casting read_graveyard_casting(const named_row& row, const std:
         // An escaped permanent spell goes where it normally would; nothing here exiles it.
         if (casting.escape_exiles > 0 && casting.exile_on_leave_stack)
             throw std::runtime_error("escape doesn't exile the spell as it leaves the stack");
+        casting.by_bestow = row.flag("by_bestow");
+        if (casting.by_bestow && (casting.escape_exiles > 0 || casting.escape_types > 0 || casting.exile_on_leave_stack))
+            throw std::runtime_error("by_bestow is a way of its own to cast it from the graveyard");
         if (row.supplied("sacrifice_filter")) casting.sacrifice_filter = read_sacrifice_filter(row.text("sacrifice_filter"));
         return casting;
     } catch (const std::exception& error) {
@@ -2392,7 +2396,7 @@ static void validate_effect_action(const card& c, const effect& e) {
                            e.action == effect_action::oath_reveal ||   // lane Y
                            e.action == effect_action::enter_attacking ||
                            e.action == effect_action::return_this_card || e.action == effect_action::unearth ||
-                           e.action == effect_action::graveyard_choice_to_hand ||
+                           e.action == effect_action::graveyard_choice_to_hand || e.action == effect_action::grist_mill ||
                            e.action == effect_action::cast_or_take_searched ||
                            e.action == effect_action::random_permanent_copy ||
                            e.action == effect_action::copy_new_tokens ||
@@ -2582,7 +2586,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::remove_counters_for_mana && !e.amount_is_source_counters &&
         !e.amount_is_event_counters &&   // lane X
         e.action != effect_action::remove_counter_or_sacrifice && e.condition != effect_condition::no_source_counters &&
-        e.action != effect_action::return_it_from_graveyard &&
+        e.action != effect_action::return_it_from_graveyard && e.action != effect_action::return_it &&
         e.action != effect_action::return_graveyard_to_battlefield &&   // lane U: "with a lifelink counter on it"
         e.action != effect_action::linked_to_battlefield && e.action != effect_action::play_marked_exiled &&   // lane W
         e.action != effect_action::mill_for_life_loss &&   // lane Y
@@ -2976,7 +2980,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::grant_trigger:
             // "Whenever ... this turn" from a permanent's ability or a spell; 'previous_target' makes
             // it about that creature ("whenever that creature attacks ... this turn").
-            if ((t != target_kind::none && t != target_kind::previous_target && t != target_kind::self) ||
+            if ((t != target_kind::none && t != target_kind::previous_target && t != target_kind::self && t != target_kind::creature) ||
                 (c.is_permanent() || c.has_type(card_type::land) ? e.event == effect_event::cast
                                                                  : e.event != effect_event::cast) ||
                 e.event == effect_event::delayed)
@@ -3267,7 +3271,9 @@ static void validate_effect_action(const card& c, const effect& e) {
                 std::any_of(c.mana_abilities.begin(), c.mana_abilities.end(),
                             [key](const mana_ability& each) { return each.gained == key; }) ||
                 std::any_of(c.triggers.begin(), c.triggers.end(),   // lane X
-                            [key](const triggered_ability& each) { return each.gained == key; });
+                            [key](const triggered_ability& each) { return each.gained == key; }) ||
+                std::any_of(c.statics.begin(), c.statics.end(),   // MTGO cube
+                            [key](const static_ability& each) { return each.condition == static_condition::gained && each.condition_count == key; });
             if (t != target_kind::self || key <= 0 || !names_some || e.optional || e.event == effect_event::cast)
                 fail("gain_ability needs target 'self' and an amount naming this card's gained abilities");
             break;
@@ -3463,6 +3469,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::nantuko_landfall:
         case effect_action::exhume:   // MTGO cube
         case effect_action::split_top_three:
+        case effect_action::grist_mill:
         case effect_action::untap_put:
         case effect_action::manifest_dread:
         case effect_action::widow_exile:
@@ -4101,6 +4108,9 @@ static cost_option read_cost_option_row(const named_row& row) {
         fail("condition_filter goes with condition 'control', and only with it");
     if (option.condition == cost_option_condition::control)
         option.condition_filter = parse_target_filter(row.text("condition_filter"));
+    option.collect_evidence = row.integer("collect_evidence");
+    if (option.collect_evidence < 0 || (option.collect_evidence > 0 && option.kind != cost_option_kind::bestow))
+        fail("collect_evidence goes with bestow");
     const bool pays_something = !option.mana.is_free() || option.life > 0 || option.exile_from_hand > 0 ||
                                 option.return_to_hand > 0 || option.sacrifice > 0;
     const bool only_mana = option.life == 0 && option.exile_from_hand == 0 && option.return_to_hand == 0 &&
@@ -4430,6 +4440,7 @@ static static_ability read_static_row(const named_row& row) {
             ability.condition = static_condition::your_turn_with_loyalty;   // lane Y
         else if (condition == "level") ability.condition = static_condition::level;            // lane U
         else if (condition == "linked_card_types") ability.condition = static_condition::linked_card_types;   // lane W
+        else if (condition == "gained") ability.condition = static_condition::gained;   // MTGO cube
         else if (condition == "graveyard_matching") ability.condition = static_condition::graveyard_matching;   // MTGO cube
         else fail("unknown static condition: " + condition);
     }
@@ -4464,9 +4475,14 @@ static static_ability read_static_row(const named_row& row) {
     }
     if (row.supplied("condition_count") != (ability.condition == static_condition::hand_at_most ||
                                             ability.condition == static_condition::level ||
+                                            ability.condition == static_condition::gained ||
                                             ability.condition == static_condition::graveyard_matching ||
                                             ability.condition == static_condition::linked_card_types))
         fail("condition_count goes with condition 'hand_at_most', 'level' or 'linked_card_types', and only with them");
+    if (ability.condition == static_condition::gained) {   // MTGO cube: it has the ability once gain_ability gave it
+        ability.condition_count = row.integer("condition_count");
+        if (ability.condition_count < 1) fail("condition 'gained' has the gain_ability key as condition_count");
+    }
     // Lane W: "As long as there are four or more card types among cards exiled with this creature".
     if (ability.condition == static_condition::linked_card_types) {
         ability.condition_count = row.integer("condition_count");
@@ -4746,7 +4762,13 @@ static void validate_follow_ups(const card& c) {
             const bool about_object = e.action == effect_action::sacrifice_it || e.action == effect_action::exile_it ||
                                       e.action == effect_action::return_it;
             if (setup->action == effect_action::schedule) {
-                if (about_object) fail("sacrifice_it, exile_it and return_it follow then_delayed, not schedule");
+                // MTGO cube (Dr. McCoy): "When it dies ..., return that card at the beginning of the next end step".
+                const bool after_dying = e.action == effect_action::return_it &&
+                    std::any_of(c.triggers.begin(), c.triggers.end(), [&](const triggered_ability& each) {
+                        return each.granted && each.ability_index == e.ability_index &&
+                               each.condition.event == trigger_event::leaves_battlefield;
+                    });
+                if (about_object && !after_dying) fail("sacrifice_it, exile_it and return_it follow then_delayed, not schedule");
                 continue;
             }
             // "If it entered under your control, ...": an instruction that depends on return_it.
@@ -5198,6 +5220,9 @@ static void validate_card(const card& c) {
         if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
     for (const auto& ability : c.mana_abilities)
         if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
+    for (const auto& ability : c.statics)   // MTGO cube
+        if (ability.condition == static_condition::gained && !gained_somewhere(ability.condition_count))
+            throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
     for (const auto& ability : c.triggers)   // lane X
         if (!gained_somewhere(ability.gained)) throw std::runtime_error(c.card_name + ": a gained ability needs its gain_ability");
     for (const auto& ability : c.activated_abilities)
@@ -5329,6 +5354,16 @@ static void resolve_token_definitions(std::vector<card>& cards, const std::unord
         for (draw_rule& rule : c.draw_replacements)   // lane W: "instead you create a Treasure token"
             if (rule.kind == draw_rule_kind::create_token) rule.token = definition(c, rule.token_card_id);
     }
+}
+
+card battlefield_form(const card& definition) {
+    card result = definition;
+    result.creature_elsewhere = false;
+    result.types.erase(std::remove(result.types.begin(), result.types.end(), card_type::creature), result.types.end());
+    result.subtypes.erase(std::remove(result.subtypes.begin(), result.subtypes.end(), "Insect"), result.subtypes.end());
+    result.power.reset();
+    result.toughness.reset();
+    return result;
 }
 
 card bestowed_definition(const card& definition) {
@@ -5594,6 +5629,7 @@ std::vector<card> load_all_cards(const std::string& database_path) {
                 rule.keep_stats = row.flag("keep_stats");
                 rule.add_own_subtypes = row.flag("add_own_subtypes");
                 rule.exile_copied = row.flag("exile_copied");
+                rule.add_own_keywords = row.flag("add_own_keywords");
                 if (rule.exile_copied && !rule.from_graveyard)
                     throw std::runtime_error("exile_copied exiles a copied card from a graveyard");
                 if (rule.keep_stats && (!c.power || !c.toughness))
@@ -5700,6 +5736,14 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")),
                                   "card_static_abilities");
             try {
+                if (row.text("effect") == "insect_off_battlefield") {   // MTGO cube (Grist)
+                    if (!c.is_permanent() || c.has_type(card_type::creature)) throw std::runtime_error("insect_off_battlefield is for a noncreature permanent");
+                    c.types.push_back(card_type::creature);
+                    c.subtypes.push_back("Insect");
+                    c.power = c.toughness = 1;
+                    c.creature_elsewhere = true;
+                    continue;
+                }
                 c.statics.push_back(read_static_row(row));
                 if (c.statics.back().effect == static_effect::doesnt_untap) c.doesnt_untap = true;
             } catch (const std::runtime_error& error) {

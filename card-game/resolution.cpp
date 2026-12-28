@@ -428,6 +428,12 @@ int special_value(const Battle& b, const stack_entry& entry, const resolution_pr
         case special_amount::half_x: return std::max(entry.x, 0) / 2;
         case special_amount::mana_spent: return entry.mana_spent;
         case special_amount::returned: return progress.returned_to_hand;
+        case special_amount::graveyard_creatures: {
+            const auto& cards = b.players[entry.controller].graveyard;
+            return static_cast<int>(std::count_if(cards.begin(), cards.end(), [](const card_instance& each) {
+                return each.source->has_type(card_type::creature) && !each.source->token;
+            }));
+        }
         case special_amount::exiled_creatures: return progress.exiled_creatures;
     }
     return instruction.amount;
@@ -688,6 +694,17 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             if (shared) {   // "repeat this process", for the same target
                 --progress.next_effect;
                 --progress.next_target;
+            }
+            return must_wait();
+        }
+        case effect_action::grist_mill: {   // MTGO cube: the row before it (create the token) is part of the process
+            const auto& library = b.players[entry.controller].library;
+            if (library.empty()) return false;
+            const card_ref milled = library.back().source;
+            move_card(b, library.back().id, {zone::graveyard});
+            if (milled->has_subtype("Insect")) {
+                if (permanent* source = find_permanent(b, entry.source_object_id)) ++source->counters["loyalty"];
+                progress.next_effect -= 2;
             }
             return must_wait();
         }
@@ -1077,7 +1094,12 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             // The ID is the exiled card's: one that has left exile since is a new object.
             if (const auto location = locate_card(b, entry.event_object_id)) {
                 progress.returned_card = identity_at(b, *location).id;
-                move_card(b, entry.event_object_id, {zone::battlefield});
+                zone_destination back{zone::battlefield};
+                if (!instruction.counter_kind.empty()) {   // MTGO cube: "with a +1/+1 counter on it"
+                    back.counters = 1;
+                    back.counter_kind = instruction.counter_kind;
+                }
+                move_card(b, entry.event_object_id, back);
             }
             return must_wait();
         case effect_action::become_monarch:
@@ -1303,6 +1325,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             delayed_trigger later{entry.source, entry.controller, entry.ability_index, entry.source_object_id, 0,
                                   instruction.delay_step};
             later.your_main = instruction.delay_your_main;
+            later.object_id = std::max(entry.event_moved_id, 0);   // MTGO cube: "return that card"
             // "that spell's mana value", fixed now for the delayed rows' amount_x.
             if (instruction.amount_is_target_mana_value && !progress.target_mana_values.empty())
                 later.amount = std::max(progress.target_mana_values.front(), 0);

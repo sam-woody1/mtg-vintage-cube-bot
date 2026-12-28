@@ -266,7 +266,9 @@ CREATE TABLE card_graveyard_casting (
     escape_exiles INTEGER NOT NULL DEFAULT 0 CHECK (escape_exiles >= 0),
     sacrifice_filter TEXT,  -- MTGO cube: also sacrifice one permanent matching this ("Flashback—Sacrifice a Mountain")
     -- MTGO cube: escape by exiling any number of other cards from your graveyard with this many card types among them
-    escape_types INTEGER NOT NULL DEFAULT 0 CHECK (escape_types >= 0)
+    escape_types INTEGER NOT NULL DEFAULT 0 CHECK (escape_types >= 0),
+    -- MTGO cube: "You may cast this card from your graveyard using its bestow ability" (its card_cost_options row)
+    by_bestow INTEGER NOT NULL DEFAULT 0 CHECK (by_bestow IN (0, 1))
 );
 
 -- Other ways to pay for a spell cast from hand. kind:
@@ -336,6 +338,7 @@ CREATE TABLE card_cost_options (
     sacrifice INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice >= 0),
     sacrifice_filter TEXT,   -- MTGO cube: a kicker of '{0}' with sacrifice 1 is bargain
     time_counters INTEGER NOT NULL DEFAULT 0 CHECK (time_counters >= 0),   -- impending: how many
+    collect_evidence INTEGER NOT NULL DEFAULT 0 CHECK (collect_evidence >= 0),   -- bestow: exile that much mana value
     PRIMARY KEY (card_id, position)
 );
 
@@ -427,7 +430,8 @@ CREATE TABLE card_copy_entries (
     keep_name INTEGER NOT NULL DEFAULT 0 CHECK (keep_name IN (0, 1)),
     keep_stats INTEGER NOT NULL DEFAULT 0 CHECK (keep_stats IN (0, 1)),
     add_own_subtypes INTEGER NOT NULL DEFAULT 0 CHECK (add_own_subtypes IN (0, 1)),
-    exile_copied INTEGER NOT NULL DEFAULT 0 CHECK (exile_copied IN (0, 1))
+    exile_copied INTEGER NOT NULL DEFAULT 0 CHECK (exile_copied IN (0, 1)),
+    add_own_keywords INTEGER NOT NULL DEFAULT 0 CHECK (add_own_keywords IN (0, 1))   -- MTGO cube: "and has menace"
 );
 
 -- Lane V: "As this enters, choose ..." (rule 614.12; a replacement effect on how it enters). As the
@@ -654,6 +658,8 @@ CREATE TABLE card_static_abilities (
         'cast_from_library_top',
         -- noncombat damage your sources would deal to creatures opponents control is that many -1/-1 counters instead
         'noncombat_damage_as_counters',
+        -- a planeswalker that is a 1/1 Insect creature in addition while it isn't on the battlefield (Grist)
+        'insect_off_battlefield',
         'become_creature')),            -- lane Y (Kaito)
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
@@ -669,7 +675,8 @@ CREATE TABLE card_static_abilities (
                                         'level', 'linked_card_types',   -- lane W: 'linked_card_types', see condition_count
                                         -- MTGO cube: condition_count or more cards matching condition_filter in
                                         -- your graveyard
-                                        'graveyard_matching')),
+                                        'graveyard_matching',
+                                        'gained')),   -- MTGO cube: once a gain_ability with key condition_count gave it
     condition_filter TEXT,      -- condition 'control' or 'graveyard_matching': what its controller must control
     condition_count INTEGER,    -- condition 'hand_at_most': the most cards in hand; 'level': the fewest level counters;
                                 -- 'linked_card_types' (lane W): the fewest card types among the cards exiled
@@ -1354,6 +1361,10 @@ CREATE TABLE card_triggers (
 --   phase_out (a creature or permanent target, amount 0): it and what is attached to it phase out (rule 702.26)
 --   until its controller's next untap step. Target 'spell_or_permanent' (return_to_hand): "target spell or nonland
 --   permanent an opponent controls", with the filter for both.
+--   grist_mill (target 'none', amount 0; right after a create_token): mill a card; if it's an Insect, put a loyalty
+--   counter on the source and repeat both rows. A 'delayed' return_it with counter_kind returns the card with one such
+--   counter; it may follow a schedule in a granted "when it dies" trigger (Dr. McCoy). grant_trigger may have a chosen
+--   'creature' target.
 --   unearth (target 'none', amount 0; a stays_in_graveyard ability's effect, with then_gains 'haste' and then_delayed):
 --   the card returns to the battlefield, and is exiled if it would leave it. graveyard_choice_to_hand (target 'none',
 --   count_filter): you may return a matching card from your graveyard to your hand, chosen now. cast_or_take_searched
@@ -1503,6 +1514,7 @@ CREATE TABLE card_effects (
                                             -- the source permanent; the cards the spell returned to your hand
                                             'hand_size', 'half_x', 'mana_spent', 'returned_to_hand',
                                             'exiled_creatures',   -- the creature cards it exiled from graveyards
+                                            'graveyard_creatures',   -- the creature cards in your graveyard
                                             'exiled_this_way')),   -- lane Y
     then_gains TEXT,
     then_until_end_of_turn INTEGER CHECK (then_until_end_of_turn IN (0, 1)),

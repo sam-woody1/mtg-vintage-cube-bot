@@ -84,6 +84,7 @@ card_ref entering_definition(const Battle& b, const planned_zone_move& plan, zon
     if (!to.copy_of && entering->has_battlefield_back() &&
         (to.transformed || (b.time_of_day == Battle::day_night::night && entering->has_keyword(keyword::daybound))))
         entering = card_ref{entering->face_card};
+    if (entering->creature_elsewhere) entering = card_ref{battlefield_form(entering)};   // MTGO cube (Grist)
     if (to.as_enters.empty()) return entering;
     card changed = entering;
     for (const auto& change : to.as_enters)
@@ -141,6 +142,9 @@ std::shared_ptr<const card> copy_values(const Battle& b, const card& own, const 
     if (rule.add_own_subtypes)
         for (const auto& subtype : own.subtypes)
             if (!copy.has_subtype(subtype)) copy.subtypes.push_back(subtype);
+    if (rule.add_own_keywords)   // MTGO cube
+        for (const auto word : own.keywords)
+            if (!copy.has_keyword(word)) copy.keywords.push_back(word);
     return std::make_shared<const card>(std::move(copy));
 }
 

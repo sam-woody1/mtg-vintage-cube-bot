@@ -100,7 +100,7 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
         // Copy effects end as it leaves (rule 400.7): it is its own card again.
         if (leaving.copied) leaving.source = leaving.uncopied;
         // Off the battlefield it is its whole card again, front face (rule 712.8a).
-        if (leaving.transformed || leaving.manifested || leaving.bestowed) leaving.source = leaving.whole_card;
+        if (leaving.transformed || leaving.manifested || leaving.bestowed || leaving.creature_elsewhere) leaving.source = leaving.whole_card;
     }
     card_instance object = remove_card(b, from);
     if (from.area == zone::exile) {   // a new object from now on: nothing is linked to it (rules 400.7, 607.2a)
@@ -205,6 +205,13 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 incoming.uncopied = incoming.source;
                 incoming.source = card_ref{to.copy_of};
                 incoming.copied = true;
+            }
+            if (incoming.source->creature_elsewhere) {   // MTGO cube (Grist)
+                if (!incoming.copied) {
+                    incoming.whole_card = incoming.source;
+                    incoming.creature_elsewhere = true;
+                }
+                incoming.source = card_ref{battlefield_form(incoming.source)};
             }
             for (const auto& [kind, amount] : incoming.source->entering_counters) incoming.counters[kind] += amount;
             incoming.x = std::max(to.x, 0);

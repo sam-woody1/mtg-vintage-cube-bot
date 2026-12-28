@@ -4444,6 +4444,15 @@ INSERT INTO card_types VALUES (1638, 'Creature');
 INSERT INTO card_subtypes VALUES (1638, 'Vampire'), (1638, 'Shapeshifter');
 INSERT INTO card_keywords VALUES (1638, 'lifelink');
 
+-- Voq, Torchbearer (CubeAdditions.txt line 41) https://scryfall.com/card/trc/63/voq-torchbearer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1639, 'Voq, Torchbearer', '{3}{B}', 'Menace
+ChoH''a'' — You may have Voq enter as a copy of a creature card in a graveyard, except he''s a Klingon Spy in addition to his other types and has menace.', 4, 3, NULL);
+INSERT INTO card_types VALUES (1639, 'Creature');
+INSERT INTO card_supertypes VALUES (1639, 'Legendary');
+INSERT INTO card_subtypes VALUES (1639, 'Klingon'), (1639, 'Spy');
+INSERT INTO card_keywords VALUES (1639, 'menace');
+
 -- Bonecrusher Giant // Stomp (CubeAdditions.txt line 42) https://scryfall.com/card/clb/781/bonecrusher-giant-stomp
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1640, 'Bonecrusher Giant', '{2}{R}', 'Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell''s controller.', 4, 3, NULL);
@@ -4478,6 +4487,16 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {T}: Add {R}.
 {3}{R}: Until end of turn, this land becomes a 3/2 red Goblin creature with "Whenever this creature attacks, create a 1/1 red Goblin creature token that''s tapped and attacking." It''s still a land.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1643, 'Land');
+
+-- Detective's Phoenix (CubeAdditions.txt line 46) https://scryfall.com/card/mh3/116/detectives-phoenix
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1644, 'Detective''s Phoenix', '{2}{R}', 'Bestow—{R}, Collect evidence 6. (To pay this bestow cost, pay {R} and exile cards with total mana value 6 or greater from your graveyard.)
+Flying, haste
+Enchanted creature gets +2/+2 and has flying and haste.
+You may cast this card from your graveyard using its bestow ability.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1644, 'Enchantment'), (1644, 'Creature');
+INSERT INTO card_subtypes VALUES (1644, 'Phoenix');
+INSERT INTO card_keywords VALUES (1644, 'flying'), (1644, 'haste');
 
 -- Fireblast (CubeAdditions.txt line 47) https://scryfall.com/card/dmr/119/fireblast
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4628,6 +4647,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Search your library for a land card, put that card onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1664, 'Instant');
 
+-- Dr. Leonard "Bones" McCoy (CubeAdditions.txt line 67) https://scryfall.com/card/trk/197/dr-leonard-bones-mccoy
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1665, 'Dr. Leonard "Bones" McCoy', '{1}{G}{G}', 'Flash
+When Dr. McCoy enters, choose one —
+• Return target non-Doctor permanent card from your graveyard to your hand.
+• Choose up to one other target creature. When it dies this turn, return that card to the battlefield under its owner''s control with a +1/+1 counter on it at the beginning of the next end step.', 3, 2, NULL);
+INSERT INTO card_types VALUES (1665, 'Creature');
+INSERT INTO card_supertypes VALUES (1665, 'Legendary');
+INSERT INTO card_subtypes VALUES (1665, 'Human'), (1665, 'Doctor');
+INSERT INTO card_keywords VALUES (1665, 'flash');
+
 -- Elvish Reclaimer (CubeAdditions.txt line 68) https://scryfall.com/card/m20/169/elvish-reclaimer
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1666, 'Elvish Reclaimer', '{G}', 'This creature gets +2/+2 as long as there are three or more land cards in your graveyard.
@@ -4733,6 +4763,26 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 • Target creature gets -2/-2 until end of turn.
 • Mill three cards, then draw a card. (To mill three cards, put the top three cards of your library into your graveyard.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1680, 'Instant');
+
+-- Grist, the Hunger Tide (CubeAdditions.txt line 83) https://scryfall.com/card/dsc/220/grist-the-hunger-tide
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, loyalty)
+    VALUES (1681, 'Grist, the Hunger Tide', '{1}{B}{G}', 'As long as Grist isn''t on the battlefield, it''s a 1/1 Insect creature in addition to its other types.
++1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
+−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
+−5: Each opponent loses life equal to the number of creature cards in your graveyard.', NULL, NULL, NULL, 3);
+INSERT INTO card_types VALUES (1681, 'Planeswalker');
+INSERT INTO card_supertypes VALUES (1681, 'Legendary');
+INSERT INTO card_subtypes VALUES (1681, 'Grist');
+
+-- Nog, Ambitious Cadet (CubeAdditions.txt line 84) https://scryfall.com/card/trk/249/nog-ambitious-cadet
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1682, 'Nog, Ambitious Cadet', '{B}{G}', 'Menace
+{1}: If Nog is a Rogue, he becomes a Ferengi Scout with base power and toughness 3/4 and gains "Whenever Nog becomes tapped, surveil 2."
+{3}: If Nog is a Scout, he becomes a Ferengi Officer and gains "You may play lands from your graveyard" and "You may play an additional land on each of your turns."', 2, 2, NULL);
+INSERT INTO card_types VALUES (1682, 'Creature');
+INSERT INTO card_supertypes VALUES (1682, 'Legendary');
+INSERT INTO card_subtypes VALUES (1682, 'Ferengi'), (1682, 'Rogue');
+INSERT INTO card_keywords VALUES (1682, 'menace');
 
 -- Wight of the Reliquary (CubeAdditions.txt line 85) https://scryfall.com/card/soc/338/wight-of-the-reliquary
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

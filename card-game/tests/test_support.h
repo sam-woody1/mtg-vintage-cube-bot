@@ -292,6 +292,8 @@ void run_cube_mtgo5_tests(const std::vector<card>& deck, const std::vector<card>
 extern const std::vector<std::string> cube_mtgo5_cards_with_tests;   // cube_mtgo5_tests.cpp
 void run_cube_mtgo6_tests(const std::vector<card>& deck, const std::vector<card>& all);
 extern const std::vector<std::string> cube_mtgo6_cards_with_tests;   // cube_mtgo6_tests.cpp
+void run_cube_mtgo7_tests(const std::vector<card>& deck, const std::vector<card>& all);
+extern const std::vector<std::string> cube_mtgo7_cards_with_tests;   // cube_mtgo7_tests.cpp
 void run_companion_tests(const std::vector<card>& all);
 void run_one_off_tests(const std::vector<card>& deck, const std::vector<card>& all);   // lane X
 void run_cube_stage8a_tests(const std::vector<card>& deck, const std::vector<card>& all);

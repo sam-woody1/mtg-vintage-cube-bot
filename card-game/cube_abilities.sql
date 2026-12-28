@@ -5844,4 +5844,76 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (4632, 8, 'triggered', 'lose_life', 0, 'each_opponent', 3, NULL, NULL, 0, 'exiled_creatures'),
     (4632, 9, 'triggered', 'gain_life', 0, 'you', 3, NULL, NULL, 0, 'exiled_creatures');
 
+-- Voq, Torchbearer: Menace / You may have Voq enter as a copy of a creature card in a graveyard, except he's a Klingon
+-- Spy in addition to his other types and has menace.
+INSERT INTO card_copy_entries (card_id, copy_from, filter, add_own_subtypes, add_own_keywords)
+    VALUES (1639, 'graveyard', 'creature', 1, 1);
+
+-- Dr. Leonard "Bones" McCoy: Flash / When Dr. McCoy enters, choose one — Return target non-Doctor permanent card from
+-- your graveyard to your hand. / Choose up to one other target creature. When it dies this turn, return that card to the
+-- battlefield under its owner's control with a +1/+1 counter on it at the beginning of the next end step.
+INSERT INTO card_triggers (card_id, ability_index, event, subject, to_zone, granted) VALUES
+    (1665, 1, 'enters', 'self', NULL, 0),
+    (1665, 2, 'leaves_battlefield', 'any', 'graveyard', 1);
+INSERT INTO card_ability_modes (card_id, event, ability_index, choose_min, choose_max)
+    VALUES (1665, 'triggered', 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, mode, target_filter,
+                          target_optional, counter_kind) VALUES
+    (1665, 1, 'triggered', 'return_graveyard_to_hand', 0, 'own_graveyard_permanent', 1, 1, 'non-Doctor', NULL, NULL),
+    (1665, 2, 'triggered', 'grant_trigger', 2, 'creature', 1, 2, 'another', 1, NULL),
+    (1665, 3, 'triggered', 'schedule', 0, 'none', 2, NULL, NULL, NULL, NULL),
+    (1665, 1, 'delayed', 'return_it', 0, 'none', 2, NULL, NULL, NULL, '+1/+1');
+
+-- Nog, Ambitious Cadet: Menace / {1}: If Nog is a Rogue, he becomes a Ferengi Scout with base power and toughness 3/4 and
+-- gains "Whenever Nog becomes tapped, surveil 2." / {3}: If Nog is a Scout, he becomes a Ferengi Officer and gains "You
+-- may play lands from your graveyard" and "You may play an additional land on each of your turns." (No duration.) As for
+-- Figure of Destiny, the type change comes last.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES
+    (1682, 1, '{1}'), (1682, 2, '{3}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, gained) VALUES (1682, 1, 'becomes_tapped', 'self', 1);
+INSERT INTO card_static_abilities (card_id, position, effect, amount, condition, condition_count) VALUES
+    (1682, 1, 'play_lands_from_graveyard', 0, 'gained', 2),
+    (1682, 2, 'extra_land_plays', 1, 'gained', 2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, continuous_operation,
+                          continuous_argument, continuous_power, continuous_toughness, duration, condition,
+                          condition_filter) VALUES
+    (1682, 1, 'activated', 'apply_continuous', 0, 'self', 1, 'set_stats', NULL, 3, 4, 'indefinite', 'source_matches', 'Rogue'),
+    (1682, 2, 'activated', 'gain_ability', 1, 'self', 1, NULL, NULL, NULL, NULL, NULL, 'source_matches', 'Rogue'),
+    (1682, 3, 'activated', 'apply_continuous', 0, 'self', 1, 'set_creature_types', 'Ferengi Scout', NULL, NULL,
+         'indefinite', 'source_matches', 'Rogue'),
+    (1682, 4, 'activated', 'gain_ability', 2, 'self', 2, NULL, NULL, NULL, NULL, NULL, 'source_matches', 'Scout'),
+    (1682, 5, 'activated', 'apply_continuous', 0, 'self', 2, 'set_creature_types', 'Ferengi Officer', NULL, NULL,
+         'indefinite', 'source_matches', 'Scout'),
+    (1682, 1, 'triggered', 'surveil', 2, 'you', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Grist, the Hunger Tide: As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other
+-- types. / +1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this
+-- way, put a loyalty counter on Grist and repeat this process. / -2: You may sacrifice a creature. When you do, destroy
+-- target creature or planeswalker. / -5: Each opponent loses life equal to the number of creature cards in your graveyard.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3709, 'Black and Green Insect', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3709, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3709, 'Insect');
+INSERT INTO token_cards (card_id, colors) VALUES (3709, 'BG');
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1681, 1, 'insect_off_battlefield');
+INSERT INTO card_activated_abilities (card_id, ability_index, loyalty) VALUES
+    (1681, 1, 1), (1681, 2, -2), (1681, 3, -5);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, optional,
+                          condition, target_filter, amount_from, choice_filter) VALUES
+    (1681, 1, 'activated', 'create_token', 1, 'you', 1, 3709, NULL, NULL, NULL, NULL, NULL),
+    (1681, 2, 'activated', 'grist_mill', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1681, 1, 'activated', 'sacrifice', 1, 'you', 2, NULL, 1, NULL, NULL, NULL, 'creature'),
+    (1681, 2, 'activated', 'reflexive_trigger', 1, 'none', 2, NULL, NULL, 'if_you_did', NULL, NULL, NULL),
+    (1681, 1, 'reflexive', 'destroy', 0, 'permanent', 1, NULL, NULL, NULL, 'creature|planeswalker', NULL, NULL),
+    (1681, 1, 'activated', 'lose_life', 0, 'each_opponent', 3, NULL, NULL, NULL, NULL, 'graveyard_creatures', NULL);
+
+-- Detective's Phoenix: Bestow—{R}, Collect evidence 6. / Flying, haste / Enchanted creature gets +2/+2 and has flying and
+-- haste. / You may cast this card from your graveyard using its bestow ability.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost, collect_evidence) VALUES (1644, 1, 'bestow', '{R}', 6);
+INSERT INTO card_graveyard_casting (card_id, mana_cost, by_bestow) VALUES (1644, '{2}{R}', 1);
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument, continuous_power,
+                                   continuous_toughness) VALUES
+    (1644, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, 2, 2),
+    (1644, 2, 'grant_keyword', 'attached', 'grant_keyword', 'flying', NULL, NULL),
+    (1644, 3, 'grant_keyword', 'attached', 'grant_keyword', 'haste', NULL, NULL);
+
 COMMIT;

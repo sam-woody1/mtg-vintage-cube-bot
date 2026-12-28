@@ -59,6 +59,7 @@ struct permanent : card_instance {
     // Transformed: its back face is up (`source` is that face) and `whole_card` is the card, which
     // is what leaves the battlefield (rule 712.8).
     bool transformed = false;
+    bool creature_elsewhere = false;   // MTGO cube (Grist): `source` is the battlefield_form of `whole_card`
     card_ref whole_card{};  // its controller may cast a copy of its prepare spell (card::face_card)
     int class_level = 1;   // a Class: its level (rule 716); a permanent that changes zones starts at 1 again
     std::vector<int> exhausted_abilities{};        // exhaust: activated abilities (by index) already used

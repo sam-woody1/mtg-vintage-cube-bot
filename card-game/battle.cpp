@@ -355,9 +355,15 @@ static std::optional<extra_costs> chosen_extra_costs(const card& definition, con
 // card in the caster's graveyard other than the spell itself. Escape may also exile cards that another of
 // its costs puts there (Underworld Breach's rulings): discarded cards and sacrificed permanents.
 static bool graveyard_exiles_fit(const Battle& b, int player, int spell_id, const card& definition, int wanted,
-                                 bool escape, int escape_types, const cost_choice& choice) {
+                                 bool escape, int escape_types, int evidence, const cost_choice& choice) {
     const int exiled = static_cast<int>(choice.exile_ids.size());
-    if (escape_types > 0 ? exiled < wanted : exiled != wanted) return false;
+    if (escape_types > 0 || evidence > 0 ? exiled < wanted : exiled != wanted) return false;
+    if (evidence > 0) {   // MTGO cube: collect evidence N (rule 701.59a)
+        int total = 0;
+        for (int id : choice.exile_ids)
+            if (const auto at = engine_detail::locate_card(b, id)) total += engine_detail::definition_at(b, *at).mana_value();
+        if (total < evidence) return false;
+    }
     if (escape_types > 0) {   // MTGO cube (Nethergoyf): "any number of other cards ... with four or more card types among them"
         unsigned types = 0;
         for (int id : choice.exile_ids)
@@ -585,7 +591,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         }))
         return false;
     if (!graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile + form.escape_exiles,
-                              form.escape_exiles > 0, form.escape_types, choice))
+                              form.escape_exiles > 0, form.escape_types, option ? option->collect_evidence : 0, choice))
         return false;
     mana_cost base = option ? option->mana : cost;
     if (kicker) base += kicker->mana;
@@ -896,7 +902,12 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
         form.escape_exiles = permission->escape_exiles;
         form.escape_types = permission->escape_types;
         form.sacrifice = permission->sacrifice_filter;
-        if (cast_spell(b, player_index, *location, spell, permission->cost, permission->exile_on_leave_stack,
+        if (permission->by_bestow) {   // MTGO cube (Detective's Phoenix)
+            const cost_option* option = choice.option != 0 ? spell.source->cost_option_at(choice.option) : nullptr;
+            if (option && option->kind == cost_option_kind::bestow &&
+                cast_spell(b, player_index, *location, spell, permission->cost, false, targets, allocation, choice, true, form))
+                return true;
+        } else if (cast_spell(b, player_index, *location, spell, permission->cost, permission->exile_on_leave_stack,
                        targets, allocation, choice, false, form))
             return true;
     }
@@ -1047,7 +1058,7 @@ bool turn_face_up(Battle& b, int player, int object_id, const std::optional<mana
     permanent* object = find_permanent(b, object_id);
     if (!object || object->controller != player || !object->manifested) return false;
     const card& real = object->whole_card;
-    if (!real.has_type(card_type::creature) || real.has_type(card_type::land) || choice.x != 0) return false;
+    if (!real.has_type(card_type::creature) || real.creature_elsewhere || real.has_type(card_type::land) || choice.x != 0) return false;
     Player& state = b.players[player];
     const auto payment = engine_detail::plan_cost_payment(state, state.life, real.cost, choice, allocation);
     if (!payment) return false;

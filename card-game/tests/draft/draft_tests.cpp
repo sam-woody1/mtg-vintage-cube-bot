@@ -250,7 +250,7 @@ void again_and_paused() {
         record.new_run(options.seed, options.rules, options.seats, json::object());
         int pauses = 0;
         std::string result;
-        for (const int stop : {5, 21, 34, 44, -1}) {   // stopped while drafting, while building, twice while playing
+        for (const int stop : {5, 21, 14, 8, -1}) {   // stopped while drafting, while building, twice while playing
             register_agent("spy", [stop](const json&) { auto a = std::make_unique<spy>(); a->stop_after = stop; return a; });
             try { result = summary(run_draft(cards(), options, &record)); } catch (const agent_unavailable&) { ++pauses; record.finish_run("paused", "limit"); }
             if (stop < 0) break;

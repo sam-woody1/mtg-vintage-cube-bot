@@ -509,7 +509,8 @@ struct lister {
             }
             const int types = definition.cast_from_graveyard && paid == &definition.cast_from_graveyard->cost
                                   ? definition.cast_from_graveyard->escape_types : 0;
-            const auto exiles = types > 0 ? type_sets(graveyard, types) : cost_sets(graveyard, exile_cost + escape);
+            const int evidence = option ? option->collect_evidence : 0;   // MTGO cube
+            const auto exiles = evidence > 0 ? evidence_sets(graveyard, evidence) : types > 0 ? type_sets(graveyard, types) : cost_sets(graveyard, exile_cost + escape);
             // Escape may exile what the other costs put into the graveyard too.
             const auto exiles_with = [&](const std::vector<int>& sacrificed, const std::vector<int>& discarded) {
                 if (escape == 0 || (sacrificed.empty() && discarded.empty())) return exiles;
@@ -607,6 +608,29 @@ struct lister {
             }
         }
         thin(result, cost_variants);
+        return result;
+    }
+
+    // MTGO cube, collect evidence: sets of graveyard cards with that total mana value that need every member, then all
+    // the cards.
+    std::vector<std::vector<int>> evidence_sets(const std::vector<int>& ids, int least) const {
+        std::map<int, int> values;
+        for (const auto& object : b.players[player].graveyard) values[object.id] = object.source->mana_value();
+        const auto total = [&](const std::vector<int>& set, int left_out) {
+            int sum = 0;
+            for (int id : set)
+                if (id != left_out) sum += values[id];
+            return sum;
+        };
+        std::vector<std::vector<int>> result;
+        for (int size = 1; size <= std::min(least, static_cast<int>(ids.size())); ++size)
+            for (auto& set : id_subsets(ids, size, size, 2000)) {
+                if (result.size() >= cost_card_sets) break;
+                if (total(set, 0) >= least &&
+                    std::none_of(set.begin(), set.end(), [&](int id) { return total(set, id) >= least; }))
+                    result.push_back(std::move(set));
+            }
+        if (total(ids, 0) >= least && std::find(result.begin(), result.end(), ids) == result.end()) result.push_back(ids);
         return result;
     }
 
@@ -971,7 +995,8 @@ struct lister {
             const int exiles = mine ? granted_escape_exiles(b, player, object.source) : 0;
             each_face(object.source, [&](const card& face, const cost_choice& form) {
                 const auto& own = face.cast_from_graveyard;   // flashback or escape
-                if (own) spells(face, object.id, false, form, make, &own->cost, own->escape_exiles);
+                if (own && own->by_bestow) spells(bestowed_definition(face), object.id, true, form, make);   // MTGO cube
+                else if (own) spells(face, object.id, false, form, make, &own->cost, own->escape_exiles);
                 if (any_card) {   // for its own cost, or an alternative to it
                     cost_choice printed = form;
                     printed.graveyard_play = own.has_value();
