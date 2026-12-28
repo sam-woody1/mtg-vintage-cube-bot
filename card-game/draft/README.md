@@ -65,4 +65,4 @@ This is a barrier against cheating, not a proof: a program of your own (`program
 
 The simulator only writes to it, and reads back nothing but answers when resuming. A draft of eight bots takes about 35 MB; `--record light` leaves out states and choices, `--record none` records nothing.
 
-Thoughts are what the model writes down for you. Neither Claude Code nor Codex gives out all of its private reasoning; what they do give is kept.
+Thoughts are the comments the model writes for you, asked for as an explanation of each choice (Fable refuses to be asked for its reasoning). Neither Claude Code nor Codex gives out all of its private reasoning; what they do give is kept.

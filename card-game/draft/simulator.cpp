@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <fstream>
 #include <future>
@@ -179,8 +180,23 @@ void draft_cards(context& run, const card_pool& pool) {
     for (int pack = 1; pack <= rules.packs; ++pack) {
         std::vector<std::vector<card_ref>> packs(static_cast<std::size_t>(rules.seats));
         for (auto& each : packs) for (int i = 0; i < rules.pack_size; ++i) each.push_back(cube[at++]);
-        for (int pick = 1; pick <= rules.pack_size; ++pick) {
-            side_by_side(rules.seats, rules.seats, [&](int seat) {   // everyone picks at the same time
+        // Everyone picks at the same time, and waits only for the neighbor who still has the next pack.
+        std::mutex mutex;
+        std::condition_variable passed_on;
+        std::vector<int> done(static_cast<std::size_t>(rules.seats));
+        bool stopped = false;
+        const auto pick_all = [&](int seat) {
+            const auto neighbor = static_cast<std::size_t>(((pack % 2 ? seat - 1 : seat + 1) + rules.seats) % rules.seats);
+            for (int pick = 1; pick <= rules.pack_size; ++pick) {
+                {
+                    std::unique_lock<std::mutex> lock(mutex);
+                    passed_on.wait(lock, [&] { return stopped || done[neighbor] >= pick - 1; });
+                    if (stopped) return;
+                }
+                const auto hand_on = [&] {
+                    { std::lock_guard<std::mutex> lock(mutex); ++done[static_cast<std::size_t>(seat)]; }
+                    passed_on.notify_all();
+                };
                 // Packs go to the left, then to the right, and so on.
                 const int moved = (pick - 1) % rules.seats;
                 auto& cards = packs[static_cast<std::size_t>(((pack % 2 ? seat - moved : seat + moved) + rules.seats) % rules.seats)];
@@ -192,7 +208,8 @@ void draft_cards(context& run, const card_pool& pool) {
                     log_pick(state, rules.seats, pack, pick, names_of(cards), cards.front()->card_name, "It was the only card left.");
                     run.save_notebook(seat);
                     cards.clear();
-                    return;
+                    hand_on();
+                    continue;
                 }
                 pick_question q;
                 q.key = "pick:" + std::to_string(pack) + ":" + std::to_string(pick);
@@ -216,8 +233,16 @@ void draft_cards(context& run, const card_pool& pool) {
                 log_pick(state, rules.seats, pack, pick, names_of(cards), (*chosen)->card_name, given.thoughts);
                 run.save_notebook(seat);
                 cards.erase(chosen);
-            });
-        }
+                hand_on();
+            }
+        };
+        side_by_side(rules.seats, rules.seats, [&](int seat) {
+            try { pick_all(seat); } catch (...) {
+                { std::lock_guard<std::mutex> lock(mutex); stopped = true; }
+                passed_on.notify_all();
+                throw;
+            }
+        });
         run.log("pack " + std::to_string(pack) + " of " + std::to_string(rules.packs) + " drafted");
     }
 }

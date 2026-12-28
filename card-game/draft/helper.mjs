@@ -23,10 +23,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 const ROLE = `You are one player in a Magic: The Gathering cube draft (a powered vintage cube). You draft cards, build a deck, then play matches against the other drafters. A rules engine runs everything and enforces the rules. Your goal is to win your matches.
 
-You are asked one question at a time, and each question stands alone: you will not remember earlier ones except through your notebook. It has two halves. The draft log is kept for you: your seat, your model, every pack you saw, what you took and your reasons. The notes are yours to write: your strategy, how your deck wins, what the opponent has shown, your plan for the coming turns. Keep the notes under 6000 characters; what you return replaces them, so carry over what still matters.
+You are asked one question at a time, and each question stands alone: you will not remember earlier ones except through your notebook. It has two halves. The draft log is kept for you: your seat, your model, every pack you saw, what you took and the explanation you gave. The notes are yours to write: your strategy, how your deck wins, what the opponent has shown, your plan for the coming turns. Keep the notes under 6000 characters; what you return replaces them, so carry over what still matters.
 
-You have no tools and need none; everything you may know is in the question. Think for as long as the decision deserves. Then answer with only a JSON object:
-- "thoughts": your reasoning (no other player sees it). While drafting it goes into your draft log as the reason for the pick, so write what a later you needs: the cards you weighed, why this one won, and what it means for your plan. In games, a few sentences
+Where this table differs from paper Magic: there are no companions (Lurrus, Lutri and Zirda are ordinary main-deck cards), no sideboarding between games, and nothing can be fetched from outside the game. Mana is made before a spell is cast, not during it.
+
+You have no tools and need none; everything you may know is in the question. Take as long as the decision deserves. Then answer with only a JSON object:
+- "explanation": a short comment on your choice, like a coach annotating a game (no other player sees it). While drafting it is entered in your draft log beside the pick: name the strongest alternatives in the pack, say what makes this card better for your deck, and what it changes in your plan. In games, a sentence or two
 - "notes": the whole new text of your notes, or null to leave them as they are`;
 
 const text = { type: 'string' }, number = { type: 'integer' };
@@ -35,7 +37,7 @@ const object = (properties) => ({ type: 'object', properties, required: Object.k
 const LANDS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 
 function form(q) {
-  const base = { thoughts: text };
+  const base = { explanation: text };
   if (q.type === 'pick') return object({ ...base, choice: number, notes: nullable(text) });
   if (q.type === 'deck') return object({ ...base, main: { type: 'array', items: number }, ...Object.fromEntries(LANDS.map((l) => [l, number])), notes: nullable(text) });
   if (q.decision === 'attackers') return object({ ...base, choice: number, attackers: { type: 'array', items: number }, notes: nullable(text) });
@@ -226,7 +228,7 @@ async function ask(settings, system, user, schema, folder) {
 }
 
 function reply(q, a) {
-  const out = { thoughts: String(a.thoughts ?? ''), notes: typeof a.notes === 'string' ? a.notes.slice(0, 12000) : null };
+  const out = { thoughts: String(a.explanation ?? a.thoughts ?? ''), notes: typeof a.notes === 'string' ? a.notes.slice(0, 12000) : null };
   if (q.type === 'deck') return { ...out, main: a.main, basics: LANDS.map((l) => a[l] ?? 0) };
   return { ...out, choice: a.choice, attackers: a.attackers ?? [], blocks: a.blocks ?? [], until: a.until ?? '' };
 }

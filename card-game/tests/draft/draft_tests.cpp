@@ -123,9 +123,9 @@ void paying() {
         check("the Mountain pays for Lightning Bolt: " + bolt, contains(bolt, "tapping Mountain") && !contains(bolt, "Island"));
     }
     {
-        mana_table t({"Volcanic Island", "Mountain"}, {"Lightning Bolt", "Counterspell"});
+        mana_table t({"Volcanic Island", "Mountain", "Mountain", "Mountain"}, {"Lightning Bolt", "Jace, the Mind Sculptor"});
         check("a basic is tapped before a dual land: " + t.find("Cast Lightning Bolt"), contains(t.find("Cast Lightning Bolt"), "tapping Mountain"));
-        check("Counterspell needs a second blue source", t.find("Cast Counterspell").empty());
+        check("Jace needs a second blue source", t.find("Cast Jace").empty());
     }
     {
         mana_table t({"Volcanic Island", "Tundra", "Forest"}, {"Ancestral Recall", "Time Walk"});
@@ -140,6 +140,16 @@ void paying() {
     {
         mana_table t({"Forest"}, {"Lightning Bolt"});
         check("nothing is offered that can't be paid for", t.find("Cast Lightning Bolt").empty());
+    }
+    {   // each dual looks like two mana until it is tapped, so X = 14 was once looked for in every order of 12 lands
+        const auto began = std::chrono::steady_clock::now();
+        mana_table t({"Volcanic Island", "Tundra", "Underground Sea", "Tropical Island", "Badlands", "Taiga", "Plateau", "Savannah", "Bayou", "Scrubland", "Mountain", "Swamp"}, {"Mind Twist", "Jace, the Mind Sculptor"});
+        std::string all;
+        for (const auto& each : options_for(t.b, 0, view_for(t.b, 0))) all += each.text + "\n";
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        check("X can use all twelve lands", contains(all, "X=11") && !contains(all, "X=12"));
+        check("a double colored cost can be paid from duals", !t.find("Cast Jace").empty());
+        check("and it is worked out quickly: " + std::to_string(seconds) + " s", seconds < 5);
     }
 }
 
