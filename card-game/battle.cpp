@@ -421,6 +421,7 @@ struct cast_form {
     bool plotted = false;     // plot: only as a sorcery, whatever would let the player cast it as an instant
     bool only_graveyard_exiled = false;   // exile_on_leave_stack replaces only going to the graveyard
     int most_mana_value = -1;             // cascade: "a spell with lesser mana value" (-1: any)
+    std::optional<target_filter> sacrifice{};   // MTGO cube: flashback's "Sacrifice a Mountain" (Lava Dart)
 };
 
 // The spell the player casts `whole` as: the card itself, its adventure (rule 715.3), its modal back
@@ -540,8 +541,9 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         if (found == definition.cost_options.end()) return false;
         buyback = &*found;
     }
-    const auto extra = chosen_extra_costs(definition, option, choice);
+    auto extra = chosen_extra_costs(definition, option, choice);
     if (!extra) return false;
+    if (form.sacrifice) extra->sacrifices.push_back({*form.sacrifice, false});
     if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
     const auto modes = chosen_modes(definition, choice);
     // Lane Q: "If this spell was kicked, ... instead": the kicker decides the mode.
@@ -609,7 +611,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
         if (choice.x < 0 || choice.x > (1 << 20) / base.x_count) return false;
         base = base.with_x(choice.x);
     }
-    mana_cost total = adjusted_spell_cost(b, player_index, definition, base);
+    mana_cost total = adjusted_spell_cost(b, player_index, definition, base, from.area == zone::hand && form.prepared_id == 0);
     if (from.area == zone::graveyard)   // lane Y (Green Goblin): generic mana only
         total.generic_cost = std::max(0, total.generic_cost - graveyard_spell_reduction(b, player_index));
     // Delve (rule 702.66a): each card exiled pays for one generic mana of the total cost.
@@ -770,17 +772,23 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
 static bool play_library_top(Battle& b, int player_index, zone_location from, const std::vector<target>& targets,
                              const std::optional<mana_pool>& allocation, const cost_choice& choice) {
     const auto& library = b.players[player_index].library;
-    if (from.player != player_index || from.index + 1 != library.size() || !may_play_from_library_top(b, player_index))
+    if (from.player != player_index || from.index + 1 != library.size() || !may_look_at_library_top(b, player_index))
         return false;
+    const bool for_life = may_play_from_library_top(b, player_index);   // Bolas's Citadel
     // Copies: the card is gone once the spell is on the stack.
     const card_ref whole = library.back().source;
     const int id = library.back().id;
     const auto identity = library.back().identity;
     if (whole->has_type(card_type::land) && !choice.back_face)
-        return plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, id, whole);
+        return for_life && plain_land_play(targets, allocation, choice) && play_land_object(b, player_index, id, whole);
     cast_form form;
     const auto spell = chosen_face(whole, choice, form);
     if (!spell) return false;
+    // MTGO cube (Mystic Forge): for its costs. With both permissions, graveyard_play says to pay the costs.
+    if (may_cast_from_library_top(b, player_index, *spell) && (!for_life || choice.graveyard_play))
+        return cast_spell(b, player_index, from, card_instance{*spell, id, identity}, (*spell)->cost, false, targets,
+                          allocation, choice, true, form);
+    if (!for_life) return false;
     form.life = (*spell)->cost.mana_value();   // X is 0 (rule 107.3b)
     return cast_spell(b, player_index, from, card_instance{*spell, id, identity}, mana_cost{}, false, targets, allocation,
                       choice, false, form);
@@ -846,6 +854,7 @@ bool cast_from_graveyard(Battle& b, int player_index, int object_id, const std::
     } else {
         cast_form form = plain;
         form.escape_exiles = permission->escape_exiles;
+        form.sacrifice = permission->sacrifice_filter;
         if (cast_spell(b, player_index, *location, spell, permission->cost, permission->exile_on_leave_stack,
                        targets, allocation, choice, false, form))
             return true;

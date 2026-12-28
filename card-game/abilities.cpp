@@ -215,6 +215,12 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         if (returned.size() != 1 || std::find(attackers.begin(), attackers.end(), returned.front()) == attackers.end())
             return false;
         ninja_planeswalker = find_permanent(b, returned.front())->attacking_planeswalker;
+    } else if (ability->return_filter) {   // MTGO cube (Quirion Ranger): exactly one permanent you control
+        const auto& returned = payment.choice.return_ids;
+        const permanent* object = returned.size() == 1 ? find_permanent(b, returned.front()) : nullptr;
+        if (!object || object->controller != player ||
+            !matches_filter(*ability->return_filter, permanent_filter_subject(b, *object), player))
+            return false;
     } else if (!payment.choice.return_ids.empty()) {
         return false;
     }
@@ -250,6 +256,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     for (int id : *sacrifices)   // lane T (boast): "the sacrificed permanent's mana value"
         if (const permanent* gone = find_permanent(b, id)) entry.cost_sacrificed_mana_value += gone->source->mana_value();
     if (ability->loyalty_x || cost_x) entry.x = payment.choice.x;
+    if (!ability->x_from_counters.empty() && source) entry.x = source->counter_count(ability->x_from_counters);
     if (ability->stays_in_graveyard) entry.hand_card_id = source_id;
     if (ability->ninjutsu) {
         entry.hand_card_id = source_id;
@@ -277,6 +284,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
     if (ability->sacrifice_source) moves.push_back({source_id, engine_detail::sacrifice_destination()});
     if (ability->return_source_to_hand) moves.push_back({source_id, {zone::hand}});
+    if (ability->exile_source) moves.push_back({source_id, {zone::exile}});
     for (int id : payment.choice.return_ids) moves.push_back({id, {zone::hand}});   // lane Y: ninjutsu
     if (ability->from_hand && !ability->ninjutsu) moves.push_back({source_id, {zone::graveyard}, true});   // discarding is the cost
     if (ability->from_graveyard && !ability->stays_in_graveyard) moves.push_back({source_id, {zone::exile}});   // "Exile this card from your graveyard"

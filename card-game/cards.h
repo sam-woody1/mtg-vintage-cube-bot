@@ -115,6 +115,9 @@ enum class effect_action {
     return_to_hand,          // a spell or permanent goes to its owner's hand
     put_from_hand,           // the player may put up to `amount` matching cards from hand onto the battlefield
     sacrifice,               // the player sacrifices `amount` matching permanents of their choice
+    // MTGO cube (Myr Battlesphere): "you may tap X untapped <choice_filter> you control. If you do, this creature gets
+    // +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking."
+    tap_chosen_for_damage,
     untap_chosen,            // the player untaps up to `amount` matching permanents they control
     return_top_graveyard_creature,   // the top creature card of your graveyard onto the battlefield
     attach,                  // attach the source Equipment to the target creature (rule 701.3)
@@ -645,6 +648,10 @@ enum class effect_condition {
     source_not_saddled,
     // Lane V (Shelldock Isle): a library has condition_count or fewer cards in it.
     library_at_most,
+    // MTGO cube: the ability's controller controlled its last chosen target ("If you controlled that permanent").
+    target_was_yours,
+    // MTGO cube: its controller has drawn condition_count or more cards this turn.
+    cards_drawn_at_least,
 };
 
 // How long an apply_continuous change lasts (until_your_next_turn aside).
@@ -820,6 +827,8 @@ struct effect {
     // Lane Y (amount_from 'one_plus_sacrificed'; search_library after a sacrifice of the same ability): only
     // cards with mana value 1 plus the sacrificed permanent's.
     bool amount_is_one_plus_sacrificed = false;
+    // MTGO cube (amount_from 'draws_minus_one'): the cards its controller has drawn this turn, minus one.
+    bool amount_is_draws_minus_one = false;
 
     effect() = default;
     // The core of every instruction. Everything else is set by name, so a new field can go anywhere.
@@ -935,10 +944,17 @@ struct activated_ability {
     // Lane R: 0, or the key of a gain_ability instruction: the permanent has this ability only once
     // that instruction of its own has resolved ("This Saga gains '{2}, {T}: ...'").
     int gained = 0;
+    bool exile_source = false;   // MTGO cube: "Exile this artifact" is part of the cost (The Echoverse Fulcrum)
+    // MTGO cube: returning one permanent you control that matches to its owner's hand is part of the cost
+    // (cost_choice::return_ids; Quirion Ranger).
+    std::optional<target_filter> return_filter{};
+    // MTGO cube: X is the number of counters of this kind on the source as the ability is activated, before
+    // its costs are paid (Engineered Explosives). Empty: no such X.
+    std::string x_from_counters{};
 };
 
 // What a mana ability's output is multiplied by when it resolves.
-enum class mana_multiplier { one, creatures_you_control, artifacts_you_control };
+enum class mana_multiplier { one, creatures_you_control, artifacts_you_control, charge_counters };
 
 // Restrictions on how mana may be spent (rule 106.6).
 enum class mana_restriction {
@@ -1044,6 +1060,7 @@ struct triggered_ability {
     bool if_cast_noncreature = false;   // lane Y: "if you've cast a noncreature spell this turn"
     bool if_gained_life = false;   // lane Y: "if you gained life this turn"
     bool if_delirium = false;   // lane Y: "if there are four or more card types among cards in your graveyard"
+    int if_cards_drawn = 0;   // MTGO cube: "if you've drawn more than one card this turn": 2 (0: none)
     bool fewer_creatures = false;
 };
 
@@ -1130,7 +1147,17 @@ enum class static_effect {
     grant_mayhem,
     // Lane Y (Gemstone Caverns): "If this card is in your opening hand and you're not the starting player, you may
     // begin the game with it on the battlefield with a luck counter on it. If you do, exile a card from your hand."
-    begins_on_battlefield
+    begins_on_battlefield,
+    // MTGO cube: spells matching spell_filter (empty: every spell) cost their `player` {amount} less, generic mana
+    // only; the second kind only spells cast from anywhere other than their hand (Bilbo).
+    cost_reduction,
+    cost_reduction_not_from_hand,
+    affinity,                // this spell costs {1} less for each permanent matching object_filter you control
+    no_legend_rule,          // the "legend rule" doesn't apply to the affected permanents
+    no_max_hand_size,        // its controller has no maximum hand size
+    // Its controller may look at the top card of their library any time, and may cast spells matching
+    // spell_filter from there for their costs (Mystic Forge).
+    cast_from_library_top
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -1141,7 +1168,10 @@ enum class static_effect {
 // linked_card_types (lane W): condition_count or more card types among the cards exiled with the source.
 enum class static_condition { none, delirium, entered_this_turn, control, hand_at_most, your_turn,
                               your_turn_with_loyalty,   // lane Y: ... and only while it has a loyalty counter
-                              level, linked_card_types };
+                              level, linked_card_types,
+                              // MTGO cube: condition_count or more cards matching condition_filter in its
+                              // controller's graveyard.
+                              graveyard_matching };
 
 struct static_ability {
     static_effect effect = static_effect::adjust_stats;
@@ -1246,6 +1276,8 @@ struct graveyard_casting {
     // Escape (rule 702.138): exiling this many other cards from your graveyard is part of the cost
     // (cost_choice::exile_ids), and the spell and the permanent it becomes have "escaped".
     int escape_exiles = 0;
+    // MTGO cube: "Flashback—Sacrifice a Mountain": sacrificing one permanent matching this is part of the cost.
+    std::optional<target_filter> sacrifice_filter{};
 };
 
 // A card's second face (card_faces): an adventure (rule 715) or a prepare spell.

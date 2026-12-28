@@ -196,7 +196,7 @@ static void show_board(const Battle& b, int acting){
             std::cout << '\n';
         }
     }
-    if (may_play_from_library_top(b, acting) && !b.players[acting].library.empty())   // lane Y (Bolas's Citadel)
+    if (may_look_at_library_top(b, acting) && !b.players[acting].library.empty())   // lane Y (Bolas's Citadel)
         std::cout << "Top card of your library: " << b.players[acting].library.back().source->card_name << " (play-top)\n";
     std::cout << "Player " << acting << "'s hand:\n";
     show_hand(b.players[acting]);
@@ -718,7 +718,8 @@ static bool do_permanent_choice(Battle& b, int player) {
     } else if (choice->purpose == permanent_choice_purpose::counters) {   // lane Q: amass
         std::cout << "Player " << player << ", choose " << choice->count << " permanent(s) to put the counters on.\n";
     } else
-        std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to untap (-1 to stop).\n";
+        std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to "
+                  << (choice->purpose == permanent_choice_purpose::tap ? "tap" : "untap") << " (-1 to stop).\n";
     for (std::size_t i = 0; i < choice->options.size(); ++i) std::cout << i << ": " << choice->options[i].name << '\n';
     const auto indexes = read_picks(choice->count, choice->min, choice->options.size());
     if (!indexes) return false;
@@ -852,7 +853,7 @@ static bool do_graveyard_cast(Battle& b, int player) {
 // "play-top": play or cast the top card of your library (lane Y, Bolas's Citadel); a card with an
 // adventure or a second castable face is asked about.
 static bool do_play_top(Battle& b, int player) {
-    if (!may_play_from_library_top(b, player) || b.players[player].library.empty()) {
+    if (!may_look_at_library_top(b, player) || b.players[player].library.empty()) {
         std::cout << "You can't play cards from the top of your library.\n";
         return true;
     }
@@ -1299,6 +1300,7 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::pay_life_or_enter_tapped: return "pay life or enter tapped";
         case zone_replacement_kind::discard_land_or_graveyard: return "discard a land card or go to the graveyard";
         case zone_replacement_kind::permanents_enter_tapped: return "permanents enter tapped";
+        case zone_replacement_kind::opponents_creatures_enter_tapped: return "enter tapped";
         case zone_replacement_kind::exile_uncast_creature: return "exile a creature that wasn't cast";
         case zone_replacement_kind::exile_opponents_graveyard_cards: return "exile a card headed to an opponent's graveyard";
         case zone_replacement_kind::exile_spell_on_exit: return "exile the spell as it leaves the stack";

@@ -92,7 +92,7 @@ std::vector<int> known_library_cards(const Battle& b, int viewer, int owner) {
     const auto& seen = b.players[owner].library_seen_by[viewer];
     std::vector<int> ids;
     // Lane Y (Bolas's Citadel): "You may look at the top card of your library any time."
-    const bool top = viewer == owner && !library.empty() && may_play_from_library_top(b, viewer);
+    const bool top = viewer == owner && !library.empty() && may_look_at_library_top(b, viewer);
     for (auto it = library.rbegin(); it != library.rend(); ++it)
         if ((top && it == library.rbegin()) || std::find(seen.begin(), seen.end(), it->id) != seen.end())
             ids.push_back(it->id);

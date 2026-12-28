@@ -247,6 +247,9 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
                 const auto rule = source.source->zone_replacements[i];
                 const bool matches =
                     rule.kind == zone_replacement_kind::permanents_enter_tapped ||
+                    (rule.kind == zone_replacement_kind::opponents_creatures_enter_tapped &&
+                     source.controller != object.controller &&
+                     (enters_as_creature() || entering().has_type(card_type::artifact))) ||
                     (rule.kind == zone_replacement_kind::exile_uncast_creature && !cast && !card.token &&
                      enters_as_creature());
                 if (matches && has_printed_abilities(b, source)) add({source.id, i + 1, rule});
@@ -332,6 +335,7 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
         case zone_replacement_kind::enter_tapped_unless_control_basic:
         case zone_replacement_kind::enter_tapped_unless_control_subtype:
         case zone_replacement_kind::permanents_enter_tapped:
+        case zone_replacement_kind::opponents_creatures_enter_tapped:
             plan.move.destination.enters_tapped = true;
             break;
         case zone_replacement_kind::enter_as_copy:

@@ -610,6 +610,7 @@ static void test_attacks(const std::vector<card>& deck, const std::vector<card>&
 
 static void run_mtgo_tests(const std::vector<card>& deck, const std::vector<card>& all) {
         run_cube_mtgo1_tests(deck, all);
+        run_cube_mtgo2_tests(deck, all);
         run_companion_tests(all);
 }
 

@@ -52,6 +52,9 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
                 return static_cast<int>(player.library.size()) <= instruction.condition_count;
             });
         case effect_condition::another_target: return true;   // lane T: resolution checks the target
+        case effect_condition::target_was_yours: return progress.target_controller == entry.controller;
+        case effect_condition::cards_drawn_at_least:
+            return b.players[entry.controller].cards_drawn_this_turn >= instruction.condition_count;
         case effect_condition::source_saddled:       // lane T
         case effect_condition::source_not_saddled: {
             const permanent* source = find_permanent(b, entry.source_object_id);
@@ -97,6 +100,14 @@ bool condition_holds(const Battle& b, const stack_entry& entry, const resolution
         }
     }
     return false;
+}
+
+// Whether this trigger's intervening if counts permanents other than the one its event was about (Roiling Canopy).
+bool if_controls_another(const stack_entry& entry) {
+    return entry.event == effect_event::triggered &&
+           std::any_of(entry.source->triggers.begin(), entry.source->triggers.end(), [&](const triggered_ability& each) {
+               return each.ability_index == entry.ability_index && each.if_controls_filter.another;
+           });
 }
 
 // A permanent about to be sacrificed, as it last existed on the battlefield (rule 608.2h).
@@ -455,6 +466,11 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::untap, count, filter))
                     return true;
                 break;
+            case effect_action::tap_chosen_for_damage:
+                if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::tap,
+                                                          std::numeric_limits<int>::max(), filter))
+                    return true;
+                break;
             case effect_action::sacrifice_unchosen:
                 if (engine_detail::start_permanent_choice(b, player, permanent_choice_purpose::keep, 0, filter))
                     return true;
@@ -546,6 +562,24 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                 for (int id : held)
                     if (auto* object = find_permanent(b, id)) engine_detail::untap_permanent(*object);
                 break;
+            case effect_action::tap_chosen_for_damage: {
+                // The event's amount is the planeswalker it attacks (0: the player).
+                const int x = static_cast<int>(held.size()), planeswalker = entry.event_amount;
+                for (int id : held) engine_detail::tap_permanent(b, id);
+                if (find_permanent(b, entry.source_object_id)) {
+                    continuous_effect stronger;
+                    stronger.target_id = entry.source_object_id;
+                    stronger.change.operation = continuous_operation::adjust_stats;
+                    stronger.change.stats = {x, 0};
+                    add_continuous_effect(b, stronger);
+                }
+                const permanent* attacked = planeswalker > 0 ? find_permanent(b, planeswalker) : nullptr;
+                if (planeswalker == 0 || (attacked && current_has_type(b, *attacked, card_type::planeswalker)))
+                    engine_detail::deal_damage(b, {{{attacked ? attacked->controller : 1 - entry.controller, planeswalker}, x,
+                                                    entry.source_object_id, entry.source->card_name,
+                                                    last_had_keyword(b, entry.source_object_id, keyword::deathtouch)}});
+                break;
+            }
             case effect_action::destroy_chosen_random: {
                 // Lane X: "Destroy one of them chosen at random" (indestructible stays, rule 702.12b).
                 const int id = held[engine_rng::below(b.rng, static_cast<std::uint32_t>(held.size()))];
@@ -1538,6 +1572,7 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::sacrifice:
         case effect_action::sacrifice_unchosen:
         case effect_action::untap_chosen:
+        case effect_action::tap_chosen_for_damage:
         case effect_action::hand_to_library_top:
             progress.players_left = recipients(b, entry, instruction, chosen);
             if (source_connives(entry, instruction)) progress.players_left = {source_controller(b, entry)};
@@ -1611,6 +1646,11 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
     } else if (instruction.amount_is_event_counters) {   // lane X: "for each +1/+1 counter on it"
         effect with_amount = instruction;
         with_amount.amount = source_counters(b, entry.event_object_id, instruction.counter_kind);
+        if (with_amount.amount > 0)
+            apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
+    } else if (instruction.amount_is_draws_minus_one) {   // MTGO cube (Proft's Eidetic Memory)
+        effect with_amount = instruction;
+        with_amount.amount = std::max(b.players[entry.controller].cards_drawn_this_turn - 1, 0);
         if (with_amount.amount > 0)
             apply_effect(b, entry.controller, with_amount, chosen, entry.id, entry.source->card_name);
     } else if (instruction.amount_is_half_life) {   // lane Y: "half your life, rounded up"
@@ -3011,7 +3051,9 @@ void engine_detail::resume_resolution(Battle& b) {
              b.players[chosen.player_index].battlefield[chosen.permanent_index].id == entry.source_object_id))
             continue;
         if (instruction.condition == effect_condition::controls_at_least &&
-            controlled_matching(b, entry.controller, instruction.condition_filter, entry.source_object_id) <
+            controlled_matching(b, entry.controller, instruction.condition_filter,
+                                // MTGO cube: a trigger's "if you control N other ...": other than what entered
+                                if_controls_another(entry) ? entry.event_object_id : entry.source_object_id) <
                 instruction.condition_count)
             continue;
         if (instruction.condition == effect_condition::source_matches) {

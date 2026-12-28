@@ -4172,11 +4172,43 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1603, 'Mana Tithe', '{W}', 'Counter target spell unless its controller pays {1}.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1603, 'Instant');
 
+-- Boomerang Basics (CubeAdditions.txt line 10) https://scryfall.com/card/tla/46/boomerang-basics
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1608, 'Boomerang Basics', '{U}', 'Return target nonland permanent to its owner''s hand. If you controlled that permanent, draw a card.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1608, 'Sorcery');
+INSERT INTO card_subtypes VALUES (1608, 'Lesson');
+
 -- Consider (CubeAdditions.txt line 11) https://scryfall.com/card/tle/157/consider
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1609, 'Consider', '{U}', 'Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)
 Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1609, 'Instant');
+
+-- Council of Reeds (CubeAdditions.txt line 12) https://scryfall.com/card/msc/28/council-of-reeds
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1610, 'Council of Reeds', '{2}{U}', 'The "legend rule" doesn''t apply to creatures you control.
+At the beginning of combat on your turn, if you''ve cast a noncreature spell this turn, create a token that''s a copy of Council of Reeds.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1610, 'Creature');
+INSERT INTO card_supertypes VALUES (1610, 'Legendary');
+INSERT INTO card_subtypes VALUES (1610, 'Human'), (1610, 'Scientist'), (1610, 'Hero');
+
+-- Emry, Lurker of the Loch (CubeAdditions.txt line 13) https://scryfall.com/card/eoc/71/emry-lurker-of-the-loch
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1611, 'Emry, Lurker of the Loch', '{2}{U}', 'Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)
+When Emry enters, mill four cards.
+{T}: Choose target artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)', 1, 2, NULL);
+INSERT INTO card_types VALUES (1611, 'Creature');
+INSERT INTO card_supertypes VALUES (1611, 'Legendary');
+INSERT INTO card_subtypes VALUES (1611, 'Merfolk'), (1611, 'Wizard');
+
+-- Geist of Saint Thalia (CubeAdditions.txt line 14) https://scryfall.com/card/fra/214/geist-of-saint-thalia
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1612, 'Geist of Saint Thalia', '{1}{U}', 'Flying
+Noncreature spells you cast cost {1} less to cast.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1612, 'Creature');
+INSERT INTO card_supertypes VALUES (1612, 'Legendary');
+INSERT INTO card_subtypes VALUES (1612, 'Spirit'), (1612, 'Cleric');
+INSERT INTO card_keywords VALUES (1612, 'flying');
 
 -- Ledger Shredder (CubeAdditions.txt line 16) https://scryfall.com/card/snc/46/ledger-shredder
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4191,6 +4223,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1615, 'Mental Note', '{U}', 'Mill two cards.
 Draw a card.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1615, 'Instant');
+
+-- Proft's Eidetic Memory (CubeAdditions.txt line 20) https://scryfall.com/card/mkm/67/profts-eidetic-memory
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1618, 'Proft''s Eidetic Memory', '{1}{U}', 'When Proft''s Eidetic Memory enters, draw a card.
+You have no maximum hand size.
+At the beginning of combat on your turn, if you''ve drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you''ve drawn this turn minus one.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1618, 'Enchantment');
+INSERT INTO card_supertypes VALUES (1618, 'Legendary');
 
 -- Thought Scour (CubeAdditions.txt line 24) https://scryfall.com/card/2x2/65/thought-scour
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4253,6 +4293,16 @@ INSERT INTO card_types VALUES (1638, 'Creature');
 INSERT INTO card_subtypes VALUES (1638, 'Vampire'), (1638, 'Shapeshifter');
 INSERT INTO card_keywords VALUES (1638, 'lifelink');
 
+-- Dead // Gone (CubeAdditions.txt line 43) https://scryfall.com/card/tsr/161/dead-gone
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1641, 'Dead', '{R}', 'Dead deals 2 damage to target creature.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1641, 'Instant');
+-- Dead // Gone, face Gone (CubeAdditions.txt line 43) https://scryfall.com/card/tsr/161/dead-gone
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, is_face)
+    VALUES (4641, 'Gone', '{2}{R}', 'Return target creature you don''t control to its owner''s hand.', NULL, NULL, NULL, 1);
+INSERT INTO card_types VALUES (4641, 'Instant');
+INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1641, 4641, 'split');
+
 -- Fireblast (CubeAdditions.txt line 47) https://scryfall.com/card/dmr/119/fireblast
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1645, 'Fireblast', '{4}{R}{R}', 'You may sacrifice two Mountains rather than pay this spell''s mana cost.
@@ -4265,6 +4315,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {R}, {T}, Sacrifice an artifact: Return target artifact card with mana value 3 or less from your graveyard to the battlefield.', 1, 2, NULL);
 INSERT INTO card_types VALUES (1647, 'Creature');
 INSERT INTO card_subtypes VALUES (1647, 'Goblin'), (1647, 'Artificer');
+
+-- Lava Dart (CubeAdditions.txt line 50) https://scryfall.com/card/mh1/134/lava-dart
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1648, 'Lava Dart', '{R}', 'Lava Dart deals 1 damage to any target.
+Flashback—Sacrifice a Mountain. (You may cast this card from your graveyard for its flashback cost. Then exile it.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1648, 'Instant');
 
 -- Monastery Swiftspear (CubeAdditions.txt line 51) https://scryfall.com/card/bro/144/monastery-swiftspear
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4365,6 +4421,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Search your library for a land card, put that card onto the battlefield, then shuffle.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1664, 'Instant');
 
+-- Elvish Reclaimer (CubeAdditions.txt line 68) https://scryfall.com/card/m20/169/elvish-reclaimer
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1666, 'Elvish Reclaimer', '{G}', 'This creature gets +2/+2 as long as there are three or more land cards in your graveyard.
+{2}, {T}, Sacrifice a land: Search your library for a land card, put it onto the battlefield tapped, then shuffle.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1666, 'Creature');
+INSERT INTO card_subtypes VALUES (1666, 'Elf'), (1666, 'Warrior');
+
 -- Exploration (CubeAdditions.txt line 69) https://scryfall.com/card/dmr/159/exploration
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1667, 'Exploration', '{G}', 'You may play an additional land on each of your turns.', NULL, NULL, NULL);
@@ -4382,6 +4445,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 INSERT INTO card_types VALUES (1669, 'Creature');
 INSERT INTO card_subtypes VALUES (1669, 'Elf'), (1669, 'Druid');
 
+-- Mole Man, Moloid Master (CubeAdditions.txt line 73) https://scryfall.com/card/msh/177/mole-man-moloid-master
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1671, 'Mole Man, Moloid Master', '{2}{G}', 'You may play lands from your graveyard.
+Landfall — Whenever a land you control enters, create a 1/1 green Minion creature token named Moloid with "Whenever this token attacks, you may mill a card."', 1, 1, NULL);
+INSERT INTO card_types VALUES (1671, 'Creature');
+INSERT INTO card_supertypes VALUES (1671, 'Legendary');
+INSERT INTO card_subtypes VALUES (1671, 'Human'), (1671, 'Villain');
+
 -- Primeval Titan (CubeAdditions.txt line 74) https://scryfall.com/card/ima/183/primeval-titan
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1672, 'Primeval Titan', '{4}{G}{G}', 'Trample
@@ -4389,6 +4460,19 @@ Whenever this creature enters or attacks, you may search your library for up to 
 INSERT INTO card_types VALUES (1672, 'Creature');
 INSERT INTO card_subtypes VALUES (1672, 'Giant');
 INSERT INTO card_keywords VALUES (1672, 'trample');
+
+-- Quirion Ranger (CubeAdditions.txt line 75) https://scryfall.com/card/mh2/285/quirion-ranger
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1673, 'Quirion Ranger', '{G}', 'Return a Forest you control to its owner''s hand: Untap target creature. Activate only once each turn.', 1, 1, NULL);
+INSERT INTO card_types VALUES (1673, 'Creature');
+INSERT INTO card_subtypes VALUES (1673, 'Elf'), (1673, 'Ranger');
+
+-- Roiling Canopy (CubeAdditions.txt line 76) https://scryfall.com/card/fra/187/roiling-canopy
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1674, 'Roiling Canopy', '', 'This land enters tapped.
+Whenever a Forest you control enters, if you control at least five other Forests, target creature you control gets +3/+3 until end of turn.
+{T}: Add {G}.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1674, 'Land');
 
 -- Tamiyo's Safekeeping (CubeAdditions.txt line 77) https://scryfall.com/card/neo/211/tamiyos-safekeeping
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4410,6 +4494,15 @@ INSERT INTO card_types VALUES (1677, 'Artifact');
 INSERT INTO card_supertypes VALUES (1677, 'Legendary');
 INSERT INTO card_subtypes VALUES (1677, 'Vehicle');
 
+-- Spider-Woman, Stunning Savior (CubeAdditions.txt line 80) https://scryfall.com/card/spm/152/spider-woman-stunning-savior
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1678, 'Spider-Woman, Stunning Savior', '{1}{W/U}', 'Flying
+Venom Blast — Artifacts and creatures your opponents control enter tapped.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1678, 'Creature');
+INSERT INTO card_supertypes VALUES (1678, 'Legendary');
+INSERT INTO card_subtypes VALUES (1678, 'Spider'), (1678, 'Human'), (1678, 'Hero');
+INSERT INTO card_keywords VALUES (1678, 'flying');
+
 -- Gloomlake Verge (CubeAdditions.txt line 81) https://scryfall.com/card/dsk/260/gloomlake-verge
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1679, 'Gloomlake Verge', '', '{T}: Add {U}.
@@ -4423,6 +4516,15 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 • Target creature gets -2/-2 until end of turn.
 • Mill three cards, then draw a card. (To mill three cards, put the top three cards of your library into your graveyard.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1680, 'Instant');
+
+-- Wight of the Reliquary (CubeAdditions.txt line 85) https://scryfall.com/card/soc/338/wight-of-the-reliquary
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1683, 'Wight of the Reliquary', '{B}{G}', 'Vigilance
+This creature gets +1/+1 for each creature card in your graveyard.
+{T}, Sacrifice another creature: Search your library for a land card, put it onto the battlefield tapped, then shuffle.', 2, 2, NULL);
+INSERT INTO card_types VALUES (1683, 'Creature');
+INSERT INTO card_subtypes VALUES (1683, 'Zombie'), (1683, 'Knight');
+INSERT INTO card_keywords VALUES (1683, 'vigilance');
 
 -- Questing Druid // Seek the Beast (CubeAdditions.txt line 88) https://scryfall.com/card/woe/234/questing-druid-seek-the-beast
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4451,6 +4553,19 @@ INSERT INTO card_supertypes VALUES (1692, 'Legendary');
 INSERT INTO card_subtypes VALUES (1692, 'Medusan'), (1692, 'Scientist');
 INSERT INTO card_keywords VALUES (1692, 'lifelink');
 
+-- Engineered Explosives (CubeAdditions.txt line 100) https://scryfall.com/card/2xm/252/engineered-explosives
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1698, 'Engineered Explosives', '{X}', 'Sunburst (This artifact enters with a charge counter on it for each color of mana spent to cast it.)
+{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1698, 'Artifact');
+
+-- Everflowing Chalice (CubeAdditions.txt line 101) https://scryfall.com/card/eoc/137/everflowing-chalice
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1699, 'Everflowing Chalice', '{0}', 'Multikicker {2} (You may pay an additional {2} any number of times as you cast this spell.)
+This artifact enters with a charge counter on it for each time it was kicked.
+{T}: Add {C} for each charge counter on this artifact.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1699, 'Artifact');
+
 -- Memnarch, the Warden (CubeAdditions.txt line 104) https://scryfall.com/card/frc/15/memnarch-the-warden
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1702, 'Memnarch, the Warden', '{10}', 'Indestructible
@@ -4467,6 +4582,20 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 Target creature gets +2/+2 until end of turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1703, 'Instant');
 
+-- Myr Battlesphere (CubeAdditions.txt line 106) https://scryfall.com/card/tdc/322/myr-battlesphere
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1704, 'Myr Battlesphere', '{7}', 'When this creature enters, create four 1/1 colorless Myr artifact creature tokens.
+Whenever this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it''s attacking.', 4, 7, NULL);
+INSERT INTO card_types VALUES (1704, 'Artifact'), (1704, 'Creature');
+INSERT INTO card_subtypes VALUES (1704, 'Myr'), (1704, 'Construct');
+
+-- Mystic Forge (CubeAdditions.txt line 107) https://scryfall.com/card/cmm/964/mystic-forge
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1705, 'Mystic Forge', '{4}', 'You may look at the top card of your library any time.
+You may cast artifact spells and colorless spells from the top of your library.
+{T}, Pay 1 life: Exile the top card of your library.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1705, 'Artifact');
+
 -- Skateboard (CubeAdditions.txt line 109) https://scryfall.com/card/tmt/178/skateboard
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1707, 'Skateboard', '{1}', 'When this Equipment enters, tap target permanent.
@@ -4474,6 +4603,13 @@ Equipped creature gets +1/+0 and has haste.
 Equip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1707, 'Artifact');
 INSERT INTO card_subtypes VALUES (1707, 'Equipment');
+
+-- The Echoverse Fulcrum (CubeAdditions.txt line 110) https://scryfall.com/card/fra/169/the-echoverse-fulcrum
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1708, 'The Echoverse Fulcrum', '{2}', 'When The Echoverse Fulcrum enters, draw a card, then discard a card.
+{5}, {T}, Exile The Echoverse Fulcrum: Destroy all creatures. Activate only as a sorcery.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1708, 'Artifact');
+INSERT INTO card_supertypes VALUES (1708, 'Legendary');
 
 -- Tormod's Crypt (CubeAdditions.txt line 112) https://scryfall.com/card/dmr/235/tormods-crypt
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

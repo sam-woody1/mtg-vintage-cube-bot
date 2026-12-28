@@ -90,8 +90,11 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
         const permanent* object = find_permanent(b, source_id);
         if (!object || object->x < ability.condition.min_source_x) return;
     }
+    // MTGO cube: 'another': other than the permanent the event is about ("at least five other Forests").
     if (ability.if_controls_count > 0 &&
-        controlled_matching(b, controller, ability.if_controls_filter) < ability.if_controls_count) return;
+        controlled_matching(b, controller, ability.if_controls_filter,
+                            ability.if_controls_filter.another ? event.object_id : 0) < ability.if_controls_count) return;
+    if (ability.if_cards_drawn > 0 && b.players[controller].cards_drawn_this_turn < ability.if_cards_drawn) return;
     if (ability.if_graveyard_count > 0 &&
         static_cast<int>(b.players[controller].graveyard.size()) < ability.if_graveyard_count) return;
     if (ability.if_delirium && !has_delirium(b, controller)) return;   // lane Y

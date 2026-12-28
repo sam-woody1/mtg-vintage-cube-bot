@@ -85,6 +85,7 @@ struct layered {
     // count and whose counters per_source_counter counts. Null for a timed effect.
     const permanent* count_source = nullptr;
     int timestamp = 0;
+    int graveyard_count = 0;   // per_graveyard: how many there are
 };
 
 // The object as the layers have made it so far, as a target filter sees it.
@@ -241,6 +242,7 @@ std::int64_t per_count(const layered& effect, const projection& object, const st
     const auto& change = *effect.change;
     if (!change.per_source_counter.empty())
         return effect.count_source ? effect.count_source->counter_count(change.per_source_counter) : 0;
+    if (change.per_graveyard) return effect.graveyard_count;
     if (!change.per_count) return 0;
     const int you = effect.count_source ? effect.count_source->controller : object.object->controller;
     std::int64_t count = 0;
@@ -447,6 +449,8 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             effect.change = &chosen_changes.back();
         }
         effect.count_source = active.source;
+        if (ability.change.per_graveyard)
+            effect.graveyard_count = graveyard_matching(b, active.source->controller, *ability.change.per_graveyard);
         if (ability.affects_self) {
             effect.target_id = active.source->id;
         } else if (ability.affects_attached) {

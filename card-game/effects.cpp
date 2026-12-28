@@ -255,6 +255,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::put_from_hand:
         case effect_action::sacrifice:
         case effect_action::untap_chosen:
+        case effect_action::tap_chosen_for_damage:
         case effect_action::hand_to_library_top:
         case effect_action::return_top_graveyard_creature:
         case effect_action::sacrifice_it:
@@ -520,7 +521,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 for (const target& each : targets) {
                     const int id = each.graveyard_id > 0 ? each.graveyard_id : each.exile_id;
                     play_permission_terms terms;
-                    terms.alternatives = terms.only_graveyard_exiled = cast->plain_cast;
+                    terms.alternatives = cast->plain_cast;
+                    terms.only_graveyard_exiled = cast->plain_cast && cast->exile_on_leave_stack;
                     grant_temporary_cast_permission(b, controller, id, cast->alternate_cost,
                                                     cast->exile_on_leave_stack, false, terms);
                 }

@@ -228,9 +228,11 @@ struct Battle {
     std::vector<granted_mana> granted_mana_abilities;
     static constexpr int granted_mana_index = 900;
 };
-// The most cards the player may keep at cleanup (rule 402.2): seven, or any number with an emblem.
+// "You have no maximum hand size": from an emblem or a permanent (Proft's Eidetic Memory).
+bool no_maximum_hand_size(const Battle& b, int player);
+// The most cards the player may keep at cleanup (rule 402.2): seven, or any number.
 inline std::size_t hand_size_limit(const Battle& b, int player) {
-    return b.players[player].no_max_hand_size ? static_cast<std::size_t>(-1) : static_cast<std::size_t>(max_hand_size);
+    return no_maximum_hand_size(b, player) ? static_cast<std::size_t>(-1) : static_cast<std::size_t>(max_hand_size);
 }
 
 

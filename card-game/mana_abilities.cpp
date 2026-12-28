@@ -274,6 +274,7 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
     std::vector<zone_move> to_graveyard;
     if (ability->discard_hand)
         for (const auto& card_in_hand : state.hand) to_graveyard.push_back({card_in_hand.id, {zone::graveyard}, true});
+    const int charge = source ? source->counter_count("charge") : 0;   // MTGO cube: before the source moves
     if (ability->sacrifice_source) to_graveyard.push_back({object_id, engine_detail::sacrifice_destination()});
     for (int id : *sacrifices) to_graveyard.push_back({id, engine_detail::sacrifice_destination()});
     if (to_graveyard.size() == 1) {
@@ -289,6 +290,8 @@ bool activate_mana_ability(Battle& b, int player, int object_id, int ability_ind
         times = engine_detail::count_controlled(b, player, card_type::creature);
     else if (ability->multiplier == mana_multiplier::artifacts_you_control)
         times = engine_detail::count_controlled(b, player, card_type::artifact);
+    else if (ability->multiplier == mana_multiplier::charge_counters)
+        times = charge;
     mana_pool produced;
     for (int i = 0; i < times; ++i) add_mana(produced, ability->options[static_cast<std::size_t>(option)]);
     // A triggered mana ability resolves at once (rule 605.1b), and its mana has no restriction.

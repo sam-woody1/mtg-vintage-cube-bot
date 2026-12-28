@@ -9,6 +9,7 @@ enum class zone_replacement_kind {
     enter_tapped_unless_control_basic,              // unless you control a basic land
     pay_life_or_enter_tapped,
     permanents_enter_tapped,
+    opponents_creatures_enter_tapped,   // MTGO cube: "Artifacts and creatures your opponents control enter tapped"
     exile_uncast_creature,
     exile_opponents_graveyard_cards,
     exile_spell_on_exit,

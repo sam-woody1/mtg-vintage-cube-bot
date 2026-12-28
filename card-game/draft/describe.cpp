@@ -98,6 +98,8 @@ std::string ability_cost(const activated_ability& a) {
     if (a.life > 0) parts.push_back("pay " + std::to_string(a.life) + " life");
     if (a.sacrifice_source) parts.push_back("sacrifice it");
     if (a.return_source_to_hand) parts.push_back("return it to hand");
+    if (a.exile_source) parts.push_back("exile it");
+    if (a.return_filter) parts.push_back("return a permanent you control to hand");
     if (a.remove_counter_count > 0) parts.push_back("remove " + std::to_string(a.remove_counter_count) + " " + a.remove_counter_kind + " counters");
     if (a.discard_cost > 0) parts.push_back("discard " + std::to_string(a.discard_cost));
     if (a.crew > 0) parts.push_back((a.saddle ? "saddle " : "crew ") + std::to_string(a.crew));

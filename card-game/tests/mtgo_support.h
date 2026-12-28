@@ -132,7 +132,9 @@ template <std::size_t N>
 void run_scenarios(const card_scenario (&table)[N], const std::vector<card>& deck, const std::vector<card>& all) {
     for (const auto& each : table) {
         try {
-            each.run(deck, all, each.name);
+            // "Front // Back" is registered by both faces' names and played by the front's.
+            const std::string whole = each.name;
+            each.run(deck, all, whole.substr(0, whole.find(" // ")));
         } catch (const std::exception& error) {
             report(false, each.name, error.what());
         }

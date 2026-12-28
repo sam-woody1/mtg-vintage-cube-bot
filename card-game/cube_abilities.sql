@@ -5286,4 +5286,151 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 
 -- No rules beyond printed keywords: Monastery Swiftspear
 
+-- MTGO Vintage Cube additions, batch 2.
+-- Geist of Saint Thalia: Flying / Noncreature spells you cast cost {1} less to cast.
+INSERT INTO card_static_abilities (card_id, position, effect, amount, spell_filter, player)
+    VALUES (1612, 1, 'cost_reduction', 1, 'noncreature', 'you');
+
+-- Emry, Lurker of the Loch: Affinity for artifacts / When Emry enters, mill four cards. / {T}: Choose target
+-- artifact card in your graveyard. You may cast that card this turn.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, object_filter)
+    VALUES (1611, 1, 'affinity', 'self', 'artifact');
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1611, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source) VALUES (1611, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, cast_permission_exile) VALUES
+    (1611, 1, 'triggered', 'mill', 4, 'you', NULL, NULL),
+    (1611, 1, 'activated', 'grant_temporary_cast', 0, 'own_graveyard_card', 'artifact', 3);
+
+-- Council of Reeds: The "legend rule" doesn't apply to creatures you control. / At the beginning of combat on
+-- your turn, if you've cast a noncreature spell this turn, create a token that's a copy of Council of Reeds.
+INSERT INTO card_static_abilities (card_id, position, effect, filter)
+    VALUES (1610, 1, 'no_legend_rule', 'creature you_control');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, if_cast_noncreature)
+    VALUES (1610, 1, 'step_begins', 'any', 'you', 'begin_combat', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1610, 1, 'triggered', 'create_token_copy', 0, 'self');
+
+-- Proft's Eidetic Memory: When this enters, draw a card. / You have no maximum hand size. / At the beginning of
+-- combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you
+-- control, where X is the number of cards you've drawn this turn minus one.
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1618, 1, 'no_max_hand_size');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step, if_cards_drawn) VALUES
+    (1618, 1, 'enters', 'self', 'any', NULL, 0),
+    (1618, 2, 'step_begins', 'any', 'you', 'begin_combat', 2);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, counter_kind,
+                          amount_from, condition, condition_count) VALUES
+    (1618, 1, 'triggered', 'draw', 1, 'you', 1, NULL, NULL, NULL, NULL, 0),
+    (1618, 1, 'triggered', 'put_counters', 0, 'creature', 2, 'you_control', '+1/+1',
+         'draws_minus_one', 'cards_drawn_at_least', 2);
+
+-- Dead // Gone: Dead deals 2 damage to target creature. // Return target creature you don't control to its
+-- owner's hand.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter) VALUES
+    (1641, 1, 'cast', 'damage', 2, 'creature', NULL),
+    (4641, 1, 'cast', 'return_to_hand', 0, 'creature', 'opponent_controls');
+
+-- Boomerang Basics: Return target nonland permanent to its owner's hand. If you controlled that permanent, draw
+-- a card.
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, condition) VALUES
+    (1608, 1, 'cast', 'return_to_hand', 0, 'permanent', 'nonland', NULL),
+    (1608, 2, 'cast', 'draw', 1, 'you', NULL, 'target_was_yours');
+
+-- Lava Dart: 1 damage to any target. / Flashback—Sacrifice a Mountain.
+INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack, sacrifice_filter)
+    VALUES (1648, '', 1, 'Mountain');
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (1648, 1, 'cast', 'damage', 1, 'any');
+
+-- Mole Man, Moloid Master: You may play lands from your graveyard. / Landfall — Whenever a land you control enters,
+-- create a 1/1 green Minion creature token named Moloid with "Whenever this token attacks, you may mill a card."
+INSERT INTO cards (id, name, rules_text, power, toughness)
+    VALUES (3701, 'Moloid', 'Whenever this token attacks, you may mill a card.', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3701, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3701, 'Minion');
+INSERT INTO token_cards (card_id, colors) VALUES (3701, 'G');
+INSERT INTO card_static_abilities (card_id, position, effect)
+    VALUES (1671, 1, 'play_lands_from_graveyard');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter) VALUES
+    (1671, 1, 'enters', 'any', 'land you_control'), (3701, 1, 'attacks', 'self', NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, token_card_id, optional) VALUES
+    (1671, 1, 'triggered', 'create_token', 1, 'you', 3701, NULL),
+    (3701, 1, 'triggered', 'mill', 1, 'you', NULL, 1);
+
+-- Wight of the Reliquary: Vigilance / +1/+1 for each creature card in your graveyard. / {T}, Sacrifice another
+-- creature: Search your library for a land card, put it onto the battlefield tapped, then shuffle.
+-- Elvish Reclaimer: +2/+2 as long as there are three or more land cards in your graveyard. / {2}, {T}, Sacrifice
+-- a land: Search your library for a land card, put it onto the battlefield tapped, then shuffle.
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_power,
+                                   continuous_toughness, object_filter, condition, condition_filter, condition_count) VALUES
+    (1683, 1, 'adjust_stats', 'self', 'adjust_stats_per_graveyard_card', 1, 1, 'creature', NULL, NULL, NULL),
+    (1666, 1, 'adjust_stats', 'self', 'adjust_stats', 2, 2, NULL, 'graveyard_matching', 'land', 3);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, sacrifice, sacrifice_filter) VALUES
+    (1683, 1, '', 1, 'another', 'creature'), (1666, 1, '{2}', 1, 'permanent', 'land');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, search_type, search_destination,
+                          search_enters_tapped) VALUES
+    (1683, 1, 'activated', 'search_library', 0, 'you', 'Land', 'battlefield', 1),
+    (1666, 1, 'activated', 'search_library', 0, 'you', 'Land', 'battlefield', 1);
+
+-- Spider-Woman, Stunning Savior: Flying / Artifacts and creatures your opponents control enter tapped.
+INSERT INTO card_zone_replacements (card_id, position, kind)
+    VALUES (1678, 1, 'opponents_creatures_enter_tapped');
+
+-- Everflowing Chalice: Multikicker {2} / Enters with a charge counter for each time it was kicked. / {T}: Add {C}
+-- for each charge counter on this artifact.
+INSERT INTO card_cost_options (card_id, position, kind, mana_cost) VALUES (1699, 1, 'multikicker', '{2}');
+INSERT INTO card_entering_counters (card_id, counter_kind, per_x) VALUES (1699, 'charge', 1);
+INSERT INTO card_mana_abilities (card_id, ability_index, produces, multiplier)
+    VALUES (1699, 1, '{C}', 'charge_counters');
+
+-- Engineered Explosives: Sunburst / {2}, Sacrifice this artifact: Destroy each nonland permanent with mana value
+-- equal to the number of charge counters on this artifact.
+INSERT INTO card_entering_counters (card_id, counter_kind, per_color_spent) VALUES (1698, 'charge', 1);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, sacrifice, x_from_counters)
+    VALUES (1698, 1, '{2}', 'source', 'charge');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
+    VALUES (1698, 1, 'activated', 'destroy', 0, 'each_permanent', 'nonland mv<=x mv>=x');
+
+-- Quirion Ranger: Return a Forest you control to its owner's hand: Untap target creature. Activate only once each
+-- turn.
+INSERT INTO card_activated_abilities (card_id, ability_index, return_filter, once_each_turn)
+    VALUES (1673, 1, 'Forest', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1673, 1, 'activated', 'untap', 0, 'creature');
+
+-- Roiling Canopy: This land enters tapped. / Whenever a Forest you control enters, if you control at least five
+-- other Forests, target creature you control gets +3/+3 until end of turn. / {T}: Add {G}.
+UPDATE cards SET produces = '{G}' WHERE id = 1674;
+INSERT INTO card_zone_replacements (card_id, position, kind) VALUES (1674, 1, 'enter_tapped');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, if_controls_count, if_controls_filter)
+    VALUES (1674, 1, 'enters', 'any', 'Forest you_control', 5, 'another Forest');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, condition, condition_filter,
+                          condition_count)
+    VALUES (1674, 1, 'triggered', 'adjust_stats', 3, 'creature', 'you_control', 'controls_at_least',
+            'another Forest', 5);
+
+-- The Echoverse Fulcrum: When this enters, draw a card, then discard a card. / {5}, {T}, Exile this: Destroy all
+-- creatures. Activate only as a sorcery.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1708, 1, 'enters', 'self');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, exile_source, sorcery_speed)
+    VALUES (1708, 1, '{5}', 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
+    (1708, 1, 'triggered', 'draw', 1, 'you'), (1708, 2, 'triggered', 'discard', 1, 'you'),
+    (1708, 1, 'activated', 'destroy', 0, 'each_creature');
+
+-- Myr Battlesphere: When this creature enters, create four 1/1 colorless Myr artifact creature tokens. / Whenever
+-- this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of
+-- turn and deals X damage to the player or planeswalker it's attacking.
+INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES
+    (1704, 1, 'enters', 'self'), (1704, 2, 'attacks', 'self');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id, choice_filter) VALUES
+    (1704, 1, 'triggered', 'create_token', 4, 'you', 1, 3700, NULL),
+    (1704, 1, 'triggered', 'tap_chosen_for_damage', 0, 'you', 2, NULL, 'Myr');
+
+-- Mystic Forge: You may look at the top card of your library any time. / You may cast artifact spells and colorless
+-- spells from the top of your library. / {T}, Pay 1 life: Exile the top card of your library.
+INSERT INTO card_static_abilities (card_id, position, effect, spell_filter)
+    VALUES (1705, 1, 'cast_from_library_top', 'artifact|colorless');
+INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, life) VALUES (1705, 1, 1, 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1705, 1, 'activated', 'exile_library_top', 1, 'you');
+
 COMMIT;

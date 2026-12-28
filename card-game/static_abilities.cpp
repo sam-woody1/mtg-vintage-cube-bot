@@ -64,6 +64,8 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
             const int level = source.counter_count("level");
             return level >= ability.condition_count && (ability.condition_max < 0 || level <= ability.condition_max);
         }
+        case static_condition::graveyard_matching:
+            return graveyard_matching(b, source.controller, ability.condition_filter) >= ability.condition_count;
         case static_condition::linked_card_types: {   // lane W: card types among the cards exiled with it
             int found = 0;
             for (const auto kind : every_card_type) {
@@ -140,6 +142,19 @@ bool graveyard_has_type(const Battle& b, int player, card_type kind) {
 }
 }
 
+int graveyard_matching(const Battle& b, int player, const target_filter& filter) {
+    const auto& graveyard = b.players[player].graveyard;
+    return static_cast<int>(std::count_if(graveyard.begin(), graveyard.end(), [&](const card_instance& each) {
+        return each.id != being_cast && matches_filter(filter, card_filter_subject(each.source, player), player);
+    }));
+}
+
+bool ignores_legend_rule(const Battle& b, const permanent& object) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::no_legend_rule && static_affects(b, active, object)) return true;
+    return false;
+}
+
 bool has_delirium(const Battle& b, int player) {
     int found = 0;
     for (const auto kind : every_card_type)
@@ -178,7 +193,24 @@ int land_plays_allowed(const Battle& b, int player) {
     return allowed;
 }
 
-mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost) {
+int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool from_hand) {
+    int total = 0;
+    for (const auto& active : active_statics(b)) {
+        const auto& ability = *active.ability;
+        if ((ability.effect == static_effect::cost_reduction ||
+             (ability.effect == static_effect::cost_reduction_not_from_hand && !from_hand)) &&
+            caster_matches(ability.player, active.source->controller, caster) &&
+            (ability.spell_filter.empty() ||
+             matches_filter(ability.spell_filter, card_filter_subject(spell, caster), active.source->controller)))
+            total += ability.amount;
+    }
+    for (const auto& ability : spell.statics)
+        if (ability.effect == static_effect::domain_cost_reduction) total += engine_detail::domain_count(b, caster);
+        else if (ability.effect == static_effect::affinity) total += controlled_matching(b, caster, ability.object_filter);
+    return total;
+}
+
+mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost, bool from_hand) {
     mana_cost result = cost;
     for (const auto& active : active_statics(b)) {
         const auto& ability = *active.ability;
@@ -193,10 +225,8 @@ mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, co
             continue;
         result.generic_cost += ability.amount;
     }
-    // The spell's own reduction, after the increases (rule 601.2f): generic mana only, never below 0.
-    for (const auto& ability : spell.statics)
-        if (ability.effect == static_effect::domain_cost_reduction)
-            result.generic_cost = std::max(0, result.generic_cost - engine_detail::domain_count(b, caster));
+    // Reductions, after the increases (rule 601.2f): generic mana only, never below 0.
+    result.generic_cost = std::max(0, result.generic_cost - spell_cost_reduction(b, caster, spell, from_hand));
     return result;
 }
 
@@ -253,6 +283,32 @@ bool may_play_from_library_top(const Battle& b, int player) {   // lane Y
     for (const auto& active : active_statics(b))
         if (active.ability->effect == static_effect::play_from_library_top && active.source->controller == player)
             return true;
+    return false;
+}
+
+bool may_look_at_library_top(const Battle& b, int player) {
+    for (const auto& active : active_statics(b))
+        if ((active.ability->effect == static_effect::play_from_library_top ||
+             active.ability->effect == static_effect::cast_from_library_top) &&
+            active.source->controller == player)
+            return true;
+    return false;
+}
+
+bool may_cast_from_library_top(const Battle& b, int player, const card& spell) {
+    if (spell.has_type(card_type::land)) return false;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::cast_from_library_top && active.source->controller == player &&
+            (active.ability->spell_filter.empty() ||
+             matches_filter(active.ability->spell_filter, card_filter_subject(spell, player), player)))
+            return true;
+    return false;
+}
+
+bool no_maximum_hand_size(const Battle& b, int player) {
+    if (b.players[player].no_max_hand_size) return true;
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::no_max_hand_size && active.source->controller == player) return true;
     return false;
 }
 

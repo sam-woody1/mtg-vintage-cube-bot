@@ -153,7 +153,7 @@ visible_player show_player(const Battle& b, int player, int viewer) {
     result.lost_life_this_turn = from.lost_life_this_turn;
     result.permanent_left_this_turn = from.permanent_left_turn == b.turn_number;
     result.cant_gain_life = from.cant_gain_life;
-    result.no_max_hand_size = from.no_max_hand_size;
+    result.no_max_hand_size = no_maximum_hand_size(b, static_cast<int>(&from - b.players));
     result.protection_from_everything = from.protection_from_everything;
     result.plays_from_graveyard = from.graveyard_play_turn == b.turn_number;
     result.graveyard_is_exiled = from.graveyard_exile_turn == b.turn_number;

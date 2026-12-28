@@ -1,5 +1,6 @@
 #include "event_choice.h"
 #include "battle.h"
+#include "static_abilities.h"
 #include "zones.h"
 
 #include <algorithm>
@@ -71,7 +72,7 @@ bool engine_detail::start_legend_rule_choice(Battle& b) {
         const int player = (b.active_player + offset) % 2;
         std::map<std::string, std::vector<int>> by_name;
         for (const auto& object : b.players[player].battlefield)
-            if (object.source->has_supertype(card_supertype::legendary) &&
+            if (object.source->has_supertype(card_supertype::legendary) && !ignores_legend_rule(b, object) &&
                 std::find(b.legend_rule_losers.begin(), b.legend_rule_losers.end(), object.id) == b.legend_rule_losers.end())
                 by_name[object.source->card_name].push_back(object.id);
         for (const auto& [name, ids] : by_name) {

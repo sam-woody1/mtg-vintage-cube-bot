@@ -79,6 +79,7 @@ std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_c
             continue;
         }
         if (!filter.empty() && !matches_filter(filter, permanent_filter_subject(b, object), chooser)) continue;
+        if (purpose == permanent_choice_purpose::tap && object.tapped) continue;
         found.push_back(&object);
     }
     return found;
@@ -154,7 +155,8 @@ int minimum(const Battle& b, const permanent_choice_request& request) {
         case permanent_choice_purpose::counters:
         case permanent_choice_purpose::opponent_permanent:   // lane X
         case permanent_choice_purpose::vote: return request.count;
-        case permanent_choice_purpose::untap: return 0;
+        case permanent_choice_purpose::untap:
+        case permanent_choice_purpose::tap: return 0;
         case permanent_choice_purpose::pile:
         case permanent_choice_purpose::proliferate: return 0;
         case permanent_choice_purpose::keep:
@@ -185,7 +187,7 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
     if (picks == 0) return false;
     // Lane V: proliferate is "any number" and an untap "up to" one: even all of them is a choice.
     if (picks == static_cast<int>(found.size()) && purpose != permanent_choice_purpose::proliferate &&
-        purpose != permanent_choice_purpose::untap) {   // no choice to make
+        purpose != permanent_choice_purpose::untap && purpose != permanent_choice_purpose::tap) {   // no choice to make
         std::vector<int> ids;
         for (const auto* object : found) ids.push_back(object->id);
         hold(b, ids);

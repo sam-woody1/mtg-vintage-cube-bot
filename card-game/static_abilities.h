@@ -53,7 +53,18 @@ int graveyard_card_types(const Battle& b, int player);
 // How many lands the player may play this turn (rule 305.2). INT_MAX for "any number".
 int land_plays_allowed(const Battle& b, int player);
 // The cost to cast this spell after increases (rule 601.2f).
-mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost);
+// `from_hand`: whether it is cast from its owner's hand (Bilbo). Reductions come after increases.
+mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost, bool from_hand = true);
+// The most generic mana static abilities would take off that spell's cost: for listing values of X.
+int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool from_hand);
+// The cards in `player`'s graveyard that match (not a card being cast from there).
+int graveyard_matching(const Battle& b, int player, const target_filter& filter);
+// The "legend rule" doesn't apply to this permanent (Council of Reeds).
+bool ignores_legend_rule(const Battle& b, const permanent& object);
+// The player may look at the top card of their library any time (Bolas's Citadel, Mystic Forge).
+bool may_look_at_library_top(const Battle& b, int player);
+// The player may cast this spell from the top of their library for its costs (Mystic Forge).
+bool may_cast_from_library_top(const Battle& b, int player, const card& spell);
 // "attacks each combat if able" (rule 508.1d).
 bool must_attack(const Battle& b, const permanent& object);
 // "You may activate its loyalty abilities any time you could cast an instant" (The Wandering Emperor).

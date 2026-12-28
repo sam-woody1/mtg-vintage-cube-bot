@@ -235,7 +235,7 @@ void remember_looks(Battle& b) {
         for (auto& object : b.exile)
             if (object.face_down && may_look_at_exiled(b, viewer, object)) object.looked_at_by[viewer] = true;
         Player& player = b.players[viewer];
-        if (player.library.empty() || !may_play_from_library_top(b, viewer)) continue;
+        if (player.library.empty() || !may_look_at_library_top(b, viewer)) continue;
         auto& seen = player.library_seen_by[viewer];
         const int top = player.library.back().id;
         if (std::find(seen.begin(), seen.end(), top) == seen.end()) seen.push_back(top);

@@ -428,6 +428,8 @@ struct lister {
         const auto& state = b.players[player];
         const bool from_graveyard = std::any_of(state.graveyard.begin(), state.graveyard.end(),
                                                 [spell_id](const card_instance& each) { return each.id == spell_id; });
+        const bool from_hand = std::any_of(state.hand.begin(), state.hand.end(),
+                                           [spell_id](const card_instance& each) { return each.id == spell_id; });
         std::vector<const cost_option*> options{nullptr};
         const cost_option* kicker = nullptr;
         const cost_option* buyback = nullptr;
@@ -488,6 +490,9 @@ struct lister {
             };
             for (const auto& cost : definition.additional_costs) add(cost);
             if (extra) add(*extra);
+            if (definition.cast_from_graveyard && paid == &definition.cast_from_graveyard->cost &&   // flashback's own
+                definition.cast_from_graveyard->sacrifice_filter)
+                requirements.push_back({*definition.cast_from_graveyard->sacrifice_filter, false});
             if (option)
                 for (int i = 0; i < option->sacrifice; ++i) requirements.push_back({option->sacrifice_filter, false});
             const auto sacrifices = sacrifice_choices(b, player, 0, requirements);
@@ -519,7 +524,8 @@ struct lister {
                 if (kicked) base += kicker->mana;
                 if (bought) base += buyback->mana;
                 std::vector<int> xs{0};
-                if (base.x_count > 0) xs = x_values((mana_available(state) + graveyard_spell_reduction(b, player)) / base.x_count, opponent_life());
+                if (base.x_count > 0) xs = x_values((mana_available(state) + graveyard_spell_reduction(b, player) +
+                                                    spell_cost_reduction(b, player, definition, from_hand)) / base.x_count, opponent_life());
                 // Lane R: kicker {X} can't have X 0.
                 if (kicked && kicker->mana.x_count > 0) xs.erase(std::remove(xs.begin(), xs.end(), 0), xs.end());
                 else if (definition.x_life_cost) xs = x_values(state.life, opponent_life());
@@ -527,7 +533,7 @@ struct lister {
                 // What delve and improvise may pay: the generic mana after taxes and reductions.
                 mana_cost raised = base;
                 raised.generic_cost += increase;
-                const int generic = std::max(0, adjusted_spell_cost(b, player, definition, raised).generic_cost -
+                const int generic = std::max(0, adjusted_spell_cost(b, player, definition, raised, from_hand).generic_cost -
                                                     (from_graveyard ? graveyard_spell_reduction(b, player) : 0));
                 for (const auto& chosen_modes : modes) {
                     // Lane Q: a kicker spell's mode follows the kicker (Tear Asunder).
@@ -749,6 +755,11 @@ struct lister {
             returns.clear();
             for (int id : unblocked_attackers(b, player)) returns.push_back({id});
         }
+        if (ability.return_filter) {   // MTGO cube: each permanent it could return
+            returns.clear();
+            for (const auto& object : state.battlefield)
+                if (permanent_matches(b, object, *ability.return_filter, player)) returns.push_back({object.id});
+        }
         std::vector<std::vector<int>> crews{{}};
         if (ability.crew > 0) crews = crew_choices(ability.crew, source_id, ability.saddle);
         if (ability.waterbend) {   // lane Y: chosen like improvise
@@ -939,16 +950,22 @@ struct lister {
                 if (ability.from_graveyard) activations(object.source, ability, object.id, nullptr);
         }
         // Lane Y (Bolas's Citadel): the top card of the library, a spell for life rather than mana.
-        if (!state.library.empty() && may_play_from_library_top(b, player)) {
+        // MTGO cube (Mystic Forge): or some spells from there for their costs.
+        if (!state.library.empty() && may_look_at_library_top(b, player)) {
+            const bool for_life = may_play_from_library_top(b, player);
             const auto& top = state.library.back();
             const card& definition = top.source;
             const mana_cost no_mana{};
             const auto make = [&](const std::vector<target>& targets, const cost_choice& choice) {
                 return graveyard_cast_action{top.id, targets, std::nullopt, choice};
             };
-            if (definition.has_type(card_type::land)) probe(graveyard_cast_action{top.id, {}, std::nullopt, {}});
+            if (for_life && definition.has_type(card_type::land)) probe(graveyard_cast_action{top.id, {}, std::nullopt, {}});
             each_face(definition, [&](const card& face, const cost_choice& form) {
-                spells(face, top.id, false, form, make, &no_mana);
+                if (for_life) spells(face, top.id, false, form, make, &no_mana);
+                if (!may_cast_from_library_top(b, player, face)) return;
+                cost_choice printed = form;
+                printed.graveyard_play = for_life;
+                spells(face, top.id, true, printed, make);
             });
         }
         for (const auto& permission : b.cast_permissions) permitted(permission);
