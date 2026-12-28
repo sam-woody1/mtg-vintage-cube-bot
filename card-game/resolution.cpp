@@ -581,7 +581,7 @@ bool continue_per_player(Battle& b, const stack_entry& entry, resolution_progres
                         ++progress.discarded_nonland;
                 for (int id : held)   // lane W: "for each card type among cards discarded this way"
                     if (const auto location = engine_detail::locate_card(b, id))
-                        for (int kind = 0; kind <= static_cast<int>(card_type::planeswalker); ++kind)
+                        for (int kind = 0; kind <= static_cast<int>(card_type::kindred); ++kind)
                             if (engine_detail::definition_at(b, *location).has_type(static_cast<card_type>(kind)))
                                 progress.discarded_types |= 1u << kind;
                 progress.discarded_cards.clear();   // lane Y: "the discarded card"
@@ -2775,6 +2775,16 @@ void engine_detail::resume_resolution(Battle& b) {
         const bool no_mill = instruction.look() && instruction.look()->mill_first &&
                              (instruction.amount_is_event_amount ? entry.event_amount : instruction.amount) >
                                  static_cast<int>(b.players[entry.controller].library.size());
+        // "You may choose a nonland card from it. If you do, ...": nobody can choose from a hand without one.
+        bool no_card = false;
+        if (instruction.action == effect_action::exile_chosen && instruction.target == target_kind::previous_target &&
+            progress.previous_target && progress.previous_target->player_index >= 0) {
+            const auto& hand = b.players[progress.previous_target->player_index].hand;
+            no_card = std::none_of(hand.begin(), hand.end(), [&](const card_instance& each) {
+                return matches_filter(instruction.card_choice(), card_filter_subject(each.source, entry.controller),
+                                      entry.controller);
+            });
+        }
         // "Do this only once each turn" (rule 603.2h): done already, for another of its triggers.
         const bool only_once = instruction.optional && entry.kind == stack_entry_kind::trigger &&
                                          std::any_of(entry.source->triggers.begin(), entry.source->triggers.end(),
@@ -2788,7 +2798,7 @@ void engine_detail::resume_resolution(Battle& b) {
         const bool done_already = only_once && done != b.optional_done_turn.end() && done->second == b.turn_number &&
                                   !progress.optional_answer;
         const bool nothing_to_do = (instruction.target == target_kind::created_token && created_token == 0) ||
-                                   (oath && !oath_applies(b, b.active_player)) || no_draw || no_mill || done_already;
+                                   (oath && !oath_applies(b, b.active_player)) || no_draw || no_mill || no_card || done_already;
         if (instruction.optional && target_legal && decider >= 0 && !choose_up_to && !counter_of_choice &&
             !nothing_to_do) {
             if (!progress.optional_answer) {

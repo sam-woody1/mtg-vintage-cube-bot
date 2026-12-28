@@ -1,0 +1,112 @@
+# Cards added after CubeList.txt, for MtgoVintageCube.txt. Append only: a card's number is 598 plus its line here,
+# so its database ID (1000 more) never changes.
+Damn
+Erode
+Mana Tithe
+Night Nurse, Healer of Heroes
+Witch Enchanter
+Astrologian's Planisphere
+Bilbo, Thief in the Night
+Boomerang Basics
+Consider
+Council of Reeds
+Emry, Lurker of the Loch
+Geist of Saint Thalia
+Into the Flood Maw
+Ledger Shredder
+Mental Note
+Murktide Regent
+Paradoxical Outcome
+Proft's Eidetic Memory
+Seasoned Cryomancer
+Sink into Stupor
+The Theorist, Jace Beleren
+Thought Scour
+Treasure Cruise
+Wan Shi Tong, Librarian
+Armus, Skin of Evil
+Beseech the Mirror
+Bloodchief's Thirst
+Cecil, Dark Knight
+Crabomination
+Damnation
+Exhume
+Graveyard Trespasser
+Harvester of Misery
+Infernal Grasp
+Iron-Shield Elf
+Nethergoyf
+Overlord of the Balemurk
+Salt Vampire
+Voq, Torchbearer
+Bonecrusher Giant
+Dead // Gone
+Delayed Blast Fireball
+Den of the Bugbear
+Detective's Phoenix
+Fireblast
+Gau, Feral Youth
+Goblin Engineer
+Lava Dart
+Monastery Swiftspear
+Monstrous Rage
+Phyrexian Dragon Engine
+Pompous Battlemage
+Q, Stacking the Deck
+Samut, Hazoret's Champion
+Seal of Fire
+Slickshot Show-Off
+Soul-Scar Mage
+Stingcaster Mage
+Tarfire
+Tasha Yar, Out of Time
+Voldaren Epicure
+Ba Sing Se
+Carnivorous Cultivator
+Crop Rotation
+Dr. Leonard "Bones" McCoy
+Elvish Reclaimer
+Exploration
+Force of Vigor
+Fyndhorn Elves
+Garruk, Curse Breaker
+Mole Man, Moloid Master
+Primeval Titan
+Quirion Ranger
+Roiling Canopy
+Tamiyo's Safekeeping
+Test of Courage
+Shorikai, Genesis Engine
+Spider-Woman, Stunning Savior
+Gloomlake Verge
+Theorix Charm
+Grist, the Hunger Tide
+Nog, Ambitious Cadet
+Wight of the Reliquary
+Escape to the Wilds
+Hit It!
+Questing Druid
+Toph, Greatest Earthbender
+Expressive Iteration
+Flame of Anor
+Riverpyre Verge
+Deliver from Chaos
+Zero, Incorporeal Sensate
+Kinnan, Bonder Prodigy
+Fabled Passage
+Talon Gates of Madara
+Agatha's Soul Cauldron
+Dark Depths
+Engineered Explosives
+Everflowing Chalice
+Grindstone
+Jeweled Amulet
+Memnarch, the Warden
+Mutagenic Growth
+Myr Battlesphere
+Mystic Forge
+Painter's Servant
+Skateboard
+The Echoverse Fulcrum
+Thespian's Stage
+Tormod's Crypt

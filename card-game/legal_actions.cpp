@@ -883,6 +883,7 @@ struct lister {
                             [](const cost_option& option) { return option.kind == cost_option_kind::plot; }))
                 probe(plot_action{object.id});
         }
+        if (state.companion) probe(companion_action{});
         for (const auto& object : state.graveyard) {
             // A land played from the graveyard (Crucible of Worlds) goes through cast_from_graveyard.
             // So does one played or cast because of "you may play lands and cast spells from your graveyard".

@@ -34,6 +34,7 @@ struct seat_state {
     std::map<int, std::pair<std::vector<std::string>, std::string>> packs;   // this round's packs as it saw them, and what it took, by pick
     std::deque<memory_entry> recent;
     std::vector<card_ref> pool, deck;
+    std::optional<card> companion;
     seat_result result;
     std::set<int> met;
 };
@@ -272,20 +273,25 @@ void build_decks(context& run, const card_pool& pool) {
                 int size = static_cast<int>(a.main.size());
                 for (int each : a.basics) { if (each < 0 || each > 100) return "basic land counts must be 0 or more"; size += each; }
                 if (size < rules.deck_size) return "the deck has " + std::to_string(size) + " cards and needs at least " + std::to_string(rules.deck_size);
-                return {};
+                if (a.companion < 0) return {};
+                if (a.companion >= static_cast<int>(state.pool.size()) || once.count(a.companion)) return "the companion must be a card of the pool that isn't in the deck, or -1";
+                std::vector<card> deck;
+                for (const card& each : deck_of(a)) deck.push_back(each);
+                return companion_problem(state.pool[static_cast<std::size_t>(a.companion)], deck);
             },
             [&](const answer& a) {
                 std::map<std::string, int> counts;
                 for (const card& each : deck_of(a)) ++counts[each.card_name];
                 std::vector<std::string> parts;
                 for (const auto& [name, count] : counts) parts.push_back((count > 1 ? std::to_string(count) + " " : "") + name);
-                return joined(parts, "; ");
+                return joined(parts, "; ") + (a.companion < 0 ? "" : "; companion: " + state.pool[static_cast<std::size_t>(a.companion)]->card_name);
             });
         state.deck = deck_of(given);
+        if (given.companion >= 0) state.companion = state.pool[static_cast<std::size_t>(given.companion)].get();
         state.result.deck = names_of(state.deck);
         std::vector<std::string> side;
         for (std::size_t i = 0; i < state.pool.size(); ++i) if (std::find(given.main.begin(), given.main.end(), static_cast<int>(i)) == given.main.end()) side.push_back(state.pool[i]->card_name);
-        state.log += "\n## Deck\n\nMain deck (" + std::to_string(state.deck.size()) + "): " + state.recent.back().choice + "\nSideboard: " + joined(side, "; ") + "\nWhy: " + (given.thoughts.empty() ? "(nothing written)" : given.thoughts) + "\n";
+        state.log += "\n## Deck\n\nMain deck (" + std::to_string(state.deck.size()) + "): " + state.recent.back().choice + "\nSideboard: " + joined(side, "; ") + (state.companion ? "\nCompanion (one of the sideboard): " + state.companion->card_name : "") + "\nWhy: " + (given.thoughts.empty() ? "(nothing written)" : given.thoughts) + "\n";
         if (run.record) run.record->deck(seat, state.result.deck, side);
         run.save_notebook(seat);
     });
@@ -320,7 +326,7 @@ played_game play(table& at, unsigned seed, int first) {
     std::array<std::vector<card>, 2> decks;
     for (std::size_t i = 0; i < 2; ++i) for (const card& each : run.seats[static_cast<std::size_t>(at.seats[i])].deck) decks[i].push_back(each);
     Battle b;
-    start_battle(b, decks[0], decks[1], seed, first);
+    start_battle(b, decks[0], decks[1], seed, first, {run.seats[static_cast<std::size_t>(at.seats[0])].companion, run.seats[static_cast<std::size_t>(at.seats[1])].companion});
     std::array<player_view, 2> views{view_for(b, 0), view_for(b, 1)};
     std::array<std::vector<std::string>, 2> events;
     std::array<waiting, 2> wait;
@@ -569,6 +575,7 @@ played_game play_one_game(const game_setup_for_agents& setup) {
     for (std::size_t i = 0; i < 2; ++i) {
         seats[i].player = std::make_unique<borrowed>(setup.agents[i]);
         seats[i].deck = setup.decks[i];
+        seats[i].companion = setup.companions[i];
     }
     context run{options, nullptr, seats};
     table at{run, {0, 1}, "game:1:1"};

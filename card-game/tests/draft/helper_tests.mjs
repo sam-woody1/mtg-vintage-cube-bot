@@ -59,9 +59,9 @@ a = await ask(game);
 check('JSON is found among other words', a.choice === 1 && a.until === 'my_main' && a.notes === null && a.calls[0].reasoning === 'long');
 check('the game message', ['SINCE YOUR LAST DECISION:\nopponent: life 20 -> 18', '1. Cast Time Walk #4', '9 Island', 'against seat 6'].every((t) => requests[0].body.messages[1].content.includes(t)));
 
-respond = (r) => stream(r, JSON.stringify({ thoughts: '', main: [0, 2], plains: 0, island: 9, swamp: 8, mountain: 0, forest: 0, notes: null }));
+respond = (r) => stream(r, JSON.stringify({ thoughts: '', main: [0, 2], companion: 1, plains: 0, island: 9, swamp: 8, mountain: 0, forest: 0, notes: null }));
 a = await ask({ ...common, type: 'deck', key: 'deck', pool: [{ text: 'A' }, { text: 'B' }, { text: 'C' }] });
-check('a deck', JSON.stringify([a.main, a.basics]) === '[[0,2],[0,9,8,0,0]]');
+check('a deck', JSON.stringify([a.main, a.basics, a.companion]) === '[[0,2],[0,9,8,0,0],1]');
 
 respond = (r, n) => (n === 1 ? stream(r, 'I take Shock!') : stream(r, good));
 a = await ask(pick);

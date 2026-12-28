@@ -11,7 +11,7 @@
 namespace {
 constexpr card_type every_card_type[] = {card_type::creature, card_type::instant, card_type::sorcery,
                                          card_type::land, card_type::artifact, card_type::enchantment,
-                                         card_type::planeswalker};
+                                         card_type::planeswalker, card_type::kindred};
 
 // A timed "loses all abilities" effect on this permanent. Statics are not consulted here, so
 // computing characteristics never loops (see the design doc).

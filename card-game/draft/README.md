@@ -38,10 +38,12 @@ It is started once for its seat and reads one JSON object a line, first `{"type"
 | Question | Holds | Answer |
 |---|---|---|
 | `pick` | `pack`, `pick`, `cards`, `pool` | `{"choice": 3}` |
-| `deck` | `pool` | `{"main": [0, 4, ...], "basics": [W, U, B, R, G]}` |
+| `deck` | `pool` | `{"main": [0, 4, ...], "basics": [W, U, B, R, G], "companion": -1}` |
 | `game` | `view`, `state` (the same in words), `events`, `options`, `decision`, `deck`, `match`, `game`, `wins`, `losses` | `{"choice": 0}` |
 
 Every question also has `key`, `seat`, `rules`, `log` (the draft log), `notes`, `recent` and `problem` (why its last answer was refused). Any answer may add `thoughts` and `notes` (new notes). After a pass, `"until": "my_main"` or `"end_of_turn"` keeps passing.
+
+`companion` is the pool number of a card with companion that isn't in `main`, or -1. The deck must meet its condition; it is then the companion in every game.
 
 An agent in C++ derives from `agent` in [agent.h](agent.h) and is added with `register_agent`. `play_one_game` plays two agents against each other without a database, for training.
 

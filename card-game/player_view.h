@@ -98,6 +98,7 @@ struct visible_player {
     // Your own hand in full. The opponent's: only the cards you are sure are there, by name and without IDs (a
     // choice from that hand lists its cards with theirs: player_view::hand_choice).
     std::vector<visible_hand_card> hand{};
+    std::optional<visible_card> companion{};   // outside the game: its owner may pay {3} for it once
     std::vector<visible_library_card> known_library{};   // the cards whose place you know, from the top
     std::vector<visible_card> graveyard{};               // the last one is on top
     std::vector<visible_permanent> battlefield{};

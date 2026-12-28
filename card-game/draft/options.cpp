@@ -48,7 +48,7 @@ bool worth_paying_for(const game_action& action) {
     return std::visit([](const auto& a) {
         using T = std::decay_t<decltype(a)>;
         return std::is_same_v<T, play_action> || std::is_same_v<T, graveyard_cast_action> || std::is_same_v<T, permitted_cast_action> ||
-               std::is_same_v<T, prepared_cast_action> || std::is_same_v<T, activate_action> || std::is_same_v<T, plot_action> || std::is_same_v<T, turn_up_action>;
+               std::is_same_v<T, prepared_cast_action> || std::is_same_v<T, activate_action> || std::is_same_v<T, plot_action> || std::is_same_v<T, turn_up_action> || std::is_same_v<T, companion_action>;
     }, action.payload);
 }
 

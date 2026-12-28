@@ -122,6 +122,7 @@ static card_type parse_card_type(std::string_view text) {
     if (text == "Artifact")    return card_type::artifact;
     if (text == "Enchantment") return card_type::enchantment;
     if (text == "Planeswalker") return card_type::planeswalker;
+    if (text == "Kindred")     return card_type::kindred;
 
     throw std::runtime_error("Unknown card type: " + std::string(text));
 }
@@ -1041,7 +1042,7 @@ static target_filter parse_target_filter(const std::string& text, bool allow_ano
     static const std::pair<const char*, card_type> types[] = {
         {"creature", card_type::creature}, {"instant", card_type::instant}, {"sorcery", card_type::sorcery},
         {"land", card_type::land}, {"artifact", card_type::artifact}, {"enchantment", card_type::enchantment},
-        {"planeswalker", card_type::planeswalker}};
+        {"planeswalker", card_type::planeswalker}, {"kindred", card_type::kindred}};
     static const std::pair<const char*, card_supertype> supertypes[] = {
         {"basic", card_supertype::basic}, {"legendary", card_supertype::legendary}, {"snow", card_supertype::snow}};
     static const std::pair<const char*, card_color> colors[] = {
@@ -2546,6 +2547,7 @@ static void validate_effect_action(const card& c, const effect& e) {
         e.action != effect_action::attach_to_source &&
         e.action != effect_action::no_life_gain &&      // lane T: "If a player is dealt damage this way"
         e.action != effect_action::exile_chosen &&      // "look at target opponent's hand. You may exile a card from it"
+        e.action != effect_action::draw &&              // "that player exiles that card, then draws a card"
         e.action != effect_action::create_token_copy)   // lane S: "a copy of it", as it last existed
         fail("target 'previous_target' works with adjust_stats, apply_continuous, put_counters, double_counters, "
              "damage, destroy, grant_trigger, untap and attach_to_source");
@@ -2563,7 +2565,7 @@ static void validate_effect_action(const card& c, const effect& e) {
             e.action != effect_action::prepare && e.action != effect_action::transform &&
             e.action != effect_action::exile_return_transformed && e.action != effect_action::cant_block &&
             e.action != effect_action::cant_be_blocked && e.action != effect_action::remove_counters_for_mana &&
-            e.action != effect_action::adapt &&   // lane Y
+            e.action != effect_action::adapt && e.action != effect_action::tap &&
             e.action != effect_action::monstrosity && e.action != effect_action::become_saddled &&   // lane T
             e.action != effect_action::endure && e.action != effect_action::gain_ability &&
             e.action != effect_action::create_token_copy &&   // lane S: "a copy of it" (Vaultborn Tyrant)
@@ -2684,7 +2686,14 @@ static void validate_effect_action(const card& c, const effect& e) {
             // Lane Q: "draw X cards, where X is the number of attacking creatures" (connive).
             if (e.amount_is_count && (e.action != effect_action::draw || e.amount != 0 || t != target_kind::you))
                 fail("amount_from 'count' on a draw is for you, with amount 0");
-            if (!reaches_players(t)) fail("draw and life effects require a player recipient");
+            // "That player exiles that card, then draws a card": the player the earlier instruction targeted.
+            if (!reaches_players(t) &&
+                !(t == target_kind::previous_target && e.action == effect_action::draw &&
+                  std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& earlier) {
+                      return (earlier.target == target_kind::player || earlier.target == target_kind::target_opponent) &&
+                             earlier.event == e.event && earlier.ability_index == e.ability_index;
+                  })))
+                fail("draw and life effects require a player recipient");
             break;
         case effect_action::skip_next_draw:
             if (!reaches_players(t) || e.amount != 0) fail("invalid draw replacement recipient or amount");
@@ -2845,7 +2854,8 @@ static void validate_effect_action(const card& c, const effect& e) {
             // "Whenever ... this turn" from a permanent's ability or a spell; 'previous_target' makes
             // it about that creature ("whenever that creature attacks ... this turn").
             if ((t != target_kind::none && t != target_kind::previous_target) ||
-                (c.is_permanent() ? e.event == effect_event::cast : e.event != effect_event::cast) ||
+                (c.is_permanent() || c.has_type(card_type::land) ? e.event == effect_event::cast
+                                                                 : e.event != effect_event::cast) ||
                 e.event == effect_event::delayed)
                 fail("grant_trigger belongs to a permanent's ability or an instant's or sorcery's own effects, "
                      "with target 'none' or 'previous_target'");
@@ -3359,9 +3369,11 @@ static void validate_effect_action(const card& c, const effect& e) {
         case effect_action::untap:
         case effect_action::tap_or_untap:
             if ((t != target_kind::creature && t != target_kind::permanent &&
-                 (t != target_kind::previous_target || e.action != effect_action::untap)) ||
+                 (t != target_kind::previous_target || e.action != effect_action::untap) &&
+                 (t != target_kind::self || e.action != effect_action::tap)) ||
                 e.amount != 0)
-                fail("tap, untap and tap_or_untap need a chosen creature or permanent target and amount 0");
+                fail("tap, untap and tap_or_untap need a chosen creature or permanent target and amount 0 (tap may "
+                     "have target 'self', untap 'previous_target')");
             // Switching is the same as choosing to tap or untap only when doing nothing is allowed too.
             if (e.action == effect_action::tap_or_untap && !e.optional) fail("tap_or_untap is a 'you may' (optional 1)");
             break;
@@ -4978,7 +4990,7 @@ static void validate_card(const card& c) {
             const bool permanent_target = earlier && (earlier->target == target_kind::creature ||
                                                       earlier->target == target_kind::permanent);
             // "Look at target opponent's hand. You may exile a card from it": the player.
-            const bool player_target = e.action == effect_action::exile_chosen;
+            const bool player_target = e.action == effect_action::exile_chosen || e.action == effect_action::draw;
             if (player_target ? !earlier || !one_player(earlier->target)
                               : !permanent_target && !(earlier && earlier->target == target_kind::any && (e.action == effect_action::damage ||
                                                                                     e.action == effect_action::no_life_gain)))
@@ -5347,6 +5359,19 @@ std::vector<card> load_all_cards(const std::string& database_path) {
             }
         }
     }
+    if (require_table(db.get(), "card_companions")) {
+        auto rows = prepare(db.get(), "SELECT * FROM card_companions ORDER BY card_id;");
+        const named_row row(rows.get());
+        while (next_row(db.get(), rows.get())) {
+            auto& c = card_for_id(cards, index_by_id, sqlite3_column_int(rows.get(), row.index("card_id")), "card_companions");
+            const auto condition = row.text("condition");
+            if (condition == "permanents_mv_at_most") c.companion = card::companion_condition::permanents_mv_at_most;
+            else if (condition == "nonland_names_differ") c.companion = card::companion_condition::nonland_names_differ;
+            else if (condition == "permanents_have_activated_abilities") c.companion = card::companion_condition::permanents_have_activated_abilities;
+            else throw std::runtime_error(c.card_name + ": unknown companion condition " + condition);
+            c.companion_amount = sqlite3_column_int(rows.get(), row.index("amount"));
+        }
+    }
     // Lane V: "As this enters, choose a player / a card name / a basic land type" (rule 614.12).
     if (require_table(db.get(), "card_entry_choices")) {
         auto rows = prepare(db.get(), "SELECT * FROM card_entry_choices ORDER BY card_id;");
@@ -5619,7 +5644,8 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         for (const auto& ability : c.triggers) c.final_chapter = std::max(c.final_chapter, ability.condition.chapter);
         if (c.final_chapter > 0) c.entering_counters.emplace_back("lore", 1);
     }
-    for (const card& c : cards) {
+    std::string problems;   // every card refused, one per line
+    for (const card& c : cards) try {
         validate_card(c);
         const auto overload = std::count_if(c.cost_options.begin(), c.cost_options.end(), [](const cost_option& option) {
             return option.kind == cost_option_kind::overload;   // lane Y
@@ -5635,7 +5661,10 @@ std::vector<card> load_all_cards(const std::string& database_path) {
         if (bestow > 1 || (bestow == 1 && (!c.has_type(card_type::enchantment) || !c.has_type(card_type::creature))))
             throw std::runtime_error(c.card_name + ": bestow is an enchantment creature's one alternative cost");
         if (bestow == 1) validate_card(bestowed_definition(c));
+    } catch (const std::exception& error) {
+        problems += (problems.empty() ? "" : "\n") + std::string(error.what());
     }
+    if (!problems.empty()) throw std::runtime_error(problems);
     resolve_token_definitions(cards, index_by_id);
     // Each front carries its face's definition (tokens it creates included).
     if (require_table(db.get(), "card_faces")) {

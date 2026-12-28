@@ -553,6 +553,8 @@ std::vector<std::string> nameable_cards(const Battle& b, int chooser, const targ
     const Player& opponent = b.players[1 - chooser];
     add_all(b.players[chooser].library);
     add_all(b.players[chooser].hand);
+    for (const auto& player : b.players)
+        if (player.companion) add(player.companion->source, player.companion->identity.owner);
     for (const auto& each : opponent.hand)
         if (std::count(opponent.hand_seen_by_opponent.begin(), opponent.hand_seen_by_opponent.end(), each.id))
             add(each.source, each.identity.owner);

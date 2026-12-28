@@ -162,6 +162,7 @@ static void show_board(const Battle& b, int acting){
                   << b.players[i].library.size() << " cards in library"
                   << (b.monarch == i ? ", the monarch" : "") << "):\n";
         show_battlefield(b, b.players[i]);
+        if (b.players[i].companion) std::cout << "  Companion (outside the game): " << b.players[i].companion->source->card_name << "\n";
         if (!b.players[i].graveyard.empty()) {
             std::cout << "  Graveyard:\n";
             for (const auto& object : b.players[i].graveyard) {
@@ -1078,7 +1079,7 @@ static bool do_priority(Battle& b, int player){
                  "activate <battlefield index> <ability index>, cast-graveyard <card ID> (or play a land from it), play-top, ninjutsu <hand index> <battlefield index>, "
                  "activate-graveyard <card ID> <ability index>, "
                  "cast-permitted <card ID>, adventure <hand index>, back-face <hand index>, cast-prepared <battlefield index>, "
-                 "plot <hand index>, pass\n> ";
+                 "plot <hand index>, companion, pass\n> ";
     std::string cmd;
     if(!(std::cin >> cmd)) return false;
 
@@ -1121,6 +1122,9 @@ static bool do_priority(Battle& b, int player){
         if (!read_int(i)) return false;
         if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || !plot_card(b, player, p.hand[i].id))
             std::cout << "Can't plot that card now.\n";
+        return true;
+    } else if (cmd == "companion") {   // pay {3}: your companion goes to your hand
+        if (!companion_to_hand(b, player)) std::cout << "You have no companion to take, or can't pay {3} for it now.\n";
         return true;
     } else if (cmd == "cast-prepared") {
         return do_prepared_cast(b, player);
@@ -1406,12 +1410,14 @@ static bool do_combat_damage(Battle& b) {
 int main(int argc, char* argv[]){
     Battle b;
     try {
-        if (argc > 2) {
-            std::cerr << "Usage: card-game [deck name]\n";
+        if (argc > 3) {
+            std::cerr << "Usage: card-game [deck name [companion]]\n";
             return 1;
         }
-        const auto deck = load_deck("cards.db", argc == 2 ? argv[1] : "Red Green Starter");
-        start_battle(b, deck, deck, std::random_device{}());
+        const auto deck = load_deck("cards.db", argc >= 2 ? argv[1] : "Red Green Starter");
+        companion_choices companions;
+        if (argc == 3) companions = {load_card("cards.db", argv[2]), load_card("cards.db", argv[2])};
+        start_battle(b, deck, deck, std::random_device{}(), 0, companions);
     } catch (const std::exception& e){
         std::cout << "Could not load deck: " <<e.what() << "\n";
         return 1;

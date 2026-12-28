@@ -7,7 +7,7 @@
 namespace draft {
 namespace {
 const char* const colors = "WUBRG";
-const char* const type_names[] = {"Creature", "Instant", "Sorcery", "Land", "Artifact", "Enchantment", "Planeswalker"};
+const char* const type_names[] = {"Creature", "Instant", "Sorcery", "Land", "Artifact", "Enchantment", "Planeswalker", "Kindred"};
 const char* const supertype_names[] = {"Basic", "Legendary", "Snow", "World", "Ongoing"};
 const char* const keyword_names[] = {
     "flying", "haste", "trample", "vigilance", "deathtouch", "reach", "defender", "menace", "lifelink", "indestructible",
@@ -15,7 +15,7 @@ const char* const keyword_names[] = {
     "can't be blocked", "shadow", "storm", "persist", "infect", "can't be countered", "flash (sacrificed later)",
     "reconfigure", "devoid", "cascade", "ascend", "improvise", "daybound", "nightbound"};
 static_assert(std::size(keyword_names) == static_cast<std::size_t>(keyword::nightbound) + 1, "a name for each keyword");
-static_assert(std::size(type_names) == static_cast<std::size_t>(card_type::planeswalker) + 1, "a name for each type");
+static_assert(std::size(type_names) == static_cast<std::size_t>(card_type::kindred) + 1, "a name for each type");
 
 std::string join(const std::vector<std::string>& parts, const char* between = ", ") {
     std::string out;
@@ -282,6 +282,10 @@ std::string state_text(const player_view& view) {
             }
             out << (mine ? "  Hand: " : "  Known cards in hand: ") << join(parts) << "\n";
         }
+        if (p.companion) {
+            note(*p.companion);
+            out << "  Companion, outside the game: " << p.companion->name << (mine ? " (once, any time you could cast a sorcery, you may pay {3} to put it into your hand)" : "") << "\n";
+        }
         out << "  Battlefield:" << (p.battlefield.empty() ? " empty\n" : "\n");
         for (const auto& each : p.battlefield) {
             note(each);
@@ -398,6 +402,7 @@ json state_json(const player_view& view) {
             object.set("counters", counters);
             battlefield.push(object);
         }
+        if (p.companion) player.set("companion", card_json(*p.companion));
         player.set("hand", hand).set("known_library", library).set("graveyard", graveyard).set("battlefield", battlefield);
         players.push(player);
     }
@@ -526,6 +531,10 @@ struct action_writer {
         return same ? "Keep the copy's targets" : "New targets for the copy:" + targets_text(view, objects, a.targets, {});
     }
     std::string operator()(const plot_action& a) const { return "Plot " + objects.name(a.object_id); }
+    std::string operator()(const companion_action&) const {
+        const auto& mine = view.players[static_cast<std::size_t>(view.viewer)].companion;
+        return "Pay {3} to put your companion " + (mine ? mine->name : std::string()) + " into your hand";
+    }
     std::string operator()(const begin_action& a) const { return "Begin the game with " + objects.name(a.object_id) + " on the battlefield" + (a.exile_id > 0 ? ", exiling " + objects.name(a.exile_id) : ""); }
     std::string operator()(const turn_up_action& a) const { return "Turn " + objects.name(a.object_id) + " face up" + cost_text(objects, a.choice, nullptr); }
 };
@@ -596,6 +605,7 @@ std::vector<std::string> events_between(const player_view& before, const player_
         const auto& old = before.players[static_cast<std::size_t>(player)];
         const auto& now = after.players[static_cast<std::size_t>(player)];
         const auto them = who(after, player);
+        if (old.companion && !now.companion) say(them + " put the companion " + old.companion->name + " into hand");
         std::set<int> old_graveyard;
         for (const auto& each : old.graveyard) old_graveyard.insert(each.id);
         for (const auto& each : now.graveyard) if (!old_graveyard.count(each.id)) say(each.name + " went to " + whose(after, player) + " graveyard");

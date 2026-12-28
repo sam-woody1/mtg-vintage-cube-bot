@@ -53,6 +53,8 @@ struct trigger_action {
 struct copy_action { int request_id; std::vector<target> targets{}; };
 // Lane U: plot a hand card (a special action, plot_card).
 struct plot_action { int object_id; std::optional<mana_pool> allocation{}; };
+// Pay {3} and put your companion into your hand (a special action, companion_to_hand).
+struct companion_action { std::optional<mana_pool> allocation{}; };
 struct pass_action {};
 struct play_action {
     int object_id;   // a card in the player's hand
@@ -109,7 +111,7 @@ using action_payload = std::variant<keep_action, mulligan_action, bottom_action,
     damage_action, discard_action, game_event_action, mana_action, look_action, hand_choice_action, optional_action,
     color_action,
     payment_action, permanent_choice_action, prepared_cast_action, copy_action, plot_action,
-    begin_action, turn_up_action>;
+    begin_action, turn_up_action, companion_action>;
 
 struct game_action {
     int player;
@@ -120,6 +122,7 @@ struct game_setup {
     std::array<std::vector<card>, 2> decks;
     unsigned seed = 0;
     int starting_player = 0;
+    companion_choices companions{};
 };
 
 // Identifies the next decision and its player. Automatic advances use player -1.

@@ -5,7 +5,7 @@
 void run_cube_catalog_tests() {
     std::cout << "SQL cube registry and gameplay eligibility\n";
     const auto registry = load_cube_catalog("cards.db");
-    CHECK(registry.size() == 552);
+    CHECK(registry.size() == 662);   // CubeList.txt's 552 and CubeAdditions.txt's 110
     std::set<std::string> identities;
     std::set<std::string> linked;
     int last_line = 0;
@@ -22,7 +22,7 @@ void run_cube_catalog_tests() {
         CHECK(row.source_line > last_line && row.oracle_id.size() == 36 && !row.reference_url.empty());
         last_line = row.source_line;
         if (row.gameplay_card_id) {
-            // Cube cards use ID 1000 + their CubeList.txt line.
+            // Cube cards use ID 1000 + their number: their CubeList.txt line, or 598 + their CubeAdditions.txt line.
             CHECK(*row.gameplay_card_id == 1000 + row.source_line);
             linked.insert(row.canonical_name);
             // A card with a second face is named for both ("Brazen Borrower // Petty Theft").
@@ -92,6 +92,7 @@ void run_cube_catalog_tests() {
     all_tested.insert(all_tested.end(), cube_stage7z_cards_with_tests.begin(), cube_stage7z_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage8a_cards_with_tests.begin(), cube_stage8a_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage8b_cards_with_tests.begin(), cube_stage8b_cards_with_tests.end());
+    all_tested.insert(all_tested.end(), cube_mtgo1_cards_with_tests.begin(), cube_mtgo1_cards_with_tests.end());
     const std::set<std::string> tested(all_tested.begin(), all_tested.end());
     CHECK(tested.size() == all_tested.size());
     CHECK(linked == tested);

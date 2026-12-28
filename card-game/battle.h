@@ -6,6 +6,8 @@
 #include "zone_replacements.h"
 #include "damage.h"
 #include "draws.h"
+#include <array>
+#include <optional>
 #include <random>
 #include <set>
 
@@ -267,8 +269,16 @@ bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_po
 // spell's mana cost and timing). Doing so makes the permanent unprepared.
 bool cast_prepared(Battle& b, int player, int permanent_id, const std::vector<target>& targets = {},
                    const std::optional<mana_pool>& allocation = std::nullopt, const cost_choice& choice = {});
+// `companions`: each player's chosen companion (rule 103.2b), a card that isn't in the deck. Throws
+// std::invalid_argument if a deck doesn't meet its companion's condition.
+using companion_choices = std::array<std::optional<card>, 2>;
 void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, unsigned seed,
-                  int starting_player = 0);
+                  int starting_player = 0, const companion_choices& companions = {});
+// Why this card can't be the companion of a player with this starting deck; empty if it can.
+std::string companion_problem(const card& companion, const std::vector<card>& deck);
+// Rule 116.2g, a special action: once a game, any time they could cast a sorcery, a player may pay {3} and put
+// their companion from outside the game into their hand.
+bool companion_to_hand(Battle& b, int player, const std::optional<mana_pool>& allocation = std::nullopt);
 bool keep_hand(Battle& b, int player_index);
 bool mulligan(Battle& b, int player_index);
 // Lane Y (rule 103.6): once both hands are kept, the player who isn't the starting player may begin the game with a

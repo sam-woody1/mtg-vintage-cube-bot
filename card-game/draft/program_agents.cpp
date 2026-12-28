@@ -204,6 +204,7 @@ private:
         a.choice = reply["choice"].as_int(-1);
         for (const auto& each : reply["main"].items()) a.main.push_back(each.as_int(-1));
         for (std::size_t i = 0; i < 5 && i < reply["basics"].items().size(); ++i) a.basics[i] = reply["basics"].items()[i].as_int(-1);
+        a.companion = reply["companion"].as_int(-1);
         for (const auto& each : reply["attackers"].items()) a.attackers.push_back(each.as_int(-1));
         for (const auto& each : reply["blocks"].items()) a.blocks.push_back({each["blocker"].as_int(-1), each["attacker"].as_int(-1)});
         a.until = reply["until"].as_text();

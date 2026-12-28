@@ -447,7 +447,8 @@ enum class card_type {
     land,
     artifact,
     enchantment,
-    planeswalker
+    planeswalker,
+    kindred      // rule 308: only with another card type; it counts as a card type of its own
 };
 
 enum class card_supertype { basic, legendary, snow, world, ongoing };
@@ -1377,6 +1378,10 @@ struct card{
         bool look_opponent_hand = false;    // card_name: "look at an opponent's hand, then choose"
     };
     std::optional<entry_choice_rule> entry_choice{};
+    // Companion (card_companions; rule 702.139): what the starting deck must be like. See companion_problem.
+    enum class companion_condition { none, permanents_mv_at_most, nonland_names_differ, permanents_have_activated_abilities };
+    companion_condition companion = companion_condition::none;
+    int companion_amount = 0;
     std::vector<draw_rule> draw_replacements{};
     bool doesnt_untap = false;   // "doesn't untap during your untap step"
     // Static abilities (card_static_abilities; rule 604): active while it is on the battlefield.

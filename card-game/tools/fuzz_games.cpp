@@ -146,6 +146,29 @@ std::vector<std::string> pair_deck(const card_pool& pool, unsigned number) {
     return deck;
 }
 
+// A companion of the deck's colors, whenever one may go with the deck (each of them now and then).
+std::string random_companion(const card_pool& pool, const std::vector<std::string>& deck, std::mt19937& rng) {
+    std::vector<card> cards;
+    color_mask colors = 0;
+    for (const auto& name : deck) {
+        cards.push_back(pool.by_name.at(name));
+        colors |= printed_colors(cards.back());
+    }
+    std::vector<std::string> able{""};
+    for (const auto& each : pool.cube)
+        if (each.companion != card::companion_condition::none && (printed_colors(each) & ~colors) == 0 &&
+            std::find(deck.begin(), deck.end(), each.card_name) == deck.end() && companion_problem(each, cards).empty())
+            able.push_back(each.card_name);
+    return able[rng() % able.size()];
+}
+
+companion_choices companion_cards(const card_pool& pool, const std::array<std::string, 2>& names) {
+    companion_choices result;
+    for (std::size_t seat = 0; seat < 2; ++seat)
+        if (!names[seat].empty()) result[seat] = pool.by_name.at(names[seat]);
+    return result;
+}
+
 std::vector<card> deck_cards(const card_pool& pool, const std::vector<std::string>& names) {
     std::vector<card> result;
     for (const auto& name : names) {
@@ -204,6 +227,7 @@ std::string check_state(const Battle& b, const std::set<int>& starting_cards) {
         for (const auto& each : p.library) object(each.id, each.identity, "library");
         for (const auto& each : p.hand) object(each.id, each.identity, "hand");
         for (const auto& each : p.graveyard) object(each.id, each.identity, "graveyard");
+        if (p.companion) object(p.companion->id, p.companion->identity, "companion");
         for (const auto& each : p.battlefield) {
             object(each.id, each.identity, "battlefield");
             if (each.controller != seat) problem = each.source->card_name + " controlled by the wrong seat";
@@ -268,6 +292,7 @@ std::string digest(const Battle& b) {
 struct game_record {
     unsigned seed = 0;
     std::array<std::vector<std::string>, 2> decks;
+    std::array<std::string, 2> companions;   // empty: none
     game_setup setup;
     std::vector<game_action> log;
 };
@@ -280,6 +305,8 @@ std::string replay_header(const game_record& game, const std::string& reason) {
         out << "deck" << seat << ' ' << game.decks[static_cast<std::size_t>(seat)].size() << "\n";
         for (const auto& name : game.decks[static_cast<std::size_t>(seat)]) out << name << "\n";
     }
+    for (std::size_t seat = 0; seat < 2; ++seat)
+        if (!game.companions[seat].empty()) out << "companion" << seat << ' ' << game.companions[seat] << "\n";
     out << "actions\n";   // one per line, to the end of the file
     return out.str();
 }
@@ -308,7 +335,12 @@ std::optional<game_record> read_replay(const std::string& path, std::string& rea
             game.decks[static_cast<std::size_t>(seat)].push_back(line);
         }
     }
-    if (!(in >> word) || word != "actions") return std::nullopt;
+    while (in >> word && (word == "companion0" || word == "companion1")) {
+        std::getline(in >> std::ws, line);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        game.companions[word == "companion1"] = line;
+    }
+    if (word != "actions") return std::nullopt;
     std::getline(in, line);
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -325,6 +357,7 @@ std::set<int> card_identities(const Battle& b) {
     for (const auto& p : b.players) {
         for (const auto& each : p.library) ids.insert(each.identity.id);
         for (const auto& each : p.hand) ids.insert(each.identity.id);
+        if (p.companion) ids.insert(p.companion->identity.id);
     }
     return ids;
 }
@@ -414,6 +447,9 @@ outcome play(const card_pool& pool, const options& opts, unsigned seed, std::map
     game.decks[0] = opts.pairs ? pair_deck(pool, seed) : random_deck(pool, rng);
     game.decks[1] = opts.pairs ? game.decks[0] : random_deck(pool, rng);
     game.setup = {{deck_cards(pool, game.decks[0]), deck_cards(pool, game.decks[1])}, seed, static_cast<int>(seed % 2)};
+    if (!opts.pairs)
+        for (std::size_t seat = 0; seat < 2; ++seat) game.companions[seat] = random_companion(pool, game.decks[seat], rng);
+    game.setup.companions = companion_cards(pool, game.companions);
     {
         std::lock_guard<std::mutex> lock(current_mutex);
         current_game = &game;
@@ -427,7 +463,7 @@ outcome play(const card_pool& pool, const options& opts, unsigned seed, std::map
     };
     Battle b;
     try {
-        start_battle(b, game.setup.decks[0], game.setup.decks[1], game.setup.seed, game.setup.starting_player);
+        start_battle(b, game.setup.decks[0], game.setup.decks[1], game.setup.seed, game.setup.starting_player, game.setup.companions);
         const auto starting_cards = card_identities(b);
         int turn = b.turn_number;
         int actions_this_turn = 0;
@@ -516,6 +552,7 @@ int replay(const card_pool& pool, const options& opts) {
     std::cout << reason << "\n";
     game_setup setup = game->setup;
     setup.decks = {deck_cards(pool, game->decks[0]), deck_cards(pool, game->decks[1])};
+    setup.companions = companion_cards(pool, game->companions);
     Battle b;
     try {
         const auto rejected = replay_game(b, setup, game->log);
@@ -524,7 +561,7 @@ int replay(const card_pool& pool, const options& opts) {
             return 1;
         }
         Battle start;
-        start_battle(start, setup.decks[0], setup.decks[1], setup.seed, setup.starting_player);
+        start_battle(start, setup.decks[0], setup.decks[1], setup.seed, setup.starting_player, setup.companions);
         if (const auto problem = check_state(b, card_identities(start)); !problem.empty()) {
             std::cout << "reproduced: illegal state: " << problem << "\n";
             return 1;

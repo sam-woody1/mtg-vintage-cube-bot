@@ -21,6 +21,7 @@ DROP TABLE IF EXISTS card_additional_costs;
 DROP TABLE IF EXISTS card_zone_replacements;
 DROP TABLE IF EXISTS card_copy_entries;
 DROP TABLE IF EXISTS card_entry_choices;
+DROP TABLE IF EXISTS card_companions;
 DROP TABLE IF EXISTS card_draw_replacements;
 DROP TABLE IF EXISTS card_subtypes;
 DROP TABLE IF EXISTS card_supertypes;
@@ -52,7 +53,7 @@ CREATE TABLE cards (
 CREATE UNIQUE INDEX cards_unique_name ON cards (name) WHERE is_face = 0;
 
 -- One row per type a card has.
---   type: Creature, Instant, Sorcery, Land, Artifact, Enchantment
+--   type: Creature, Instant, Sorcery, Land, Artifact, Enchantment, Planeswalker, Kindred
 CREATE TABLE card_types (
     card_id INTEGER NOT NULL REFERENCES cards(id),
     type    TEXT    NOT NULL,
@@ -423,6 +424,19 @@ CREATE TABLE card_entry_choices (
     kind TEXT NOT NULL CHECK (kind IN ('player', 'card_name', 'basic_land_type')),
     name_filter TEXT,
     look_opponent_hand INTEGER NOT NULL DEFAULT 0 CHECK (look_opponent_hand IN (0, 1))
+);
+
+-- Companion (rule 702.139): what a starting deck must be like for this card to be its player's companion.
+--   permanents_mv_at_most   : "Each permanent card in your starting deck has mana value <amount> or less."
+--   nonland_names_differ    : "Each nonland card in your starting deck has a different name."
+--   permanents_have_activated_abilities : "Each permanent card in your starting deck has an activated ability."
+-- The companion is chosen with the deck (start_battle), waits outside the game (Player::companion), and is put
+-- into its owner's hand once, for {3}, any time they could cast a sorcery (companion_to_hand).
+CREATE TABLE card_companions (
+    card_id INTEGER PRIMARY KEY REFERENCES cards(id),
+    condition TEXT NOT NULL CHECK (condition IN ('permanents_mv_at_most', 'nonland_names_differ',
+                                                 'permanents_have_activated_abilities')),
+    amount INTEGER NOT NULL DEFAULT 0 CHECK ((condition = 'permanents_mv_at_most') = (amount > 0))
 );
 
 -- Lane W: create_token (amount N, token_card_id): "If an opponent would draw a card ..., instead you
@@ -1615,11 +1629,7 @@ INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (6, 'Divination', '{2
 INSERT INTO card_types VALUES (6, 'Sorcery');
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (6, 1, 'cast', 'draw', 2, 'you');
 
--- Infernal Grasp: {1}{B} Instant, destroy target creature, you lose 2 life
-INSERT INTO cards (id, name, mana_cost, rules_text) VALUES (7, 'Infernal Grasp', '{1}{B}', 'Destroy target creature. You lose 2 life.');
-INSERT INTO card_types VALUES (7, 'Instant');
-INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (7, 1, 'cast', 'destroy', 0, 'creature');
-INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (7, 2, 'cast', 'lose_life', 2, 'you');
+-- (ID 7 was the fixture Infernal Grasp; it is a cube card now, ID 1634.)
 
 -- Tusked Charger: {3}{G}{G} Creature 5/4, trample
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness)

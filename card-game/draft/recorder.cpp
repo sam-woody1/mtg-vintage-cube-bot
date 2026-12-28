@@ -106,6 +106,7 @@ std::optional<saved_answer> recorder::saved(int seat, const std::string& key) {
     given.choice = a["choice"].as_int(-1);
     for (const auto& each : a["main"].items()) given.main.push_back(each.as_int());
     for (std::size_t i = 0; i < 5 && i < a["basics"].items().size(); ++i) given.basics[i] = a["basics"].items()[i].as_int();
+    given.companion = a["companion"].as_int(-1);
     for (const auto& each : a["attackers"].items()) given.attackers.push_back(each.as_int());
     for (const auto& each : a["blocks"].items()) given.blocks.push_back({each["blocker"].as_int(), each["attacker"].as_int()});
     given.until = a["until"].as_text();
@@ -121,6 +122,7 @@ void recorder::decision(const decision_record& what, const answer& given, bool f
     json a = json::object();
     a.set("choice", given.choice);
     if (!given.main.empty()) a.set("main", given.main).set("basics", std::vector<int>(given.basics.begin(), given.basics.end()));
+    if (given.companion >= 0) a.set("companion", given.companion);
     if (!given.attackers.empty()) a.set("attackers", given.attackers);
     if (!given.blocks.empty()) a.set("blocks", blocks);
     if (!given.until.empty()) a.set("until", given.until);

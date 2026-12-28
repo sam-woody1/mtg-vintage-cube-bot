@@ -131,6 +131,7 @@ visible_player show_player(const Battle& b, int player, int viewer) {
         std::sort(result.hand.begin(), result.hand.end(), [](const auto& one, const auto& other) {
             return one.name < other.name;
         });
+    if (from.companion) result.companion = shown<visible_card>(*from.companion);
     const auto placed = known_library_cards(b, viewer, player);
     for (std::size_t i = 0; i < from.library.size(); ++i) {
         const auto& object = from.library[from.library.size() - 1 - i];
@@ -377,6 +378,10 @@ void write_player(writer& w, int player, const visible_player& each, bool own) {
     for (const auto& card : each.hand) {
         w.card(own ? "  hand " : "  known in hand ", card);
         w.field("seen", card.seen_by_opponent);
+        w.out << '\n';
+    }
+    if (each.companion) {
+        w.card("  companion ", *each.companion);
         w.out << '\n';
     }
     for (const auto& card : each.known_library) {

@@ -25,7 +25,7 @@ const ROLE = `You are one player in a Magic: The Gathering cube draft (a powered
 
 You are asked one question at a time, and each question stands alone: you will not remember earlier ones except through your notebook. It has two halves. The draft log is kept for you: your seat, your model, every pack you saw, what you took and the explanation you gave. The notes are yours to write: your strategy, how your deck wins, what the opponent has shown, your plan for the coming turns. Keep the notes under 6000 characters; what you return replaces them, so carry over what still matters.
 
-Where this table differs from paper Magic: there are no companions (Lurrus, Lutri and Zirda are ordinary main-deck cards), Cogwork Librarian is only a {4} 3/3 (its draft ability does not work), there is no sideboarding between games, and nothing can be fetched from outside the game. Mana is made before a spell is cast, not during it.
+Where this table differs from paper Magic: there is no sideboarding between games, so your deck and companion stay the same for the whole draft. Companion works as printed today: name a companion from your pool when you build your deck, keep it out of the main deck, and if the deck meets its condition you may, once a game and any time you could cast a sorcery, pay {3} to put it into your hand. You can also play such a card as an ordinary main-deck card.
 
 You have no tools and need none; everything you may know is in the question. Take as long as the decision deserves. Then answer with only a JSON object:
 - "explanation": a short comment on your choice, like a coach annotating a game (no other player sees it). While drafting it is entered in your draft log beside the pick: name the strongest alternatives in the pack, say what makes this card better for your deck, and what it changes in your plan. In games, a sentence or two
@@ -39,7 +39,7 @@ const LANDS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 function form(q) {
   const base = { explanation: text };
   if (q.type === 'pick') return object({ ...base, choice: number, notes: nullable(text) });
-  if (q.type === 'deck') return object({ ...base, main: { type: 'array', items: number }, ...Object.fromEntries(LANDS.map((l) => [l, number])), notes: nullable(text) });
+  if (q.type === 'deck') return object({ ...base, main: { type: 'array', items: number }, companion: number, ...Object.fromEntries(LANDS.map((l) => [l, number])), notes: nullable(text) });
   if (q.decision === 'attackers') return object({ ...base, choice: number, attackers: { type: 'array', items: number }, notes: nullable(text) });
   if (q.decision === 'blockers') return object({ ...base, choice: number, blocks: { type: 'array', items: object({ blocker: number, attacker: number }) }, notes: nullable(text) });
   if (q.decision === 'priority') return object({ ...base, choice: number, until: { type: 'string', enum: ['', 'end_of_turn', 'my_main'] }, notes: nullable(text) });
@@ -61,7 +61,7 @@ function prompt(q) {
     out.push('"choice": the number of the card you take. "notes": write them anew with every pick, never null, under these headings: Strategy (the deck you are drafting, how it wins, how settled that is); Colors; Key cards so far; Mana and curve (fast mana, fixing, cheap plays, what is missing); Signals (what is flowing or being cut from each side, which cards of packs you saw may come back); Next picks (what you want most, and what would make you change course).');
   } else if (q.type === 'deck') {
     out.push('BUILD YOUR DECK. Your pool:\n' + q.pool.map((c, i) => `${i}. ${c.text}`).join('\n'));
-    out.push(`"main": the numbers of the pool cards in your deck. "plains", "island", "swamp", "mountain", "forest": how many of each basic land to add. All together at least ${r.deck_size} cards; usually exactly that many, with 15 to 17 sources of mana. This is the deck for every match, so write new notes, never null: how the deck wins, its best lines and combinations, what to keep and mulligan, what its cards are for, and its weak spots. In games you are shown your notes and your deck but no longer the draft log, so carry over what you want to keep.`);
+    out.push(`"main": the numbers of the pool cards in your deck. "plains", "island", "swamp", "mountain", "forest": how many of each basic land to add. All together at least ${r.deck_size} cards; usually exactly that many, with 15 to 17 sources of mana. "companion": the number of a pool card with companion that is not in "main" and whose condition your whole deck meets, or -1 for none. This is the deck for every match, so write new notes, never null: how the deck wins, its best lines and combinations, what to keep and mulligan, what its cards are for, and its weak spots. In games you are shown your notes and your deck but no longer the draft log, so carry over what you want to keep.`);
   } else {
     out.push(`GAME ${q.game} of the match against ${q.opponent}. You have won ${q.wins} and lost ${q.losses}.`);
     out.push('YOUR DECK: ' + Object.entries(q.deck).map(([name, n]) => (n > 1 ? `${n} ` : '') + name).join(', '));
@@ -229,7 +229,7 @@ async function ask(settings, system, user, schema, folder) {
 
 function reply(q, a) {
   const out = { thoughts: String(a.explanation ?? a.thoughts ?? ''), notes: typeof a.notes === 'string' ? a.notes.slice(0, 12000) : null };
-  if (q.type === 'deck') return { ...out, main: a.main, basics: LANDS.map((l) => a[l] ?? 0) };
+  if (q.type === 'deck') return { ...out, main: a.main, basics: LANDS.map((l) => a[l] ?? 0), companion: a.companion ?? -1 };
   return { ...out, choice: a.choice, attackers: a.attackers ?? [], blocks: a.blocks ?? [], until: a.until ?? '' };
 }
 

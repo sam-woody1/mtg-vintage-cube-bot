@@ -2,6 +2,7 @@
 
 #include "card_instance.h"
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 #include "mana.h"
@@ -150,6 +151,8 @@ struct Player {
     std::vector<card_instance> hand;
     std::vector<permanent> battlefield;
     std::vector<card_instance> graveyard;
+    // The chosen companion (rule 702.139), revealed as the game began: outside the game until it is put into the hand.
+    std::optional<card_instance> companion{};
     std::vector<int> hand_seen_by_opponent{};   // object IDs of hand cards the opponent has seen
     // Object IDs of library cards each player has looked at (indexed by viewer); a shuffle forgets them.
     std::vector<int> library_seen_by[2]{};

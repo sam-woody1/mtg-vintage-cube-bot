@@ -41,6 +41,7 @@ struct game_setup_for_agents {   // one game between two agents, for tests and t
     unsigned seed = 1;
     int first = 0;
     long max_moves = 20000;   // then it is a draw (0: no limit)
+    companion_choices companions{};
 };
 struct played_game { int winner = -1; int turns = 0; long moves = 0; long decisions = 0; };   // winner: 0, 1, or -1 for a draw
 played_game play_one_game(const game_setup_for_agents& setup);

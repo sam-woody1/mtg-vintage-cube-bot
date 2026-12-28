@@ -50,6 +50,7 @@ struct answer {
     int choice = -1;                       // an index into the cards or options
     std::vector<int> main{};               // deck: indexes into the pool
     std::array<int, 5> basics{};           // deck: Plains, Island, Swamp, Mountain, Forest
+    int companion = -1;                    // deck: an index into the pool, a card that isn't in main (-1: no companion)
     std::vector<int> attackers{};          // instead of a choice (-1): these creatures attack the opponent
     std::vector<block_choice> blocks{};    // instead of a choice (-1): these blocks
     std::string until;                     // after a pass: "end_of_turn" or "my_main" (keep passing until the turn ends, or until the

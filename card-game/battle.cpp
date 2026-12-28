@@ -925,6 +925,59 @@ bool plot_card(Battle& b, int player, int object_id, const std::optional<mana_po
     return true;
 }
 
+std::string companion_problem(const card& companion, const std::vector<card>& deck) {
+    using condition = card::companion_condition;
+    const auto permanent_card = [](const card& each) { return std::any_of(each.types.begin(), each.types.end(), is_battlefield_type); };
+    // Mana abilities, loyalty abilities and the ones keywords stand for (equip, cycling, a basic land type's) all count;
+    // an ability it would only gain ("This Saga gains ...") doesn't.
+    const auto has_activated_ability = [](const card& each) {
+        static const std::array<const char*, 5> basic_types{"Plains", "Island", "Swamp", "Mountain", "Forest"};
+        const auto printed = [](const auto& ability) { return ability.gained == 0; };
+        return each.produces.mana_value() > 0 || std::any_of(each.activated_abilities.begin(), each.activated_abilities.end(), printed) ||
+               std::any_of(each.mana_abilities.begin(), each.mana_abilities.end(), printed) ||
+               std::any_of(basic_types.begin(), basic_types.end(), [&](const char* type) { return each.has_subtype(type); });
+    };
+    const auto refused = [&](const card& each, const char* why) { return companion.card_name + " can't be the companion: " + each.card_name + why; };
+    std::set<std::string> names;
+    switch (companion.companion) {
+        case condition::none: return companion.card_name + " has no companion ability";
+        case condition::permanents_mv_at_most:
+            for (const card& each : deck)
+                if (permanent_card(each) && each.mana_value() > companion.companion_amount)
+                    return refused(each, (" has mana value " + std::to_string(each.mana_value())).c_str());
+            break;
+        case condition::nonland_names_differ:
+            for (const card& each : deck)
+                if (!each.has_type(card_type::land) && !names.insert(each.card_name).second) return refused(each, " is in the deck more than once");
+            break;
+        case condition::permanents_have_activated_abilities:
+            for (const card& each : deck)
+                if (permanent_card(each) && !has_activated_ability(each)) return refused(each, " has no activated ability");
+            break;
+    }
+    return {};
+}
+
+bool companion_to_hand(Battle& b, int player, const std::optional<mana_pool>& allocation) {
+    if (player < 0 || player > 1 || priority_player(b) != player || !engine_detail::sorcery_timing(b, player)) return false;
+    Player& state = b.players[player];
+    if (!state.companion) return false;
+    mana_cost cost;
+    cost.generic_cost = 3;
+    const auto payment = engine_detail::plan_cost_payment(state, state.life, cost, cost_choice{}, allocation);
+    if (!payment) return false;
+    state.mana = payment->mana;
+    spend_combat_mana(state);
+    state.restricted_mana = payment->restricted;
+    card_instance object = std::move(*state.companion);
+    state.companion.reset();
+    object.id = b.next_object_id++;
+    state.hand_seen_by_opponent.push_back(object.id);   // it was revealed
+    state.hand.push_back(std::move(object));
+    engine_detail::grant_priority(b, player);   // a special action: they keep priority (rule 116.3c)
+    return true;
+}
+
 bool turn_face_up(Battle& b, int player, int object_id, const std::optional<mana_pool>& allocation,
                   const cost_choice& choice) {
     if (player < 0 || player > 1 || priority_player(b) != player) return false;
@@ -1250,7 +1303,12 @@ void engine_detail::next_step(Battle& b){
 }
 
 void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, unsigned seed,
-                  int starting_player){
+                  int starting_player, const companion_choices& companions){
+    for (std::size_t player = 0; player < 2; ++player)
+        if (companions[player]) {
+            const auto problem = companion_problem(*companions[player], player == 0 ? deck0 : deck1);
+            if (!problem.empty()) throw std::invalid_argument(problem);
+        }
     if (starting_player < 0 || starting_player > 1) throw std::invalid_argument("Invalid starting player");
     if (deck0.size() < opening_hand_size || deck1.size() < opening_hand_size)
         throw std::invalid_argument("Each deck must have enough cards to draw an opening hand");
@@ -1266,6 +1324,9 @@ void start_battle(Battle& b, std::vector<card> deck0, std::vector<card> deck1, u
         engine_detail::shuffle_library(b, player);
         draw_opening_hand(b, player, opening_hand_size);
     }
+    for (int player = 0; player < 2; ++player)
+        if (const auto& chosen = companions[static_cast<std::size_t>(player)])
+            b.players[player].companion = engine_detail::make_card_instance(b, player, *chosen);
     b.step = turn_step::opening_hand;
 }
 

@@ -608,6 +608,11 @@ static void test_attacks(const std::vector<card>& deck, const std::vector<card>&
     }
 }
 
+static void run_mtgo_tests(const std::vector<card>& deck, const std::vector<card>& all) {
+        run_cube_mtgo1_tests(deck, all);
+        run_companion_tests(all);
+}
+
 int main() {
     std::vector<card> deck;
     std::vector<card> all;   // every card, for tests that use cards not in the deck
@@ -624,6 +629,12 @@ int main() {
     // change only cube cards; the engine tests use fixture cards).
     const char* only = std::getenv("CARD_TESTS_ONLY");
     const bool cube_only = only && std::string(only) == "cube";
+    // CARD_TESTS_ONLY=mtgo runs only the tests of the MTGO Vintage Cube additions and of companion.
+    if (only && std::string(only) == "mtgo") {
+        run_mtgo_tests(deck, all);
+        std::cout << "\n" << passed << " passed, " << failed << " failed\n";
+        return failed == 0 ? 0 : 1;
+    }
     try {
       if (!cube_only) {
         test_load_deck(deck);
@@ -772,6 +783,7 @@ int main() {
         run_cube_stage7z_tests(deck, all);   // lane W
         run_cube_stage8a_tests(deck, all);   // lane X
         run_cube_stage8b_tests(deck, all);   // lane Y
+        run_mtgo_tests(deck, all);
         run_cube_catalog_tests();
     } catch (const std::exception& e) {
         std::cout << "  FAIL  a test threw: " << e.what() << "\n";
