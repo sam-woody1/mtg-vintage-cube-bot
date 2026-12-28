@@ -305,6 +305,13 @@ bool may_cast_from_library_top(const Battle& b, int player, const card& spell) {
     return false;
 }
 
+bool noncombat_damage_as_counters(const Battle& b, int player) {
+    for (const auto& active : active_statics(b))
+        if (active.ability->effect == static_effect::noncombat_damage_as_counters && active.source->controller == player)
+            return true;
+    return false;
+}
+
 bool no_maximum_hand_size(const Battle& b, int player) {
     if (b.players[player].no_max_hand_size) return true;
     for (const auto& active : active_statics(b))

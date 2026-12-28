@@ -97,6 +97,7 @@ struct stack_entry {
     // How many colors of mana were spent to cast it (converge, sunburst; rules 702.44a, 702.140b).
     int colors_spent = 0;
     int mana_spent = 0;          // MTGO cube: how much mana was spent to cast it (a trigger: its source permanent's spell)
+    int spent_type = 0;          // MTGO cube, an activated ability: a type of mana spent on it (1-6: W U B R G C; 0: none)
     int delved_spells = 0;       // MTGO cube: the instant and sorcery cards exiled with its delve
     int event_player = -1;       // MTGO cube, a triggered ability: the player its event was about
     int event_amount = 0;        // a triggered ability: its event's amount ("that much damage")

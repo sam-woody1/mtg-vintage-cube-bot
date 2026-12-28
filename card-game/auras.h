@@ -37,5 +37,6 @@ void attach_returned(Battle& b, int aura_id, int card);
 void sacrifice_returned(Battle& b, const stack_entry& entry);
 // create_token_attach: `controller` creates `count` tokens and the source Equipment, if it is still
 // on the battlefield, is attached to the last one (rules 702.92a, 702.163a).
-void create_token_attach(Battle& b, const stack_entry& entry, const effect& instruction);
+// MTGO cube: an Aura token (a Role) is attached to the permanent `host_id` instead.
+void create_token_attach(Battle& b, const stack_entry& entry, const effect& instruction, int host_id = 0);
 }

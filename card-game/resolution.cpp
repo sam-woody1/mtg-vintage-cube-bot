@@ -668,6 +668,30 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
         case effect_action::extra_land_play:   // MTGO cube
             b.players[entry.controller].extra_lands_this_turn += instruction.amount;
             return false;
+        case effect_action::mill_repeat: {
+            if (chosen.player_index < 0 || chosen.permanent_index != -1) return false;
+            const auto& library = b.players[chosen.player_index].library;
+            std::vector<zone_move> moves;
+            color_mask seen = 0;
+            bool shared = false;
+            for (auto it = library.rbegin(); it != library.rend() && static_cast<int>(moves.size()) < instruction.amount; ++it) {
+                const color_mask colors = printed_colors(*it->source);
+                shared = shared || (seen & colors) != 0;
+                seen |= colors;
+                moves.push_back({it->id, {zone::graveyard}});
+            }
+            if (moves.empty()) return false;
+            move_cards_simultaneously(b, moves);
+            if (shared) {   // "repeat this process", for the same target
+                --progress.next_effect;
+                --progress.next_target;
+            }
+            return must_wait();
+        }
+        case effect_action::note_mana:
+            if (auto* source = find_permanent(b, entry.source_object_id); source && entry.spent_type != 0)
+                source->noted_mana = entry.spent_type;
+            return false;
         case effect_action::untap_put:
             if (const permanent* put = put_permanent(b, progress)) untap_permanent(*find_permanent(b, put->id));
             return false;
@@ -731,7 +755,9 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             engine_detail::sacrifice_returned(b, entry);
             return must_wait();
         case effect_action::create_token_attach:
-            engine_detail::create_token_attach(b, entry, instruction);
+            engine_detail::create_token_attach(b, entry, instruction,
+                chosen.player_index >= 0 && chosen.permanent_index >= 0
+                    ? b.players[chosen.player_index].battlefield[chosen.permanent_index].id : 0);
             return must_wait();
         case effect_action::sacrifice_it:
             // Only what you control can be sacrificed (rule 701.21a).
@@ -1006,7 +1032,24 @@ bool resolve_instruction(Battle& b, const stack_entry& entry, resolution_progres
             card copy = engine_detail::copiable_values(*values, false);
             if (instruction.copy_add_type && !copy.has_type(*instruction.copy_add_type))
                 copy.types.push_back(*instruction.copy_add_type);
-            engine_detail::become_copy(b, copier, card_ref{std::move(copy)}, true);
+            if (instruction.copy_keeps_ability) {   // MTGO cube: the ability is part of the copiable values (707.9a)
+                const auto& own = entry.source->activated_abilities;
+                const auto kept = std::find_if(own.begin(), own.end(),
+                                               [&](const activated_ability& each) { return each.index == entry.ability_index; });
+                if (kept == own.end()) return false;
+                activated_ability ability = *kept;
+                ability.index = 1;
+                for (const auto& each : copy.activated_abilities) ability.index = std::max(ability.index, each.index + 1);
+                copy.activated_abilities.push_back(ability);
+                for (effect each : entry.source->effects) {
+                    if (each.event != effect_event::activated || each.ability_index != entry.ability_index) continue;
+                    each.ability_index = ability.index;
+                    copy.effects.push_back(std::move(each));
+                }
+                const std::string text = "{2}, {T}: This land becomes a copy of target land, except it has this ability.";
+                if (copy.rules_text.find(text) == std::string::npos) copy.rules_text += (copy.rules_text.empty() ? "" : " ") + text;
+            }
+            engine_detail::become_copy(b, copier, card_ref{std::move(copy)}, !instruction.copy_keeps_ability);
             return false;
         }
         case effect_action::change_control:

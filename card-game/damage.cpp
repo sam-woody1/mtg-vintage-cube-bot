@@ -74,7 +74,17 @@ int lifelink_player(const Battle& b, int source_id) {
     return keyword_source_controller(b, source_id, keyword::lifelink);
 }
 
-void apply_damage_results(Battle& b, const std::vector<damage_hit>& hits) {
+void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
+    // MTGO cube (Soul-Scar Mage): counters instead, so no damage is dealt: no lifelink, no deathtouch, no trigger.
+    for (auto& hit : hits) {
+        if (hit.amount <= 0 || hit.combat || hit.recipient.permanent_id == 0) continue;
+        permanent* object = find_permanent(b, hit.recipient.permanent_id);
+        if (!object || !current_has_type(b, *object, card_type::creature)) continue;
+        const auto source = describe_source(b, hit.source_id);
+        if (!source || source->controller != 1 - object->controller || !noncombat_damage_as_counters(b, source->controller))
+            continue;
+        object->counters["-1/-1"] += std::exchange(hit.amount, 0);
+    }
     std::vector<int> combat_dealers;   // each creature that deals combat damage here, once
     std::vector<std::pair<int, int>> dealers;   // each source, and how much it deals in all
     // Lane T: each permanent dealt damage here, and how much in all ("whenever this is dealt damage").

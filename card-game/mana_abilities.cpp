@@ -98,6 +98,8 @@ bool engine_detail::activation_condition_met(const Battle& b, int player, const 
             return has_delirium(b, player);
         case activation_condition_kind::attacked_this_turn:   // lane T
             return source && source->attacked_turn == b.turn_number && b.turn_number > 0;
+        case activation_condition_kind::no_charge_counters:   // MTGO cube
+            return source && source->counter_count("charge") == 0;
         case activation_condition_kind::control_matching:   // lane T (ferocious)
             return std::any_of(b.players[player].battlefield.begin(), b.players[player].battlefield.end(),
                                [&](const permanent& object) {
@@ -141,6 +143,12 @@ std::vector<mana_ability> mana_abilities_of(const Battle& b, const permanent& ob
                         if (exiled.identity.id == link.card) colors |= printed_colors(*exiled.source);
             options.erase(std::remove_if(options.begin(), options.end(), [colors](const mana_cost& option) {
                 return (cost_colors(option) & colors) == 0;
+            }), options.end());
+        } else if (ability.variable == mana_variable::noted_mana) {   // MTGO cube (Jeweled Amulet)
+            options.erase(std::remove_if(options.begin(), options.end(), [&](const mana_cost& option) {
+                const int amounts[] = {option.w_cost, option.u_cost, option.b_cost, option.r_cost, option.g_cost,
+                                       option.colorless_cost};
+                return object.noted_mana == 0 || amounts[object.noted_mana - 1] == 0;
             }), options.end());
         } else if (ability.variable == mana_variable::luck_counter) {   // lane Y (Gemstone Caverns)
             if (object.counter_count("luck") > 0) options.erase(options.begin());

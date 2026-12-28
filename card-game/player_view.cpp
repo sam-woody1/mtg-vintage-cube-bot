@@ -73,6 +73,7 @@ visible_permanent show_permanent(const Battle& b, const permanent& object, int v
         if (this_turn(turn)) result.used_mana_abilities.push_back(index);
     result.chosen_player = object.chosen_player;
     result.chosen_name = object.chosen_name;
+    result.noted_mana = object.noted_mana;
     result.entered_turn = object.entered_turn;
     return result;
 }
@@ -342,7 +343,7 @@ void write_permanent(writer& w, const visible_permanent& each) {
         .field("loyalty_used", each.loyalty_used).field("level", each.class_level - 1)
         .field("exerted_by", each.exerted_by + 1).list("used", each.used_abilities)
         .list("used_mana", each.used_mana_abilities).field("chose_player", each.chosen_player + 1)
-        .field("chose", each.chosen_name).field("entered", each.entered_turn);
+        .field("chose", each.chosen_name).field("noted_mana", each.noted_mana).field("entered", each.entered_turn);
     w.out << '\n';
 }
 

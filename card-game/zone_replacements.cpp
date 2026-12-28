@@ -47,6 +47,10 @@ bool condition_requires_tapped(const Battle& b, const zone_replacement_rule& rul
             return std::count_if(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
                 return current_has_type(b, object, card_type::land);
             }) > 2;
+        case zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands:
+            return std::count_if(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
+                return current_has_type(b, object, card_type::land);
+            }) > 1;
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
             return b.active_player != controller || player.turns_started > 3;
         case zone_replacement_kind::enter_tapped_unless_control_basic:
@@ -233,6 +237,7 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
                 rule.kind == zone_replacement_kind::enter_as_copy) {
                 add({object_id, i + first_index, rule});
             } else if ((rule.kind == zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands ||
+                        rule.kind == zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_first_three_turns ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_control_basic ||
                         rule.kind == zone_replacement_kind::enter_tapped_unless_control_subtype) &&
@@ -330,6 +335,7 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
     plan.applied.push_back(source);
     switch (source.rule.kind) {
         case zone_replacement_kind::enter_tapped:
+        case zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
         case zone_replacement_kind::enter_tapped_unless_control_basic:

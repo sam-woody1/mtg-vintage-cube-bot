@@ -5641,4 +5641,94 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filte
 INSERT INTO card_effects (card_id, position, event, action, amount, target, counter_kind)
     VALUES (1616, 1, 'triggered', 'put_counters', 1, 'self', '+1/+1');
 
+-- MTGO cube, part 4: Flame of Anor to Thespian's Stage.
+
+-- Flame of Anor: Choose one. If you control a Wizard as you cast this spell, you may choose two instead. / Target player
+-- draws two cards. / Destroy target artifact. / Flame of Anor deals 5 damage to target creature.
+INSERT INTO card_modes (card_id, choose_min, choose_max, more_if_controls) VALUES (1689, 1, 2, 'Wizard');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, mode) VALUES
+    (1689, 1, 'cast', 'draw', 2, 'player', NULL, 1),
+    (1689, 2, 'cast', 'destroy', 0, 'permanent', 'artifact', 2),
+    (1689, 3, 'cast', 'damage', 5, 'creature', NULL, 3);
+
+-- Soul-Scar Mage: Prowess / If a source you control would deal noncombat damage to a creature an opponent controls, put
+-- that many -1/-1 counters on that creature instead.
+INSERT INTO card_static_abilities (card_id, position, effect) VALUES (1657, 1, 'noncombat_damage_as_counters');
+
+-- Grindstone: {3}, {T}: Target player mills two cards. If two cards that share a color were milled this way, repeat this
+-- process.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1700, 1, '{3}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target)
+    VALUES (1700, 1, 'activated', 'mill_repeat', 2, 'player');
+
+-- Jeweled Amulet: {1}, {T}: Put a charge counter on this artifact. Note the type of mana spent to pay this activation
+-- cost. Activate only if there are no charge counters on this artifact. / {T}, Remove a charge counter from this
+-- artifact: Add one mana of this artifact's last noted type.
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source, condition)
+    VALUES (1701, 1, '{1}', 1, 'no_charge_counters');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, counter_kind) VALUES
+    (1701, 1, 'activated', 'put_counters', 1, 'self', 'charge'),
+    (1701, 2, 'activated', 'note_mana', 0, 'self', NULL);
+INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, remove_counter_kind, remove_counter_count, produces, variable)
+    VALUES (1701, 1, 1, 'charge', 1, '{W}|{U}|{B}|{R}|{G}|{C}', 'noted_mana');
+
+-- Den of the Bugbear: If you control two or more other lands, this land enters tapped. / {T}: Add {R}. / {3}{R}: Until
+-- end of turn, this land becomes a 3/2 red Goblin creature with "Whenever this creature attacks, create a 1/1 red Goblin
+-- creature token that's tapped and attacking." It's still a land.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3706, 'Plain Goblin', '', 1, 1);
+INSERT INTO card_types (card_id, type) VALUES (3706, 'Creature');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3706, 'Goblin');
+INSERT INTO token_cards (card_id, colors) VALUES (3706, 'R');
+INSERT INTO card_zone_replacements (card_id, position, kind) VALUES (1643, 1, 'enter_tapped_unless_one_or_fewer_other_lands');
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1643, 1, '{R}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1643, 1, '{3}{R}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, granted) VALUES (1643, 1, 'attacks', 'any', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, continuous_operation, continuous_argument,
+                          continuous_power, continuous_toughness, token_card_id, token_tapped, token_attacking) VALUES
+    (1643, 1, 'activated', 'apply_continuous', 0, 'self', 'add_type', 'Creature', NULL, NULL, NULL, NULL, NULL),
+    (1643, 2, 'activated', 'apply_continuous', 0, 'self', 'add_subtype', 'Goblin', NULL, NULL, NULL, NULL, NULL),
+    (1643, 3, 'activated', 'apply_continuous', 0, 'self', 'set_colors', 'R', NULL, NULL, NULL, NULL, NULL),
+    (1643, 4, 'activated', 'apply_continuous', 0, 'self', 'set_stats', NULL, 3, 2, NULL, NULL, NULL),
+    (1643, 5, 'activated', 'grant_trigger', 1, 'self', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (1643, 1, 'triggered', 'create_token', 1, 'you', NULL, NULL, NULL, NULL, 3706, 1, 1);
+
+-- Monstrous Rage: Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it.
+INSERT INTO cards (id, name, rules_text) VALUES (3707, 'Monster', 'Enchant creature / Enchanted creature gets +1/+1 and has trample.');
+INSERT INTO card_types (card_id, type) VALUES (3707, 'Enchantment');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3707, 'Aura'), (3707, 'Role');
+INSERT INTO token_cards (card_id, colors) VALUES (3707, 'R');
+INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
+                                   continuous_power, continuous_toughness) VALUES
+    (3707, 1, 'adjust_stats', 'attached', 'adjust_stats', NULL, 1, 1),
+    (3707, 2, 'grant_keyword', 'attached', 'grant_keyword', 'trample', NULL, NULL);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, continuous_operation, continuous_power,
+                          continuous_toughness, token_card_id) VALUES
+    (3707, 1, 'cast', 'enchant', 0, 'creature', NULL, NULL, NULL, NULL),
+    (1650, 1, 'cast', 'apply_continuous', 0, 'creature', 'adjust_stats', 2, 0, NULL),
+    (1650, 2, 'cast', 'create_token_attach', 1, 'previous_target', NULL, NULL, NULL, 3707);
+
+-- Dark Depths: Dark Depths enters with ten ice counters on it. / {3}: Remove an ice counter from Dark Depths. / When Dark
+-- Depths has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature
+-- token with flying and indestructible.
+INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3708, 'Marit Lage', 'Flying, indestructible', 20, 20);
+INSERT INTO card_types (card_id, type) VALUES (3708, 'Creature');
+INSERT INTO card_supertypes (card_id, supertype) VALUES (3708, 'Legendary');
+INSERT INTO card_subtypes (card_id, subtype) VALUES (3708, 'Avatar');
+INSERT INTO card_keywords (card_id, keyword) VALUES (3708, 'flying'), (3708, 'indestructible');
+INSERT INTO token_cards (card_id, colors) VALUES (3708, 'B');
+INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (1697, 'ice', 10);
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost) VALUES (1697, 1, '{3}');
+INSERT INTO card_triggers (card_id, ability_index, event, subject, if_source_counter)
+    VALUES (1697, 1, 'no_counters', 'self', 'ice');
+INSERT INTO card_effects (card_id, position, event, action, amount, target, counter_kind, condition, token_card_id) VALUES
+    (1697, 1, 'activated', 'remove_counters', 1, 'self', 'ice', NULL, NULL),
+    (1697, 1, 'triggered', 'sacrifice_source', 0, 'none', NULL, NULL, NULL),
+    (1697, 2, 'triggered', 'create_token', 1, 'you', NULL, 'if_you_did', 3708);
+
+-- Thespian's Stage: {T}: Add {C}. / {2}, {T}: This land becomes a copy of target land, except it has this ability.
+INSERT INTO card_mana_abilities (card_id, ability_index, produces) VALUES (1709, 1, '{C}');
+INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_source) VALUES (1709, 1, '{2}', 1);
+INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, copy_keeps_ability)
+    VALUES (1709, 1, 'activated', 'become_copy', 0, 'permanent', 'land', 1);
+
 COMMIT;

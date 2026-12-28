@@ -4405,6 +4405,13 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces, 
 INSERT INTO card_types VALUES (4641, 'Instant');
 INSERT INTO card_faces (card_id, face_card_id, kind) VALUES (1641, 4641, 'split');
 
+-- Den of the Bugbear (CubeAdditions.txt line 45) https://scryfall.com/card/afr/254/den-of-the-bugbear
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1643, 'Den of the Bugbear', '', 'If you control two or more other lands, this land enters tapped.
+{T}: Add {R}.
+{3}{R}: Until end of turn, this land becomes a 3/2 red Goblin creature with "Whenever this creature attacks, create a 1/1 red Goblin creature token that''s tapped and attacking." It''s still a land.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1643, 'Land');
+
 -- Fireblast (CubeAdditions.txt line 47) https://scryfall.com/card/dmr/119/fireblast
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1645, 'Fireblast', '{4}{R}{R}', 'You may sacrifice two Mountains rather than pay this spell''s mana cost.
@@ -4440,6 +4447,11 @@ INSERT INTO card_types VALUES (1649, 'Creature');
 INSERT INTO card_subtypes VALUES (1649, 'Human'), (1649, 'Monk');
 INSERT INTO card_keywords VALUES (1649, 'prowess'), (1649, 'haste');
 
+-- Monstrous Rage (CubeAdditions.txt line 52) https://scryfall.com/card/woe/142/monstrous-rage
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1650, 'Monstrous Rage', '{R}', 'Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has trample.)', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1650, 'Instant');
+
 -- Pompous Battlemage // Improvised Act (CubeAdditions.txt line 54) https://scryfall.com/card/fra/90/pompous-battlemage-improvised-act
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1652, 'Pompous Battlemage', '{R}', 'Prowess
@@ -4473,6 +4485,14 @@ Plot {1}{R} (You may pay {1}{R} and exile this card from your hand. Cast it as a
 INSERT INTO card_types VALUES (1656, 'Creature');
 INSERT INTO card_subtypes VALUES (1656, 'Bird'), (1656, 'Wizard');
 INSERT INTO card_keywords VALUES (1656, 'flying'), (1656, 'haste');
+
+-- Soul-Scar Mage (CubeAdditions.txt line 59) https://scryfall.com/card/akh/148/soul-scar-mage
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1657, 'Soul-Scar Mage', '{R}', 'Prowess
+If a source you control would deal noncombat damage to a creature an opponent controls, put that many -1/-1 counters on that creature instead.', 1, 2, NULL);
+INSERT INTO card_types VALUES (1657, 'Creature');
+INSERT INTO card_subtypes VALUES (1657, 'Human'), (1657, 'Wizard');
+INSERT INTO card_keywords VALUES (1657, 'prowess');
 
 -- Stingcaster Mage (CubeAdditions.txt line 60) https://scryfall.com/card/fra/93/stingcaster-mage
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4683,6 +4703,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1688, 'Expressive Iteration', '{U}{R}', 'Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. You may play the exiled card this turn.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1688, 'Sorcery');
 
+-- Flame of Anor (CubeAdditions.txt line 91) https://scryfall.com/card/ltr/203/flame-of-anor
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1689, 'Flame of Anor', '{1}{U}{R}', 'Choose one. If you control a Wizard as you cast this spell, you may choose two instead.
+• Target player draws two cards.
+• Destroy target artifact.
+• Flame of Anor deals 5 damage to target creature.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1689, 'Instant');
+
 -- Riverpyre Verge (CubeAdditions.txt line 92) https://scryfall.com/card/dft/260/riverpyre-verge
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1690, 'Riverpyre Verge', '', '{T}: Add {R}.
@@ -4708,6 +4736,14 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1694, 'Fabled Passage', '', '{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. Then if you control four or more lands, untap that land.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1694, 'Land');
 
+-- Dark Depths (CubeAdditions.txt line 99) https://scryfall.com/card/dmr/244/dark-depths
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1697, 'Dark Depths', '', 'Dark Depths enters with ten ice counters on it.
+{3}: Remove an ice counter from Dark Depths.
+When Dark Depths has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1697, 'Land');
+INSERT INTO card_supertypes VALUES (1697, 'Legendary'), (1697, 'Snow');
+
 -- Engineered Explosives (CubeAdditions.txt line 100) https://scryfall.com/card/2xm/252/engineered-explosives
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
     VALUES (1698, 'Engineered Explosives', '{X}', 'Sunburst (This artifact enters with a charge counter on it for each color of mana spent to cast it.)
@@ -4720,6 +4756,17 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 This artifact enters with a charge counter on it for each time it was kicked.
 {T}: Add {C} for each charge counter on this artifact.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1699, 'Artifact');
+
+-- Grindstone (CubeAdditions.txt line 102) https://scryfall.com/card/tpr/223/grindstone
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1700, 'Grindstone', '{1}', '{3}, {T}: Target player mills two cards. If two cards that share a color were milled this way, repeat this process.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1700, 'Artifact');
+
+-- Jeweled Amulet (CubeAdditions.txt line 103) https://scryfall.com/card/mbc/75/jeweled-amulet
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1701, 'Jeweled Amulet', '{0}', '{1}, {T}: Put a charge counter on this artifact. Note the type of mana spent to pay this activation cost. Activate only if there are no charge counters on this artifact.
+{T}, Remove a charge counter from this artifact: Add one mana of this artifact''s last noted type.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1701, 'Artifact');
 
 -- Memnarch, the Warden (CubeAdditions.txt line 104) https://scryfall.com/card/frc/15/memnarch-the-warden
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
@@ -4765,6 +4812,12 @@ INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
 {5}, {T}, Exile The Echoverse Fulcrum: Destroy all creatures. Activate only as a sorcery.', NULL, NULL, NULL);
 INSERT INTO card_types VALUES (1708, 'Artifact');
 INSERT INTO card_supertypes VALUES (1708, 'Legendary');
+
+-- Thespian's Stage (CubeAdditions.txt line 111) https://scryfall.com/card/2xm/327/thespians-stage
+INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)
+    VALUES (1709, 'Thespian''s Stage', '', '{T}: Add {C}.
+{2}, {T}: This land becomes a copy of target land, except it has this ability.', NULL, NULL, NULL);
+INSERT INTO card_types VALUES (1709, 'Land');
 
 -- Tormod's Crypt (CubeAdditions.txt line 112) https://scryfall.com/card/dmr/235/tormods-crypt
 INSERT INTO cards (id, name, mana_cost, rules_text, power, toughness, produces)

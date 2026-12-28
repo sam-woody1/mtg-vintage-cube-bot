@@ -1294,6 +1294,7 @@ static bool do_blocks(Battle& b){
 static const char* replacement_name(zone_replacement_kind kind) {
     switch (kind) {
         case zone_replacement_kind::enter_tapped:
+        case zone_replacement_kind::enter_tapped_unless_one_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
         case zone_replacement_kind::enter_tapped_unless_first_three_turns:
         case zone_replacement_kind::enter_tapped_unless_control_basic: return "enter tapped";

@@ -66,6 +66,7 @@ struct visible_permanent : visible_card {
     std::vector<int> used_mana_abilities{};
     int chosen_player = -1;
     std::string chosen_name{};
+    int noted_mana = 0;                // the mana type it noted (1-6: W U B R G C; 0: none)
     int entered_turn = 0;
 };
 

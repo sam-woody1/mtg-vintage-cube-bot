@@ -128,7 +128,8 @@ void trigger_one(Battle& b, const card_ref& source, int controller, int source_i
     }
     if (!ability.if_source_counter.empty()) {   // lane W: "while this creature has a -1/-1 counter on it"
         const permanent* object = find_permanent(b, source_id);
-        if (!object || object->counter_count(ability.if_source_counter) == 0) return;
+        if (!object || (object->counter_count(ability.if_source_counter) == 0) !=
+                           (event.kind == trigger_event::no_counters)) return;
     }
     if (ability.condition.evoked) {
         const permanent* object = find_permanent(b, source_id);

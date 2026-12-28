@@ -54,7 +54,10 @@ enum class trigger_event {
     // MTGO cube: a player searches their library.
     searches_library,
     // MTGO cube: a card leaves a graveyard (`player` owns it): once for each card.
-    leaves_graveyard
+    leaves_graveyard,
+    // MTGO cube: a state trigger (rule 603.8): the permanent has no counters of triggered_ability::if_source_counter's
+    // kind. It triggers as state-based actions are checked, and not again while it is waiting or on the stack.
+    no_counters
 };
 
 // Which object the event must be about: the ability's own source ("when this creature enters"),

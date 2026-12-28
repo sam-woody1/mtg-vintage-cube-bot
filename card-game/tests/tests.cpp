@@ -612,6 +612,7 @@ static void run_mtgo_tests(const std::vector<card>& deck, const std::vector<card
         run_cube_mtgo1_tests(deck, all);
         run_cube_mtgo2_tests(deck, all);
         run_cube_mtgo3_tests(deck, all);
+        run_cube_mtgo4_tests(deck, all);
         run_companion_tests(all);
 }
 

@@ -295,7 +295,12 @@ static bool cost_moves_fit(const Battle& b, int player, int spell_id, const cost
 
 // A modal spell's chosen modes in printed order (rule 700.2), or nothing if the choice isn't
 // allowed. A spell that isn't modal chooses none (a permanent's modes belong to its abilities).
-static std::optional<std::vector<int>> chosen_modes(const card& definition, const cost_choice& choice) {
+static std::optional<std::vector<int>> chosen_modes(const Battle& b, int player, const card& definition,
+                                                    const cost_choice& choice) {
+    const auto& rule = definition.modes;   // MTGO cube: "if you control a Wizard as you cast this spell"
+    if (rule && !rule->more_if_controls.empty() && static_cast<int>(choice.modes.size()) > rule->choose_min &&
+        controlled_matching(b, player, rule->more_if_controls, 0) == 0)
+        return std::nullopt;
     return sorted_modes(mode_rule_of(definition, effect_event::cast, 1), choice.modes);
 }
 
@@ -545,7 +550,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     if (!extra) return false;
     if (form.sacrifice) extra->sacrifices.push_back({*form.sacrifice, false});
     if (!cost_moves_fit(b, player_index, object.id, option, choice)) return false;
-    const auto modes = chosen_modes(definition, choice);
+    const auto modes = chosen_modes(b, player_index, definition, choice);
     // Lane Q: "If this spell was kicked, ... instead": the kicker decides the mode.
     if (modes && definition.modes && definition.modes->kicker_picks &&
         *modes != std::vector<int>{choice.kicked ? 2 : 1})

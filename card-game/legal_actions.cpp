@@ -461,7 +461,12 @@ struct lister {
                               return !each || each->kind != cost_option_kind::overload;
                           }),
                           options.end());
-        const auto modes = mode_choices(definition);
+        auto modes = mode_choices(definition);
+        if (definition.modes && !definition.modes->more_if_controls.empty() &&   // MTGO cube
+            controlled_matching(b, player, definition.modes->more_if_controls, 0) == 0)
+            modes.erase(std::remove_if(modes.begin(), modes.end(), [&](const std::vector<int>& each) {
+                            return static_cast<int>(each.size()) > definition.modes->choose_min;
+                        }), modes.end());
         // A choice of additional costs (card::additional_choices): exactly one is paid (0: none to choose).
         std::vector<const additional_cost*> extras{nullptr};
         if (!definition.additional_choices.empty()) {

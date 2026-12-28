@@ -109,7 +109,7 @@ CREATE TABLE card_activated_abilities (
     condition TEXT CHECK (condition IN ('control_subtype', 'entered_this_turn_or_control_basic',
                                         'exactly_seven_cards_in_hand', 'control_artifacts_at_least',
                                         'your_turn', 'attached', 'delirium', 'attacked_this_turn',
-                                        'control_matching')),
+                                        'control_matching', 'no_charge_counters')),
     condition_argument TEXT,
     from_hand INTEGER NOT NULL DEFAULT 0 CHECK (from_hand IN (0, 1)),
     remove_counter_kind TEXT,
@@ -242,7 +242,8 @@ CREATE TABLE card_mana_abilities (
     remove_counter_count INTEGER NOT NULL DEFAULT 0,
     sacrifice_if_no_counters INTEGER NOT NULL DEFAULT 0 CHECK (sacrifice_if_no_counters IN (0, 1)),
     -- Lane Y: 'luck_counter': the first option, or any of the others instead while it has a luck counter.
-    variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power', 'luck_counter')),
+    variable TEXT CHECK (variable IN ('imprinted_colors', 'source_power', 'luck_counter',
+                                      'noted_mana')),   -- MTGO cube: the option of the type its source last noted (note_mana)
     exhaust INTEGER NOT NULL DEFAULT 0 CHECK (exhaust IN (0, 1)),
     once_per_turn INTEGER NOT NULL DEFAULT 0 CHECK (once_per_turn IN (0, 1)),
     gained INTEGER NOT NULL DEFAULT 0 CHECK (gained >= 0),   -- lane R: as card_activated_abilities.gained
@@ -340,7 +341,10 @@ CREATE TABLE card_modes (
     escalate_discard INTEGER NOT NULL DEFAULT 0 CHECK (escalate_discard >= 0),
     -- Lane Q: 1 for a kicker spell whose kicker picks between its two modes ("If this spell was
     -- kicked, <mode 2> instead"): mode 1 unkicked, mode 2 kicked; choose_min and choose_max 1.
-    kicker_picks INTEGER NOT NULL DEFAULT 0 CHECK (kicker_picks IN (0, 1))
+    kicker_picks INTEGER NOT NULL DEFAULT 0 CHECK (kicker_picks IN (0, 1)),
+    -- MTGO cube: a target filter ('Wizard'): more than choose_min modes may be chosen only by a player who
+    -- controls a matching permanent as they cast the spell (Flame of Anor).
+    more_if_controls TEXT
 );
 
 -- A modal triggered or activated ability ("When ..., choose one —", rule 700.2): its effect rows
@@ -376,6 +380,7 @@ CREATE TABLE card_zone_replacements (
     kind TEXT NOT NULL CHECK (kind IN ('enter_tapped', 'pay_life_or_enter_tapped',
         'enter_tapped_unless_two_or_fewer_other_lands', 'enter_tapped_unless_first_three_turns',
         'enter_tapped_unless_control_basic',
+        'enter_tapped_unless_one_or_fewer_other_lands',   -- MTGO cube: tapped if you control two or more other lands
         'permanents_enter_tapped', 'exile_uncast_creature', 'exile_opponents_graveyard_cards',
         'opponents_creatures_enter_tapped',   -- MTGO cube: artifacts and creatures opponents control
         'discard_land_or_graveyard', 'shuffle_into_library_instead',
@@ -635,6 +640,8 @@ CREATE TABLE card_static_abilities (
         -- matching spell_filter from there for their costs (Mystic Forge).
         'cost_reduction', 'cost_reduction_not_from_hand', 'affinity', 'no_legend_rule', 'no_max_hand_size',
         'cast_from_library_top',
+        -- noncombat damage your sources would deal to creatures opponents control is that many -1/-1 counters instead
+        'noncombat_damage_as_counters',
         'become_creature')),            -- lane Y (Kaito)
     affects TEXT CHECK (affects IN ('self', 'attached')),
     filter TEXT,
@@ -680,7 +687,10 @@ CREATE TABLE card_triggers (
         'player_attacks', 'attackers_unblocked', 'put_into_exile', 'gains_life', 'becomes_level',
         'deals_any_combat_damage', 'chapter', 'deals_combat_damage_to_creature', 'becomes_monstrous',
         'dealt_damage', 'spell_becomes_target', 'becomes_tapped', 'cards_into_library',
-        'plus_counters_put', 'deals_damage', 'searches_library', 'leaves_graveyard')),
+        'plus_counters_put', 'deals_damage', 'searches_library', 'leaves_graveyard',
+        'no_counters')),
+    -- no_counters (MTGO cube; subject 'self', with if_source_counter): "When this has no ice counters on it", a state
+    -- trigger (rule 603.8): not again while the ability is waiting or on the stack.
     -- MTGO cube. deals_damage (subject 'self'): the permanent deals damage, combat or not; once for all it deals at
     -- the same time, and amount_from 'event_amount' is how much. searches_library (subject 'any'): a player searches
     -- their library. leaves_graveyard (subject 'any'; player: whose graveyard; filter: the card): once for each card.
@@ -1383,6 +1393,12 @@ CREATE TABLE card_triggers (
 --   cards. mill_for_life_loss (target 'opponent', that player, amount 0, counter_kind, condition 'if_you_didnt'):
 --   mill as many cards as this permanent has counters of that kind; the player loses life equal to the
 --   milled cards' total mana value (Palantír of Orthanc).
+--   mill_repeat (MTGO cube; target 'player', amount N): that player mills N cards; if two cards that share a color
+--   were milled this way, repeat (Grindstone).
+--   note_mana (target 'self', amount 0; an activated ability's): the permanent notes the type of mana spent on this
+--   activation, which a mana ability with variable 'noted_mana' then adds (Jeweled Amulet).
+--   become_copy with copy_keeps_ability 1: the source becomes the copy for good, "except it has this ability".
+--   create_token_attach on a spell (target 'previous_target'; an Aura token): a Role token attached to that creature.
 CREATE TABLE card_effects (
     card_id  INTEGER NOT NULL REFERENCES cards(id),
     position INTEGER NOT NULL,
@@ -1526,6 +1542,8 @@ CREATE TABLE card_effects (
     -- Lane S (create_token_copy, become_copy): "except it's an artifact in addition to its other
     -- types" ('Artifact'), part of the copiable values.
     copy_add_type TEXT,
+    -- MTGO cube (an activated ability's become_copy): not until end of turn but for good, "except it has this ability".
+    copy_keeps_ability INTEGER CHECK (copy_keeps_ability IN (0, 1)),
     -- Lane S (create_token_copy): "each player other than its controller creates a token that's a
     -- copy of it" instead of the ability's controller.
     copy_for_others INTEGER CHECK (copy_for_others IN (0, 1)),

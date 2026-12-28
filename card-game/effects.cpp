@@ -307,6 +307,8 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::reveal_two_opponent_chooses:
         case effect_action::silver_to_hand:
         case effect_action::extra_land_play:
+        case effect_action::mill_repeat:
+        case effect_action::note_mana:
         case effect_action::exhume:
         case effect_action::split_top_three:
         case effect_action::cast_from_own_graveyard:

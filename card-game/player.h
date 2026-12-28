@@ -30,6 +30,7 @@ struct permanent : card_instance {
     bool warped = false;   // lane U: its spell was cast for its warp cost (rule 702.185)
     bool kicked = false;   // lane T: its spell was cast with its kicker paid (offspring)
     int mana_spent = 0;    // MTGO cube: how much mana was spent to cast its spell
+    int noted_mana = 0;    // MTGO cube: the last mana type it noted (1-6: W U B R G C; 0: none)
     bool was_cast = false; // lane U: it entered as its own resolving spell, which was cast ("if you cast it")
     bool monstrous = false;   // lane T: monstrosity made it monstrous (rule 701.37b)
     int attacked_turn = 0;    // lane T: Battle::turn_number when it was last declared as an attacker (boast)

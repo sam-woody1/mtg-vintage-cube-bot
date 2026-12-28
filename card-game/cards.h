@@ -367,7 +367,9 @@ enum class effect_action {
     // Untap the permanent this ability's search put onto the battlefield (Fabled Passage).
     untap_put,
     // Tap each target and put a stun counter on it (Seasoned Cryomancer).
-    tap_stun
+    tap_stun,
+    mill_repeat,    // the target player mills `amount` cards; if two cards that share a color were milled, again (Grindstone)
+    note_mana       // the source notes the type of mana spent on this activation (Jeweled Amulet)
 };
 
 // "You may play that card" (an impulse): what each card an exile instruction puts into exile may
@@ -821,6 +823,8 @@ struct effect {
     // Lane S, copies (create_token_copy, become_copy): "except it's an artifact in addition to its
     // other types", part of the copiable values (rule 707.9b).
     std::optional<card_type> copy_add_type{};
+    // MTGO cube (become_copy): for good, "except it has this ability" (Thespian's Stage).
+    bool copy_keeps_ability = false;
     // Lane S (create_token_copy): "Each player other than its controller creates a token that's a
     // copy of it" instead of the ability's controller.
     bool copy_for_others = false;
@@ -918,7 +922,8 @@ enum class activation_condition_kind {
     attached,                            // lane R: "Activate only if this permanent is attached to a creature"
     delirium,                            // lane S: four or more card types among cards in your graveyard
     attacked_this_turn,                  // lane T (boast): the source was declared as an attacker this turn
-    control_matching                     // lane T (ferocious): you control a permanent matching `filter`
+    control_matching,                    // lane T (ferocious): you control a permanent matching `filter`
+    no_charge_counters                   // MTGO cube: there are no charge counters on the source
 };
 
 struct activation_condition {
@@ -1009,6 +1014,7 @@ enum class mana_variable {
     none,
     imprinted_colors,   // "one mana of any of the exiled card's colors": the options that are a color of a
                         // card exiled with the source (link 'exiled_with_source'); no mana if there is none
+    noted_mana,         // MTGO cube: the option of the type its source noted (permanent::noted_mana)
     luck_counter,       // lane Y: its first option, or one of the others instead while it has a luck counter
     source_power        // "X mana in any combination of {U} and/or {R}, where X is its power": its two
                         // options, X in all, option k being X-k of the first and k of the second
@@ -1197,7 +1203,10 @@ enum class static_effect {
     no_max_hand_size,        // its controller has no maximum hand size
     // Its controller may look at the top card of their library any time, and may cast spells matching
     // spell_filter from there for their costs (Mystic Forge).
-    cast_from_library_top
+    cast_from_library_top,
+    // "If a source you control would deal noncombat damage to a creature an opponent controls, put that many
+    // -1/-1 counters on that creature instead" (Soul-Scar Mage).
+    noncombat_damage_as_counters
 };
 // delirium: 4+ card types in its controller's graveyard; entered_this_turn: the source did;
 // control: its controller controls a permanent matching condition_filter (printed characteristics);
@@ -1406,6 +1415,9 @@ struct card{
         // Lane U (The Ruinous Wrecking Crew): "choose up to X", X being the source permanent's X:
         // no more than X modes (and choose_max, the mode count) may be chosen.
         bool max_is_x = false;
+        // MTGO cube (Flame of Anor): more than choose_min modes only if the caster controls a permanent matching this
+        // as they cast the spell (empty: no such condition).
+        target_filter more_if_controls{};
     };
     std::optional<mode_rule> modes{};
     // Modal triggered and activated abilities (card_ability_modes): "When ..., choose one —". The

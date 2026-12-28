@@ -48,6 +48,7 @@ bool has_city_blessing(const Battle& b, int player);
 bool has_delirium(const Battle& b, int player);
 // The number of card types among cards in all graveyards (Lhurgoyfs).
 int graveyard_card_types(const Battle& b);
+bool noncombat_damage_as_counters(const Battle& b, int player);   // MTGO cube: for sources this player controls
 // Lane X: the number of card types among cards in `player`'s graveyard.
 int graveyard_card_types(const Battle& b, int player);
 // How many lands the player may play this turn (rule 305.2). INT_MAX for "any number".

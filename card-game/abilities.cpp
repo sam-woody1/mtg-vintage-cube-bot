@@ -9,6 +9,7 @@
 #include "zones.h"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 namespace {
@@ -262,6 +263,20 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         entry.hand_card_id = source_id;
         entry.ninja_planeswalker = ninja_planeswalker;
         state.hand_seen_by_opponent.push_back(source_id);   // revealed
+    }
+    {   // MTGO cube: "note the type of mana spent to pay this activation cost"
+        const auto held = [](mana_pool all, const auto& restricted) {
+            std::array<int, 6> amounts{all.white, all.blue, all.black, all.red, all.green, all.colorless};
+            for (const auto& each : restricted) {
+                const int more[] = {each.mana.white, each.mana.blue, each.mana.black, each.mana.red, each.mana.green,
+                                    each.mana.colorless};
+                for (std::size_t i = 0; i < 6; ++i) amounts[i] += more[i];
+            }
+            return amounts;
+        };
+        const auto before = held(state.mana, state.restricted_mana), after = held(cost->mana, cost->restricted);
+        for (int i = 5; i >= 0; --i)
+            if (before[static_cast<std::size_t>(i)] > after[static_cast<std::size_t>(i)]) entry.spent_type = i + 1;
     }
     engine_detail::push_stack(b, std::move(entry));
     state.mana = cost->mana;
