@@ -9,6 +9,7 @@
 #include "triggers.h"
 #include "zones.h"
 #include "monarch.h"
+#include "paying.h"
 #include "sagas.h"
 #include <algorithm>
 #include <functional>
@@ -76,7 +77,7 @@ static std::optional<card_ref> land_face(const card_ref& whole, const cost_choic
 // A land play takes no targets, mana or cost choices.
 static bool plain_land_play(const std::vector<target>& targets, const std::optional<mana_pool>& allocation,
                             const cost_choice& choice) {
-    return targets.empty() && !allocation && choice.x == 0 &&
+    return targets.empty() && !allocation && choice.x == 0 && choice.mana.empty() &&
            choice.hybrid.empty() && choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked &&
            choice.pitch_ids.empty() && choice.return_ids.empty() && choice.modes.empty() &&
            choice.discard_ids.empty() && choice.sacrifice_ids.empty() && !choice.adventure &&
@@ -246,6 +247,26 @@ std::optional<spell_payment> plan_spell_payment(const Player& p, const card& spe
     if (result) result->life += x_life;
     return result;
 }
+}
+
+bool can_pay(const payment_due& due, const std::optional<mana_pool>& allocation) {
+    const Player& p = due.game.players[due.game.paying_player];
+    const auto planned = due.spell ? plan_spell_payment(p, *due.spell, due.cost, due.choice, allocation)
+                                         : plan_payment(p, nullptr, p.life - due.life, due.cost, due.choice, allocation);
+    return planned && due.life <= p.life - planned->life;
+}
+
+std::optional<payment_due> payment_due_for(const Battle& b, const game_action& action, bool any_targets) {
+    Battle trial = b;
+    trial.pause_to_pay = true;
+    trial.any_targets = any_targets;
+    try {
+        apply_game_action(trial, action);
+    } catch (payment_due& due) {
+        due.game.any_targets = false;
+        return std::move(due);
+    }
+    return std::nullopt;
 }
 
 std::optional<engine_detail::cost_payment> engine_detail::plan_cost_payment(
@@ -471,6 +492,7 @@ struct cast_form {
     bool only_graveyard_exiled = false;   // exile_on_leave_stack replaces only going to the graveyard
     int most_mana_value = -1;             // cascade: "a spell with lesser mana value" (-1: any)
     std::optional<target_filter> sacrifice{};   // MTGO cube: flashback's "Sacrifice a Mountain" (Lava Dart)
+    bool on_copy = false;     // mana is made during the cast (cost_choice::mana): cast_spell works on a copy of the game
 };
 
 // The spell the player casts `whole` as: the card itself, its adventure (rule 715.3), its modal back
@@ -528,6 +550,15 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
                        const std::optional<mana_pool>& allocation = std::nullopt,
                        const cost_choice& choice = {}, bool alternatives = false, cast_form form = {}){
     if (choice.counter_kind != 0) return false;   // only a "remove a counter" cost has one
+    if (!choice.mana.empty() && !form.on_copy && !b.pause_to_pay) {   // whether it can be paid is known only once the mana is made
+        form.on_copy = true;
+        Battle trial = b;
+        const card_instance spell = object;
+        if (!cast_spell(trial, player_index, from, spell, cost, exile_on_leave_stack, targets, allocation, choice, alternatives, form))
+            return false;
+        b = std::move(trial);
+        return true;
+    }
     Player& p = b.players[player_index];
     const card& definition = object.source;
     // Lane Y: splice: cast it as the card with the revealed cards' effects added (rule 702.47).
@@ -653,9 +684,10 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
                                                       counted_target_slots(definition, effect_event::cast, 1, x,
                                                                            choice.division.size())),
                                     targets, player_index);
+    if (!captured && b.any_targets) captured.emplace();
     if(!captured) return false;
 
-    if (!division_fits(definition, effect_event::cast, 1, *modes, x, choice.division, *captured)) return false;
+    if (!b.any_targets && !division_fits(definition, effect_event::cast, 1, *modes, x, choice.division, *captured)) return false;
     // The source will be on the stack by the time its targets are chosen.
     if (std::any_of(captured->begin(), captured->end(), [&](const stack_target& target) {
             return target.graveyard_id == object.id || target.exile_id == object.id;
@@ -695,14 +727,17 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     cost_choice paying = choice;
     if (x_in_cost) paying.x = 0;
     if (form.any_mana) engine_detail::loosen_mana(total, paying, true);   // lane Y
-    const auto payment = plan_spell_payment(p, definition, total, paying, allocation);
-    if (!payment) return false;
     const int option_life = (option ? option->life : 0) + extra->life + form.life;
-    if (option_life > p.life - payment->life) return false;   // rule 119.4
-    // Sacrifices are paid with the other costs, after the spell is on the stack (rule 601.2h).
-    const auto sacrifices = engine_detail::check_sacrifices(b, player_index, 0, extra->sacrifices,
-                                                           choice.sacrifice_ids);
-    if (!sacrifices) return false;
+    std::optional<spell_payment> payment;
+    std::optional<std::vector<int>> sacrifices;
+    const auto can_pay = [&] {
+        payment = plan_spell_payment(p, definition, total, paying, allocation);
+        if (!payment || option_life > p.life - payment->life) return false;   // rule 119.4
+        // Sacrifices are paid with the other costs, after the spell is on the stack (rule 601.2h).
+        sacrifices = engine_detail::check_sacrifices(b, player_index, 0, extra->sacrifices, choice.sacrifice_ids);
+        return sacrifices.has_value();
+    };
+    if (choice.mana.empty() && !b.pause_to_pay && !can_pay()) return false;
     on_stack.reset();
     if (form.prepared_id > 0) {
         if (b.step == turn_step::game_over || b.zone_moves) return false;
@@ -734,6 +769,27 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     entry.division = choice.division;
     entry.replicate = counted_x ? 0 : choice.replicate;   // lane U: a multikicker count is X instead
     entry.storm_count = b.players[0].spells_cast_this_turn + b.players[1].spells_cast_this_turn;
+    if (!choice.mana.empty() || b.pause_to_pay) {
+        // Mana made now, with the spell on the stack (rule 601.2g). It may have used up what another cost needs.
+        engine_detail::raise_targeting_events(b, entry);
+        if (!engine_detail::make_mana_while_paying(b, player_index, choice.mana) ||
+            !cost_moves_fit(b, player_index, object.id, option, choice) ||
+            !discards_fit(b, player_index, object.id, definition, static_cast<int>(modes->size()),
+                          extra->discard + (form.retrace ? 1 : 0), choice) ||
+            !graveyard_exiles_fit(b, player_index, object.id, definition, extra->exile + form.escape_exiles,
+                                  form.escape_exiles > 0, form.escape_types, option ? option->collect_evidence : 0, choice) ||
+            std::any_of(choice.tap_ids.begin(), choice.tap_ids.end(), [&](int id) {
+                const permanent* artifact = find_permanent(b, id);
+                return !artifact || artifact->tapped;
+            }))
+            return false;
+        if (b.pause_to_pay) {
+            b.pause_to_pay = false;
+            b.paying_player = player_index;
+            throw payment_due{b, total, paying, object.source, option_life};
+        }
+        if (!can_pay()) return false;
+    }
     entry.uncounterable = payment->uncounterable || definition.has_keyword(keyword::cant_be_countered);
     entry.gains_haste = payment->gains_haste;   // lane Y
     entry.escaped = form.escape_exiles > 0 || form.escape_types > 0;
@@ -767,7 +823,7 @@ static bool cast_spell(Battle& b, int player_index, zone_location from, const ca
     for (int id : choice.tap_ids) engine_detail::tap_permanent(b, id);   // lane U: improvise
     if (payment->life + option_life > 0) lose_life(p, payment->life + option_life);
     // Abilities that trigger on becoming a target did so as the targets were chosen, before costs (rule 601.2c).
-    engine_detail::raise_targeting_events(b, entry);
+    if (choice.mana.empty()) engine_detail::raise_targeting_events(b, entry);
     // The costs that move objects are paid together (rule 601.2h).
     std::vector<zone_move> moves;
     for (int id : *sacrifices) moves.push_back({id, engine_detail::sacrifice_destination()});
@@ -808,7 +864,7 @@ bool play_card(Battle& b, int player_index, int hand_index, const std::vector<ta
     if(hand_index < 0 || static_cast<std::size_t>(hand_index) >= p.hand.size()) return false; 
 
     if (const auto land = land_face(p.hand[hand_index].source, choice))
-        return targets.empty() && !allocation && choice.x == 0 && choice.hybrid.empty() &&
+        return targets.empty() && !allocation && choice.x == 0 && choice.mana.empty() && choice.hybrid.empty() &&
                choice.phyrexian_life.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                choice.return_ids.empty() && choice.modes.empty() && choice.discard_ids.empty() &&
                choice.additional_choice == 0 && choice.delve_ids.empty() && !choice.buyback && choice.tap_ids.empty() &&
@@ -1066,7 +1122,7 @@ bool turn_face_up(Battle& b, int player, int object_id, const std::optional<mana
     permanent* object = find_permanent(b, object_id);
     if (!object || object->controller != player || !object->manifested) return false;
     const card& real = object->whole_card;
-    if (!real.has_type(card_type::creature) || real.creature_elsewhere || real.has_type(card_type::land) || choice.x != 0) return false;
+    if (!real.has_type(card_type::creature) || real.creature_elsewhere || real.has_type(card_type::land) || choice.x != 0 || !choice.mana.empty()) return false;
     Player& state = b.players[player];
     const auto payment = engine_detail::plan_cost_payment(state, state.life, real.cost, choice, allocation);
     if (!payment) return false;
@@ -1150,7 +1206,7 @@ bool cast_with_permission(Battle& b, int player, int object_id, const std::vecto
                        choice.phyrexian_life.empty() && choice.sacrifice_ids.empty() && choice.discard_ids.empty() &&
                        choice.exile_ids.empty() && choice.option == 0 && !choice.kicked && choice.pitch_ids.empty() &&
                        choice.return_ids.empty() && choice.modes.empty() && choice.tap_ids.empty() &&
-                       !choice.adventure && choice.splice_ids.empty();
+                       !choice.adventure && choice.splice_ids.empty() && choice.mana.empty();
     for (const auto& option : options) {
         if (permission_id != 0 && permission_id != option.id) continue;
         if (land) {   // "You may play that card": a land play (rule 305.1)

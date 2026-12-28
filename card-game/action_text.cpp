@@ -82,13 +82,21 @@ template <class A> bool io(A& a, target& t) {
     return all(a, t.player_index, t.permanent_index, t.stack_id, t.graveyard_id, t.exile_id, t.permanent_id);
 }
 template <class A> bool io(A& a, mana_pool& p) { return all(a, p.white, p.blue, p.black, p.red, p.green, p.colorless); }
+template <class A> bool io(A& a, cost_choice& c);
+template <class A> bool io(A& a, mana_step& s) {
+    return all(a, s.object_id, s.ability_index, s.option, s.choice, s.allocation, s.answers);
+}
 template <class A> bool io(A& a, cost_choice& c) {
     // One number for all: 0, 1 (graveyard_play), 1 more than graveyard_source, or minus counter_kind.
     int from_graveyard = c.counter_kind > 0 ? -c.counter_kind : c.graveyard_source > 0 ? c.graveyard_source + 1 : c.graveyard_play ? 1 : 0;
-    const bool good = all(a, c.x, c.hybrid, c.phyrexian_life, c.sacrifice_ids, c.discard_ids, c.exile_ids, c.option, c.kicked,
+    // Likewise kicked, and 2 more if the mana abilities used while paying follow.
+    int kicked = (c.kicked ? 1 : 0) + (c.mana.empty() ? 0 : 2);
+    const bool good = all(a, c.x, c.hybrid, c.phyrexian_life, c.sacrifice_ids, c.discard_ids, c.exile_ids, c.option, kicked,
                c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face, c.additional_choice,
                c.delve_ids, c.buyback, c.division, c.replicate, from_graveyard, c.splice_ids);
-    if (!good) return false;
+    if (!good || kicked < 0 || kicked > 3) return false;
+    c.kicked = (kicked & 1) != 0;
+    if ((kicked & 2) != 0 && !io(a, c.mana)) return false;
     c.counter_kind = from_graveyard < 0 ? -from_graveyard : 0;
     c.graveyard_play = from_graveyard == 1;
     c.graveyard_source = from_graveyard > 1 ? from_graveyard - 1 : 0;

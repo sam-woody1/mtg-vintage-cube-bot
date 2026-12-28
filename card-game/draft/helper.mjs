@@ -67,8 +67,11 @@ function prompt(q) {
     out.push('YOUR DECK: ' + Object.entries(q.deck).map(([name, n]) => (n > 1 ? `${n} ` : '') + name).join(', '));
     out.push('SINCE YOUR LAST DECISION:\n' + (q.events.join('\n') || '(nothing you could see)'));
     out.push('THE GAME NOW:\n' + q.state);
-    out.push('YOUR CHOICES:\n' + q.options.map((o, i) => `${i}. ${o.text}`).join('\n'));
+    if (q.decision === 'building') out.push('YOU ARE BUILDING ONE MOVE, STEP BY STEP. Nothing has happened yet. So far:\n' + (q.built.map((b) => `- ${b}`).join('\n') || '(nothing)'));
+    out.push((q.decision === 'building' ? 'THE NEXT STEP:\n' : 'YOUR CHOICES:\n') + q.options.map((o, i) => `${i}. ${o.text}`).join('\n'));
     let how = '"choice": the number of your choice. "#23" is how one object is told from another. A choice that says "tapping ..." makes the mana for you. To pay with anything else (sacrificing a Lotus or a Treasure, say), make that mana first and cast the spell next; permanents you sacrifice for it still count for the spell\'s cost reductions.';
+    if (q.decision === 'building') how = '"choice": the number of your choice. Mana can be made while paying, after targets are chosen. The last choice throws the move away and goes back to the list of moves.';
+    else if (q.options.some((o) => o.kind === 'build')) how += ' The list holds the usual moves, not all of them. If the move you want is missing (other targets, blocks, amounts, or ways to pay, such as making mana while casting), take the last choice and build it.';
     if (q.decision === 'priority') how += ' "until": normally "". When you pass and have nothing more to do, "my_main" passes for you until your next main phase (this turn or the next) and "end_of_turn" until this turn ends. You are still asked when the opponent puts something on the stack, when you may block, and to declare your own attackers. Prefer them to passing one step at a time when you don\'t mean to act in between.';
     if (q.decision === 'attackers') how += ' If the attack you want is not listed, use -1 and give the ID numbers in "attackers" (all attack the opponent); otherwise leave "attackers" empty.';
     if (q.decision === 'blockers') how += ' If the blocks you want are not listed, use -1 and give ID numbers in "blocks"; otherwise leave "blocks" empty.';

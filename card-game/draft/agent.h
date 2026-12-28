@@ -44,6 +44,8 @@ struct game_question : question {
     const player_view* view = nullptr;
     const std::vector<option>* options = nullptr;
     std::vector<std::string> events{};     // since its last decision
+    bool building = false;                 // the options are parts of one move
+    std::vector<std::string> built{};      // ... and these were chosen before
 };
 
 struct answer {
@@ -72,6 +74,9 @@ public:
     virtual answer pick(const pick_question& q) = 0;
     virtual answer build(const deck_question& q) = 0;
     virtual answer act(const game_question& q) = 0;
+    // The options never include every legal move where there are very many (blocks, targets, ways to pay). An agent that
+    // says yes here also gets one that leads to any other legal move, step by step (option::build and option::part).
+    virtual bool builds_moves() const { return false; }
 };
 
 // `settings` is the agent's entry in agents.json; its "kind" names a factory. To plug in an agent written in C++

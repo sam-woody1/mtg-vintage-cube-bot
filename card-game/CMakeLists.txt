@@ -20,7 +20,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(card_game_sqlite PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 add_library(card_engine STATIC
     abilities.cpp battle.cpp cards.cpp casting_permissions.cpp combat.cpp combat_damage.cpp
-    continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp legal_actions.cpp action_text.cpp graveyard_effects.cpp
+    continuous_effects.cpp damage.cpp draws.cpp effects.cpp event_choice.cpp game_actions.cpp endless_loops.cpp move_builder.cpp legal_actions.cpp action_text.cpp graveyard_effects.cpp
     hand_choice.cpp library_look.cpp optional_choice.cpp protection.cpp color_choice.cpp mana_payment.cpp library_search.cpp mana.cpp mana_abilities.cpp player.cpp resolution.cpp stack.cpp state_actions.cpp stats.cpp targets.cpp
     zone_replacements.cpp sacrifice_costs.cpp permanent_choice.cpp static_abilities.cpp triggers.cpp zones.cpp
     spell_copies.cpp monarch.cpp auras.cpp sagas.cpp player_view.cpp)
@@ -102,7 +102,7 @@ if(BUILD_TESTING)
         tests/entry_choice_tests.cpp tests/cube_stage7y_tests.cpp
         tests/replacement_exile_tests.cpp tests/cube_stage7z_tests.cpp
         tests/one_off_tests.cpp tests/cube_stage8a_tests.cpp
-        tests/cube_stage8b_tests.cpp tests/cube_mtgo1_tests.cpp tests/cube_mtgo2_tests.cpp tests/cube_mtgo3_tests.cpp tests/cube_mtgo4_tests.cpp tests/cube_mtgo5_tests.cpp tests/cube_mtgo6_tests.cpp tests/cube_mtgo7_tests.cpp tests/cube_mtgo8_tests.cpp tests/companion_tests.cpp tests/rules_gaps_tests.cpp)
+        tests/cube_stage8b_tests.cpp tests/cube_mtgo1_tests.cpp tests/cube_mtgo2_tests.cpp tests/cube_mtgo3_tests.cpp tests/cube_mtgo4_tests.cpp tests/cube_mtgo5_tests.cpp tests/cube_mtgo6_tests.cpp tests/cube_mtgo7_tests.cpp tests/cube_mtgo8_tests.cpp tests/companion_tests.cpp tests/rules_gaps_tests.cpp tests/exact_rules_tests.cpp)
     target_link_libraries(card_engine_tests PRIVATE card_engine card_game_sqlite)
     card_game_warnings(card_engine_tests)
     add_dependencies(card_engine_tests card_database)
@@ -140,11 +140,12 @@ if(BUILD_TESTING)
 
     add_test(NAME replay_default COMMAND card-engine-replay)
     add_test(NAME replay_alternate COMMAND card-engine-replay 42)
-    # A short random-play run: 20 games of up to 30 turns with each policy (a few seconds).
+    # A short random-play run: 20 games of up to 30 turns with each policy (a few seconds). At some decisions the listed
+    # actions are compared with every move a move_builder can make.
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fuzz-smoke")
-    foreach(policy uniform kinds)
+    foreach(policy uniform kinds builder)
         add_test(NAME fuzz_smoke_${policy}
-                 COMMAND fuzz_games --games 20 --turns 30 --policy ${policy}
+                 COMMAND fuzz_games --games 20 --turns 30 --policy ${policy} --compare 20
                          --db "${CMAKE_CURRENT_BINARY_DIR}/cards.db" --out "${CMAKE_CURRENT_BINARY_DIR}/fuzz-smoke")
         set_tests_properties(fuzz_smoke_${policy} PROPERTIES TIMEOUT 120
             ENVIRONMENT "CUBE_IMPLEMENTED=${CMAKE_CURRENT_SOURCE_DIR}/cube_implemented.txt")

@@ -156,16 +156,20 @@ public:
     answer act(const game_question& q) override {
         json message = start("game", q);
         json options = json::array();
-        for (const auto& each : *q.options) options.push(action_json(each.main()).set("text", each.text));
+        for (const auto& each : *q.options)
+            options.push((each.steps.empty() ? json::object().set("kind", each.build ? q.building ? "start_over" : "build" : "part") : action_json(each.main())).set("text", each.text));
         std::map<std::string, int> deck;
         for (const auto& each : q.deck) ++deck[each->card_name];
         json list = json::object();
         for (const auto& [name, count] : deck) list.set(name, count);
         message.set("match", q.match).set("game", q.game).set("wins", q.wins).set("losses", q.losses).set("opponent", q.opponent).set("deck", list);
-        message.set("events", q.events).set("state", state_text(*q.view)).set("decision", decision_name(q.view->decision.value_or(decision_kind::finished))).set("options", options);
+        message.set("events", q.events).set("state", state_text(*q.view)).set("decision", q.building ? "building" : decision_name(q.view->decision.value_or(decision_kind::finished))).set("options", options);
+        if (q.building) message.set("built", q.built);
         if (wants_data()) message.set("view", state_json(*q.view));
         return ask(message);
     }
+
+    bool builds_moves() const override { return true; }
 
 protected:
     virtual bool wants_data() const { return true; }

@@ -619,6 +619,7 @@ static void run_mtgo_tests(const std::vector<card>& deck, const std::vector<card
         run_cube_mtgo8_tests(deck, all);
         run_companion_tests(all);
         run_rules_gaps_tests(deck, all);
+        run_exact_rules_tests(deck, all);
 }
 
 int main() {

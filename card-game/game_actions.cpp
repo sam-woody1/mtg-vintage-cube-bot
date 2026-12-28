@@ -1,4 +1,5 @@
 #include "game_actions.h"
+#include "endless_loops.h"
 
 game_decision current_decision(const Battle& b) {
     if (b.step == turn_step::game_over) return {decision_kind::finished, -1};
@@ -263,16 +264,22 @@ static bool names_unused_permission(const action_payload& payload) {
     }, payload);
 }
 
-bool apply_game_action(Battle& b, const game_action& action) {
+static bool carry_out(Battle& b, const game_action& action) {
     if (names_unused_permission(action.payload)) return false;
     const auto decision = current_decision(b);
     return action.player == decision.player &&
         std::visit(dispatch{b, action.player, decision.kind}, action.payload);
 }
 
+bool apply_game_action(Battle& b, const game_action& action) {
+    if (!carry_out(b, action)) return false;
+    engine_detail::watch_for_loops(b, action);
+    return true;
+}
+
 bool is_legal_game_action(const Battle& b, const game_action& action) {
     Battle trial = b;
-    return apply_game_action(trial, action);
+    return carry_out(trial, action);
 }
 
 std::optional<std::size_t> replay_game(Battle& b, const game_setup& setup,

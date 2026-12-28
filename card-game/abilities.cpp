@@ -3,6 +3,7 @@
 #include "battle.h"
 #include "effects.h"
 #include "mana_abilities.h"
+#include "paying.h"
 #include "sacrifice_costs.h"
 #include "static_abilities.h"
 #include "triggers.h"
@@ -110,8 +111,8 @@ std::vector<int> unblocked_attackers(const Battle& b, int player) {
     return ids;
 }
 
-bool activate_ability(Battle& b, int player, int source_id, int ability_index,
-                      const std::vector<target>& targets, const activation_payment& payment) {
+static bool activate_in_place(Battle& b, int player, int source_id, int ability_index,
+                              const std::vector<target>& targets, const activation_payment& payment) {
     if (player < 0 || player > 1 || priority_player(b) != player || ability_index <= 0) return false;
     const auto location = engine_detail::locate_card(b, source_id);
     if (!location) return false;
@@ -232,14 +233,16 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     auto captured = capture_targets(b, targets_needed(definition, effect_event::activated, ability_index, source_id,
                                                       *modes, x_targets ? static_cast<std::size_t>(payment.choice.x) : 0),
                                     targets, player);
+    if (!captured && b.any_targets) captured.emplace();
     if (!captured) return false;
-    const auto sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices,
-                                                           payment.choice.sacrifice_ids);
-    if (!sacrifices) return false;
-    if (!cards_fit(b.players[player].hand, payment.choice.pitch_ids, ability->exile_hand_cost) ||   // MTGO cube
-        !cards_fit(b.players[player].hand, payment.choice.discard_ids, ability->discard_cost) ||
-        !cards_fit(b.players[player].graveyard, payment.choice.exile_ids, ability->exile_graveyard_cost))
-        return false;
+    std::optional<std::vector<int>> sacrifices;
+    const auto moves_fit = [&] {
+        sacrifices = engine_detail::check_sacrifices(b, player, source_id, ability->sacrifices, payment.choice.sacrifice_ids);
+        return sacrifices && cards_fit(b.players[player].hand, payment.choice.pitch_ids, ability->exile_hand_cost) &&   // MTGO cube
+               cards_fit(b.players[player].hand, payment.choice.discard_ids, ability->discard_cost) &&
+               cards_fit(b.players[player].graveyard, payment.choice.exile_ids, ability->exile_graveyard_cost);
+    };
+    if (!moves_fit()) return false;
 
     // Lane Y: ninjutsu returns exactly one unblocked attacker.
     int ninja_planeswalker = 0;
@@ -279,10 +282,14 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         total.generic_cost -= static_cast<int>(ids.size());
     }
     if (source && any_color_activates(b, *source)) engine_detail::loosen_mana(total, mana_choice, false);   // MTGO cube
-    const auto cost = engine_detail::plan_cost_payment(state, state.life - ability->life, total,
-                                                       mana_choice,
-                                                       payment.mana);
-    if (!cost) return false;
+    std::optional<engine_detail::cost_payment> cost;
+    const auto can_pay = [&] {
+        if (ability->life > state.life) return false;
+        cost = engine_detail::plan_cost_payment(state, state.life - ability->life, total, mana_choice, payment.mana);
+        return cost.has_value();
+    };
+    const auto& making = payment.choice.mana;
+    if (making.empty() && !b.pause_to_pay && !can_pay()) return false;
 
     stack_entry entry{stack_entry_kind::activated_ability, player, definition,
                       effect_event::activated, std::move(*captured), ability_index};
@@ -299,7 +306,7 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         entry.ninja_planeswalker = ninja_planeswalker;
         state.hand_seen_by_opponent.push_back(source_id);   // revealed
     }
-    {   // MTGO cube: "note the type of mana spent to pay this activation cost"
+    const auto note_mana = [&](stack_entry& noted) {   // MTGO cube: "note the type of mana spent to pay this activation cost"
         const auto held = [](mana_pool all, const auto& restricted) {
             std::array<int, 6> amounts{all.white, all.blue, all.black, all.red, all.green, all.colorless};
             for (const auto& each : restricted) {
@@ -311,13 +318,44 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
         };
         const auto before = held(state.mana, state.restricted_mana), after = held(cost->mana, cost->restricted);
         for (int i = 5; i >= 0; --i)
-            if (before[static_cast<std::size_t>(i)] > after[static_cast<std::size_t>(i)]) entry.spent_type = i + 1;
-    }
+            if (before[static_cast<std::size_t>(i)] > after[static_cast<std::size_t>(i)]) noted.spent_type = i + 1;
+    };
+    if (making.empty() && !b.pause_to_pay) note_mana(entry);
     engine_detail::push_stack(b, std::move(entry));
+    if (!making.empty() || b.pause_to_pay) {
+        // Mana made now, with the ability on the stack (rule 602.2b). It may have used up the source, or what another
+        // cost needs.
+        if (!engine_detail::make_mana_while_paying(b, player, making)) return false;
+        const bool was_permanent = source != nullptr;
+        if (was_permanent) source = find_permanent(b, source_id);
+        const auto now = engine_detail::locate_card(b, source_id);
+        if (was_permanent && !source &&
+            (ability->tap_source || ability->sacrifice_source || ability->return_source_to_hand || ability->exile_source ||
+             ability->remove_counter_count > 0 || ability->loyalty))
+            return false;
+        if (!was_permanent && (!now || now->area != location->area)) return false;
+        if (ability->tap_source && !can_tap_as_cost(b, *source)) return false;
+        if ((ability->remove_counter_count > 0 && removable_counters(*source, counter_kind) < ability->remove_counter_count) ||
+            (ability->loyalty && source->counter_count("loyalty") < loyalty_removed) || !moves_fit() ||
+            std::any_of(payment.choice.tap_ids.begin(), payment.choice.tap_ids.end(), [&](int id) {
+                const permanent* tapped = find_permanent(b, id);
+                return !tapped || tapped->tapped;
+            }) ||
+            std::any_of(payment.choice.return_ids.begin(), payment.choice.return_ids.end(),
+                        [&](int id) { return !find_permanent(b, id); }))
+            return false;
+        if (b.pause_to_pay) {
+            b.pause_to_pay = false;
+            b.paying_player = player;
+            throw payment_due{b, total, mana_choice, std::nullopt, ability->life};
+        }
+        if (!can_pay()) return false;
+        note_mana(b.priority.stack.back());
+    }
     state.mana = cost->mana;
     spend_combat_mana(state);
     state.restricted_mana = cost->restricted;
-    if (ability->exhaust) source->exhausted_abilities.push_back(named_index);
+    if (ability->exhaust && source) source->exhausted_abilities.push_back(named_index);
     if (ability->once_each_turn && source) source->ability_turns[named_index] = b.turn_number;
     if (ability->life + cost->life > 0) lose_life(state, ability->life + cost->life);
     if (ability->tap_source) engine_detail::tap_permanent(b, source_id);
@@ -342,5 +380,14 @@ bool activate_ability(Battle& b, int player, int source_id, int ability_index,
     for (int id : payment.choice.pitch_ids) moves.push_back({id, {zone::exile}});   // MTGO cube
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
     engine_detail::grant_priority(b, player);
+    return true;
+}
+
+bool activate_ability(Battle& b, int player, int source_id, int ability_index,
+                      const std::vector<target>& targets, const activation_payment& payment) {
+    if (payment.choice.mana.empty() || b.pause_to_pay) return activate_in_place(b, player, source_id, ability_index, targets, payment);
+    Battle trial = b;   // whether it can be paid is known only once the mana is made
+    if (!activate_in_place(trial, player, source_id, ability_index, targets, payment)) return false;
+    b = std::move(trial);
     return true;
 }

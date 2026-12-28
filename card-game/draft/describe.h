@@ -39,6 +39,7 @@ json state_json(const player_view& view);
 std::string action_text(const player_view& view, const object_index& objects, const game_action& action);
 // What was chosen to pay a cost: ", sacrificing Goblin #12".
 std::string cost_choice_text(const object_index& objects, const cost_choice& choice);
+std::string ability_cost_text(const activated_ability& ability);   // "{2}, {T}, sacrifice it"
 json action_json(const game_action& action);
 // What the viewer saw happen between two moments of a game.
 std::vector<std::string> events_between(const player_view& before, const player_view& after);

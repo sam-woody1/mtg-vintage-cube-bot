@@ -125,6 +125,8 @@ static bool can_block(const Battle& b, const permanent& blocker, const permanent
         return false;
     return true;
 }
+bool engine_detail::may_block(const Battle& b, const permanent& blocker, const permanent& attacker) { return can_block(b, blocker, attacker); }
+
 bool declare_blockers(Battle& b, const std::vector<block>& blocks){
     if (engine_detail::pending_game_event(b) || b.step != turn_step::declare_blockers || b.combat_declared) return false;
     Player& defender = b.players[1 - b.active_player];

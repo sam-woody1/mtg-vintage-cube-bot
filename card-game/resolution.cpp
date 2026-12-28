@@ -3110,24 +3110,27 @@ void engine_detail::resume_resolution(Battle& b) {
             }
         }
         if (instruction.action == effect_action::proliferate) {
-            // The players: each one chosen gets one more of every kind of counter they have. With only good (or
-            // only bad) kinds the choice is clear and isn't asked: energy and experience for its controller,
-            // poison for the opponent.
+            // The players: any number of those with counters (rule 701.34a). Each one chosen gets one more of every
+            // kind of counter they have.
             for (int& seat = progress.proliferate_player; seat < 2; ++seat) {
                 Player& player = b.players[seat];
-                const bool mine = seat == entry.controller, good = player.energy > 0 || player.experience > 0;
-                bool give = mine ? good : player.poison > 0;
-                if (good && player.poison > 0) {
-                    if (!progress.optional_answer) {
-                        progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
-                                                                  entry.source->card_name,
-                                                                  std::string("give ") + (mine ? "yourself" : "the opponent") +
-                                                                      " another counter of each kind, poison too"};
-                        return;
-                    }
-                    give = *progress.optional_answer;
-                    progress.optional_answer.reset();
+                if (player.poison <= 0 && player.energy <= 0 && player.experience <= 0) continue;
+                if (!progress.optional_answer) {
+                    std::string kinds;
+                    const auto add = [&](int number, const char* kind) {
+                        if (number > 0) kinds += (kinds.empty() ? "" : ", ") + std::string(kind);
+                    };
+                    add(player.poison, "poison");
+                    add(player.energy, "energy");
+                    add(player.experience, "experience");
+                    progress.choice = optional_choice_request{b.priority.next_search_id++, entry.controller,
+                                                              entry.source->card_name,
+                                                              std::string("give ") + (seat == entry.controller ? "yourself" : "the opponent") +
+                                                                  " another counter of each kind (" + kinds + ")"};
+                    return;
                 }
+                const bool give = *progress.optional_answer;
+                progress.optional_answer.reset();
                 if (!give) continue;
                 if (player.poison > 0) ++player.poison;
                 if (player.energy > 0) ++player.energy;
@@ -3627,6 +3630,8 @@ void engine_detail::continue_after_game_event(Battle& b) {
     if (b.step == turn_step::game_over || pending_game_event(b)) return;
     if (run_zone_move_followups(b) || b.step == turn_step::game_over || pending_game_event(b)) {
         return;
+    } else if (b.paying_player >= 0) {
+        return;   // make_mana_while_paying goes on
     } else if (b.priority.resolving) {
         resume_resolution(b);
     } else if (b.priority.recipient >= 0) {

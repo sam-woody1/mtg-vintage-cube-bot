@@ -17,6 +17,7 @@
 namespace draft {
 namespace {
 constexpr std::size_t remembered = 12;    // decisions an agent is reminded of
+constexpr int fresh_starts = 5;           // times one decision may be spent on building a move
 constexpr int attempts = 4;               // answers to one question before the draft is paused
 
 std::uint32_t mix(std::uint32_t seed, const std::string& text) {   // FNV-1a
@@ -55,7 +56,7 @@ struct context {
     // Puts a question to a seat until the answer is one it may give. `check` says what is wrong with an answer (empty:
     // nothing) and `describe` what was chosen.
     template <class Question, class Ask, class Check, class Describe>
-    answer ask(int seat, Question& q, decision_record what, const std::string& when, Ask call, Check check, Describe describe) {
+    answer ask(int seat, Question& q, decision_record what, const std::string& when, Ask call, Check check, Describe describe, bool remember = true) {
         auto& state = seats[static_cast<std::size_t>(seat)];
         q.seat = seat;
         q.rules = options.rules;
@@ -97,10 +98,15 @@ struct context {
             if (record) record->decision(what, given, options.full_record);
         }
         if (given.notes) state.notes = *given.notes;
-        state.recent.push_back({when, describe(given), given.thoughts});
-        if (state.recent.size() > remembered) state.recent.pop_front();
+        if (remember) recall(seat, {when, describe(given), given.thoughts});
         if (record && what.phase == "game" && given.notes) save_notebook(seat);
         return given;
+    }
+
+    void recall(int seat, memory_entry entry) {
+        auto& recent = seats[static_cast<std::size_t>(seat)].recent;
+        recent.push_back(std::move(entry));
+        if (recent.size() > remembered) recent.pop_front();
     }
 
     void save_notebook(int seat) {
@@ -300,6 +306,15 @@ void build_decks(context& run, const card_pool& pool) {
     run.log("decks built");
 }
 
+// Whether there is more to do than the listed options show, for an agent that builds moves.
+bool more_to_build(const Battle& b) {
+    const move_builder build(b);
+    if (build.finished()) return false;
+    return std::any_of(build.options().begin(), build.options().end(), [](const move_option& each) {
+        return !each.whole || !(std::holds_alternative<pass_action>(each.whole->payload) || std::holds_alternative<mana_action>(each.whole->payload));
+    });
+}
+
 // "Pass until ...": what an agent asked for when it passed.
 struct waiting {
     std::string until;
@@ -365,22 +380,22 @@ played_game play(table& at, unsigned seed, int first) {
         }
         const auto player = static_cast<std::size_t>(decision.player);
         const auto& view = views[player];
-        const auto options = options_for(b, decision.player, view);
+        auto options = options_for(b, decision.player, view);
         if (options.empty()) throw std::logic_error("no legal action for a decision");
         const int pass = pass_index(options);
-        if (nothing_to_decide(options)) { apply(options[static_cast<std::size_t>(std::max(pass, 0))], decision.player, true); continue; }
+        const int seat = at.seats[player];
+        const bool builds = run.seats[static_cast<std::size_t>(seat)].player->builds_moves();
+        if (nothing_to_decide(options) && !(builds && more_to_build(b))) { apply(options[static_cast<std::size_t>(std::max(pass, 0))], decision.player, true); continue; }
         if (decision.kind == decision_kind::priority && pass >= 0) {
             if (wait[player].holds(view)) { apply(options[static_cast<std::size_t>(pass)], decision.player, true); continue; }
             wait[player].until.clear();
         }
-        const int seat = at.seats[player];
+        if (builds) options.push_back({{}, "Another move, built step by step: every legal move can be made this way", true, std::nullopt});
         game_question q = at.base;
         if (player == 1) std::swap(q.wins, q.losses);
-        q.key = at.key + ":" + std::to_string(++asked[player]);
         q.opponent = "seat " + std::to_string(at.seats[1 - player]);
         q.deck = run.seats[static_cast<std::size_t>(seat)].deck;
         q.view = &view;
-        q.options = &options;
         q.events = std::move(events[player]);
         events[player].clear();
         decision_record what;
@@ -390,7 +405,6 @@ played_game play(table& at, unsigned seed, int first) {
         what.turn = view.turn_number;
         what.game = at.game_id;
         what.number = static_cast<int>(result.moves) + 1;
-        for (const auto& each : options) what.options.push_back(each.text);
         if (run.record && run.options.full_record) {
             what.state = state_text(view);
             what.events = joined(q.events);
@@ -401,8 +415,16 @@ played_game play(table& at, unsigned seed, int first) {
         std::optional<option> custom;   // attackers or blocks named one by one
         const object_index objects(view);
         const auto when = "game " + std::to_string(q.game) + " turn " + std::to_string(view.turn_number) + ", " + step_name(view.step);
-        const auto given = run.ask(seat, q, std::move(what), when, [](agent& a, const game_question& question) { return a.act(question); },
-            [&](const answer& a) -> std::string {
+        const auto ask = [&](const std::vector<option>& choices, auto check, auto describe, bool remember) {
+            q.key = at.key + ":" + std::to_string(++asked[player]);
+            q.options = &choices;
+            decision_record asking = what;
+            for (const auto& each : choices) asking.options.push_back(each.text);
+            ++result.decisions;
+            return run.ask(seat, q, std::move(asking), when, [](agent& a, const game_question& question) { return a.act(question); }, check, describe, remember);
+        };
+        const auto listed = [&] {
+            return ask(options, [&](const answer& a) -> std::string {
                 custom.reset();
                 if (a.choice >= 0 && a.choice < static_cast<int>(options.size())) return {};
                 if (a.choice == -1 && ((decision.kind == decision_kind::attackers && !a.attackers.empty()) || (decision.kind == decision_kind::blockers && !a.blocks.empty()))) {
@@ -414,10 +436,41 @@ played_game play(table& at, unsigned seed, int first) {
                 }
                 return "the choice must be a number from the list";
             },
-            [&](const answer& a) { return custom ? custom->text : options[static_cast<std::size_t>(a.choice)].text; });
-        ++result.decisions;
+            [&](const answer& a) { return custom ? custom->text : options[static_cast<std::size_t>(a.choice)].text; }, true);
+        };
+        answer given = listed();
+        for (int starts = 1; !custom && options[static_cast<std::size_t>(given.choice)].build; ++starts) {
+            move_builder build(b);
+            std::string thoughts = given.thoughts;
+            run.seats[static_cast<std::size_t>(seat)].recent.pop_back();   // the move will be remembered, not its steps
+            q.building = true;
+            q.built.clear();
+            q.events.clear();
+            bool again = false;
+            while (!build.finished() && !again) {
+                const auto parts = options_for(b, build, view);
+                const auto step = ask(parts, [&](const answer& a) {
+                    return a.choice >= 0 && a.choice < static_cast<int>(parts.size()) ? std::string() : std::string("the choice must be a number from the list");
+                }, [&](const answer& a) { return parts[static_cast<std::size_t>(a.choice)].text; }, false);
+                if (!step.thoughts.empty()) thoughts += (thoughts.empty() ? "" : " / ") + step.thoughts;
+                const auto& part = parts[static_cast<std::size_t>(step.choice)];
+                again = part.build;
+                if (again) break;
+                q.built.push_back(part.text);
+                build.choose(static_cast<std::size_t>(step.choice));
+            }
+            q.building = false;
+            q.built.clear();
+            if (!again) {
+                custom = option{{build.action()}, action_text(view, objects, build.action())};
+                run.recall(seat, {when, custom->text, thoughts});
+                break;
+            }
+            if (starts == fresh_starts) options.pop_back();
+            given = listed();
+        }
         const option chosen = custom ? *custom : options[static_cast<std::size_t>(given.choice)];
-        if (given.choice == pass && pass >= 0 && (given.until == "end_of_turn" || given.until == "my_main")) {
+        if (!custom && given.choice == pass && pass >= 0 && (given.until == "end_of_turn" || given.until == "my_main")) {
             wait[player] = {given.until, view.turn_number, view.step, {}};
             for (const auto& each : view.stack) wait[player].seen.insert(each.id);
         }
@@ -585,6 +638,7 @@ played_game play_one_game(const game_setup_for_agents& setup) {
         answer pick(const pick_question& q) override { return real->pick(q); }
         answer build(const deck_question& q) override { return real->build(q); }
         answer act(const game_question& q) override { return real->act(q); }
+        bool builds_moves() const override { return real->builds_moves(); }
     };
     run_options options;
     options.seed = setup.seed;
