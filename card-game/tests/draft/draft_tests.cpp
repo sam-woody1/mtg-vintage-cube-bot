@@ -301,7 +301,20 @@ void companions() {
 }
 
 // Swaps a card before every later game, after first trying to put in one it hasn't got.
+// It draws first in the second games it may choose for, and tells who went first.
 struct swapper : spy {
+    struct start { int seat, match, game; std::string why; bool plays; };
+    static inline std::vector<start> starts{};
+    static inline std::map<std::string, std::pair<int, int>> began{};   // match:game -> seat asked, and whether it goes first
+    answer play_or_draw(const first_question& q) override {
+        maybe_stop();
+        ++asked;
+        answer a;
+        a.choice = q.game == 1 ? 0 : 1;
+        std::lock_guard<std::mutex> lock(mutex);
+        starts.push_back({q.seat, q.match, q.game, q.why, a.choice == 0});
+        return a;
+    }
     struct game_seen { int match, game; std::multiset<std::string> deck; std::string companion; };
     static inline std::map<int, std::vector<game_seen>> games{};
     static inline std::map<int, std::map<std::string, std::multiset<std::string>>> chosen{};
@@ -309,6 +322,7 @@ struct swapper : spy {
     static std::multiset<std::string> names(const std::vector<card_ref>& cards) { std::multiset<std::string> out; for (const card& each : cards) out.insert(each.card_name); return out; }
     answer act(const game_question& q) override {
         { std::lock_guard<std::mutex> lock(mutex);
+          if (q.view->turn_number == 1) began[std::to_string(q.match) + ":" + std::to_string(q.game)] = {q.seat, q.view->active_player == q.view->viewer};
           auto& mine = games[q.seat];
           if (mine.empty() || mine.back().match != q.match || mine.back().game != q.game) mine.push_back({q.match, q.game, names(q.deck), {}}); }
         return spy::act(q);
@@ -353,6 +367,20 @@ void sideboarding() {
     check("a card that isn't in the pool is refused", swapper::refused >= later);
     check("a player keeps their notes and is told the score", swapper::wrong == 0);
     for (int seat : {0, 2}) check("the log says what was changed and why", contains(spy::logs[seat], "sideboarding before game 2\n\nIn: ") && contains(spy::logs[seat], "\nWhy: side of seat " + std::to_string(seat)));
+
+    bool right = true, reasons = true;
+    int second = 0;
+    for (const auto& each : swapper::starts) {
+        const auto [seat, goes] = swapper::began[std::to_string(each.match) + ":" + std::to_string(each.game)];
+        right = right && ((seat == each.seat) == each.plays) == (goes != 0);
+        reasons = reasons && each.why == (each.game == 1 ? "you won the coin flip" : "you lost the last game");
+        second += each.game > 1;
+    }
+    check("whoever chooses to play first does, and whoever chooses to draw doesn't", right && !swapper::starts.empty());
+    check("the winner of the flip chooses, then the loser of the last game: " + std::to_string(second), reasons && second > 0);
+    int flips = 0;
+    for (unsigned seed = 1; seed <= 400; ++seed) flips += first_flip(seed, 101);
+    check("the coin is fair: " + std::to_string(flips) + " of 400", flips > 160 && flips < 240);
 
     const std::string file = "draft-side-test.db";
     const auto clear = [&] { for (const char* end : {"", "-wal", "-shm"}) std::remove((file + end).c_str()); };

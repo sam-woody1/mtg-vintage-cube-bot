@@ -551,6 +551,30 @@ void sideboard(context& run, const card_pool& pool, table& at, int next, const s
     });
 }
 
+// Asks one of the two players whether to play first; gives the player (0 or 1) who does.
+int who_starts(context& run, const table& at, int chooser, const std::string& why) {
+    const auto me = static_cast<std::size_t>(chooser);
+    const int seat = at.seats[me];
+    first_question q;
+    q.key = "first:" + std::to_string(at.base.match) + ":" + std::to_string(at.base.game);
+    q.match = at.base.match;
+    q.game = at.base.game;
+    q.wins = chooser ? at.base.losses : at.base.wins;
+    q.losses = chooser ? at.base.wins : at.base.losses;
+    q.opponent = "seat " + std::to_string(at.seats[1 - me]);
+    q.why = why;
+    q.deck = run.seats[static_cast<std::size_t>(seat)].deck;
+    decision_record what;
+    what.phase = what.kind = "play or draw";
+    what.number = q.game;
+    what.options = {"Play first", "Draw first"};
+    what.state = "Before game " + std::to_string(q.game) + " against " + q.opponent + ": " + why;
+    const auto given = run.ask(seat, q, std::move(what), "before game " + std::to_string(q.game), [](agent& a, const first_question& question) { return a.play_or_draw(question); },
+        [](const answer& a) { return a.choice == 0 || a.choice == 1 ? std::string() : std::string("the choice must be 0 (play first) or 1 (draw first)"); },
+        [](const answer& a) { return std::string(a.choice ? "Draw first" : "Play first"); });
+    return given.choice ? 1 - chooser : chooser;
+}
+
 void play_match(context& run, const card_pool& pool, int round, int number, int seat_a, int seat_b) {
     auto& a = run.seats[static_cast<std::size_t>(seat_a)].result;
     const auto name = "round " + std::to_string(round) + ", seat " + std::to_string(seat_a) + " (" + run.options.seats[static_cast<std::size_t>(seat_a)].name + ")";
@@ -563,7 +587,8 @@ void play_match(context& run, const card_pool& pool, int round, int number, int 
     }
     auto& b = run.seats[static_cast<std::size_t>(seat_b)].result;
     const int match = round * 100 + number;
-    int first = static_cast<int>(mix(run.options.seed, "first" + std::to_string(match)) % 2);
+    int chooser = first_flip(run.options.seed, match);
+    std::string why = "you won the coin flip";
     std::array<int, 2> wins{};
     const std::array<answer, 2> decks{run.seats[static_cast<std::size_t>(seat_a)].built, run.seats[static_cast<std::size_t>(seat_b)].built};
     const int needed = run.options.rules.wins_needed;
@@ -576,9 +601,11 @@ void play_match(context& run, const card_pool& pool, int round, int number, int 
         at.base.game = game;
         at.base.wins = wins[0];
         at.base.losses = wins[1];
+        const int first = who_starts(run, at, chooser, why);
         at.game_id = run.record ? run.record->game(id, game, seed, first ? seat_b : seat_a) : 0;
         const auto played = play(at, seed, first);
-        if (played.winner >= 0) { ++wins[static_cast<std::size_t>(played.winner)]; first = 1 - played.winner; }   // the loser plays first
+        if (played.winner >= 0) { ++wins[static_cast<std::size_t>(played.winner)]; chooser = 1 - played.winner; why = "you lost the last game"; }
+        else why = "the last game was a draw, and you had the choice before it";
         if (more(game + 1)) sideboard(run, pool, at, game + 1, wins, played.winner);
     }
     use_deck(run.seats[static_cast<std::size_t>(seat_a)], pool.basics, decks[0]);   // the next match starts with the deck as it was built
@@ -671,6 +698,8 @@ card_pool load_card_pool(const std::string& cards_db, const std::string& impleme
     }
     return pool;
 }
+
+int first_flip(unsigned seed, int match) { return static_cast<int>(mix(seed, "first" + std::to_string(match)) >> 7 & 1u); }
 
 std::vector<std::string> deal(const card_pool& pool, unsigned seed, const draft_rules& rules) {
     const auto needed = static_cast<std::size_t>(rules.seats * rules.packs * rules.pack_size);

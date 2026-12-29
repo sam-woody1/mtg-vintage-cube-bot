@@ -44,6 +44,7 @@ It is started once for its seat and reads one JSON object a line, first `{"type"
 | `pick` | `pack`, `pick`, `cards`, `pool` | `{"choice": 3}` |
 | `deck` | `pool` | `{"main": [0, 4, ...], "basics": [W, U, B, R, G], "companion": -1}` |
 | `sideboard` | `pool`, the deck as it was (`main`, `basics`, `companion`), `events`, `match`, `game` (the next), `wins`, `losses`, `last` (1 won, -1 lost, 0 a draw) | a whole deck as for `deck`, or `{}` to keep it |
+| `play or draw` | `why` (coin flip or lost game), `deck`, `match`, `game`, `wins`, `losses` | `{"choice": 0}` to play first, 1 to draw |
 | `game` | `view`, `state` (the same in words), `events`, `options`, `decision`, `deck`, `match`, `game`, `wins`, `losses` | `{"choice": 0}` |
 
 In a game the last option (`"kind": "build"`) is "another move, built step by step". The list holds the usual moves; this
@@ -62,7 +63,7 @@ An agent in C++ derives from `agent` in [agent.h](agent.h) and is added with `re
 
 Between two games of a match both players may change their deck: any card of their pool in or out, any number of basic lands, another companion or none. Neither is told what the other changed. Every match starts with the deck built after the draft. A model is asked in the conversation of the game just played. The built-in bots keep their deck. An agent in C++ overrides `sideboard`.
 
-The loser of a game goes first in the next one; it isn't asked whether it wants to.
+Before the first game a coin is flipped, and its winner chooses whether to play or draw first. After that the loser of the last game chooses, once both players have sideboarded; after a drawn game, whoever chose before it. The built-in bots play first.
 
 ## The notebook
 

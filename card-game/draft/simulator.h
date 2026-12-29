@@ -31,6 +31,7 @@ struct seat_result {
 };
 // The cards of this draft in the order they are dealt. Kept with a run, so later changes to the cube can't change its packs.
 std::vector<std::string> deal(const card_pool& pool, unsigned seed, const draft_rules& rules);
+int first_flip(unsigned seed, int match);   // the coin flip before a match: which of its two players (0 or 1) wins it
 // Drafts, builds decks and plays Swiss rounds. `record` may be null. Answers it already holds for this run are used
 // again instead of asking, so running a paused draft once more goes on where it stopped.
 // Throws agent_unavailable when an agent can't answer.

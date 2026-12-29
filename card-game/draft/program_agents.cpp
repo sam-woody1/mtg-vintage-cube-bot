@@ -153,6 +153,14 @@ public:
         return ask(message);
     }
     answer build(const deck_question& q) override { return ask(start("deck", q).set("pool", cards(q.pool))); }
+    answer play_or_draw(const first_question& q) override {
+        json message = start("play or draw", q);
+        std::map<std::string, int> deck;
+        for (const auto& each : q.deck) ++deck[each->card_name];
+        json list = json::object();
+        for (const auto& [name, count] : deck) list.set(name, count);
+        return ask(message.set("match", q.match).set("game", q.game).set("wins", q.wins).set("losses", q.losses).set("opponent", q.opponent).set("why", q.why).set("deck", list));
+    }
     answer sideboard(const sideboard_question& q) override {
         json message = start("sideboard", q);
         message.set("match", q.match).set("game", q.game).set("wins", q.wins).set("losses", q.losses).set("last", q.last).set("opponent", q.opponent).set("events", q.events);

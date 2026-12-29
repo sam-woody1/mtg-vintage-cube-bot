@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS games (
 CREATE TABLE IF NOT EXISTS decisions (
     id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL, seat INTEGER NOT NULL, key TEXT NOT NULL,
     at TEXT NOT NULL DEFAULT (datetime('now')),
-    phase TEXT NOT NULL,                         -- pick, deck, game, sideboard
+    phase TEXT NOT NULL,                         -- pick, deck, game, sideboard, play or draw
     game_id INTEGER, number INTEGER, turn INTEGER, step TEXT, kind TEXT,
     events TEXT,                                 -- what it saw happen since its last decision
     state TEXT,                                  -- the table exactly as it was shown

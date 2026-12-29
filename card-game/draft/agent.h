@@ -48,6 +48,13 @@ struct sideboard_question : question {
     int companion = -1;
     std::vector<std::string> events{};     // how the last game ended, since its last decision
 };
+// Before a game: who chooses whether to play first? The winner of a coin flip, then whoever lost the last game.
+struct first_question : question {
+    int match = 0, game = 1, wins = 0, losses = 0;
+    std::string opponent;
+    std::string why;                       // "you won the coin flip", "you lost the last game", ...
+    std::vector<card_ref> deck{};
+};
 struct game_question : question {
     int match = 0, game = 1, wins = 0, losses = 0;
     std::string opponent;                  // "seat 3", never which agent it is
@@ -85,6 +92,11 @@ public:
     virtual answer pick(const pick_question& q) = 0;
     virtual answer build(const deck_question& q) = 0;
     virtual answer act(const game_question& q) = 0;
+    virtual answer play_or_draw(const first_question&) {   // choice 0: play first, 1: the opponent does, and it draws a card on its first turn
+        answer a;
+        a.choice = 0;
+        return a;
+    }
     virtual answer sideboard(const sideboard_question& q) {   // keeps the deck
         answer a;
         a.main = q.main;

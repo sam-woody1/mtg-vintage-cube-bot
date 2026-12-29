@@ -48,8 +48,10 @@ function form(q) {
   return object({ ...base, choice: number, notes: nullable(text) });
 }
 
-// `going`: the conversation already holds the seat's earlier questions, so only what is new is said.
-function prompt(q, going = false) {
+// `going`: the conversation already holds the seat's earlier questions, so only what is new is said. `told`: what it has
+// explained already; explains(q) is what a question adds to that.
+const explains = (q) => (q.type === 'game' ? ['game', q.decision, ...(q.options.some((o) => o.kind === 'build') ? ['build'] : [])] : []);
+function prompt(q, going = false, told = new Set()) {
   const r = q.rules, out = [];
   const drafting = q.type === 'pick' || q.type === 'deck';
   if (!going) {
@@ -66,6 +68,11 @@ function prompt(q, going = false) {
   } else if (q.type === 'deck') {
     out.push('BUILD YOUR DECK. Your pool:\n' + q.pool.map((c, i) => `${i}. ${c.text}`).join('\n'));
     out.push(`"main": the numbers of the pool cards in your deck. "plains", "island", "swamp", "mountain", "forest": how many of each basic land to add. All together at least ${r.deck_size} cards. "companion": the number of a pool card with companion that is not in "main" and whose condition your whole deck meets, or -1 for none. "explanation": a comment on the deck and its closest calls, for the people following the draft. "notes": anything you want to have in front of you in your games, because this conversation ends here; or null.`);
+  } else if (q.type === 'play or draw') {
+    out.push(`GAME ${q.game} of the match against ${q.opponent} is about to start. You have won ${q.wins} and lost ${q.losses}.`);
+    if (!going) out.push('YOUR DECK: ' + Object.entries(q.deck).map(([name, n]) => (n > 1 ? `${n} ` : '') + name).join(', '));
+    out.push(`Before anyone draws a hand, you choose who goes first, because ${q.why}. Whoever goes first skips the draw of their first turn.\n0. You go first\n1. Your opponent goes first`);
+    out.push('"choice": the number of your choice. "explanation": a comment on it for the people following the game. "notes": null, or the whole new text of your notes.');
   } else if (q.type === 'sideboard') {
     const list = (inside) => q.pool.map((c, i) => [c, i]).filter(([, i]) => q.main.includes(i) === inside).map(([c, i]) => `${i}. ${c.text}${i === q.companion ? ' (your companion)' : ''}`).join('\n') || '(none)';
     out.push(`GAME ${q.game - 1} against ${q.opponent} IS OVER: ${q.last > 0 ? 'you won' : q.last < 0 ? 'you lost' : 'it was a draw'}. You have won ${q.wins} and lost ${q.losses}.`);
@@ -82,11 +89,11 @@ function prompt(q, going = false) {
     if (q.decision === 'building') out.push('YOU ARE BUILDING ONE MOVE, STEP BY STEP. Nothing has happened yet. So far:\n' + (q.built.map((b) => `- ${b}`).join('\n') || '(nothing)'));
     out.push((q.decision === 'building' ? 'THE NEXT STEP:\n' : 'YOUR CHOICES:\n') + q.options.map((o, i) => `${i}. ${o.text}`).join('\n'));
     let how = '"choice": the number of your choice. "#23" is how one object is told from another. A choice that says "tapping ..." makes the mana for you. To pay with anything else (sacrificing a Lotus or a Treasure, say), make that mana first and cast the spell next; permanents you sacrifice for it still count for the spell\'s cost reductions.';
-    if (going) how = '';
+    if (told.has('game')) how = '';
     else how = '"explanation": a comment on the play for the people following the game, as long or short as it deserves. "notes": null, or the whole new text of your notes (they replace the old ones; at most 6000 characters). You see them again in later games.\n' + how;
     if (q.decision === 'building') how = '"choice": the number of your choice. Mana can be made while paying, after targets are chosen. The last choice throws the move away and goes back to the list of moves.';
-    else if (!going && q.options.some((o) => o.kind === 'build')) how += ' The list holds the usual moves, not all of them. If the move you want is missing (other targets, blocks, amounts, or ways to pay, such as making mana while casting), take the last choice and build it.';
-    if (!going && q.decision === 'priority') how += ' "until": normally "". When you pass and have nothing more to do, "my_main" passes for you until your next main phase (this turn or the next) and "end_of_turn" until this turn ends. You are still asked when the opponent puts something on the stack, when you may block, and to declare your own attackers. Prefer them to passing one step at a time when you don\'t mean to act in between.';
+    else if (!told.has('build') && q.options.some((o) => o.kind === 'build')) how += ' The list holds the usual moves, not all of them. If the move you want is missing (other targets, blocks, amounts, or ways to pay, such as making mana while casting), take the last choice and build it.';
+    if (!told.has('priority') && q.decision === 'priority') how += ' "until": normally "". When you pass and have nothing more to do, "my_main" passes for you until your next main phase (this turn or the next) and "end_of_turn" until this turn ends. You are still asked when the opponent puts something on the stack, when you may block, and to declare your own attackers. Prefer them to passing one step at a time when you don\'t mean to act in between.';
     if (q.decision === 'attackers') how += ' If the attack you want is not listed, use -1 and give the ID numbers in "attackers" (all attack the opponent); otherwise leave "attackers" empty.';
     if (q.decision === 'blockers') how += ' If the blocks you want are not listed, use -1 and give ID numbers in "blocks"; otherwise leave "blocks" empty.';
     if (how) out.push(how);
@@ -252,7 +259,7 @@ async function ask(settings, system, words, schema, folder, talk) {
       return { answer, calls };
     } catch (e) {
       calls.push({ model: e.model ?? settings.model ?? settings.kind, prompt: sent, reply: e.reply ?? '', reasoning: e.reasoning ?? '', error: e.message, input_tokens: e.input_tokens ?? 0, output_tokens: e.output_tokens ?? 0, cost: e.cost ?? 0, seconds: (Date.now() - began) / 1000 });
-      if (e.limit || e.fatal || attempt || !talk.answered || /tried to use a tool/.test(e.message)) { delete talk.id; delete talk.said; delete talk.answered; }
+      if (e.limit || e.fatal || attempt || !talk.answered || /tried to use a tool/.test(e.message)) { delete talk.id; delete talk.said; delete talk.answered; delete talk.told; }
       if (e.limit || e.fatal || attempt >= waits.length) return { error: (e.limit ? 'usage limit: ' : '') + e.message, calls };
       await new Promise((done) => setTimeout(done, waits[attempt] * 1000));
     }
@@ -279,10 +286,10 @@ async function serve() {
   for await (const line of readline.createInterface({ input: process.stdin })) {
     const q = JSON.parse(line);
     if (q.type === 'hello') { settings = q.settings; continue; }
-    const now = q.type === 'game' ? `game ${q.match} ${q.game}` : q.type === 'sideboard' ? `game ${q.match} ${q.game - 1}` : 'draft';   // sideboarding belongs to the game before it
+    const now = q.type === 'game' || q.type === 'play or draw' ? `game ${q.match} ${q.game}` : q.type === 'sideboard' ? `game ${q.match} ${q.game - 1}` : 'draft';   // sideboarding belongs to the game before it
     if (now !== about) { about = now; talk = { all: talk.all }; }
-    const { answer, calls, error } = await ask(settings, ROLE, (going) => prompt(q, going), form(q), folder, talk);
-    if (!error) talk.answered = true;
+    const { answer, calls, error } = await ask(settings, ROLE, (going) => prompt(q, going, talk.told), form(q), folder, talk);
+    if (!error) { talk.answered = true; talk.told = new Set([...(talk.told ?? []), ...explains(q)]); }
     process.stdout.write(JSON.stringify(error ? { error, calls } : { ...reply(q, answer), calls }) + '\n');
   }
   forget(settings, folder, talk);
