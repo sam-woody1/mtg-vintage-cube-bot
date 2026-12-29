@@ -37,6 +37,17 @@ struct pick_question : question {
 struct deck_question : question {
     std::vector<card_ref> pool{};
 };
+// Between two games of a match: the deck may be changed for the next one. The answer is a whole deck, as for deck_question.
+struct sideboard_question : question {
+    int match = 0, game = 2, wins = 0, losses = 0;   // game: the one to come
+    int last = 0;                          // the game before it: 1 won, -1 lost, 0 a draw
+    std::string opponent;
+    std::vector<card_ref> pool{};
+    std::vector<int> main{};               // the deck as it was, as in answer
+    std::array<int, 5> basics{};
+    int companion = -1;
+    std::vector<std::string> events{};     // how the last game ended, since its last decision
+};
 struct game_question : question {
     int match = 0, game = 1, wins = 0, losses = 0;
     std::string opponent;                  // "seat 3", never which agent it is
@@ -74,6 +85,13 @@ public:
     virtual answer pick(const pick_question& q) = 0;
     virtual answer build(const deck_question& q) = 0;
     virtual answer act(const game_question& q) = 0;
+    virtual answer sideboard(const sideboard_question& q) {   // keeps the deck
+        answer a;
+        a.main = q.main;
+        a.basics = q.basics;
+        a.companion = q.companion;
+        return a;
+    }
     // The options never include every legal move where there are very many (blocks, targets, ways to pay). An agent that
     // says yes here also gets one that leads to any other legal move, step by step (option::build and option::part).
     virtual bool builds_moves() const { return false; }

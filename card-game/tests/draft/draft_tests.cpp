@@ -1,5 +1,5 @@
 // Tests of the draft simulator (draft/): what agents are told, how mana is paid for them, and that a paused draft goes on
-// exactly as if it had never stopped. draft_tests PART [NODE]: hidden, hidden2, pause or rest; with the path of node,
+// exactly as if it had never stopped. draft_tests PART [NODE]: hidden, hidden2, pause, side or rest; with the path of node,
 // rest tests the agents that are programs too.
 #include "simulator.h"
 #include "zones.h"
@@ -300,6 +300,77 @@ void companions() {
     check("the deck is played", results.size() == 2);
 }
 
+// Swaps a card before every later game, after first trying to put in one it hasn't got.
+struct swapper : spy {
+    struct game_seen { int match, game; std::multiset<std::string> deck; std::string companion; };
+    static inline std::map<int, std::vector<game_seen>> games{};
+    static inline std::map<int, std::map<std::string, std::multiset<std::string>>> chosen{};
+    static inline std::atomic<int> refused{0}, wrong{0};
+    static std::multiset<std::string> names(const std::vector<card_ref>& cards) { std::multiset<std::string> out; for (const card& each : cards) out.insert(each.card_name); return out; }
+    answer act(const game_question& q) override {
+        { std::lock_guard<std::mutex> lock(mutex);
+          auto& mine = games[q.seat];
+          if (mine.empty() || mine.back().match != q.match || mine.back().game != q.game) mine.push_back({q.match, q.game, names(q.deck), {}}); }
+        return spy::act(q);
+    }
+    answer sideboard(const sideboard_question& q) override {
+        maybe_stop();
+        auto a = agent::sideboard(q);
+        if (!contains(q.notes, "of seat " + std::to_string(q.seat)) || q.wins + q.losses + 1 > q.game || q.wins > 1 || q.losses > 1) ++wrong;
+        ++asked;
+        a.thoughts = "side of seat " + std::to_string(q.seat);
+        if (q.problem.empty()) { a.main.push_back(static_cast<int>(q.pool.size())); return a; }
+        ++refused;
+        for (int i = 0; i < static_cast<int>(q.pool.size()); ++i)
+            if (std::find(q.main.begin(), q.main.end(), i) == q.main.end() && i != q.companion) { a.main.front() = i; break; }
+        ++a.basics[1];
+        a.companion = -1;
+        std::vector<card_ref> deck;
+        for (int i : a.main) deck.push_back(q.pool[static_cast<std::size_t>(i)]);
+        for (std::size_t i = 0; i < 5; ++i) deck.insert(deck.end(), static_cast<std::size_t>(a.basics[i]), cards().basics[i]);
+        std::lock_guard<std::mutex> lock(mutex);
+        chosen[q.seat][std::to_string(q.match) + ":" + std::to_string(q.game)] = names(deck);
+        return a;
+    }
+};
+void sideboarding() {
+    auto options = small({"swapper", "heuristic", "swapper", "random"}, 11);
+    options.rules.wins_needed = 2;
+    register_agent("swapper", [](const json&) { return std::make_unique<swapper>(); });
+    const auto results = run_draft(cards(), options, nullptr);
+    int later = 0;
+    bool first = true, changed = true;
+    for (const auto& [seat, games] : swapper::games) {
+        const auto& built = results[static_cast<std::size_t>(seat)].deck;
+        const std::multiset<std::string> deck(built.begin(), built.end());
+        for (const auto& each : games) {
+            if (each.game == 1) first = first && each.deck == deck;
+            else { ++later; changed = changed && each.deck != deck && each.deck == swapper::chosen[seat][std::to_string(each.match) + ":" + std::to_string(each.game)]; }
+        }
+    }
+    check("every match starts with the deck as it was built", first && swapper::games.size() == 2);
+    check("later games are played with the changed deck: " + std::to_string(later), changed && later >= 4);
+    check("a card that isn't in the pool is refused", swapper::refused >= later);
+    check("a player keeps their notes and is told the score", swapper::wrong == 0);
+    for (int seat : {0, 2}) check("the log says what was changed and why", contains(spy::logs[seat], "sideboarding before game 2\n\nIn: ") && contains(spy::logs[seat], "\nWhy: side of seat " + std::to_string(seat)));
+
+    const std::string file = "draft-side-test.db";
+    const auto clear = [&] { for (const char* end : {"", "-wal", "-shm"}) std::remove((file + end).c_str()); };
+    clear();
+    {
+        recorder record(file);
+        record.new_run(options.seed, options.rules, options.seats, json::object());
+        std::string result;
+        int pauses = 0;
+        for (int stop = 24; stop < 5000 && result.empty(); stop += stop < 200 ? 57 : 400) {
+            register_agent("swapper", [stop](const json&) { auto a = std::make_unique<swapper>(); a->stop_after = stop; return a; });
+            try { result = summary(run_draft(cards(), options, &record)); } catch (const agent_unavailable&) { ++pauses; }
+        }
+        check("a match with sideboarding can be paused: " + std::to_string(pauses), pauses > 0 && result == summary(results));
+    }
+    clear();
+}
+
 void again_and_paused() {
     register_agent("spy", [](const json&) { return std::make_unique<spy>(); });
     const std::string file = "draft-test.db";
@@ -466,6 +537,7 @@ void stronger_than_random() {
 void programs(const std::string& node) {
     auto options = small({"heuristic", "program"}, 2);
     options.seats[1].settings.set("command", json(std::vector<std::string>{node, DRAFT_TESTS "/fake_bot.mjs"}));
+    options.rules.wins_needed = 2;
     const auto results = run_draft(cards(), options, nullptr);
     check("a program can draft and play", results[1].picks.size() == 24 && results[0].game_wins + results[1].game_wins >= 1);
     options.seats[1].settings.set("command", json(std::vector<std::string>{"no-such-program-anywhere"}));
@@ -481,6 +553,7 @@ int main(int argc, char* argv[]) {
         if (part == "hidden") { hidden_cards(1, 12); }
         else if (part == "hidden2") { hidden_cards(13, 24); }
         else if (part == "pause") { again_and_paused(); }
+        else if (part == "side") { sideboarding(); }
         else if (part == "rest") {
             const auto began = std::chrono::steady_clock::now();
             const auto lap = [&](const char* what) { std::cout << what << ": " << std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() << " s\n"; };
@@ -498,7 +571,7 @@ int main(int argc, char* argv[]) {
             if (argc > 2) programs(argv[2]);
             lap("programs");
         } else {
-            std::cout << "usage: draft_tests hidden|hidden2|pause|rest [NODE]\n";
+            std::cout << "usage: draft_tests hidden|hidden2|pause|side|rest [NODE]\n";
             return 2;
         }
     } catch (const std::exception& error) {

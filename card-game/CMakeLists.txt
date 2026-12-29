@@ -134,7 +134,7 @@ if(BUILD_TESTING)
     else()
         add_test(NAME draft_rest COMMAND draft_tests rest)
     endif()
-    foreach(part hidden hidden2 pause)
+    foreach(part hidden hidden2 pause side)
         add_test(NAME draft_${part} COMMAND draft_tests ${part})
     endforeach()
 

@@ -78,6 +78,14 @@ check('a draft goes on in one conversation', words(1).length === 4 && words(1)[1
 check('a refused answer is told so', words(2).length === 6 && words(2)[5].includes('the pick must be a number'));
 check('a game is a new conversation', words(3).length === 2 && words(3)[1].includes('9 Island') && words(3)[1].includes('my plan is blue') && !words(3).join().includes('Ponder'));
 check('a game goes on in one conversation', words(4).length === 4 && !words(4)[3].includes('9 Island') && words(5).length === 2);
+// Sideboarding goes on in the conversation of the game before it.
+const side = { ...common, type: 'sideboard', key: 'side:101:2', match: 101, game: 2, wins: 0, losses: 1, last: -1, opponent: 'seat 6', events: ['you: life 2 -> 0'], pool: [{ text: 'A' }, { text: 'B' }, { text: 'C' }, { text: 'D' }], main: [0, 2], basics: [0, 9, 8, 0, 0], companion: -1 };
+const swap = (more) => JSON.stringify({ explanation: 'B is better here', in: [1], out: [2], companion: 3, plains: 0, island: 10, swamp: 7, mountain: 0, forest: 0, notes: 'they are red', ...more });
+respond = (r, n) => stream(r, n === 1 ? full : swap(n === 3 ? { in: [0] } : n === 4 ? { in: [], out: [] } : {}));
+many = await askAll([game, side, side, side, { ...game, game: 2 }]);
+check('cards are swapped', JSON.stringify([many[1].main, many[1].basics, many[1].companion, many[1].notes]) === '[[0,1],[0,10,7,0,0],3,"they are red"]');
+check('a card that is in the deck can\'t go in, and changing nothing keeps the deck', JSON.stringify([many[2].main, many[3].main]) === '[[-1],[0,2]]');
+check('sideboarding belongs to the game before it', words(1).length === 4 && words(1)[3].includes('you lost') && words(1)[3].includes('YOUR SIDEBOARD:\n1. B\n3. D') && words(1)[3].includes('9 island') && words(4).length === 2);
 respond = (r, n) => (n === 2 || n === 3 ? r.writeHead(503).end('busy') : stream(r, full));
 many = await askAll([logged, second]);
 check('after two failures a new conversation starts from the log', requests.length === 4 && words(2).length === 4 && words(3).length === 2 && words(3)[1].includes('Took: Time Walk'));

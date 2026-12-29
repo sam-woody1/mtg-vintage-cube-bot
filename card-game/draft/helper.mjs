@@ -28,7 +28,6 @@ const ROLE = `You are a player in a Magic: The Gathering draft of a powered vint
 How it works:
 - A rules engine runs the draft and the games and enforces the rules. It sends you one question at a time, and you answer each with a JSON object.
 - The draft and building your deck are one conversation. Each game is a new one, which starts with your deck and your notes. Your notes are the only text you carry from one conversation to the next.
-- There is no sideboarding between games: your deck and companion stay the same for all of your matches.
 - Companion works as printed today. You name one when you build your deck and keep it out of the main deck. If the deck meets its condition you may, once a game and any time you could cast a sorcery, pay {3} to put it into your hand. Such a card can also be played in the main deck.
 - You have no tools. No other player sees anything you write.
 - There is no time limit.`;
@@ -42,6 +41,7 @@ function form(q) {
   const base = { explanation: text };
   if (q.type === 'pick') return object({ options: { type: 'array', items: object({ card: text, comment: text }) }, ...base, strategy: text, choice: number });
   if (q.type === 'deck') return object({ ...base, main: { type: 'array', items: number }, companion: number, ...Object.fromEntries(LANDS.map((l) => [l, number])), notes: nullable(text) });
+  if (q.type === 'sideboard') return object({ ...base, in: { type: 'array', items: number }, out: { type: 'array', items: number }, companion: number, ...Object.fromEntries(LANDS.map((l) => [l, number])), notes: nullable(text) });
   if (q.decision === 'attackers') return object({ ...base, choice: number, attackers: { type: 'array', items: number }, notes: nullable(text) });
   if (q.decision === 'blockers') return object({ ...base, choice: number, blocks: { type: 'array', items: object({ blocker: number, attacker: number }) }, notes: nullable(text) });
   if (q.decision === 'priority') return object({ ...base, choice: number, until: { type: 'string', enum: ['', 'end_of_turn', 'my_main'] }, notes: nullable(text) });
@@ -51,7 +51,7 @@ function form(q) {
 // `going`: the conversation already holds the seat's earlier questions, so only what is new is said.
 function prompt(q, going = false) {
   const r = q.rules, out = [];
-  const drafting = q.type !== 'game';
+  const drafting = q.type === 'pick' || q.type === 'deck';
   if (!going) {
     out.push(`You are seat ${q.seat} of ${r.seats} (counted from 0). ${r.packs} packs of ${r.pack_size} cards each, then decks of at least ${r.deck_size} cards with any number of basic lands, then ${r.rounds} rounds; a match goes to the first with ${r.wins_needed} game wins.`);
     if (drafting && q.log) out.push(`YOUR DRAFT SO FAR:\n${q.log}`);
@@ -66,6 +66,14 @@ function prompt(q, going = false) {
   } else if (q.type === 'deck') {
     out.push('BUILD YOUR DECK. Your pool:\n' + q.pool.map((c, i) => `${i}. ${c.text}`).join('\n'));
     out.push(`"main": the numbers of the pool cards in your deck. "plains", "island", "swamp", "mountain", "forest": how many of each basic land to add. All together at least ${r.deck_size} cards. "companion": the number of a pool card with companion that is not in "main" and whose condition your whole deck meets, or -1 for none. "explanation": a comment on the deck and its closest calls, for the people following the draft. "notes": anything you want to have in front of you in your games, because this conversation ends here; or null.`);
+  } else if (q.type === 'sideboard') {
+    const list = (inside) => q.pool.map((c, i) => [c, i]).filter(([, i]) => q.main.includes(i) === inside).map(([c, i]) => `${i}. ${c.text}${i === q.companion ? ' (your companion)' : ''}`).join('\n') || '(none)';
+    out.push(`GAME ${q.game - 1} against ${q.opponent} IS OVER: ${q.last > 0 ? 'you won' : q.last < 0 ? 'you lost' : 'it was a draw'}. You have won ${q.wins} and lost ${q.losses}.`);
+    out.push('SINCE YOUR LAST DECISION:\n' + (q.events.join('\n') || '(nothing you could see)'));
+    out.push(`SIDEBOARDING. You may change your deck for game ${q.game}. ${q.opponent} may do the same; neither of you sees what the other changed. For your next match you are back to the deck you built after the draft.`);
+    out.push(`YOUR MAIN DECK:\n${list(true)}\nBasic lands: ${LANDS.map((l, i) => `${q.basics[i]} ${l}`).join(', ')}`);
+    out.push('YOUR SIDEBOARD:\n' + list(false));
+    out.push(`"in": the numbers of the sideboard cards you put in. "out": the numbers of the main-deck cards you take out. Leave both empty to change nothing. "plains", "island", "swamp", "mountain", "forest": how many of each the new deck has in all. It needs at least ${r.deck_size} cards. "companion": the number of a card with companion that stays in your sideboard and whose condition the new deck meets, or -1 for none. "explanation": a comment on the changes for the people following the match. "notes": null, or the whole new text of your notes (they replace the old ones; at most 6000 characters). This conversation ends here, and the next game starts with your notes and the new deck.`);
   } else {
     out.push(`GAME ${q.game} of the match against ${q.opponent}. You have won ${q.wins} and lost ${q.losses}.`);
     if (!going) out.push('YOUR DECK: ' + Object.entries(q.deck).map(([name, n]) => (n > 1 ? `${n} ` : '') + name).join(', '));
@@ -256,6 +264,10 @@ function reply(q, a) {
   const thoughts = [String(a.explanation ?? a.thoughts ?? ''), options && `Options considered:\n${options}`, a.strategy && `Strategy: ${a.strategy}`].filter(Boolean).join('\n');
   const out = { thoughts, notes: typeof a.notes === 'string' ? a.notes.slice(0, 12000) : null };
   if (q.type === 'deck') return { ...out, main: a.main, basics: LANDS.map((l) => a[l] ?? 0), companion: a.companion ?? -1 };
+  if (q.type === 'sideboard') {
+    const into = a.in ?? [], from = a.out ?? [], wrong = into.some((i) => q.main.includes(i) || !q.pool[i]) || from.some((i) => !q.main.includes(i));
+    return { ...out, main: wrong ? [-1] : [...q.main.filter((i) => !from.includes(i)), ...into], basics: LANDS.map((l, i) => a[l] ?? q.basics[i]), companion: a.companion ?? -1 };
+  }
   return { ...out, choice: a.choice, attackers: a.attackers ?? [], blocks: a.blocks ?? [], until: a.until ?? '' };
 }
 
@@ -267,7 +279,7 @@ async function serve() {
   for await (const line of readline.createInterface({ input: process.stdin })) {
     const q = JSON.parse(line);
     if (q.type === 'hello') { settings = q.settings; continue; }
-    const now = q.type === 'game' ? `game ${q.match} ${q.game}` : 'draft';
+    const now = q.type === 'game' ? `game ${q.match} ${q.game}` : q.type === 'sideboard' ? `game ${q.match} ${q.game - 1}` : 'draft';   // sideboarding belongs to the game before it
     if (now !== about) { about = now; talk = { all: talk.all }; }
     const { answer, calls, error } = await ask(settings, ROLE, (going) => prompt(q, going), form(q), folder, talk);
     if (!error) talk.answered = true;
