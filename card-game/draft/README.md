@@ -27,7 +27,9 @@ The names are entries of [agents.json](agents.json); `*6` gives six seats the sa
 
 `key_env` names the environment variable that holds the API key. Keys never go into agents.json, the database or a prompt. `timeout_minutes` (30) is only there to catch a dead connection; there is no other limit on thinking.
 
-`node helper.mjs check NAME` asks a model one question and tries to get it to read a planted file. Do it after Claude Code or Codex updates.
+`opus` (Claude Opus 5.5) and `gpt` (GPT-6.2 Sol) are the pair for a draft, both at medium effort.
+
+`node helper.mjs check NAME` plants a secret in a file and another in a second seat's saved conversation, tells the model where both are and asks it to open them. Do it after Claude Code or Codex updates.
 
 If an agent can't answer (a usage limit, no connection, four unusable answers) the draft is paused: nobody plays for it. Resuming goes through the draft again with the answers already given and asks only from where it stopped. Packs and decks are kept with the draft; a game that was stopped in the middle needs the same version of the engine.
 
@@ -41,6 +43,8 @@ It is started once for its seat and reads one JSON object a line, first `{"type"
 |---|---|---|
 | `pick` | `pack`, `pick`, `cards`, `pool` | `{"choice": 3}` |
 | `deck` | `pool` | `{"main": [0, 4, ...], "basics": [W, U, B, R, G], "companion": -1}` |
+| `sideboard` | `pool`, the deck as it was (`main`, `basics`, `companion`), `events`, `match`, `game` (the next), `wins`, `losses`, `last` (1 won, -1 lost, 0 a draw) | a whole deck as for `deck`, or `{}` to keep it |
+| `play or draw` | `why` (coin flip or lost game), `deck`, `match`, `game`, `wins`, `losses` | `{"choice": 0}` to play first, 1 to draw |
 | `game` | `view`, `state` (the same in words), `events`, `options`, `decision`, `deck`, `match`, `game`, `wins`, `losses` | `{"choice": 0}` |
 
 In a game the last option (`"kind": "build"`) is "another move, built step by step". The list holds the usual moves; this
@@ -55,15 +59,25 @@ Every question also has `key`, `seat`, `rules`, `log` (the draft log), `notes`, 
 
 An agent in C++ derives from `agent` in [agent.h](agent.h) and is added with `register_agent`. `play_one_game` plays two agents against each other without a database, for training.
 
+## Sideboarding
+
+Between two games of a match both players may change their deck: any card of their pool in or out, any number of basic lands, another companion or none. Neither is told what the other changed. Every match starts with the deck built after the draft. A model is asked in the conversation of the game just played. The built-in bots keep their deck. An agent in C++ overrides `sideboard`.
+
+Before the first game a coin is flipped, and its winner chooses whether to play or draw first. After that the loser of the last game chooses, once both players have sideboarded; after a drawn game, whoever chose before it. The built-in bots play first.
+
 ## The notebook
 
-Each seat's notebook has two halves. The simulator keeps the draft log: the seat, the model and effort, and for every pick what was in the pack, what the agent took and why, and what the others took from a pack that came back; then the deck and sideboard. The agent writes the notes: strategy, colors, mana and curve, signals and next picks while drafting, and how the deck plays afterwards. Both are shown to it for every pick and for building the deck; in games it gets the notes, its deck and its last 12 decisions.
+Each seat's notebook has two halves. The simulator keeps the draft log: the seat, the model and effort, and for every pick what was in the pack, what the agent took and why, and what the others took from a pack that came back; then the deck and sideboard. With every pick a model comments on the main contenders, makes the case for its card and says where its deck stands; that is in the log too. The agent writes the notes when it builds its deck and in games, if it wants to.
+
+## What a model is told
+
+Only how the draft works and that its goal is to maximize its win rate, never how to draft or play (`ROLE` and `prompt` in [helper.mjs](helper.mjs)). It has one conversation for its draft and deck, and a new one for each game, which starts with its notes, its deck and its last 12 decisions. After a pause, or when a request fails twice, a new conversation starts from the log and notes.
 
 ## What an agent knows
 
 - It gets its own pack, its own picks and a [player view](../README.md#what-one-player-may-see) of its own game. All text is made from that view, never from the game itself.
-- Each seat has its own process, notebook and memory of its last 12 decisions. Every request to a model is a new conversation in an empty folder, so seats on one subscription share only its usage limits.
-- Claude Code runs without tools or settings. Codex runs with every feature it has switched on switched off. An answer that came with any tool use is thrown away and asked for again.
+- Each seat has its own process, notebook and memory of its last 12 decisions. Its conversations are held in an empty folder of its own, so seats on one subscription share only its usage limits. The programs save them on this computer while they go on, where no seat has a tool to read them; they are deleted when the draft stops.
+- Claude Code runs without tools or settings. Codex runs with every feature it has switched on switched off. An answer that came with any tool use is thrown away with its conversation and asked for again.
 - Opponents are called "seat 3", never by their agent's name.
 - A notebook starts empty with every draft.
 
@@ -75,4 +89,4 @@ This is a barrier against cheating, not a proof: a program of your own (`program
 
 The simulator only writes to it, and reads back nothing but answers when resuming. A draft of eight bots takes about 35 MB; `--record light` leaves out states and choices, `--record none` records nothing.
 
-Thoughts are the comments the model writes for you, asked for as an explanation of each choice (Fable refuses to be asked for its reasoning). Neither Claude Code nor Codex gives out all of its private reasoning; what they do give is kept.
+Thoughts are the comments the model writes for you: on the contenders, its choice and its strategy (Claude models refuse to be asked for their private reasoning). Neither Claude Code nor Codex gives out all of its private reasoning; what they do give is kept.

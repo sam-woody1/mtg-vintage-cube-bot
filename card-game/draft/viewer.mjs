@@ -24,7 +24,7 @@ const page = (title, body, trail = []) => `<!doctype html><html lang=en><meta ch
 body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:20px}a{color:var(--accent)}h1{font-size:24px;margin:.4em 0}h2{font-size:18px;margin:1.6em 0 .5em}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:5px 12px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}.wide{overflow-x:auto}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);padding:10px;border-radius:6px;font-size:13px;margin:6px 0}summary{cursor:pointer;color:var(--accent)}
-article{border-top:1px solid var(--line);padding:12px 0}article p{margin:4px 0}.small{font-size:13px;opacity:.75}.chosen{background:var(--good);border-radius:4px;padding:1px 6px;font-weight:600}li.took{font-weight:600}ol{margin:4px 0}
+article{border-top:1px solid var(--line);padding:12px 0}article p{margin:4px 0;white-space:pre-line}.small{font-size:13px;opacity:.75}.chosen{background:var(--good);border-radius:4px;padding:1px 6px;font-weight:600}li.took{font-weight:600}ol{margin:4px 0}
 form{margin:10px 0}</style><nav class=small>${[link('/', 'Drafts'), link('/results', 'All results'), ...trail].join(' / ')}</nav><h1>${safe(title)}</h1>${body}`;
 
 const seatName = (run, seat) => (seat < 0 ? 'bye' : `seat ${seat} (${one('SELECT agent FROM seats WHERE run_id = ? AND seat = ?', run, seat)?.agent})`);

@@ -37,6 +37,7 @@ struct seat_state {
     std::deque<memory_entry> recent;
     std::vector<card_ref> pool, deck;
     std::optional<card> companion;
+    answer built;             // the deck as numbers of the pool; sideboarding changes all three until the match is over
     seat_result result;
     std::set<int> met;
 };
@@ -256,6 +257,44 @@ void draft_cards(context& run, const card_pool& pool) {
     }
 }
 
+// A deck given as numbers of the pool and basic lands.
+std::vector<card_ref> deck_of(const std::vector<card_ref>& pool, const std::array<card_ref, 5>& basics, const answer& a) {
+    std::vector<card_ref> deck;
+    for (int i : a.main) deck.push_back(pool[static_cast<std::size_t>(i)]);
+    for (std::size_t i = 0; i < 5; ++i) deck.insert(deck.end(), static_cast<std::size_t>(a.basics[i]), basics[i]);
+    return deck;
+}
+// What is wrong with it (empty: nothing).
+std::string deck_problem(const std::vector<card_ref>& pool, const std::array<card_ref, 5>& basics, int needed, const answer& a) {
+    const std::set<int> once(a.main.begin(), a.main.end());
+    if (once.size() != a.main.size()) return "a card from the pool may be used only once";
+    if (!once.empty() && (*once.begin() < 0 || *once.rbegin() >= static_cast<int>(pool.size()))) return "main must be numbers from the pool";
+    int size = static_cast<int>(a.main.size());
+    for (int each : a.basics) { if (each < 0 || each > 100) return "basic land counts must be 0 or more"; size += each; }
+    if (size < needed) return "the deck has " + std::to_string(size) + " cards and needs at least " + std::to_string(needed);
+    if (a.companion < 0) return {};
+    if (a.companion >= static_cast<int>(pool.size()) || once.count(a.companion)) return "the companion must be a card of the pool that isn't in the deck, or -1";
+    std::vector<card> deck;
+    for (const card& each : deck_of(pool, basics, a)) deck.push_back(each);
+    return companion_problem(pool[static_cast<std::size_t>(a.companion)], deck);
+}
+std::string deck_text(const std::vector<card_ref>& pool, const std::array<card_ref, 5>& basics, const answer& a) {
+    std::map<std::string, int> counts;
+    for (const card& each : deck_of(pool, basics, a)) ++counts[each.card_name];
+    std::vector<std::string> parts;
+    for (const auto& [name, count] : counts) parts.push_back((count > 1 ? std::to_string(count) + " " : "") + name);
+    return joined(parts, "; ") + (a.companion < 0 ? "" : "; companion: " + pool[static_cast<std::size_t>(a.companion)]->card_name);
+}
+void use_deck(seat_state& state, const std::array<card_ref, 5>& basics, const answer& a) {
+    state.built = {};
+    state.built.main = a.main;
+    state.built.basics = a.basics;
+    state.built.companion = a.companion;
+    state.deck = deck_of(state.pool, basics, a);
+    state.companion.reset();
+    if (a.companion >= 0) state.companion = state.pool[static_cast<std::size_t>(a.companion)].get();
+}
+
 void build_decks(context& run, const card_pool& pool) {
     const auto& rules = run.options.rules;
     side_by_side(rules.seats, rules.seats, [&](int seat) {
@@ -267,35 +306,10 @@ void build_decks(context& run, const card_pool& pool) {
         what.phase = what.kind = "deck";
         what.options = names_of(state.pool);
         what.state = "Card pool:\n" + joined(texts_of(state.pool));
-        const auto deck_of = [&](const answer& a) {
-            std::vector<card_ref> deck;
-            for (int i : a.main) deck.push_back(state.pool[static_cast<std::size_t>(i)]);
-            for (std::size_t i = 0; i < 5; ++i) deck.insert(deck.end(), static_cast<std::size_t>(a.basics[i]), pool.basics[i]);
-            return deck;
-        };
         const auto given = run.ask(seat, q, std::move(what), "deck building", [](agent& a, const deck_question& question) { return a.build(question); },
-            [&](const answer& a) -> std::string {
-                const std::set<int> once(a.main.begin(), a.main.end());
-                if (once.size() != a.main.size()) return "a card from the pool may be used only once";
-                if (!once.empty() && (*once.begin() < 0 || *once.rbegin() >= static_cast<int>(state.pool.size()))) return "main must be numbers from the pool";
-                int size = static_cast<int>(a.main.size());
-                for (int each : a.basics) { if (each < 0 || each > 100) return "basic land counts must be 0 or more"; size += each; }
-                if (size < rules.deck_size) return "the deck has " + std::to_string(size) + " cards and needs at least " + std::to_string(rules.deck_size);
-                if (a.companion < 0) return {};
-                if (a.companion >= static_cast<int>(state.pool.size()) || once.count(a.companion)) return "the companion must be a card of the pool that isn't in the deck, or -1";
-                std::vector<card> deck;
-                for (const card& each : deck_of(a)) deck.push_back(each);
-                return companion_problem(state.pool[static_cast<std::size_t>(a.companion)], deck);
-            },
-            [&](const answer& a) {
-                std::map<std::string, int> counts;
-                for (const card& each : deck_of(a)) ++counts[each.card_name];
-                std::vector<std::string> parts;
-                for (const auto& [name, count] : counts) parts.push_back((count > 1 ? std::to_string(count) + " " : "") + name);
-                return joined(parts, "; ") + (a.companion < 0 ? "" : "; companion: " + state.pool[static_cast<std::size_t>(a.companion)]->card_name);
-            });
-        state.deck = deck_of(given);
-        if (given.companion >= 0) state.companion = state.pool[static_cast<std::size_t>(given.companion)].get();
+            [&](const answer& a) { return deck_problem(state.pool, pool.basics, rules.deck_size, a); },
+            [&](const answer& a) { return deck_text(state.pool, pool.basics, a); });
+        use_deck(state, pool.basics, given);
         state.result.deck = names_of(state.deck);
         std::vector<std::string> side;
         for (std::size_t i = 0; i < state.pool.size(); ++i) if (std::find(given.main.begin(), given.main.end(), static_cast<int>(i)) == given.main.end()) side.push_back(state.pool[i]->card_name);
@@ -335,6 +349,7 @@ struct table {   // one game and who sits at it
     std::string key;            // "game:MATCH:NUMBER"
     game_question base{};       // match, game, wins and losses are seat 0's
     int game_id = 0;
+    std::array<std::vector<std::string>, 2> events{};   // when it is over: what each player saw since their last decision
 };
 
 played_game play(table& at, unsigned seed, int first) {
@@ -476,6 +491,7 @@ played_game play(table& at, unsigned seed, int first) {
         }
         apply(chosen, decision.player, false);
     }
+    at.events = std::move(events);
     result.turns = b.turn_number;
     result.winner = b.step == turn_step::game_over && b.winner >= 0 ? b.winner : -1;
     if (run.record)
@@ -484,7 +500,82 @@ played_game play(table& at, unsigned seed, int first) {
     return result;
 }
 
-void play_match(context& run, int round, int number, int seat_a, int seat_b) {
+// Between games each player may change their deck, without the other seeing it.
+void sideboard(context& run, const card_pool& pool, table& at, int next, const std::array<int, 2>& wins, int winner) {
+    side_by_side(2, 2, [&](int player) {
+        const auto me = static_cast<std::size_t>(player);
+        const int seat = at.seats[me];
+        auto& state = run.seats[static_cast<std::size_t>(seat)];
+        const std::string where = std::to_string(at.base.match) + ":" + std::to_string(next);
+        sideboard_question q;
+        q.key = "side:" + where;
+        q.match = at.base.match;
+        q.game = next;
+        q.wins = wins[me];
+        q.losses = wins[1 - me];
+        q.last = winner < 0 ? 0 : winner == player ? 1 : -1;
+        q.opponent = "seat " + std::to_string(at.seats[1 - me]);
+        q.pool = state.pool;
+        q.main = state.built.main;
+        q.basics = state.built.basics;
+        q.companion = state.built.companion;
+        q.events = std::move(at.events[me]);
+        decision_record what;
+        what.phase = what.kind = "sideboard";
+        what.number = next;
+        what.options = names_of(state.pool);
+        what.state = "The deck so far: " + deck_text(state.pool, pool.basics, state.built);
+        what.events = joined(q.events);
+        const std::set<int> before(state.built.main.begin(), state.built.main.end());
+        const auto describe = [&](const answer& a) {
+            const std::set<int> now(a.main.begin(), a.main.end());
+            std::vector<std::string> in, out;
+            const auto name = [&](int i) { return state.pool[static_cast<std::size_t>(i)]->card_name; };
+            for (int i : now) if (!before.count(i)) in.push_back(name(i));
+            for (int i : before) if (!now.count(i)) out.push_back(name(i));
+            const char* const lands[] = {"Plains", "Island", "Swamp", "Mountain", "Forest"};
+            for (std::size_t i = 0; i < 5; ++i)
+                if (const int more = a.basics[i] - q.basics[i]) (more > 0 ? in : out).push_back(std::to_string(std::abs(more)) + " " + lands[i]);
+            if (in.empty() && out.empty() && a.companion == q.companion) return std::string("Keeps the deck");
+            return "In: " + (in.empty() ? "nothing" : joined(in, "; ")) + ". Out: " + (out.empty() ? "nothing" : joined(out, "; ")) +
+                   (a.companion == q.companion ? "" : a.companion < 0 ? ". No companion" : ". Companion: " + name(a.companion)) + ". Deck: " + deck_text(state.pool, pool.basics, a);
+        };
+        const auto given = run.ask(seat, q, std::move(what), "sideboarding before game " + std::to_string(next), [](agent& a, const sideboard_question& question) { return a.sideboard(question); },
+            [&](const answer& a) -> std::string {
+                if (std::count(a.main.begin(), a.main.end(), -1)) return "only sideboard cards can go in, and only cards of the main deck can go out";
+                return deck_problem(state.pool, pool.basics, run.options.rules.deck_size, a);
+            }, describe);
+        state.log += "\n## Match " + std::to_string(at.base.match) + ", sideboarding before game " + std::to_string(next) + "\n\n" + describe(given) + "\nWhy: " + (given.thoughts.empty() ? "(nothing written)" : given.thoughts) + "\n";
+        use_deck(state, pool.basics, given);
+        run.save_notebook(seat);
+    });
+}
+
+// Asks one of the two players whether to play first; gives the player (0 or 1) who does.
+int who_starts(context& run, const table& at, int chooser, const std::string& why) {
+    const auto me = static_cast<std::size_t>(chooser);
+    const int seat = at.seats[me];
+    first_question q;
+    q.key = "first:" + std::to_string(at.base.match) + ":" + std::to_string(at.base.game);
+    q.match = at.base.match;
+    q.game = at.base.game;
+    q.wins = chooser ? at.base.losses : at.base.wins;
+    q.losses = chooser ? at.base.wins : at.base.losses;
+    q.opponent = "seat " + std::to_string(at.seats[1 - me]);
+    q.why = why;
+    q.deck = run.seats[static_cast<std::size_t>(seat)].deck;
+    decision_record what;
+    what.phase = what.kind = "play or draw";
+    what.number = q.game;
+    what.options = {"Play first", "Draw first"};
+    what.state = "Before game " + std::to_string(q.game) + " against " + q.opponent + ": " + why;
+    const auto given = run.ask(seat, q, std::move(what), "before game " + std::to_string(q.game), [](agent& a, const first_question& question) { return a.play_or_draw(question); },
+        [](const answer& a) { return a.choice == 0 || a.choice == 1 ? std::string() : std::string("the choice must be 0 (play first) or 1 (draw first)"); },
+        [](const answer& a) { return std::string(a.choice ? "Draw first" : "Play first"); });
+    return given.choice ? 1 - chooser : chooser;
+}
+
+void play_match(context& run, const card_pool& pool, int round, int number, int seat_a, int seat_b) {
     auto& a = run.seats[static_cast<std::size_t>(seat_a)].result;
     const auto name = "round " + std::to_string(round) + ", seat " + std::to_string(seat_a) + " (" + run.options.seats[static_cast<std::size_t>(seat_a)].name + ")";
     const int id = run.record ? run.record->match(round, number, seat_a, seat_b) : 0;
@@ -496,10 +587,13 @@ void play_match(context& run, int round, int number, int seat_a, int seat_b) {
     }
     auto& b = run.seats[static_cast<std::size_t>(seat_b)].result;
     const int match = round * 100 + number;
-    int first = static_cast<int>(mix(run.options.seed, "first" + std::to_string(match)) % 2);
-    int wins[2] = {0, 0};
+    int chooser = first_flip(run.options.seed, match);
+    std::string why = "you won the coin flip";
+    std::array<int, 2> wins{};
+    const std::array<answer, 2> decks{run.seats[static_cast<std::size_t>(seat_a)].built, run.seats[static_cast<std::size_t>(seat_b)].built};
     const int needed = run.options.rules.wins_needed;
-    for (int game = 1; game <= 2 * needed + 1 && wins[0] < needed && wins[1] < needed; ++game) {   // drawn games are played again, twice at most
+    const auto more = [&](int game) { return game <= 2 * needed + 1 && wins[0] < needed && wins[1] < needed; };   // drawn games are played again, twice at most
+    for (int game = 1; more(game); ++game) {
         const auto key = "game:" + std::to_string(match) + ":" + std::to_string(game);
         const unsigned seed = mix(run.options.seed, key);
         table at{run, {seat_a, seat_b}, key};
@@ -507,10 +601,15 @@ void play_match(context& run, int round, int number, int seat_a, int seat_b) {
         at.base.game = game;
         at.base.wins = wins[0];
         at.base.losses = wins[1];
+        const int first = who_starts(run, at, chooser, why);
         at.game_id = run.record ? run.record->game(id, game, seed, first ? seat_b : seat_a) : 0;
         const auto played = play(at, seed, first);
-        if (played.winner >= 0) { ++wins[played.winner]; first = 1 - played.winner; }   // the loser plays first
+        if (played.winner >= 0) { ++wins[static_cast<std::size_t>(played.winner)]; chooser = 1 - played.winner; why = "you lost the last game"; }
+        else why = "the last game was a draw, and you had the choice before it";
+        if (more(game + 1)) sideboard(run, pool, at, game + 1, wins, played.winner);
     }
+    use_deck(run.seats[static_cast<std::size_t>(seat_a)], pool.basics, decks[0]);   // the next match starts with the deck as it was built
+    use_deck(run.seats[static_cast<std::size_t>(seat_b)], pool.basics, decks[1]);
     a.game_wins += wins[0]; a.game_losses += wins[1];
     b.game_wins += wins[1]; b.game_losses += wins[0];
     const int winner = wins[0] > wins[1] ? seat_a : wins[1] > wins[0] ? seat_b : -1;
@@ -600,6 +699,8 @@ card_pool load_card_pool(const std::string& cards_db, const std::string& impleme
     return pool;
 }
 
+int first_flip(unsigned seed, int match) { return static_cast<int>(mix(seed, "first" + std::to_string(match)) >> 7 & 1u); }
+
 std::vector<std::string> deal(const card_pool& pool, unsigned seed, const draft_rules& rules) {
     const auto needed = static_cast<std::size_t>(rules.seats * rules.packs * rules.pack_size);
     if (needed > pool.cube.size()) throw std::runtime_error("the cube has " + std::to_string(pool.cube.size()) + " cards; this draft needs " + std::to_string(needed));
@@ -619,7 +720,7 @@ std::vector<seat_result> run_draft(const card_pool& pool, const run_options& opt
     for (int round = 1; !options.draft_only && round <= options.rules.rounds; ++round) {
         const auto pairs = pair_up(run, round);
         side_by_side(static_cast<int>(pairs.size()), options.jobs > 0 ? options.jobs : static_cast<int>(pairs.size()), [&](int i) {
-            play_match(run, round, i + 1, pairs[static_cast<std::size_t>(i)].first, pairs[static_cast<std::size_t>(i)].second);
+            play_match(run, pool, round, i + 1, pairs[static_cast<std::size_t>(i)].first, pairs[static_cast<std::size_t>(i)].second);
         });
         for (const auto& [a, b] : pairs) {
             seats[static_cast<std::size_t>(a)].met.insert(b);

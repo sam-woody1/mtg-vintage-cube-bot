@@ -153,6 +153,22 @@ public:
         return ask(message);
     }
     answer build(const deck_question& q) override { return ask(start("deck", q).set("pool", cards(q.pool))); }
+    answer play_or_draw(const first_question& q) override {
+        json message = start("play or draw", q);
+        std::map<std::string, int> deck;
+        for (const auto& each : q.deck) ++deck[each->card_name];
+        json list = json::object();
+        for (const auto& [name, count] : deck) list.set(name, count);
+        return ask(message.set("match", q.match).set("game", q.game).set("wins", q.wins).set("losses", q.losses).set("opponent", q.opponent).set("why", q.why).set("deck", list));
+    }
+    answer sideboard(const sideboard_question& q) override {
+        json message = start("sideboard", q);
+        message.set("match", q.match).set("game", q.game).set("wins", q.wins).set("losses", q.losses).set("last", q.last).set("opponent", q.opponent).set("events", q.events);
+        message.set("pool", cards(q.pool)).set("main", q.main).set("basics", std::vector<int>(q.basics.begin(), q.basics.end())).set("companion", q.companion);
+        auto a = ask(message);
+        if (a.main.empty()) { a.main = q.main; a.basics = q.basics; a.companion = q.companion; }   // no deck: keep it
+        return a;
+    }
     answer act(const game_question& q) override {
         json message = start("game", q);
         json options = json::array();
