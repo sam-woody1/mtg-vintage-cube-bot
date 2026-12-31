@@ -1,4 +1,3 @@
-// Actions the rules don't allow: each is refused and leaves the game as it was.
 using D = const std::vector<card>&;
 #define NEW(n) G g(deck, all); g.empty_hands(); std::cout << "-- " n "\n"
 #define REFUSED(what, expr) do { const auto before_ = snapshot(g.b); EXPECT(what, bool(expr), false); \

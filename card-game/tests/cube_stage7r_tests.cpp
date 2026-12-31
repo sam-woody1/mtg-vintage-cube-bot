@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 5 (lane O) cube cards: the channel lands Boseiju, Who
-// Endures and Otawara, Soaring City, the Lhurgoyfs Barrowgoyf and Pyrogoyf, and Council's Judgment.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "library_look.h"
@@ -36,7 +34,6 @@ struct fixture : game_fixture {
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
     int in_hand(int who, const std::string& name) { return b.players[who].hand[put_in_hand(b, who, get(name))].id; }
-    // Activates the channel ability of a card in player 0's hand with exactly this mana.
     bool channel(int id, const mana_pool& pool, std::vector<target> targets) {
         b.players[0].mana = pool;
         return apply_game_action(b, {0, activate_action{id, 1, std::move(targets), {}}});
@@ -97,7 +94,7 @@ void test_boseiju(const std::vector<card>& deck, const std::vector<card>& all) {
         const int land = f.first(1, "Tropical Island");
         report(land && !find_permanent(f.b, land)->tapped, name, "onto the battlefield untapped, under their control");
     }
-    {   // An artifact or an enchantment; {1} less for each legendary creature you control.
+    {
         fixture f(deck, all);
         const int mox = f.field(1, "Mox Jet");
         f.field(0, "Thalia, Guardian of Thraben");
@@ -150,7 +147,6 @@ void test_barrowgoyf(const std::vector<card>& deck, const std::vector<card>& all
     add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
     add_to_graveyard(f.b, 1, f.get("Lightning Bolt"));
     advance_to(f.b, turn_step::declare_attackers);
-    // The draw step drew the top card; put two known cards back on top.
     put_on_library_top(f.b, 0, f.get("Forest"));
     put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
     CHECK(declare_attackers(f.b, {f.index_of(0, goyf)}, {}));
@@ -188,7 +184,7 @@ void test_pyrogoyf(const std::vector<card>& deck, const std::vector<card>& all) 
         f.place({player(1)});
         report(f.b.players[1].life == 17, name, "enters: damage equal to its power");
     }
-    {   // Another Lhurgoyf you control: that creature deals the damage (Barrowgoyf's lifelink).
+    {
         fixture f(deck, all);
         f.empty_graveyards();
         add_to_graveyard(f.b, 1, f.get("Lightning Bolt"));

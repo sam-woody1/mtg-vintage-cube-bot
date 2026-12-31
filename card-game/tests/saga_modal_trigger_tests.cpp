@@ -1,7 +1,3 @@
-// Engine tests for Sagas (rule 714: lore counters, chapter abilities, the sacrifice after the
-// last chapter), modal triggered and activated abilities (modes chosen as the ability is put on
-// the stack or activated), token copies of permanents (rule 707) and mana that lasts until end of
-// combat (firebending). Fixture cards 460-468.
 #include "abilities.h"
 #include "effects.h"
 #include "continuous_effects.h"
@@ -13,7 +9,6 @@
 #include <algorithm>
 
 namespace {
-// A permanent as a game action's target.
 target at(int id) {
     target t;
     t.permanent_id = id;
@@ -28,7 +23,6 @@ target player(int index) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // A permanent as a target of a direct engine call: where it is on the battlefield.
     target spot(int id) const {
         for (int who = 0; who < 2; ++who)
             if (const int index = index_of(who, id); index >= 0) return target{who, index};
@@ -46,7 +40,6 @@ struct fixture : game_fixture {
         for (int id : ids) indexes.push_back(index_of(who, id));
         return declare_attackers(b, indexes, {});
     }
-    // On to `who`'s next precombat main phase (its lore counters added), triggers left waiting.
     void next_main_of(int who) {
         next_upkeep_of(who);
         for (int i = 0; i < 10 && b.step != turn_step::main1; ++i) {
@@ -61,7 +54,6 @@ struct fixture : game_fixture {
         payment.choice.modes = std::move(modes);
         return apply_game_action(b, {who, activate_action{id, 1, std::move(targets), payment}});
     }
-    // Every waiting trigger: without targets, or with `targets`.
     void place(const std::vector<target>& targets) {
         for (int i = 0; i < 10 && trigger_choice_player(b) >= 0; ++i) {
             const int who = trigger_choice_player(b);
@@ -74,7 +66,7 @@ struct fixture : game_fixture {
 
 void test_saga_chapters(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Sagas";
-    {   // Chapter I as it enters, II after the next draw step, III, then it is sacrificed.
+    {
         fixture f(deck, all);
         const int life = f.b.players[0].life;
         CHECK(f.cast("Tale of Trials", pool_of(1, 0, 0, 0, 0, 1)));
@@ -98,7 +90,7 @@ void test_saga_chapters(const std::vector<card>& deck, const std::vector<card>& 
                                                                                      "Tale of Trials"),
                name, "chapter III resolves, then the Saga is sacrificed");
     }
-    {   // A last chapter with no legal target is removed; the Saga goes at once.
+    {
         fixture f(deck, all);
         CHECK(f.cast("Tale of Trials", pool_of(1, 0, 0, 0, 0, 1)));
         const int tale = f.saga(0, "Tale of Trials");
@@ -108,7 +100,7 @@ void test_saga_chapters(const std::vector<card>& deck, const std::vector<card>& 
         report(f.b.priority.pending.empty() && !find_permanent(f.b, tale), name,
                "a chapter without targets is removed, and the Saga sacrificed");
     }
-    {   // A two-chapter Saga: sacrificed after chapter II.
+    {
         fixture f(deck, all);
         const auto hand = f.b.players[0].hand.size();
         CHECK(f.cast("Short Tale", pool_of(0, 0, 0, 0, 1, 0)));
@@ -124,7 +116,7 @@ void test_saga_chapters(const std::vector<card>& deck, const std::vector<card>& 
 
 void test_lore_counters(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Lore counters";
-    {   // Two counters at once: each chapter reached triggers.
+    {
         fixture f(deck, all);
         const int life = f.b.players[0].life;
         CHECK(f.cast("Tale of Trials", pool_of(1, 0, 0, 0, 0, 1)));
@@ -139,7 +131,7 @@ void test_lore_counters(const std::vector<card>& deck, const std::vector<card>& 
         report(f.b.players[0].life == life + 3 && !find_permanent(f.b, bear) && !find_permanent(f.b, tale), name,
                "both resolve, then it is sacrificed");
     }
-    {   // On a permanent that isn't a Saga, lore counters do nothing.
+    {
         fixture f(deck, all);
         const int quill = f.field(0, "Lore Quill");
         const int bear = f.field(0, "Grizzly Bear");
@@ -148,7 +140,7 @@ void test_lore_counters(const std::vector<card>& deck, const std::vector<card>& 
         report(f.counters(bear, "lore") == 2 && find_permanent(f.b, bear) && f.b.priority.pending.empty(), name,
                "a creature with lore counters isn't a Saga");
     }
-    {   // An opponent's Saga gets no lore counter in your main phase, and yours not in theirs.
+    {
         fixture f(deck, all);
         CHECK(f.cast("Short Tale", pool_of(0, 0, 0, 0, 1, 0)));
         const int tale = f.saga(0, "Short Tale");
@@ -160,7 +152,7 @@ void test_lore_counters(const std::vector<card>& deck, const std::vector<card>& 
 
 void test_modal_triggers(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Modal triggers";
-    {   // A modal attack trigger: its controller chooses the mode, and that mode's targets.
+    {
         fixture f(deck, all);
         const int raider = f.field(0, "Choosing Raider");
         f.to_attack(0);
@@ -186,7 +178,7 @@ void test_modal_triggers(const std::vector<card>& deck, const std::vector<card>&
         resolve_pending(f.b);
         report(f.b.players[1].life == life - 1, name, "the chosen mode's instructions only");
     }
-    {   // The other mode.
+    {
         fixture f(deck, all);
         const int raider = f.field(0, "Choosing Raider");
         f.to_attack(0);
@@ -196,7 +188,7 @@ void test_modal_triggers(const std::vector<card>& deck, const std::vector<card>&
         resolve_pending(f.b);
         report(f.b.players[0].life == life + 2 && f.b.players[1].life == 20, name, "mode 1: gain 2 life");
     }
-    {   // "Choose one or both" on an older trigger event: both, in printed order.
+    {
         fixture f(deck, all);
         const auto hand = f.b.players[0].hand.size();
         const int life = f.b.players[0].life;
@@ -208,13 +200,13 @@ void test_modal_triggers(const std::vector<card>& deck, const std::vector<card>&
         report(f.b.players[0].hand.size() == hand + 1 && f.b.players[0].life == life + 3, name,
                "both modes: draw a card and gain 3 life");
     }
-    {   // Every mode needs a target and none has one: the trigger is removed (rule 603.3c).
+    {
         fixture f(deck, all);
         CHECK(f.cast("Binding Choice", pool_of(1, 0, 0, 0, 0, 2)));
         report(f.b.priority.pending.empty() && f.b.priority.stack.empty(), name,
                "no mode can be chosen: removed from the game");
     }
-    {   // With a target, the mode that taps it.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.start(0, "Binding Choice", pool_of(1, 0, 0, 0, 0, 2)) > 0);
@@ -279,7 +271,7 @@ void test_combat_mana(const std::vector<card>& deck, const std::vector<card>& al
     CHECK(pass_pair(f.b));
     report(f.b.step == turn_step::declare_blockers && f.b.players[0].mana.red == 2 && f.b.players[0].mana.green == 0,
            name, "it stays as the step ends; other mana empties");
-    f.b.players[0].mana.red = 1;   // one was spent
+    f.b.players[0].mana.red = 1;
     declare_blockers(f.b, {});
     resolve_pending(f.b);
     CHECK(pass_pair(f.b));

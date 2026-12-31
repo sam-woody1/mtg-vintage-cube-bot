@@ -8,7 +8,6 @@
 #include <sstream>
 
 namespace {
-// Answers and passes; not an action a player starts something with, nor the end of a turn.
 bool only_answers(const action_payload& payload) {
     return std::holds_alternative<pass_action>(payload) || std::holds_alternative<trigger_action>(payload) ||
            std::holds_alternative<replacement_action>(payload) || std::holds_alternative<game_event_action>(payload) ||
@@ -18,7 +17,6 @@ bool only_answers(const action_payload& payload) {
            std::holds_alternative<copy_action>(payload) || std::holds_alternative<payment_action>(payload);
 }
 
-// The fields of a player view (format_player_view) that name an object.
 bool names_object(const std::string& field) {
     static const std::set<std::string> names{"permanent", "stack", "graveyard", "exile", "source", "attached_to", "enchants",
         "planeswalker", "blocking", "by", "object", "while", "permission", "exile_if_dies", "damage_by_toughness",
@@ -26,12 +24,10 @@ bool names_object(const std::string& field) {
     return names.count(field) > 0;
 }
 
-// The text with each object's number replaced by its place among those named, in the order they first come up.
-// (0 and 1 are "none" and players.)
 std::string renumbered(const std::string& text) {
     std::map<int, std::size_t> places;
     std::string result, word;
-    bool object = false;   // a number here names an object
+    bool object = false;
     for (std::size_t i = 0; i < text.size();) {
         const char c = text[i];
         if (std::isdigit(static_cast<unsigned char>(c)) && object) {
@@ -41,7 +37,7 @@ std::string renumbered(const std::string& text) {
                 if (digits < 9) number = number * 10 + (text[i] - '0');
             if (number < 2) result += std::to_string(number);
             else result += "o" + std::to_string(places.emplace(number, places.size()).first->second);
-            object = i < text.size() && text[i] == ',';   // the next of a list
+            object = i < text.size() && text[i] == ',';
             continue;
         }
         if (c == '#') object = true;
@@ -55,8 +51,6 @@ std::string renumbered(const std::string& text) {
     return result;
 }
 
-// Whether the player had no other answer, or none that the rules ask them for: another order of triggers or of cards in a
-// graveyard, something to do rather than pass, an offer to accept.
 bool forced(const Battle& b, const game_action& action) {
     if (std::holds_alternative<pass_action>(action.payload) || graveyard_order_player(b) == action.player) return true;
     if (const auto* answer = std::get_if<optional_action>(&action.payload); answer && !answer->accept) return true;
@@ -64,7 +58,7 @@ bool forced(const Battle& b, const game_action& action) {
     const auto* chosen = std::get_if<trigger_action>(&action.payload);
     const auto others = legal_game_actions(b);
     if (!chosen) return others.size() == 1;
-    std::map<std::size_t, int> ways;   // of putting each waiting trigger on the stack
+    std::map<std::size_t, int> ways;
     for (const auto& each : others) {
         const auto* other = std::get_if<trigger_action>(&each.payload);
         if (!other || ++ways[other->pending_index] > 1) return false;
@@ -79,7 +73,6 @@ bool all_forced(const loop_watch& watch) {
     return true;
 }
 
-// What an action from this position may not lead to.
 std::shared_ptr<const std::vector<std::string>> barred_from(const std::vector<loop_ban>& bans, const std::string& position) {
     std::vector<std::string> results;
     for (const auto& each : bans)
@@ -87,10 +80,9 @@ std::shared_ptr<const std::vector<std::string>> barred_from(const std::vector<lo
     return results.empty() ? nullptr : std::make_shared<const std::vector<std::string>>(std::move(results));
 }
 
-// The same position has come up again. Makes the game a draw, or bars the choice its player must make differently.
 void went_around(Battle& b, const loop_watch& watch) {
     struct choice { Battle before; loop_ban ban; };
-    std::vector<choice> choices[2];   // the last few of each player
+    std::vector<choice> choices[2];
     Battle game = *watch.start;
     const auto bans = b.loop_bans ? *b.loop_bans : std::vector<loop_ban>{};
     for (const auto& each : watch.actions) {
@@ -110,14 +102,13 @@ void went_around(Battle& b, const loop_watch& watch) {
             auto more = bans;
             more.push_back(last->ban);
             last->before.barred_results = barred_from(more, last->ban.position);
-            if (legal_game_actions(last->before).empty()) continue;   // it comes to the same whatever they choose
+            if (legal_game_actions(last->before).empty()) continue;
             b.loop_bans = std::make_shared<const std::vector<loop_ban>>(std::move(more));
             return;
         }
     engine_detail::finish_game(b, draw_result);
 }
 
-// The amounts that may grow without end in a loop; the rest must be the same each time around.
 struct amounts {
     int life, energy, experience, mana, counters;
     bool operator<=(const amounts& o) const {
@@ -145,7 +136,6 @@ bool same_but_for_growth(Battle before, Battle after) {
     return engine_detail::loop_state(before) == engine_detail::loop_state(after);
 }
 
-// Quick to compare, and the same whenever the position is.
 std::string outline_of(const Battle& b) {
     std::ostringstream out;
     out << static_cast<int>(b.step) << ' ' << b.active_player << ' ' << b.priority.holder << ' ' << b.priority.stack.size() << ' '
@@ -169,7 +159,6 @@ std::string engine_detail::loop_state(const Battle& b) {
         out << "\nlibrary";
         for (const auto& each : player.library) out << ' ' << each.identity.id;
         out << "\nshuffled " << player.times_shuffled << " deathtouched";
-        // Which permanent has the earlier timestamp (rule 613.7), and limits on triggers and abilities.
         std::vector<int> times;
         for (const auto& each : player.battlefield) times.push_back(each.timestamp);
         for (const auto& each : player.battlefield) {
@@ -177,7 +166,7 @@ std::string engine_detail::loop_state(const Battle& b) {
                 << (each.hit_by_deathtouch ? "d" : "") << each.stat_modifiers.size();
             for (const auto& used : each.limited_triggers) out << '/' << used.second.first << ':' << used.second.second;
             for (const auto& done : b.ability_resolutions)
-                if (done.source_object_id == each.id) {   // as far as anything asks how often it has resolved
+                if (done.source_object_id == each.id) {
                     int asked = 0;
                     for (const auto& effect : each.source->effects)
                         if (effect.ability_index == done.ability_index && (effect.condition == effect_condition::nth_resolution ||
@@ -215,7 +204,7 @@ void engine_detail::watch_for_loops(Battle& b, const game_action& action) {
     }
     const bool comparable = priority_player(b) >= 0 && graveyard_order_player(b) < 0;
     auto watch = b.loop ? std::make_shared<loop_watch>(*b.loop) : std::make_shared<loop_watch>();
-    bool again = false;   // the position has come up again: compare with this one from now on
+    bool again = false;
     if (b.loop) {
         watch->actions.push_back(action);
         if (comparable && outline_of(b) == watch->outline) {

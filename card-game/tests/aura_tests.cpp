@@ -1,8 +1,3 @@
-// Engine tests for Auras (docs/aura-design.md): an Aura spell targets what it will enchant and
-// enters attached to it, an Aura whose target is gone doesn't resolve, an Aura that can't stay
-// attached goes to the graveyard (704.5m), "enchant creature card in a graveyard" with the
-// return-and-attach of Animate Dead, Necromancy's cleanup-step sacrifice, "For Mirrodin!" and an
-// attacks trigger that needs another attacker. Fixture cards 440-445.
 #include "auras.h"
 #include "combat.h"
 #include "continuous_effects.h"
@@ -36,7 +31,6 @@ struct fixture : game_fixture {
         const auto& cards = b.players[player].graveyard;
         return std::any_of(cards.begin(), cards.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // Player 1 answers with Infernal Grasp on `creature`, then everything resolves.
     void grasp(int creature) {
         engine_detail::grant_priority(b, 1);
         CHECK(start(1, "Infernal Grasp", pool_of(0, 0, 1, 0, 0, 1), {at(creature)}) > 0);
@@ -50,8 +44,8 @@ void test_enchant_creature(const std::vector<card>& deck, const std::vector<card
     const int other = f.field(0, "Grizzly Bear");
     const int gauntlet = f.field(0, "Ironbark Gauntlet");
     const mana_pool white = pool_of(1, 0, 0, 0, 0, 0);
-    CHECK(f.start(0, "Binding Glow", white, {}) == 0);              // an Aura spell needs its target
-    CHECK(f.start(0, "Binding Glow", white, {at(gauntlet)}) == 0);  // enchant creature
+    CHECK(f.start(0, "Binding Glow", white, {}) == 0);
+    CHECK(f.start(0, "Binding Glow", white, {at(gauntlet)}) == 0);
     f.b.players[0].hand.clear();
     CHECK(f.cast("Binding Glow", white, {at(bear)}));
     const int glow = f.first(0, "Binding Glow");
@@ -59,7 +53,6 @@ void test_enchant_creature(const std::vector<card>& deck, const std::vector<card
     CHECK(f.power(bear) == 4 && f.toughness(bear) == 4);
     CHECK(current_has_keyword(f.b, *find_permanent(f.b, bear), keyword::flying));
     CHECK(f.power(other) == 2 && !current_has_keyword(f.b, *find_permanent(f.b, other), keyword::flying));
-    // The creature dies: the Aura goes to its owner's graveyard (704.5m).
     f.grasp(bear);
     CHECK(!find_permanent(f.b, bear) && !find_permanent(f.b, glow));
     CHECK(f.in_graveyard_named(0, "Binding Glow"));
@@ -69,7 +62,6 @@ void test_aura_target_gone(const std::vector<card>& deck, const std::vector<card
     fixture f(deck, all);
     const int bear = f.field(0, "Grizzly Bear");
     CHECK(f.start(0, "Binding Glow", pool_of(1, 0, 0, 0, 0, 0), {at(bear)}) > 0);
-    // In response the target dies: the Aura spell doesn't resolve and goes to the graveyard (608.3b).
     f.grasp(bear);
     CHECK(f.count(0, "Binding Glow") == 0 && f.in_graveyard_named(0, "Binding Glow"));
     CHECK(f.b.priority.stack.empty());
@@ -80,17 +72,15 @@ void test_enchant_restriction(const std::vector<card>& deck, const std::vector<c
     const int mine = f.field(0, "Grizzly Bear");
     const int theirs = f.field(1, "Grizzly Bear");
     const mana_pool blue = pool_of(0, 1, 0, 0, 0, 0);
-    CHECK(f.start(0, "Ally Ward", blue, {at(theirs)}) == 0);   // enchant creature you control
+    CHECK(f.start(0, "Ally Ward", blue, {at(theirs)}) == 0);
     f.b.players[0].hand.clear();
     CHECK(f.cast("Ally Ward", blue, {at(mine)}));
     const int ward = f.first(0, "Ally Ward");
     CHECK(f.attached(ward) == mine);
     CHECK(current_has_keyword(f.b, *find_permanent(f.b, mine), keyword::hexproof));
-    // The creature changes control: "enchant creature you control" no longer holds (704.5m).
     engine_detail::change_control(f.b, mine, 1);
     check_state_based_actions(f.b);
     CHECK(!find_permanent(f.b, ward) && f.in_graveyard_named(0, "Ally Ward") && find_permanent(f.b, mine));
-    // Protection from the Aura's quality: it can't stay attached either (702.16c).
     const int bear = f.field(0, "Grizzly Bear");
     f.b.players[0].hand.clear();
     CHECK(f.cast("Ally Ward", blue, {at(bear)}));
@@ -110,23 +100,20 @@ void test_grave_tether(const std::vector<card>& deck, const std::vector<card>& a
     const int land = add_to_graveyard(f.b, 1, f.get("Forest"));
     const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
     const mana_pool black = pool_of(0, 0, 1, 0, 0, 1);
-    CHECK(f.start(0, "Grave Tether", black, {in_graveyard(land)}) == 0);   // a creature card
-    CHECK(f.start(0, "Grave Tether", black, {at(f.field(1, "Grizzly Bear"))}) == 0);   // in a graveyard
+    CHECK(f.start(0, "Grave Tether", black, {in_graveyard(land)}) == 0);
+    CHECK(f.start(0, "Grave Tether", black, {at(f.field(1, "Grizzly Bear"))}) == 0);
     f.b.players[0].hand.clear();
-    // Cast from another player's graveyard: it returns under its caster's control, enchanted.
     CHECK(f.cast("Grave Tether", black, {in_graveyard(bear)}));
     const int tether = f.first(0, "Grave Tether");
     const int returned = f.first(0, "Grizzly Bear");
     CHECK(tether != 0 && returned != 0 && f.attached(tether) == returned);
     CHECK(find_permanent(f.b, tether)->enchanted_card == 0);
-    CHECK(f.power(returned) == 1 && f.toughness(returned) == 2);   // gets -1/-0
-    // The Aura leaves: that creature's controller sacrifices it (into its owner's graveyard).
+    CHECK(f.power(returned) == 1 && f.toughness(returned) == 2);
     f.b.players[0].mana = pool_of(1, 0, 1, 0, 0, 1);
     f.b.players[0].hand.clear();
     CHECK(f.cast("Vindicate", pool_of(1, 0, 1, 0, 0, 1), {at(tether)}));
     CHECK(!find_permanent(f.b, tether) && f.count(0, "Grizzly Bear") == 0);
     CHECK(f.in_graveyard_named(1, "Grizzly Bear") && f.in_graveyard_named(0, "Grave Tether"));
-    // The returned creature dies: the Aura goes too.
     const int again = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     f.b.players[0].hand.clear();
     CHECK(f.cast("Grave Tether", black, {in_graveyard(again)}));
@@ -141,17 +128,14 @@ void test_grave_tether_card_leaves(const std::vector<card>& deck, const std::vec
     fixture f(deck, all);
     const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     const mana_pool black = pool_of(0, 0, 1, 0, 0, 1);
-    // The card leaves the graveyard with the spell on the stack: it doesn't resolve.
     CHECK(f.start(0, "Grave Tether", black, {in_graveyard(bear)}) > 0);
     engine_detail::move_card(f.b, bear, {zone::exile});
     resolve_pending(f.b);
     CHECK(f.count(0, "Grave Tether") == 0 && f.in_graveyard_named(0, "Grave Tether"));
-    // It leaves with the enters trigger waiting: the Aura enchants nothing and is put into the
-    // graveyard; nothing returns.
     const int second = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     f.b.players[0].hand.clear();
     CHECK(f.start(0, "Grave Tether", black, {in_graveyard(second)}) > 0);
-    CHECK(pass_pair(f.b));   // the Aura resolves; its trigger waits on the stack
+    CHECK(pass_pair(f.b));
     const int tether = f.first(0, "Grave Tether");
     CHECK(tether != 0 && find_permanent(f.b, tether)->enchanted_card == second && !f.b.priority.stack.empty());
     engine_detail::move_card(f.b, second, {zone::exile});
@@ -161,14 +145,13 @@ void test_grave_tether_card_leaves(const std::vector<card>& deck, const std::vec
 }
 
 void test_night_summons(const std::vector<card>& deck, const std::vector<card>& all) {
-    // Cast at sorcery speed: it stays.
     {
         fixture f(deck, all);
         const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
         CHECK(f.start(0, "Night Summons", pool_of(0, 0, 1, 0, 0, 2)) > 0);
         CHECK(pass_pair(f.b));
         CHECK(trigger_choice_player(f.b) == 0);
-        CHECK(!choose_trigger(f.b, 0, 0, {at(f.field(1, "Grizzly Bear"))}));   // a card in a graveyard
+        CHECK(!choose_trigger(f.b, 0, 0, {at(f.field(1, "Grizzly Bear"))}));
         CHECK(choose_trigger(f.b, 0, 0, {in_graveyard(bear)}));
         resolve_pending(f.b);
         const int summons = f.first(0, "Night Summons");
@@ -178,8 +161,6 @@ void test_night_summons(const std::vector<card>& deck, const std::vector<card>& 
         f.next_upkeep_of(1);
         CHECK(find_permanent(f.b, summons) && find_permanent(f.b, returned));
     }
-    // Cast when a sorcery couldn't have been: sacrificed at the next cleanup step, and the
-    // creature with it.
     {
         fixture f(deck, all);
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -198,7 +179,6 @@ void test_night_summons(const std::vector<card>& deck, const std::vector<card>& 
         CHECK(!find_permanent(f.b, summons) && !find_permanent(f.b, returned));
         CHECK(f.in_graveyard_named(0, "Night Summons") && f.in_graveyard_named(0, "Grizzly Bear"));
     }
-    // With no target the trigger is removed: it stays an enchantment that isn't an Aura.
     {
         fixture f(deck, all);
         f.b.players[0].graveyard.clear();
@@ -221,20 +201,17 @@ void test_rally_lens(const std::vector<card>& deck, const std::vector<card>& all
           current_characteristics(f.b, *find_permanent(f.b, rebel)).colors == color_bit(card_color::red));
     const int bear = f.field(0, "Grizzly Bear");
     find_permanent(f.b, rebel)->summoning_sick = false;
-    // Attacking alone: no card.
     std::size_t hand = f.b.players[0].hand.size();
     advance_to(f.b, turn_step::declare_attackers);
     CHECK(declare_attackers(f.b, {f.index_of(0, rebel)}));
     resolve_pending(f.b);
     CHECK(f.b.players[0].hand.size() == hand);
-    // With another creature: draw a card.
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::declare_attackers);
     hand = f.b.players[0].hand.size();
     CHECK(declare_attackers(f.b, {f.index_of(0, rebel), f.index_of(0, bear)}));
     resolve_pending(f.b);
     CHECK(f.b.players[0].hand.size() == hand + 1);
-    // The other creature attacks without the equipped one: no card.
     f.next_upkeep_of(0);
     const int other = f.field(0, "Grizzly Bear");
     advance_to(f.b, turn_step::declare_attackers);

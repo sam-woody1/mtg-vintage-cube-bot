@@ -1,8 +1,6 @@
 #include "test_support.h"
 #include "player_view.h"
 
-// Companion (rules 103.2b, 116.2g and 702.139).
-
 namespace {
 std::vector<card> deck_of(const std::vector<card>& all, const std::vector<std::string>& names, const std::string& rest = "Mountain") {
     std::vector<card> deck;

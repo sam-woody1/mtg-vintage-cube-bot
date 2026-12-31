@@ -1,6 +1,3 @@
-// Game actions as one line of text: the player, the action's name, then its fields as integers
-// in declaration order (a list is its length followed by its items; an optional is 0, or 1
-// followed by the value). Used for replays and fuzzer logs.
 #include "game_actions.h"
 
 #include <sstream>
@@ -87,9 +84,7 @@ template <class A> bool io(A& a, mana_step& s) {
     return all(a, s.object_id, s.ability_index, s.option, s.choice, s.allocation, s.answers);
 }
 template <class A> bool io(A& a, cost_choice& c) {
-    // One number for all: 0, 1 (graveyard_play), 1 more than graveyard_source, or minus counter_kind.
     int from_graveyard = c.counter_kind > 0 ? -c.counter_kind : c.graveyard_source > 0 ? c.graveyard_source + 1 : c.graveyard_play ? 1 : 0;
-    // Likewise kicked, and 2 more if the mana abilities used while paying follow.
     int kicked = (c.kicked ? 1 : 0) + (c.mana.empty() ? 0 : 2);
     const bool good = all(a, c.x, c.hybrid, c.phyrexian_life, c.sacrifice_ids, c.discard_ids, c.exile_ids, c.option, kicked,
                c.pitch_ids, c.return_ids, c.modes, c.tap_ids, c.adventure, c.back_face, c.additional_choice,
@@ -146,7 +141,6 @@ template <class A> bool io(A& a, copy_action& x) { return all(a, x.request_id, x
 template <class A> bool io(A& a, plot_action& x) { return all(a, x.object_id, x.allocation); }
 template <class A> bool io(A& a, companion_action& x) { return all(a, x.allocation); }
 
-// Default-constructs the alternative with this index.
 template <std::size_t... I>
 action_payload payload_at(std::size_t index, std::index_sequence<I...>) {
     action_payload result;
@@ -174,6 +168,6 @@ std::optional<game_action> parse_game_action(const std::string& text) {
                                 std::make_index_sequence<std::variant_size_v<action_payload>>{});
     if (!std::visit([&](auto& each) { return io(r, each); }, action.payload)) return std::nullopt;
     std::string rest;
-    if (r.in >> rest) return std::nullopt;   // trailing text
+    if (r.in >> rest) return std::nullopt;
     return action;
 }

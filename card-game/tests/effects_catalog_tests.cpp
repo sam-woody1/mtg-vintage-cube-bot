@@ -82,7 +82,7 @@ void test_catalog_layers(const std::vector<card>& deck, const card& weave, const
     CHECK(animated.colors == color_bit(card_color::green));
     CHECK(animated.stats.power == 3 && animated.stats.toughness == 2);
 
-    const int adjusted_slot = mandate_index - 1; // the earlier spell has left the hand
+    const int adjusted_slot = mandate_index - 1;
     CHECK(play_card(b, 0, adjusted_slot, {chosen}) && pass_pair(b));
     CHECK(!has_printed_abilities(b, *permanent) && current_has_type(b, *permanent, card_type::creature));
     CHECK(!activate_ability(b, 0, id, 1));

@@ -1,4 +1,3 @@
-// The built-in agents: random, and a heuristic one that drafts two colors, curves out and attacks when it is safe.
 #include "agent.h"
 
 #include <algorithm>
@@ -33,7 +32,6 @@ color_mask made_by(const card& c) {
 bool is_land(const card& c) { return c.has_type(card_type::land); }
 bool matches(const std::string& text, const std::regex& pattern) { return std::regex_search(text, pattern); }
 const auto flags = std::regex::icase | std::regex::optimize;
-// Bad for whatever it is aimed at.
 bool hostile(const std::string& text) {
     static const std::regex pattern("destroy|damage|exile target|exile up to|counter target|gets? -|return (up to one )?target|return target|tap target|gain control|sacrifice|discard|loses?|can't|mill", flags);
     return matches(text, pattern);
@@ -53,7 +51,6 @@ public:
         for (int i = static_cast<int>(spells.size()); i < q.rules.deck_size; ++i) ++a.basics[rng() % 5];
         return a;
     }
-    // A kind of action first, then one of that kind, so that it casts spells as often as it taps lands.
     answer act(const game_question& q) override {
         std::mt19937 rng(q.seed);
         std::map<std::size_t, std::vector<int>> kinds;
@@ -136,7 +133,7 @@ public:
         a.main = main;
         a.thoughts = "The best two colors in the pool, with " + std::to_string(nonbasic) + " nonbasic lands.";
         std::vector<card> deck;
-        for (int i : a.main) deck.push_back(q.pool[static_cast<std::size_t>(i)]);   // basic lands meet every companion's condition
+        for (int i : a.main) deck.push_back(q.pool[static_cast<std::size_t>(i)]);
         for (std::size_t i = 0; i < q.pool.size(); ++i)
             if (std::find(a.main.begin(), a.main.end(), static_cast<int>(i)) == a.main.end() && (printed_colors(q.pool[i]) & ~colors) == 0 && companion_problem(q.pool[i], deck).empty())
                 a.companion = static_cast<int>(i);
@@ -163,7 +160,7 @@ public:
 private:
     int turn_ = -1;
     std::string game_;
-    std::map<std::pair<int, int>, int> uses_;   // this turn: how often each ability was used
+    std::map<std::pair<int, int>, int> uses_;
     int decisions_ = 0;                         // this turn: after enough of them it declines, so that no loop goes on forever
     bool tired() const { return decisions_ > 120; }
 
@@ -220,7 +217,6 @@ private:
         return score;
     }
 
-    // What an attack gains: damage that gets through, less what dies for nothing.
     double attack(const attack_action& a, const player_view& view, const object_index& objects) const {
         const auto& them = view.players[static_cast<std::size_t>(1 - view.viewer)];
         const auto& me = view.players[static_cast<std::size_t>(view.viewer)];
@@ -323,7 +319,7 @@ private:
                     if (ability.from_hand) score -= .5 * rate_card(o->definition);
                     if (ability.crew > 0) score -= view.step == turn_step::main1 && o->permanent && !o->permanent->now.has_type(card_type::creature) ? 0 : 5;
                 }
-                if (o->permanent && o->definition->has_subtype("Equipment")) {   // move it only to something, and once
+                if (o->permanent && o->definition->has_subtype("Equipment")) {
                     if (o->permanent->attached_to > 0 || times > 0) score -= 6;
                 }
                 return score;
@@ -352,7 +348,7 @@ private:
             else if constexpr (std::is_same_v<T, payment_action>) return a.pay ? 1 : 0;
             else if constexpr (std::is_same_v<T, replacement_action>) {
                 if (view.zone_choice && view.zone_choice->kind == zone_choice_kind::pay_life) return a.choice == 1 ? (me.life > 6 ? 1 : -1) : 0;
-                return a.choice > 0 ? .5 : 0;   // discard the land or copy something rather than decline
+                return a.choice > 0 ? .5 : 0;
             } else if constexpr (std::is_same_v<T, color_action>) {
                 double wanted = 0;
                 for (const auto& c : me.hand) wanted += (printed_colors(c.definition) & a.color) != 0;

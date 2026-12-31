@@ -1,11 +1,9 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 5.
 #include "game_actions.h"
 #include "mtgo_support.h"
 
 using namespace mtgo;
 
 namespace {
-// Answers the pending card choice with this object (0: none).
 bool pick_card(fixture& f, int player, int object_id) {
     const auto view = event_choice_for(f.b, player);
     if (!view) return false;

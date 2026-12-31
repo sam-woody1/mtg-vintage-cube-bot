@@ -22,12 +22,10 @@ int life_available(const Battle& b, int player) {
     return b.players[player].life - b.zone_moves->life_reserved[player];
 }
 
-// Whether an "enters tapped unless ..." condition fails, so the permanent enters tapped.
 bool condition_requires_tapped(const Battle& b, const zone_replacement_rule& rule, int controller) {
     const auto& player = b.players[controller];
     switch (rule.kind) {
         case zone_replacement_kind::enter_tapped_unless_control_subtype: {
-            // Lane S: "unless you control a Forest" (current subtypes; alternatives split by '|').
             target_filter wanted;
             std::size_t start = 0;
             while (start <= rule.subtype.size()) {
@@ -40,7 +38,7 @@ bool condition_requires_tapped(const Battle& b, const zone_replacement_rule& rul
                 start = bar + 1;
             }
             return std::none_of(player.battlefield.begin(), player.battlefield.end(), [&](const permanent& object) {
-                return matches_filter(wanted, permanent_filter_subject(b, object), controller);
+                return matches_filter(wanted, b, object, controller);
             });
         }
         case zone_replacement_kind::enter_tapped_unless_two_or_fewer_other_lands:
@@ -63,8 +61,6 @@ bool condition_requires_tapped(const Battle& b, const zone_replacement_rule& rul
     }
 }
 
-// The land cards `player` could discard for "you may discard a land card instead": those in their
-// hand that aren't already moving in this batch (another card's discard included).
 std::vector<int> discardable_lands(const Battle& b, int player) {
     std::vector<int> ids;
     for (const auto& each : b.players[player].hand) {
@@ -75,16 +71,14 @@ std::vector<int> discardable_lands(const Battle& b, int player) {
     return ids;
 }
 
-// What a permanent would enter as (rule 614.12): face down, as the copy it has become, or with its
-// back face up, with "it's a 1/1" and "it isn't a creature" applied.
 card_ref entering_definition(const Battle& b, const planned_zone_move& plan, zone_location from) {
     const auto& to = plan.move.destination;
-    if (to.face_down) return engine_detail::face_down_creature();   // lane Y: manifested
+    if (to.face_down) return engine_detail::face_down_creature();
     card_ref entering = to.copy_of ? card_ref{to.copy_of} : engine_detail::source_at(b, from);
     if (!to.copy_of && entering->has_battlefield_back() &&
         (to.transformed || (b.time_of_day == Battle::day_night::night && entering->has_keyword(keyword::daybound))))
         entering = card_ref{entering->face_card};
-    if (entering->creature_elsewhere) entering = card_ref{battlefield_form(entering)};   // MTGO cube (Grist)
+    if (entering->creature_elsewhere) entering = card_ref{battlefield_form(entering)};
     if (to.as_enters.empty()) return entering;
     card changed = entering;
     for (const auto& change : to.as_enters)
@@ -99,15 +93,12 @@ card_ref entering_definition(const Battle& b, const planned_zone_move& plan, zon
     return card_ref{std::move(changed)};
 }
 
-// Lane S, "enter as a copy of": the rule of what is entering, if it has one.
 std::optional<card::copy_entry_rule> copy_rule(const Battle& b, const planned_zone_move& plan) {
     const auto from = engine_detail::locate_card(b, plan.move.object_id);
     if (!from) return std::nullopt;
     return entering_definition(b, plan, *from)->enters_as_copy;
 }
 
-// What it may enter as a copy of: permanents on the battlefield, or cards in graveyards, matching
-// the rule's filter (as they are now; "you" is the player it enters under). Object IDs.
 std::vector<int> copy_candidates(const Battle& b, const planned_zone_move& plan) {
     std::vector<int> ids;
     const auto rule = copy_rule(b, plan);
@@ -122,15 +113,13 @@ std::vector<int> copy_candidates(const Battle& b, const planned_zone_move& plan)
         } else {
             for (const auto& each : player.battlefield)
                 if (each.id != plan.move.object_id &&
-                    matches_filter(rule->filter, permanent_filter_subject(b, each), controller))
+                    matches_filter(rule->filter, b, each, controller))
                     ids.push_back(each.id);
         }
     }
     return ids;
 }
 
-// The copiable values it enters with as a copy of `object_id`, with the rule's exceptions
-// (rule 707.9b: they are part of the copy).
 std::shared_ptr<const card> copy_values(const Battle& b, const card& own, const card::copy_entry_rule& rule,
                                         int object_id) {
     const auto at = engine_detail::locate_card(b, object_id);
@@ -142,21 +131,18 @@ std::shared_ptr<const card> copy_values(const Battle& b, const card& own, const 
     if (rule.add_own_subtypes)
         for (const auto& subtype : own.subtypes)
             if (!copy.has_subtype(subtype)) copy.subtypes.push_back(subtype);
-    if (rule.add_own_keywords)   // MTGO cube
+    if (rule.add_own_keywords)
         for (const auto word : own.keywords)
             if (!copy.has_keyword(word)) copy.keywords.push_back(word);
     return std::make_shared<const card>(std::move(copy));
 }
 
-// Lane V: the moving card's "as this enters, choose ..." (rule 614.12), judged as it would enter:
-// as a copy, or with its back face up, if it enters that way.
 std::optional<card::entry_choice_rule> entry_rule(const Battle& b, const planned_zone_move& plan) {
     if (plan.move.destination.area != zone::battlefield) return std::nullopt;
     const auto from = engine_detail::locate_card(b, plan.move.object_id);
     return from ? entering_definition(b, plan, *from)->entry_choice : std::nullopt;
 }
 
-// Rule 508.4: the planeswalkers a token entering attacking may attack instead of the player.
 std::vector<int> attack_targets(const Battle& b, const planned_zone_move& plan) {
     std::vector<int> ids;
     if (!plan.move.destination.attacking) return ids;
@@ -165,8 +151,6 @@ std::vector<int> attack_targets(const Battle& b, const planned_zone_move& plan) 
     return ids;
 }
 
-// Rule 303.4f: whether an Aura that wasn't cast is entering, which enchants a card in a graveyard,
-// and the cards its controller may choose.
 bool enchants_graveyard_card(const Battle& b, const planned_zone_move& plan, zone_location from) {
     if (plan.move.destination.area != zone::battlefield || from.area == zone::stack || from.area == zone::battlefield)
         return false;
@@ -195,7 +179,7 @@ std::vector<zone_replacement_option> entry_options(const Battle& b, const card::
             for (const auto& name : basic_land_type_names()) options.push_back({kind, index++, name});
             break;
         }
-        case entry_choice_kind::color: {   // MTGO cube
+        case entry_choice_kind::color: {
             int index = 0;
             for (const char* name : {"white", "blue", "black", "red", "green"}) options.push_back({kind, index++, name});
             break;
@@ -209,7 +193,6 @@ std::vector<zone_replacement_option> entry_options(const Battle& b, const card::
     return options;
 }
 
-// The rule index of a player's turn-long replacement (no card's own rule has it).
 constexpr std::size_t turn_rule_index = 1000;
 
 bool already_applied(const planned_zone_move& plan, const replacement_source& source) {
@@ -218,9 +201,6 @@ bool already_applied(const planned_zone_move& plan, const replacement_source& so
     });
 }
 
-// The replacements that modify how `object` enters the battlefield (rules 614.1c, 614.12): its
-// own "enters tapped" clauses, judged as it would exist there, and statics of the permanents
-// already there. `cast`: it comes from the stack. A token is never "a nontoken creature".
 template<class Add>
 void entering_replacements(const Battle& b, const permanent& object, bool cast, int object_id, const Add& add,
                            std::size_t first_index = 1) {
@@ -230,7 +210,6 @@ void entering_replacements(const Battle& b, const permanent& object, bool cast, 
         return *incoming;
     };
     const auto& card = *object.source;
-    // Its own static abilities count too (rule 614.12): Kaito is a creature on his controller's turn.
     const auto enters_as_creature = [&] {
         return entering().has_type(card_type::creature) ||
                std::any_of(card.statics.begin(), card.statics.end(), [&](const static_ability& ability) {
@@ -283,7 +262,6 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
         (to == zone::graveyard || !b.priority.stack[from.index].exile_only_from_graveyard)) {
         add({plan.move.object_id, 0, {zone_replacement_kind::exile_spell_on_exit}});
     }
-    // MTGO cube, unearth (rule 702.84a): "if it would leave the battlefield, exile it instead of putting it anywhere else".
     const bool unearthed = from.area == zone::battlefield && b.players[from.player].battlefield[from.index].unearthed;
     if (unearthed && to != zone::exile && to != zone::nowhere)
         add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
@@ -291,18 +269,12 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
 
     if (to == zone::battlefield) {
         const auto controller = entry_controller(plan);
-        // Use a prospective object ID. Effects on an earlier incarnation
-        // do not follow the card onto the battlefield.
         permanent object{{entering_definition(b, plan, from), 0, engine_detail::identity_at(b, from)}, controller};
-        // A planeswalker's loyalty counters are on it as it enters (rules 306.5b, 616.1f): Kaito may be a creature.
         if (object.source->loyalty > 0) object.counters["loyalty"] = object.source->loyalty;
-        // Once it enters as a copy, the rules are the copied object's: other rules than its own.
         entering_replacements(b, object, from.area == zone::stack, plan.move.object_id, add,
                               1 + 100 * static_cast<std::size_t>(plan.move.destination.copy_depth));
         return result;
     }
-    // The card's own "if this would be put into a graveyard from anywhere, ... shuffle it into its
-    // owner's library instead", wherever it is. On the battlefield it needs its abilities.
     const auto& moving = engine_detail::definition_at(b, from);
     for (std::size_t i = 0; i < moving.zone_replacements.size(); ++i) {
         const auto rule = moving.zone_replacements[i];
@@ -311,18 +283,16 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
              has_printed_abilities(b, b.players[from.player].battlefield[from.index])))
             add({plan.move.object_id, i + 1, rule});
     }
-    // "If that creature would die this turn, exile it instead": that object, still a creature.
     if (from.area == zone::battlefield && !unearthed) {
         const auto& dying = b.players[from.player].battlefield[from.index];
         if (std::count(b.exile_if_dies.begin(), b.exile_if_dies.end(), dying.id) &&
             current_has_type(b, dying, card_type::creature))
             add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
-        // Lane Y: a finality counter (rule 122.1h): exiled instead, whatever kind of permanent it is.
         else if (dying.counter_count("finality") > 0)
             add({plan.move.object_id, 0, {zone_replacement_kind::exile_if_dies}});
     }
     for (const auto& player : b.players) {
-        if (moving.token) break;   // "if a card would be put into ...": a token isn't a card
+        if (moving.token) break;
         for (const auto& source : player.battlefield) {
             for (std::size_t i = 0; i < source.source->zone_replacements.size(); ++i) {
                 const auto rule = source.source->zone_replacements[i];
@@ -332,9 +302,6 @@ std::vector<replacement_source> applicable(const Battle& b, const planned_zone_m
             }
         }
     }
-    // "If a card would be put into your graveyard from anywhere this turn, exile that card instead"
-    // (a token isn't a card). Not offered when another replacement already exiles it: the result
-    // is the same, so there is nothing to choose; but Dauthi Voidwalker's void counter makes a difference.
     const bool exiled_anyway = std::any_of(result.begin(), result.end(), [](const replacement_source& each) {
         return each.rule.kind != zone_replacement_kind::shuffle_into_library_instead &&
                each.rule.kind != zone_replacement_kind::exile_opponents_graveyard_cards;
@@ -358,7 +325,6 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
             plan.move.destination.enters_tapped = true;
             break;
         case zone_replacement_kind::enter_as_copy:
-            // Lane S: asked of its controller (prepare), unless there is nothing it could copy.
             if (plan.move.destination.area == zone::battlefield && !copy_candidates(b, plan).empty())
                 plan.payment = source;
             break;
@@ -371,11 +337,10 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
         case zone_replacement_kind::exile_spell_on_exit:
         case zone_replacement_kind::exile_if_dies:
         case zone_replacement_kind::exile_instead_of_graveyard: {
-            // A sacrificed permanent is still sacrificed wherever it goes (rule 701.21a).
             const bool sacrificed = plan.move.destination.sacrificed;
             plan.move.destination = {zone::exile};
             plan.move.destination.sacrificed = sacrificed;
-            if (!source.rule.counter_kind.empty()) {   // lane W: "with a void counter on it"
+            if (!source.rule.counter_kind.empty()) {
                 plan.move.destination.counter_kind = source.rule.counter_kind;
                 plan.move.destination.counters = 1;
             }
@@ -388,10 +353,9 @@ void apply(Battle& b, planned_zone_move& plan, const replacement_source& source)
             plan.move.destination.sacrificed = sacrificed;
             break;
         }
-        case zone_replacement_kind::entry_choice:   // lane V: asked once the rest is settled (prepare)
+        case zone_replacement_kind::entry_choice:
             break;
         case zone_replacement_kind::discard_land_or_graveyard:
-            // With no land card to discard it goes to its owner's graveyard instead of entering.
             if (!discardable_lands(b, entry_controller(plan)).empty()) plan.payment = source;
             else plan.move.destination = {zone::graveyard};
             break;
@@ -415,21 +379,17 @@ std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
     }
     while (true) {
         if (plan.payment && plan.payment->rule.kind == zone_replacement_kind::enter_as_copy) {
-            // Lane S: "you may have it enter as a copy of ...": another move in this batch may
-            // have taken the last thing it could copy.
             if (!copy_candidates(b, plan).empty())
                 return unanswered_choice{index, entry_controller(plan), zone_choice_kind::copy, {*plan.payment}};
             plan.payment.reset();
         } else if (plan.payment && plan.payment->rule.kind == zone_replacement_kind::discard_land_or_graveyard) {
             const int player = entry_controller(plan);
-            // Another card entering in this batch may have taken the last land card.
             if (!discardable_lands(b, player).empty())
                 return unanswered_choice{index, player, zone_choice_kind::discard_land, {*plan.payment}};
             plan.payment.reset();
             plan.move.destination = {zone::graveyard};
         } else if (plan.payment) {
             const int player = entry_controller(plan);
-            // Another move in this batch may have reserved some of this life.
             if (life_available(b, player) >= plan.payment->rule.life)
                 return unanswered_choice{index, player, zone_choice_kind::pay_life, {*plan.payment}};
             plan.payment.reset();
@@ -446,8 +406,6 @@ std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
             continue;
         }
         if (options.empty()) {
-            // Lane V: "As this enters, choose ..." is asked last, once it is known what enters
-            // (a copy, a face). With no option (no nameable card), nothing is chosen.
             if (const auto rule = entry_rule(b, plan); rule && !plan.move.destination.entry_chosen) {
                 if (!entry_options(b, *rule, entry_controller(plan)).empty())
                     return unanswered_choice{index, entry_controller(plan), zone_choice_kind::entry_choice, {}};
@@ -458,7 +416,6 @@ std::optional<unanswered_choice> prepare(Battle& b, std::size_t index) {
             if (!plan.move.destination.aura_chosen && enchants_graveyard_card(b, plan, *from)) {
                 if (!enchantable_cards(b).empty())
                     return unanswered_choice{index, entry_controller(plan), zone_choice_kind::enchant, {}};
-                // With nothing to enchant it stays where it is; a token isn't created (rule 303.4g).
                 plan.move.destination = {from->area};
             }
             plan.complete = true;
@@ -478,8 +435,6 @@ zone_replacement_option describe(const Battle& b, const replacement_source& sour
 }
 
 bool engine_detail::token_enters_tapped(const Battle& b, const card_ref& definition, int controller) {
-    // Each replacement a token can meet only taps it, so their order needs no choice. A token
-    // can't pay life as it's created: the loader refuses pay_life_or_enter_tapped on one.
     bool tapped = false;
     permanent object;
     object.source = definition;
@@ -494,8 +449,6 @@ bool engine_detail::token_enters_tapped(const Battle& b, const card_ref& definit
 bool engine_detail::plan_zone_moves(Battle& b) {
     auto& batch = *b.zone_moves;
     std::optional<unanswered_choice> next;
-    // When several objects need simultaneous replacement choices, the active
-    // player makes their choices first. All moves still commit together.
     for (std::size_t i = 0; i < batch.moves.size(); ++i) {
         auto candidate = prepare(b, i);
         if (!candidate) continue;
@@ -512,21 +465,20 @@ bool engine_detail::plan_zone_moves(Battle& b) {
                                  definition_at(b, *moving).card_name, {}};
     for (const auto& option : batch.choices) view.options.push_back(describe(b, option));
     if (next->kind == zone_choice_kind::pay_life) view.life_cost = batch.choices.front().rule.life;
-    if (next->kind == zone_choice_kind::discard_land) {   // the land cards that may be discarded
+    if (next->kind == zone_choice_kind::discard_land) {
         view.options.clear();
         for (int id : discardable_lands(b, next->player))
             view.options.push_back({zone_replacement_kind::discard_land_or_graveyard, id,
                                     definition_at(b, *locate_card(b, id)).card_name});
     }
-    if (next->kind == zone_choice_kind::copy) {   // lane S: what it may enter as a copy of
+    if (next->kind == zone_choice_kind::copy) {
         view.options.clear();
         for (int id : copy_candidates(b, batch.moves[batch.chosen_move]))
             view.options.push_back({zone_replacement_kind::enter_as_copy, id,
                                     definition_at(b, *locate_card(b, id)).card_name});
     }
-    if (next->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
+    if (next->kind == zone_choice_kind::entry_choice) {
         const auto rule = entry_rule(b, batch.moves[batch.chosen_move]);
-        // "Look at an opponent's hand, then choose any card name": what they see is there to be named.
         if (rule->look_opponent_hand) engine_detail::reveal_hand(b, next->player, 1 - next->player);
         view.options = entry_options(b, *rule, next->player);
         view.entry_kind = rule->kind;
@@ -557,7 +509,6 @@ std::vector<std::string> nameable_cards(const Battle& b, int chooser, const targ
                 names.push_back(face.card_name);
         };
         consider(whole);
-        // Every face, half, adventure and prepare spell has a name that can be chosen (rule 201.4).
         if (whole.face != face_kind::none && whole.face_card) consider(*whole.face_card);
     };
     const auto finish = [&names] {
@@ -588,7 +539,7 @@ std::vector<std::string> nameable_cards(const Battle& b, int chooser, const targ
         add_all(player.graveyard);
         for (const auto& object : player.battlefield) {
             const card_ref& own = object.copied ? object.uncopied : object.source;
-            if (object.manifested) continue;   // face down
+            if (object.manifested) continue;
             add(object.transformed && !object.copied ? *object.whole_card : *own, object.identity.owner);
         }
     }
@@ -622,7 +573,6 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
         else plan.move.destination.enters_tapped = true;
         plan.payment.reset();
     } else if (batch.choice->kind == zone_choice_kind::copy) {
-        // Lane S: 0 enters as itself; N as a copy of the Nth listed object.
         const auto& options = batch.choice->options;
         if (static_cast<std::size_t>(selection) > options.size()) return false;
         const auto rule = copy_rule(b, plan);
@@ -632,11 +582,10 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
             const card_ref own = entering_definition(b, plan, *from);
             plan.move.destination.copy_of = copy_values(b, own, *rule, copied);
             ++plan.move.destination.copy_depth;
-            plan.move.destination.exile_copied_card = rule->exile_copied ? copied : 0;   // rule 707.9g
+            plan.move.destination.exile_copied_card = rule->exile_copied ? copied : 0;
         }
         plan.payment.reset();
     } else if (batch.choice->kind == zone_choice_kind::entry_choice) {
-        // Lane V: one of the options must be chosen.
         const auto& options = batch.choice->options;
         if (static_cast<std::size_t>(selection) >= options.size()) return false;
         const auto& picked = options[static_cast<std::size_t>(selection)];
@@ -659,9 +608,8 @@ bool choose_zone_replacement(Battle& b, int player, int request_id, int selectio
         if (static_cast<std::size_t>(selection) > lands.size()) return false;
         plan.payment.reset();
         if (selection == 0) {
-            plan.move.destination = {zone::graveyard};   // "If you don't, put it into its owner's graveyard"
+            plan.move.destination = {zone::graveyard};
         } else {
-            // The discard happens with the move it replaces part of (`plan` is no longer valid after this).
             const int land = lands[static_cast<std::size_t>(selection) - 1].source_id;
             batch.moves.push_back({zone_move{land, {zone::graveyard}, true}, player, player, false, {}, {}});
         }

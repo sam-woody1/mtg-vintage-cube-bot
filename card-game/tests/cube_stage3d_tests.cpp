@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 3 part 4 cube cards: Treasure, counter costs and stun, attacking
-// tokens and battle cry, and "up to" targets.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "effects.h"
@@ -41,7 +39,6 @@ struct fixture {
         b.players[player].mana = pool;
         return apply_game_action(b, {player, play_action{b.players[player].hand[index].id, std::move(targets), {}}});
     }
-    // Casts a permanent and resolves it and its triggers; returns its ID.
     int cast_permanent(const std::string& name, const mana_pool& pool) {
         if (!cast(name, pool)) return 0;
         resolve_pending(b);
@@ -74,7 +71,6 @@ struct fixture {
             if (objects[i].id == id) return static_cast<int>(i);
         return -1;
     }
-    // On to player 0's next turn, at `step`, with both hands emptied so cleanup never waits.
     void next_turn(turn_step step) {
         set_hand(b, 0, {});
         advance_to(b, turn_step::end);
@@ -97,7 +93,7 @@ void test_generous_plunderer(const std::vector<card>& deck, const std::vector<ca
         const auto ask = optional_choice_for(f.b, 0);
         report(ask.has_value(), name, "you may create a Treasure");
         if (ask) CHECK(choose_optional(f.b, 0, ask->request_id, accept));
-        if (accept) {   // "When you do, target opponent ...": a second trigger
+        if (accept) {
             report(f.count(0, "Treasure") == 1 && f.count(1, "Treasure") == 0 && trigger_choice_player(f.b) == 0, name,
                    "when you do: a reflexive trigger");
             report(!f.choose(0, {{0, -1}}), name, "target opponent");
@@ -112,14 +108,12 @@ void test_generous_plunderer(const std::vector<card>& deck, const std::vector<ca
         const auto theirs = f.named(1, "Treasure");
         report(mine.size() == 1 && !mine[0]->tapped && mine[0]->source->token, name, "you create a Treasure");
         report(theirs.size() == 1 && theirs[0]->tapped, name, "when you do, the opponent creates a tapped Treasure");
-        // Treasure: {T}, Sacrifice this artifact: Add one mana of any color.
         const int treasure = mine.empty() ? 0 : mine[0]->id;
         f.b.players[0].mana = {};
         report(activate_mana_ability(f.b, 0, treasure, 1, 3) && f.b.players[0].mana.red == 1 &&
                !find_permanent(f.b, treasure), name, "a Treasure makes one mana of any color");
-        // Whenever it attacks: damage equal to the number of artifacts the defending player controls.
         f.field(1, "Sol Ring");
-        f.field(1, "Grizzly Bear");   // not an artifact
+        f.field(1, "Grizzly Bear");
         f.field(1, "Sol Ring");
         f.field(0, "Sol Ring");
         advance_to(f.b, turn_step::declare_attackers);
@@ -133,9 +127,6 @@ void test_generous_plunderer(const std::vector<card>& deck, const std::vector<ca
     }
 }
 
-// Fuzz seed 427: the opponent had protection from everything (The One Ring) as Generous Plunderer's
-// upkeep trigger triggered. "Target opponent" then has no legal target, so the trigger is removed
-// (rule 603.3d) rather than waiting for a target no one can choose.
 void test_generous_plunderer_protected_opponent(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Generous Plunderer, opponent with protection";
     fixture f(deck, all);
@@ -145,7 +136,7 @@ void test_generous_plunderer_protected_opponent(const std::vector<card>& deck, c
     advance_to(f.b, turn_step::main1);
     set_hand(f.b, 1, {});
     advance_to(f.b, turn_step::end);
-    f.b.players[1].protection_from_everything = true;   // until player 1's next turn
+    f.b.players[1].protection_from_everything = true;
     const target_spec opponent{target_kind::target_opponent};
     report(!has_legal_targets(f.b, {opponent}, 0) && has_legal_targets(f.b, {opponent}, 1), name,
            "a protected opponent is no legal target");
@@ -168,7 +159,6 @@ void test_glen_elendra_guardian(const std::vector<card>& deck, const std::vector
            current_toughness(f.b, *object) == 3, name, "enters with a -1/-1 counter: 2/3");
     report(object && current_has_keyword(f.b, *object, keyword::flying) &&
            current_has_keyword(f.b, *object, keyword::flash), name, "flash, flying");
-    // {1}{U}, Remove a counter: Counter target noncreature spell. Its controller draws a card.
     report(f.cast("Sol Ring", pool_of(0, 0, 0, 0, 0, 1)), name, "a noncreature spell");
     target spell;
     spell.stack_id = f.b.priority.stack.back().id;
@@ -179,12 +169,10 @@ void test_glen_elendra_guardian(const std::vector<card>& deck, const std::vector
     resolve_pending(f.b);
     report(f.count(0, "Sol Ring") == 0 && f.b.players[0].graveyard.size() == 1 &&
            f.b.players[0].hand.size() == hand + 1, name, "counters it; its controller draws");
-    // No counters left: no more activations.
     report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {{1, -1}}), name, "another spell");
     spell.stack_id = f.b.priority.stack.back().id;
     report(!f.activate(guardian, 1, pool_of(0, 1, 0, 0, 0, 1), {spell}), name, "needs a counter to remove");
     resolve_pending(f.b);
-    // Noncreature only; any kind of counter will do.
     find_permanent(f.b, guardian)->counters["+1/+1"] = 1;
     f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
     spell.stack_id = f.b.priority.stack.back().id;
@@ -195,7 +183,6 @@ void test_glen_elendra_guardian(const std::vector<card>& deck, const std::vector
     report(f.activate(guardian, 1, pool_of(0, 1, 0, 0, 0, 1), {spell}) && f.counters(guardian, "+1/+1") == 0,
            name, "a +1/+1 counter pays too");
     resolve_pending(f.b);
-    // An opponent's spell: its controller, the opponent, draws.
     find_permanent(f.b, guardian)->counters["+1/+1"] = 1;
     f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
     report(pass_priority(f.b, 0) && priority_player(f.b) == 1 &&
@@ -226,14 +213,12 @@ void test_cryogen_relic(const std::vector<card>& deck, const std::vector<card>& 
     resolve_pending(f.b);
     report(f.counters(tapped, "stun") == 1 && f.b.players[0].hand.size() == hand + 2, name,
            "a stun counter; leaving draws a card");
-    // Up to one: no target is fine.
     fixture g(deck, all);
     const int other = g.cast_permanent(name, pool_of(0, 1, 0, 0, 0, 1));
     const auto before = g.b.players[0].hand.size();
     report(g.activate(other, 1, pool_of(0, 1, 0, 0, 0, 1), {{}}), name, "up to one target");
     resolve_pending(g.b);
     report(g.b.players[0].hand.size() == before + 1, name, "still draws when it leaves");
-    // The stunned creature doesn't untap in its controller's next untap step.
     advance_to(f.b, turn_step::end);
     set_hand(f.b, 0, {});
     advance_to(f.b, turn_step::main1);
@@ -258,7 +243,6 @@ void test_wishclaw_talisman(const std::vector<card>& deck, const std::vector<car
     const permanent* object = find_permanent(f.b, talisman);
     report(f.b.players[0].hand.size() == hand + 1 && object && object->controller == 1 && f.count(1, name) == 1,
            name, "into your hand; an opponent gains control of it");
-    // The new controller can activate it only during their turn.
     f.next_turn(turn_step::main1);
     report(f.b.active_player == 0 && !find_permanent(f.b, talisman)->tapped, name, "it untapped for its controller");
     f.b.players[1].mana = pool_of(0, 0, 0, 0, 0, 1);
@@ -277,7 +261,6 @@ void test_staff_of_the_storyteller(const std::vector<card>& deck, const std::vec
     report(staff && spirits.size() == 1 && current_has_keyword(f.b, *spirits[0], keyword::flying) &&
            current_characteristics(f.b, *spirits[0]).colors == white, name, "enters: a 1/1 white Spirit with flying");
     report(f.counters(staff, "story") == 1, name, "creating a creature token: a story counter");
-    // Several at once count once; noncreature tokens and an opponent's tokens don't count.
     engine_detail::create_tokens(f.b, 0, card_ref(f.get("Spirit")), 2);
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
@@ -287,7 +270,6 @@ void test_staff_of_the_storyteller(const std::vector<card>& deck, const std::vec
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.counters(staff, "story") == 2, name, "your creature tokens only");
-    // {W}, {T}, Remove a story counter: Draw a card.
     const auto hand = f.b.players[0].hand.size();
     report(!f.activate(staff, 1, pool_of(0, 0, 0, 0, 0, 1)), name, "costs {W}");
     report(f.activate(staff, 1, pool_of(1, 0, 0, 0, 0, 0)) && f.counters(staff, "story") == 1, name,
@@ -333,7 +315,7 @@ void test_sanguine_evangelist(const std::vector<card>& deck, const std::vector<c
     report(evangelist && bats.size() == 1 && current_has_keyword(f.b, *bats[0], keyword::flying) &&
            current_characteristics(f.b, *bats[0]).colors == black, name, "enters: a 1/1 black Bat with flying");
     const int bear = f.field(0, "Grizzly Bear");
-    find_permanent(f.b, evangelist)->summoning_sick = false;   // as on a later turn
+    find_permanent(f.b, evangelist)->summoning_sick = false;
     advance_to(f.b, turn_step::declare_attackers);
     CHECK(declare_attackers(f.b, {f.index_of(0, evangelist), f.index_of(0, bear)}));
     resolve_pending(f.b);
@@ -343,7 +325,6 @@ void test_sanguine_evangelist(const std::vector<card>& deck, const std::vector<c
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.count(0, "Bat") == 2, name, "dies: another Bat");
-    // Leaving another way isn't dying.
     fixture g(deck, all);
     const int other = g.field(0, name);
     engine_detail::move_card(g.b, other, {zone::exile});

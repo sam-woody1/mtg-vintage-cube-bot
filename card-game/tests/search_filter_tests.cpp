@@ -1,9 +1,6 @@
-// Engine tests for broader library search: any card, filters, graveyard and library-top
-// destinations, and optional ("you may") searches. Uses original fixture cards from cards.sql.
 #include "effects.h"
 #include "game_actions.h"
 #include "test_support.h"
-
 
 namespace {
 struct fixture {
@@ -16,7 +13,6 @@ struct fixture {
     }
     card get(const std::string& name) const { return find_card(all, name); }
     int hand(int player, const std::string& name) { return put_in_hand(b, player, get(name)); }
-    // Puts a card somewhere in the middle of a library. Returns its object ID.
     int library(int player, const std::string& name) {
         auto& cards = b.players[player].library;
         auto object = engine_detail::make_card_instance(b, player, get(name));
@@ -48,7 +44,7 @@ void test_any_card_to_hand(const std::vector<card>& deck, const std::vector<card
     f.b.players[0].mana.black = 1;
     f.b.players[0].mana.colorless = 1;
     CHECK(play_card(f.b, 0, index) && pass_pair(f.b));
-    CHECK(!optional_choice_for(f.b, 0));   // a mandatory search asks no yes or no
+    CHECK(!optional_choice_for(f.b, 0));
     const auto view = library_search_for(f.b, 0);
     CHECK(view && view->options.size() == f.b.players[0].library.size());
     if (!view) return;
@@ -92,7 +88,6 @@ void test_library_top(const std::vector<card>& deck, const std::vector<card>& al
     const int physical = engine_detail::identity_at(f.b, *engine_detail::locate_card(f.b, sorcery)).id;
     CHECK(choose_library_card(f.b, 0, view->request_id, sorcery));
     const auto& library = f.b.players[0].library;
-    // The card stays in the library and is now on top, above a shuffled library.
     CHECK(library.size() == size && library.back().identity.id == physical);
     CHECK(f.b.priority.stack.empty());
     CHECK(engine_detail::draw_card(f.b, 0) && f.b.players[0].hand.back().source->card_name == "Divination");
@@ -101,14 +96,13 @@ void test_library_top(const std::vector<card>& deck, const std::vector<card>& al
 void test_optional_search(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const bool decline : {true, false}) {
         fixture f(deck, all);
-        const int cheap = f.library(0, "Ruin Ledger");        // {1}
-        const int costly = f.library(0, "Echo Reservoir");    // {3}
+        const int cheap = f.library(0, "Ruin Ledger");
+        const int costly = f.library(0, "Echo Reservoir");
         const int index = f.hand(0, "Tinkerer's Scout");
         f.b.players[0].mana.blue = 1;
         f.b.players[0].mana.colorless = 2;
         CHECK(play_card(f.b, 0, index));
         resolve_pending(f.b);
-        // "You may search": the yes or no comes first, from the controller only.
         const auto ask = optional_choice_for(f.b, 0);
         CHECK(ask && ask->source_name == "Tinkerer's Scout" && ask->action == "search_library");
         CHECK(current_decision(f.b).kind == decision_kind::optional_choice && !optional_choice_for(f.b, 1));
@@ -120,7 +114,6 @@ void test_optional_search(const std::vector<card>& deck, const std::vector<card>
         const auto rng = f.b.rng;
         if (decline) {
             CHECK(apply_game_action(f.b, {0, optional_action{ask->request_id, false}}));
-            // Not searching means no shuffle: the library order and the random state are untouched.
             CHECK(f.library_ids(0) == before && f.b.rng == rng);
             CHECK(!f.in(f.b.players[0].hand, "Ruin Ledger") && !library_search_for(f.b, 0));
         } else {
@@ -135,8 +128,6 @@ void test_optional_search(const std::vector<card>& deck, const std::vector<card>
     }
 }
 
-// "Its controller may search": the exiled creature's controller decides, searches their own
-// library and gets the land, whoever cast the spell.
 void test_target_controller_search(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const int owner : {1, 0}) {
         for (const bool accept : {true, false}) {
@@ -168,7 +159,6 @@ void test_target_controller_search(const std::vector<card>& deck, const std::vec
                 const auto view = library_search_for(f.b, owner);
                 CHECK(view && f.offered(*view, forest) && !f.offered(*view, bear));
                 if (!view) continue;
-                // Only basic lands from the searcher's own library.
                 for (const auto& option : view->options) {
                     const auto location = engine_detail::locate_card(f.b, option.object_id);
                     CHECK(location && location->player == owner);
@@ -176,19 +166,17 @@ void test_target_controller_search(const std::vector<card>& deck, const std::vec
                 }
                 CHECK(!choose_library_card(f.b, 1 - owner, view->request_id, forest));
                 CHECK(apply_game_action(f.b, {owner, search_action{view->request_id, forest}}));
-                // The land is a new object on the battlefield (rule 400.7): the newest permanent.
                 const permanent* land = &f.b.players[owner].battlefield.back();
                 CHECK(land->source->card_name == "Forest" && !engine_detail::locate_card(f.b, forest));
                 CHECK(land && land->controller == owner && land->tapped);
                 CHECK(f.b.players[owner].battlefield.size() == field);
             }
-            CHECK(f.library_ids(1 - owner) == other_library);   // the caster's library isn't shuffled
+            CHECK(f.library_ids(1 - owner) == other_library);
             CHECK(f.b.priority.stack.empty() && f.in(f.b.players[0].graveyard, "Waystone Banishment"));
         }
     }
 }
 
-// Each bad search row must stop the database from loading.
 void test_loader_rejects_bad_searches() {
     const bad_row cases[] = {
         {"UPDATE card_effects SET search_filter = 'you_control' WHERE card_id = 51", "controller term"},

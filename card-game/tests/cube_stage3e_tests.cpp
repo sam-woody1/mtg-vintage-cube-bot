@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 3 part 5 cube cards: combat damage triggers, discard and
-// graveyard-exile costs, and amounts read from objects.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -58,7 +56,6 @@ struct fixture {
             if (objects[i].id == id) return static_cast<int>(i);
         return -1;
     }
-    // Player 0 attacks with `attacker`, unblocked or blocked by `blocker`; ends after combat.
     void attack(int attacker, int blocker = 0) {
         find_permanent(b, attacker)->summoning_sick = false;
         advance_to(b, turn_step::declare_attackers);
@@ -71,7 +68,6 @@ struct fixture {
         advance_to(b, turn_step::end_combat);
         resolve_pending(b);
     }
-    // On to player 0's next upkeep, both hands emptied so cleanup never waits.
     void next_upkeep() {
         set_hand(b, 0, {});
         advance_to(b, turn_step::end);
@@ -93,7 +89,6 @@ void test_swords_to_plowshares(const std::vector<card>& deck, const std::vector<
     report(!find_permanent(f.b, bear) && f.b.exile.size() == 1 && f.b.exile.back().source->card_name == "Grizzly Bear",
            name, "exiles it");
     report(f.b.players[1].life == 24 && f.b.players[0].life == 20, name, "its controller gains life equal to its power");
-    // Your own creature: you gain the life. An instant: during the opponent's turn too.
     const int mine = f.field(0, "Grizzly Bear");
     set_hand(f.b, 0, {});
     advance_to(f.b, turn_step::end);
@@ -103,7 +98,6 @@ void test_swords_to_plowshares(const std::vector<card>& deck, const std::vector<
     resolve_pending(f.b);
     report(!find_permanent(f.b, mine) && f.b.players[0].life == 22 && f.b.players[1].life == 24, name,
            "your own creature: you gain the life");
-    // A player isn't a creature.
     report(!f.cast(name, pool_of(1, 0, 0, 0, 0, 0), {{1, -1}}), name, "creatures only");
 }
 
@@ -114,7 +108,6 @@ void test_dark_confidant(const std::vector<card>& deck, const std::vector<card>&
         f.field(0, name);
         f.next_upkeep();
         put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
-        // The trigger is already waiting: put the known card on top before it resolves.
         put_on_library_top(f.b, 0, f.get(top));
         const auto library = f.b.players[0].library.size();
         report(f.b.active_player == 0 && f.b.priority.pending.size() + f.b.priority.stack.size() == 1, name,
@@ -127,7 +120,6 @@ void test_dark_confidant(const std::vector<card>& deck, const std::vector<card>&
         report(f.b.players[0].life == 20 - value && f.b.players[1].life == 20, name,
                "you lose life equal to its mana value");
     }
-    // Only your upkeep.
     fixture f(deck, all);
     f.field(0, name);
     set_hand(f.b, 0, {});
@@ -150,7 +142,6 @@ void test_ivora(const std::vector<card>& deck, const std::vector<card>& all) {
     const permanent* token = find_permanent(f.b, blood);
     report(ivora && f.count(0, "Blood") == 1 && token && token->source->token &&
            current_has_type(f.b, *token, card_type::artifact), name, "enters: a Blood token");
-    // Blood: {1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.
     const auto hand = set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Lightning Bolt")});
     report(!f.activate(blood, 1, pool_of(0, 0, 0, 0, 0, 1)), name, "Blood needs a discard");
     report(!f.activate(blood, 1, {}, {hand[0]}), name, "Blood costs {1}");
@@ -159,21 +150,18 @@ void test_ivora(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     report(f.b.players[0].hand.size() == 2 && f.counters(ivora) == 1, name,
            "Blood draws a card; discarding puts a +1/+1 counter on Ivora");
-    // An opponent's discard doesn't count.
     const int theirs = set_hand(f.b, 1, {f.get("Grizzly Bear")}).front();
     engine_detail::move_cards_simultaneously(f.b, {{theirs, {zone::graveyard}, true}});
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.counters(ivora) == 1, name, "only your discards");
-    // Combat damage to a player: another Blood. Trample carries damage past a blocker.
     const int wall = f.field(1, "Grizzly Bear");
-    find_permanent(f.b, ivora)->counters["+1/+1"] = 3;   // a 4/4
+    find_permanent(f.b, ivora)->counters["+1/+1"] = 3;
     f.attack(ivora, wall);
     report(f.b.players[1].life == 18 && f.count(0, "Blood") == 1, name,
            "trample: combat damage to the player makes a Blood");
     const permanent* object = find_permanent(f.b, ivora);
     report(object && current_has_keyword(f.b, *object, keyword::trample), name, "trample");
-    // Another creature of yours dealing the damage doesn't count.
     fixture g(deck, all);
     g.field(0, name);
     const int bear = g.field(0, "Grizzly Bear");
@@ -189,13 +177,11 @@ void test_psychic_frog(const std::vector<card>& deck, const std::vector<card>& a
     const int frog = f.first(0, name);
     const permanent* object = find_permanent(f.b, frog);
     report(object && current_power(f.b, *object) == 1 && current_toughness(f.b, *object) == 2, name, "a 1/2");
-    // Discard a card: Put a +1/+1 counter on this creature.
     const auto hand = set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Lightning Bolt"), f.get("Sol Ring")});
     report(!f.activate(frog, 1, {}), name, "needs a discard");
     report(f.activate(frog, 1, {}, {hand[0]}), name, "discard a card");
     resolve_pending(f.b);
     report(f.counters(frog) == 1 && f.b.players[0].graveyard.size() == 1, name, "a +1/+1 counter");
-    // Exile three cards from your graveyard: flying until end of turn.
     add_to_graveyard(f.b, 0, f.get("Forest"));
     const int third = add_to_graveyard(f.b, 0, f.get("Forest"));
     const auto& graveyard = f.b.players[0].graveyard;
@@ -204,7 +190,6 @@ void test_psychic_frog(const std::vector<card>& deck, const std::vector<card>& a
            f.b.players[0].graveyard.empty(), name, "exile three cards from your graveyard");
     resolve_pending(f.b);
     report(current_has_keyword(f.b, *find_permanent(f.b, frog), keyword::flying), name, "gains flying");
-    // Combat damage to a player: draw a card. Blocked: no card.
     const auto before = f.b.players[0].hand.size();
     f.attack(frog);
     report(f.b.players[1].life == 18 && f.b.players[0].hand.size() == before + 1, name,
@@ -217,7 +202,6 @@ void test_psychic_frog(const std::vector<card>& deck, const std::vector<card>& a
     const auto cards = g.b.players[0].hand.size();
     g.attack(other, bear);
     report(g.b.players[0].hand.size() == cards && g.b.players[1].life == 20, name, "blocked: no card");
-    // Another creature of yours dealing the damage doesn't count.
     fixture h(deck, all);
     h.field(0, name);
     const int attacker = h.field(0, "Grizzly Bear");

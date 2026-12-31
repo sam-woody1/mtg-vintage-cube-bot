@@ -1,9 +1,3 @@
-// Engine tests for graveyard recursion and finishers: escape and "unless it escaped", persist,
-// "shuffle it into its owner's library" (as a trigger and as a replacement), "its owner shuffles
-// their graveyard into their library", infect and poison counters, "can't be countered",
-// protection from colored spells, amount_from 'discarded_nonland', abilities activated from the
-// graveyard, and playing from the graveyard for a turn with exile instead of the graveyard.
-// Fixture cards 400-412.
 #include "abilities.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -50,7 +44,6 @@ struct fixture : game_fixture {
             if (each.source->card_name == name) return each.id;
         return 0;
     }
-    // State-based actions and waiting triggers after a direct move, then everything resolves.
     target spot(int id) const {
         for (int who = 0; who < 2; ++who)
             if (const int index = index_of(who, id); index >= 0) return target{who, index};
@@ -60,7 +53,6 @@ struct fixture : game_fixture {
         engine_detail::grant_priority(b, b.active_player);
         resolve_pending(b);
     }
-    // A permanent is put into its owner's graveyard (it dies if it is a creature).
     void bury(int id) {
         engine_detail::move_card(b, id, {zone::graveyard});
         settle();
@@ -107,14 +99,14 @@ cost_choice exiling(std::vector<int> ids) {
 
 void test_escape(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "escape";
-    {   // Cast from hand: it didn't escape, so it is sacrificed. Its other enters trigger still happens.
+    {
         fixture f(deck, all);
         report(f.cast("Tide Returner", pool_of(0, 2, 0, 0, 0, 0)), name, "cast from hand");
         report(f.count(0, "Tide Returner") == 0 && f.in_zone(f.b.players[0].graveyard, "Tide Returner"), name,
                "not escaped: sacrificed");
         report(f.b.players[0].life == 21, name, "the other enters trigger gains 1 life");
     }
-    {   // Escaped: two other cards are exiled, it stays, and attacking gains life again.
+    {
         fixture f(deck, all);
         const int returner = add_to_graveyard(f.b, 0, f.get("Tide Returner"));
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -155,11 +147,10 @@ void test_escape(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(f.attack(0, {id}));
         resolve_pending(f.b);
         report(f.b.players[0].life == life + 1, name, "gain 1 life as it attacks");
-        // Back in the graveyard, it is a new object: cast from hand again it isn't escaped.
         f.bury(id);
         report(f.in_zone(f.b.players[0].graveyard, "Tide Returner"), name, "an escaped creature dies normally");
     }
-    {   // With only one other card there is nothing to list, and a countered escape goes to the graveyard.
+    {
         fixture f(deck, all);
         const int returner = add_to_graveyard(f.b, 0, f.get("Tide Returner"));
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -193,7 +184,7 @@ void test_persist(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.count(0, "Stubborn Mite") == 0 && f.in_zone(f.b.players[0].graveyard, "Stubborn Mite"), name,
                "with a -1/-1 counter on it, it stays dead");
     }
-    {   // Under its owner's control, whoever controlled it.
+    {
         fixture f(deck, all);
         const int mite = f.field(0, "Stubborn Mite");
         CHECK(engine_detail::change_control(f.b, mite, 1));
@@ -201,7 +192,7 @@ void test_persist(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.count(0, "Stubborn Mite") == 1 && f.count(1, "Stubborn Mite") == 0, name,
                "it returns under its owner's control");
     }
-    {   // Exiled, or gone from the graveyard before the trigger resolves: nothing returns.
+    {
         fixture f(deck, all);
         const int mite = f.field(0, "Stubborn Mite");
         engine_detail::move_card(f.b, mite, {zone::exile});
@@ -217,7 +208,7 @@ void test_persist(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.count(0, "Stubborn Mite") == 0 && f.b.exile.size() == 2, name, "it left the graveyard: it stays exiled");
     }
-    {   // A token with persist-like death is no card; a fresh Mite with a counter from elsewhere doesn't return.
+    {
         fixture f(deck, all);
         const int mite = f.field(0, "Stubborn Mite");
         find_permanent(f.b, mite)->counters["-1/-1"] = 1;
@@ -228,7 +219,7 @@ void test_persist(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_shuffle_into_library(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "shuffle it into its owner's library";
-    {   // It dies: both triggers; the card ends up in the library and the library is shuffled.
+    {
         fixture f(deck, all);
         const int giant = f.field(0, "Rooted Giant");
         const auto size = f.b.players[0].library.size();
@@ -243,7 +234,7 @@ void test_shuffle_into_library(const std::vector<card>& deck, const std::vector<
                     }), after.end());
         report(after != before, name, "the library was shuffled");
     }
-    {   // Discarded: from anywhere. No "dies" trigger.
+    {
         fixture f(deck, all);
         const auto ids = set_hand(f.b, 0, {f.get("Rooted Giant")});
         engine_detail::discard_cards(f.b, ids);
@@ -251,7 +242,7 @@ void test_shuffle_into_library(const std::vector<card>& deck, const std::vector<
         report(f.b.players[0].life == 20 && f.b.players[0].graveyard.empty() &&
                    f.in_zone(f.b.players[0].library, "Rooted Giant"), name, "discarded: shuffled in, no life");
     }
-    {   // Owned by the opponent: its owner's library.
+    {
         fixture f(deck, all);
         const int giant = f.field(1, "Rooted Giant");
         CHECK(engine_detail::change_control(f.b, giant, 0));
@@ -260,7 +251,7 @@ void test_shuffle_into_library(const std::vector<card>& deck, const std::vector<
                name, "its owner's library");
         report(f.b.players[0].life == 22 && f.b.players[1].life == 20, name, "its controller gains the life");
     }
-    {   // Gone from the graveyard in response: it stays where it is, but the library is still shuffled.
+    {
         fixture f(deck, all);
         const auto ids = set_hand(f.b, 0, {f.get("Rooted Giant")});
         engine_detail::discard_cards(f.b, ids);
@@ -291,7 +282,7 @@ void test_shuffle_replacement(const std::vector<card>& deck, const std::vector<c
                     }), after.end());
         report(after != before, name, "the library was shuffled");
     }
-    {   // From the hand, and from the library.
+    {
         fixture f(deck, all);
         const auto ids = set_hand(f.b, 0, {f.get("Iron Returner"), f.get("Grizzly Bear")});
         engine_detail::discard_cards(f.b, ids);
@@ -299,11 +290,11 @@ void test_shuffle_replacement(const std::vector<card>& deck, const std::vector<c
         report(f.b.players[0].graveyard.size() == 1 && f.in_zone(f.b.players[0].graveyard, "Grizzly Bear") &&
                    f.in_zone(f.b.players[0].library, "Iron Returner"), name, "discarded: only the other card is in the graveyard");
         const int top = put_on_library_top(f.b, 0, f.get("Iron Returner"));
-        engine_detail::move_card(f.b, top, {zone::graveyard});   // milled
+        engine_detail::move_card(f.b, top, {zone::graveyard});
         f.settle();
         report(f.b.players[0].graveyard.size() == 1, name, "milled: back into the library");
     }
-    {   // Countered on the stack.
+    {
         fixture f(deck, all);
         const int stack_id = f.start(0, "Iron Returner", pool_of(0, 0, 0, 0, 0, 4));
         CHECK(stack_id > 0);
@@ -313,7 +304,7 @@ void test_shuffle_replacement(const std::vector<card>& deck, const std::vector<c
         report(f.b.players[0].graveyard.empty() && f.in_zone(f.b.players[0].library, "Iron Returner"), name,
                "countered: into the library");
     }
-    {   // Without its abilities on the battlefield, it goes to the graveyard like anything else.
+    {
         fixture f(deck, all);
         const int golem = f.field(0, "Iron Returner");
         continuous_effect blank;
@@ -323,7 +314,7 @@ void test_shuffle_replacement(const std::vector<card>& deck, const std::vector<c
         f.bury(golem);
         report(f.in_zone(f.b.players[0].graveyard, "Iron Returner"), name, "no abilities: the graveyard");
     }
-    {   // The opponent's card goes to the opponent's library.
+    {
         fixture f(deck, all);
         const int golem = f.field(1, "Iron Returner");
         CHECK(engine_detail::change_control(f.b, golem, 0));
@@ -354,7 +345,7 @@ void test_owner_shuffles_graveyard(const std::vector<card>& deck, const std::vec
                     }), after.end());
         report(after != before, name, "the library was shuffled");
     }
-    {   // Dying under another player's control: still its owner's graveyard.
+    {
         fixture f(deck, all);
         add_to_graveyard(f.b, 0, f.get("Forest"));
         add_to_graveyard(f.b, 1, f.get("Forest"));
@@ -368,7 +359,7 @@ void test_owner_shuffles_graveyard(const std::vector<card>& deck, const std::vec
 
 void test_infect(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "infect";
-    {   // To a player: poison counters, no life lost.
+    {
         fixture f(deck, all);
         const int fang = f.field(0, "Plague Fang");
         f.to_attack(0);
@@ -379,7 +370,7 @@ void test_infect(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.players[1].poison == 2 && f.b.players[1].life == 20, name, "2 poison counters, no life lost");
         report(f.b.players[0].poison == 0 && f.b.step != turn_step::game_over, name, "the game goes on");
     }
-    {   // To a creature: -1/-1 counters and no marked damage. Damage to it is normal.
+    {
         fixture f(deck, all);
         const int fang = f.field(0, "Plague Fang");
         const int wall = f.field(1, "Rooted Giant");
@@ -392,7 +383,7 @@ void test_infect(const std::vector<card>& deck, const std::vector<card>& all) {
                "two -1/-1 counters instead of damage");
         report(f.count(0, "Plague Fang") == 0 && f.b.players[1].poison == 0, name, "it takes damage as usual");
     }
-    {   // Nine poison counters: still in. Ten: that player loses.
+    {
         fixture f(deck, all);
         const int fang = f.field(0, "Plague Fang");
         f.b.players[1].poison = 7;
@@ -406,7 +397,7 @@ void test_infect(const std::vector<card>& deck, const std::vector<card>& all) {
         check_state_based_actions(f.b);
         report(f.b.step == turn_step::game_over && f.b.winner == 0, name, "ten poison counters: that player loses");
     }
-    {   // An ability of a creature with infect is a source with infect.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Rooted Giant");
         CHECK(f.start(0, "Venom Whelp", pool_of(0, 0, 3, 0, 0, 0)) > 0);
@@ -421,7 +412,7 @@ void test_infect(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.b.players[1].poison == 1 && f.b.players[1].life == 20, name, "its ability's damage is a poison counter");
     }
-    {   // Without infect nothing changes.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         f.to_attack(0);
@@ -458,15 +449,13 @@ void test_protection_from_colored_spells(const std::vector<card>& deck, const st
                "a green spell can't target it");
         report(f.start(0, "Thorn Dart", pool_of(0, 0, 0, 0, 1, 0), {at(bear)}) > 0, name, "it can target another");
         resolve_pending(f.b);
-        // A colored spell's damage that doesn't target is prevented.
         report(f.cast("Wide Flare", pool_of(0, 0, 0, 2, 0, 0)), name, "a red spell damages each creature");
         report(find_permanent(f.b, sentry) && find_permanent(f.b, sentry)->damage_marked == 0, name,
                "its damage to the Sentry is prevented");
-        // A colorless spell targets and damages it.
         report(f.cast("Blank Dart", pool_of(0, 0, 0, 0, 0, 2), {at(sentry)}), name, "a colorless spell can target it");
         report(f.count(1, "Spellproof Sentry") == 0, name, "and its damage is dealt");
     }
-    {   // A colored creature's ability isn't a spell; neither is a colored creature in combat.
+    {
         fixture f(deck, all);
         const int sentry = f.field(1, "Spellproof Sentry");
         CHECK(f.start(0, "Ember Whelp", pool_of(0, 0, 0, 3, 0, 0)) > 0);
@@ -484,7 +473,7 @@ void test_protection_from_colored_spells(const std::vector<card>& deck, const st
         report(f.count(1, "Spellproof Sentry") == 0 && f.count(0, "Grizzly Bear") == 0, name,
                "combat damage from a colored creature is dealt");
     }
-    {   // An ability whose source has left the battlefield is still not a spell.
+    {
         fixture f(deck, all);
         const int sentry = f.field(1, "Spellproof Sentry");
         CHECK(f.start(0, "Ember Whelp", pool_of(0, 0, 0, 3, 0, 0)) > 0);
@@ -595,7 +584,6 @@ void test_play_from_graveyard(const std::vector<card>& deck, const std::vector<c
                "the spell is exiled instead of returning to the graveyard");
         report(f.graveyard_cast(0, land, {}), name, "play a land from the graveyard");
         report(f.count(0, "Forest") == 1, name, "the land is on the battlefield");
-        // A card with flashback: its own cost unless the player says the mana cost.
         cost_choice printed;
         printed.graveyard_play = true;
         report(!f.graveyard_cast(0, echo, pool_of(0, 0, 0, 2, 0, 0), printed, {player(1)}), name,
@@ -606,7 +594,6 @@ void test_play_from_graveyard(const std::vector<card>& deck, const std::vector<c
         report(f.graveyard_cast(0, echo2, pool_of(0, 0, 0, 2, 0, 0), {}, {player(1)}), name, "or for its flashback cost");
         resolve_pending(f.b);
         report(f.b.players[1].life == 16, name, "both resolve");
-        // Its own creature dying this turn is exiled; so is a discarded card.
         f.bury(mine);
         report(f.b.players[0].graveyard.empty() && f.in_zone(f.b.exile, "Grizzly Bear"), name,
                "a creature that dies is exiled instead");
@@ -614,7 +601,6 @@ void test_play_from_graveyard(const std::vector<card>& deck, const std::vector<c
         engine_detail::discard_cards(f.b, ids);
         f.settle();
         report(f.b.players[0].graveyard.empty(), name, "a discarded card is exiled instead");
-        // Next turn everything is back to normal.
         const int later = add_to_graveyard(f.b, 0, f.get("Thorn Dart"));
         f.next_upkeep_of(1);
         f.next_upkeep_of(0);
@@ -626,7 +612,7 @@ void test_play_from_graveyard(const std::vector<card>& deck, const std::vector<c
         f.bury(another);
         report(f.in_zone(f.b.players[0].graveyard, "Grizzly Bear"), name, "and so does the replacement");
     }
-    {   // Persist doesn't return a creature that is exiled instead; a token just ceases to exist.
+    {
         fixture f(deck, all);
         CHECK(f.cast("Grave Opening", pool_of(0, 0, 2, 0, 0, 0)));
         const int mite = f.field(0, "Stubborn Mite");
@@ -637,7 +623,6 @@ void test_play_from_graveyard(const std::vector<card>& deck, const std::vector<c
         const int squire = f.field(0, "Squire");
         f.bury(squire);
         report(f.b.exile.size() == exiled, name, "a token isn't a card");
-        // An opponent's card under its controller's control still goes to its owner's graveyard.
         const int theirs = f.field(1, "Grizzly Bear");
         f.bury(theirs);
         report(f.in_zone(f.b.players[1].graveyard, "Grizzly Bear"), name, "only cards headed to its controller's graveyard");

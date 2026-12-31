@@ -1358,7 +1358,7 @@ worktrees and are merged, tested and mutation-checked together.
   `card_mana_abilities`: an ability that works once the permanent's own instruction has given it
   (`permanent::gained_abilities`; Urza's Saga's chapters). Filter term `cost={1}`: an exact
   printed mana cost. Urza's Saga is a land Saga (the generator allows layout `saga`); Tony Stark is
-  a modal double-faced card that transforms. `last_known_x` keeps a permanent's X as it leaves.
+  a modal double-faced card that transforms. `last_known::x` keeps a permanent's X as it leaves.
 - Decisions: no new decision kinds. The CLI lists only gained abilities a permanent has; the legal
   actions skip X 0 for kicker {X}; the replay policy needs nothing new.
 - Fixture cards 540-544 (Tallying Plate, Grafting Hook, Waking Totem, Tuskbreaker, Trinket Call)
@@ -1384,7 +1384,7 @@ worktrees and are merged, tested and mutation-checked together.
   dropped), keeping its own card in `permanent::uncopied`. It is its own card again as it leaves
   the battlefield (rule 400.7), and an until-end-of-turn copy ends in cleanup
   (`engine_detail::end_turn_copies`), going back to what it was copying before. A copied permanent
-  can't transform. `Battle::last_known_copiable` keeps each permanent's copiable values and
+  can't transform. `Battle::departed` keeps each permanent's copiable values and
   controller as it leaves, under its old and new object IDs, for "a copy of it" after it has gone.
 - Engine, entering as a copy: the new table `card_copy_entries` (`copy_from` battlefield or
   graveyard, a `filter`, `add_type`, and the exceptions `keep_name`, `keep_stats`,

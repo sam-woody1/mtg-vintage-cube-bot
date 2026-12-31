@@ -1,9 +1,7 @@
-// Bugs found by playing the same situations in Forge, by reading the cards' official rulings, and by
-// playing every pair of cards (see tools/forge_compare/README.md). One section per bug.
 using D = const std::vector<card>&;
 #define NEW(n) G g(deck, all); g.empty_hands(); std::cout << "-- " n "\n"
 void run(D deck, D all) {
-    const auto face = [&](const std::string& name) -> const card& {   // a card, a token or a back face
+    const auto face = [&](const std::string& name) -> const card& {
         return *std::find_if(all.begin(), all.end(), [&](const card& each) { return each.card_name == name; });
     };
     const auto field = [&](G& g, int player, const char* name) {
@@ -17,7 +15,7 @@ void run(D deck, D all) {
       field(g, 0, "Sol Ring");
       const int mine = g.b.players[0].hand[put_in_hand(g.b, 0, g.get("Pest Infestation"))].id;
       g.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 6);
-      std::set<std::pair<int, int>> ways;   // X, targets chosen
+      std::set<std::pair<int, int>> ways;
       for (const auto& action : legal_game_actions(g.b))
           if (const auto* cast = std::get_if<play_action>(&action.payload); cast && cast->object_id == mine)
               ways.insert({cast->choice.x, static_cast<int>(std::count_if(cast->targets.begin(), cast->targets.end(),
@@ -250,7 +248,7 @@ void run(D deck, D all) {
       object(g, copy).source = card_ref{engine_detail::copiable_values(g.get("Enduring Innocence"), false)};
       object(g, copy).copied = true;
       EXPECT("Bolt it", g.play(0, "Lightning Bolt", {at(copy)}), true);
-      g.prefer = [](const game_action& action) {   // not as a copy this time
+      g.prefer = [](const game_action& action) {
           const auto* choice = std::get_if<optional_action>(&action.payload);
           return choice && !choice->accept;
       };
@@ -285,7 +283,7 @@ void run(D deck, D all) {
           const int nemesis = h.grave(0, "True-Name Nemesis");
           const bool dead = std::string(aura) == "Animate Dead";
           h.want = {gy(nemesis)};
-          h.prefer = [](const game_action& action) {   // protection from the opponent
+          h.prefer = [](const game_action& action) {
               const auto* choice = std::get_if<replacement_action>(&action.payload);
               return choice && choice->choice == 1;
           };
@@ -351,7 +349,7 @@ void run(D deck, D all) {
           }
           return false;
       };
-      for (int others : {1, 2}) {   // Carnage Interpreter is 5/5 with one or fewer cards in hand
+      for (int others : {1, 2}) {
           G h = g;
           const int robot = field(h, 0, "Carnage Interpreter");
           for (int i = 0; i < others; ++i) put_in_hand(h.b, 0, h.get("Forest"));
@@ -361,7 +359,7 @@ void run(D deck, D all) {
           EXPECT("Exorcise is listed for it", listed(listing, robot), others == 1);
           EXPECT("Exorcise it", h.play(0, "Exorcise", {at(robot)}), others == 1);
       }
-      for (bool another : {false, true}) {   // the sorcery being cast no longer counts for a Lhurgoyf
+      for (bool another : {false, true}) {
           G h = g;
           const int goyf = field(h, 1, "Barrowgoyf");
           for (const char* name : {"Forest", "Sol Ring", "Grizzly Bear"}) h.grave(1, name);

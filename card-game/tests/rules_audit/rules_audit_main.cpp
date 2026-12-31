@@ -1,6 +1,3 @@
-// Runs the rules audit probes: rules_audit_tests [group or probe name]... (none: all of them).
-// A probe prints one line for each check; a line that starts with one of the marks below is a failure.
-// Only failures are shown (set AUDIT_VERBOSE to see everything).
 #include "cards.h"
 #include "test_support.h"
 
@@ -97,7 +94,7 @@ int main(int argc, char** argv) {
             for (int i = 1; i < argc; ++i) wanted |= !std::strcmp(argv[i], group) || !std::strcmp(argv[i], probe.name);
             if (!wanted) continue;
             ++ran;
-            std::cerr << probe.name << std::endl;   // the last name printed is the one that crashed
+            std::cerr << probe.name << std::endl;
             std::ostringstream text;
             auto* shown = std::cout.rdbuf(text.rdbuf());
             probe.run();

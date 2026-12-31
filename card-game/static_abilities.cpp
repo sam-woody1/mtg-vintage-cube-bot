@@ -13,12 +13,10 @@ constexpr card_type every_card_type[] = {card_type::creature, card_type::instant
                                          card_type::land, card_type::artifact, card_type::enchantment,
                                          card_type::planeswalker, card_type::kindred};
 
-// A timed "loses all abilities" effect on this permanent. Statics are not consulted here, so
-// computing characteristics never loops (see the design doc).
 bool lost_abilities(const Battle& b, const permanent& source, int since = 0) {
     return std::any_of(b.continuous_effects.begin(), b.continuous_effects.end(), [&](const continuous_effect& effect) {
         if (effect.change.operation != continuous_operation::remove_abilities || effect.timestamp < since) return false;
-        if (effect.while_source_id != 0 && !find_permanent(b, effect.while_source_id)) return false;   // it has ended
+        if (effect.while_source_id != 0 && !find_permanent(b, effect.while_source_id)) return false;
         if (effect.target_id != 0) return effect.target_id == source.id;
         const auto& filter = effect.filter;
         return (!filter.controller || *filter.controller == source.controller) &&
@@ -42,10 +40,9 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
             computing = true;
             const auto& field = b.players[source.controller].battlefield;
             const bool found = std::any_of(field.begin(), field.end(), [&](const permanent& each) {
-                return matches_filter(ability.condition_filter,
-                                      nested ? card_filter_subject(each.source, each.controller)
-                                             : permanent_filter_subject(b, each),
-                                      source.controller);
+                return nested ? matches_filter(ability.condition_filter, card_filter_subject(each.source, each.controller),
+                                               source.controller)
+                              : matches_filter(ability.condition_filter, b, each, source.controller);
             });
             computing = nested;
             return found;
@@ -57,17 +54,17 @@ bool condition_holds(const Battle& b, const static_ability& ability, const perma
                        return each.id != being_cast;
                    }) <= ability.condition_count;
         }
-        case static_condition::your_turn: return b.active_player == source.controller;   // lane Q
-        case static_condition::your_turn_with_loyalty:   // lane Y (Kaito)
+        case static_condition::your_turn: return b.active_player == source.controller;
+        case static_condition::your_turn_with_loyalty:
             return b.active_player == source.controller && source.counter_count("loyalty") > 0;
-        case static_condition::level: {   // lane U: "LEVEL N-M" / "LEVEL N+"
+        case static_condition::level: {
             const int level = source.counter_count("level");
             return level >= ability.condition_count && (ability.condition_max < 0 || level <= ability.condition_max);
         }
-        case static_condition::gained: return has_ability_now(b, source, ability.condition_count);   // MTGO cube
+        case static_condition::gained: return has_ability_now(b, source, ability.condition_count);
         case static_condition::graveyard_matching:
             return graveyard_matching(b, source.controller, ability.condition_filter) >= ability.condition_count;
-        case static_condition::linked_card_types: {   // lane W: card types among the cards exiled with it
+        case static_condition::linked_card_types: {
             int found = 0;
             for (const auto kind : every_card_type) {
                 const bool among = std::any_of(b.linked_exiles.begin(), b.linked_exiles.end(), [&](const linked_exile& link) {
@@ -102,39 +99,76 @@ bool has_city_blessing(const Battle& b, int player) {
                         [&](const permanent& each) { return current_has_keyword(b, each, keyword::ascend); }));
 }
 
-std::vector<active_static> active_statics(const Battle& b, bool characteristics) {
+std::vector<active_static> characteristic_statics(const Battle& b, unsigned layers) {
     std::vector<active_static> result;
     for (const auto& player : b.players)
         for (const auto& source : player.battlefield) {
-            if (source.source->statics.empty()) continue;
+            if ((source.source.static_layers() & layers) == 0) continue;
             const bool lost = lost_abilities(b, source);
-            if (lost && !characteristics) continue;
             for (const auto& ability : source.source->statics) {
-                if (lost && ability.effect != static_effect::add_subtype && ability.effect != static_effect::paint_everything &&
-                    ability.effect != static_effect::become_creature)
-                    continue;
-                if (condition_holds(b, ability, source)) result.push_back({&source, &ability});
+                if ((static_layers(ability) & layers) == 0) continue;
+                const bool starts_before_layer_6 = ability.effect == static_effect::add_subtype ||
+                                                   ability.effect == static_effect::paint_everything ||
+                                                   ability.effect == static_effect::become_creature;
+                if ((!lost || starts_before_layer_6) && condition_holds(b, ability, source)) result.push_back({&source, &ability});
             }
         }
     return result;
 }
 
-bool any_characteristic_statics(const Battle& b) {
-    for (const auto& player : b.players)
-        for (const auto& source : player.battlefield)
-            if (source.source->has_characteristic_statics() || source.impending) return true;
-    return false;
-}
-
-bool static_affects(const Battle& b, const active_static& active, const permanent& object) {
+static bool static_affects(const Battle& b, const active_static& active, const permanent& object) {
     if (active.ability->affects_self) return object.id == active.source->id;
     if (active.ability->affects_attached)
         return active.source->attached_to != 0 && object.id == active.source->attached_to;
     if (active.ability->filter.another && object.id == active.source->id) return false;
-    return matches_filter(active.ability->filter, permanent_filter_subject(b, object), active.source->controller);
+    return matches_filter(active.ability->filter, b, object, active.source->controller);
 }
 
 namespace {
+template <class Use>
+bool any_static(const Battle& b, static_effect effect, Use use) {
+    for (const auto& player : b.players)
+        for (const auto& source : player.battlefield)
+            for (const auto& ability : source.source->statics)
+                if (ability.effect == effect && !lost_abilities(b, source) && condition_holds(b, ability, source) &&
+                    use(active_static{&source, &ability}))
+                    return true;
+    return false;
+}
+
+template <class Amount>
+int total_static(const Battle& b, static_effect effect, Amount amount) {
+    int total = 0;
+    any_static(b, effect, [&](const active_static& active) {
+        total += amount(active);
+        return false;
+    });
+    return total;
+}
+
+bool player_has(const Battle& b, int player, static_effect effect) {
+    return any_static(b, effect, [&](const active_static& active) { return active.source->controller == player; });
+}
+
+int player_total(const Battle& b, int player, static_effect effect) {
+    return total_static(b, effect, [&](const active_static& active) {
+        return active.source->controller == player ? active.ability->amount : 0;
+    });
+}
+
+bool permanent_has(const Battle& b, const permanent& object, static_effect effect) {
+    return any_static(b, effect, [&](const active_static& active) { return static_affects(b, active, object); });
+}
+
+bool restricts(const Battle& b, int player, static_effect effect) {
+    return any_static(b, effect, [&](const active_static& active) {
+        return caster_matches(active.ability->player, active.source->controller, player);
+    });
+}
+
+bool names(const active_static& active, const std::string& name) {
+    return !active.source->chosen_name.empty() && active.source->chosen_name == name;
+}
 
 bool graveyard_has_type(const Battle& b, int player, card_type kind) {
     const auto& graveyard = b.players[player].graveyard;
@@ -205,9 +239,7 @@ int graveyard_matching(const Battle& b, int player, const target_filter& filter)
 }
 
 bool ignores_legend_rule(const Battle& b, const permanent& object) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::no_legend_rule && static_affects(b, active, object)) return true;
-    return false;
+    return permanent_has(b, object, static_effect::no_legend_rule);
 }
 
 bool has_delirium(const Battle& b, int player) {
@@ -232,7 +264,7 @@ int count_bits(unsigned bits) {
     return found;
 }
 
-int graveyard_card_types(const Battle& b, int player) {   // lane X: one player's graveyard
+int graveyard_card_types(const Battle& b, int player) {
     int found = 0;
     for (const auto kind : every_card_type)
         if (graveyard_has_type(b, player, kind)) ++found;
@@ -254,156 +286,116 @@ casting_card::casting_card(int object_id) : before(std::exchange(being_cast, obj
 casting_card::~casting_card() { being_cast = before; }
 
 int land_plays_allowed(const Battle& b, int player) {
-    int allowed = 1 + b.players[player].extra_lands_this_turn;
-    for (const auto& active : active_statics(b)) {
-        if (active.ability->effect != static_effect::extra_land_plays || active.source->controller != player) continue;
-        if (active.ability->amount < 0) return INT_MAX;
-        allowed += active.ability->amount;
-    }
-    return allowed;
+    const auto extra = [&](const active_static& active) { return active.source->controller == player ? active.ability->amount : 0; };
+    if (any_static(b, static_effect::extra_land_plays, [&](const active_static& active) { return extra(active) < 0; }))
+        return INT_MAX;
+    return 1 + b.players[player].extra_lands_this_turn + total_static(b, static_effect::extra_land_plays, extra);
 }
 
 const Battle* locked_battle(const Battle& b, int player) {
     return b.before_mana && b.before_mana_player == player ? b.before_mana.get() : nullptr;
 }
 
-int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool from_hand) {
-    int total = 0;
-    if (const Battle* before = locked_battle(b, caster)) {
-        const int then = spell_cost_reduction(*before, caster, spell, from_hand);
-        Battle now = b;
-        now.before_mana.reset();
-        return std::max(then, spell_cost_reduction(now, caster, spell, from_hand));
-    }
-    for (const auto& active : active_statics(b)) {
+namespace {
+int reduction_now(const Battle& b, int caster, const card& spell, bool from_hand) {
+    const auto applies = [&](const active_static& active) {
         const auto& ability = *active.ability;
-        if ((ability.effect == static_effect::cost_reduction ||
-             (ability.effect == static_effect::cost_reduction_not_from_hand && !from_hand)) &&
-            caster_matches(ability.player, active.source->controller, caster) &&
-            (ability.spell_filter.empty() ||
-             matches_filter(ability.spell_filter, painted_subject(b, spell, caster), active.source->controller)))
-            total += ability.amount;
-    }
+        return caster_matches(ability.player, active.source->controller, caster) &&
+                       (ability.spell_filter.empty() ||
+                        matches_filter(ability.spell_filter, painted_subject(b, spell, caster), active.source->controller))
+                   ? ability.amount : 0;
+    };
+    int total = total_static(b, static_effect::cost_reduction, applies);
+    if (!from_hand) total += total_static(b, static_effect::cost_reduction_not_from_hand, applies);
     for (const auto& ability : spell.statics)
         if (ability.effect == static_effect::domain_cost_reduction) total += engine_detail::domain_count(b, caster);
         else if (ability.effect == static_effect::affinity) total += controlled_matching(b, caster, ability.object_filter);
     return total;
 }
 
-mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost, bool from_hand) {
-    mana_cost result = cost;
-    if (const Battle* before = locked_battle(b, caster)) {   // announced before the mana was made, or after
-        const auto then = adjusted_spell_cost(*before, caster, spell, cost, from_hand);
-        Battle now = b;
-        now.before_mana.reset();
-        const auto after = adjusted_spell_cost(now, caster, spell, cost, from_hand);
-        return then.generic_cost < after.generic_cost ? then : after;
-    }
-    for (const auto& active : active_statics(b)) {
+mana_cost cost_now(const Battle& b, int caster, const card& spell, mana_cost cost, bool from_hand) {
+    cost.generic_cost += total_static(b, static_effect::cost_increase, [&](const active_static& active) {
         const auto& ability = *active.ability;
-        if (ability.effect != static_effect::cost_increase ||
-            !caster_matches(ability.player, active.source->controller, caster))
-            continue;
-        if (!ability.spell_filter.empty() &&
-            !matches_filter(ability.spell_filter, painted_subject(b, spell, caster), active.source->controller))
-            continue;
-        // Lane V: "spells with the chosen name" (nothing named: none).
-        if (ability.chosen_name && (active.source->chosen_name.empty() || spell.card_name != active.source->chosen_name))
-            continue;
-        result.generic_cost += ability.amount;
-    }
-    // Reductions, after the increases (rule 601.2f): generic mana only, never below 0.
-    result.generic_cost = std::max(0, result.generic_cost - spell_cost_reduction(b, caster, spell, from_hand));
-    return result;
+        const bool applies =
+            caster_matches(ability.player, active.source->controller, caster) &&
+            (!ability.chosen_name || names(active, spell.card_name)) &&
+            (ability.spell_filter.empty() ||
+             matches_filter(ability.spell_filter, painted_subject(b, spell, caster), active.source->controller));
+        return applies ? ability.amount : 0;
+    });
+    cost.generic_cost = std::max(0, cost.generic_cost - reduction_now(b, caster, spell, from_hand));
+    return cost;
+}
+}
+
+int spell_cost_reduction(const Battle& b, int caster, const card& spell, bool from_hand) {
+    const int now = reduction_now(b, caster, spell, from_hand);
+    const Battle* before = locked_battle(b, caster);
+    return before ? std::max(now, reduction_now(*before, caster, spell, from_hand)) : now;
+}
+
+mana_cost adjusted_spell_cost(const Battle& b, int caster, const card& spell, const mana_cost& cost, bool from_hand) {
+    const mana_cost now = cost_now(b, caster, spell, cost, from_hand);
+    const Battle* before = locked_battle(b, caster);
+    if (!before) return now;
+    const mana_cost then = cost_now(*before, caster, spell, cost, from_hand);
+    return then.generic_cost < now.generic_cost ? then : now;
 }
 
 bool must_attack(const Battle& b, const permanent& object) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::attacks_each_combat && static_affects(b, active, object))
-            return true;
-    return false;
+    return permanent_has(b, object, static_effect::attacks_each_combat);
 }
 
 int crew_power(const Battle& b, const permanent& object) {
-    int power = current_power(b, object);
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::crew_bonus && static_affects(b, active, object))
-            power += active.ability->amount;
-    return power;
+    return current_power(b, object) + total_static(b, static_effect::crew_bonus, [&](const active_static& active) {
+        return static_affects(b, active, object) ? active.ability->amount : 0;
+    });
 }
 
 bool loyalty_at_instant_speed(const Battle& b, const permanent& object) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::instant_speed_loyalty && static_affects(b, active, object))
-            return true;
-    return false;
+    return permanent_has(b, object, static_effect::instant_speed_loyalty);
 }
 
 bool blocks_only_flying(const Battle& b, const permanent& object) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::blocks_only_flying && static_affects(b, active, object))
-            return true;
-    return false;
+    return permanent_has(b, object, static_effect::blocks_only_flying);
 }
 
 bool prevents_damage_to_self(const Battle& b, const permanent& object) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::prevent_damage_to_self && static_affects(b, active, object))
-            return true;
-    return false;
+    return permanent_has(b, object, static_effect::prevent_damage_to_self);
 }
 
 bool untaps_during_untap(const Battle& b, const permanent& object) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::doesnt_untap && static_affects(b, active, object)) return false;
-    return true;
+    return !permanent_has(b, object, static_effect::doesnt_untap);
 }
 
 bool may_play_lands_from_graveyard(const Battle& b, int player) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::play_lands_from_graveyard && active.source->controller == player)
-            return true;
-    return false;
+    return player_has(b, player, static_effect::play_lands_from_graveyard);
 }
 
-bool may_play_from_library_top(const Battle& b, int player) {   // lane Y
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::play_from_library_top && active.source->controller == player)
-            return true;
-    return false;
+bool may_play_from_library_top(const Battle& b, int player) {
+    return player_has(b, player, static_effect::play_from_library_top);
 }
 
 bool may_look_at_library_top(const Battle& b, int player) {
-    for (const auto& active : active_statics(b))
-        if ((active.ability->effect == static_effect::play_from_library_top ||
-             active.ability->effect == static_effect::cast_from_library_top) &&
-            active.source->controller == player)
-            return true;
-    return false;
+    return player_has(b, player, static_effect::play_from_library_top) ||
+           player_has(b, player, static_effect::cast_from_library_top);
 }
 
 bool may_cast_from_library_top(const Battle& b, int player, const card& spell) {
-    if (spell.has_type(card_type::land)) return false;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::cast_from_library_top && active.source->controller == player &&
-            (active.ability->spell_filter.empty() ||
-             matches_filter(active.ability->spell_filter, painted_subject(b, spell, player), player)))
-            return true;
-    return false;
+    return !spell.has_type(card_type::land) &&
+           any_static(b, static_effect::cast_from_library_top, [&](const active_static& active) {
+               return active.source->controller == player &&
+                      (active.ability->spell_filter.empty() ||
+                       matches_filter(active.ability->spell_filter, painted_subject(b, spell, player), player));
+           });
 }
 
 bool noncombat_damage_as_counters(const Battle& b, int player) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::noncombat_damage_as_counters && active.source->controller == player)
-            return true;
-    return false;
+    return player_has(b, player, static_effect::noncombat_damage_as_counters);
 }
 
 bool no_maximum_hand_size(const Battle& b, int player) {
-    if (b.players[player].no_max_hand_size) return true;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::no_max_hand_size && active.source->controller == player) return true;
-    return false;
+    return b.players[player].no_max_hand_size || player_has(b, player, static_effect::no_max_hand_size);
 }
 
 bool lost_abilities_since(const Battle& b, const permanent& object, int timestamp) {
@@ -420,151 +412,118 @@ bool has_ability_now(const Battle& b, const permanent& object, int gained) {
 
 int draws_allowed_per_turn(const Battle& b, int player) {
     int allowed = INT_MAX;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::draw_limit &&
-            caster_matches(active.ability->player, active.source->controller, player))
+    any_static(b, static_effect::draw_limit, [&](const active_static& active) {
+        if (caster_matches(active.ability->player, active.source->controller, player))
             allowed = std::min(allowed, active.ability->amount);
+        return false;
+    });
     return allowed;
 }
 
 bool casts_only_at_sorcery_speed(const Battle& b, int player) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::sorcery_speed_casting &&
-            caster_matches(active.ability->player, active.source->controller, player))
-            return true;
-    return false;
+    return restricts(b, player, static_effect::sorcery_speed_casting);
 }
 
 int min_blockers(const Battle& b, const permanent& attacker) {
     int most = 0;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::min_blockers && static_affects(b, active, attacker))
-            most = std::max(most, active.ability->amount);
+    any_static(b, static_effect::min_blockers, [&](const active_static& active) {
+        if (static_affects(b, active, attacker)) most = std::max(most, active.ability->amount);
+        return false;
+    });
     return most;
 }
 
 bool cant_be_blocked_by(const Battle& b, const permanent& attacker, const permanent& blocker) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::cant_be_blocked_by && static_affects(b, active, attacker) &&
-            matches_filter(active.ability->object_filter, permanent_filter_subject(b, blocker),
-                           active.source->controller))
-            return true;
-    return false;
+    return any_static(b, static_effect::cant_be_blocked_by, [&](const active_static& active) {
+        return static_affects(b, active, attacker) &&
+               matches_filter(active.ability->object_filter, b, blocker, active.source->controller);
+    });
 }
 
 int token_doublings(const Battle& b, int player) {
-    int count = 0;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::double_tokens && active.source->controller == player) ++count;
-    return count;
+    return total_static(b, static_effect::double_tokens, [&](const active_static& active) {
+        return active.source->controller == player ? 1 : 0;
+    });
 }
 
 int extra_draws(const Battle& b, int player) {
-    int count = 0;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::extra_draws && active.source->controller == player)
-            count += active.ability->amount;
-    return count;
+    return player_total(b, player, static_effect::extra_draws);
 }
 
 int connive_extra_draws(const Battle& b, int player) {
-    int count = 0;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::connive_extra_draw && active.source->controller == player) ++count;
-    return count;
+    return total_static(b, static_effect::connive_extra_draw, [&](const active_static& active) {
+        return active.source->controller == player ? 1 : 0;
+    });
 }
 
 bool damage_heals(const Battle& b, const permanent& object) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::damage_heals && static_affects(b, active, object)) return true;
-    return false;
+    return permanent_has(b, object, static_effect::damage_heals);
 }
 
 bool combat_damage_unpreventable(const Battle& b, const permanent& source) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::combat_damage_unpreventable && static_affects(b, active, source))
-            return true;
-    return false;
+    return permanent_has(b, source, static_effect::combat_damage_unpreventable);
 }
 
 int extra_produced_mana(const Battle& b, int player, const permanent& tapped) {
-    int times = 0;
-    for (const auto& active : active_statics(b))
-        times += active.ability->effect == static_effect::extra_produced_mana_when_tapped && active.source->controller == player &&
-                 matches_filter(active.ability->object_filter, permanent_filter_subject(b, tapped), player);
-    return times;
+    return total_static(b, static_effect::extra_produced_mana_when_tapped, [&](const active_static& active) {
+        return active.source->controller == player && matches_filter(active.ability->object_filter, b, tapped, player) ? 1 : 0;
+    });
 }
 
 mana_cost extra_mana_when_tapped(const Battle& b, int player, const permanent& tapped) {
     mana_cost total;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::extra_mana_when_tapped && active.source->controller == player &&
-            matches_filter(active.ability->object_filter, permanent_filter_subject(b, tapped), player))
+    any_static(b, static_effect::extra_mana_when_tapped, [&](const active_static& active) {
+        if (active.source->controller == player && matches_filter(active.ability->object_filter, b, tapped, player))
             total += active.ability->mana;
+        return false;
+    });
     return total;
 }
 
-namespace {
-// A graveyard grant of `effect` from a permanent `player` controls that names this card (lane Q).
-const static_ability* graveyard_grant(const Battle& b, int player, const card& c, static_effect effect) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == effect && active.source->controller == player &&
-            matches_filter(active.ability->spell_filter, painted_subject(b, c, player), player))
-            return active.ability;
-    return nullptr;
-}
-}
-
 bool has_granted_retrace(const Battle& b, int player, const card& c) {
-    if (c.has_type(card_type::land)) return false;   // a land can't be cast
+    if (c.has_type(card_type::land)) return false;
     if (b.players[player].graveyard_retrace && (c.has_type(card_type::instant) || c.has_type(card_type::sorcery)))
         return true;
-    return graveyard_grant(b, player, c, static_effect::grant_retrace) != nullptr;
+    return any_static(b, static_effect::grant_retrace, [&](const active_static& active) {
+        return active.source->controller == player &&
+               matches_filter(active.ability->spell_filter, painted_subject(b, c, player), player);
+    });
 }
 
 int granted_escape_exiles(const Battle& b, int player, const card& c) {
     if (c.has_type(card_type::land)) return 0;
-    // Several grants are the same ability (rule 702.138): the fewest exiles is the one to use.
     int fewest = 0;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::grant_escape && active.source->controller == player &&
+    any_static(b, static_effect::grant_escape, [&](const active_static& active) {
+        if (active.source->controller == player &&
             matches_filter(active.ability->spell_filter, painted_subject(b, c, player), player))
             fewest = fewest == 0 ? active.ability->amount : std::min(fewest, active.ability->amount);
+        return false;
+    });
     return fewest;
 }
 
 bool cant_be_forced(const Battle& b, int player, int controller) {
-    if (player == controller) return false;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::no_forced_discard && active.source->controller == player) return true;
-    return false;
+    return player != controller && player_has(b, player, static_effect::no_forced_discard);
 }
 
 int graveyard_spell_reduction(const Battle& b, int player) {
-    int total = 0;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::graveyard_spell_reduction && active.source->controller == player)
-            total += active.ability->amount;
-    return total;
+    return player_total(b, player, static_effect::graveyard_spell_reduction);
 }
 
 bool has_mayhem(const Battle& b, int player, const card_instance& object) {
-    if (object.source->has_type(card_type::land) ||
-        std::find(b.discarded_this_turn.begin(), b.discarded_this_turn.end(), object.id) == b.discarded_this_turn.end())
-        return false;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::grant_mayhem && active.source->controller == player) return true;
-    return false;
+    return !object.source->has_type(card_type::land) &&
+           std::count(b.discarded_this_turn.begin(), b.discarded_this_turn.end(), object.id) > 0 &&
+           player_has(b, player, static_effect::grant_mayhem);
 }
 
-// (Lane Y, Serra Paragon: a land too, if the filter names lands: it is played, not cast.)
 std::vector<int> graveyard_cast_sources(const Battle& b, int player, const card& c, int x) {
     std::vector<int> result;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::grant_graveyard_cast && active.source->controller == player &&
-            active.source->graveyard_cast_turn != b.turn_number &&
+    any_static(b, static_effect::grant_graveyard_cast, [&](const active_static& active) {
+        if (active.source->controller == player && active.source->graveyard_cast_turn != b.turn_number &&
             matches_filter(active.ability->spell_filter, painted_subject(b, c, player, x), player))
             result.push_back(active.source->id);
+        return false;
+    });
     return result;
 }
 
@@ -575,49 +534,30 @@ int graveyard_cast_source(const Battle& b, int player, const card& c, int x, int
 }
 
 int ability_cost_reduction(const Battle& b, int player, const permanent* source, bool no_minimum) {
-    int total = 0;
-    for (const auto& active : active_statics(b)) {
-        if (active.ability->effect != static_effect::ability_cost_reduction || active.source->controller != player ||
-            active.ability->no_minimum != no_minimum)
-            continue;
-        // Lane U (Zirda): no object_filter: every ability its controller activates, from anywhere.
-        if (active.ability->object_filter.empty() ||
-            (source && source->controller == player &&
-             matches_filter(active.ability->object_filter, permanent_filter_subject(b, *source), player)))
-            total += active.ability->amount;
-    }
-    return total;
+    return total_static(b, static_effect::ability_cost_reduction, [&](const active_static& active) {
+        const auto& ability = *active.ability;
+        const bool applies = active.source->controller == player && ability.no_minimum == no_minimum &&
+                             (ability.object_filter.empty() || (source && source->controller == player &&
+                                                                matches_filter(ability.object_filter, b, *source, player)));
+        return applies ? ability.amount : 0;
+    });
 }
 
 bool activation_forbidden(const Battle& b, const std::string& source_name) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::cant_activate_named && !active.source->chosen_name.empty() &&
-            active.source->chosen_name == source_name)
-            return true;
-    return false;
+    return any_static(b, static_effect::cant_activate_named,
+                      [&](const active_static& active) { return names(active, source_name); });
 }
 
 int ability_cost_increase(const Battle& b, const std::string& source_name) {
-    int total = 0;
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::ability_cost_increase && !active.source->chosen_name.empty() &&
-            active.source->chosen_name == source_name)
-            total += active.ability->amount;
-    return total;
+    return total_static(b, static_effect::ability_cost_increase, [&](const active_static& active) {
+        return names(active, source_name) ? active.ability->amount : 0;
+    });
 }
 
-bool spells_cant_be_countered(const Battle& b, int player) {   // lane X
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::spells_cant_be_countered &&
-            caster_matches(active.ability->player, active.source->controller, player))
-            return true;
-    return false;
+bool spells_cant_be_countered(const Battle& b, int player) {
+    return restricts(b, player, static_effect::spells_cant_be_countered);
 }
 
 bool cant_cast_spells(const Battle& b, int player) {
-    for (const auto& active : active_statics(b))
-        if (active.ability->effect == static_effect::cant_cast_spells &&
-            caster_matches(active.ability->player, active.source->controller, player))
-            return true;
-    return false;
+    return restricts(b, player, static_effect::cant_cast_spells);
 }

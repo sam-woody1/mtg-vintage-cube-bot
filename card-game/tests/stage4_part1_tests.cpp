@@ -1,6 +1,3 @@
-// Engine tests for Stage 4 part 1: linked exile ("until this leaves the battlefield", "the exiled
-// card"), delayed triggers at the next upkeep or end step that aren't about an object, and
-// looking at a library's top card or a random card in a hand. Fixture cards 126-129.
 #include "game_actions.h"
 #include "hand_choice.h"
 #include "optional_choice.h"
@@ -32,13 +29,11 @@ struct fixture {
         find_permanent(b, id)->summoning_sick = false;
         return id;
     }
-    // Casts from player 0's hand; the spell resolves.
     bool cast(const std::string& name, const mana_pool& pool, std::vector<target> targets = {}) {
         const int index = put_in_hand(b, 0, get(name));
         b.players[0].mana = pool;
         return play_card(b, 0, index, targets) && pass_pair(b);
     }
-    // The trigger waiting for targets gets these; everything then resolves.
     bool aim(std::vector<target> targets) {
         const bool ok = apply_game_action(b, {0, trigger_action{0, std::move(targets)}});
         resolve_pending(b);
@@ -62,19 +57,19 @@ struct fixture {
 };
 
 void test_until_leaves(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Exiled while the vault stays; back under its owner's control when the vault leaves.
+    {
         fixture f(deck, all);
         const int theirs = f.field(1, "Grizzly Bear");
         CHECK(f.cast("Pocket Vault", pool_of(1, 0, 0, 0, 0, 1)));
         CHECK(f.aim({at(theirs)}));
         CHECK(!find_permanent(f.b, theirs) && f.count(f.b.exile, "Grizzly Bear") == 1 && f.b.linked_exiles.size() == 1);
-        advance_to(f.b, turn_step::end);   // nothing else returns it
+        advance_to(f.b, turn_step::end);
         CHECK(f.count(f.b.exile, "Grizzly Bear") == 1);
         engine_detail::move_card(f.b, f.first(0, "Pocket Vault"), {zone::graveyard});
         CHECK(f.first(1, "Grizzly Bear") != 0 && f.b.exile.empty() && f.b.linked_exiles.empty());
         CHECK(f.first(0, "Grizzly Bear") == 0);
     }
-    {   // The vault left before its trigger resolved: nothing is exiled (rule 610.3c).
+    {
         fixture f(deck, all);
         const int theirs = f.field(1, "Grizzly Bear");
         CHECK(f.cast("Pocket Vault", pool_of(1, 0, 0, 0, 0, 1)));
@@ -83,7 +78,7 @@ void test_until_leaves(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         CHECK(find_permanent(f.b, theirs) && f.b.exile.empty() && f.b.linked_exiles.empty());
     }
-    {   // Another permanent leaving doesn't return it, nor does a second vault leaving.
+    {
         fixture f(deck, all);
         const int theirs = f.field(1, "Grizzly Bear");
         const int other = f.field(1, "Grizzly Bear");
@@ -100,10 +95,10 @@ void test_until_leaves(const std::vector<card>& deck, const std::vector<card>& a
         engine_detail::move_card(f.b, first_vault, {zone::graveyard});
         CHECK(f.b.exile.empty() && f.b.players[1].battlefield.size() == 2);
     }
-    {   // A returning card whose entry asks its owner a question: the return waits for the answer.
+    {
         fixture f(deck, all);
         card vault = f.get("Pocket Vault");
-        for (auto& e : vault.effects) e.filter = {};   // any permanent, for this test
+        for (auto& e : vault.effects) e.filter = {};
         const int ford = f.field(1, "Thornwater Ford");
         const int index = put_in_hand(f.b, 0, vault);
         f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 1);
@@ -120,7 +115,7 @@ void test_until_leaves(const std::vector<card>& deck, const std::vector<card>& a
             if (each.source->card_name == "Thornwater Ford") back = &each;
         CHECK(back && !back->tapped && f.b.players[1].life == 18 && f.b.exile.empty());
     }
-    {   // The card left exile first: it stays where it went.
+    {
         fixture f(deck, all);
         const int theirs = f.field(1, "Grizzly Bear");
         CHECK(f.cast("Pocket Vault", pool_of(1, 0, 0, 0, 0, 1)));
@@ -132,34 +127,34 @@ void test_until_leaves(const std::vector<card>& deck, const std::vector<card>& a
 }
 
 void test_exiled_card(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // The controller picks a nonland card; it comes back to the hand when the warden leaves.
+    {
         fixture f(deck, all);
         const auto hand = set_hand(f.b, 1, {f.get("Grizzly Bear"), f.get("Mountain"), f.get("Divination")});
         CHECK(f.cast("Hand Warden", pool_of(1, 0, 1, 0, 0, 0)));
-        resolve_pending(f.b, true);   // "target opponent" is the only opponent
+        resolve_pending(f.b, true);
         CHECK(known_hand_cards(f.b, 0) == hand);
-        CHECK(!f.pick(0, {hand[1]}));   // a land can't be chosen
+        CHECK(!f.pick(0, {hand[1]}));
         CHECK(f.pick(0, {hand[2]}));
         CHECK(f.count(f.b.exile, "Divination") == 1 && f.b.players[1].hand.size() == 2);
         engine_detail::move_card(f.b, f.first(0, "Hand Warden"), {zone::graveyard});
-        CHECK(f.count(f.b.exile, "Divination") == 1);   // the leaves trigger returns it, not the move
+        CHECK(f.count(f.b.exile, "Divination") == 1);
         engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b, true);
         CHECK(f.b.exile.empty() && f.count(f.b.players[1].hand, "Divination") == 1 && f.b.linked_exiles.empty());
     }
-    {   // The warden left before its enters trigger resolved: the card stays exiled.
+    {
         fixture f(deck, all);
         set_hand(f.b, 1, {f.get("Divination")});
         CHECK(f.cast("Hand Warden", pool_of(1, 0, 1, 0, 0, 0)));
         engine_detail::move_card(f.b, f.first(0, "Hand Warden"), {zone::graveyard});
-        engine_detail::grant_priority(f.b, 0);   // the leaves trigger goes on the stack above it
+        engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b, true);
         CHECK(f.count(f.b.exile, "Divination") == 1 && f.b.players[1].hand.empty());
     }
 }
 
 void test_scheduled(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Look at the top card now; draw at the next turn's upkeep, not before.
+    {
         fixture f(deck, all);
         const int trinket = f.field(0, "Seer's Trinket");
         const int top = f.b.players[1].library.back().id;
@@ -171,14 +166,14 @@ void test_scheduled(const std::vector<card>& deck, const std::vector<card>& all)
         advance_to(f.b, turn_step::end);
         resolve_pending(f.b, true);
         CHECK(f.b.players[0].hand.size() == hand);
-        advance_to(f.b, turn_step::upkeep);   // the opponent's upkeep: "the next turn's upkeep"
+        advance_to(f.b, turn_step::upkeep);
         resolve_pending(f.b, true);
         CHECK(f.b.active_player == 1 && f.b.players[0].hand.size() == hand + 1);
         CHECK(f.b.delayed_triggers.empty());
-        engine_detail::shuffle_library(f.b, 1);   // a shuffle forgets what was seen
+        engine_detail::shuffle_library(f.b, 1);
         CHECK(known_library_cards(f.b, 0, 1).empty());
     }
-    {   // A random card from a hand; the draw comes at the next end step.
+    {
         fixture f(deck, all);
         const auto hand = set_hand(f.b, 1, {f.get("Grizzly Bear"), f.get("Mountain"), f.get("Divination")});
         const auto mine = f.b.players[0].hand.size();
@@ -190,7 +185,7 @@ void test_scheduled(const std::vector<card>& deck, const std::vector<card>& all)
         resolve_pending(f.b, true);
         CHECK(f.b.players[0].hand.size() == mine + 1 && f.b.delayed_triggers.empty());
     }
-    {   // Your own hand: you already see it.
+    {
         fixture f(deck, all);
         CHECK(f.cast("Peeking Charm", pool_of(0, 1, 0, 0, 0, 0), {target{0, -1}}));
         CHECK(f.b.players[0].hand_seen_by_opponent.empty());

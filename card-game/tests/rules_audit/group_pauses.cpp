@@ -1,4 +1,3 @@
-// Rules audit group pauses: more cube cards whose texts meet in ways nobody had tried (see README.md here).
 #include "audit.h"
 
 namespace audit_pauses_group {

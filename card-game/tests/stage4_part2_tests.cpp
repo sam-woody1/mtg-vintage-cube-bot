@@ -1,7 +1,3 @@
-// Engine tests for Stage 4 part 2: variable amounts. "Pay X life" as an additional cost, "mana
-// value X or less" filters, X on permanents (entering counters, ravenous), amounts from the
-// source's power (last known once it has left) or from a count, multipliers, "just beneath the top
-// X cards" and spells that shuffle themselves into their owner's library. Fixture cards 130-137.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -33,7 +29,6 @@ struct fixture {
         find_permanent(b, id)->summoning_sick = false;
         return id;
     }
-    // Casts from player 0's hand with X; the spell resolves.
     bool cast(const std::string& name, const mana_pool& pool, int x, std::vector<target> targets = {}) {
         const int index = put_in_hand(b, 0, get(name));
         b.players[0].mana = pool;
@@ -61,26 +56,26 @@ struct fixture {
 };
 
 void test_x_life(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // X = 2: pay 2 life; creatures with mana value 2 or less are destroyed.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
-        const int caller = f.field(1, "Pack Caller");   // mana value 3
+        const int caller = f.field(1, "Pack Caller");
         const int mine = f.field(0, "Grizzly Bear");
-        const int ring = f.field(1, "Sol Ring");          // not a creature
+        const int ring = f.field(1, "Sol Ring");
         CHECK(f.cast("Measured Purge", pool_of(0, 0, 1, 0, 0, 1), 2));
         CHECK(f.b.players[0].life == 18 && !find_permanent(f.b, bear) && !find_permanent(f.b, mine));
         CHECK(find_permanent(f.b, caller) && find_permanent(f.b, ring));
     }
-    {   // No more life than you have; X = 0 pays nothing.
+    {
         fixture f(deck, all);
         f.b.players[0].life = 3;
         CHECK(!f.cast("Measured Purge", pool_of(0, 0, 1, 0, 0, 1), 4));
-        const int golem = f.field(1, "Charged Golem");   // mana value 0 off the stack
+        const int golem = f.field(1, "Charged Golem");
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.cast("Measured Purge", pool_of(0, 0, 1, 0, 0, 1), 0));
         CHECK(f.b.players[0].life == 3 && !find_permanent(f.b, golem) && find_permanent(f.b, bear));
     }
-    {   // All creatures get -X/-X until end of turn.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int caller = f.field(0, "Pack Caller");
@@ -103,13 +98,13 @@ void test_x_filter_and_shuffle(const std::vector<card>& deck, const std::vector<
     const int shuffles = f.b.players[0].times_shuffled;
     CHECK(f.cast("Seedling Call", pool_of(0, 0, 0, 0, 1, 2), 2));
     const auto view = library_search_for(f.b, 0);
-    CHECK(view && view->options.size() == 1 && view->options[0].name == "Grizzly Bear");   // mana value 2 or less
+    CHECK(view && view->options.size() == 1 && view->options[0].name == "Grizzly Bear");
     if (!view || view->options.size() != 1) return;
     CHECK(choose_library_card(f.b, 0, view->request_id, view->options[0].object_id));
     resolve_pending(f.b);
     CHECK(f.first(0, "Grizzly Bear") != 0 && f.count(library, "Seedling Call") == 1 && library.size() == 3);
     CHECK(f.b.players[0].graveyard.empty());
-    CHECK(f.b.players[0].times_shuffled == shuffles + 2);   // after the search, then with the spell in it
+    CHECK(f.b.players[0].times_shuffled == shuffles + 2);
 }
 
 void test_x_permanents(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -120,7 +115,7 @@ void test_x_permanents(const std::vector<card>& deck, const std::vector<card>& a
         CHECK(golem && golem->counter_count("+1/+1") == 3 && golem->x == 3);
         if (!golem) return;
     }
-    for (const int x : {4, 5}) {   // ravenous: a card when X is 5 or more
+    for (const int x : {4, 5}) {
         fixture f(deck, all);
         const auto hand = f.b.players[0].hand.size();
         CHECK(f.cast("Swelling Ooze", pool_of(0, 0, 0, 0, 1, x), x));
@@ -129,7 +124,7 @@ void test_x_permanents(const std::vector<card>& deck, const std::vector<card>& a
         if (!ooze) continue;
         CHECK(f.b.players[0].hand.size() == hand + (x >= 5 ? 1 : 0));
     }
-    {   // A permanent put onto the battlefield another way has X = 0.
+    {
         fixture f(deck, all);
         const int ooze = f.field(0, "Swelling Ooze");
         CHECK(find_permanent(f.b, ooze) == nullptr || find_permanent(f.b, ooze)->counter_count("+1/+1") == 0);
@@ -137,16 +132,16 @@ void test_x_permanents(const std::vector<card>& deck, const std::vector<card>& a
 }
 
 void test_source_power(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // As many tokens as its power.
+    {
         fixture f(deck, all);
         const int caller = f.field(0, "Pack Caller");
-        CHECK(f.cast("Withering Toll", pool_of(0, 0, 1, 0, 0, 0), 1));   // now 1/1
+        CHECK(f.cast("Withering Toll", pool_of(0, 0, 1, 0, 0, 0), 1));
         advance_to(f.b, turn_step::declare_attackers);
         CHECK(declare_attackers(f.b, {0}));
         resolve_pending(f.b);
         CHECK(f.count_on(0, "Squire") == 1 && find_permanent(f.b, caller));
     }
-    {   // It left before its trigger resolved: its last known power.
+    {
         fixture f(deck, all);
         const int caller = f.field(0, "Pack Caller");
         advance_to(f.b, turn_step::declare_attackers);
@@ -162,18 +157,18 @@ void test_count_and_multiplier(const std::vector<card>& deck, const std::vector<
     const int reckoner = f.field(0, "Blood Reckoner");
     f.field(0, "Sol Ring");
     f.field(0, "Sol Ring");
-    f.field(1, "Sol Ring");   // an opponent's artifact doesn't count
+    f.field(1, "Sol Ring");
     const int caller = f.field(1, "Pack Caller");
     const int bear = f.field(1, "Grizzly Bear");
     CHECK(apply_game_action(f.b, {0, activate_action{reckoner, 1, {at(bear)}, {}}}));
     resolve_pending(f.b);
-    CHECK(!find_permanent(f.b, bear) && find_permanent(f.b, caller));   // -4/-4
+    CHECK(!find_permanent(f.b, bear) && find_permanent(f.b, caller));
     fixture g(deck, all);
     const int other = g.field(0, "Blood Reckoner");
     const int target_bear = g.field(1, "Grizzly Bear");
     CHECK(apply_game_action(g.b, {0, activate_action{other, 1, {at(target_bear)}, {}}}));
     resolve_pending(g.b);
-    CHECK(current_power(g.b, *find_permanent(g.b, target_bear)) == 2);   // no artifacts: -0/-0
+    CHECK(current_power(g.b, *find_permanent(g.b, target_bear)) == 2);
 }
 
 void test_beneath_top_x(const std::vector<card>& deck, const std::vector<card>& all) {

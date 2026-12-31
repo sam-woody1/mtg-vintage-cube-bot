@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 2 sacrifice-cost cube cards: Tinker, Natural Order, Goblin
-// Bombardment, Zuran Orb, Recurring Nightmare and Orcish Lumberjack.
 #include "game_actions.h"
 #include "library_search.h"
 #include "mana_abilities.h"
@@ -40,7 +38,6 @@ struct fixture {
         payment.choice.sacrifice_ids = {id};
         return payment;
     }
-    // Picks the first offered card named `name` in the pending search.
     bool pick(const std::string& name) {
         const auto view = library_search_for(b, 0);
         if (!view) return false;
@@ -124,7 +121,6 @@ void test_recurring_nightmare(const std::vector<card>& deck, const std::vector<c
            !f.on_battlefield(0, "Grizzly Bear"), "Recurring Nightmare", "returns itself to hand as a cost");
     resolve_pending(f.b);
     report(f.on_battlefield(0, "Flametongue Kavu"), "Recurring Nightmare", "returns the creature card");
-    // Only as a sorcery.
     fixture g(deck, all);
     const int theirs = g.field(1, "Recurring Nightmare");
     const int their_bear = g.field(1, "Grizzly Bear");

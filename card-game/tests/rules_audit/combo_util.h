@@ -1,4 +1,3 @@
-// Helpers for the combination probes (combo_*.inc).
 using D = const std::vector<card>&;
 #define NEW(n) G g(deck, all); g.empty_hands(); std::cout << std::unitbuf << "-- " n "\n"
 #define SAY(x) std::cout << "     " << #x << " = " << (x) << "\n"
@@ -22,16 +21,13 @@ inline int list(G& g, const std::string& sub, bool print = true) { int k = 0; fo
 inline void mana(G& g, int p) { g.b.players[p].mana = lots(); }
 inline void settle(G& g) { check_state_based_actions(g.b); if (g.b.step != turn_step::game_over) engine_detail::grant_priority(g.b, g.b.active_player); g.drive(); }
 inline void die(G& g, int id) { engine_detail::move_card(g.b, id, {zone::graveyard}); settle(g); }
-// passes until stack has k items
 inline void upto(G& g, std::size_t k) { for (int i = 0; i < 60 && g.b.priority.stack.size() > k; ++i) if (!g.tick()) break; }
 inline bool yes(G& g, bool on) { g.accept = on; return on; }
 inline std::string nm(G& g, int id) { auto* o = find_permanent(g.b, id); return o ? o->source->card_name : "gone"; }
 inline int newest(const G& g, int p) { return g.b.players[p].battlefield.empty() ? 0 : g.b.players[p].battlefield.back().id; }
-// copy choice: take the option with this name (copy choices are 1-based)
 inline std::function<bool(const game_action&)> copying(G& g, std::string name) { return [&g, name](const game_action& a) { if (auto* r = std::get_if<replacement_action>(&a.payload)) { const auto v = zone_choice_for(g.b, a.player); return v && r->choice > 0 && std::size_t(r->choice) <= v->options.size() && v->options[r->choice - 1].source_name == name; } return false; }; }
 inline void nextturn(G& g, int p, turn_step s = turn_step::main1) { const int t = g.b.turn_number; for (int i = 0; i < 500 && !(g.b.turn_number > t && g.b.active_player == p && g.b.step == s) && g.b.step != turn_step::game_over; ++i) if (!g.tick()) g.advance_one_plain(); }
 inline int newestn(const G& g, int p, const std::string& n) { int r = 0; for (auto& e : g.b.players[p].battlefield) if (e.source->card_name == n) r = std::max(r, e.id); return r; }
 inline std::string what(G& g, int id) { auto* o = find_permanent(g.b, id); if (!o) return "gone"; std::string s = o->source->card_name + " " + std::to_string(g.power(id)) + "/" + std::to_string(g.tough(id)) + " c" + std::to_string(o->controller); for (auto t : current_characteristics(g.b, *o).types) s += " t" + std::to_string(int(t)); for (auto& c : o->counters) s += " " + c.first + "=" + std::to_string(c.second); return s; }
-// takes the first legal action whose text contains sub (after giving mana)
 inline bool take(G& g, int p, const std::string& sub, bool m = true, std::function<bool(const game_action&)> also = {}) { if (m) mana(g, p); if (priority_player(g.b) == 1 - p) pass_priority(g.b, 1 - p); for (auto& a : legal_game_actions(g.b)) if (a.player == p && format_game_action(a).find(sub) != std::string::npos && (!also || also(a))) { return apply_game_action(g.b, a); } return false; }
 inline std::function<bool(const game_action&)> pick(std::vector<int> ids) { return [ids](const game_action& a) { auto* p = std::get_if<permanent_choice_action>(&a.payload); if (!p) return false; auto x = p->object_ids; auto y = ids; std::sort(x.begin(), x.end()); std::sort(y.begin(), y.end()); return x == y; }; }

@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 5 (lane M) cube cards: Auras and "For Mirrodin!".
-// Animate Dead, Necromancy and Glimmer Lens.
 #include "abilities.h"
 #include "auras.h"
 #include "combat.h"
@@ -59,12 +57,10 @@ void test_animate_dead(const std::vector<card>& deck, const std::vector<card>& a
            "returns it under your control, enchanted");
     report(f.power(returned) == 0, name, "enchanted creature gets -1/-0");
     report(f.b.players[0].hand.size() == hand + 1, name, "the creature's own enters trigger (Baleful Strix draws)");
-    // Animate Dead leaves: that creature's controller sacrifices it; it goes to its owner's graveyard.
     f.b.players[0].hand.clear();
     report(f.cast("Vindicate", pool_of(1, 0, 1, 0, 0, 1), {at(aura)}), name, "Vindicate it");
     report(!find_permanent(f.b, aura) && !find_permanent(f.b, returned) && f.in_graveyard_named(1, "Baleful Strix"),
            name, "the creature is sacrificed when it leaves");
-    // The creature dies first: Animate Dead goes to the graveyard (704.5m).
     const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     f.b.players[0].hand.clear();
     report(f.cast(name, cost, {in_graveyard(bear)}), name, "casts on your own creature card");
@@ -78,7 +74,6 @@ void test_animate_dead(const std::vector<card>& deck, const std::vector<card>& a
 void test_necromancy(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Necromancy";
     const mana_pool cost = pool_of(0, 0, 1, 0, 0, 2);
-    // At sorcery speed: it stays.
     {
         fixture f(deck, all);
         const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
@@ -92,14 +87,12 @@ void test_necromancy(const std::vector<card>& deck, const std::vector<card>& all
         report(f.power(returned) == 2, name, "no -1/-0");
         f.next_upkeep_of(1);
         report(find_permanent(f.b, aura) && find_permanent(f.b, returned), name, "cast at sorcery speed, it stays");
-        // It leaves: the creature is sacrificed.
         engine_detail::move_card(f.b, aura, {zone::graveyard});
         engine_detail::grant_priority(f.b, f.b.active_player);
         resolve_pending(f.b);
         report(!find_permanent(f.b, returned) && f.in_graveyard_named(1, "Grizzly Bear"), name,
                "the creature is sacrificed when it leaves");
     }
-    // As though it had flash, on the opponent's turn: sacrificed at that turn's cleanup step.
     {
         fixture f(deck, all);
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));

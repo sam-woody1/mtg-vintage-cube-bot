@@ -1,5 +1,3 @@
-// Engine tests for Stage 7 part 6 (lane Q): the mechanics behind the classic spells and creatures,
-// with original fixture cards 520-539 (cards.sql).
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -37,7 +35,7 @@ struct fixture : game_fixture {
 };
 
 void test_graveyard_grants(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // grant_retrace: instant and sorcery cards, for their mana cost and a land card.
+    {
         fixture f(deck, all);
         f.field(0, "Retrace Totem");
         f.b.players[0].graveyard.clear();
@@ -46,19 +44,17 @@ void test_graveyard_grants(const std::vector<card>& deck, const std::vector<card
         const auto hand = set_hand(f.b, 0, {f.get("Forest"), f.get("Forest")});
         cost_choice land;
         land.discard_ids = {hand[0]};
-        CHECK(!f.graveyard_cast(0, bear, {}, land, pool_of(0, 0, 0, 0, 2, 0)));   // not a creature card
+        CHECK(!f.graveyard_cast(0, bear, {}, land, pool_of(0, 0, 0, 0, 2, 0)));
         CHECK(f.graveyard_cast(0, bolt, {player(1)}, land, pool_of(0, 0, 0, 1, 0, 0)));
         resolve_pending(f.b);
         CHECK(f.life(1) == 17 && f.in_zone(f.b.players[0].graveyard, "Lightning Bolt"));
-        // An opponent's graveyard isn't its controller's.
         const int theirs = add_to_graveyard(f.b, 1, f.get("Lightning Bolt"));
         CHECK(!has_granted_retrace(f.b, 1, f.b.players[1].graveyard.back().source));
         (void)theirs;
-        // It works on any turn (no condition), and stops once the permanent is gone.
         f.b.players[0].battlefield.clear();
         CHECK(!has_granted_retrace(f.b, 0, f.b.players[0].graveyard.front().source));
     }
-    {   // grant_escape: creature cards, for their mana cost and two other cards.
+    {
         fixture f(deck, all);
         f.field(0, "Escape Hatch");
         f.b.players[0].graveyard.clear();
@@ -68,16 +64,14 @@ void test_graveyard_grants(const std::vector<card>& deck, const std::vector<card
         cost_choice two, three;
         two.exile_ids = {bolt, forest};
         three.exile_ids = {bolt, forest, bear};
-        CHECK(granted_escape_exiles(f.b, 0, f.b.players[0].graveyard[1].source) == 0);   // an instant card
+        CHECK(granted_escape_exiles(f.b, 0, f.b.players[0].graveyard[1].source) == 0);
         CHECK(!f.graveyard_cast(0, bolt, {player(1)}, cost_choice{}, pool_of(0, 0, 0, 1, 0, 0)));
         CHECK(!f.graveyard_cast(0, bear, {}, three, pool_of(0, 0, 0, 0, 2, 0)));
         CHECK(f.graveyard_cast(0, bear, {}, two, pool_of(0, 0, 0, 0, 2, 0)));
-        // Escape makes the spell "escaped" (rule 702.138c).
         CHECK(!f.b.priority.stack.empty() && f.b.priority.stack.back().escaped);
         resolve_pending(f.b);
         const int creature = f.first(0, "Grizzly Bear");
         CHECK(creature != 0 && f.object(creature)->escaped && f.b.exile.size() == 2);
-        // legal_game_actions lists the escape with exactly two other cards.
         add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
         add_to_graveyard(f.b, 0, f.get("Forest"));
         add_to_graveyard(f.b, 0, f.get("Forest"));
@@ -90,7 +84,7 @@ void test_graveyard_grants(const std::vector<card>& deck, const std::vector<card
         }
         CHECK(listed);
     }
-    {   // cant_cast_spells with condition your_turn: opponents can't cast spells during your turn.
+    {
         fixture f(deck, all);
         f.field(0, "Hush Warden");
         CHECK(cant_cast_spells(f.b, 1) && !cant_cast_spells(f.b, 0));

@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 4 part 4 cube cards: sacrifice triggers.
 #include "game_actions.h"
 #include "library_search.h"
 #include "zones.h"
@@ -25,7 +24,6 @@ void test_tracker(const std::vector<card>& deck, const std::vector<card>& all) {
     const int tracker = f.field(0, name);
     CHECK(f.play_land("Forest"));
     report(f.count(0, "Clue") == 1, name, "landfall: investigate");
-    // An opponent's land entering (through a real zone move, so the event is raised).
     const int their_forest = f.b.players[1].hand[put_in_hand(f.b, 1, f.get("Forest"))].id;
     engine_detail::move_card(f.b, their_forest, {zone::battlefield});
     CHECK(f.first(1, "Forest") != 0);
@@ -39,14 +37,12 @@ void test_tracker(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     report(static_cast<int>(f.b.players[0].hand.size()) == before + 1 && f.counters(tracker, "+1/+1") == 1, name,
            "sacrificing a Clue: a +1/+1 counter");
-    // Another artifact sacrificed: no counter (Treasure for mana).
     f.field(0, "Treasure");
     const int treasure = f.first(0, "Treasure");
     CHECK(apply_game_action(f.b, {0, mana_action{treasure, 1, 0}}));
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.count(0, "Treasure") == 0 && f.counters(tracker, "+1/+1") == 1, name, "only Clues");
-    // An opponent sacrificing a Clue: no counter.
     const int their_clue = f.field(1, "Clue");
     engine_detail::grant_priority(f.b, 1);
     f.b.players[1].mana = pool_of(0, 0, 0, 0, 0, 2);
@@ -77,7 +73,6 @@ void test_baloth(const std::vector<card>& deck, const std::vector<card>& all) {
     report(beast && find_permanent(f.b, beast)->tapped, name, "sacrificing a land: a tapped 4/4 Beast");
     report(find_permanent(f.b, baloth)->tapped && f.counters(baloth, "stun") == 5, name,
            "untapping it removes a stun counter instead");
-    // The cost needs a land; and sacrificing something else makes no Beast.
     const int clue = f.field(0, "Clue");
     activation_payment wrong;
     wrong.choice.sacrifice_ids = {clue};
@@ -88,7 +83,6 @@ void test_baloth(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     report(f.count(0, "Clue") == 0 && f.count(0, "Beast") == 1 && f.counters(baloth, "stun") == 5, name,
            "only a land sacrifice makes a Beast");
-    // Another way to sacrifice a land counts too; an opponent's sacrifice doesn't.
     const int ford = f.field(0, "Prismatic Vista");
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
     CHECK(apply_game_action(f.b, {0, activate_action{ford, 1, {}, {}}}));

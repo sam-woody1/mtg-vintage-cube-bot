@@ -25,10 +25,8 @@
 namespace {
 constexpr int any_number = 1 << 20;
 
-// Thrown to leave a program: it needs an answer, or the answers so far lead nowhere.
 struct question {};
 struct dead_end {};
-// While searching: whether the mana can be made, which settles the rest of the move.
 struct settled { bool possible; bool sure; };
 
 struct script {
@@ -36,8 +34,8 @@ struct script {
     bool searching;
     std::size_t at = 0;
     std::vector<move_option> asked{};
-    bool verified = false;        // each option of the last question is known to lead to a legal move
-    bool cost_fixed = false;      // nothing still to be asked changes what the move costs
+    bool verified = false;
+    bool cost_fixed = false;
 
     const move_option& ask(std::vector<move_option> options) {
         if (options.empty()) throw dead_end{};
@@ -56,14 +54,12 @@ struct script {
         return ask(std::move(options)).number;
     }
     bool yes(move_part part) { return number(part, {0, 1}) == 1; }
-    // One of these objects.
     int object(move_part part, const std::vector<int>& ids) {
         if (ids.size() == 1) return ids.front();
         std::vector<move_option> options;
         for (int id : ids) options.push_back({part, id});
         return ask(std::move(options)).id;
     }
-    // A set of lo..hi of these, in their order. `enough`: whether a set will do; adding to one that does never spoils it.
     std::vector<int> set(move_part part, const std::vector<int>& ids, int lo, int hi,
                          const std::function<bool(const std::vector<int>&)>& enough = nullptr) {
         std::vector<int> chosen;
@@ -89,7 +85,6 @@ struct script {
             from = static_cast<std::size_t>(std::find(ids.begin(), ids.end(), pick.id) - ids.begin()) + 1;
         }
     }
-    // All of these, or `count` of them, in any order.
     std::vector<int> ordered(move_part part, std::vector<int> ids, int count = any_number) {
         std::vector<int> result;
         for (count = std::min(count, static_cast<int>(ids.size())); count > 0; --count) {
@@ -99,7 +94,6 @@ struct script {
         }
         return result;
     }
-    // `total` split into `parts` shares of at least `least` and at most `limits` each.
     std::vector<int> shares(move_part part, int total, const std::vector<int>& ids, int least, const std::vector<int>& limits = {}) {
         std::vector<int> result;
         for (std::size_t i = 0; i < ids.size(); ++i) {
@@ -136,7 +130,7 @@ template <class List> std::vector<int> ids_of(const List& list) {
     return result;
 }
 bool fits(const Battle& b, const permanent& object, const target_filter& filter, int player) {
-    return filter.empty() || matches_filter(filter, permanent_filter_subject(b, object), player);
+    return filter.empty() || matches_filter(filter, b, object, player);
 }
 bool fits(const Battle& b, const card& source, const target_filter& filter, int player) {
     return filter.empty() || matches_filter(filter, painted_subject(b, source, player), player);
@@ -145,7 +139,6 @@ bool same(const target& x, const target& y) {
     return x.player_index == y.player_index && x.permanent_id == y.permanent_id && x.stack_id == y.stack_id &&
            x.graveyard_id == y.graveyard_id && x.exile_id == y.exile_id;
 }
-// The mana of a player that a spell or ability like this one could use, by type: W U B R G C.
 std::array<int, 6> amounts(const mana_pool& m) { return {m.white, m.blue, m.black, m.red, m.green, m.colorless}; }
 mana_pool pool_with(const std::array<int, 6>& a) {
     mana_pool m;
@@ -158,7 +151,6 @@ int all_mana(const Player& p) {
     return sum;
 }
 
-// The cost_choice and payment of a move that casts or activates, or null.
 cost_choice* choice_of(action_payload& payload) {
     return std::visit([](auto& each) -> cost_choice* {
         using T = std::decay_t<decltype(each)>;
@@ -179,7 +171,6 @@ void pay_exactly(action_payload& payload, const mana_pool& pool) {
     }, payload);
 }
 
-// Making the mana for a spell or ability.
 class treasurer {
 public:
     treasurer(const Battle& b, int player, bool may_make) : b_(b), player_(player), may_make_(may_make) {
@@ -187,26 +178,25 @@ public:
         if (!may_make) return;
         Battle paying = b;
         paying.paying_player = player;
-        std::map<int, int> best;   // what each object could add
+        std::map<int, int> best;
         for (const auto& each : uses(paying)) {
             const int gain = all_mana(each.after.players[player]) - all_mana(paying.players[player]);
             best[each.step.object_id] = std::max(best[each.step.object_id], gain);
         }
         for (const auto& each : best) most_ += each.second;
     }
-    // No more mana than this can be had, roughly: for the largest X worth asking about.
     int most() const { return most_; }
     bool may_make() const { return may_make_; }
 
-    // `plain`: it taps or uses up only its source and only adds mana.
     struct use { mana_step step; Battle after; bool plain = false; };
-    // Each way to use one mana ability in this moment of paying.
     std::vector<use> uses(const Battle& game) const {
         std::vector<use> result;
         const int before = all_mana(game.players[player_]);
         const auto& state = game.players[player_];
         const auto each_ability = [&](int id, const std::vector<mana_ability>& abilities) {
+            const permanent* source = find_permanent(game, id);
             for (const auto& ability : abilities) {
+                if (ability.tap_source && source && source->tapped) continue;
                 std::vector<std::vector<int>> gone{{}};
                 for (const auto& requirement : ability.sacrifices) {
                     std::vector<std::vector<int>> longer;
@@ -258,7 +248,6 @@ public:
     }
 
     enum class verdict { no, yes, unsure };
-    // Whether the cost can be paid, with more mana if need be; `plan`: the steps for it.
     verdict payable(const game_action& action, const payment_due& due, std::vector<mana_step>& plan) const {
         plan.clear();
         const auto works = [&](const std::vector<mana_step>& steps) {
@@ -270,7 +259,6 @@ public:
         if (can_pay(due) && works({})) return verdict::yes;
         if (!may_make_) return verdict::no;
         const auto ways = kept(due.game, action);
-        // The most of each type, and in all, that could be had: is it enough?
         const auto& state = due.game.players[player_];
         std::map<int, std::pair<std::array<int, 6>, int>> best;
         for (const auto& each : ways) {
@@ -280,7 +268,6 @@ public:
             for (std::size_t i = 0; i < 6; ++i) { types[i] = std::max(types[i], gain[i]); sum += std::max(gain[i], 0); }
             total = std::max(total, sum);
         }
-        // An ability that costs mana (a filter land) turns some of it into other types, once there is some.
         const bool filters = converted(due.game, best);
         payment_due rich = due;
         auto& pool = rich.game.players[player_].mana;
@@ -296,15 +283,12 @@ public:
         const bool plain = !filters && std::all_of(ways.begin(), ways.end(), [](const use& each) { return each.plain; });
         if (!can_pay(rich) || (plain && due.cost.mana_value() > total + life_symbols(due))) return verdict::no;
 
-        // Tapping things that do nothing else, by sums alone.
         bool complete = true;
         if (simple(due, ways, plan, complete)) {
             if (works(plan)) return verdict::yes;
         } else if (plain && complete) {
             return verdict::no;
         }
-        // Then one ability after another, as the engine does it. Those that only add mana are left to the sums, unless
-        // their mana may be needed for another ability.
         std::set<std::string> seen;
         int left = 150;
         std::vector<mana_step> steps;
@@ -338,7 +322,6 @@ public:
         return left > 0 ? verdict::no : verdict::unsure;
     }
 
-    // What there is to say about each object, for telling the same ones apart from the others.
     std::map<int, std::string> signatures(const Battle& game, const std::vector<use>& ways) const {
         std::map<int, std::string> result;
         const auto& state = game.players[player_];
@@ -365,7 +348,6 @@ public:
         return text;
     }
 
-    // The mana abilities that leave alone what the move itself uses.
     std::vector<use> kept(const Battle& game, const game_action& action) const {
         auto payload = action.payload;
         const cost_choice& choice = *choice_of(payload);
@@ -416,7 +398,6 @@ private:
         for (std::size_t i = 0; i < 6; ++i) result[i] -= old[i];
         return result;
     }
-    // Whether an ability that costs mana can still be used; what it gives is added to `best`.
     bool converted(const Battle& game, std::map<int, std::pair<std::array<int, 6>, int>>& best) const {
         bool result = false;
         for (const auto& object : game.players[player_].battlefield)
@@ -427,7 +408,6 @@ private:
             }
         return result;
     }
-    // What matters for making more mana.
     std::string position(const Battle& game, const std::map<int, std::string>& kinds) const {
         std::string text;
         const auto& state = game.players[player_];
@@ -442,7 +422,6 @@ private:
         for (const auto& each : sorted) text += each + ';';
         return text + ' ' + std::to_string(state.hand.size()) + ' ' + std::to_string(state.life);
     }
-    // The player answers what comes up at once, every way.
     void answered(mana_step step, Battle after, std::vector<use>& result) const {
         if (!engine_detail::pending_game_event(after)) {
             result.push_back({std::move(step), std::move(after)});
@@ -464,8 +443,6 @@ private:
             answered(std::move(longer), std::move(next), result);
         }
     }
-    // A way to pay with abilities that only add mana (and perhaps cost life or use up their source): few colors before
-    // many, and nothing that isn't needed.
     bool simple(const payment_due& due, const std::vector<use>& ways, std::vector<mana_step>& plan, bool& complete) const {
         struct way { const use* used; std::array<int, 6> gain; int life; };
         struct source { std::vector<way> ways; bool gone = false; int id = 0; };
@@ -474,7 +451,6 @@ private:
         for (const auto& each : ways) {
             if (!each.plain) continue;
             const auto& after = each.after.players[player_];
-            // Mana with a restriction counts only if this can use it.
             payment_due tried = due;
             tried.game = each.after;
             auto gain = gained(state, after);
@@ -520,7 +496,7 @@ private:
             auto capped = mana;
             for (int& each : capped) each = std::min(each, cap);
             if (!dead.insert({i, capped}).second) return false;
-            auto most = mana;   // everything still to come, every way at once
+            auto most = mana;
             for (std::size_t j = i; j < sources.size(); ++j)
                 for (std::size_t c = 0; c < 6; ++c) {
                     int one = 0;
@@ -559,7 +535,6 @@ struct programs {
 
     int opponent() const { return 1 - player; }
 
-    // --- targets ---------------------------------------------------------------------------------------------------
     std::vector<target> legal_targets(const target_spec& spec, int casting_id) const {
         std::vector<target> result;
         for (const auto& each : targets) {
@@ -574,7 +549,6 @@ struct programs {
         for (const auto& each : choices) { options.push_back({move_part::aim}); options.back().aimed = each; }
         return s.ask(std::move(options)).aimed;
     }
-    // A set of lo..hi different targets.
     static std::vector<target> aim_at_set(script& s, const std::vector<target>& choices, std::size_t lo, std::size_t hi) {
         std::vector<target> chosen;
         std::size_t from = 0;
@@ -623,7 +597,6 @@ struct programs {
         return result;
     }
     struct aimed { std::vector<target> targets; std::vector<int> division; };
-    // The targets of a spell or ability, and how a divided amount is shared.
     aimed aim_for(script& s, const card& definition, effect_event event, int index, int source_id, const std::vector<int>& modes,
                   int x, std::size_t slots, int casting_id) const {
         const effect* divided = divided_instruction(definition, event, index, modes);
@@ -639,7 +612,6 @@ struct programs {
         return {at, s.shares(move_part::share, total, std::vector<int>(static_cast<std::size_t>(count), 0), 1)};
     }
 
-    // --- costs -----------------------------------------------------------------------------------------------------
     std::vector<int> sacrifices(script& s, const std::vector<sacrifice_requirement>& requirements, int source_id) const {
         const auto fitting = [&](const sacrifice_requirement& requirement) {
             std::vector<int> ids;
@@ -677,12 +649,10 @@ struct programs {
         return at ? card_type_bits(engine_detail::definition_at(b, *at)) : 0u;
     }
 
-    // Whether it fails for a reason its targets don't change, before every set of them is tried.
     void payable_somehow(action_payload payload) const {
         if (!payment_due_for(b, {player, std::move(payload)}, true)) throw dead_end{};
     }
 
-    // Everything but the mana is settled: make it, or whatever else the player wants to do with mana abilities, and pay.
     action_payload paid(script& s, action_payload payload) const {
         s.verified = true;
         while (true) {
@@ -694,7 +664,6 @@ struct programs {
                 const auto verdict = money.payable(action, *due, plan);
                 throw settled{verdict == treasurer::verdict::yes, verdict != treasurer::verdict::unsure};
             }
-            // The same moment comes up again each time the program is run with more answers.
             auto& mana = choice_of(payload)->mana;
             std::vector<std::size_t> key(s.answers.begin(), s.answers.begin() + static_cast<std::ptrdiff_t>(s.at));
             key.push_back(mana.size());
@@ -712,10 +681,9 @@ struct programs {
             return spent(s, payload, *now->due);
         }
     }
-    // A moment of paying: what can be done in it.
     struct moment {
         std::optional<payment_due> due{};
-        std::vector<mana_step> plan{};   // the rest of the mana
+        std::vector<mana_step> plan{};
         std::vector<move_option> options{};
     };
     mutable std::map<std::vector<std::size_t>, std::shared_ptr<const moment>> moments{};
@@ -733,7 +701,7 @@ struct programs {
             if (money.may_make()) {
                 const auto ways = money.kept(due->game, action);
                 const auto kinds = money.signatures(due->game, ways);
-                std::map<std::string, bool> possible;   // the same for two of the same land
+                std::map<std::string, bool> possible;
                 for (const auto& each : ways) {
                     const auto [known, first] = possible.insert({treasurer::signature(each.step, kinds), true});
                     if (first) {
@@ -752,7 +720,6 @@ struct programs {
             }
             return result;
     }
-    // Which mana is spent, if that is a choice.
     action_payload spent(script& s, action_payload payload, const payment_due& due) const {
         const auto& state = due.game.players[player];
         auto have = amounts(state.mana);
@@ -784,13 +751,12 @@ struct programs {
             using_up[at] = 0;
         };
         fill(fill, 0, needed);
-        if (options.size() <= 2) return payload;   // one way
+        if (options.size() <= 2) return payload;
         const auto pool = s.ask(std::move(options)).pool;
         if (pool.total() > 0) pay_exactly(payload, pool);
         return payload;
     }
 
-    // --- casting ---------------------------------------------------------------------------------------------------
     action_payload cast(script& s, const spell_start& start) const {
         const auto& state = b.players[player];
         card definition = start.definition;
@@ -798,7 +764,6 @@ struct programs {
         const bool in_hand = std::any_of(state.hand.begin(), state.hand.end(), [&](const auto& each) { return each.id == start.spell_id; });
         const bool in_graveyard = std::any_of(state.graveyard.begin(), state.graveyard.end(), [&](const auto& each) { return each.id == start.spell_id; });
 
-        // Splice onto Arcane: any number of cards, in any order.
         while (definition.has_subtype("Arcane")) {
             std::vector<move_option> options{{move_part::done}};
             for (const auto& object : state.hand) {
@@ -824,7 +789,6 @@ struct programs {
             if (form == 1) definition = overloaded_definition(definition);
             else if (form == 2) definition = bestowed_definition(definition);
         }
-        // Which costs.
         const additional_cost* extra = nullptr;
         if (!definition.additional_choices.empty()) {
             std::vector<int> positions;
@@ -869,7 +833,6 @@ struct programs {
         }
         choice.phyrexian_life = life_or_mana(s, base.phyrexian_count());
 
-        // The cards and permanents they use.
         auto requirements = definition.additional_sacrifices;
         int discards = (start.retrace ? 1 : 0) + (definition.modes ? definition.modes->escalate_discard * std::max(0, static_cast<int>(choice.modes.size()) - 1) : 0);
         int exiles = start.escape;
@@ -916,7 +879,7 @@ struct programs {
             });
         } else if (exiles > 0) {
             auto ids = graveyard;
-            if (start.escape > 0) {   // also what the other costs put there
+            if (start.escape > 0) {
                 for (int id : choice.sacrifice_ids)
                     if (const permanent* object = find_permanent(b, id); object && !object->source->token && object->identity.owner == player) ids.push_back(id);
                 ids.insert(ids.end(), choice.discard_ids.begin(), choice.discard_ids.end());
@@ -1025,7 +988,6 @@ struct programs {
         return paid(s, activate_action{start.source_id, start.named > 0 ? start.named : ability.index, at.targets, payment});
     }
 
-    // --- decisions -------------------------------------------------------------------------------------------------
     action_payload run(script& s, decision_kind kind) const {
         switch (kind) {
             case decision_kind::opening_hand: return opening_hand(s);
@@ -1112,7 +1074,7 @@ struct programs {
             const auto others = without(hand, {first.id});
             return begin_action{first.id, others.empty() ? 0 : s.object(move_part::exile_from_hand, others)};
         }
-        if (state.mulligans > 0 && !state.mulligan_bottomed)   // the first on the bottom part, from the top down
+        if (state.mulligans > 0 && !state.mulligan_bottomed)
             for (int id : hand) options.push_back({move_part::next, id});
         const move_option first = options.size() == 1 ? options.front() : s.ask(std::move(options));
         if (first.part == move_part::whole) return first.whole->payload;
@@ -1175,7 +1137,7 @@ struct programs {
         const auto view = copy_targets_for(b, player);
         std::vector<target> result;
         for (std::size_t i = 0; i < view->specs.size(); ++i) {
-            std::vector<target> choices{target{}};   // the one it has
+            std::vector<target> choices{target{}};
             if (i >= view->targets.size() || !engine_detail::no_target(view->targets[i]))
                 for (const auto& each : legal_targets(view->specs[i], 0)) choices.push_back(each);
             result.push_back(aim(s, choices));
@@ -1212,7 +1174,7 @@ struct programs {
         for (const auto& object : b.players[player].battlefield) {
             if (!current_has_type(b, object, card_type::creature) || object.tapped) continue;
             std::vector<int> ways;
-            for (int id : attacking) if (has(blocked, id)) ways.push_back(id);   // first, for one that needs more blockers
+            for (int id : attacking) if (has(blocked, id)) ways.push_back(id);
             ways.push_back(0);
             for (int id : attacking) if (!has(blocked, id)) ways.push_back(id);
             ways.erase(std::remove_if(ways.begin(), ways.end(), [&](int id) { return id != 0 && !engine_detail::may_block(b, object, *find_permanent(b, id)); }), ways.end());
@@ -1247,7 +1209,7 @@ struct programs {
 
 struct outcome {
     std::optional<action_payload> payload{};
-    std::vector<move_option> options{};   // the next question
+    std::vector<move_option> options{};
     bool cost_fixed = false;
     bool verified = false;
     bool dead = false;
@@ -1261,10 +1223,10 @@ struct move_builder::state {
     move_starts starts;
     treasurer money;
     programs program;
-    std::vector<std::size_t> answers{};    // positions in each full question
-    std::vector<move_option> options{};    // those of the current question that lead somewhere
-    std::vector<std::size_t> places{};     // ... and their positions in it
-    std::set<std::vector<std::size_t>> stuck{};   // answers that turned out to lead nowhere after all
+    std::vector<std::size_t> answers{};
+    std::vector<move_option> options{};
+    std::vector<std::size_t> places{};
+    std::set<std::vector<std::size_t>> stuck{};
     std::optional<game_action> finished{};
 
     state(const Battle& battle, bool may_make, bool start = true)
@@ -1274,7 +1236,7 @@ struct move_builder::state {
     }
     static move_starts starts_for(const Battle& b, decision_kind kind) {
         if (kind == decision_kind::priority || kind == decision_kind::optional_choice) return engine_detail::starts_of_moves(b);
-        switch (kind) {   // the others ask only for what isn't listed whole
+        switch (kind) {
             case decision_kind::library_look: case decision_kind::trigger: case decision_kind::attackers: case decision_kind::blockers:
             case decision_kind::combat_damage: case decision_kind::discard: case decision_kind::hand_choice:
             case decision_kind::permanent_choice: case decision_kind::copy_targets: return {};
@@ -1300,7 +1262,6 @@ struct move_builder::state {
     }
 
     enum class verdict { no, yes, unsure, too_dear };
-    // Whether these answers lead to a legal move.
     verdict leads_somewhere(std::vector<std::size_t>& given, int& tries) const {
         if (stuck.count(given)) return verdict::no;
         if (--tries < 0) return verdict::unsure;
@@ -1314,7 +1275,7 @@ struct move_builder::state {
             const auto found = leads_somewhere(given, tries);
             given.pop_back();
             if (found == verdict::yes) return found;
-            if ((found == verdict::too_dear || found == verdict::unsure) && now.cost_fixed) return found;   // the same however the rest is answered
+            if ((found == verdict::too_dear || found == verdict::unsure) && now.cost_fixed) return found;
             unsure = unsure || found == verdict::unsure;
             if (tries < 0) return verdict::unsure;
         }
@@ -1342,7 +1303,6 @@ struct move_builder::state {
             }
             if (options.size() > 1) return;
             if (options.size() == 1) { answers.push_back(places.front()); continue; }
-            // Nowhere to go: an answer that couldn't be told apart from a good one. Back to the question before it.
             if (answers.empty()) throw std::logic_error("move_builder: no legal move");
             stuck.insert(answers);
             answers.pop_back();

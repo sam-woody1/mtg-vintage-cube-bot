@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 1 (batch a) cube cards: Containment Priest, Deathrite
-// Shaman, Path to Exile and Cogwork Librarian.
 #include "continuous_effects.h"
 #include "effects.h"
 #include "event_choice.h"
@@ -52,7 +50,7 @@ struct fixture : game_fixture {
 
 void test_containment_priest(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Containment Priest";
-    {   // Flash: cast in response to a spell, which a creature without flash can't be.
+    {
         fixture f(deck, all);
         report(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0, name, "a spell on the stack");
         report(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) == 0, name, "no flash: the Bear waits");
@@ -62,7 +60,7 @@ void test_containment_priest(const std::vector<card>& deck, const std::vector<ca
         report(priest > 0 && f.power(priest) == 2 && f.toughness(priest) == 2, name, "a 2/2 that was cast enters");
         report(priest > 0 && current_has_keyword(f.b, *find_permanent(f.b, priest), keyword::flash), name, "has flash");
     }
-    {   // A creature put onto the battlefield without being cast is exiled instead, whoever's it is.
+    {
         fixture f(deck, all);
         f.field(1, name);
         const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
@@ -70,21 +68,19 @@ void test_containment_priest(const std::vector<card>& deck, const std::vector<ca
         report(!f.first(0, "Grizzly Bear") && !f.first(1, "Grizzly Bear") &&
                f.in_zone(f.b.exile, "Grizzly Bear") && !f.in_zone(f.b.players[1].graveyard, "Grizzly Bear"),
                name, "the reanimated creature is exiled instead");
-        // A cast creature still enters.
         report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) && f.first(0, "Grizzly Bear") > 0, name,
                "a cast creature enters");
-        // Tokens aren't affected.
         engine_detail::create_tokens(f.b, 0, card_ref(f.get("Cat Warrior")), 1);
         report(f.first(0, "Cat Warrior") > 0, name, "a creature token enters");
     }
-    {   // A noncreature card put onto the battlefield enters normally.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const int ring = add_to_graveyard(f.b, 0, f.get("Sol Ring"));
         report(engine_detail::request_card_move(f.b, ring, {zone::battlefield, 0}) && f.first(0, "Sol Ring") > 0, name,
                "a noncreature permanent enters");
     }
-    {   // Without the Priest the same creature returns.
+    {
         fixture f(deck, all);
         const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
         report(f.cast("Reanimate", pool_of(0, 0, 1, 0, 0, 0), {card_in_graveyard(bear)}) &&
@@ -94,7 +90,7 @@ void test_containment_priest(const std::vector<card>& deck, const std::vector<ca
 
 void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Deathrite Shaman";
-    for (const bool green : {false, true}) {   // {B/G}: either color pays
+    for (const bool green : {false, true}) {
         fixture f(deck, all);
         report(f.cast(name, green ? pool_of(0, 0, 0, 0, 1, 0) : pool_of(0, 0, 1, 0, 0, 0)), name,
                green ? "cast for {G}" : "cast for {B}");
@@ -103,7 +99,7 @@ void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card
         const int land = add_to_graveyard(f.b, 1, f.get("Forest"));
         report(!f.activate(0, shaman, 1, {card_in_graveyard(land)}), name, "summoning sick: no {T} ability");
     }
-    {   // {T}: exile target land card from a graveyard, then add one mana of any color.
+    {
         fixture f(deck, all);
         const int shaman = f.field(0, name);
         const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
@@ -123,7 +119,7 @@ void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card
         }
         report(find_permanent(f.b, shaman)->tapped, name, "tapped");
     }
-    {   // The land leaves the graveyard first: the ability does nothing, so no mana.
+    {
         fixture f(deck, all);
         const int shaman = f.field(0, name);
         const int land = add_to_graveyard(f.b, 0, f.get("Forest"));
@@ -132,7 +128,7 @@ void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         report(!event_choice_for(f.b, 0) && f.b.players[0].mana.total() == 0, name, "illegal target: no mana");
     }
-    {   // {B}, {T}: exile target instant or sorcery card from a graveyard; each opponent loses 2.
+    {
         fixture f(deck, all);
         const int shaman = f.field(0, name);
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -148,7 +144,7 @@ void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card
         report(f.b.players[1].life == 18 && f.b.players[0].life == 20, name, "each opponent loses 2 life");
         report(f.in_graveyard(0, bear), name, "the creature card stays");
     }
-    {   // A sorcery is a legal target too.
+    {
         fixture f(deck, all);
         const int shaman = f.field(0, name);
         const int sorcery = add_to_graveyard(f.b, 1, f.get("Reanimate"));
@@ -157,7 +153,7 @@ void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         report(!f.in_graveyard(1, sorcery) && f.b.players[1].life == 18, name, "sorcery exiled, 2 life lost");
     }
-    {   // {G}, {T}: exile target creature card from a graveyard; you gain 2 life.
+    {
         fixture f(deck, all);
         const int shaman = f.field(0, name);
         const int bear = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
@@ -173,7 +169,7 @@ void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card
         report(f.b.players[0].life == 22 && f.b.players[1].life == 20, name, "you gain 2 life");
         report(f.in_graveyard(1, land), name, "the land stays");
     }
-    {   // The creature card is gone before it resolves: no life.
+    {
         fixture f(deck, all);
         const int shaman = f.field(0, name);
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -187,7 +183,7 @@ void test_deathrite_shaman(const std::vector<card>& deck, const std::vector<card
 
 void test_path_to_exile(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Path to Exile";
-    for (const bool accept : {true, false}) {   // the opponent's creature: the opponent decides and searches
+    for (const bool accept : {true, false}) {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int forest = put_on_library_top(f.b, 1, f.get("Forest"));
@@ -220,7 +216,7 @@ void test_path_to_exile(const std::vector<card>& deck, const std::vector<card>& 
         report(land && land->controller == 1 && land->tapped, name, "onto the battlefield tapped, under their control");
         report(f.b.priority.stack.empty() && f.in_zone(f.b.players[0].graveyard, name), name, "Path is in the graveyard");
     }
-    {   // Your own creature: you decide and search your own library.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int forest = put_on_library_top(f.b, 0, f.get("Forest"));
@@ -238,7 +234,7 @@ void test_path_to_exile(const std::vector<card>& deck, const std::vector<card>& 
                "the chosen Forest left the library");
         report(land && land->controller == 0 && land->tapped, name, "your land, tapped");
     }
-    {   // Only a creature can be targeted.
+    {
         fixture f(deck, all);
         const int ring = f.field(1, "Sol Ring");
         report(!f.cast(name, pool_of(1, 0, 0, 0, 0, 0), {at(ring)}), name, "a noncreature can't be targeted");

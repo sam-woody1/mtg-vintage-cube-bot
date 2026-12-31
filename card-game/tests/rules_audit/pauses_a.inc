@@ -1,6 +1,5 @@
 #include "combo_util.h"
 void run(D deck, D all) {
-  // P0 puts a Portable Hole over P1's Mox Diamond; P1 holds lands, so its return asks P1 something
   const auto hole = [&](G& g, int p, int x) { g.b.active_player = p; engine_detail::grant_priority(g.b, p); g.want = {at(x)}; g.play(p, "Portable Hole"); g.drive(); EXPECT("hole took it", alive(g, x), false); return newestn(g, p, "Portable Hole"); };
   { NEW("Kitten blinks a Portable Hole that holds a Mox Diamond"); const int x = fld(g, 1, "Mox Diamond"); inh(g, 1, "Forest"); const int h = hole(g, 0, x); fld(g, 0, "Displacer Kitten"); g.want = {at(h)}; g.play(0, "Mishra's Bauble"); g.drive(); show(g); EXPECT("hole back", cnt(g, 0, "Portable Hole"), 1); }
   { NEW("Kitten blinks a Portable Hole that holds a Sol Ring (control)"); const int x = fld(g, 1, "Sol Ring"); const int h = hole(g, 0, x); fld(g, 0, "Displacer Kitten"); g.want = {at(h)}; g.play(0, "Mishra's Bauble"); g.drive(); show(g); EXPECT("hole back", cnt(g, 0, "Portable Hole"), 1); }

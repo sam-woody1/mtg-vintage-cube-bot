@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 4 part 3 cube cards: mass effects, wheels and turns.
 #include "game_actions.h"
 #include "permanent_choice.h"
 #include "zones.h"
@@ -74,7 +73,6 @@ void test_wheels(const std::vector<card>& deck, const std::vector<card>& all) {
             report(f.count(f.b.players[0].graveyard, name) == 1, name, "then into its owner's graveyard");
             continue;
         }
-        // "You untap up to six lands": the choice comes last.
         if (const auto view = permanent_choice_for(f.b, 0)) {
             std::vector<int> six(lands.begin(), lands.begin() + 6);
             CHECK(!choose_permanents(f.b, 0, view->request_id, lands));
@@ -119,7 +117,7 @@ void test_mana_drain(const std::vector<card>& deck, const std::vector<card>& all
     f.b.players[1].hand.clear();
     advance_to(f.b, turn_step::cleanup);
     advance_to(f.b, turn_step::main1);
-    const int theirs = f.start(1, "Sheoldred, the Apocalypse", pool_of(0, 0, 2, 0, 0, 2));   // mana value 4
+    const int theirs = f.start(1, "Sheoldred, the Apocalypse", pool_of(0, 0, 2, 0, 0, 2));
     CHECK(theirs && pass_priority(f.b, 1));
     const int index = put_in_hand(f.b, 0, f.get(name));
     f.b.players[0].mana = pool_of(0, 2, 0, 0, 0, 0);

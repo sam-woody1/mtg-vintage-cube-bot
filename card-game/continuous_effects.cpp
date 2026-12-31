@@ -10,8 +10,6 @@
 #include <utility>
 
 namespace {
-enum class layer { type, color, ability, base_stats, stat_adjustments, stat_swap };
-
 struct projection {
     const permanent* object;
     permanent_characteristics view;
@@ -19,8 +17,6 @@ struct projection {
     std::int64_t toughness;
 };
 
-// Keyword counters (rule 122.1b): a flying, lifelink, hexproof or indestructible counter gives the
-// permanent that keyword, in layer 6 with the counter's timestamp (rules 613.1f, 613.7c).
 constexpr std::pair<const char*, keyword> keyword_counters[] = {
     {"flying", keyword::flying}, {"lifelink", keyword::lifelink}, {"hexproof", keyword::hexproof},
     {"indestructible", keyword::indestructible}};
@@ -31,17 +27,17 @@ bool has_keyword_counter(const permanent& object, keyword ability) {
     return false;
 }
 
+bool loses_creature_type(const permanent& object) {
+    return (object.attached_to != 0 && object.source->has_keyword(keyword::reconfigure)) ||
+           (object.impending && object.counter_count("time") > 0);
+}
+
 projection printed(const permanent& object) {
     projection result{&object, {object.source->types, object.source->subtypes, printed_colors(object.source),
                                 object.source->keywords, object.source->protections},
                       object.source->power.value_or(0), object.source->toughness.value_or(0)};
-    // Dash: "As long as this permanent's dash cost was paid, it has haste" (rule 702.109a).
     if (object.dashed && !result.view.has_keyword(keyword::haste)) result.view.keywords.push_back(keyword::haste);
-    // Lane R, reconfigure: "attached to a creature, it isn't a creature and has no creature types"
-    // (rule 702.151b), as part of its printed characteristics.
-    // MTGO cube, impending: "it's not a creature" while it has a time counter (rule 702.176a).
-    if ((object.attached_to != 0 && result.view.has_keyword(keyword::reconfigure)) ||
-        (object.impending && object.counter_count("time") > 0)) {
+    if (loses_creature_type(object)) {
         auto& types = result.view.types;
         types.erase(std::remove(types.begin(), types.end(), card_type::creature), types.end());
         auto& subtypes = result.view.subtypes;
@@ -52,46 +48,18 @@ projection printed(const permanent& object) {
     return result;
 }
 
-layer operation_layer(continuous_operation operation) {
-    switch (operation) {
-        case continuous_operation::add_type:
-        case continuous_operation::remove_type:
-        case continuous_operation::set_type:
-        case continuous_operation::add_subtype:
-        case continuous_operation::set_subtypes:
-        case continuous_operation::set_creature_types: return layer::type;
-        case continuous_operation::add_colors:
-        case continuous_operation::set_colors: return layer::color;
-        case continuous_operation::grant_keyword:
-        case continuous_operation::remove_keyword:
-        case continuous_operation::remove_abilities:
-        case continuous_operation::grant_protection: return layer::ability;
-        case continuous_operation::set_stats: return layer::base_stats;
-        case continuous_operation::adjust_stats:
-        case continuous_operation::adjust_stats_per_count: return layer::stat_adjustments;
-        case continuous_operation::swap_stats: return layer::stat_swap;
-    }
-    return layer::type;
-}
-
-// One effect in the layer system: a timed effect from Battle::continuous_effects, or a
-// characteristic static ability of a permanent (static_abilities.h), which picks the permanents it
-// affects with a target filter seen from its source.
 struct layered {
     const continuous_change* change;
-    const continuous_filter* filter;   // timed effects
-    int target_id = 0;                 // 0: every permanent the filter or selector allows
-    const target_filter* selector = nullptr;   // statics
+    const continuous_filter* filter;
+    int target_id = 0;
+    const target_filter* selector = nullptr;
     int selector_controller = -1;
-    int excluded_id = 0;               // 'another': not the source
-    // adjust_stats_per_count (lane R): a static ability's source, whose controller is "you" in the
-    // count and whose counters per_source_counter counts. Null for a timed effect.
+    int excluded_id = 0;
     const permanent* count_source = nullptr;
     int timestamp = 0;
-    int graveyard_count = 0;   // per_graveyard: how many there are
+    int graveyard_count = 0;
 };
 
-// The object as the layers have made it so far, as a target filter sees it.
 filter_subject projected_subject(const projection& object) {
     filter_subject subject;
     subject.types = object.view.types;
@@ -121,7 +89,7 @@ bool matches(const layered& effect, const projection& object) {
     const auto& filter = *effect.filter;
     return (!filter.controller || *filter.controller == object.object->controller) &&
         (!filter.type || object.view.has_type(*filter.type)) &&
-        (filter.subtype.empty() || object.view.has_subtype(filter.subtype)) &&   // lane Y
+        (filter.subtype.empty() || object.view.has_subtype(filter.subtype)) &&
         (!filter.color || (object.view.colors & color_bit(*filter.color)) != 0) &&
         (!filter.ability || object.view.has_keyword(*filter.ability));
 }
@@ -160,14 +128,13 @@ void apply(const continuous_change& change, projection& object) {
             object.toughness += change.stats.toughness;
             break;
         case continuous_operation::swap_stats: std::swap(object.power, object.toughness); break;
-        case continuous_operation::adjust_stats_per_count: break;   // needs the board: apply_layer
+        case continuous_operation::adjust_stats_per_count: break;
         case continuous_operation::add_subtype:
             for (const auto& subtype : change.subtypes)
                 if (!view.has_subtype(subtype)) view.subtypes.push_back(subtype);
             break;
         case continuous_operation::set_subtypes: view.subtypes = change.subtypes; break;
         case continuous_operation::set_creature_types: {
-            // A planeswalker card's printed subtypes are planeswalker types, and stay too.
             const bool walker = object.object->source->has_type(card_type::planeswalker);
             std::vector<std::string> kept;
             for (const auto& subtype : view.subtypes)
@@ -223,8 +190,6 @@ std::size_t next_effect(const std::vector<const layered*>& pending, layer curren
         for (std::size_t j = 0; j < size; ++j)
             if (i != j) reaches[i][j] = depends_on(*pending[i], *pending[j], board);
     }
-    // A cycle uses timestamp order internally. Each member still waits for
-    // effects outside its cycle that it depends on.
     for (std::size_t via = 0; via < size; ++via)
         for (std::size_t i = 0; i < size; ++i)
             if (reaches[i][via])
@@ -239,9 +204,6 @@ std::size_t next_effect(const std::vector<const layered*>& pending, layer curren
     return 0;
 }
 
-// adjust_stats_per_count (lane R): how many times the bonus applies to this object. Counters on a
-// static ability's source, or the permanents matching the filter, "you" being the source's
-// controller (a static ability) or the object's (a timed effect: "this creature gets ...").
 std::int64_t per_count(const layered& effect, const projection& object, const std::vector<projection>& board) {
     const auto& change = *effect.change;
     if (!change.per_source_counter.empty())
@@ -255,7 +217,6 @@ std::int64_t per_count(const layered& effect, const projection& object, const st
     return count;
 }
 
-// `effects` are in timestamp order (rule 613.7).
 void apply_layer(const std::vector<layered>& effects, layer current, std::vector<projection>& board) {
     std::vector<const layered*> pending;
     for (const auto& effect : effects)
@@ -263,11 +224,7 @@ void apply_layer(const std::vector<layered>& effects, layer current, std::vector
 
     const auto apply_to_board = [&](const layered& effect) {
         if (effect.change->operation == continuous_operation::adjust_stats_per_count) {
-            // Every matching object is counted for before any gets its bonus: the counts read
-            // types (layer 4), which this layer doesn't change.
             std::vector<std::pair<projection*, std::int64_t>> bonuses;
-            // With no source, it is an ability the object gained (Iron Man Armor's "This creature gets +1/+1 for each
-            // artifact you control"): gone if the object has lost its abilities since.
             const auto lost = [&](const projection& object) {
                 return !effect.count_source && std::any_of(effects.begin(), effects.end(), [&](const layered& other) {
                     return other.change->operation == continuous_operation::remove_abilities &&
@@ -314,7 +271,6 @@ permanent_characteristics result(projection& object) {
     object.view.stats = {limit(object.power), limit(object.toughness)};
     return std::move(object.view);
 }
-
 }
 
 void engine_detail::remove_noncreatures_from_combat(Battle& b) {
@@ -330,14 +286,11 @@ void engine_detail::remove_noncreatures_from_combat(Battle& b) {
 
 bool is_noncreature_subtype(const std::string& subtype) {
     static const char* const names[] = {
-        // Artifact types (rule 205.3g).
         "Attraction", "Blood", "Bobblehead", "Clue", "Contraption", "Equipment", "Food", "Fortification", "Gold",
         "Incubator", "Infinity", "Junk", "Lander", "Map", "Mutagen", "Powerstone", "Spacecraft", "Stone",
         "Terminus", "Treasure", "Vehicle",
-        // Enchantment types (205.3h).
         "Aura", "Background", "Cartouche", "Case", "Class", "Curse", "Role", "Room", "Rune", "Saga", "Shard",
         "Shrine",
-        // Land types (205.3i).
         "Cave", "Cloud", "Desert", "Forest", "Gate", "Island", "Lair", "Locus", "Mine", "Mountain", "Plains",
         "Planet", "Power-Plant", "Sphere", "Swamp", "Tower", "Town", "Urza's"};
     return std::any_of(std::begin(names), std::end(names), [&](const char* name) { return subtype == name; });
@@ -362,7 +315,6 @@ bool add_continuous_effect(Battle& b, const continuous_effect& effect) {
         return false;
     b.continuous_effects.push_back(effect);
     b.continuous_effects.back().timestamp = b.next_timestamp++;
-    // Losing its abilities can also stop a permanent from being a creature (Kaito).
     if (operation_layer(effect.change.operation) == layer::type ||
         effect.change.operation == continuous_operation::remove_abilities)
         engine_detail::remove_noncreatures_from_combat(b);
@@ -391,30 +343,43 @@ void expire_continuous_effects(Battle& b) {
     effects.erase(std::remove_if(effects.begin(), effects.end(), expired), effects.end());
 }
 
-bool no_continuous_effects(const Battle& b) {
-    return b.continuous_effects.empty() && !any_characteristic_statics(b);
+static unsigned layers_touching(const Battle& b, const permanent& object) {
+    unsigned layers = 0;
+    for (const auto& effect : b.continuous_effects)
+        if (effect.target_id == 0 || effect.target_id == object.id)
+            layers |= layer_bit(operation_layer(effect.change.operation));
+    for (const auto& player : b.players)
+        for (const auto& source : player.battlefield) {
+            if ((source.source.static_layers() & ~layers) == 0) continue;
+            for (const auto& ability : source.source->statics) {
+                const bool own = ability.affects_self || ability.effect == static_effect::become_creature ||
+                                 ability.effect == static_effect::power_equals_count ||
+                                 ability.effect == static_effect::stats_equal_domain ||
+                                 ability.effect == static_effect::stats_equal_graveyard_types;
+                if (own ? source.id != object.id : ability.affects_attached && source.attached_to != object.id) continue;
+                layers |= static_layers(ability);
+            }
+        }
+    return layers;
 }
 
-static permanent_characteristics characteristics(const Battle& b, const permanent& object,
-                                                bool entering) {
-    if (no_continuous_effects(b)) {
-        auto base = printed(object);
-        base.view.stats = current_stats(object);
-        return std::move(base.view);
-    }
+static permanent_characteristics characteristics(const Battle& b, const permanent& object, bool entering,
+                                                layer last = layer::stat_swap) {
+    const auto wanted = [last](continuous_operation operation) { return operation_layer(operation) <= last; };
     std::vector<layered> effects;
-    std::deque<continuous_change> chosen_changes;   // lane V: statics filled in with their source's choice
-    std::vector<active_static> defining;   // characteristic-defining power (rule 604.3, layer 7a)
-    for (const auto& active : active_statics(b, true)) {
+    std::deque<continuous_change> chosen_changes;
+    std::vector<active_static> defining;
+    for (const auto& active : characteristic_statics(b, (layer_bit(last) << 1) - 1)) {
         const auto& ability = *active.ability;
         const int when = active.source->timestamp;
         if (ability.effect == static_effect::power_equals_count ||
             ability.effect == static_effect::stats_equal_domain ||
             ability.effect == static_effect::stats_equal_graveyard_types)
             defining.push_back(active);
-        if (ability.effect == static_effect::become_creature) {   // lane Y (Kaito): layers 4 and 7b
+        if (ability.effect == static_effect::become_creature) {
             continuous_change change;
             const auto add = [&] {
+                if (!wanted(change.operation)) return;
                 chosen_changes.push_back(change);
                 effects.push_back({&chosen_changes.back(), nullptr, active.source->id});
                 effects.back().timestamp = when;
@@ -430,7 +395,7 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             add();
             continue;
         }
-        if (ability.effect == static_effect::paint_everything) {   // MTGO cube: every permanent, in layer 5
+        if (ability.effect == static_effect::paint_everything) {
             static const target_filter everything{};
             continuous_change change;
             change.operation = continuous_operation::add_colors;
@@ -447,8 +412,6 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
             continue;
         layered effect{&ability.change, nullptr};
         effect.timestamp = when;
-        // Lane V: "protection from the chosen player" and "is the chosen type" read what the source
-        // chose as it entered; with nothing chosen, there is nothing to apply.
         if (ability.change.shield.from_chosen_player || ability.change.chosen_subtype) {
             auto filled = ability.change;
             if (filled.shield.from_chosen_player) {
@@ -480,20 +443,24 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         effects.push_back(effect);
     }
     for (const auto& timed : b.continuous_effects)
-        if (timed.while_source_id == 0 || find_permanent(b, timed.while_source_id)) {
+        if (wanted(timed.change.operation) && (timed.while_source_id == 0 || find_permanent(b, timed.while_source_id))) {
             effects.push_back({&timed.change, &timed.filter, timed.target_id});
             effects.back().timestamp = timed.timestamp;
         }
-    // Keyword counters, and "becomes N/N until end of turn" kept on the permanent itself.
+    const bool needs_board = !defining.empty() || std::any_of(effects.begin(), effects.end(), [](const layered& effect) {
+            return reads_layer(effect, operation_layer(effect.change->operation)) ||
+                   (effect.change->operation == continuous_operation::adjust_stats_per_count &&
+                    effect.change->per_count);
+        });
     for (const auto& player : b.players)
         for (const auto& member : player.battlefield) {
-            if (member.id == 0) continue;
+            if (member.id == 0 || (!needs_board && member.id != object.id)) continue;
             const auto add = [&](continuous_change change, int when) {
                 chosen_changes.push_back(std::move(change));
                 effects.push_back({&chosen_changes.back(), nullptr, member.id});
                 effects.back().timestamp = when;
             };
-            if (!member.counters.empty())
+            if (last >= layer::ability && !member.counters.empty())
                 for (const auto& [kind, granted] : keyword_counters) {
                     if (member.counter_count(kind) == 0) continue;
                     const auto when = member.counter_timestamps.find(kind);
@@ -503,7 +470,7 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
                     add(std::move(change), when == member.counter_timestamps.end() ? member.timestamp : when->second);
                 }
             for (const auto& modifier : member.stat_modifiers) {
-                if (modifier.operation != stat_operation::set) continue;
+                if (last < layer::base_stats || modifier.operation != stat_operation::set) continue;
                 continuous_change change;
                 change.operation = continuous_operation::set_stats;
                 change.stats = modifier.value;
@@ -513,14 +480,6 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     std::stable_sort(effects.begin(), effects.end(),
                      [](const layered& left, const layered& right) { return left.timestamp < right.timestamp; });
 
-    // Dependency order can depend on other permanents. When none of the
-    // selectors reads its own layer, only the requested permanent is needed.
-    // A count reads every permanent, as the earlier layers have made it.
-    const bool needs_board = !defining.empty() || std::any_of(effects.begin(), effects.end(), [](const layered& effect) {
-            return reads_layer(effect, operation_layer(effect.change->operation)) ||
-                   (effect.change->operation == continuous_operation::adjust_stats_per_count &&
-                    effect.change->per_count);
-        });
     std::vector<projection> board;
     board.reserve(needs_board ? b.players[0].battlefield.size() + b.players[1].battlefield.size() : 1);
     std::size_t index = 0;
@@ -544,12 +503,11 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
         return std::move(base.view);
     }
     apply_layer(effects, layer::type, board);
+    if (last == layer::type) return result(board[index]);
     apply_layer(effects, layer::color, board);
+    if (last == layer::color) return result(board[index]);
     apply_layer(effects, layer::ability, board);
-    // Layer 7a: "power is equal to the number of ...", counted with types and abilities applied.
-    // Domain: "power and toughness are each equal to the number of basic land types among lands
-    // you control", with the land types the type layer has given them.
-    // Lhurgoyfs: card types among cards in all graveyards, toughness that number plus `amount`.
+    if (last == layer::ability) return result(board[index]);
     struct definition { std::size_t at; std::int64_t count; bool toughness; int toughness_bonus = 0; };
     std::vector<definition> defined;
     for (const auto& active : defining)
@@ -582,7 +540,7 @@ static permanent_characteristics characteristics(const Battle& b, const permanen
     }
     apply_layer(effects, layer::base_stats, board);
     apply_local_stats(board, stat_operation::adjust, continuous_operation::adjust_stats);
-    for (auto& item : board) {   // +1/+1 and -1/-1 counters (rule 613.4c)
+    for (auto& item : board) {
         const int net = item.object->counter_count("+1/+1") - item.object->counter_count("-1/-1");
         item.power += net;
         item.toughness += net;
@@ -601,25 +559,66 @@ permanent_characteristics entering_characteristics(const Battle& b, const perman
     return characteristics(b, object, true);
 }
 
+current_view::current_view(const Battle& b, const permanent& object)
+    : b_(b), object_(object), touched_(layers_touching(b, object)) {}
+
+const permanent_characteristics& current_view::computed(layer last) const {
+    if (!computed_ || computed_to_ < last) {
+        computed_ = characteristics(b_, object_, false, last);
+        computed_to_ = last;
+    }
+    return *computed_;
+}
+
+bool current_view::has_type(card_type type) const {
+    if (touched_ & layer_bit(layer::type)) return computed(layer::type).has_type(type);
+    return object_.source->has_type(type) && !(type == card_type::creature && loses_creature_type(object_));
+}
+
+bool current_view::has_subtype(const std::string& subtype) const {
+    if (touched_ & layer_bit(layer::type)) return computed(layer::type).has_subtype(subtype);
+    return object_.source->has_subtype(subtype) && (!loses_creature_type(object_) || is_noncreature_subtype(subtype));
+}
+
+color_mask current_view::colors() const {
+    if (touched_ & layer_bit(layer::color)) return computed(layer::color).colors;
+    return printed_colors(object_.source);
+}
+
+bool current_view::has_keyword(keyword ability) const {
+    if (touched_ & layer_bit(layer::ability)) return computed(layer::ability).has_keyword(ability);
+    return object_.source->has_keyword(ability) || has_keyword_counter(object_, ability) ||
+           (object_.dashed && ability == keyword::haste);
+}
+
+const std::vector<protection>& current_view::protections() const {
+    return touched_ & layer_bit(layer::ability) ? computed(layer::ability).protections : object_.source->protections;
+}
+
+bool current_view::printed_abilities() const {
+    return !(touched_ & layer_bit(layer::ability)) || computed(layer::ability).printed_abilities;
+}
+
+combat_stats current_view::stats() const {
+    constexpr unsigned stat_layers =
+        layer_bit(layer::base_stats) | layer_bit(layer::stat_adjustments) | layer_bit(layer::stat_swap);
+    return touched_ & stat_layers ? computed(layer::stat_swap).stats : current_stats(object_);
+}
+
 bool current_has_type(const Battle& b, const permanent& object, card_type type) {
-    return no_continuous_effects(b) ? object.source->has_type(type) :
-        current_characteristics(b, object).has_type(type);
+    return current_view(b, object).has_type(type);
 }
 
 bool current_has_subtype(const Battle& b, const permanent& object, const std::string& subtype) {
-    return no_continuous_effects(b) ? object.source->has_subtype(subtype) :
-        current_characteristics(b, object).has_subtype(subtype);
+    return current_view(b, object).has_subtype(subtype);
 }
 
 bool current_has_keyword(const Battle& b, const permanent& object, keyword ability) {
-    // A dashed permanent's haste is its own (printed()).
-    return no_continuous_effects(b) ? object.source->has_keyword(ability) || has_keyword_counter(object, ability) ||
-                                          (object.dashed && ability == keyword::haste)
-                                    : current_characteristics(b, object).has_keyword(ability);
+    return current_view(b, object).has_keyword(ability);
 }
 
 bool has_printed_abilities(const Battle& b, const permanent& object) {
-    return no_continuous_effects(b) || current_characteristics(b, object).printed_abilities;
+    return current_view(b, object).printed_abilities();
 }
 
 color_mask cost_colors(const mana_cost& cost) {

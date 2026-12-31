@@ -1,7 +1,3 @@
-// Checks traces of random play in Forge (ForgeTraces.java) against this engine: from each state, some way of
-// making the choices the rules leave open must reach the state Forge reached next. See README.md.
-//
-//   compare_forge TRACES [--db cards.db] [--nodes N] [--only SEED] [--verbose]
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "stats.h"
@@ -33,7 +29,7 @@ const card& printed(const permanent& object) {
 }
 std::string shown(const permanent& object) {
     if (object.source->token) return "token";
-    if (!object.manifested && object.source->card_name == "Face-down creature") return "";   // a copy of one has no name
+    if (!object.manifested && object.source->card_name == "Face-down creature") return "";
     return object.manifested ? "facedown" : front(object.source->card_name);
 }
 
@@ -116,7 +112,6 @@ std::string shown_name(const Battle& b, int id) {
     return object ? shown(*object) : "?";
 }
 
-// The object whose card or ability a priority action uses, or 0.
 int used_object(const game_action& action) {
     return std::visit([](const auto& each) -> int {
         using type = std::decay_t<decltype(each)>;
@@ -129,7 +124,6 @@ int used_object(const game_action& action) {
     }, action.payload);
 }
 
-// The spell a prepared creature lets its controller cast: Forge keeps a copy of it in exile.
 std::string prepared_spell(const Battle& b, const game_action& action) {
     const auto* cast = std::get_if<prepared_cast_action>(&action.payload);
     const auto* object = cast ? find_permanent(b, cast->object_id) : nullptr;
@@ -137,14 +131,13 @@ std::string prepared_spell(const Battle& b, const game_action& action) {
 }
 
 struct step_hint {
-    std::string used;                      // the card played or used first; empty: the player passes
-    std::map<int, std::string> attacks;    // unused seats stay empty
-    std::vector<std::pair<int, std::string>> responses;   // who responded, with which card, in order
-    strings attackers, blocks;             // one per combat
+    std::string used;
+    std::map<int, std::string> attacks;
+    std::vector<std::pair<int, std::string>> responses;
+    strings attackers, blocks;
     bool has_attack = false, has_block = false;
 };
 
-// The state with each library in alphabetical order.
 std::string loose_order(const std::string& state) {
     std::string text;
     std::size_t from = 0;
@@ -156,7 +149,6 @@ std::string loose_order(const std::string& state) {
         from = end;
     }
 }
-// Puts the libraries in the order of `state`.
 void adopt_order(Battle& b, const std::string& state) {
     std::size_t from = 0;
     for (auto& p : b.players) {
@@ -175,25 +167,24 @@ struct search {
     const step_hint& hint;
     const std::string& goal;
     int node_cap;
-    std::size_t share = 60;   // matching states to keep
+    std::size_t share = 60;
     int nodes = 0;
     std::vector<Battle> found;
     std::set<std::string> reached;
     std::set<std::string> seen;
     bool capped = false;
-    std::string loose_goal;            // the goal with each library's cards in alphabetical order
-    std::vector<Battle> loose;         // states that differ from the goal only in the order of a library
+    std::string loose_goal;
+    std::vector<Battle> loose;
     int depth = 0;
-    std::size_t responded = 0;   // responses made on the way here
-    int combats = 0;   // attacks declared on the way here
-    bool refused = true;   // the first action was not among the legal ones
+    std::size_t responded = 0;
+    int combats = 0;
+    bool refused = true;
 
     bool at_checkpoint(const Battle& b) const {
         const auto decision = current_decision(b);
         return decision.kind == decision_kind::priority && b.priority.stack.empty() && decision.player == b.active_player &&
                (b.step == turn_step::main1 || b.step == turn_step::main2);
     }
-    // What state_text doesn't show but later turns may depend on.
     static std::string key(const Battle& b) {
         std::ostringstream s;
         for (int turn : b.extra_turns) s << 't' << turn;
@@ -233,7 +224,7 @@ struct search {
         if (!first && at_checkpoint(b)) {
             const auto text = std::to_string(b.active_player) + " " + (b.step == turn_step::main1 ? "1 " : "2 ") + state_text(b);
             refused = false;
-            if (responded != hint.responses.size()) return;   // Forge's players did more on the way
+            if (responded != hint.responses.size()) return;
             if (text == goal) {
                 if (seen.insert(key(b)).second) found.push_back(b);
             } else {
@@ -277,7 +268,6 @@ struct search {
             if (const auto* attack = std::get_if<attack_action>(&action.payload); attack && hint.has_attack) {
                 strings all;
                 for (int id : attack->attacker_ids) all.push_back(shown_name(b, id));
-                // Each combat of the turn: the one Forge declared there. Forge doesn't ask when nothing can attack.
                 const auto at = static_cast<std::size_t>(combats);
                 if (names(all) != (at < hint.attackers.size() ? hint.attackers[at] : "")) continue;
                 ++combats;
@@ -293,7 +283,6 @@ struct search {
             }
             go(action);
         }
-        // The list of blocks is a selection when there are many: declare the one Forge made.
         if (decision.kind == decision_kind::blockers && hint.has_block && !listed_block)
             for (const auto& wanted : hint.blocks) {
                 std::vector<block_choice> blocks;
@@ -316,7 +305,6 @@ struct search {
     }
 };
 
-// What differs between two states, one part per line.
 strings parts_of(const std::string& state) {
     strings parts;
     int seat = 0;
@@ -357,7 +345,7 @@ std::pair<strings, strings> difference(const std::string& forge, const std::stri
     std::set_difference(b.begin(), b.end(), a.begin(), a.end(), std::back_inserter(only_b));
     return {only_a, only_b};
 }
-}  // namespace
+}
 
 int main(int argc, char* argv[]) {
     std::string traces, db = "cards.db", only;
@@ -398,7 +386,7 @@ int main(int argc, char* argv[]) {
             p.library.clear(); p.hand.clear(); p.battlefield.clear(); p.graveyard.clear();
             p.mana = {};
             p.cards_drawn_this_turn = 0;
-            p.turns_started = &p == &b.players[0] ? 2 : 1;   // turn 3 begins
+            p.turns_started = &p == &b.players[0] ? 2 : 1;
         }
         return b;
     };
@@ -437,24 +425,24 @@ int main(int argc, char* argv[]) {
                 permanent object{made, seat};
                 object.summoning_sick = false;
                 object.timestamp = b.next_object_id;
-                object.entered_turn = b.turn_number;   // as Forge sees it
+                object.entered_turn = b.turn_number;
                 if (made.source->loyalty > 0 && made.source->has_type(card_type::planeswalker)) object.counters["loyalty"] = made.source->loyalty;
                 p.battlefield.push_back(object);
             } else if (zone_name == "Hand") p.hand.push_back(made);
             else if (zone_name == "Graveyard") p.graveyard.push_back(made);
-            else p.library.insert(p.library.begin(), made);   // Forge's first library card is the top one
+            else p.library.insert(p.library.begin(), made);
             continue;
         }
         if (word == "do" || word == "same") {
             same = word == "same";
-            auto text = same ? rest.substr(3) : rest;   // "KIND ZONE NAME ## description"
+            auto text = same ? rest.substr(3) : rest;
             last_action = text;
             text = text.substr(text.find(' ') + 1);
             text = text.substr(text.find(' ') + 1);
             hint.used = text.substr(0, text.find(" ## "));
             continue;
         }
-        if (word == "respond") {   // "SEAT KIND ZONE NAME ## description"
+        if (word == "respond") {
             auto text = rest.substr(rest.find(' ', 2) + 1);
             text = text.substr(text.find(' ') + 1);
             hint.responses.push_back({rest[0] - '0', text.substr(0, text.find(" ## "))});
@@ -463,7 +451,6 @@ int main(int argc, char* argv[]) {
         if (word == "attack") { hint.has_attack = true; hint.attackers.push_back(names(split(rest, '^'))); continue; }
         if (word == "block") { hint.has_block = true; hint.blocks.push_back(names(split(rest, '^'))); continue; }
         if (word != "state" && word != "over") continue;
-        // "state TURN SEAT MAIN text"
         auto goal = word == "over" ? line : rest.substr(rest.find(' ') + 1);
         while (!goal.empty() && goal.back() == ' ') goal.pop_back();
         if (steps == 0) {
@@ -493,7 +480,6 @@ int main(int argc, char* argv[]) {
                     state.players[active].mana = {4, 4, 4, 4, 4, 4};
                     if (seed > 0) state.rng.seed(static_cast<unsigned>(seed));
                     search look{hint, goal, node_cap};
-                    // A fair share for each state, so that no early choice crowds out the others.
                     look.share = std::max<std::size_t>(2, 60 / states.size());
                     look.loose_goal = loose_order(goal);
                     look.visit(state, true);

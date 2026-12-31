@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 2 cube cards that make choices as they resolve: Show and Tell,
-// Frantic Search and Reanimate.
 #include "game_actions.h"
 #include "zones.h"
 #include "test_support.h"

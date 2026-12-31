@@ -34,7 +34,6 @@ std::vector<draw_candidate> candidates(const Battle& b, const draw_batch& batch)
     };
     for (const auto& timed : b.timed_draw_rules)
         if (timed.player == player) add({draw_rule_location::timed, timed.id}, timed.rule, timed.source);
-    // Lane W: this draw would be the first card the player draws in their own draw step.
     const bool first_draw_step_draw = b.step == turn_step::draw && b.active_player == player &&
                                       drawing.draw_step_draw_turn != b.turn_number;
     for (int controller : {0, 1}) {
@@ -76,8 +75,6 @@ void take_ordinary_draw(Battle& b) {
     const bool root = batch.derived_draws.empty();
     take_draw(batch);
     if (!draw_card(b, batch.player) && root && batch.options.empty()) {
-        // Another identical draw from the same empty library cannot change
-        // the outcome or expose any newly applicable replacement.
         batch.remaining = 0;
     }
 }
@@ -100,13 +97,11 @@ void apply_replacement(Battle& b, const draw_candidate& candidate) {
         case draw_rule_kind::win_with_empty_library:
             finish_game(b, player);
             break;
-        case draw_rule_kind::create_token:   // lane W: the source's controller creates the tokens
+        case draw_rule_kind::create_token:
             if (const permanent* source = find_permanent(b, candidate.key.source_id))
                 create_tokens(b, source->controller, candidate.rule.token, candidate.rule.amount, false, false, true);
             break;
         case draw_rule_kind::draw_two:
-            // Keep the history on each child. Sibling draws resolve in order
-            // and may see changes from the first draw.
             history.push_back(candidate.key);
             batch.derived_draws.push_back(history);
             batch.derived_draws.push_back(std::move(history));
@@ -152,8 +147,6 @@ bool replace_next_draw(Battle& b, int player, draw_rule rule, std::string source
 
 void engine_detail::draw_cards(Battle& b, int player, int count) {
     if (!valid_player(player) || count <= 0 || pending_game_event(b) || b.step == turn_step::game_over) return;
-    // Lane W (Quantum Riddler): "if you would draw one or more cards, you draw that many cards plus
-    // one instead", judged as the draw begins.
     count += extra_draws(b, player);
     b.pending_draws = draw_batch{player, count};
     resume_draws(b);
@@ -170,8 +163,6 @@ void engine_detail::resume_draws(Battle& b) {
             return;
         }
         if (b.players[batch.player].cards_drawn_this_turn >= draws_allowed_per_turn(b, batch.player)) {
-            // "Can't draw more than one card each turn": the draw doesn't happen, so nothing can
-            // replace it either (rule 101.2).
             take_draw(batch);
             continue;
         }
@@ -200,7 +191,6 @@ bool engine_detail::answer_draw_choice(Battle& b, int selection) {
     b.pending_event_choice.reset();
     const auto options = std::exchange(batch.options, {});
     if (static_cast<std::size_t>(selection) == options.size()) {
-        // A later draw may still use the optional replacement that was declined.
         take_draw(batch);
         draw_card(b, batch.player);
     } else {

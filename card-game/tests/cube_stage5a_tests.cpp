@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 5 part 1 cube cards: the first static abilities.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "library_look.h"
@@ -48,7 +47,6 @@ void test_thalia(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     report(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) > 0, name, "creature spells cost the same");
     resolve_pending(f.b);
-    // Its controller's own noncreature spells cost more too.
     f.b.active_player = 1;
     engine_detail::grant_priority(f.b, 1);
     report(!f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(0)}), name,
@@ -63,17 +61,14 @@ void test_dragons_rage_channeler(const std::vector<card>& deck, const std::vecto
     report(f.power(channeler) == 1 && f.toughness(channeler) == 1 &&
                !current_has_keyword(f.b, f.at(channeler), keyword::flying),
            name, "a 1/1 without delirium");
-    // A creature spell doesn't surveil.
     CHECK(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) > 0);
     resolve_pending(f.b);
     report(!library_look_for(f.b, 0), name, "not for a creature spell");
-    // An opponent's noncreature spell doesn't either.
     engine_detail::grant_priority(f.b, 1);
     CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(0)}) > 0);
     resolve_pending(f.b);
     report(!library_look_for(f.b, 0) && !library_look_for(f.b, 1), name, "not for an opponent's spell");
     engine_detail::grant_priority(f.b, 0);
-    // A noncreature spell surveils 1: the top card can go to the graveyard.
     const int top = put_on_library_top(f.b, 0, f.get("Sol Ring"));
     CHECK(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}) > 0);
     resolve_pending(f.b);
@@ -82,19 +77,17 @@ void test_dragons_rage_channeler(const std::vector<card>& deck, const std::vecto
            "surveils 1 when you cast a noncreature spell");
     CHECK(view && choose_library_look(f.b, 0, view->request_id, {{}, {}, {top}}));
     resolve_pending(f.b);
-    // Graveyard: Sol Ring (artifact) and Lightning Bolt (instant): two types.
     report(!has_delirium(f.b, 0) && f.power(channeler) == 1, name, "two card types aren't delirium");
     add_to_graveyard(f.b, 0, f.get("Forest"));
     add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     report(f.power(channeler) == 3 && f.toughness(channeler) == 3 &&
                current_has_keyword(f.b, f.at(channeler), keyword::flying),
            name, "delirium: +2/+2 and flying");
-    const int bear = f.field(0, "Grizzly Bear");   // able to attack, unlike the one just cast
+    const int bear = f.field(0, "Grizzly Bear");
     advance_to(f.b, turn_step::declare_attackers);
     report(must_attack(f.b, f.at(channeler)) && !declare_attackers(f.b, {f.index_of(0, bear)}), name,
            "delirium: attacks each combat if able");
     report(declare_attackers(f.b, {f.index_of(0, channeler)}), name, "attacking with it is enough");
-    // Without delirium it may stay home.
     fixture g(deck, all);
     g.b.players[0].graveyard.clear();
     g.field(0, name);
@@ -130,12 +123,11 @@ void test_goblin_rabblemaster(const std::vector<card>& deck, const std::vector<c
     resolve_pending(f.b);
     report(f.power(rabblemaster) == 3 && f.toughness(rabblemaster) == 2, name,
            "+1/+0 for each other attacking Goblin (not the Bear)");
-    // A second token next turn: +2/+0, and only until end of turn.
     f.next_upkeep_of(0);
     report(f.power(rabblemaster) == 2, name, "only until end of turn");
     advance_to(f.b, turn_step::begin_combat);
     resolve_pending(f.b);
-    f.field(0, "Goblin");   // a third Goblin, which will stay home tapped
+    f.field(0, "Goblin");
     const auto goblins = f.goblin_tokens(0);
     CHECK(goblins.size() == 3);
     if (goblins.size() != 3) return;
@@ -151,10 +143,10 @@ void test_fastbond(const std::vector<card>& deck, const std::vector<card>& all) 
     const std::string name = "Fastbond";
     fixture f(deck, all);
     f.b.players[0].hand.clear();
-    f.field(1, name);   // an opponent's doesn't help you
+    f.field(1, name);
     CHECK(f.play_land("Forest"));
     report(!f.play_land("Forest"), name, "only its controller plays more lands");
-    f.field(0, "Grove Steward");   // a second land from elsewhere: the opponent's Fastbond ignores it
+    f.field(0, "Grove Steward");
     const int their_life = f.b.players[1].life;
     CHECK(f.play_land("Forest"));
     resolve_pending(f.b);

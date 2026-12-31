@@ -1,4 +1,5 @@
 #include "effects.h"
+#include "battle.h"
 #include "continuous_effects.h"
 #include "protection.h"
 #include "static_abilities.h"
@@ -48,7 +49,7 @@ std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::v
     if (!rule) return modes.empty() ? std::optional<std::vector<int>>{std::vector<int>{}} : std::nullopt;
     const int chosen = static_cast<int>(modes.size());
     if (chosen < rule->choose_min || chosen > rule->choose_max) return std::nullopt;
-    if (rule->max_is_x && chosen > std::max(x, 0)) return std::nullopt;   // lane U: "choose up to X"
+    if (rule->max_is_x && chosen > std::max(x, 0)) return std::nullopt;
     std::sort(modes.begin(), modes.end());
     for (std::size_t i = 0; i < modes.size(); ++i) {
         if (modes[i] < 1 || modes[i] > rule->count) return std::nullopt;
@@ -60,9 +61,8 @@ std::optional<std::vector<int>> sorted_modes(const card::mode_rule* rule, std::v
 std::vector<std::vector<int>> mode_choices(const card::mode_rule* rule, std::size_t limit, int x) {
     if (!rule) return {{}};
     std::vector<std::vector<int>> result;
-    const int most = rule->max_is_x ? std::min(rule->choose_max, std::max(x, 0)) : rule->choose_max;   // lane U
+    const int most = rule->max_is_x ? std::min(rule->choose_max, std::max(x, 0)) : rule->choose_max;
     for (int k = std::max(rule->choose_min, 0); k <= most && result.size() < limit; ++k) {
-        // Nondecreasing sequences of k modes; strictly increasing without repeats.
         std::vector<int> pick;
         const std::function<void(int)> extend = [&](int from) {
             if (result.size() >= limit) return;
@@ -89,19 +89,17 @@ std::vector<target_spec> targets_needed(const card& c, effect_event when, int ab
         if (!engine_detail::is_chosen_target(e.target)) continue;
         target_spec spec{e.target, e.filter, e.filter.another ? source_object_id : 0, source_object_id,
                          printed_colors(c), when == effect_event::cast, e.target_optional, e.target_group};
-        spec.source_instant = when == effect_event::cast && c.has_type(card_type::instant);   // lane U
-        spec.group_mana_value = e.group_mana_value;   // lane Y
+        spec.source_instant = when == effect_event::cast && c.has_type(card_type::instant);
+        spec.group_mana_value = e.group_mana_value;
         spec.own_trigger = e.action == effect_action::copy_trigger;
-        spec.graveyard_this_turn = e.graveyard_this_turn;   // MTGO cube
-        spec.owner_controls_previous = e.action == effect_action::weld && is_graveyard_card_target(e.target);   // lane Y
+        spec.graveyard_this_turn = e.graveyard_this_turn;
+        spec.owner_controls_previous = e.action == effect_action::weld && is_graveyard_card_target(e.target);
         if (e.targets_x) {
-            // "X target lands": X of them (`divided_targets` carries X), all different.
             spec.group = divided_target_group;
             for (std::size_t n = 0; n < divided_targets; ++n) specs.push_back(spec);
             continue;
         }
         if (e.divided) {
-            // Different objects, each named once (rule 115.3); none is a legal choice ("any number").
             spec.group = divided_target_group;
             spec.optional = divided_targets == 0;
             for (std::size_t n = 0; n < std::max<std::size_t>(divided_targets, 1); ++n) specs.push_back(spec);
@@ -135,7 +133,6 @@ bool division_fits(const card& c, effect_event when, int ability_index, const st
     if (!divided) return division.empty();
     const int total = divided->amount_is_x ? x : divided->amount;
     if (division.empty()) {
-        // One target, which gets everything: at least 1 (rule 601.2d), or none chosen at all.
         std::size_t at = 0;
         for (std::size_t i : instruction_order(c, when, ability_index, modes)) {
             const effect& e = c.effects[i];
@@ -159,67 +156,104 @@ bool contains(const std::vector<T>& items, T item) {
     return std::find(items.begin(), items.end(), item) != items.end();
 }
 
-std::optional<int> stat_value(const filter_subject& subject, filter_stat stat) {
+struct described_subject {
+    const filter_subject& subject;
+    bool has_type(card_type type) const { return contains(subject.types, type); }
+    bool has_subtype(const std::string& subtype) const {
+        return subject.subtypes ? contains(*subject.subtypes, subtype) : subject.printed && subject.printed->has_subtype(subtype);
+    }
+    bool has_keyword(keyword ability) const {
+        return subject.keywords ? contains(*subject.keywords, ability) : subject.printed && subject.printed->has_keyword(ability);
+    }
+    color_mask colors() const { return subject.colors; }
+    int mana_value() const { return subject.mana_value; }
+    std::optional<int> power() const { return subject.power; }
+    std::optional<int> toughness() const { return subject.toughness; }
+    const card* printed() const { return subject.printed; }
+    int controller() const { return subject.controller; }
+    std::optional<bool> tapped() const { return subject.tapped; }
+    std::optional<bool> attacking() const { return subject.attacking; }
+    int plus_one_counters() const { return subject.plus_one_counters; }
+};
+
+struct battlefield_subject {
+    current_view view;
+    const permanent& object;
+    bool has_type(card_type type) const { return view.has_type(type); }
+    bool has_subtype(const std::string& subtype) const { return view.has_subtype(subtype); }
+    bool has_keyword(keyword ability) const { return view.has_keyword(ability); }
+    color_mask colors() const { return view.colors(); }
+    int mana_value() const { return object.source->mana_value(); }
+    std::optional<int> power() const {
+        return has_type(card_type::creature) ? std::optional<int>(view.stats().power) : std::nullopt;
+    }
+    std::optional<int> toughness() const {
+        return has_type(card_type::creature) ? std::optional<int>(view.stats().toughness) : std::nullopt;
+    }
+    const card* printed() const { return &object.source.get(); }
+    int controller() const { return object.controller; }
+    std::optional<bool> tapped() const { return object.tapped; }
+    std::optional<bool> attacking() const { return object.attacking; }
+    int plus_one_counters() const { return object.counter_count("+1/+1"); }
+};
+
+template <class Subject>
+std::optional<int> stat_value(const Subject& subject, filter_stat stat) {
     switch (stat) {
-        case filter_stat::mana_value: return subject.mana_value;
-        case filter_stat::power: return subject.power;
-        case filter_stat::toughness: return subject.toughness;
-        case filter_stat::power_plus_toughness:
-            if (!subject.power || !subject.toughness) return std::nullopt;
-            return *subject.power + *subject.toughness;
+        case filter_stat::mana_value: return subject.mana_value();
+        case filter_stat::power: return subject.power();
+        case filter_stat::toughness: return subject.toughness();
+        case filter_stat::power_plus_toughness: {
+            const auto power = subject.power(), toughness = subject.toughness();
+            if (!power || !toughness) return std::nullopt;
+            return *power + *toughness;
+        }
     }
     return std::nullopt;
 }
 
-bool matches_alternative(const target_alternative& alternative, const filter_subject& subject, int chooser) {
-    for (card_type type : alternative.types)
-        if (!contains(subject.types, type)) return false;
-    for (card_type type : alternative.excluded_types)
-        if (contains(subject.types, type)) return false;
-    const auto has_supertype = [&](card_supertype supertype) {
-        return subject.printed && subject.printed->has_supertype(supertype);
-    };
-    if (!std::all_of(alternative.supertypes.begin(), alternative.supertypes.end(), has_supertype) ||
-        std::any_of(alternative.excluded_supertypes.begin(), alternative.excluded_supertypes.end(), has_supertype))
+template <class Subject>
+bool matches_alternative(const target_alternative& alternative, const Subject& subject, int chooser) {
+    const auto all = [](const auto& wanted, const auto& has) { return std::all_of(wanted.begin(), wanted.end(), has); };
+    const auto none = [](const auto& unwanted, const auto& has) { return std::none_of(unwanted.begin(), unwanted.end(), has); };
+    if (alternative.controller == filter_controller::you && subject.controller() != chooser) return false;
+    if (alternative.controller == filter_controller::opponent && (chooser < 0 || subject.controller() != 1 - chooser))
         return false;
-    if ((subject.colors & alternative.colors) != alternative.colors ||
-        (subject.colors & alternative.excluded_colors) != 0)
-        return false;
-    for (const stat_bound& bound : alternative.bounds) {
+    if (alternative.tapped && subject.tapped() != alternative.tapped) return false;
+    if (alternative.attacking && subject.attacking() != alternative.attacking) return false;
+    const card* printed = subject.printed();
+    if (alternative.token && (!printed || printed->token != *alternative.token)) return false;
+    const auto has_supertype = [&](card_supertype supertype) { return printed && printed->has_supertype(supertype); };
+    if (!all(alternative.supertypes, has_supertype) || !none(alternative.excluded_supertypes, has_supertype)) return false;
+    if (alternative.exact_cost && (!printed || !(printed->cost == *alternative.exact_cost))) return false;
+    if (alternative.plus_one_counter && subject.plus_one_counters() <= 0) return false;
+    const auto has_type = [&](card_type type) { return subject.has_type(type); };
+    if (!all(alternative.types, has_type) || !none(alternative.excluded_types, has_type)) return false;
+    const auto has_subtype = [&](const std::string& subtype) { return subject.has_subtype(subtype); };
+    if (!all(alternative.subtypes, has_subtype) || !none(alternative.excluded_subtypes, has_subtype)) return false;
+    if (alternative.colors != 0 || alternative.excluded_colors != 0 || alternative.colored) {
+        const color_mask colors = subject.colors();
+        if ((colors & alternative.colors) != alternative.colors || (colors & alternative.excluded_colors) != 0 ||
+            (alternative.colored && (colors != 0) != *alternative.colored))
+            return false;
+    }
+    if (!all(alternative.keywords, [&](keyword ability) { return subject.has_keyword(ability); })) return false;
+    if (alternative.toughness_over_power) {
+        const auto power = subject.power(), toughness = subject.toughness();
+        if (!power || !toughness || *toughness <= *power) return false;
+    }
+    return all(alternative.bounds, [&](const stat_bound& bound) {
         const auto value = stat_value(subject, bound.stat);
-        if (!value || (bound.at_most ? *value > bound.limit : *value < bound.limit)) return false;
-    }
-    if (alternative.controller == filter_controller::you && subject.controller != chooser) return false;
-    if (alternative.controller == filter_controller::opponent &&
-        (chooser < 0 || subject.controller != 1 - chooser)) return false;
-    if (alternative.tapped && subject.tapped != alternative.tapped) return false;
-    if (alternative.token && (!subject.printed || subject.printed->token != *alternative.token)) return false;
-    if (alternative.attacking && subject.attacking != alternative.attacking) return false;
-    for (const auto& subtype : alternative.subtypes)
-        if (subject.subtypes ? !contains(*subject.subtypes, subtype)
-                             : !subject.printed || !subject.printed->has_subtype(subtype))
-            return false;
-    for (const auto& subtype : alternative.excluded_subtypes)   // MTGO cube
-        if (subject.subtypes ? contains(*subject.subtypes, subtype)
-                             : subject.printed && subject.printed->has_subtype(subtype))
-            return false;
-    if (alternative.colored && (subject.colors != 0) != *alternative.colored) return false;   // lane P
-    // Lane R: the printed mana cost, exactly (a face's own; a card with none counts as {0}).
-    if (alternative.exact_cost && (!subject.printed || !(subject.printed->cost == *alternative.exact_cost)))
-        return false;
-    if (alternative.plus_one_counter && subject.plus_one_counters <= 0) return false;   // lane X
-    if (alternative.toughness_over_power &&
-        (!subject.power || !subject.toughness || *subject.toughness <= *subject.power))
-        return false;
-    for (keyword ability : alternative.keywords) {
-        const auto& keywords = subject.keywords ? *subject.keywords
-                             : subject.printed  ? subject.printed->keywords
-                                                : std::vector<keyword>{};
-        if (!contains(keywords, ability)) return false;
-    }
-    return true;
+        return value && (bound.at_most ? *value <= bound.limit : *value >= bound.limit);
+    });
 }
 
+template <class Subject>
+bool matches_any(const target_filter& filter, const Subject& subject, int chooser) {
+    return std::any_of(filter.alternatives.begin(), filter.alternatives.end(), [&](const auto& alternative) {
+        return matches_alternative(alternative, subject, chooser);
+    });
+}
 }
 
 filter_subject card_filter_subject(const card& source, int controller, int x) {
@@ -227,7 +261,7 @@ filter_subject card_filter_subject(const card& source, int controller, int x) {
     subject.types = source.types;
     subject.printed = &source;
     subject.colors = printed_colors(source);
-    subject.mana_value = source.mana_value() + x * source.cost.x_count;   // rules 202.3e, 709.4b
+    subject.mana_value = source.mana_value() + x * source.cost.x_count;
     if (source.has_type(card_type::creature)) {
         subject.power = source.power;
         subject.toughness = source.toughness;
@@ -280,7 +314,7 @@ filter_subject permanent_filter_subject(const Battle& b, const permanent& object
     subject.controller = object.controller;
     subject.tapped = object.tapped;
     subject.attacking = object.attacking;
-    subject.plus_one_counters = object.counter_count("+1/+1");   // lane X
+    subject.plus_one_counters = object.counter_count("+1/+1");
     return subject;
 }
 
@@ -288,18 +322,18 @@ int controlled_matching(const Battle& b, int player, const target_filter& filter
     int count = 0;
     for (const auto& object : b.players[player].battlefield)
         if ((!filter.another || object.id != source_id) &&
-            matches_filter(filter, permanent_filter_subject(b, object), player))
+            matches_filter(filter, b, object, player))
             ++count;
     return count;
 }
 
 namespace {
-filter_subject permanent_subject(const Battle& b, const permanent& object) {
-    return permanent_filter_subject(b, object);
-}
-
 bool passes(const target_filter& filter, const filter_subject& subject, int chooser) {
     return filter.empty() || matches_filter(filter, subject, chooser);
+}
+
+bool passes(const target_filter& filter, const Battle& b, const permanent& object, int chooser) {
+    return filter.empty() || matches_filter(filter, b, object, chooser);
 }
 
 bool is_creature(const Battle& b, const permanent& object) {
@@ -339,8 +373,6 @@ bool finds_spell(const Battle& b, const target_spec& spec, int controller, int r
     });
 }
 
-// An activated or triggered ability on the stack (mana abilities never are).
-// `trigger_of` (lane Y): only a triggered ability this player controls (-1: any ability).
 bool finds_ability(const Battle& b, int required_id = 0, int trigger_of = -1) {
     return std::any_of(b.priority.stack.begin(), b.priority.stack.end(), [&](const stack_entry& entry) {
         return entry.id > 0 && entry.kind != stack_entry_kind::spell &&
@@ -355,24 +387,18 @@ bool finds_exiled_card(const Battle& b, const target_spec& spec, int controller,
     });
 }
 
-// Whether shroud, hexproof or protection keeps `controller`'s spell or ability from targeting it.
 bool refuses_target(const Battle& b, const target_spec& spec, const permanent& object, int controller) {
-    // Shroud: no one may target it. Hexproof: its controller's opponents may not (rule 702.11).
     if (current_has_keyword(b, object, keyword::shroud)) return true;
     if (controller >= 0 && controller != object.controller && current_has_keyword(b, object, keyword::hexproof))
         return true;
-    // Protection: not the target of spells or abilities from sources with the quality (702.16b). A source that
-    // has left has the colors it last had (rule 608.2h).
     source_qualities quality{static_cast<color_mask>(spec.source_colors | painted_colors(b)), controller, spec.source_is_spell, spec.source_instant};
     if (spec.source_object_id > 0 && !spec.source_is_spell) {
-        const auto left = b.last_known_colors.find(spec.source_object_id);
         if (const permanent* source = find_permanent(b, spec.source_object_id)) quality = permanent_qualities(b, *source);
-        else if (left != b.last_known_colors.end()) quality.colors = left->second;
+        else if (const last_known* left = last_known_of(b, spec.source_object_id)) quality.colors = left->colors;
     }
     if (has_protection_from(b, object, quality)) return true;
-    // Protection from a player covers the abilities they control, whoever has the source now (rule 702.16k).
-    const auto shields = current_characteristics(b, object).protections;
-    return std::any_of(shields.begin(), shields.end(),
+    const current_view view(b, object);
+    return std::any_of(view.protections().begin(), view.protections().end(),
                        [&](const protection& shield) { return shield.player >= 0 && shield.player == controller; });
 }
 
@@ -380,26 +406,25 @@ bool permanent_qualifies(const Battle& b, const target_spec& spec, const permane
     const bool kind_allows = ((spec.kind == target_kind::permanent || spec.kind == target_kind::spell_or_permanent) && object.id > 0) ||
                              ((spec.kind == target_kind::any || spec.kind == target_kind::creature) &&
                               is_creature(b, object)) ||
-                             // "Any target" is a creature, a player or a planeswalker (rule 115.4).
                              (spec.kind == target_kind::any && current_has_type(b, object, card_type::planeswalker));
     if (spec.excluded_id != 0 && object.id == spec.excluded_id) return false;
     if (!spec.settled && refuses_target(b, spec, object, controller)) return false;
-    // Lane R: a permanent's ability with "mana value X or less": X is its source's (the X its spell was
-    // cast with, as it last existed if it has left: kicker {X}).
     if (spec.filter.uses_x() && spec.source_object_id > 0) {
         const permanent* x_source = find_permanent(b, spec.source_object_id);
-        const auto known = b.last_known_x.find(spec.source_object_id);
-        const int x = x_source ? x_source->x : known != b.last_known_x.end() ? known->second : 0;
-        return kind_allows && passes(spec.filter.with_x(x), permanent_subject(b, object), controller);
+        const last_known* known = last_known_of(b, spec.source_object_id);
+        const int x = x_source ? x_source->x : known ? known->x : 0;
+        return kind_allows && passes(spec.filter.with_x(x), b, object, controller);
     }
-    return kind_allows && passes(spec.filter, permanent_subject(b, object), controller);
+    return kind_allows && passes(spec.filter, b, object, controller);
 }
 }
 
 bool matches_filter(const target_filter& filter, const filter_subject& subject, int chooser) {
-    return std::any_of(filter.alternatives.begin(), filter.alternatives.end(), [&](const auto& alternative) {
-        return matches_alternative(alternative, subject, chooser);
-    });
+    return matches_any(filter, described_subject{subject}, chooser);
+}
+
+bool matches_filter(const target_filter& filter, const Battle& b, const permanent& object, int chooser) {
+    return !filter.empty() && matches_any(filter, battlefield_subject{current_view(b, object), object}, chooser);
 }
 
 bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, int controller) {
@@ -417,7 +442,7 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
     if (kind == target_kind::ability)
         return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
                finds_ability(b, t.stack_id, spec.own_trigger ? controller : -1);
-    if (kind == target_kind::spell_or_ability)   // lane X
+    if (kind == target_kind::spell_or_ability)
         return t.stack_id > 0 && t.player_index == -1 && t.permanent_index == -1 &&
                (finds_ability(b, t.stack_id) || finds_spell(b, spec, controller, t.stack_id));
     if (kind == target_kind::spell || (kind == target_kind::spell_or_permanent && t.stack_id > 0)) {
@@ -425,7 +450,6 @@ bool is_valid_target(const Battle& b, const target_spec& spec, const target& t, 
                finds_spell(b, spec, controller, t.stack_id);
     }
     if (t.stack_id != 0 || t.player_index < 0 || t.player_index > 1) return false;
-    // A player with protection from everything can't be targeted (rule 702.16b).
     if (!spec.settled && t.permanent_index == -1 && b.players[t.player_index].protection_from_everything) return false;
     if (t.permanent_index == -1)
         return kind == target_kind::any || kind == target_kind::player ||
@@ -443,7 +467,7 @@ std::optional<std::vector<stack_target>> capture_targets(
     captured.reserve(selections.size());
     for (std::size_t i = 0; i < specs.size(); ++i) {
         const auto& selection = selections[i];
-        if (specs[i].optional && engine_detail::no_target(selection)) {   // "up to": left unchosen
+        if (specs[i].optional && engine_detail::no_target(selection)) {
             captured.push_back({});
             continue;
         }
@@ -460,20 +484,18 @@ std::optional<std::vector<stack_target>> capture_targets(
             const auto& object = b.players[selection.player_index].battlefield[selection.permanent_index];
             captured.push_back({-1, object.id});
         }
-        // Lane Y (Goblin Welder): "target artifact card in that player's graveyard".
         if (specs[i].owner_controls_previous) {
             const permanent* previous = i > 0 ? find_permanent(b, captured[i - 1].permanent_id) : nullptr;
             const auto location = engine_detail::locate_card(b, captured[i].graveyard_id);
             if (!previous || !location || location->player != previous->controller) return std::nullopt;
         }
-        if (specs[i].group_mana_value >= 0) {   // lane Y: "with total mana value N or less"
+        if (specs[i].group_mana_value >= 0) {
             int total = 0;
             for (std::size_t j = 0; j <= i; ++j)
                 if (specs[j].group == specs[i].group)
                     if (const permanent* each = find_permanent(b, captured[j].permanent_id)) total += each->source->mana_value();
             if (total > specs[i].group_mana_value) return std::nullopt;
         }
-        // One word "target" can't name the same object twice (rule 115.3).
         for (std::size_t j = 0; j < i; ++j)
             if (specs[j].group != 0 && specs[j].group == specs[i].group && !engine_detail::no_target(captured[j]) &&
                 captured[j].player_index == captured[i].player_index && captured[j].permanent_id == captured[i].permanent_id &&
@@ -485,7 +507,6 @@ std::optional<std::vector<stack_target>> capture_targets(
 }
 
 bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, int controller) {
-    // Lane Y (Goblin Welder): one player needs both the permanent and the card in their graveyard.
     for (std::size_t i = 1; i < specs.size(); ++i) {
         if (!specs[i].owner_controls_previous) continue;
         const bool found = std::any_of(std::begin(b.players), std::end(b.players), [&](const Player& player) {
@@ -499,7 +520,7 @@ bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, i
         if (!found) return false;
     }
     return std::all_of(specs.begin(), specs.end(), [&](const target_spec& spec) {
-        if (spec.optional) return true;   // "up to": none is a legal choice
+        if (spec.optional) return true;
         const target_kind kind = spec.kind;
         if (is_graveyard_card_target(kind)) return finds_graveyard_card(b, spec, controller);
         if (kind == target_kind::exile_card) return finds_exiled_card(b, spec, controller);
@@ -507,8 +528,6 @@ bool has_legal_targets(const Battle& b, const std::vector<target_spec>& specs, i
         if (kind == target_kind::spell_or_permanent && finds_spell(b, spec, controller)) return true;
         if (kind == target_kind::ability) return finds_ability(b, 0, spec.own_trigger ? controller : -1);
         if (kind == target_kind::spell_or_ability) return finds_ability(b) || finds_spell(b, spec, controller);
-        // A player is a legal choice unless it has protection from everything (rule 702.16b), as
-        // is_valid_target decides: "target opponent" with that opponent protected has no legal target.
         const auto player_qualifies = [&](int player) {
             return !b.players[player].protection_from_everything &&
                    (kind == target_kind::any || kind == target_kind::player ||

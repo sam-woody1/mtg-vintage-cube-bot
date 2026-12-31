@@ -4,7 +4,6 @@
 #endif
 #include "leaving_h.h"
 #include <chrono>
-// Random cube games. At each decision of A, every card A can't know is replaced; what A is offered must not change.
 static std::string text(const Battle& b, int a) {
   std::ostringstream o;
   for (auto& x : legal_game_actions(b, a)) o << format_game_action(x) << "\n";
@@ -21,7 +20,6 @@ static std::string text(const Battle& b, int a) {
 void run(D deck, D all) {
   std::vector<card> cube; { std::set<std::string> n; for (auto& c : all) if (!c.is_face && !c.token && n.insert(c.card_name).second) cube.push_back(c); }
   (void)deck;
-  // extra weight for the cards that deal with hidden things
   const std::set<std::string> hot{"Brainstorm","Show and Tell","Balance","Memory Jar","Timetwister","Doomsday","Shelldock Isle","Headliner Scarlett","Abhorrent Oculus","Tamiyo, Collector of Tales","Karn, Scion of Urza","Phyrexian Revoker","Anointed Peacekeeper","Deep-Cavern Bat","Bolas's Citadel","Jace, the Mind Sculptor","Goblin Welder","Dauthi Voidwalker","Elite Spellbinder","Tidehollow Sculler","Thoughtseize","Gitaxian Probe","Mishra's Bauble","Urza's Bauble","Oath of Druids","Sneak Attack","Fallen Shinobi","Kaito, Bane of Nightmares","Phyrexian Metamorph","Mox Diamond","Chrome Mox","Cloak and Dagger, Entwined"};
   std::vector<card> hots; for (auto& c : cube) if (hot.count(c.card_name)) hots.push_back(c);
   long steps = 0, checked = 0, diff = 0, wrong = 0; std::map<std::string, int> kinds; 
@@ -35,7 +33,6 @@ void run(D deck, D all) {
         if (k.kind == decision_kind::priority && r() % 2) b.players[k.player].mana = mana_pool{6, 6, 6, 6, 6, 6};
         const int a = k.player, o = 1 - a;
         if (!text(b, o).empty()) { ++wrong; std::cout << "view for the wrong player, kind " << int(k.kind) << "\n"; }
-        // A move barred to end a loop depends on the whole position being the same, hidden cards too (endless_loops.h).
         if (!b.barred_results && (n % 2 == 0 || k.kind != decision_kind::priority)) {
           Battle c = b; ++checked; const auto kh = known_hand_cards(b, a); auto K = [](const std::vector<int>& v, int id) { return std::count(v.begin(), v.end(), id) > 0; };
           std::set<int> shown; if (auto v = hand_choice_for(b, a)) for (auto& e : v->cards) shown.insert(e.object_id); if (auto v = event_choice_for(b, a)) if (v->kind == event_choice_kind::exiled_card) for (auto& e : v->options) shown.insert(e.source_id); if (auto v = library_look_for(b, a)) for (auto& e : v->cards) shown.insert(e.object_id);

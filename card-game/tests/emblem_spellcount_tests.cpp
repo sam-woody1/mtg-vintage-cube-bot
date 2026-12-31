@@ -1,8 +1,3 @@
-// Engine tests for Stage 7 part 4 (lane L): modal triggered abilities, "attach it to the token",
-// amounts read from the event (a spell's mana value, life gained), casting a card as an ability
-// resolves, the retrace and "gain control of those permanents" emblems, a library's top card and
-// a whole library, two piles, doubled tokens, a copy of a permanent spell, and Classes.
-// Fixture cards 420-428.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -31,7 +26,6 @@ const mana_pool white = pool_of(1, 0, 0, 0, 0, 0);
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
     int life(int who) const { return b.players[who].life; }
-    // A planeswalker put straight onto the battlefield with this much loyalty.
     int walker(const std::string& name, int loyalty) {
         const int id = field(0, name);
         find_permanent(b, id)->counters["loyalty"] = loyalty;
@@ -43,7 +37,6 @@ struct fixture : game_fixture {
         b.players[0].mana = pool;
         return apply_game_action(b, {0, activate_action{source, index, std::move(targets), {}}});
     }
-    // Player 0 puts the first pending trigger on the stack.
     bool place(std::vector<target> targets, std::vector<int> modes = {}) {
         return apply_game_action(b, {0, trigger_action{0, std::move(targets), {}, std::move(modes)}});
     }
@@ -67,7 +60,6 @@ struct fixture : game_fixture {
             if (std::holds_alternative<T>(action.payload)) ++found;
         return found;
     }
-    // Every listed action is legal and survives being written as text.
     bool listing_sound() const {
         const auto actions = legal_game_actions(b);
         for (const auto& action : actions) {
@@ -85,18 +77,18 @@ void test_modal_trigger(const std::vector<card>& deck, const std::vector<card>& 
     {
         fixture f(deck, all);
         f.field(0, "Drill Marshal");
-        CHECK(f.cast("Healing Salve", white));   // the first spell: no trigger
+        CHECK(f.cast("Healing Salve", white));
         CHECK(f.life(0) == 23 && f.b.priority.pending.empty());
         CHECK(f.start(0, "Healing Salve", white) > 0);
-        CHECK(trigger_choice_player(f.b) == 0 && f.b.priority.stack.size() == 1);   // it waits for its mode
+        CHECK(trigger_choice_player(f.b) == 0 && f.b.priority.stack.size() == 1);
         CHECK(!f.place({}) && !f.place({}, {3}) && !f.place({}, {0}) && !f.place({}, {1, 2}));
         CHECK(f.listed<trigger_action>() == 2 && f.listing_sound());
         const auto parsed = parse_game_action(format_game_action({0, trigger_action{0, {}, {}, {2}}}));
         CHECK(parsed && std::get<trigger_action>(parsed->payload).modes == std::vector<int>{2});
         CHECK(f.place({}, {2}));
         resolve_pending(f.b);
-        CHECK(f.life(0) == 29 && f.count(0, "Squire") == 0);   // "you gain 3 life", and the Salve
-        CHECK(f.cast("Healing Salve", white));   // the third spell: no trigger
+        CHECK(f.life(0) == 29 && f.count(0, "Squire") == 0);
+        CHECK(f.cast("Healing Salve", white));
         CHECK(f.life(0) == 32 && f.b.priority.pending.empty());
     }
     {
@@ -105,9 +97,9 @@ void test_modal_trigger(const std::vector<card>& deck, const std::vector<card>& 
         CHECK(f.cast("Healing Salve", white));
         CHECK(f.start(0, "Healing Salve", white) > 0 && f.place({}, {1}));
         resolve_pending(f.b);
-        CHECK(f.count(0, "Squire") == 1 && f.life(0) == 26);   // the token, and no life from the ability
+        CHECK(f.count(0, "Squire") == 1 && f.life(0) == 26);
     }
-    {   // The modes belong to the trigger: the creature spell itself is cast with none.
+    {
         fixture f(deck, all);
         const int id = f.b.players[0].hand[put_in_hand(f.b, 0, f.get("Drill Marshal"))].id;
         f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 1);
@@ -119,7 +111,7 @@ void test_modal_trigger(const std::vector<card>& deck, const std::vector<card>& 
         resolve_pending(f.b);
         CHECK(f.count(0, "Drill Marshal") == 1);
     }
-    {   // An opponent's spells don't count.
+    {
         fixture f(deck, all);
         f.field(1, "Drill Marshal");
         CHECK(f.cast("Healing Salve", white) && f.cast("Healing Salve", white));
@@ -134,7 +126,7 @@ void test_attach_to_token(const std::vector<card>& deck, const std::vector<card>
         const int glaive = f.field(0, "Hooked Glaive");
         CHECK(f.cast("Healing Salve", white));
         CHECK(f.count(0, "Squire") == 0);
-        CHECK(f.cast("Healing Salve", white));   // stops at "you may attach"
+        CHECK(f.cast("Healing Salve", white));
         const auto view = optional_choice_for(f.b, 0);
         CHECK(view && view->cast_object_id == 0 && f.count(0, "Squire") == 1);
         CHECK(f.listed<optional_action>() == 2 && f.listing_sound());
@@ -144,7 +136,7 @@ void test_attach_to_token(const std::vector<card>& deck, const std::vector<card>
         CHECK(squire != 0 && find_permanent(f.b, glaive)->attached_to == (attach ? squire : 0));
         CHECK(current_power(f.b, *find_permanent(f.b, squire)) == (attach ? 3 : 1));
     }
-    {   // Doubled: it goes onto one of the two tokens.
+    {
         fixture f(deck, all);
         const int glaive = f.field(0, "Hooked Glaive");
         f.field(0, "Token Foundry");
@@ -163,11 +155,11 @@ void test_event_amounts(const std::vector<card>& deck, const std::vector<card>& 
         CHECK(f.start(0, "Divination", pool_of(0, 1, 0, 0, 0, 2)) > 0);
         CHECK(trigger_choice_player(f.b) == 0 && f.place({player(1)}));
         resolve_pending(f.b);
-        CHECK(f.life(1) == 17);   // mana value 3
+        CHECK(f.life(1) == 17);
         CHECK(f.start(0, "Healing Salve", white) > 0 && f.place({player(1)}));
         resolve_pending(f.b);
-        CHECK(f.life(1) == 16);   // mana value 1
-        CHECK(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)));   // a creature spell
+        CHECK(f.life(1) == 16);
+        CHECK(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)));
         CHECK(f.life(1) == 16 && f.b.priority.pending.empty() && f.count(0, "Grizzly Bear") == 1);
     }
     {
@@ -176,10 +168,10 @@ void test_event_amounts(const std::vector<card>& deck, const std::vector<card>& 
         CHECK(f.cast("Healing Salve", white));
         CHECK(f.life(0) == 23 && trigger_choice_player(f.b) == 0 && f.place({player(1)}));
         resolve_pending(f.b);
-        CHECK(f.life(1) == 17);   // "that much"
-        engine_detail::player_gains_life(f.b, 1, 2);   // an opponent's gain
+        CHECK(f.life(1) == 17);
+        engine_detail::player_gains_life(f.b, 1, 2);
         CHECK(f.life(1) == 19 && f.b.priority.pending.empty());
-        engine_detail::player_gains_life(f.b, 0, 0);   // no life gained
+        engine_detail::player_gains_life(f.b, 0, 0);
         CHECK(f.life(0) == 23 && f.b.priority.pending.empty());
         engine_detail::player_gains_life(f.b, 0, 4);
         CHECK(f.life(0) == 27 && f.b.priority.pending.size() == 1);
@@ -188,7 +180,7 @@ void test_event_amounts(const std::vector<card>& deck, const std::vector<card>& 
 
 void test_cast_exiled(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "emblems and spell counts: you may cast that card\n";
-    {   // Cast as the ability resolves, paying with mana abilities; no damage.
+    {
         fixture f(deck, all);
         f.b.players[0].battlefield.clear();
         const int walker = f.walker("Wild Archivist", 4);
@@ -200,13 +192,13 @@ void test_cast_exiled(const std::vector<card>& deck, const std::vector<card>& al
         const int bear = f.in_zone(f.b.exile, "Grizzly Bear");
         const auto view = optional_choice_for(f.b, 0);
         CHECK(bear != 0 && view && view->cast_object_id == bear);
-        CHECK(!choose_optional(f.b, 0, view->request_id, true));   // "yes" is casting it
+        CHECK(!choose_optional(f.b, 0, view->request_id, true));
         CHECK(f.listed<optional_action>() == 1 && f.listed<permitted_cast_action>() == 0 && f.listing_sound());
-        CHECK(!apply_game_action(f.b, {0, permitted_cast_action{bear, 0, {}, std::nullopt, {}}}));   // no mana yet
+        CHECK(!apply_game_action(f.b, {0, permitted_cast_action{bear, 0, {}, std::nullopt, {}}}));
         CHECK(optional_choice_player(f.b) == 0);
         CHECK(apply_game_action(f.b, {0, tap_action{forest}}) && apply_game_action(f.b, {0, tap_action{other}}));
         CHECK(f.listed<permitted_cast_action>() == 1 && f.listing_sound());
-        CHECK(!apply_game_action(f.b, {0, permitted_cast_action{forest, 0, {}, std::nullopt, {}}}));   // not that card
+        CHECK(!apply_game_action(f.b, {0, permitted_cast_action{forest, 0, {}, std::nullopt, {}}}));
         CHECK(apply_game_action(f.b, {0, permitted_cast_action{bear, 0, {}, std::nullopt, {}}}));
         CHECK(optional_choice_player(f.b) == -1 && f.life(1) == 20);
         CHECK(f.b.priority.stack.size() == 1 && f.b.priority.stack.back().kind == stack_entry_kind::spell);
@@ -214,7 +206,7 @@ void test_cast_exiled(const std::vector<card>& deck, const std::vector<card>& al
         resolve_pending(f.b);
         CHECK(f.count(0, "Grizzly Bear") == 1 && f.life(1) == 20);
     }
-    {   // Declined: 2 damage to each opponent, and the card stays exiled with no permission left.
+    {
         fixture f(deck, all);
         const int walker = f.walker("Wild Archivist", 4);
         put_on_library_top(f.b, 0, f.get("Healing Salve"));
@@ -224,34 +216,34 @@ void test_cast_exiled(const std::vector<card>& deck, const std::vector<card>& al
         const int salve = f.in_zone(f.b.exile, "Healing Salve");
         CHECK(f.life(1) == 18 && f.life(0) == 20 && salve != 0 && f.b.cast_permissions.empty());
         CHECK(priority_player(f.b) == 0 && !cast_with_permission(f.b, 0, salve));
-        CHECK(!cast_during_resolution(f.b, 0, salve));   // nothing is asking any more
+        CHECK(!cast_during_resolution(f.b, 0, salve));
     }
-    {   // A land can't be cast: nothing is asked.
+    {
         fixture f(deck, all);
         const int walker = f.walker("Wild Archivist", 4);
         put_on_library_top(f.b, 0, f.get("Forest"));
         CHECK(f.activate(walker, 1) && pass_pair(f.b));
         CHECK(optional_choice_player(f.b) == -1 && f.life(1) == 18 && f.in_zone(f.b.exile, "Forest") != 0);
     }
-    {   // No card to exile: "if you don't" still happens.
+    {
         fixture f(deck, all);
         const int walker = f.walker("Wild Archivist", 4);
         f.b.players[0].library.clear();
         CHECK(f.activate(walker, 1) && pass_pair(f.b));
         CHECK(optional_choice_player(f.b) == -1 && f.life(1) == 18);
     }
-    {   // The spell is cast: a cast trigger sees it and goes on the stack above it afterwards.
+    {
         fixture f(deck, all);
         const int walker = f.walker("Wild Archivist", 4);
         f.field(0, "Tally Giant");
         put_on_library_top(f.b, 0, f.get("Healing Salve"));
         CHECK(f.activate(walker, 1, {}, white) && pass_pair(f.b));
         const int salve = f.in_zone(f.b.exile, "Healing Salve");
-        CHECK(!apply_game_action(f.b, {1, permitted_cast_action{salve, 0, {}, std::nullopt, {}}}));   // not theirs
+        CHECK(!apply_game_action(f.b, {1, permitted_cast_action{salve, 0, {}, std::nullopt, {}}}));
         CHECK(apply_game_action(f.b, {0, permitted_cast_action{salve, 0, {}, std::nullopt, {}}}));
         CHECK(f.life(1) == 20 && trigger_choice_player(f.b) == 0 && f.place({player(1)}));
         CHECK(f.b.priority.stack.size() == 2 && pass_pair(f.b));
-        CHECK(f.life(1) == 19 && f.life(0) == 20);   // the trigger first
+        CHECK(f.life(1) == 19 && f.life(0) == 20);
         resolve_pending(f.b);
         CHECK(f.life(0) == 23 && f.in_zone(f.b.players[0].graveyard, "Healing Salve") != 0);
     }
@@ -259,7 +251,7 @@ void test_cast_exiled(const std::vector<card>& deck, const std::vector<card>& al
 
 void test_control_and_emblems(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "emblems and spell counts: control, retrace and targeted permanents\n";
-    {   // "Gain control of target artifact."
+    {
         fixture f(deck, all);
         const int walker = f.walker("Wild Archivist", 4);
         const int ledger = f.field(1, "Ruin Ledger");
@@ -270,7 +262,7 @@ void test_control_and_emblems(const std::vector<card>& deck, const std::vector<c
         CHECK(find_permanent(f.b, ledger)->controller == 0 && f.index_of(0, ledger) >= 0 && f.index_of(1, ledger) < 0);
         CHECK(f.loyalty(walker) == 4);
     }
-    {   // Retrace: the mana cost, and a land card discarded as well.
+    {
         fixture f(deck, all);
         const int walker = f.walker("Wild Archivist", 4);
         const int salve = add_to_graveyard(f.b, 0, f.get("Healing Salve"));
@@ -281,23 +273,23 @@ void test_control_and_emblems(const std::vector<card>& deck, const std::vector<c
         land.discard_ids = {hand[0]};
         creature.discard_ids = {hand[1]};
         f.b.players[0].mana = white;
-        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{salve, {}, std::nullopt, land}}));   // no emblem yet
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{salve, {}, std::nullopt, land}}));
         CHECK(f.activate(walker, 3));
         resolve_pending(f.b);
         CHECK(f.b.players[0].graveyard_retrace && !f.b.players[1].graveyard_retrace && f.loyalty(walker) == 3);
         f.b.players[0].mana = pool_of(1, 0, 0, 0, 1, 1);
-        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{salve, {}, std::nullopt, {}}}));         // no land
-        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{salve, {}, std::nullopt, creature}}));   // not a land
-        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{dead_bear, {}, std::nullopt, land}}));   // a creature card
-        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{theirs, {}, std::nullopt, land}}));      // not your graveyard
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{salve, {}, std::nullopt, {}}}));
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{salve, {}, std::nullopt, creature}}));
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{dead_bear, {}, std::nullopt, land}}));
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{theirs, {}, std::nullopt, land}}));
         CHECK(f.listed<graveyard_cast_action>() == 1 && f.listing_sound());
         CHECK(apply_game_action(f.b, {0, graveyard_cast_action{salve, {}, std::nullopt, land}}));
         CHECK(f.b.players[0].hand.size() == 1 && f.in_zone(f.b.players[0].graveyard, "Forest") != 0);
-        CHECK(f.b.players[0].mana.total() == 2);   // its mana cost, {W}
+        CHECK(f.b.players[0].mana.total() == 2);
         resolve_pending(f.b);
-        CHECK(f.life(0) == 23 && f.in_zone(f.b.players[0].graveyard, "Healing Salve") != 0);   // back in the graveyard
+        CHECK(f.life(0) == 23 && f.in_zone(f.b.players[0].graveyard, "Healing Salve") != 0);
     }
-    {   // "Whenever you cast a spell that targets one or more permanents, gain control of those permanents."
+    {
         fixture f(deck, all);
         const int walker = f.walker("Wild Archivist", 4);
         CHECK(f.activate(walker, 4));
@@ -306,15 +298,14 @@ void test_control_and_emblems(const std::vector<card>& deck, const std::vector<c
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.start(0, "Infernal Grasp", pool_of(0, 0, 1, 0, 0, 1), {at(bear)}) > 0);
         CHECK(f.b.priority.stack.size() == 2 && pass_pair(f.b));
-        CHECK(find_permanent(f.b, bear) && find_permanent(f.b, bear)->controller == 0);   // the trigger first
+        CHECK(find_permanent(f.b, bear) && find_permanent(f.b, bear)->controller == 0);
         resolve_pending(f.b);
         CHECK(!find_permanent(f.b, bear) && f.in_zone(f.b.players[1].graveyard, "Grizzly Bear") != 0);
-        CHECK(f.start(0, "Healing Salve", white) > 0 && f.b.priority.stack.size() == 1);   // no targets
+        CHECK(f.start(0, "Healing Salve", white) > 0 && f.b.priority.stack.size() == 1);
         resolve_pending(f.b);
-        CHECK(f.start(0, "Emberline Echo", pool_of(0, 0, 0, 1, 0, 2), {player(1)}) > 0);   // a player
+        CHECK(f.start(0, "Emberline Echo", pool_of(0, 0, 0, 1, 0, 2), {player(1)}) > 0);
         CHECK(f.b.priority.stack.size() == 1);
         resolve_pending(f.b);
-        // An opponent's spell isn't yours.
         const int mine = f.field(0, "Grizzly Bear");
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Infernal Grasp", pool_of(0, 0, 1, 0, 0, 1), {at(mine)}) > 0);
@@ -331,12 +322,12 @@ void test_library_and_piles(const std::vector<card>& deck, const std::vector<car
         const int top = library.back().id;
         const std::size_t size = library.size();
         CHECK(f.activate(walker, 1, {player(1)}) && pass_pair(f.b));
-        CHECK(optional_choice_player(f.b) == 0);   // you decide, not that player
+        CHECK(optional_choice_player(f.b) == 0);
         CHECK(library.back().id == top && f.answer(0, bottom));
         CHECK(library.size() == size && (bottom ? library.front().id : library.back().id) == top);
         CHECK((library.back().id == top) != bottom && f.loyalty(walker) == 4);
     }
-    {   // "Exile all cards from target player's library, then that player shuffles their hand into their library."
+    {
         fixture f(deck, all);
         const int walker = f.walker("Tide Reader", 3);
         set_hand(f.b, 1, {f.get("Forest"), f.get("Grizzly Bear")});
@@ -358,19 +349,19 @@ void test_library_and_piles(const std::vector<card>& deck, const std::vector<car
         const int forest = f.field(1, "Forest");
         const int ledger = f.field(1, "Ruin Ledger");
         CHECK(f.activate(walker, 2, {player(1)}) && pass_pair(f.b));
-        const auto view = permanent_choice_for(f.b, 0);   // you separate them
+        const auto view = permanent_choice_for(f.b, 0);
         CHECK(view && view->purpose == permanent_choice_purpose::pile && view->options.size() == 3 && view->min == 0);
         CHECK(permanent_choice_player(f.b) == 0 && f.listed<permanent_choice_action>() == 8 && f.listing_sound());
-        CHECK(!apply_game_action(f.b, {0, permanent_choice_action{view->request_id, {walker}}}));   // not theirs
+        CHECK(!apply_game_action(f.b, {0, permanent_choice_action{view->request_id, {walker}}}));
         CHECK(apply_game_action(f.b, {0, permanent_choice_action{view->request_id, {bear}}}));
-        CHECK(optional_choice_player(f.b) == 1 && find_permanent(f.b, bear));   // they choose a pile
+        CHECK(optional_choice_player(f.b) == 1 && find_permanent(f.b, bear));
         CHECK(f.listed<optional_action>() == 2 && f.answer(1, first_pile));
         CHECK(!!find_permanent(f.b, bear) != first_pile);
         CHECK(!!find_permanent(f.b, forest) == first_pile && !!find_permanent(f.b, ledger) == first_pile);
         CHECK(find_permanent(f.b, walker) && priority_player(f.b) == 0);
         CHECK(f.b.players[1].graveyard.size() >= (first_pile ? 1u : 2u));
     }
-    {   // An empty pile may be chosen: nothing is sacrificed.
+    {
         fixture f(deck, all);
         f.b.players[1].battlefield.clear();
         const int walker = f.walker("Tide Reader", 3);
@@ -380,7 +371,7 @@ void test_library_and_piles(const std::vector<card>& deck, const std::vector<car
         CHECK(view && apply_game_action(f.b, {0, permanent_choice_action{view->request_id, {}}}));
         CHECK(f.answer(1, true) && find_permanent(f.b, bear) && priority_player(f.b) == 0);
     }
-    {   // A player with no permanents: nothing to separate.
+    {
         fixture f(deck, all);
         f.b.players[1].battlefield.clear();
         const int walker = f.walker("Tide Reader", 3);
@@ -400,28 +391,28 @@ void test_tokens(const std::vector<card>& deck, const std::vector<card>& all) {
         const int second = f.field(0, "Token Foundry");
         CHECK(f.activate(second, 1));
         resolve_pending(f.b);
-        CHECK(f.count(0, "Squire") == 6);   // doubled twice
+        CHECK(f.count(0, "Squire") == 6);
         const card_ref squire{f.get("Squire")};
-        CHECK(engine_detail::create_tokens(f.b, 1, squire, 1).size() == 1);   // not the opponent's tokens
+        CHECK(engine_detail::create_tokens(f.b, 1, squire, 1).size() == 1);
         CHECK(engine_detail::create_tokens(f.b, 0, squire, 0).empty());
-        CHECK(engine_detail::create_tokens(f.b, 0, squire, 1, false, false, false).size() == 1);   // not "created"
+        CHECK(engine_detail::create_tokens(f.b, 0, squire, 1, false, false, false).size() == 1);
         CHECK(f.b.last_created_tokens.size() == 1);
     }
-    {   // The first spell of the turn: no copy.
+    {
         fixture f(deck, all);
         CHECK(f.cast("Sky Echo", pool_of(1, 0, 0, 0, 0, 1)));
         CHECK(f.count(0, "Sky Echo") == 1 && f.tokens(0) == 0);
     }
-    {   // "If you've cast another spell this turn, copy this spell": the copy becomes a token.
+    {
         fixture f(deck, all);
-        f.field(0, "Token Foundry");   // the token isn't created, so it isn't doubled
+        f.field(0, "Token Foundry");
         CHECK(f.cast("Healing Salve", white));
         CHECK(f.cast("Sky Echo", pool_of(1, 0, 0, 0, 0, 1)));
         CHECK(f.count(0, "Sky Echo") == 2 && f.tokens(0) == 1);
         for (const auto& each : f.b.players[0].battlefield)
             if (each.source->card_name == "Sky Echo")
                 CHECK(current_has_keyword(f.b, each, keyword::flying) && current_power(f.b, each) == 1);
-        CHECK(f.b.players[0].graveyard.size() == 1);   // only the Salve: no card for the copy
+        CHECK(f.b.players[0].graveyard.size() == 1);
     }
 }
 
@@ -432,22 +423,22 @@ void test_class(const std::vector<card>& deck, const std::vector<card>& all) {
     const int path = f.first(0, "Apprentice Path");
     CHECK(path != 0 && f.life(0) == 21 && find_permanent(f.b, path)->class_level == 1);
     const mana_pool two = pool_of(0, 0, 0, 0, 0, 2), one = pool_of(0, 0, 0, 0, 0, 1);
-    CHECK(!f.activate(path, 3, {}, two));   // level 3 only from level 2
+    CHECK(!f.activate(path, 3, {}, two));
     const std::size_t hand = f.b.players[0].hand.size();
-    CHECK(f.activate(path, 2, {}, one) && find_permanent(f.b, path)->class_level == 1);   // it uses the stack
+    CHECK(f.activate(path, 2, {}, one) && find_permanent(f.b, path)->class_level == 1);
     resolve_pending(f.b);
-    CHECK(find_permanent(f.b, path)->class_level == 2 && f.b.players[0].hand.size() == hand + 1);   // "becomes level 2"
-    CHECK(!f.activate(path, 2, {}, one));   // not twice
+    CHECK(find_permanent(f.b, path)->class_level == 2 && f.b.players[0].hand.size() == hand + 1);
+    CHECK(!f.activate(path, 2, {}, one));
     CHECK(f.cast("Healing Salve", white));
-    CHECK(f.life(0) == 24);   // the level 3 ability isn't there yet
+    CHECK(f.life(0) == 24);
     CHECK(f.start(0, "Healing Salve", white) > 0);
-    CHECK(!f.activate(path, 3, {}, two));   // only as a sorcery
+    CHECK(!f.activate(path, 3, {}, two));
     resolve_pending(f.b);
     CHECK(f.life(0) == 27 && f.activate(path, 3, {}, two));
     resolve_pending(f.b);
-    CHECK(find_permanent(f.b, path)->class_level == 3 && f.b.players[0].hand.size() == hand + 1);   // no second draw
+    CHECK(find_permanent(f.b, path)->class_level == 3 && f.b.players[0].hand.size() == hand + 1);
     CHECK(f.cast("Healing Salve", white));
-    CHECK(f.life(0) == 32);   // 3, and 2 from level 3
+    CHECK(f.life(0) == 32);
     CHECK(!f.activate(path, 3, {}, two) && !f.activate(path, 2, {}, one));
 }
 

@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 4 part 2 cube cards: variable amounts.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -148,7 +147,7 @@ void test_jacked_rabbit(const std::vector<card>& deck, const std::vector<card>& 
 void test_ouroboroid(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Ouroboroid";
     fixture f(deck, all);
-    f.b.step = turn_step::upkeep;   // before combat this turn
+    f.b.step = turn_step::upkeep;
     advance_to(f.b, turn_step::main1);
     const int ouro = f.field(0, name);
     const int bear = f.field(0, "Grizzly Bear");
@@ -158,10 +157,10 @@ void test_ouroboroid(const std::vector<card>& deck, const std::vector<card>& all
     report(f.counters(ouro, "+1/+1") == 1 && f.counters(bear, "+1/+1") == 1 &&
                f.counters(theirs, "+1/+1") == 0,
            name, "X counters on each creature you control");
-    f.b.players[0].hand.clear();   // no discarding to hand size along the way
+    f.b.players[0].hand.clear();
     f.b.players[1].hand.clear();
     advance_to(f.b, turn_step::end);
-    advance_to(f.b, turn_step::begin_combat);   // the opponent's turn
+    advance_to(f.b, turn_step::begin_combat);
     resolve_pending(f.b);
     report(f.b.active_player == 1 && f.counters(bear, "+1/+1") == 1, name, "your turn only");
     advance_to(f.b, turn_step::end);
@@ -178,9 +177,9 @@ void test_bloodtithe_harvester(const std::vector<card>& deck, const std::vector<
     const int harvester = f.first(0, name);
     if (!find_permanent(f.b, harvester)) return;
     find_permanent(f.b, harvester)->summoning_sick = false;
-    const int big = f.field(1, "Sheoldred, the Apocalypse");   // 4/5
+    const int big = f.field(1, "Sheoldred, the Apocalypse");
     f.field(0, "Blood");
-    f.field(0, "Sol Ring");   // an artifact, not a Blood token
+    f.field(0, "Sol Ring");
     advance_to(f.b, turn_step::begin_combat);
     report(!f.activate(harvester, 1, {at(big)}), name, "only as a sorcery");
     advance_to(f.b, turn_step::main2);
@@ -198,7 +197,7 @@ void test_toxic_deluge(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(f.cast(name, pool_of(0, 0, 1, 0, 0, 2), 3));
     report(f.b.players[0].life == 17, name, "pay X life");
     report(!find_permanent(f.b, bear) && f.power(big) == 1 && f.toughness(big) == 2, name, "all creatures -X/-X");
-    f.b.players[0].hand.clear();   // the uncast copy would be discarded to hand size first
+    f.b.players[0].hand.clear();
     advance_to(f.b, turn_step::cleanup);
     report(f.power(big) == 4, name, "until end of turn");
 }
@@ -208,7 +207,7 @@ void test_vicious_rivalry(const std::vector<card>& deck, const std::vector<card>
     fixture f(deck, all);
     const int ring = f.field(1, "Sol Ring");
     const int bear = f.field(0, "Grizzly Bear");
-    const int witness = f.field(1, "Eternal Witness");   // mana value 3
+    const int witness = f.field(1, "Eternal Witness");
     const int land = f.field(1, "Mountain");
     CHECK(f.cast(name, pool_of(0, 0, 1, 0, 1, 2), 2));
     report(f.b.players[0].life == 18, name, "pay X life");

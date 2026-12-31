@@ -4,8 +4,6 @@
 #include "zones.h"
 
 namespace {
-// The monarch's own abilities: 1 draws at the monarch's end step, 2 passes the title to the
-// controller of a creature that dealt combat damage to the monarch.
 const card_ref& monarch_rules() {
     static const card_ref rules = [] {
         card definition;
@@ -23,7 +21,7 @@ const card_ref& monarch_rules() {
 void trigger_monarch_ability(Battle& b, int controller, int ability_index, int creature_id = 0) {
     stack_entry entry{stack_entry_kind::trigger, controller, monarch_rules(), effect_event::triggered, {},
                       ability_index};
-    entry.source_object_id = -1;   // no object: the game's own ability
+    entry.source_object_id = -1;
     entry.event_object_id = creature_id;
     b.priority.pending.push_back(std::move(entry));
 }
@@ -35,7 +33,6 @@ void engine_detail::become_monarch(Battle& b, int player) {
     if (b.step == turn_step::game_over || player < 0 || player > 1 || b.monarch == player) return;
     b.monarch = player;
     ++b.times_monarch[player];
-    // "Until an opponent becomes the monarch" (Palace Jailer): those cards return now.
     std::vector<zone_move> moves;
     auto& links = b.linked_exiles;
     for (auto it = links.begin(); it != links.end();) {
@@ -55,7 +52,6 @@ void engine_detail::monarch_end_step(Battle& b) {
 }
 
 void engine_detail::monarch_dealt_combat_damage(Battle& b, int damaged, int controller, int creature_id) {
-    // Controlled by the player who was the monarch as it triggered (rule 724.2).
     if (b.monarch >= 0 && damaged == b.monarch && controller != damaged) trigger_monarch_ability(b, damaged, 2, creature_id);
 }
 

@@ -1,4 +1,3 @@
-// Rules audit group r3b (see README.md here): each file below is one probe, a namespace of its own.
 #include "audit.h"
 
 namespace audit_r3b {

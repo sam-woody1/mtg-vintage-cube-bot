@@ -1,6 +1,6 @@
 void probe(){ setup();
  std::cout<<"400.7 spell loses target when it blinks (Ephemerate-like via Flickerwisp?)\n";
- { // Bolt targets creature; creature bounced and recast is new object: use Karakas on own legend in response
+ {
    Battle b=fresh(); int k=bf(b,1,"Karakas"); int th=bf(b,1,"Thalia, Guardian of Thraben"); cast(b,0,"Lightning Bolt",pool_of(0,0,0,1,0,1),{TI(b,th)}); P(b.priority.stack.size());
    pass_priority(b,0); EX(activate_ability(b,1,k,1,{TI(b,th)}),true); settle(b); EX(nhand(b,1,"Thalia, Guardian of Thraben"),1); EX(ngy(b,0,"Lightning Bolt"),1); EX(b.players[1].life,20); }
  std::cout<<"400.7a control-change/keyword effects on a spell stay on the permanent: Arena of Glory haste\n";

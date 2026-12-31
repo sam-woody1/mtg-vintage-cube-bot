@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 3 (lane G) cube cards: impulse play and dash. Ragavan,
-// Laelia, Elite Spellbinder and Practiced Scrollsmith.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -37,13 +35,11 @@ struct fixture : game_fixture {
     bool in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // The latest exiled card with this name, or 0.
     int exiled(const std::string& name) const {
         for (auto it = b.exile.rbegin(); it != b.exile.rend(); ++it)
             if (it->source->card_name == name) return it->id;
         return 0;
     }
-    // Answers "you may" with `accept`; false if nothing asked.
     bool may(int who, bool accept) {
         const auto ask = optional_choice_for(b, who);
         return ask && choose_optional(b, who, ask->request_id, accept);
@@ -53,7 +49,6 @@ struct fixture : game_fixture {
         engine_detail::grant_priority(b, who);
         return apply_game_action(b, {who, permitted_cast_action{id, 0, std::move(targets), std::nullopt, {}}});
     }
-    // Casts `name` from player 0's hand with cost option `option` (0: its mana cost).
     bool cast_option(const std::string& name, const mana_pool& pool, int option) {
         const int index = put_in_hand(b, 0, get(name));
         cost_choice choice;
@@ -63,7 +58,6 @@ struct fixture : game_fixture {
         resolve_pending(b);
         return true;
     }
-    // Player 0 attacks with `id` alone, unblocked; the triggers resolve and the game reaches main 2.
     void attack(int id) {
         advance_to(b, turn_step::declare_attackers);
         CHECK(apply_game_action(b, {0, attack_action{{id}}}));
@@ -75,7 +69,7 @@ struct fixture : game_fixture {
 
 void test_ragavan(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Ragavan, Nimble Pilferer";
-    {   // Dash {1}{R}: haste; combat damage makes a Treasure and exiles their top card to cast this turn.
+    {
         fixture f(deck, all);
         report(!f.cast_option(name, pool_of(0, 0, 0, 1, 0, 0), 1), name, "dash costs {1}{R}");
         f.b.players[0].hand.clear();
@@ -102,7 +96,7 @@ void test_ragavan(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.first(0, name) == 0 && f.in_zone(f.b.players[0].hand, name), name,
                "dashed: returns to its owner's hand at the next end step");
     }
-    {   // Cast for {R}: no haste and it stays. A land exiled this way can't be played; the chance ends.
+    {
         fixture f(deck, all);
         report(f.cast_option(name, pool_of(0, 0, 0, 1, 0, 0), 0), name, "cast for {R}");
         const int ragavan = f.first(0, name);
@@ -123,7 +117,7 @@ void test_ragavan(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.options(0, bolt) == 0 && f.exiled("Lightning Bolt") == bolt, name,
                "until end of turn only; the card stays exiled");
     }
-    {   // "Cast": a land among the exiled cards gets no permission.
+    {
         fixture f(deck, all);
         const int ragavan = f.field(0, name);
         put_on_library_top(f.b, 1, f.get("Mountain"));
@@ -142,14 +136,13 @@ void test_laelia(const std::vector<card>& deck, const std::vector<card>& all) {
     report(f.power(laelia) == 2 && f.toughness(laelia) == 2 && f.has(laelia, keyword::haste), name, "a 2/2 with haste");
     put_on_library_top(f.b, 0, f.get("Forest"));
     put_on_library_top(f.b, 0, f.get("Mountain"));
-    f.attack(laelia);   // haste: attacks at once
+    f.attack(laelia);
     const int mountain = f.exiled("Mountain");
     report(mountain > 0 && f.options(0, mountain) == 1 && f.exiled("Forest") == 0, name,
            "exiles the top card; you may play it");
     report(f.counters(laelia, "+1/+1") == 1 && f.b.players[1].life == 17, name,
            "a counter for the card exiled from your library, before damage");
     report(f.cast_exiled(0, mountain) && f.count(0, "Mountain") == 1, name, "play the exiled land");
-    // Your graveyard counts too, once for cards exiled together; others' cards and hands don't.
     const int a = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
     const int b2 = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
     engine_detail::move_cards_simultaneously(f.b, {{a, {zone::exile}}, {b2, {zone::exile}}});
@@ -163,7 +156,6 @@ void test_laelia(const std::vector<card>& deck, const std::vector<card>& all) {
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.counters(laelia, "+1/+1") == 2, name, "not the opponent's cards or a card from hand");
-    // A nonland card exiled by the attack may be cast this turn only.
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
     put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
@@ -207,7 +199,7 @@ void test_elite_spellbinder(const std::vector<card>& deck, const std::vector<car
         report(f.b.players[0].life == 17 && f.in_zone(f.b.players[1].graveyard, "Lightning Bolt"), name,
                "the owner casts it");
     }
-    {   // "You may": exile nothing.
+    {
         fixture f(deck, all);
         set_hand(f.b, 1, {f.get("Lightning Bolt")});
         report(f.start(0, name, pool_of(1, 0, 0, 0, 0, 2)) > 0, name, "cast again");
@@ -245,7 +237,6 @@ void test_practiced_scrollsmith(const std::vector<card>& deck, const std::vector
     report(f.cast_exiled(0, exiled, {player(1)}), name, "cast it during your next turn");
     resolve_pending(f.b, true);
     report(f.b.players[1].life == 17, name, "it resolves");
-    // Unused, the permission ends with your next turn.
     fixture g(deck, all);
     const int other = add_to_graveyard(g.b, 0, g.get("Lightning Bolt"));
     report(g.start(0, name, pool_of(2, 0, 0, 2, 0, 0)) > 0, name, "cast again");
@@ -262,7 +253,7 @@ void test_practiced_scrollsmith(const std::vector<card>& deck, const std::vector
 
 void test_tersa(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Tersa Lightshatter";
-    {   // Enters: discard up to two cards, then draw that many.
+    {
         fixture f(deck, all);
         const auto hand = set_hand(f.b, 0, {f.get("Lightning Bolt"), f.get("Mountain"), f.get("Grizzly Bear")});
         const auto library = f.b.players[0].library.size();
@@ -279,7 +270,7 @@ void test_tersa(const std::vector<card>& deck, const std::vector<card>& all) {
                    f.b.players[0].library.size() == library - 2,
                name, "then draw that many");
     }
-    {   // Discarding none draws none.
+    {
         fixture f(deck, all);
         set_hand(f.b, 0, {f.get("Lightning Bolt")});
         const auto library = f.b.players[0].library.size();
@@ -289,7 +280,7 @@ void test_tersa(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b, true);
         report(f.b.players[0].hand.size() == 1 && f.b.players[0].library.size() == library, name, "draw none");
     }
-    for (int cards = 6; cards <= 7; ++cards) {   // attacks: only with seven or more cards in your graveyard
+    for (int cards = 6; cards <= 7; ++cards) {
         fixture f(deck, all);
         const int tersa = f.field(0, name);
         for (int i = 0; i < cards; ++i) add_to_graveyard(f.b, 0, f.get("Mountain"));

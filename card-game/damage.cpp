@@ -19,13 +19,11 @@ using engine_detail::prevention_effect;
 bool valid_player(int player) {
     return player >= 0 && player < 2;
 }
-
-} // namespace
+}
 
 bool last_had_keyword(const Battle& b, int object_id, keyword ability) {
-    const auto known = b.last_known_keywords.find(object_id);
-    return known != b.last_known_keywords.end() &&
-           std::find(known->second.begin(), known->second.end(), ability) != known->second.end();
+    const last_known* known = last_known_of(b, object_id);
+    return known && std::count(known->keywords.begin(), known->keywords.end(), ability) > 0;
 }
 
 namespace {
@@ -42,10 +40,6 @@ std::vector<std::size_t> matching_hits(const damage_batch& batch, const preventi
     return hits;
 }
 
-// Who gains life for damage from this source, if it has lifelink (rule 702.15b). A permanent
-// deals combat damage itself. A spell's damage comes from the spell; an ability's from its
-// source, as it last existed on the battlefield if it has left.
-// The controller of a damage source that has `ability`, or -1 if it doesn't have it.
 int keyword_source_controller(const Battle& b, int source_id, keyword ability) {
     if (source_id <= 0) return -1;
     const auto last_had = [&](int id) { return last_had_keyword(b, id, ability); };
@@ -59,15 +53,12 @@ int keyword_source_controller(const Battle& b, int source_id, keyword ability) {
             for (const auto& object : player.battlefield)
                 if (object.id == entry.source_object_id)
                     return current_has_keyword(b, object, ability) ? object.controller : -1;
-        // A permanent that has left: as it last existed. Anything else: the spell or card itself.
-        const bool has = b.last_known_power.count(entry.source_object_id) != 0 ? last_had(entry.source_object_id)
-                                                                               : entry.source->has_keyword(ability);
-        const auto left = b.last_known_copiable.find(entry.source_object_id);   // whoever controlled it last
-        return !has ? -1 : left != b.last_known_copiable.end() ? left->second.controller : entry.controller;
+        const last_known* left = last_known_of(b, entry.source_object_id);
+        const bool has = left ? last_had(entry.source_object_id) : entry.source->has_keyword(ability);
+        return !has ? -1 : left ? left->controller : entry.controller;
     }
-    // A permanent that has left deals the damage itself ("that creature deals damage").
-    const auto known = b.last_known_copiable.find(source_id);
-    return known != b.last_known_copiable.end() && last_had(source_id) ? known->second.controller : -1;
+    const last_known* known = last_known_of(b, source_id);
+    return known && last_had(source_id) ? known->controller : -1;
 }
 
 int lifelink_player(const Battle& b, int source_id) {
@@ -75,7 +66,6 @@ int lifelink_player(const Battle& b, int source_id) {
 }
 
 void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
-    // MTGO cube (Soul-Scar Mage): counters instead, so no damage is dealt: no lifelink, no deathtouch, no trigger.
     for (auto& hit : hits) {
         if (hit.amount <= 0 || hit.combat || hit.recipient.permanent_id == 0) continue;
         permanent* object = find_permanent(b, hit.recipient.permanent_id);
@@ -85,9 +75,8 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
             continue;
         object->counters["-1/-1"] += std::exchange(hit.amount, 0);
     }
-    std::vector<int> combat_dealers;   // each creature that deals combat damage here, once
-    std::vector<std::pair<int, int>> dealers;   // each source, and how much it deals in all
-    // Lane T: each permanent dealt damage here, and how much in all ("whenever this is dealt damage").
+    std::vector<int> combat_dealers;
+    std::vector<std::pair<int, int>> dealers;
     std::vector<std::pair<int, int>> damaged;
     const auto note_damaged = [&damaged](int id, int amount) {
         const auto found = std::find_if(damaged.begin(), damaged.end(), [id](const auto& each) { return each.first == id; });
@@ -97,9 +86,7 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
     };
     struct life_gain { int source_id, player, amount; };
     std::vector<life_gain> gains;
-    int combat_batch = 0;   // combat damage dealt to players at the same time ("one or more creatures")
-    // Lane W (Wolverine): "instead that damage is dealt, but all other damage already dealt to him is
-    // healed": the damage dealt at the same time replaces what was marked before it.
+    int combat_batch = 0;
     for (const auto& hit : hits) {
         if (hit.amount <= 0 || hit.recipient.permanent_id == 0) continue;
         if (auto* object = find_permanent(b, hit.recipient.permanent_id); object && damage_heals(b, *object)) {
@@ -111,7 +98,7 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
         if (hit.amount <= 0) continue;
         const bool dealt = hit.recipient.permanent_id == 0 ? valid_player(hit.recipient.player)
                                                            : find_permanent(b, hit.recipient.permanent_id) != nullptr;
-        if (dealt) {   // MTGO cube: "whenever this deals damage"
+        if (dealt) {
             const auto same = std::find_if(dealers.begin(), dealers.end(), [&](const auto& each) { return each.first == hit.source_id; });
             if (same == dealers.end()) dealers.push_back({hit.source_id, hit.amount});
             else same->second = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
@@ -120,15 +107,12 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
         if (dealt && hit.combat &&
             std::find(combat_dealers.begin(), combat_dealers.end(), hit.source_id) == combat_dealers.end())
             combat_dealers.push_back(hit.source_id);
-        // Lifelink: one life gain for each source, however many it damages at once (rule 119.9).
-        if (const int gainer = lifelink_player(b, hit.source_id); valid_player(gainer)) {
+        if (const int gainer = dealt ? lifelink_player(b, hit.source_id) : -1; valid_player(gainer)) {
             const auto found = std::find_if(gains.begin(), gains.end(),
                                             [&](const life_gain& each) { return each.source_id == hit.source_id; });
             if (found == gains.end()) gains.push_back({hit.source_id, gainer, hit.amount});
             else found->amount += hit.amount;
         }
-        // Infect (rule 702.90): damage to a player gives that many poison counters instead of losing
-        // life, and damage to a creature puts that many -1/-1 counters on it instead of being marked.
         const bool infect = valid_player(keyword_source_controller(b, hit.source_id, keyword::infect));
         if (hit.recipient.permanent_id == 0) {
             if (!valid_player(hit.recipient.player)) continue;
@@ -141,12 +125,9 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
                 if (combat_batch == 0) combat_batch = b.next_event_batch++;
                 event.batch = combat_batch;
                 engine_detail::raise_event(b, event);
-                // Rule 724.2: combat damage to the monarch makes the creature's controller the monarch.
                 engine_detail::monarch_dealt_combat_damage(b, hit.recipient.player, source->controller, source->id);
             }
         } else if (auto* object = find_permanent(b, hit.recipient.permanent_id)) {
-            // Damage to a planeswalker removes that many loyalty counters (rule 120.3c); one that
-            // is also a creature is dealt damage as a creature too.
             note_damaged(object->id, hit.amount);
             if (current_has_type(b, *object, card_type::planeswalker)) {
                 if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
@@ -168,7 +149,6 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
                 object->damage_marked = static_cast<int>(std::min<std::int64_t>(std::numeric_limits<int>::max(),
                                                                 std::int64_t{object->damage_marked} + hit.amount));
             object->hit_by_deathtouch = object->hit_by_deathtouch || hit.deathtouch;
-            // Lane R: "Whenever this creature deals combat damage to a creature".
             if (const permanent* source = hit.combat ? find_permanent(b, hit.source_id) : nullptr) {
                 engine_detail::game_event event{trigger_event::deals_combat_damage_to_creature, source->id,
                                                 source->controller};
@@ -189,7 +169,6 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
         engine_detail::raise_event(b, event);
     }
     for (const auto& [id, amount] : dealers) {
-        // An ability's damage is dealt by its source, a permanent (rule 113.7).
         const stack_entry* ability = engine_detail::find_stack_entry(b, id);
         const permanent* source = find_permanent(b, ability && ability->kind != stack_entry_kind::spell ? ability->source_object_id : id);
         if (!source) continue;
@@ -198,7 +177,6 @@ void apply_damage_results(Battle& b, std::vector<damage_hit> hits) {
         event.amount = amount;
         engine_detail::raise_event(b, event);
     }
-    // "Whenever equipped creature deals combat damage": once, to however many it dealt damage.
     for (int id : combat_dealers) {
         const permanent* source = find_permanent(b, id);
         if (!source) continue;
@@ -295,18 +273,14 @@ bool prevent_combat_damage_this_turn(Battle& b, std::string source) {
 
 void engine_detail::deal_damage(Battle& b, std::vector<damage_hit> hits) {
     if (b.step == turn_step::game_over || pending_game_event(b)) return;
-    // Lane X: "Damage can't be prevented this turn."
     if (b.damage_unpreventable_turn == b.turn_number)
         for (auto& hit : hits) hit.preventable = false;
-    // "Combat damage that would be dealt by creatures you control can't be prevented."
     for (auto& hit : hits)
         if (hit.combat)
             if (const permanent* source = find_permanent(b, hit.source_id);
                 source && combat_damage_unpreventable(b, *source))
                 hit.preventable = false;
-    // Protection prevents damage from sources with its quality (rule 702.16e).
     for (auto& hit : hits) {
-        // A player with protection from everything: all damage to them is prevented.
         if (hit.preventable && hit.recipient.permanent_id == 0 && valid_player(hit.recipient.player) &&
             b.players[hit.recipient.player].protection_from_everything)
             hit.amount = 0;

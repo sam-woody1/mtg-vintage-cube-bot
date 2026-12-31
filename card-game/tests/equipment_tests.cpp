@@ -1,6 +1,3 @@
-// Engine tests for Equipment and Vehicles: attach and equip, "equipped creature" statics and
-// triggers, unattaching, crew (with a crew bonus), blocks triggers and the no_source_counters
-// condition. Fixture cards 170-173.
 #include "abilities.h"
 #include "combat.h"
 #include "continuous_effects.h"
@@ -25,7 +22,6 @@ struct fixture : game_fixture {
         payment.choice.tap_ids = std::move(crew);
         return apply_game_action(b, {player, activate_action{source, index, std::move(targets), payment}});
     }
-    // Equips and resolves; the mana is provided.
     bool equip(int player, int equipment, int creature) {
         b.players[player].mana = pool_of(0, 0, 0, 0, 0, 2);
         if (!activate(player, equipment, 1, {at(creature)})) return false;
@@ -48,20 +44,17 @@ void test_equip(const std::vector<card>& deck, const std::vector<card>& all) {
     const int other = f.field(0, "Grizzly Bear");
     const int theirs = f.field(1, "Grizzly Bear");
     CHECK(f.attached(gauntlet) == 0);
-    CHECK(!f.activate(0, gauntlet, 1, {at(theirs)}));   // target creature you control
-    CHECK(!f.activate(0, gauntlet, 1, {at(gauntlet)}));   // not a creature
+    CHECK(!f.activate(0, gauntlet, 1, {at(theirs)}));
+    CHECK(!f.activate(0, gauntlet, 1, {at(gauntlet)}));
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
-    CHECK(!f.activate(0, gauntlet, 1, {at(bear)}));   // Equip {2}
+    CHECK(!f.activate(0, gauntlet, 1, {at(bear)}));
     CHECK(f.equip(0, gauntlet, bear));
     CHECK(f.attached(gauntlet) == bear);
-    // Equipped creature gets +2/+1 and has first strike; the other creature doesn't.
     CHECK(f.power(bear) == 4 && f.toughness(bear) == 3);
     CHECK(current_has_keyword(f.b, *find_permanent(f.b, bear), keyword::first_strike));
     CHECK(f.power(other) == 2 && !current_has_keyword(f.b, *find_permanent(f.b, other), keyword::first_strike));
-    // Moving it: the first creature loses the bonus.
     CHECK(f.equip(0, gauntlet, other));
     CHECK(f.attached(gauntlet) == other && f.power(bear) == 2 && f.power(other) == 4);
-    // Sorcery speed only.
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
     CHECK(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(theirs)}) > 0);
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
@@ -80,20 +73,17 @@ void test_equipped_creature_dies(const std::vector<card>& deck, const std::vecto
     const int bear = f.field(0, "Grizzly Bear");
     CHECK(f.equip(0, gauntlet, bear));
     const int life = f.b.players[0].life;
-    // 3 toughness now: a Bolt kills it; the Gauntlet stays, unattached, and its trigger gains 2.
     engine_detail::grant_priority(f.b, 1);
     CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0);
     resolve_pending(f.b);
     CHECK(!find_permanent(f.b, bear) && find_permanent(f.b, gauntlet));
     CHECK(f.attached(gauntlet) == 0);
     CHECK(f.b.players[0].life == life + 2);
-    // An unequipped creature dying doesn't trigger it.
     const int another = f.field(0, "Grizzly Bear");
     engine_detail::grant_priority(f.b, 1);
     CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(another)}) > 0);
     resolve_pending(f.b);
     CHECK(!find_permanent(f.b, another) && f.b.players[0].life == life + 2);
-    // Nor does the creature leaving some other way (to exile).
     const int third = f.field(0, "Grizzly Bear");
     CHECK(f.equip(0, gauntlet, third));
     engine_detail::move_card(f.b, third, {zone::exile});
@@ -108,7 +98,6 @@ void test_unattach_rules(const std::vector<card>& deck, const std::vector<card>&
     const int gauntlet = f.field(0, "Ironbark Gauntlet");
     const int bear = f.field(0, "Grizzly Bear");
     CHECK(f.equip(0, gauntlet, bear));
-    // The creature stops being a creature: the Equipment falls off (704.5n).
     continuous_effect not_creature;
     not_creature.target_id = bear;
     not_creature.change.operation = continuous_operation::remove_type;
@@ -116,14 +105,13 @@ void test_unattach_rules(const std::vector<card>& deck, const std::vector<card>&
     CHECK(add_continuous_effect(f.b, not_creature));
     check_state_based_actions(f.b);
     CHECK(f.attached(gauntlet) == 0);
-    // The Equipment becomes a creature: it can't stay attached (301.5c) nor be attached.
     f.b.continuous_effects.clear();
     CHECK(f.equip(0, gauntlet, bear) && f.attached(gauntlet) == bear);
     continuous_effect animated;
     animated.target_id = gauntlet;
     animated.change.operation = continuous_operation::add_type;
     animated.change.type = card_type::creature;
-    continuous_effect sized;   // a 2/2, so it survives as a creature
+    continuous_effect sized;
     sized.target_id = gauntlet;
     sized.change.operation = continuous_operation::set_stats;
     sized.change.stats = {2, 2};
@@ -143,30 +131,27 @@ void test_crew(const std::vector<card>& deck, const std::vector<card>& all) {
     const int hand = f.field(0, "Deckhand");
     const int bear = f.field(0, "Grizzly Bear");
     const int theirs = f.field(1, "Grizzly Bear");
-    find_permanent(f.b, hand)->summoning_sick = true;   // sick creatures may crew
+    find_permanent(f.b, hand)->summoning_sick = true;
     CHECK(!current_has_type(f.b, *find_permanent(f.b, cart), card_type::creature));
-    CHECK(!f.activate(0, cart, 1, {}, {}));               // crew 3 needs power 3
-    CHECK(!f.activate(0, cart, 1, {}, {theirs}));         // only creatures you control
-    CHECK(!f.activate(0, cart, 1, {}, {cart}));           // not a creature
-    CHECK(!f.activate(0, cart, 1, {}, {hand, hand}));     // each creature once
+    CHECK(!f.activate(0, cart, 1, {}, {}));
+    CHECK(!f.activate(0, cart, 1, {}, {theirs}));
+    CHECK(!f.activate(0, cart, 1, {}, {cart}));
+    CHECK(!f.activate(0, cart, 1, {}, {hand, hand}));
     find_permanent(f.b, bear)->tapped = true;
-    CHECK(!f.activate(0, cart, 1, {}, {bear, hand}));     // untapped creatures only
+    CHECK(!f.activate(0, cart, 1, {}, {bear, hand}));
     find_permanent(f.b, bear)->tapped = false;
-    CHECK(!f.activate(0, cart, 1, {}, {bear}));           // power 2 isn't enough
-    CHECK(f.activate(0, cart, 1, {}, {hand}));            // power 1, crews as 3
+    CHECK(!f.activate(0, cart, 1, {}, {bear}));
+    CHECK(f.activate(0, cart, 1, {}, {hand}));
     CHECK(find_permanent(f.b, hand)->tapped && !find_permanent(f.b, bear)->tapped);
     resolve_pending(f.b);
     const auto* vehicle = find_permanent(f.b, cart);
     CHECK(current_has_type(f.b, *vehicle, card_type::creature) &&
           current_has_type(f.b, *vehicle, card_type::artifact));
     CHECK(f.power(cart) == 3 && f.toughness(cart) == 3);
-    // It attacks; it was under your control since the turn began.
     advance_to(f.b, turn_step::declare_attackers);
     CHECK(declare_attackers(f.b, {f.index_of(0, cart)}));
-    // Until end of turn.
     f.next_upkeep_of(1);
     CHECK(!current_has_type(f.b, *find_permanent(f.b, cart), card_type::creature));
-    // Two Bears crew it too; tap ids on an ability without crew are refused.
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
     const int gauntlet = f.field(0, "Ironbark Gauntlet");
@@ -203,7 +188,7 @@ void test_no_source_counters(const std::vector<card>& deck, const std::vector<ca
     const int life = f.b.players[0].life;
     CHECK(f.activate(0, battery, 1));
     resolve_pending(f.b);
-    CHECK(f.b.players[0].hand.size() == 1 && f.b.players[0].life == life);   // one counter left
+    CHECK(f.b.players[0].hand.size() == 1 && f.b.players[0].life == life);
     find_permanent(f.b, battery)->tapped = false;
     CHECK(f.activate(0, battery, 1));
     resolve_pending(f.b);

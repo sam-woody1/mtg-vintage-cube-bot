@@ -37,7 +37,6 @@ void lose_game(Battle& b, int loser) {
 
 bool check_state_based_actions(Battle& b) {
     if (b.step == turn_step::game_over || engine_detail::pending_game_event(b)) return false;
-    // No life, a draw from an empty library, or ten or more poison counters (rules 704.5a-c).
     const auto out = [](const Player& player) {
         return player.life <= 0 || player.drew_from_empty || player.poison >= poison_to_lose;
     };
@@ -52,9 +51,6 @@ bool check_state_based_actions(Battle& b) {
         return true;
     }
 
-    // Lane V (rule 726.2): if it's neither day nor night, a daybound permanent makes it day and a
-    // nightbound one night.
-    // With both it is day: nightbound looks for the absence of daybound permanents (rule 702.145g).
     if (b.time_of_day == Battle::day_night::neither)
         for (const auto& [ability, time] : {std::pair{keyword::daybound, Battle::day_night::day},
                                             std::pair{keyword::nightbound, Battle::day_night::night}})
@@ -64,18 +60,17 @@ bool check_state_based_actions(Battle& b) {
                         b.time_of_day = time;
     engine_detail::turn_with_the_time(b);
 
-    // Lane Y: ascend gives the city's blessing as soon as there are ten permanents (rule 702.131b).
     for (int player = 0; player < 2; ++player)
         if (!b.players[player].city_blessing && has_city_blessing(b, player)) b.players[player].city_blessing = true;
 
-    if (b.library_grew) {   // lane Y (Wan Shi Tong)
+    if (b.library_grew) {
         b.library_grew = false;
         engine_detail::raise_event(b, {trigger_event::cards_into_library, 0, -1});
         for (const auto& each : std::exchange(b.departed_watchers, {}))
             engine_detail::raise_event_for(b, each.source, each.controller, each.id, {trigger_event::cards_into_library, 0, -1});
     }
 
-    for (int player = 0; player < 2; ++player)   // lane Y (Emperor of Bones)
+    for (int player = 0; player < 2; ++player)
         for (std::size_t i = 0; i < b.players[player].battlefield.size(); ++i) {
             auto& object = b.players[player].battlefield[i];
             const int now = object.counter_count("+1/+1");
@@ -86,7 +81,6 @@ bool check_state_based_actions(Battle& b) {
             engine_detail::raise_event(b, event);
         }
 
-    // MTGO cube: state triggers (rule 603.8), once until the ability has left the stack.
     std::vector<const permanent*> states;
     for (const auto& player : b.players)
         for (const auto& object : player.battlefield)
@@ -106,7 +100,6 @@ bool check_state_based_actions(Battle& b) {
                                        {trigger_event::no_counters, object->id, object->controller});
 
     bool changed = false;
-    // A token that has left the battlefield ceases to exist (rule 704.5d).
     const auto gone = [](const card_instance& object) { return object.source->token; };
     const auto erase_tokens = [&](auto& objects) {
         const auto before = objects.size();
@@ -122,11 +115,8 @@ bool check_state_based_actions(Battle& b) {
         erase_tokens(b.exile);
     };
     erase_all_tokens();
-    // An attacking or blocking permanent that is no longer a creature leaves combat (rule 506.4).
     engine_detail::remove_noncreatures_from_combat(b);
     for (;;) {
-        // Lane Y: borrowed permanents go back once what borrowed them has left, before anything else is checked:
-        // the effect has ended already.
         for (std::size_t i = 0; i < b.borrowed.size();) {
             if (find_permanent(b, b.borrowed[i].source_id)) {
                 ++i;
@@ -134,31 +124,24 @@ bool check_state_based_actions(Battle& b) {
             }
             const auto loan = b.borrowed[i];
             b.borrowed.erase(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i));
-            // A later effect still applies, now over what this one had changed (rule 613.7).
             const auto later = std::find_if(b.borrowed.begin() + static_cast<std::ptrdiff_t>(i), b.borrowed.end(),
                                             [&](const auto& each) { return each.permanent_id == loan.permanent_id; });
             if (later != b.borrowed.end()) later->previous = loan.previous;
             else if (engine_detail::change_control(b, loan.permanent_id, loan.previous, false)) changed = true;
         }
-        // The legend rule (704.5j) needs its controller's choice, which pauses the game; what isn't kept goes at
-        // the same time as everything else below (704.3).
         if (engine_detail::start_legend_rule_choice(b)) return true;
-        // An Equipment attached to something gone, no longer a creature or protected from it, or
-        // that is itself a creature, becomes unattached (704.5n, 301.5c). Leave events were raised while it was
-        // still attached, so "whenever equipped creature dies" has already seen it.
         for (auto& player : b.players)
             for (auto& object : player.battlefield) {
                 if (object.attached_to == 0) continue;
                 const permanent* attached = find_permanent(b, object.attached_to);
                 if (!attached || !current_has_type(b, *attached, card_type::creature) ||
                     current_has_type(b, object, card_type::creature) ||
-                    (!is_aura(b, object) && (!current_has_subtype(b, object, "Equipment") ||   // 704.5p
+                    (!is_aura(b, object) && (!current_has_subtype(b, object, "Equipment") ||
                                              has_protection_from(b, *attached, permanent_qualities(b, object))))) {
                     object.attached_to = 0;
                     changed = true;
                 }
             }
-        // Lane Y: a bestowed Aura that isn't attached to a creature it can enchant is a creature again (702.103f).
         for (auto& player : b.players)
             for (auto& object : player.battlefield)
                 if (object.bestowed && !aura_legally_attached(b, object)) {
@@ -169,27 +152,21 @@ bool check_state_based_actions(Battle& b) {
                     object.attached_to = 0;
                     changed = true;
                 }
-        // Evaluate both battlefields before applying this batch.
         std::vector<int> deaths;
         for (int controller = 0; controller < 2; ++controller) {
             const auto& field = b.players[controller].battlefield;
             for (const auto& object : field) {
-                // Toughness 0 or less puts a creature into the graveyard (704.5f), indestructible or
-                // not; lethal damage and deathtouch damage destroy it (704.5g-h).
                 const bool creature = current_has_type(b, object, card_type::creature);
                 const int toughness = creature ? current_toughness(b, object) : 1;
                 const bool destroyed = creature && (object.damage_marked >= toughness || object.hit_by_deathtouch);
-                // A planeswalker with no loyalty counters goes too (704.5i).
                 const bool no_loyalty = current_has_type(b, object, card_type::planeswalker) &&
                                         object.counter_count("loyalty") <= 0;
                 if (toughness <= 0 || no_loyalty ||
                     (destroyed && !current_has_keyword(b, object, keyword::indestructible)) ||
-                    // An Aura attached to nothing, or to something it can't enchant (704.5m).
                     (is_aura(b, object) && !aura_legally_attached(b, object)))
                     deaths.push_back(object.id);
             }
         }
-        // MTGO cube (704.5y): of a player's Roles attached to one permanent only the newest stays.
         for (const auto& player : b.players)
             for (const auto& role : player.battlefield) {
                 if (role.attached_to == 0 || !role.source->has_subtype("Role") ||
@@ -202,12 +179,8 @@ bool check_state_based_actions(Battle& b) {
             }
         for (int id : std::exchange(b.legend_rule_losers, {}))
             if (find_permanent(b, id) && std::find(deaths.begin(), deaths.end(), id) == deaths.end()) deaths.push_back(id);
-        // Deathtouch counts only damage dealt since the last check (704.5h): an indestructible
-        // creature that survived it isn't destroyed by losing indestructible later.
         for (auto& player : b.players)
             for (auto& object : player.battlefield) object.hit_by_deathtouch = false;
-        // A permanent with both +1/+1 and -1/-1 counters loses that many of each (704.5q), at the
-        // same time as the deaths: one that dies is last known with all its counters (704.8).
         for (auto& player : b.players)
             for (auto& object : player.battlefield) {
                 const int pairs = std::min(object.counter_count("+1/+1"), object.counter_count("-1/-1"));
@@ -216,7 +189,6 @@ bool check_state_based_actions(Battle& b) {
                     if ((object.counters[kind] -= pairs) == 0) object.counters.erase(kind);
                 changed = true;
             }
-        // A Saga past its last chapter is sacrificed (rule 714.4), with the rest.
         std::vector<int> sagas;
         for (int id : engine_detail::sagas_to_sacrifice(b))
             if (std::find(deaths.begin(), deaths.end(), id) == deaths.end()) sagas.push_back(id);
@@ -232,7 +204,6 @@ bool check_state_based_actions(Battle& b) {
             engine_detail::move_cards_simultaneously(b, batch);
         }
         if (b.zone_moves) return changed;
-        // The checks repeat until none apply (rule 704.3): tokens that just died cease to exist.
         erase_all_tokens();
     }
 }

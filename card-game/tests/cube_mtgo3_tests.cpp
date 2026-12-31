@@ -1,10 +1,8 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 3.
 #include "mtgo_support.h"
 
 using namespace mtgo;
 
 namespace {
-// Answers a "choose one of these cards" question with the card of this name (or none). False if it isn't offered.
 bool choose_card(fixture& f, int player, const std::string& name) {
     const auto view = event_choice_for(f.b, player);
     if (!view) return false;
@@ -13,7 +11,6 @@ bool choose_card(fixture& f, int player, const std::string& name) {
             return choose_game_event(f.b, player, view->id, static_cast<int>(i));
     return false;
 }
-// Casts the card a resolving "you may cast that card" offers.
 bool cast_offered(fixture& f, int player, const mana_pool& pool, const std::vector<target>& targets = {}, const cost_choice& choice = {}) {
     const auto view = optional_choice_for(f.b, player);
     f.b.players[player].mana = pool;

@@ -18,14 +18,14 @@ void test_foreign_graveyard(const std::vector<card>& deck) {
     CHECK(!cast_with_permission(b, 0, grave, {{1, -1}}));
     CHECK(grant_temporary_cast_permission(b, 0, grave));
     CHECK(!cast_from_graveyard(b, 0, grave, {{1, -1}}));
-    CHECK(!cast_with_permission(b, 0, grave, {{1, -1}})); // Printed cost requires red mana.
+    CHECK(!cast_with_permission(b, 0, grave, {{1, -1}}));
     const auto options = temporary_cast_options(b, 0, grave);
     CHECK(options.size() == 1 && options.front().source_zone == zone::graveyard &&
           !options.front().alternate_cost);
     CHECK(temporary_cast_options(b, 1, grave).empty());
     CHECK(pass_priority(b, 0));
     b.players[1].mana.red = 1;
-    CHECK(!cast_with_permission(b, 1, grave, {{0, -1}})); // Has mana and priority, but no grant.
+    CHECK(!cast_with_permission(b, 1, grave, {{0, -1}}));
     CHECK(b.players[1].mana.red == 1);
     CHECK(pass_priority(b, 1));
     b.players[0].mana.red = 1;
@@ -90,11 +90,11 @@ void test_expiration_and_movement(const std::vector<card>& deck) {
     CHECK(!grant_temporary_cast_permission(b, 0, land));
     CHECK(!grant_temporary_cast_permission(b, 2, grave));
     CHECK(grant_temporary_cast_permission(b, 0, grave));
-    CHECK(!cast_with_permission(b, 0, grave)); // Ordinary sorcery timing applies during upkeep.
+    CHECK(!cast_with_permission(b, 0, grave));
     advance_to(b, turn_step::main1);
     CHECK(grant_temporary_cast_permission(b, 1, exiled));
     CHECK(pass_priority(b, 0));
-    CHECK(!cast_with_permission(b, 1, exiled)); // Another player's main phase.
+    CHECK(!cast_with_permission(b, 1, exiled));
     CHECK(temporary_cast_options(b, 0, grave).size() == 1);
 
     const auto moved = engine_detail::move_card(b, grave, {zone::exile});
@@ -115,13 +115,13 @@ void test_printed_permission_is_separate(const std::vector<card>& deck, const st
     advance_to(b, turn_step::main1);
     const int grave = put_in_zone(b, 0, find_card(all, "Emberline Echo"), zone::graveyard);
     CHECK(grant_temporary_cast_permission(b, 0, grave, mana_cost{}));
-    CHECK(!cast_from_graveyard(b, 0, grave, {{1, -1}})); // Printed permission costs mana.
+    CHECK(!cast_from_graveyard(b, 0, grave, {{1, -1}}));
     CHECK(cast_with_permission(b, 0, grave, {{1, -1}}));
     CHECK(pass_pair(b));
     CHECK(b.players[0].graveyard.size() == 1 && b.exile.empty());
     if (b.players[0].graveyard.empty()) return;
     const int returned = b.players[0].graveyard.back().id;
-    CHECK(!cast_with_permission(b, 0, returned, {{1, -1}})); // Fresh object lost the grant.
+    CHECK(!cast_with_permission(b, 0, returned, {{1, -1}}));
     b.players[0].mana.red = b.players[0].mana.colorless = 1;
     CHECK(cast_from_graveyard(b, 0, returned, {{1, -1}}));
     CHECK(pass_pair(b));

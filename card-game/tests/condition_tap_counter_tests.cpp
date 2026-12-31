@@ -1,7 +1,3 @@
-// Engine tests for Stage 7 part 2 (lane A): revolt, library_empty and the Nth resolution of an
-// ability; static conditions on hand size and on what you control; win_game; tap, untap and
-// tap_or_untap; keyword counters; removing a counter of a chosen kind; an optional discard's "if
-// you do"; damage to each_permanent; and a filtered previous_target. Fixture cards 200-212.
 #include "continuous_effects.h"
 #include "effects.h"
 #include "game_actions.h"
@@ -36,14 +32,12 @@ struct fixture : game_fixture {
         return find_permanent(b, id) && current_has_keyword(b, *find_permanent(b, id), ability);
     }
     bool tapped(int id) const { return find_permanent(b, id) && find_permanent(b, id)->tapped; }
-    // Player 0 casts an instant or sorcery at instant speed and it resolves.
     bool cast_now(const std::string& name, const mana_pool& pool, std::vector<target> targets = {}) {
         engine_detail::grant_priority(b, 0);
         if (start(0, name, pool, std::move(targets)) <= 0) return false;
         resolve_pending(b);
         return true;
     }
-    // Resolves until the "you may" is asked; answers it. False if nothing was asked.
     bool answer(bool accept, const std::string& action = {}) {
         engine_detail::grant_priority(b, 0);
         resolve_pending(b);
@@ -53,22 +47,20 @@ struct fixture : game_fixture {
         resolve_pending(b);
         return true;
     }
-    // A permanent of player 0's leaves the battlefield (revolt).
     void lose_permanent(const std::string& name, int who = 0) { engine_detail::move_card(b, field(who, name), {zone::graveyard}); }
 };
 
-// Grudging Reprisal: destroy a creature with mana value 1 or less; with revolt, 3 or less instead.
 void test_revolt(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Grudging Reprisal";
     const mana_pool cost = pool_of(0, 0, 1, 0, 0, 1);
-    {   // No revolt: mana value 1 dies, 2 doesn't.
+    {
         fixture f(deck, all);
         const int one = f.field(1, "Lonely Scholar");
         const int two = f.field(1, "Grizzly Bear");
         report(f.cast_now(name, cost, {at(one)}) && !find_permanent(f.b, one), name, "mana value 1 is destroyed");
         report(f.cast_now(name, cost, {at(two)}) && find_permanent(f.b, two), name, "no revolt: mana value 2 survives");
     }
-    {   // Revolt: a permanent of yours left this turn, so up to mana value 3 dies; 4 doesn't.
+    {
         fixture f(deck, all);
         const int two = f.field(1, "Grizzly Bear");
         const int three = f.field(1, "Raging Boar");
@@ -78,19 +70,19 @@ void test_revolt(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.cast_now(name, cost, {at(three)}) && !find_permanent(f.b, three), name, "revolt: mana value 3 dies");
         report(f.cast_now(name, cost, {at(four)}) && find_permanent(f.b, four), name, "revolt: mana value 4 survives");
     }
-    {   // A token leaving counts; so does one exiled rather than put into a graveyard.
+    {
         fixture f(deck, all);
         const int two = f.field(1, "Grizzly Bear");
         engine_detail::move_card(f.b, f.field(0, "Squire"), {zone::exile});
         report(f.cast_now(name, cost, {at(two)}) && !find_permanent(f.b, two), name, "a token leaving is revolt");
     }
-    {   // The opponent's permanent leaving isn't.
+    {
         fixture f(deck, all);
         const int two = f.field(1, "Grizzly Bear");
         f.lose_permanent("Ruin Ledger", 1);
         report(f.cast_now(name, cost, {at(two)}) && find_permanent(f.b, two), name, "not the opponent's permanent");
     }
-    {   // Nor one that left in an earlier turn.
+    {
         fixture f(deck, all);
         f.lose_permanent("Ruin Ledger");
         f.next_upkeep_of(1);
@@ -99,7 +91,6 @@ void test_revolt(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
-// Tally Totem: +1/+1 counter; the second resolution this turn doubles instead; the third also gains 3 life.
 void test_nth_resolution(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Tally Totem";
     fixture f(deck, all);
@@ -119,22 +110,18 @@ void test_nth_resolution(const std::vector<card>& deck, const std::vector<card>&
            "third: a counter and 3 life");
     report(use(totem, bear) && f.counters(bear, "+1/+1") == 4 && f.b.players[0].life == life + 3, name,
            "fourth: a counter only");
-    // Another Totem counts its own resolutions.
     const int other = f.field(0, name);
     const int bear2 = f.field(0, "Grizzly Bear");
     report(use(other, bear2) && f.counters(bear2, "+1/+1") == 1, name, "each object counts its own");
     report(use(other, bear2) && f.counters(bear2, "+1/+1") == 2, name, "... its second doubles");
-    // Counts start again next turn.
     f.next_upkeep_of(1);
     report(use(totem, bear) && f.counters(bear, "+1/+1") == 5, name, "a new turn: first again");
-    // An ability that doesn't resolve (its target is gone) isn't counted.
     const int gone = f.field(0, "Grizzly Bear");
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
     report(f.activate(0, totem, 1, {at(gone)}), name, "target a creature");
     engine_detail::move_card(f.b, gone, {zone::graveyard});
     resolve_pending(f.b);
     report(use(totem, bear) && f.counters(bear, "+1/+1") == 10, name, "the failed one didn't count: second doubles");
-    // Its triggered ability is counted apart from its activated one.
     const int life_now = f.b.players[0].life;
     const auto spark = [&](int who) {
         engine_detail::grant_priority(f.b, who);
@@ -149,7 +136,6 @@ void test_nth_resolution(const std::vector<card>& deck, const std::vector<card>&
     report(f.b.players[0].life == life_now + 1, name, "its second: 1 life from each Totem's own second");
 }
 
-// Lonely Scholar: +2/+2 and flying with one or fewer cards in hand.
 void test_hand_condition(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Lonely Scholar";
     fixture f(deck, all);
@@ -165,7 +151,6 @@ void test_hand_condition(const std::vector<card>& deck, const std::vector<card>&
     report(f.power(scholar) == 3 && f.has(scholar, keyword::flying), name, "no cards: still");
 }
 
-// Guarded Smith: indestructible while you control an artifact creature or a Shrine.
 void test_control_condition(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Guarded Smith";
     fixture f(deck, all);
@@ -186,7 +171,6 @@ void test_control_condition(const std::vector<card>& deck, const std::vector<car
            name, "and not destroyed");
 }
 
-// Final Ledger: draw two; then if your library is empty, you win.
 void test_win_game(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Final Ledger";
     for (const int cards : {2, 3}) {
@@ -201,8 +185,6 @@ void test_win_game(const std::vector<card>& deck, const std::vector<card>& all) 
     }
 }
 
-// Shift Gears: tap target creature an opponent controls; untap target permanent you control.
-// Tidal Toggle: you may tap or untap target creature.
 void test_tap_untap(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         const std::string name = "Shift Gears";
@@ -216,7 +198,6 @@ void test_tap_untap(const std::vector<card>& deck, const std::vector<card>& all)
                "the tap target is an opponent's creature");
         report(f.cast_now(name, pool_of(0, 1, 0, 0, 0, 1), {at(theirs), at(land)}), name, "cast");
         report(f.tapped(theirs) && !f.tapped(land), name, "taps theirs and untaps yours");
-        // A stun counter is removed instead of untapping; a tapped creature stays tapped.
         find_permanent(f.b, land)->tapped = true;
         find_permanent(f.b, land)->counters["stun"] = 1;
         report(f.cast_now(name, pool_of(0, 1, 0, 0, 0, 1), {at(theirs), at(land)}), name, "cast again");
@@ -239,15 +220,14 @@ void test_tap_untap(const std::vector<card>& deck, const std::vector<card>& all)
     }
 }
 
-// Rune Engraver: flying, lifelink, hexproof and indestructible counters give those keywords.
 void test_keyword_counters(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Rune Engraver";
     const keyword granted[] = {keyword::flying, keyword::lifelink, keyword::hexproof, keyword::indestructible};
     const char* kinds[] = {"flying", "lifelink", "hexproof", "indestructible"};
-    for (const bool layered : {false, true})   // with no continuous effects, then through the layers
+    for (const bool layered : {false, true})
         for (int i = 0; i < 4; ++i) {
             fixture f(deck, all);
-            if (layered) f.field(1, "Lonely Scholar");   // a characteristic static: the full layer system
+            if (layered) f.field(1, "Lonely Scholar");
             const int engraver = f.field(0, name);
             const int bear = f.field(0, "Grizzly Bear");
             report(!f.has(bear, granted[i]), name, "no keyword before");
@@ -260,7 +240,7 @@ void test_keyword_counters(const std::vector<card>& deck, const std::vector<card
             find_permanent(f.b, bear)->counters.clear();
             report(!f.has(bear, granted[i]), name, "gone with the counter");
         }
-    {   // The keywords work: lifelink gains life, hexproof stops the opponent, indestructible survives.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         auto& counters = find_permanent(f.b, bear)->counters;
@@ -281,11 +261,8 @@ void test_keyword_counters(const std::vector<card>& deck, const std::vector<card
     }
 }
 
-// Molting Wurm: enters with a hexproof and a +1/+1 counter; {T}: you may remove a counter of your
-// choice; when you do, draw a card.
 void test_counter_of_choice(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Molting Wurm";
-    // Answers to "remove a +1/+1 counter?" then "remove a hexproof counter?".
     struct answers { bool plus; bool hexproof; int plus_left; int hexproof_left; bool draws; };
     for (const auto& each : {answers{true, false, 0, 1, true}, answers{false, true, 1, 0, true},
                              answers{false, false, 1, 1, false}}) {
@@ -306,7 +283,7 @@ void test_counter_of_choice(const std::vector<card>& deck, const std::vector<car
         report(f.b.players[0].hand.size() == hand + (each.draws ? 1 : 0), name,
                each.draws ? "when you do: draw a card" : "none removed: no card");
     }
-    {   // With no counters nothing is asked and nothing is drawn.
+    {
         fixture f(deck, all);
         const int wurm = f.field(0, name);
         const auto hand = f.b.players[0].hand.size();
@@ -316,7 +293,6 @@ void test_counter_of_choice(const std::vector<card>& deck, const std::vector<car
     }
 }
 
-// Pondering Scout: you may discard a card; if you do, draw two.
 void test_optional_discard(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Pondering Scout";
     for (const int cards : {1, 0}) {
@@ -343,7 +319,6 @@ void test_optional_discard(const std::vector<card>& deck, const std::vector<card
     }
 }
 
-// Wide Flare: 1 damage to each creature and planeswalker the opponents control.
 void test_each_permanent_damage(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Wide Flare";
     fixture f(deck, all);

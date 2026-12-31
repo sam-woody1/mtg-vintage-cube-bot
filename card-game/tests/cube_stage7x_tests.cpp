@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane U) cube cards: named keyword mechanics.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -42,14 +41,12 @@ struct fixture : game_fixture {
     int power(int id) const { return object(id) ? current_power(b, *object(id)) : -100; }
     int toughness(int id) const { return object(id) ? current_toughness(b, *object(id)) : -100; }
     bool has(int id, keyword ability) const { return object(id) && current_has_keyword(b, *object(id), ability); }
-    // Casts a card from player 0's hand with this cost choice; true if the cast was accepted.
     bool cast_with(const std::string& name, const mana_pool& pool, const cost_choice& choice,
                    std::vector<target> targets = {}) {
         const int index = put_in_hand(b, 0, get(name));
         b.players[0].mana = pool;
         return apply_game_action(b, {0, play_action{b.players[0].hand[index].id, std::move(targets), choice}});
     }
-    // Passes priority until a trigger of `who` waits to be put on the stack, or nothing is left.
     bool until_trigger(int who = 0) {
         for (int i = 0; i < 20; ++i) {
             if (trigger_choice_player(b) == who) return true;
@@ -142,7 +139,6 @@ void test_wrecking_crew(const std::vector<card>& deck, const std::vector<card>& 
            "no more than X modes");
     report(apply_game_action(f.b, {0, trigger_action{0, {player(1)}, {}, {1, 2, 4}}}), name, "three modes");
     resolve_pending(f.b);
-    // Discard: the one card in hand; each player sacrifices a creature of their choice.
     for (int i = 0; i < 4; ++i) {
         if (const auto choice = hand_choice_for(f.b, 0)) {
             CHECK(choose_hand_cards(f.b, 0, choice->request_id, {f.b.players[0].hand.front().id}));
@@ -190,7 +186,6 @@ void test_bloodbraid_challenger(const std::vector<card>& deck, const std::vector
     report(f.life(1) == 17 && challenger && f.has(challenger, keyword::haste), name, "Bolt resolves; it has haste");
     report(f.b.players[0].library.size() == 1 && f.b.players[0].library.front().source->card_name == "Mountain",
            name, "the land goes to the bottom");
-    // Escape: from the graveyard, exiling three other cards, and it cascades again.
     fixture g(deck, all);
     g.b.players[0].library.clear();
     put_on_library_top(g.b, 0, g.get("Grizzly Bear"));
@@ -219,7 +214,7 @@ void test_zirda(const std::vector<card>& deck, const std::vector<card>& all) {
            "a {3} ability costs {1}: never less than one mana");
     const int bear = f.field(1, "Grizzly Bear");
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
-    if (auto* self = find_permanent(f.b, zirda)) self->entered_turn = 0;   // not summoning sick
+    if (auto* self = find_permanent(f.b, zirda)) self->entered_turn = 0;
     report(apply_game_action(f.b, {0, activate_action{zirda, 1, {at(bear)}}}), name, "{1}, {T}: target creature");
     resolve_pending(f.b);
     for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i) {}
@@ -280,7 +275,6 @@ void test_hexdrinker(const std::vector<card>& deck, const std::vector<card>& all
     report(f.power(snake) == 2 && f.toughness(snake) == 1, name, "2/1");
     report(level_up(2) && f.power(snake) == 2 && f.counters(snake, "level") == 2, name, "level 2: still 2/1");
     report(level_up(1) && f.power(snake) == 4 && f.toughness(snake) == 4, name, "LEVEL 3-7: 4/4");
-    // Protection from instants: Lightning Bolt can't target it; a sorcery or creature ability can.
     const int bolt = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
     f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
     engine_detail::grant_priority(f.b, 1);
@@ -315,7 +309,6 @@ void test_kappa_cannoneer(const std::vector<card>& deck, const std::vector<card>
         else if (!pass_pair(f.b)) break;
     }
     report(f.counters(kappa, "+1/+1") == 2, name, "another artifact entering: another counter");
-    // Ward {4}: an opponent's Bolt is countered unless they pay {4}.
     const int bolt = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
     f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
     engine_detail::grant_priority(f.b, 1);
@@ -359,7 +352,6 @@ void test_pinnacle_emissary(const std::vector<card>& deck, const std::vector<car
     report(f.first(0, name) == 0 && exiled != 0, name, "warped: exiled at the beginning of the next end step");
     report(exiled && temporary_cast_options(f.b, 0, exiled).empty(), name, "not castable again this turn");
     advance_to(f.b, turn_step::cleanup);
-    // Two turns later (the opponent's turn passes untouched here): its owner's next main phase.
     f.b.turn_number += 2;
     f.b.step = turn_step::main1;
     engine_detail::grant_priority(f.b, 0);
@@ -378,7 +370,7 @@ void test_pillage_the_bog(const std::vector<card>& deck, const std::vector<card>
     f.b.players[0].hand.clear();
     f.b.players[0].library.clear();
     for (int i = 0; i < 7; ++i) put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
-    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));   // the 8th from the bottom: among the top six
+    put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
     const int index = put_in_hand(f.b, 0, f.get(name));
     const int id = f.b.players[0].hand[index].id;
     f.b.players[0].mana = pool_of(0, 0, 1, 0, 1, 0);

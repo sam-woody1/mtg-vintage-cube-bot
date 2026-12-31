@@ -1,5 +1,4 @@
 #include "leaving_h.h"
-// Knowledge of a hand: put back unseen, played face up, and what a hidden manifested card says to its opponent.
 void run(D deck, D all) {
   for (int mode = 0; mode < 3; ++mode) S("Two Islands, one seen: whichever is played, the opponent knows the same", const int a = inh(g, 1, "Island"), b = inh(g, 1, "Island"); g.b.players[1].hand_seen_by_opponent = {a}; if (mode == 2) inh(g, 1, "Swamp"); turn_of(g, 1); g.b.step = turn_step::main1; engine_detail::move_card(g.b, mode ? b : a, {zone::battlefield, 1}); EXPECT("known", int(known_hand_cards(g.b, 0).size()), 0);)
   S("An unseen card leaves: the seen one with another name stays known", const int a = inh(g, 1, "Island"), b = inh(g, 1, "Swamp"); g.b.players[1].hand_seen_by_opponent = {a}; engine_detail::move_card(g.b, b, {zone::battlefield, 1}); EXPECT("known", int(known_hand_cards(g.b, 0).size()), 1);)

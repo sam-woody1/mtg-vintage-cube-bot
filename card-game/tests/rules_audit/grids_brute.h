@@ -1,4 +1,3 @@
-// Brute force over ALL conceivable answers for one decision, compared with legal_game_actions.
 #pragma once
 #include "audit.h"
 #ifndef I8_IN_PROBE
@@ -13,7 +12,6 @@ struct options { std::size_t cost_cap = 1500, tset_cap = 120, act_cap = 40000; }
 inline std::mt19937 R(1);
 inline std::string js(const ids& v) { std::string s; for (int x : v) s += std::to_string(x) + ","; return s; }
 inline ids srt(ids v) { std::sort(v.begin(), v.end()); return v; }
-// what the action means, ignoring orders that don't matter and hybrid picks
 inline std::string tk(const std::vector<target>& t) { std::string s = " T"; for (auto& x : t) s += "[" + std::to_string(x.player_index) + "/" + std::to_string(x.permanent_id) + "/" + std::to_string(x.stack_id) + "/" + std::to_string(x.graveyard_id) + "/" + std::to_string(x.exile_id) + "]"; return s; }
 inline std::string ck(const cost_choice& c) { std::string s = " C x" + std::to_string(c.x) + " ph"; for (bool l : c.phyrexian_life) s += l ? "L" : "m"; auto sac = srt(c.sacrifice_ids);
   s += " sac" + js(sac) + " d" + js(srt(c.discard_ids)) + " e" + js(srt(c.exile_ids)) + " o" + std::to_string(c.option) + " k" + std::to_string(c.kicked) + " p" + js(srt(c.pitch_ids)) + " r" + js(srt(c.return_ids)) + " m" + js(srt(c.modes)) + " t" + js(srt(c.tap_ids)) + " f" + std::to_string(c.adventure) + std::to_string(c.back_face) + " a" + std::to_string(c.additional_choice) + " dl" + js(srt(c.delve_ids)) + " b" + std::to_string(c.buyback) + " dv" + js(c.division) + " rep" + std::to_string(c.replicate) + " gp" + std::to_string(c.graveyard_play) + " gs" + std::to_string(c.graveyard_source) + " sp" + js(c.splice_ids); return s; }
@@ -22,7 +20,7 @@ inline std::string key(const game_action& a) { std::string s = std::to_string(a.
     if constexpr (std::is_same_v<T, attack_action>) { std::vector<std::pair<int, int>> v; for (std::size_t i = 0; i < p.attacker_ids.size(); ++i) v.push_back({p.attacker_ids[i], i < p.planeswalker_ids.size() ? p.planeswalker_ids[i] : 0}); std::sort(v.begin(), v.end()); for (auto& q : v) s += std::to_string(q.first) + ">" + std::to_string(q.second) + " "; }
     else if constexpr (std::is_same_v<T, block_action>) { std::vector<std::pair<int, int>> v; for (auto& q : p.blocks) v.push_back({q.blocker_id, q.attacker_id}); std::sort(v.begin(), v.end()); for (auto& q : v) s += std::to_string(q.first) + ">" + std::to_string(q.second) + " "; }
     else if constexpr (std::is_same_v<T, damage_action>) { for (auto& q : p.assignments) { s += std::to_string(q.attacker_id) + ":"; std::map<int, int> m; for (auto& z : q.blockers) m[z.blocker_id] += z.damage; for (auto& z : m) s += std::to_string(z.first) + "=" + std::to_string(z.second) + ","; s += "d" + std::to_string(q.to_defender) + " "; } }
-    else if constexpr (std::is_same_v<T, discard_action> || std::is_same_v<T, bottom_action>) s += js(p.object_ids);   // order kept for bottoms; see below
+    else if constexpr (std::is_same_v<T, discard_action> || std::is_same_v<T, bottom_action>) s += js(p.object_ids);
     else if constexpr (std::is_same_v<T, hand_choice_action>) s += js(p.object_ids);
     else if constexpr (std::is_same_v<T, permanent_choice_action>) s += js(srt(p.object_ids));
     else if constexpr (std::is_same_v<T, trigger_action>) s += std::to_string(p.pending_index) + tk(p.targets) + " dv" + js(p.division) + " m" + js(srt(p.modes));
@@ -36,7 +34,6 @@ inline std::string key(const game_action& a) { std::string s = std::to_string(a.
     else if constexpr (std::is_same_v<T, look_action>) { s += "t" + js(p.choice.top) + " b" + js(srt(p.choice.bottom)) + " g" + js(srt(p.choice.graveyard)) + " h" + js(srt(p.choice.hand)) + (p.choice.shuffle ? "S" : ""); }
     else { game_action q{a.player, p}; s += format_game_action(q); } }, a.payload);
   return s; }
-// everything visible in the result
 inline std::string dig(const Battle& b) { std::ostringstream o; o << b.turn_number << ' ' << b.active_player << ' ' << b.winner << ' ' << int(b.step) << ' ' << b.priority.holder << ' ' << b.priority.pending.size() << ' ' << b.combat_declared << ' ' << b.continuous_effects.size() << ' ' << b.monarch << ' ' << b.extra_turns.size();
   auto z = [&](const std::vector<card_instance>& v, bool ord) { ids w; for (auto& c : v) w.push_back(c.identity.id); if (!ord) std::sort(w.begin(), w.end()); o << '|' << js(w); };
   for (auto& p : b.players) { o << '#' << p.life << ' ' << p.mana.white << p.mana.blue << p.mana.black << p.mana.red << p.mana.green << p.mana.colorless << ' ' << p.lands_played_this_turn; for (auto& r : p.restricted_mana) o << 'r' << r.mana.total(); z(p.library, true); z(p.hand, false); z(p.graveyard, false);
@@ -52,7 +49,6 @@ inline std::vector<target> universe(const Battle& b) { std::vector<target> u; fo
 inline target bypos(const Battle& b, target t) { if (t.permanent_id) for (int s : {0, 1}) for (std::size_t i = 0; i < b.players[s].battlefield.size(); ++i) if (b.players[s].battlefield[i].id == t.permanent_id) return target{s, int(i)}; return t; }
 inline void splits(int total, int parts, ids& cur, std::vector<ids>& out, int least) { if (parts == 0) { if (total == 0) out.push_back(cur); return; } for (int a = least; a <= total; ++a) { cur.push_back(a); splits(total - a, parts - 1, cur, out, least); cur.pop_back(); } }
 template <class T> void sample(std::vector<T>& v, std::size_t cap) { if (v.size() <= cap) return; std::shuffle(v.begin(), v.end(), R); v.resize(cap); }
-// all target tuples for `specs`; full = false when sampled
 inline std::vector<std::vector<target>> tuples(const Battle& b, int who, const std::vector<target_spec>& specs, bool copying = false) { const auto U = universe(b); std::vector<std::vector<target>> r{{}};
   for (auto& s : specs) { std::vector<target> ok; if (s.optional || copying) ok.push_back(target{}); for (auto& t : U) if (is_valid_target(b, s, bypos(b, t), who)) ok.push_back(t); std::vector<std::vector<target>> n; for (auto& x : r) for (auto& t : ok) { auto y = x; y.push_back(t); n.push_back(y); } sample(n, 4000); r = n; }
   return r; }
@@ -64,7 +60,6 @@ struct brute { const Battle& b; int who; std::vector<game_action> out; bool samp
     if (tx) shapes.push_back(targets_needed(d, ev, ix, src, modes, std::size_t(std::max(0, x)))); else { for (int k = 0; k <= (dv ? 4 : 0); ++k) if (k != 1) shapes.push_back(targets_needed(d, ev, ix, src, modes, std::size_t(k))); }
     for (std::size_t i = 0; i < shapes.size(); ++i) { auto ts = tuples(b, who, shapes[i]); if (ts.size() > O.tset_cap) { sampled = true; sample(ts, O.tset_cap); }
       for (auto& t : ts) { if (!dv || i == 0) { f(t, {}); continue; } const int total = dv->amount_is_x ? x : dv->amount; std::vector<ids> sp; ids cur; splits(total, int(i) + 1, cur, sp, 1); sample(sp, 6); for (auto& q : sp) f(t, q); } } }
-  // every combination of the cost fields this face could use
   std::vector<cost_choice> costs(const card& d, int self, bool spell, const activated_ability* ab, int extra_exile, bool retrace, int maxx) {
     const auto& P = b.players[who]; std::vector<cost_choice> r{cost_choice{}};
     const auto mul = [&](auto values, auto set) { std::vector<cost_choice> n; for (auto& c : r) for (auto& v : values) { auto q = c; set(q, v); n.push_back(std::move(q)); } if (n.size() > O.cost_cap * 6) { sampled = true; sample(n, O.cost_cap * 6); } r = std::move(n); };
@@ -93,7 +88,7 @@ struct brute { const Battle& b; int who; std::vector<game_action> out; bool samp
     if (tap) mul(subsets(field, 0, 12), [](cost_choice& c, const ids& v) { c.tap_ids = v; });
     if (r.size() > O.cost_cap) { sampled = true; sample(r, O.cost_cap); } (void)self; return r; }
   int xmax() { int m = b.players[who].mana.total() + 3; for (auto& r : b.players[who].restricted_mana) m += r.mana.total(); return m; }
-  void cast(const card_instance& c, int kind, int perm) {   // kind 0 play, 1 graveyard, 2 permission
+  void cast(const card_instance& c, int kind, int perm) {
     const card& whole = c.source; for (int form = 0; form < 3; ++form) { if (form && !whole.face_card) break; const card& f0 = form ? *whole.face_card : whole;
       for (int v = 0; v < 3; ++v) { card d = f0; if (v == 1) { if (f0.overload_effects.empty()) continue; d = overloaded_definition(f0); } if (v == 2) { if (std::none_of(f0.cost_options.begin(), f0.cost_options.end(), [](const cost_option& o) { return o.kind == cost_option_kind::bestow; })) continue; d = bestowed_definition(f0); }
         ids splice{0}; if (f0.has_subtype("Arcane")) for (auto& h : b.players[who].hand) splice.push_back(h.id);
@@ -130,7 +125,6 @@ struct brute { const Battle& b; int who; std::vector<game_action> out; bool samp
         permitted(0); mana_all(); break;
       default: break; } }
 };
-// a set of taps (crew, improvise, waterbend) or delved cards that is not listed on purpose: another listed size does it
 inline bool partial(const game_action& a) { const cost_choice* c = nullptr; if (auto* p = std::get_if<play_action>(&a.payload)) c = &p->choice; if (auto* p = std::get_if<graveyard_cast_action>(&a.payload)) c = &p->choice; if (auto* p = std::get_if<permitted_cast_action>(&a.payload)) c = &p->choice; if (auto* p = std::get_if<activate_action>(&a.payload)) c = &p->payment.choice; return c && (!c->tap_ids.empty() || !c->delve_ids.empty()); }
 struct result { std::size_t partials = 0; std::vector<std::string> missing; std::size_t accepted = 0, listed = 0, tried = 0; bool sampled = false; };
 inline std::string named(const Battle& b, std::string s) { std::map<int, std::string> n; auto z = [&](const std::vector<card_instance>& v) { for (auto& c : v) n[c.id] = c.source->card_name; }; for (auto& p : b.players) { z(p.library); z(p.hand); z(p.graveyard); for (auto& e : p.battlefield) n[e.id] = e.source->card_name; } z(b.exile); for (auto& e : b.priority.stack) n[e.id] = "stack " + e.source->card_name; std::string o; for (std::size_t i = 0; i < s.size();) { if (isdigit(s[i])) { std::size_t j = i; while (j < s.size() && isdigit(s[j])) ++j; const int v = std::stoi(s.substr(i, std::min<std::size_t>(j - i, 8))); o += s.substr(i, j - i); if (v > 60 && n.count(v)) o += "{" + n[v] + "}"; i = j; } else o += s[i++]; } return o; }

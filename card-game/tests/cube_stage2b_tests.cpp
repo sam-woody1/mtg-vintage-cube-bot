@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 2 library search cube cards: the tutors, Entomb, the optional
-// enters-the-battlefield searches and Islandcycling.
 #include "abilities.h"
 #include "game_actions.h"
 #include "test_support.h"
@@ -42,7 +40,6 @@ struct fixture {
     }
 };
 
-
 void test_demonic_tutor(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int wanted = f.library(0, "Black Lotus");
@@ -57,7 +54,6 @@ void test_demonic_tutor(const std::vector<card>& deck, const std::vector<card>& 
     CHECK(f.b.priority.stack.empty() && f.b.players[0].life == 20);
 }
 
-// Vampiric Tutor (instant) and Imperial Seal (sorcery): any card on top, and 2 life.
 void test_top_tutors(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const std::string name : {"Vampiric Tutor", "Imperial Seal"}) {
         fixture f(deck, all);
@@ -73,7 +69,6 @@ void test_top_tutors(const std::vector<card>& deck, const std::vector<card>& all
         report(f.b.players[0].life == 18, name, "costs 2 life");
         CHECK(f.b.priority.stack.empty() && f.in(f.b.players[0].graveyard, name));
     }
-    // Only the instant can be cast while a spell is on the stack.
     fixture f(deck, all);
     const int divination = f.hand(0, "Divination");
     f.b.players[0].mana.blue = 1;
@@ -101,7 +96,6 @@ void test_type_tutors(const std::vector<card>& deck, const std::vector<card>& al
     struct tutor_case { const char* tutor; const char* found; const char* also_found; const char* third;
                         const char* not_found; };
     const tutor_case cases[] = {
-        // An artifact creature counts; Quiet Lantern Ward is an original fixture enchantment.
         {"Enlightened Tutor", "Sol Ring", "Haywire Mite", "Quiet Lantern Ward", "Grizzly Bear"},
         {"Mystical Tutor", "Ancestral Recall", "Divination", "Night's Whisper", "Sol Ring"},
     };
@@ -125,13 +119,12 @@ void test_type_tutors(const std::vector<card>& deck, const std::vector<card>& al
     }
 }
 
-// Spellseeker, Trinket Mage and Environmental Scientist: "you may search" when they enter.
 void test_enter_searches(const std::vector<card>& deck, const std::vector<card>& all) {
     struct search_case { const char* creature; const char* found; const char* also; const char* too_big; };
     const search_case cases[] = {
-        {"Spellseeker", "Counterspell", "Night's Whisper", "Divination"},      // mana value 2 / 3
-        {"Trinket Mage", "Sol Ring", "Black Lotus", "Mind Stone"},             // 1 / 2
-        {"Environmental Scientist", "Mountain", "Forest", "Cinderbank Road"},  // basic / nonbasic land
+        {"Spellseeker", "Counterspell", "Night's Whisper", "Divination"},
+        {"Trinket Mage", "Sol Ring", "Black Lotus", "Mind Stone"},
+        {"Environmental Scientist", "Mountain", "Forest", "Cinderbank Road"},
     };
     for (const auto& [creature, found, also, too_big] : cases) {
         for (const bool decline : {false, true}) {
@@ -176,7 +169,6 @@ void test_lorien_revealed(const std::vector<card>& deck, const std::vector<card>
     CHECK(cast_and_resolve(f.b, 0, index));
     CHECK(f.b.players[0].hand.size() == hand_size + 3 && f.in(f.b.players[0].graveyard, "Lórien Revealed"));
 
-    // Islandcycling {1}: any card with the Island subtype, such as a dual land.
     fixture g(deck, all);
     const int island = g.library(0, "Underground Sea");
     const int other = g.library(0, "Badlands");

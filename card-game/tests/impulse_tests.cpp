@@ -1,7 +1,3 @@
-// Engine tests for impulse play and dash (Stage 7 part 3, lane G): exile_library_top, the
-// then_play settings (cast or play, this turn / until the end of your next turn / while exiled,
-// free, {N} more, by the owner), lands played from exile, the put_into_exile trigger and dash.
-// Fixture cards 320-325.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -22,14 +18,11 @@ target player(int index) {
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
     int top(int who, const std::string& name) { return put_on_library_top(b, who, get(name)); }
-    // The exiled card with this name, or 0.
-    // The latest exiled card with this name, or 0.
     int exiled(const std::string& name) const {
         for (auto it = b.exile.rbegin(); it != b.exile.rend(); ++it)
             if (it->source->card_name == name) return it->id;
         return 0;
     }
-    // Answers "you may" with `accept`.
     void may(int who, bool accept) {
         const auto ask = optional_choice_for(b, who);
         CHECK(ask.has_value());
@@ -48,7 +41,6 @@ struct fixture : game_fixture {
         const auto& zone = b.players[who].hand;
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // Player 0 attacks with `id` alone; nothing blocks, and combat damage and its triggers resolve.
     void attack(int id) {
         advance_to(b, turn_step::declare_attackers);
         CHECK(apply_game_action(b, {0, attack_action{{id}}}));
@@ -61,8 +53,6 @@ struct fixture : game_fixture {
     }
 };
 
-// Gutter Prowler: combat damage exiles the damaged player's top card; its controller may cast it
-// this turn (not play a land), for its mana cost; it goes to its owner's graveyard.
 void test_exile_and_cast(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -72,13 +62,13 @@ void test_exile_and_cast(const std::vector<card>& deck, const std::vector<card>&
         const int salve = f.exiled("Healing Salve");
         CHECK(salve > 0 && f.b.players[1].life == 19);
         CHECK(f.options(0, salve) == 1 && f.options(1, salve) == 0);
-        CHECK(!f.cast(0, salve));   // its mana cost: {W}
+        CHECK(!f.cast(0, salve));
         f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 0);
         CHECK(f.cast(0, salve));
         resolve_pending(f.b);
         CHECK(f.b.players[0].life == 23 && f.in_graveyard(1, "Healing Salve") && !f.in_graveyard(0, "Healing Salve"));
     }
-    {   // A land isn't cast: no permission. An unused one ends with the turn; the card stays exiled.
+    {
         fixture f(deck, all);
         const int prowler = f.field(0, "Gutter Prowler");
         f.top(1, "Mountain");
@@ -95,8 +85,6 @@ void test_exile_and_cast(const std::vector<card>& deck, const std::vector<card>&
     }
 }
 
-// Ashfall Seer: two cards exiled together; a land among them is played with a land play, in a
-// main phase with an empty stack; a sorcery keeps its timing. One counter for the batch.
 void test_play_lands_and_batch(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int seer = f.field(0, "Ashfall Seer");
@@ -107,17 +95,17 @@ void test_play_lands_and_batch(const std::vector<card>& deck, const std::vector<
     resolve_pending(f.b);
     const int mountain = f.exiled("Mountain"), divination = f.exiled("Divination");
     CHECK(mountain > 0 && divination > 0 && f.options(0, mountain) == 1 && f.options(0, divination) == 1);
-    CHECK(f.counters(seer, "+1/+1") == 1);   // "one or more": once for both cards
+    CHECK(f.counters(seer, "+1/+1") == 1);
     f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 2);
-    CHECK(!f.cast(0, divination));   // a sorcery: not during combat
+    CHECK(!f.cast(0, divination));
     CHECK(f.b.players[0].mana.blue == 1);
-    CHECK(!f.cast(0, mountain));     // nor a land
+    CHECK(!f.cast(0, mountain));
     advance_to(f.b, turn_step::main2);
     resolve_pending(f.b);
     f.b.players[0].lands_played_this_turn = 1;
-    CHECK(!f.cast(0, mountain));     // no land play left
+    CHECK(!f.cast(0, mountain));
     f.b.players[0].lands_played_this_turn = 0;
-    CHECK(!cast_with_permission(f.b, 0, mountain, {player(1)}));   // a land takes no targets
+    CHECK(!cast_with_permission(f.b, 0, mountain, {player(1)}));
     cost_choice x;
     x.x = 1;
     CHECK(!f.cast(0, mountain, {}, x));
@@ -131,7 +119,6 @@ void test_play_lands_and_batch(const std::vector<card>& deck, const std::vector<
     const auto before = f.b.players[0].hand.size();
     resolve_pending(f.b);
     CHECK(f.b.players[0].hand.size() == before + 2);
-    // Cards exiled from the opponent's library or from a hand aren't "yours from library or graveyard".
     put_on_library_top(f.b, 1, f.get("Healing Salve"));
     const int before_counters = f.counters(seer, "+1/+1");
     engine_detail::move_card(f.b, f.b.players[1].library.back().id, {zone::exile});
@@ -140,7 +127,6 @@ void test_play_lands_and_batch(const std::vector<card>& deck, const std::vector<
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     CHECK(f.counters(seer, "+1/+1") == before_counters);
-    // ... but one from your graveyard is.
     const int grave = add_to_graveyard(f.b, 0, f.get("Healing Salve"));
     engine_detail::move_card(f.b, grave, {zone::exile});
     engine_detail::grant_priority(f.b, 0);
@@ -148,8 +134,6 @@ void test_play_lands_and_batch(const std::vector<card>& deck, const std::vector<
     CHECK(f.counters(seer, "+1/+1") == before_counters + 1);
 }
 
-// Lingering Glimpse (your turn) and Cinder Recall (the opponent's turn): "until the end of your
-// next turn" lasts through your next turn's cleanup, not longer.
 void test_until_end_of_next_turn(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -180,7 +164,7 @@ void test_until_end_of_next_turn(const std::vector<card>& deck, const std::vecto
         resolve_pending(f.b);
         const int salve = f.exiled("Healing Salve");
         CHECK(salve > 0 && f.options(0, salve) == 1);
-        CHECK(f.counters(seer, "+1/+1") == 1);   // exiled from your graveyard
+        CHECK(f.counters(seer, "+1/+1") == 1);
         f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 0);
         f.next_upkeep_of(0);
         CHECK(f.options(0, salve) == 1);
@@ -189,8 +173,6 @@ void test_until_end_of_next_turn(const std::vector<card>& deck, const std::vecto
     }
 }
 
-// Covetous Binder: the owner may play the card for as long as it stays exiled, for {2} more,
-// and may use an alternative cost (plus the {2}).
 void test_owner_plays_while_exiled(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -202,23 +184,23 @@ void test_owner_plays_while_exiled(const std::vector<card>& deck, const std::vec
         CHECK(ask.has_value());
         if (!ask) return;
         const int salve_in_hand = f.b.players[1].hand[0].id;
-        CHECK(!ask->cards[2].eligible);   // nonland
+        CHECK(!ask->cards[2].eligible);
         CHECK(choose_hand_cards(f.b, 0, ask->request_id, {salve_in_hand}));
         resolve_pending(f.b, true);
         const int salve = f.exiled("Healing Salve");
         CHECK(salve > 0 && f.options(1, salve) == 1 && f.options(0, salve) == 0);
         f.b.players[1].mana = pool_of(1, 0, 0, 0, 0, 1);
-        CHECK(!f.cast(1, salve));   // {W} plus {2}
+        CHECK(!f.cast(1, salve));
         f.b.players[1].mana = pool_of(1, 0, 0, 0, 0, 2);
         f.next_upkeep_of(1);
         f.next_upkeep_of(0);
-        CHECK(f.options(1, salve) == 1);   // as long as it remains exiled
+        CHECK(f.options(1, salve) == 1);
         f.b.players[1].mana = pool_of(1, 0, 0, 0, 0, 2);
         CHECK(f.cast(1, salve));
         resolve_pending(f.b, true);
         CHECK(f.b.players[1].life == 23 && f.in_graveyard(1, "Healing Salve") && f.b.cast_permissions.empty());
     }
-    {   // Quick Ember's alternative cost (2 life on your turn) can be used, plus the {2}.
+    {
         fixture f(deck, all);
         set_hand(f.b, 1, {f.get("Quick Ember")});
         CHECK(f.start(0, "Covetous Binder", pool_of(1, 0, 0, 0, 0, 2)) > 0);
@@ -243,7 +225,6 @@ void test_owner_plays_while_exiled(const std::vector<card>& deck, const std::vec
     }
 }
 
-// Unbound Archive: without paying its mana cost (so no alternative cost), lands too.
 void test_free_play(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int archive = f.field(0, "Unbound Archive");
@@ -258,7 +239,6 @@ void test_free_play(const std::vector<card>& deck, const std::vector<card>& all)
     CHECK(f.cast(0, divination));
     resolve_pending(f.b, true);
     CHECK(f.b.players[0].hand.size() == before + 2);
-    // A land, played free.
     find_permanent(f.b, archive)->tapped = false;
     f.top(0, "Mountain");
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
@@ -266,7 +246,6 @@ void test_free_play(const std::vector<card>& deck, const std::vector<card>& all)
     CHECK(apply_game_action(f.b, {0, activate_action{archive, 1, {}, {}}}));
     resolve_pending(f.b, true);
     CHECK(f.cast(0, f.exiled("Mountain")) && f.count(0, "Mountain") == 1);
-    // No alternative cost with a free cast.
     find_permanent(f.b, archive)->tapped = false;
     f.top(0, "Quick Ember");
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
@@ -282,7 +261,6 @@ void test_free_play(const std::vector<card>& deck, const std::vector<card>& all)
     CHECK(f.b.players[0].life == 20 && f.b.players[1].life == 18);
 }
 
-// Dash: cast for {1}{R}, it has haste and returns to its owner's hand at the next end step.
 void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -291,27 +269,26 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
         cost_choice dash;
         dash.option = 1;
         f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
-        CHECK(!apply_game_action(f.b, {0, play_action{id, {}, dash}}));   // {1}{R}
+        CHECK(!apply_game_action(f.b, {0, play_action{id, {}, dash}}));
         f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 1);
         CHECK(apply_game_action(f.b, {0, play_action{id, {}, dash}}));
         resolve_pending(f.b, true);
         const int prowler = f.first(0, "Gutter Prowler");
         CHECK(prowler > 0 && f.has(prowler, keyword::haste) && f.b.players[0].mana.red == 0);
-        // With a continuous effect in play its characteristics are computed in full: still haste.
         continuous_effect pump;
         pump.target_id = prowler;
-        pump.change.stats = {0, 1};   // +0/+1, so its combat damage below is unchanged
+        pump.change.stats = {0, 1};
         CHECK(add_continuous_effect(f.b, pump));
         CHECK(f.has(prowler, keyword::haste));
         f.top(1, "Healing Salve");
-        f.attack(prowler);   // haste: attacks the turn it arrives
+        f.attack(prowler);
         CHECK(f.b.players[1].life == 19);
         CHECK(find_permanent(f.b, prowler) != nullptr);
         advance_to(f.b, turn_step::end);
         resolve_pending(f.b, true);
         CHECK(f.first(0, "Gutter Prowler") == 0 && f.in_hand(0, "Gutter Prowler"));
     }
-    {   // Cast for its mana cost: no haste, and it stays.
+    {
         fixture f(deck, all);
         CHECK(f.start(0, "Gutter Prowler", pool_of(0, 0, 0, 1, 0, 0)) > 0);
         resolve_pending(f.b, true);
@@ -320,7 +297,7 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
         f.next_upkeep_of(1);
         CHECK(find_permanent(f.b, prowler) != nullptr);
     }
-    {   // A dashed creature that left and came back is a new object: it stays.
+    {
         fixture f(deck, all);
         const int index = put_in_hand(f.b, 0, f.get("Gutter Prowler"));
         cost_choice dash;
@@ -340,8 +317,6 @@ void test_dash(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
-// Cinder Gambler: "discard up to two, then draw that many"; an intervening "if four or more cards
-// in your graveyard" checked as it triggers and again as it resolves; a random graveyard card to play.
 void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std::vector<card>& all) {
     for (int picks = 0; picks <= 2; ++picks) {
         fixture f(deck, all);
@@ -358,7 +333,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
         CHECK(f.b.players[0].graveyard.size() == static_cast<std::size_t>(picks));
         CHECK(f.b.players[0].hand.size() == 3 && f.b.players[0].library.size() == library - picks);
     }
-    {   // An empty hand: nothing to discard, nothing drawn.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         CHECK(f.start(0, "Cinder Gambler", pool_of(0, 0, 0, 1, 0, 1)) > 0);
@@ -366,7 +341,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
         resolve_pending(f.b, true);
         CHECK(!hand_choice_for(f.b, 0) && f.b.players[0].hand.empty());
     }
-    for (int cards = 3; cards <= 4; ++cards) {   // the trigger needs four cards in the graveyard
+    for (int cards = 3; cards <= 4; ++cards) {
         fixture f(deck, all);
         const int gambler = f.field(0, "Cinder Gambler");
         for (int i = 0; i < cards; ++i) add_to_graveyard(f.b, 0, f.get("Mountain"));
@@ -383,7 +358,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
             CHECK(f.cast(0, mountain) && f.count(0, "Mountain") == 1);
         }
     }
-    {   // Checked again as it resolves.
+    {
         fixture f(deck, all);
         const int gambler = f.field(0, "Cinder Gambler");
         for (int i = 0; i < 4; ++i) add_to_graveyard(f.b, 0, f.get("Mountain"));
@@ -394,7 +369,7 @@ void test_discard_draw_and_random_exile(const std::vector<card>& deck, const std
         resolve_pending(f.b, true);
         CHECK(f.b.exile.empty() && f.b.players[0].graveyard.size() == 3);
     }
-    {   // A random card: different seeds pick different cards.
+    {
         bool varied = false;
         int first = -1;
         for (unsigned seed = 1; seed <= 8 && !varied; ++seed) {

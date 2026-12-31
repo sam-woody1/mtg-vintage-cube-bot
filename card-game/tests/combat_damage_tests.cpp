@@ -46,7 +46,7 @@ void test_divided_damage(const std::vector<card>& deck) {
     CHECK(b.players[0].battlefield[0].damage_marked == 0 && b.players[1].battlefield[1].damage_marked == 0);
     CHECK(assign_combat_damage(b, 0, {{attacker, {{second, 4}}}}));
     CHECK(!assign_combat_damage(b, 0, {{attacker, {{second, 4}}}}));
-    CHECK(b.players[0].battlefield.empty());  // both blockers dealt damage, including the one that died
+    CHECK(b.players[0].battlefield.empty());
     CHECK(b.players[1].battlefield.size() == 1 && b.players[1].battlefield.front().id == first);
     CHECK(b.players[1].life == 20 && priority_player(b) == 0);
 }
@@ -104,7 +104,7 @@ void test_removed_blocker(const std::vector<card>& deck, const std::vector<card>
     CHECK(choices.front().blockers.front().id == survivor);
     CHECK(!assign_combat_damage(b, 0, {{attacker, {{removed, 2}}, 3}}));
     CHECK(!assign_combat_damage(b, 0, {{attacker, {}, 5}}));
-    CHECK(assign_combat_damage(b, 0, {{attacker, {{survivor, 5}}}}));  // trample is optional
+    CHECK(assign_combat_damage(b, 0, {{attacker, {{survivor, 5}}}}));
     CHECK(b.players[1].battlefield.empty() && b.players[1].life == 20);
     CHECK(b.players[0].battlefield.front().damage_marked == 1);
 }

@@ -1,6 +1,3 @@
-// Engine tests for player-rule statics (Stage 7 part 2, lane D): play_lands_from_graveyard,
-// draw_limit, sorcery_speed_casting, the sorceries_as_flash instruction and the
-// you_become_target trigger event. Fixture cards 260-266.
 #include "game_actions.h"
 #include "static_abilities.h"
 #include "test_support.h"
@@ -23,7 +20,6 @@ target at(int id) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // Plays (or tries to play) a land from `who`'s graveyard; returns whether it was allowed.
     bool from_graveyard(int who, int id, std::vector<target> targets = {}, cost_choice choice = {}) {
         return apply_game_action(b, {who, graveyard_cast_action{id, std::move(targets), std::nullopt, choice}});
     }
@@ -31,12 +27,10 @@ struct fixture : game_fixture {
         const auto& zone = b.players[who].graveyard;
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.id == id; });
     }
-    // `who` gets priority and starts casting a card from hand: the stack item's ID, or 0.
     int start_with_priority(int who, const std::string& name, const mana_pool& pool, std::vector<target> targets = {}) {
         engine_detail::grant_priority(b, who);
         return start(who, name, pool, std::move(targets));
     }
-    // Triggered abilities waiting or on the stack.
     int triggers() const {
         const auto& stack = b.priority.stack;
         return static_cast<int>(b.priority.pending.size()) +
@@ -56,16 +50,15 @@ void test_lands_from_graveyard(const std::vector<card>& deck, const std::vector<
     const int forest = add_to_graveyard(f.b, 0, f.get("Forest"));
     const int mountain = add_to_graveyard(f.b, 0, f.get("Mountain"));
     const int divination = add_to_graveyard(f.b, 0, f.get("Divination"));
-    CHECK(!f.from_graveyard(0, forest));                   // not without a permission
+    CHECK(!f.from_graveyard(0, forest));
     const int kiln = f.field(1, "Rootbound Kiln");
-    CHECK(!f.from_graveyard(0, forest));                   // an opponent's doesn't help
+    CHECK(!f.from_graveyard(0, forest));
     f.remove(kiln);
     f.field(0, "Rootbound Kiln");
     const int theirs = add_to_graveyard(f.b, 1, f.get("Forest"));
-    CHECK(!f.from_graveyard(0, theirs));                   // only your own graveyard
-    CHECK(!f.from_graveyard(0, divination));               // lands only; a spell still needs flashback
-    CHECK(!f.from_graveyard(0, forest, {player(1)}));      // a land play has no targets
-    // Nor cost choices.
+    CHECK(!f.from_graveyard(0, theirs));
+    CHECK(!f.from_graveyard(0, divination));
+    CHECK(!f.from_graveyard(0, forest, {player(1)}));
     std::vector<cost_choice> choices(12);
     choices[0].x = 1;
     choices[1].hybrid = {0};
@@ -81,16 +74,14 @@ void test_lands_from_graveyard(const std::vector<card>& deck, const std::vector<
     choices[11].back_face = true;
     for (const auto& choice : choices) CHECK(!f.from_graveyard(0, forest, {}, choice));
     CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{forest, {}, pool_of(0, 0, 0, 0, 0, 0), {}}}));
-    // Not while a spell is on the stack.
     CHECK(f.start(0, "Healing Salve", pool_of(1, 0, 0, 0, 0, 0)) > 0);
     CHECK(!f.from_graveyard(0, forest));
     resolve_pending(f.b);
     CHECK(f.from_graveyard(0, forest));
     CHECK(!f.in_graveyard(0, forest) && f.first(0, "Forest") != 0);
-    CHECK(f.b.players[0].lands_played_this_turn == 1);     // it is the land play for the turn
+    CHECK(f.b.players[0].lands_played_this_turn == 1);
     CHECK(!f.from_graveyard(0, mountain));
     CHECK(!apply_game_action(f.b, {0, play_action{f.b.players[0].hand[put_in_hand(f.b, 0, f.get("Mountain"))].id}}));
-    // Not on an opponent's turn.
     fixture g(deck, all);
     g.field(0, "Rootbound Kiln");
     g.next_upkeep_of(1);
@@ -98,7 +89,6 @@ void test_lands_from_graveyard(const std::vector<card>& deck, const std::vector<
     const int land = add_to_graveyard(g.b, 0, g.get("Mountain"));
     engine_detail::grant_priority(g.b, 0);
     CHECK(!g.from_graveyard(0, land));
-    // Its controller's next turn: again.
     g.next_upkeep_of(0);
     advance_to(g.b, turn_step::main1);
     const int again = add_to_graveyard(g.b, 0, g.get("Mountain"));
@@ -106,33 +96,30 @@ void test_lands_from_graveyard(const std::vector<card>& deck, const std::vector<
 }
 
 void test_draw_limit(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // "Each opponent can't draw more than one card each turn."
+    {
         fixture f(deck, all);
         f.b.players[0].cards_drawn_this_turn = f.b.players[1].cards_drawn_this_turn = 0;
         const int sigil = f.field(0, "Hushing Sigil");
         const auto theirs = f.b.players[1].hand.size();
         const auto mine = f.b.players[0].hand.size();
         engine_detail::draw_cards(f.b, 1, 3);
-        CHECK(f.b.players[1].hand.size() == theirs + 1);   // one of three
+        CHECK(f.b.players[1].hand.size() == theirs + 1);
         engine_detail::draw_cards(f.b, 1, 1);
-        CHECK(f.b.players[1].hand.size() == theirs + 1);   // and no more this turn
+        CHECK(f.b.players[1].hand.size() == theirs + 1);
         engine_detail::draw_cards(f.b, 0, 3);
-        CHECK(f.b.players[0].hand.size() == mine + 3);     // its controller isn't limited
-        // A draw that can't happen from an empty library doesn't lose the game.
+        CHECK(f.b.players[0].hand.size() == mine + 3);
         f.b.players[1].library.clear();
         engine_detail::draw_cards(f.b, 1, 1);
         CHECK(!f.b.players[1].drew_from_empty);
-        // Nor can it be replaced: Final Index would win the game instead.
         f.field(1, "Final Index");
         engine_detail::draw_cards(f.b, 1, 1);
         CHECK(f.b.step != turn_step::game_over);
-        // Once it leaves, the opponent draws again.
         put_on_library_top(f.b, 1, f.get("Forest"));
         f.remove(sigil);
         engine_detail::draw_cards(f.b, 1, 1);
         CHECK(f.b.players[1].hand.size() == theirs + 2);
     }
-    {   // Draws before it arrived count; the next turn starts again.
+    {
         fixture f(deck, all);
         f.b.players[1].cards_drawn_this_turn = 0;
         engine_detail::draw_cards(f.b, 1, 1);
@@ -142,24 +129,24 @@ void test_draw_limit(const std::vector<card>& deck, const std::vector<card>& all
         CHECK(f.b.players[1].hand.size() == theirs);
         f.next_upkeep_of(1);
         advance_to(f.b, turn_step::main1);
-        CHECK(f.b.players[1].hand.size() == 1);            // the draw step's card
+        CHECK(f.b.players[1].hand.size() == 1);
         engine_detail::draw_cards(f.b, 1, 2);
         CHECK(f.b.players[1].hand.size() == 1);
     }
-    {   // A replaced draw: "draw two instead" draws just one.
+    {
         fixture f(deck, all);
         f.b.players[1].cards_drawn_this_turn = 0;
         f.field(1, "Echo Reservoir");
         auto theirs = f.b.players[1].hand.size();
         engine_detail::draw_cards(f.b, 1, 1);
-        CHECK(f.b.players[1].hand.size() == theirs + 2);   // without the limit, two
+        CHECK(f.b.players[1].hand.size() == theirs + 2);
         f.b.players[1].cards_drawn_this_turn = 0;
         f.field(0, "Hushing Sigil");
         theirs = f.b.players[1].hand.size();
         engine_detail::draw_cards(f.b, 1, 1);
         CHECK(f.b.players[1].hand.size() == theirs + 1);
     }
-    {   // "Each player can't draw more than two cards each turn"; two limits: the lower one.
+    {
         fixture f(deck, all);
         f.b.players[0].cards_drawn_this_turn = f.b.players[1].cards_drawn_this_turn = 0;
         f.field(0, "Quiet Carrel");
@@ -171,7 +158,7 @@ void test_draw_limit(const std::vector<card>& deck, const std::vector<card>& all
         CHECK(f.b.players[1].hand.size() == theirs + 2);
         fixture g(deck, all);
         g.b.players[0].cards_drawn_this_turn = g.b.players[1].cards_drawn_this_turn = 0;
-        g.field(0, "Hushing Sigil");   // the lower limit first: the lower one wins, not the last
+        g.field(0, "Hushing Sigil");
         g.field(0, "Quiet Carrel");
         const auto own = g.b.players[0].hand.size();
         const auto other = g.b.players[1].hand.size();
@@ -187,28 +174,26 @@ void test_sorcery_speed_casting(const std::vector<card>& deck, const std::vector
     {
         fixture f(deck, all);
         const int warden = f.field(0, "Hourglass Warden");
-        // On its controller's turn the opponent can't cast an instant or a flash spell.
         CHECK(f.start_with_priority(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) == 0);
         CHECK(f.start_with_priority(1, "Many-Gifted Sentinel", pool_of(0, 0, 0, 0, 0, 9)) == 0);
         const int ember = add_to_graveyard(f.b, 1, f.get("Quick Ember"));
         f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
         engine_detail::grant_priority(f.b, 1);
-        CHECK(!cast_from_graveyard(f.b, 1, ember, {player(0)}, std::nullopt));   // flashback too
-        // Its controller can.
+        CHECK(!cast_from_graveyard(f.b, 1, ember, {player(0)}, std::nullopt));
         CHECK(f.start_with_priority(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0);
         resolve_pending(f.b);
         f.remove(warden);
         CHECK(f.start_with_priority(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) > 0);
         resolve_pending(f.b);
     }
-    {   // On the opponent's own turn: in a main phase with an empty stack only.
+    {
         fixture f(deck, all);
         f.field(0, "Hourglass Warden");
         f.next_upkeep_of(1);
-        CHECK(f.start_with_priority(1, "Healing Salve", pool_of(1, 0, 0, 0, 0, 0)) == 0);   // upkeep
+        CHECK(f.start_with_priority(1, "Healing Salve", pool_of(1, 0, 0, 0, 0, 0)) == 0);
         advance_to(f.b, turn_step::main1);
         CHECK(f.start_with_priority(1, "Healing Salve", pool_of(1, 0, 0, 0, 0, 0)) > 0);
-        CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) == 0);   // not in response
+        CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) == 0);
         CHECK(f.start_with_priority(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0);
         resolve_pending(f.b);
         CHECK(casts_only_at_sorcery_speed(f.b, 1) && !casts_only_at_sorcery_speed(f.b, 0));
@@ -218,27 +203,24 @@ void test_sorcery_speed_casting(const std::vector<card>& deck, const std::vector
 void test_sorceries_as_flash(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
-        CHECK(f.start_with_priority(1, "Divination", pool_of(0, 1, 0, 0, 0, 2)) == 0);   // not normally
+        CHECK(f.start_with_priority(1, "Divination", pool_of(0, 1, 0, 0, 0, 2)) == 0);
         CHECK(f.start_with_priority(0, "Quickened Study", pool_of(0, 1, 0, 0, 0, 0)) > 0);
         resolve_pending(f.b);
         CHECK(f.b.players[0].sorceries_as_flash && !f.b.players[1].sorceries_as_flash);
-        CHECK(f.start_with_priority(1, "Divination", pool_of(0, 1, 0, 0, 0, 2)) == 0);   // only its controller
-        // With a spell on the stack.
+        CHECK(f.start_with_priority(1, "Divination", pool_of(0, 1, 0, 0, 0, 2)) == 0);
         CHECK(f.start_with_priority(0, "Healing Salve", pool_of(1, 0, 0, 0, 0, 0)) > 0);
         CHECK(f.start(0, "Divination", pool_of(0, 1, 0, 0, 0, 2)) > 0);
         resolve_pending(f.b);
-        // On the opponent's turn.
         f.next_upkeep_of(1);
-        CHECK(f.start_with_priority(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 2, 0)) == 0);   // sorceries only
+        CHECK(f.start_with_priority(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 2, 0)) == 0);
         CHECK(f.start_with_priority(0, "Divination", pool_of(0, 1, 0, 0, 0, 2)) > 0);
         resolve_pending(f.b);
         CHECK(f.b.players[0].sorceries_as_flash);
-        // It ends as its controller's next turn begins.
         f.next_upkeep_of(0);
         CHECK(!f.b.players[0].sorceries_as_flash);
         CHECK(f.start_with_priority(0, "Divination", pool_of(0, 1, 0, 0, 0, 2)) == 0);
     }
-    {   // Not past an opponent's "only at sorcery speed".
+    {
         fixture f(deck, all);
         CHECK(f.cast("Quickened Study", pool_of(0, 1, 0, 0, 0, 0)));
         f.field(1, "Hourglass Warden");
@@ -252,12 +234,10 @@ void test_you_become_target(const std::vector<card>& deck, const std::vector<car
     fixture f(deck, all);
     const int hermit = f.field(0, "Watchful Hermit");
     f.b.players[0].life = f.b.players[1].life = 20;
-    // An opponent's spell targeting you.
     CHECK(f.start_with_priority(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) > 0);
     CHECK(f.triggers() == 1);
     resolve_pending(f.b);
     CHECK(f.b.players[0].life == 18);
-    // Not one targeting the opponent, or your creature, or your own spell targeting you.
     CHECK(f.start_with_priority(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0);
     CHECK(f.triggers() == 0);
     resolve_pending(f.b);
@@ -268,13 +248,11 @@ void test_you_become_target(const std::vector<card>& deck, const std::vector<car
     CHECK(f.start_with_priority(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) > 0);
     CHECK(f.triggers() == 0);
     resolve_pending(f.b);
-    // Targeted twice by one spell: once.
     const int life = f.b.players[0].life;
     CHECK(f.start_with_priority(1, "Twin Summons", pool_of(0, 0, 0, 1, 0, 1), {player(0), player(0)}) > 0);
     CHECK(f.triggers() == 1);
     resolve_pending(f.b);
     CHECK(f.b.players[0].life == life - 2 + 1);
-    // An opponent's ability targeting you.
     fixture g(deck, all);
     g.field(0, "Watchful Hermit");
     g.b.players[0].life = 20;

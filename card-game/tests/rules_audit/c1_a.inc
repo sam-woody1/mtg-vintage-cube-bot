@@ -11,7 +11,6 @@ MAIN(
  {std::cout<<"Jace -3 + Remand\n"; F f(deck,all);
   for(const char* ctr:{"Remand","Memory Lapse"}){
   F g(deck,all); int j=put_on_battlefield(g.b,0,find_card(all,"Jace, the Mind Sculptor")); (void)j;
-  // use real Jace flip
   int v=g.field(0,"Jace, Vryn's Prodigy"); for(int i=0;i<5;i++)add_to_graveyard(g.b,0,g.get("Forest"));
   int bolt=add_to_graveyard(g.b,0,g.get("Lightning Bolt")); put_in_hand(g.b,0,g.get("Forest"));
   g.prio(0); EXP("loot",g.ab(0,v,1)); g.one(); 

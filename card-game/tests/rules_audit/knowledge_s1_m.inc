@@ -7,7 +7,6 @@
 #ifndef GAMES
 #define GAMES 12
 #endif
-// When a player makes a choice, every option that looks the same from outside must leave the other player knowing the same.
 static std::string outside(const Battle& b, const game_action& x, const Battle& before) {
   std::ostringstream o; o << x.payload.index() << " s" << int(b.step) << " a" << b.active_player << " n" << b.exile.size();
   for (auto& p : b.players) { o << " L" << p.life << " h" << p.hand.size() << " l" << p.library.size() << " e" << p.energy << " G"; for (auto& c : p.graveyard) o << c.source->card_name << ","; std::multiset<std::string> f; for (auto& c : p.battlefield) f.insert((c.manifested ? std::string("face-down") : c.source->card_name) + (c.tapped ? "T" : "") + std::to_string(c.counters.size()) + "/" + std::to_string(c.attached_to != 0)); o << " B"; for (auto& c : f) o << c << ","; }
@@ -29,7 +28,6 @@ void run(D deck, D all) {
   (void)deck;
   const std::set<std::string> hot{"Brainstorm","Show and Tell","Balance","Memory Jar","Timetwister","Doomsday","Shelldock Isle","Headliner Scarlett","Abhorrent Oculus","Tamiyo, Collector of Tales","Karn, Scion of Urza","Phyrexian Revoker","Anointed Peacekeeper","Deep-Cavern Bat","Bolas's Citadel","Jace, the Mind Sculptor","Goblin Welder","Dauthi Voidwalker","Elite Spellbinder","Tidehollow Sculler","Thoughtseize","Gitaxian Probe","Mishra's Bauble","Urza's Bauble","Oath of Druids","Sneak Attack","Fallen Shinobi","Kaito, Bane of Nightmares","Phyrexian Metamorph","Mox Diamond","Chrome Mox","Cloak and Dagger, Entwined"};
   std::vector<card> hots; for (auto& c : cube) if (hot.count(c.card_name)) hots.push_back(c);
-  // Cards that say to reveal what was picked, and three test cards written without it.
   const std::set<std::string> reveals{"Stoneforge Mystic", "Environmental Scientist", "Tony Stark", "Malevolent Rumble", "Atraxa, Grand Unifier", "Brightglass Gearhulk", "Eagles of the North", "Enlightened Tutor", "Expedition Map", "Formidable Speaker", "Generous Ent", "Lórien Revealed", "Mystical Tutor", "Narset, Parter of Veils", "Oliphaunt", "Once Upon a Time", "Spellseeker", "Tezzeret, Cruel Captain", "Thundertrap Trainer", "Torsten, Founder of Benalia", "Trailmark Crossing", "Trinket Call", "Trinket Mage", "Troll of Khazad-dûm", "Twin Tutor", "Rootdig Survey", "Stacked Omen", "Tinkerer's Scout"};
   long checked = 0, groups = 0, diff = 0; std::map<std::string, int> seen; (void)seen;
   for (unsigned seed = SEED0; seed < SEED0 + GAMES; ++seed) {

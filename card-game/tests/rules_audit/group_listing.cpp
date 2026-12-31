@@ -1,5 +1,3 @@
-// Rules audit group listing: what a training program sees of a game. The listed actions, the
-// object IDs and the records of known cards (see README.md here).
 #include "audit.h"
 
 namespace audit_listing_group {

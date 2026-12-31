@@ -25,7 +25,6 @@ combat_stats current_stats(const permanent& object) {
             toughness += modifier.value.toughness;
         }
     }
-    // +1/+1 and -1/-1 counters apply with the other adjustments (rule 613.4c).
     const int net = object.counter_count("+1/+1") - object.counter_count("-1/-1");
     power += net;
     toughness += net;
@@ -45,12 +44,6 @@ void expire_stat_modifiers(permanent& object) {
     modifiers.erase(std::remove_if(modifiers.begin(), modifiers.end(), expires), modifiers.end());
 }
 
-int current_power(const Battle& b, const permanent& object) {
-    if (no_continuous_effects(b)) return current_stats(object).power;
-    return current_characteristics(b, object).stats.power;
-}
+int current_power(const Battle& b, const permanent& object) { return current_view(b, object).stats().power; }
 
-int current_toughness(const Battle& b, const permanent& object) {
-    if (no_continuous_effects(b)) return current_stats(object).toughness;
-    return current_characteristics(b, object).stats.toughness;
-}
+int current_toughness(const Battle& b, const permanent& object) { return current_view(b, object).stats().toughness; }

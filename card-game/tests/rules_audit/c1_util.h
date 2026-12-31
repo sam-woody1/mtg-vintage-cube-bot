@@ -18,7 +18,6 @@ static void EXP(const std::string&w,bool ok){(ok?okc:badc)++;std::cout<<(ok?"  o
 struct F:game_fixture{
   using game_fixture::game_fixture;
   int fld(int pl,const std::string&n){for(auto&c:all)if(c.card_name==n&&c.is_face){int id=b.players[pl].battlefield[put_on_battlefield(b,pl,c)].id;return id;}return field(pl,n);}
-  // advance to player's step, keeping hands under control
   void to(int pl,turn_step s){for(int i=0;i<200&&!(b.active_player==pl&&b.step==s);++i)advance_one(b);}
   F(const std::vector<card>&d,const std::vector<card>&a):game_fixture(d,a){b.players[0].hand.clear();b.players[1].hand.clear();}
   permanent*o(int id){return find_permanent(b,id);}
@@ -30,7 +29,6 @@ struct F:game_fixture{
   int hs(int i){return (int)p(i).hand.size();}
   bool act(int pl,action_payload a){return apply_game_action(b,{pl,std::move(a)});}
   void prio(int pl){engine_detail::grant_priority(b,pl);}
-  // give priority to pl by passing where possible
   bool cst(int pl,const std::string&n,mana_pool m,std::vector<target> t={},cost_choice c={}){
     int id=p(pl).hand[put_in_hand(b,pl,get(n))].id;p(pl).mana=m;return act(pl,play_action{id,t,c});}
   bool ab(int pl,int src,int i,std::vector<target> t={},mana_pool m={},activation_payment pay={}){p(pl).mana=m;return act(pl,activate_action{src,i,t,pay});}
@@ -39,7 +37,6 @@ struct F:game_fixture{
   bool pick(const std::string&s){for(auto&a:L())if(format_game_action(a).find(s)!=std::string::npos)return apply_game_action(b,a);return false;}
   bool nth(size_t i){auto l=L();return i<l.size()&&apply_game_action(b,l[i]);}
   void pass(){int pl=priority_player(b);if(pl>=0)pass_priority(b,pl);}
-  // resolve top object only
   void one(){pass_pair(b);}
   void settle(){resolve_pending(b);}
   void clearhands(){p(0).hand.clear();p(1).hand.clear();}

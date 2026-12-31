@@ -129,6 +129,17 @@ A second round the same day closed what was left:
 - **Timestamps** (613.7m): of permanents that enter together, the active player's are older.
 - Several notes in the tables were out of date and have been corrected; the engine had those rules right already.
 
+## Engine audit, 2026-12-31
+
+- Fixed: a keyword that a permanent has only from a counter (flying, hexproof, lifelink, ...) was missing from its
+  current characteristics while no continuous effect was in play, so "creature with flying" filters and `view_for`
+  didn't see it. Probe `layers_r`. Five recorded games changed because of it, only in the listed keywords.
+- Characteristics are worked out only as far as a question needs, and refused candidate moves reuse one trial copy of
+  the game. The ten `last_known_*` maps are one record, `last_known`, in `Battle::departed`.
+- 400 random games (333,030 actions) list the same moves and reach the same states as before. Damaged and random
+  moves were tried under AddressSanitizer and UndefinedBehaviorSanitizer: none changed a game they were refused in.
+- Not read line by line in this round: the card loader (`cards.cpp`), the command line game (`main.cpp`) and `draft/`.
+
 ## Known limits
 
 **Things training code must handle**

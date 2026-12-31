@@ -1,5 +1,3 @@
-// Engine tests for sacrifice costs: spells' additional costs, activated abilities ("another",
-// return to hand, sorcery speed) and mana abilities. Uses original fixture cards 88–92.
 #include "game_actions.h"
 #include "mana_abilities.h"
 #include "zones.h"
@@ -11,7 +9,7 @@ struct fixture {
     const std::vector<card>& all;
     fixture(const std::vector<card>& deck, const std::vector<card>& all_cards)
         : b(started_battle(deck)), all(all_cards) {
-        advance_to(b, turn_step::main1);   // player 0's turn
+        advance_to(b, turn_step::main1);
         b.players[0].mana = b.players[1].mana = {};
     }
     card get(const std::string& name) const { return find_card(all, name); }
@@ -37,28 +35,26 @@ struct fixture {
 void test_additional_cost(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const std::vector<target> at_player{target{1, -1}};
-    CHECK(!f.cast("Ritual Pyre", at_player, {}));   // no creature to sacrifice
+    CHECK(!f.cast("Ritual Pyre", at_player, {}));
     const int hound = f.field(0, "Ashen Hound");
     const int theirs = f.field(1, "Grizzly Bear");
     const int land = f.field(0, "Forest");
-    CHECK(!f.cast("Ritual Pyre", at_player, {}));          // must name it
-    CHECK(!f.cast("Ritual Pyre", at_player, {theirs}));    // only your own
-    CHECK(!f.cast("Ritual Pyre", at_player, {land}));      // only a creature
+    CHECK(!f.cast("Ritual Pyre", at_player, {}));
+    CHECK(!f.cast("Ritual Pyre", at_player, {theirs}));
+    CHECK(!f.cast("Ritual Pyre", at_player, {land}));
     CHECK(!f.cast("Ritual Pyre", at_player, {hound, hound}));
     const int spare = f.field(0, "Grizzly Bear");
-    CHECK(!f.cast("Ritual Pyre", at_player, {hound, spare}));   // one more than the cost
+    CHECK(!f.cast("Ritual Pyre", at_player, {hound, spare}));
     CHECK(f.on_battlefield(spare));
     CHECK(f.on_battlefield(hound) && f.b.priority.stack.empty() && f.b.players[0].graveyard.empty());
     CHECK(f.cast("Ritual Pyre", at_player, {hound}));
-    // Sacrificed as the spell is cast: gone already, and its dies trigger waits above the spell.
     CHECK(!f.on_battlefield(hound) && !f.b.players[0].graveyard.empty() &&
           f.b.players[0].graveyard.back().source->card_name == "Ashen Hound");
     CHECK(f.b.priority.stack.size() == 2 && f.b.priority.stack.back().kind == stack_entry_kind::trigger);
     resolve_pending(f.b);
-    CHECK(f.b.players[1].life == 16);   // 1 from the Hound, 3 from the Pyre
+    CHECK(f.b.players[1].life == 16);
 }
 
-// Targets are chosen before costs are paid, so sacrificing your own target makes it illegal.
 void test_sacrificing_the_target(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int bear = f.field(0, "Grizzly Bear");
@@ -75,14 +71,13 @@ void test_two_requirements_in_order(const std::vector<card>& deck, const std::ve
     const int land = f.field(0, "Forest");
     const int artifact = f.field(0, "Ruin Ledger");
     const auto hand = f.b.players[0].hand.size();
-    CHECK(!f.cast("Twin Offering", {}, {artifact, land}));   // the land comes first
+    CHECK(!f.cast("Twin Offering", {}, {artifact, land}));
     CHECK(!f.cast("Twin Offering", {}, {land}));
     CHECK(!f.cast("Twin Offering", {}, {land, land}));
     CHECK(f.cast("Twin Offering", {}, {land, artifact}));
     CHECK(f.b.players[0].battlefield.empty());
     resolve_pending(f.b);
     CHECK(f.b.players[0].hand.size() == hand + 2);
-    // Each requirement needs its own permanent, even one that fits both.
     fixture g(deck, all);
     card twice = g.get("Twin Offering");
     twice.additional_sacrifices = {twice.additional_sacrifices.front(), twice.additional_sacrifices.front()};
@@ -100,11 +95,11 @@ void test_activated_sacrifices(const std::vector<card>& deck, const std::vector<
     const int altar = f.field(0, "Offering Altar");
     activation_payment payment;
     payment.choice.sacrifice_ids = {altar};
-    CHECK(!activate_ability(f.b, 0, altar, 1, {}, payment));   // "another"
+    CHECK(!activate_ability(f.b, 0, altar, 1, {}, payment));
     const int ledger = f.field(0, "Ruin Ledger");
     const int bear = f.field(0, "Grizzly Bear");
     payment.choice.sacrifice_ids = {bear};
-    CHECK(!activate_ability(f.b, 0, altar, 1, {}, payment));   // an artifact
+    CHECK(!activate_ability(f.b, 0, altar, 1, {}, payment));
     payment.choice.sacrifice_ids = {ledger};
     CHECK(apply_game_action(f.b, {0, activate_action{altar, 1, {}, payment}}));
     CHECK(!f.on_battlefield(ledger) && f.on_battlefield(altar));
@@ -112,14 +107,12 @@ void test_activated_sacrifices(const std::vector<card>& deck, const std::vector<
     CHECK(f.b.players[0].life == 22);
 }
 
-// "Sacrifice a creature, Return this to its owner's hand", only as a sorcery.
 void test_return_and_sorcery_speed(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int crypt = f.field(0, "Echoing Crypt");
     const int bear = f.field(0, "Grizzly Bear");
     activation_payment payment;
     payment.choice.sacrifice_ids = {bear};
-    // Not with a spell on the stack.
     const int bolt = put_in_hand(f.b, 0, f.get("Lightning Bolt"));
     f.b.players[0].mana.red = 1;
     CHECK(play_card(f.b, 0, bolt, {target{1, -1}}));
@@ -131,7 +124,6 @@ void test_return_and_sorcery_speed(const std::vector<card>& deck, const std::vec
     CHECK(!f.b.players[0].hand.empty() && f.b.players[0].hand.back().source->card_name == "Echoing Crypt");
     resolve_pending(f.b);
     CHECK(f.b.players[0].life == 23);
-    // Not on the opponent's turn.
     fixture g(deck, all);
     const int theirs = g.field(1, "Echoing Crypt");
     const int their_bear = g.field(1, "Grizzly Bear");
@@ -146,9 +138,9 @@ void test_mana_ability_sacrifice(const std::vector<card>& deck, const std::vecto
     const int tapper = f.field(0, "Grove Tapper");
     const int bear = f.field(0, "Grizzly Bear");
     cost_choice choice;
-    CHECK(!activate_mana_ability(f.b, 0, tapper, 1, 0, std::nullopt, choice));   // no Forest named
+    CHECK(!activate_mana_ability(f.b, 0, tapper, 1, 0, std::nullopt, choice));
     choice.sacrifice_ids = {bear};
-    CHECK(!activate_mana_ability(f.b, 0, tapper, 1, 0, std::nullopt, choice));   // not a Forest
+    CHECK(!activate_mana_ability(f.b, 0, tapper, 1, 0, std::nullopt, choice));
     const int forest = f.field(0, "Forest");
     choice.sacrifice_ids = {forest};
     CHECK(apply_game_action(f.b, {0, mana_action{tapper, 1, 0, std::nullopt, choice}}));

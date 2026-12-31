@@ -1,4 +1,3 @@
-// Engine tests for the general trigger events (card_triggers). Uses original fixture cards 75–81.
 #include "game_actions.h"
 #include "stack.h"
 #include "zones.h"
@@ -10,7 +9,7 @@ struct fixture {
     const std::vector<card>& all;
     fixture(const std::vector<card>& deck, const std::vector<card>& all_cards)
         : b(started_battle(deck)), all(all_cards) {
-        advance_to(b, turn_step::main1);   // player 0's turn
+        advance_to(b, turn_step::main1);
         b.players[0].mana = b.players[1].mana = {};
     }
     card get(const std::string& name) const { return find_card(all, name); }
@@ -18,7 +17,6 @@ struct fixture {
         return b.players[player].battlefield[put_on_battlefield(b, player, get(name))].id;
     }
     int hand(int player, const std::string& name) { return b.players[player].hand[put_in_hand(b, player, get(name))].id; }
-    // A direct move doesn't give anyone priority; this does, so its triggers go on the stack.
     void settle() {
         engine_detail::grant_priority(b, b.active_player);
         resolve_pending(b);
@@ -33,32 +31,30 @@ struct fixture {
 void test_cast_trigger(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int familiar = f.field(0, "Ember Familiar");
-    f.field(1, "Ember Familiar");   // the opponent's sees only its controller's spells
+    f.field(1, "Ember Familiar");
     CHECK(f.cast(0, "Divination"));
-    // The trigger waits above the spell and resolves first.
     CHECK(f.b.priority.stack.size() == 2 && f.b.priority.stack.back().kind == stack_entry_kind::trigger);
     CHECK(f.b.priority.stack.back().source_object_id == familiar);
     CHECK(f.b.priority.stack.back().event_object_id == f.b.priority.stack.front().id);
     resolve_pending(f.b);
     CHECK(f.b.players[1].life == 19 && f.b.players[0].life == 20);
-    CHECK(f.cast(0, "Grizzly Bear"));   // a creature spell
+    CHECK(f.cast(0, "Grizzly Bear"));
     CHECK(f.b.priority.stack.size() == 1);
     resolve_pending(f.b);
     CHECK(f.b.players[1].life == 19);
 }
 
 void test_second_draw(const std::vector<card>& deck, const std::vector<card>& all) {
-    fixture f(deck, all);   // player 0 drew in their draw step already
+    fixture f(deck, all);
     f.field(0, "Second Wind Sprite");
-    f.b.players[0].cards_drawn_this_turn = 1;   // as after a draw step
-    CHECK(f.cast(0, "Divination"));   // draws the second and third cards
+    f.b.players[0].cards_drawn_this_turn = 1;
+    CHECK(f.cast(0, "Divination"));
     resolve_pending(f.b);
     CHECK(f.b.players[0].life == 22 && f.b.players[0].cards_drawn_this_turn == 3);
-    CHECK(f.cast(0, "Divination"));   // the fourth and fifth: no second trigger
+    CHECK(f.cast(0, "Divination"));
     resolve_pending(f.b);
     CHECK(f.b.players[0].life == 22);
-    // The count restarts each turn, for both players.
-    set_hand(f.b, 0, {});   // no cleanup discard
+    set_hand(f.b, 0, {});
     advance_to(f.b, turn_step::cleanup);
     advance_to(f.b, turn_step::main1);
     CHECK(f.b.active_player == 1 && f.b.players[1].cards_drawn_this_turn == 1 && f.b.players[0].cards_drawn_this_turn == 0);
@@ -68,16 +64,15 @@ void test_step_triggers(const std::vector<card>& deck, const std::vector<card>& 
     fixture f(deck, all);
     f.field(0, "Vigil Banner");
     advance_to(f.b, turn_step::declare_attackers);
-    CHECK(f.b.players[0].life == 21);   // beginning of combat on your turn
+    CHECK(f.b.players[0].life == 21);
     advance_to(f.b, turn_step::cleanup);
-    CHECK(f.b.players[0].life == 21);   // not your opponent's end step
+    CHECK(f.b.players[0].life == 21);
     advance_to(f.b, turn_step::declare_attackers);
-    CHECK(f.b.active_player == 1 && f.b.players[0].life == 21);   // not your combat
+    CHECK(f.b.active_player == 1 && f.b.players[0].life == 21);
     advance_to(f.b, turn_step::cleanup);
     CHECK(f.b.players[0].life == 23);
 }
 
-// "Put into a graveyard from anywhere": from the battlefield, a hand and a library, once each.
 void test_graveyard_from_anywhere(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int ghoul = f.field(0, "Restless Ghoul");
@@ -93,7 +88,6 @@ void test_graveyard_from_anywhere(const std::vector<card>& deck, const std::vect
     CHECK(engine_detail::move_card(f.b, f.b.players[0].library.back().id, {zone::graveyard}));
     f.settle();
     CHECK(f.b.players[1].life == 14);
-    // Exile is not a graveyard.
     const int exiled = f.hand(0, "Restless Ghoul");
     CHECK(engine_detail::move_card(f.b, exiled, {zone::exile}));
     f.settle();
@@ -104,7 +98,7 @@ void test_discard_and_land_triggers(const std::vector<card>& deck, const std::ve
     fixture f(deck, all);
     f.field(0, "Gravemind Scribe");
     set_hand(f.b, 0, {f.get("Mountain"), f.get("Forest")});
-    CHECK(f.cast(0, "Grim Rummage"));   // draw two, then discard two: one trigger per card
+    CHECK(f.cast(0, "Grim Rummage"));
     resolve_pending(f.b);
     if (const auto view = hand_choice_for(f.b, 0)) {
         CHECK(choose_hand_cards(f.b, 0, view->request_id, {view->cards[0].object_id, view->cards[1].object_id}));
@@ -113,18 +107,14 @@ void test_discard_and_land_triggers(const std::vector<card>& deck, const std::ve
     }
     resolve_pending(f.b);
     CHECK(f.b.players[1].life == 18);
-    // Only the source's own abilities about itself work off the battlefield: a discarded Scribe
-    // doesn't see its own discard.
     fixture alone(deck, all);
     const int scribe = alone.hand(0, "Gravemind Scribe");
     engine_detail::move_cards_simultaneously(alone.b, {{scribe, {zone::graveyard}, true}});
     CHECK(alone.b.priority.pending.empty());
-    // A card moved from hand without being discarded doesn't count.
     const int returned = f.hand(0, "Mountain");
     CHECK(engine_detail::move_card(f.b, returned, {zone::graveyard}));
     f.settle();
     CHECK(f.b.players[1].life == 18);
-    // The opponent's land play.
     advance_to(f.b, turn_step::cleanup);
     advance_to(f.b, turn_step::main1);
     CHECK(f.b.active_player == 1);
@@ -140,11 +130,10 @@ void test_cast_this_spell(const std::vector<card>& deck, const std::vector<card>
     const auto hand = f.b.players[0].hand.size();
     CHECK(f.cast(0, "Hollow Echo"));
     CHECK(f.b.priority.stack.size() == 2 && f.b.priority.stack.back().kind == stack_entry_kind::trigger);
-    CHECK(pass_pair(f.b));   // the trigger: draw a card, before the spell resolves
+    CHECK(pass_pair(f.b));
     CHECK(f.b.players[0].hand.size() == hand + 1 && f.b.players[0].life == 20 && f.b.priority.stack.size() == 1);
     CHECK(pass_pair(f.b));
     CHECK(f.b.players[0].life == 23 && f.b.priority.stack.empty());
-    // Not from the graveyard or a hand: only while it is being cast.
     fixture g(deck, all);
     const int other = g.hand(0, "Hollow Echo");
     CHECK(engine_detail::move_card(g.b, other, {zone::graveyard}));
@@ -155,15 +144,13 @@ void test_leaves_and_enters_watchers(const std::vector<card>& deck, const std::v
     fixture f(deck, all);
     const int sentry = f.field(0, "Tidal Sentry");
     const int bear = f.field(1, "Grizzly Bear");
-    CHECK(engine_detail::move_card(f.b, bear, {zone::exile}));   // any destination counts
+    CHECK(engine_detail::move_card(f.b, bear, {zone::exile}));
     f.settle();
     CHECK(f.b.players[0].life == 21);
-    // Simultaneous: the Sentry sees the creature that leaves with it.
     const int other = f.field(0, "Grizzly Bear");
     engine_detail::move_battlefield_to_graveyard(f.b, {sentry, other});
     f.settle();
     CHECK(f.b.players[0].life == 22);
-    // An opponent's creature entering: that player loses 1. Your own doesn't count.
     f.field(0, "Tidal Sentry");
     const int theirs = f.hand(1, "Grizzly Bear");
     CHECK(engine_detail::move_card(f.b, theirs, {zone::battlefield, 1}));

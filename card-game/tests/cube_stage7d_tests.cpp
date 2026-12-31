@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 2 (lane A) cube cards: Fatal Push, Doctor Doom, Carnage
-// Interpreter, Scythecat Cub, Omnath, Locus of Creation, Jace, Wielder of Mysteries, Formidable
-// Speaker, Sewer-veillance Cam, Leatherhead, Swamp Stalker and Arwen, Mortal Queen.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -44,19 +41,16 @@ struct fixture : game_fixture {
     bool in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // Player 0 plays a land from hand; true if the play was accepted.
     bool play_land(const std::string& name) {
         engine_detail::grant_priority(b, 0);
         const int index = put_in_hand(b, 0, get(name));
         b.players[0].lands_played_this_turn = 0;
         return apply_game_action(b, {0, play_action{b.players[0].hand[index].id, {}, {}}});
     }
-    // A pending trigger is put on the stack with `targets`; true if it was accepted.
     bool aim(std::vector<target> targets) {
         engine_detail::grant_priority(b, 0);
         return trigger_choice_player(b) == 0 && apply_game_action(b, {0, trigger_action{0, std::move(targets)}});
     }
-    // Resolves until a "you may" is asked of player 0 and answers it. False if nothing was asked.
     bool answer(bool accept, const std::string& action = {}) {
         engine_detail::grant_priority(b, 0);
         resolve_pending(b);
@@ -71,7 +65,7 @@ struct fixture : game_fixture {
 void test_fatal_push(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Fatal Push";
     const mana_pool cost = pool_of(0, 0, 1, 0, 0, 0);
-    {   // Mana value 2 or less.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int boar = f.field(1, "Raging Boar");
@@ -79,7 +73,7 @@ void test_fatal_push(const std::vector<card>& deck, const std::vector<card>& all
         report(f.cast(name, cost, {at(boar)}) && find_permanent(f.b, boar), name, "not mana value 3 without revolt");
         report(f.in_zone(f.b.players[0].graveyard, name), name, "and still resolves");
     }
-    {   // Revolt: mana value 4 or less.
+    {
         fixture f(deck, all);
         const int boar = f.field(1, "Raging Boar");
         const int brute = f.field(1, "Venomhide Brute");
@@ -89,7 +83,7 @@ void test_fatal_push(const std::vector<card>& deck, const std::vector<card>& all
         report(f.cast(name, cost, {at(brute)}) && !find_permanent(f.b, brute), name, "revolt: mana value 4 dies");
         report(f.cast(name, cost, {at(charger)}) && find_permanent(f.b, charger), name, "mana value 5 survives");
     }
-    {   // A fetch land cracked this turn is revolt.
+    {
         fixture f(deck, all);
         const int brute = f.field(1, "Venomhide Brute");
         const int mesa = f.field(0, "Arid Mesa");
@@ -98,7 +92,7 @@ void test_fatal_push(const std::vector<card>& deck, const std::vector<card>& all
         if (const auto view = library_search_for(f.b, 0)) choose_library_card(f.b, 0, view->request_id, std::nullopt);
         report(f.cast(name, cost, {at(brute)}) && !find_permanent(f.b, brute), name, "the fetch land leaving is revolt");
     }
-    {   // The opponent's permanent leaving isn't revolt, nor one of yours last turn.
+    {
         fixture f(deck, all);
         const int brute = f.field(1, "Venomhide Brute");
         f.lose(f.field(1, "Sol Ring"));
@@ -136,7 +130,6 @@ void test_doctor_doom(const std::vector<card>& deck, const std::vector<card>& al
     report(!f.has(doom, keyword::indestructible), name, "a noncreature artifact or the opponent's doesn't count");
     f.field(0, "Doombot");
     report(f.has(doom, keyword::indestructible), name, "another artifact creature: indestructible again");
-    // At the beginning of your end step: draw a card and lose 1 life.
     const auto hand = f.b.players[0].hand.size();
     const int life = f.b.players[0].life;
     advance_to(f.b, turn_step::end);
@@ -144,7 +137,7 @@ void test_doctor_doom(const std::vector<card>& deck, const std::vector<card>& al
     report(f.b.players[0].hand.size() == hand + 1 && f.b.players[0].life == life - 1, name,
            "your end step: draw a card and lose 1 life");
     f.next_upkeep_of(1);
-    advance_to(f.b, turn_step::end);   // the opponent's end step
+    advance_to(f.b, turn_step::end);
     resolve_pending(f.b);
     report(f.b.active_player == 1 && f.b.players[0].life == life - 1, name, "not on the opponent's end step");
 }
@@ -187,7 +180,6 @@ void test_scythecat_cub(const std::vector<card>& deck, const std::vector<card>& 
     report(f.play_land("Forest") && f.aim({at(cub)}), name, "third land");
     resolve_pending(f.b);
     report(f.counters(cub, "+1/+1") == 1 && f.counters(bear, "+1/+1") == 6, name, "third time: a counter again");
-    // The opponent's land doesn't trigger it.
     const int their_land = put_in_hand(f.b, 1, f.get("Forest"));
     engine_detail::move_card(f.b, f.b.players[1].hand[their_land].id, {zone::battlefield, 1});
     engine_detail::grant_priority(f.b, 0);
@@ -215,7 +207,6 @@ void test_omnath(const std::vector<card>& deck, const std::vector<card>& all) {
     const int theirs = f.field(1, "Grizzly Bear");
     const int life = f.b.players[0].life;
     const int their_life = f.b.players[1].life;
-    // The opponent's land doesn't trigger it.
     const int their_land = put_in_hand(f.b, 1, f.get("Forest"));
     engine_detail::move_card(f.b, f.b.players[1].hand[their_land].id, {zone::battlefield, 1});
     resolve_pending(f.b);
@@ -246,7 +237,7 @@ void test_omnath(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Jace, Wielder of Mysteries";
-    {   // +1: target player mills two cards. Draw a card.
+    {
         fixture f(deck, all);
         report(f.cast(name, pool_of(0, 3, 0, 0, 0, 1)), name, "cast for {1}{U}{U}{U}");
         const int jace = f.first(0, name);
@@ -261,7 +252,7 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.players[0].hand.size() == hand + 1 && f.counters(jace, "loyalty") == 5, name,
                "you draw a card; 5 loyalty");
     }
-    {   // Drawing from an empty library wins instead.
+    {
         fixture f(deck, all);
         const int jace = f.field(0, name);
         find_permanent(f.b, jace)->counters["loyalty"] = 4;
@@ -270,7 +261,7 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.b.step == turn_step::game_over && f.b.winner == 0, name, "the draw wins the game");
     }
-    for (const int cards : {7, 8}) {   // −8: draw seven, then win if the library is empty.
+    for (const int cards : {7, 8}) {
         fixture f(deck, all);
         const int jace = f.field(0, name);
         find_permanent(f.b, jace)->counters["loyalty"] = 8;
@@ -283,7 +274,7 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
             report(f.b.step != turn_step::game_over && f.b.players[0].library.size() == 1, name,
                    "a card left: no win");
     }
-    {   // −8 needs 8 loyalty.
+    {
         fixture f(deck, all);
         const int jace = f.field(0, name);
         find_permanent(f.b, jace)->counters["loyalty"] = 7;
@@ -293,7 +284,7 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_formidable_speaker(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Formidable Speaker";
-    {   // Discard a card: search for a creature card.
+    {
         fixture f(deck, all);
         auto& library = f.b.players[0].library;
         library.insert(library.begin() + 3, engine_detail::make_card_instance(f.b, 0, f.get("Raging Boar")));
@@ -318,7 +309,7 @@ void test_formidable_speaker(const std::vector<card>& deck, const std::vector<ca
         report(f.in_zone(f.b.players[0].graveyard, "Sol Ring") && f.in_zone(f.b.players[0].hand, "Raging Boar") &&
                f.b.players[0].hand.size() == 2, name, "discarded one; the creature is in hand");
     }
-    for (const bool empty : {false, true}) {   // Decline, or nothing to discard: no search.
+    for (const bool empty : {false, true}) {
         fixture f(deck, all);
         engine_detail::grant_priority(f.b, 0);
         report(f.start(0, name, pool_of(0, 0, 0, 0, 1, 2)) > 0, name, "cast");
@@ -328,7 +319,7 @@ void test_formidable_speaker(const std::vector<card>& deck, const std::vector<ca
         report(!library_search_for(f.b, 0) && f.b.players[0].hand.size() == (empty ? 0u : 1u), name,
                "no search");
     }
-    {   // {1}, {T}: untap another target permanent.
+    {
         fixture f(deck, all);
         const int speaker = f.field(0, name);
         const int ring = f.field(0, "Sol Ring");
@@ -363,7 +354,6 @@ void test_sewer_cam(const std::vector<card>& deck, const std::vector<card>& all)
     report(f.answer(true, "tap_or_untap"), name, "you may tap or untap it");
     resolve_pending(f.b);
     report(f.tapped(theirs), name, "the untapped creature is tapped");
-    // {3}{U}, sacrifice: draw two; leaving the battlefield, untap your tapped creature.
     const auto hand = f.b.players[0].hand.size();
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 4);
     report(!f.activate(0, cam, 1), name, "costs {3}{U}");
@@ -374,7 +364,6 @@ void test_sewer_cam(const std::vector<card>& deck, const std::vector<card>& all)
     report(f.answer(true, "tap_or_untap"), name, "yes");
     resolve_pending(f.b);
     report(!f.tapped(bear) && f.b.players[0].hand.size() == hand + 2, name, "untaps yours; draw two");
-    // Declining leaves it alone.
     f.field(0, name);
     const int again = f.first(0, name);
     f.lose(again);
@@ -414,7 +403,7 @@ void test_leatherhead(const std::vector<card>& deck, const std::vector<card>& al
                f.in_zone(f.b.players[1].graveyard, "Sol Ring") == accept, name,
                accept ? "their artifact is destroyed" : "nothing destroyed");
     }
-    {   // With no counter, nothing is asked.
+    {
         fixture f(deck, all);
         const int croc = f.field(0, name);
         f.field(1, "Sol Ring");

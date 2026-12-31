@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane Y) cube cards: rules-heavy cards.
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "combat.h"
@@ -86,7 +85,6 @@ struct fixture : game_fixture {
         b.players[player].mana = pool;
         return apply_game_action(b, {player, activate_action{source, index, std::move(targets), {}}});
     }
-    // Passes priority until `who` has a trigger to put on the stack.
     bool until_trigger(int who) {
         for (int i = 0; i < 6; ++i) {
             if (trigger_choice_player(b) == who) return true;
@@ -128,7 +126,7 @@ void test_oath_of_druids(const std::vector<card>& deck, const std::vector<card>&
     report(f.count(1, "Grizzly Bear") == 1 && f.b.players[1].graveyard.size() == 2 &&
                f.b.players[1].library.size() == library - 3,
            name, "the first creature card onto the battlefield, the other revealed cards into the graveyard");
-    {   // Declined; and no longer legal as it resolves.
+    {
         fixture g(deck, all);
         g.field(0, name);
         g.field(0, "Grizzly Bear");
@@ -148,7 +146,7 @@ void test_oath_of_druids(const std::vector<card>& deck, const std::vector<card>&
         report(!optional_choice_for(h.b, 1) && h.b.priority.stack.empty() && h.b.players[1].battlefield.empty(), name,
                "the target no longer has more creatures: nothing happens");
     }
-    {   // No creature card in the library: every card is revealed.
+    {
         fixture g(deck, all);
         g.field(0, name);
         g.field(0, "Grizzly Bear");
@@ -187,7 +185,7 @@ void test_goblin_welder(const std::vector<card>& deck, const std::vector<card>& 
     report(f.object(lens) == nullptr && f.first(1, "Dormant Lantern") != 0 && f.b.players[1].graveyard.size() == 1 &&
                f.b.players[1].graveyard.front().source->card_name == "Spinning Lens",
            name, "the two change places");
-    {   // One target illegal: nothing at all.
+    {
         fixture g(deck, all);
         const int source = g.field(0, name);
         const int artifact = g.field(1, "Spinning Lens");
@@ -274,7 +272,7 @@ void test_bolass_citadel(const std::vector<card>& deck, const std::vector<card>&
         activation_payment payment;
         payment.choice.sacrifice_ids = food;
         report(!activate_ability(g.b, 0, citadel, 1, {}, payment), name, "a land isn't one of the ten");
-        food.back() = citadel;   // it may be one of the ten
+        food.back() = citadel;
         payment.choice.sacrifice_ids = food;
         report(offered(), name, "ten nonland permanents: listed");
         report(activate_ability(g.b, 0, citadel, 1, {}, payment), name, "{T}, sacrifice ten nonland permanents");
@@ -303,7 +301,7 @@ void test_magda(const std::vector<card>& deck, const std::vector<card>& all) {
     engine_detail::tap_permanent(f.b, theirs);
     report(f.b.priority.pending.empty(), name, "not for another creature or an opponent's Dwarf");
     engine_detail::tap_permanent(f.b, mine);
-    engine_detail::tap_permanent(f.b, mine);   // already tapped: it doesn't become tapped
+    engine_detail::tap_permanent(f.b, mine);
     report(f.b.priority.pending.size() == 1, name, "once as a Dwarf you control becomes tapped");
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
@@ -381,7 +379,7 @@ void test_splice(const std::vector<card>& deck, const std::vector<card>& all) {
             if (each.name == name && each.eligible) return choose_hand_cards(b, 0, view->request_id, {each.object_id});
         return false;
     };
-    {   // Each on its own.
+    {
         fixture f(deck, all);
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
         const int legend = add_to_graveyard(f.b, 0, f.get("Magda, Brazen Outlaw"));
@@ -404,7 +402,7 @@ void test_splice(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.count(0, "Magda, Brazen Outlaw") == 0 && f.b.exile.size() == 1, goryo, "exiled at the next end step");
         report(f.count(0, "Ashen Hound") == 0, breach, "sacrificed at the next end step");
     }
-    {   // Through the Breach spliced onto Goryo's Vengeance.
+    {
         fixture f(deck, all);
         const int legend = add_to_graveyard(f.b, 0, f.get("Magda, Brazen Outlaw"));
         const auto hand = set_hand(f.b, 0, {f.get(goryo), f.get(breach), f.get("Ashen Hound"), f.get("Lightning Bolt")});
@@ -440,7 +438,7 @@ void test_splice(const std::vector<card>& deck, const std::vector<card>& all) {
                    f.count(0, "Ashen Hound") == 0 && f.b.players[0].graveyard.size() == 2,
                breach, "one is exiled and the other sacrificed at the next end step");
     }
-    {   // Goryo's Vengeance spliced: its target is chosen with the spell; the spell isn't an Arcane one otherwise.
+    {
         fixture f(deck, all);
         const int legend = add_to_graveyard(f.b, 0, f.get("Magda, Brazen Outlaw"));
         const auto hand = set_hand(f.b, 0, {f.get(breach), f.get(goryo), f.get("Lightning Bolt")});
@@ -515,9 +513,9 @@ void test_iron_man(const std::vector<card>& deck, const std::vector<card>& all) 
     fixture f(deck, all);
     report(f.cast(name, pool_of(0, 1, 0, 1, 0, 3)), name, "cast for {3}{U}{R}");
     const int iron = f.first(0, name);
-    put_on_library_top(f.b, 0, f.get("Sol Ring"));            // mana value 1
-    put_on_library_top(f.b, 0, f.get("Mishra's Bauble"));     // 0
-    put_on_library_top(f.b, 0, f.get("Palantír of Orthanc")); // 3
+    put_on_library_top(f.b, 0, f.get("Sol Ring"));
+    put_on_library_top(f.b, 0, f.get("Mishra's Bauble"));
+    put_on_library_top(f.b, 0, f.get("Palantír of Orthanc"));
     f.b.players[0].hand.clear();
     advance_to(f.b, turn_step::declare_attackers);
     CHECK(declare_attackers(f.b, {f.index_of(0, iron)}));
@@ -579,7 +577,6 @@ void test_otharri(const std::vector<card>& deck, const std::vector<card>& all) {
     if (back) report(!use({token}), name, "only from the graveyard");
 }
 
-// Malcolm hits with `counters` chorus counters on it and Lightning Bolt is discarded.
 void malcolm_hits(fixture& f, int counters) {
     const int malcolm = f.field(0, "Malcolm, Alluring Scoundrel");
     if (counters > 0) find_permanent(f.b, malcolm)->counters["chorus"] = counters;
@@ -648,7 +645,7 @@ void test_fear_of_missing_out(const std::vector<card>& deck, const std::vector<c
         if (trigger >= 0) CHECK(choose_trigger(f.b, trigger, 0, {target{0, f.index_of(0, id)}}));
         resolve_pending(f.b);
     };
-    {   // No delirium: an ordinary attack.
+    {
         fixture f(deck, all);
         const int fear = f.field(0, name);
         attack(f, fear);
@@ -1066,7 +1063,6 @@ void test_etali(const std::vector<card>& deck, const std::vector<card>& all) {
         return view && view->cast_object_id > 0 &&
                cast_during_resolution(f.b, 0, view->cast_object_id, targets);
     };
-    // In the order they choose: the opponent's Grizzly Bear, then their own Sol Ring.
     const auto order = event_choice_for(f.b, 0);
     report(order && order->options.size() == 3, name, "asks which to cast first, or neither");
     if (order) CHECK(choose_game_event(f.b, 0, order->id, 2));
@@ -1484,7 +1480,7 @@ void test_emperor_of_bones(const std::vector<card>& deck, const std::vector<card
 
 void test_cloak_and_dagger(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Cloak and Dagger, Entwined";
-    for (const int pick : {0, 1, 2}) {   // nothing, the hand card, the creature
+    for (const int pick : {0, 1, 2}) {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         f.b.players[1].hand.clear();
@@ -1493,7 +1489,7 @@ void test_cloak_and_dagger(const std::vector<card>& deck, const std::vector<card
         CHECK(f.start(0, name, pool_of(1, 0, 1, 0, 0, 1)) != 0);
         pass_pair(f.b);
         CHECK(trigger_choice_player(f.b) == 0);
-        CHECK(!choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}));   // the opponent is a target too
+        CHECK(!choose_trigger(f.b, 0, 0, {target{1, f.index_of(1, bear)}}));
         CHECK(choose_trigger(f.b, 0, 0, {target{1, -1}, target{1, f.index_of(1, bear)}}));
         pass_pair(f.b);
         const auto view = event_choice_for(f.b, 0);
@@ -1610,7 +1606,6 @@ void test_mister_fantastic(const std::vector<card>& deck, const std::vector<card
     resolve_pending(f.b);
     report(f.hand(0) == hand + 3, name, "three cards");
 
-    // Copies of a trigger with a target: Wan Shi Tong's.
     fixture g(deck, all);
     const int second = g.field(0, name);
     std::vector<int> bears;
@@ -1671,7 +1666,7 @@ void test_abhorrent_oculus(const std::vector<card>& deck, const std::vector<card
                f.object(hidden)->source->card_name == name && f.b.exile.size() == 6,
            name, "turned face up for {2}{U}");
 
-    fixture g(deck, all);   // a land can't be turned up; leaving, it is its card again
+    fixture g(deck, all);
     g.field(0, name);
     advance_to(g.b, turn_step::cleanup);
     put_on_library_top(g.b, 0, g.get("Grizzly Bear"));

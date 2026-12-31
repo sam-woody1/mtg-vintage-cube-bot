@@ -20,14 +20,12 @@ static std::vector<int> permanent_ids(const Battle& b, const std::vector<target>
     return ids;
 }
 
-// Until end of turn, or (`until_turn_of` a player) until that player's next turn.
 static void apply_timed_change(Battle& b, const std::vector<target>& targets,
                                const continuous_change& change, int until_turn_of = -1) {
     for (int id : permanent_ids(b, targets))
         add_continuous_effect(b, {id, {}, change, until_turn_of < 0, until_turn_of});
 }
 
-// An apply_continuous instruction's change, for as long as its duration says.
 static void apply_lasting_change(Battle& b, int controller, const effect& e, const std::vector<target>& targets,
                                  const continuous_change& change) {
     if (e.duration == continuous_duration::end_of_turn) {
@@ -41,7 +39,6 @@ static void apply_lasting_change(Battle& b, int controller, const effect& e, con
     }
 }
 
-// Everything an effect with this target kind affects.
 bool engine_detail::untap_permanent(permanent& object) {
     if (!object.tapped) return false;
     if (auto stun = object.counters.find("stun"); stun != object.counters.end()) {
@@ -66,44 +63,44 @@ static std::vector<target> affected(const Battle& b, int controller, const effec
             result.push_back(target{controller, -1});
             break;
         case target_kind::event_player:
-        case target_kind::target_controller:   // resolution fills in the player
+        case target_kind::target_controller:
             if (chosen.player_index >= 0 && chosen.permanent_index < 0) result.push_back(chosen);
             break;
         case target_kind::opponent:
-        case target_kind::each_opponent:          // same thing with two players
+        case target_kind::each_opponent:
             result.push_back(target{1 - controller, -1});
             break;
-        case target_kind::self:               // resolution finds the source, if it is still there
-        case target_kind::created_token:      // resolution finds the token
-        case target_kind::event_attackers:    // resolution carries it out for each
-        case target_kind::event_targets:      // resolution finds the permanents
-        case target_kind::event_object:       // resolution finds the event's object
-        case target_kind::countered_source:   // resolution finds the countered ability's source
-        case target_kind::attached:           // resolution finds the equipped creature
+        case target_kind::self:
+        case target_kind::created_token:
+        case target_kind::event_attackers:
+        case target_kind::event_targets:
+        case target_kind::event_object:
+        case target_kind::countered_source:
+        case target_kind::attached:
             if (chosen.permanent_index >= 0) result.push_back(chosen);
             break;
-        case target_kind::targeting_object:   // resolution fills in the spell or ability's ID
+        case target_kind::targeting_object:
             if (chosen.stack_id > 0) result.push_back(chosen);
             break;
         case target_kind::each_player:
             result.push_back(target{b.active_player, -1});
             result.push_back(target{1 - b.active_player, -1});
             break;
-        case target_kind::each_permanent:   // "all artifacts and creatures with ...": its filter applies
+        case target_kind::each_permanent:
             for (int p = 0; p < 2; ++p) {
                 const auto& field = b.players[p].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i)
-                    if (e.filter.empty() || matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))
+                    if (e.filter.empty() || matches_filter(e.filter, b, field[i], controller))
                         result.push_back(target{p, static_cast<int>(i)});
             }
             break;
-        case target_kind::each_creature:   // "each creature [you control]": its filter applies
+        case target_kind::each_creature:
             for (int p = 0; p < 2; ++p) {
                 const auto& field = b.players[p].battlefield;
                 for (std::size_t i = 0; i < field.size(); ++i) {
-                    if (e.filter.another && field[i].id == chosen.permanent_id) continue;   // "each other"
+                    if (e.filter.another && field[i].id == chosen.permanent_id) continue;
                     if (current_has_type(b, field[i], card_type::creature) &&
-                        (e.filter.empty() || matches_filter(e.filter, permanent_filter_subject(b, field[i]), controller))) {
+                        (e.filter.empty() || matches_filter(e.filter, b, field[i], controller))) {
                         result.push_back(target{p, static_cast<int>(i)});
                     }
                 }
@@ -150,18 +147,15 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                     engine_detail::player_gains_life(b, each.player_index, e.amount);
             break;
         case effect_action::add_mana:
-            // Several alternatives need a choice; resolution asks for it before getting here. With
-            // amount_x the mana is added X times ("add {C} equal to that spell's mana value").
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1 && e.mana().size() == 1)
                     for (int i = 0; i < (e.amount_is_x ? e.amount : 1); ++i) {
                         add_mana(b.players[each.player_index].mana, e.mana().front());
-                        // Firebending: "This mana lasts until end of combat."
                         if (e.mana_until_end_of_combat)
                             add_mana(b.players[each.player_index].combat_mana, e.mana().front());
                     }
             break;
-        case effect_action::shuffle_hand_graveyard: {   // everything moves first, then each library is shuffled
+        case effect_action::shuffle_hand_graveyard: {
             std::vector<zone_move> moves;
             std::vector<int> players;
             for (const auto& each : targets) {
@@ -178,11 +172,11 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) b.extra_turns.push_back(each.player_index);
             break;
-        case effect_action::discard_random: {   // each player's cards are picked, then all go at once
+        case effect_action::discard_random: {
             std::vector<zone_move> moves;
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
-                if (cant_be_forced(b, each.player_index, controller)) continue;   // lane Y (Tamiyo)
+                if (cant_be_forced(b, each.player_index, controller)) continue;
                 std::vector<int> hand;
                 for (const auto& card_in_hand : b.players[each.player_index].hand) hand.push_back(card_in_hand.id);
                 engine_rng::shuffle(hand, b.rng);
@@ -192,7 +186,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
             break;
         }
-        case effect_action::mill: {   // every player's cards move at once
+        case effect_action::mill: {
             std::vector<zone_move> moves;
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
@@ -204,11 +198,11 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
             break;
         }
-        case effect_action::discard_hand: {   // every player's hand goes at once
+        case effect_action::discard_hand: {
             std::vector<zone_move> moves;
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
-                if (cant_be_forced(b, each.player_index, controller)) continue;   // lane Y (Tamiyo)
+                if (cant_be_forced(b, each.player_index, controller)) continue;
                 for (const auto& card_in_hand : b.players[each.player_index].hand)
                     moves.push_back({card_in_hand.id, {zone::graveyard}, true});
             }
@@ -220,7 +214,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (each.player_index >= 0 && each.permanent_index == -1)
                     engine_detail::reveal_hand(b, controller, each.player_index);
             break;
-        case effect_action::untap_source:   // handled during resolution, which knows the source
+        case effect_action::untap_source:
         case effect_action::attach:
         case effect_action::prepare:
         case effect_action::transform:
@@ -239,19 +233,19 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::grant_trigger:
         case effect_action::remove_counter_or_sacrifice:
         case effect_action::sorceries_as_flash:
-        case effect_action::copy_spell:   // resolution makes the copies (spell_copies.cpp)
-        case effect_action::flip_coin:    // resolution flips, pays and gives protection itself
+        case effect_action::copy_spell:
+        case effect_action::flip_coin:
         case effect_action::pay_mana:
         case effect_action::remove_counters_for_mana:
         case effect_action::player_protection:
         case effect_action::become_monarch:
         case effect_action::create_linked_token:
         case effect_action::create_token_copy:
-        case effect_action::become_copy:   // lane S
+        case effect_action::become_copy:
         case effect_action::return_linked:
         case effect_action::schedule:
         case effect_action::source_to_library_top:
-        case effect_action::library_look:   // resolution pauses for the player's choice
+        case effect_action::library_look:
         case effect_action::discard:
         case effect_action::discard_chosen:
         case effect_action::put_from_hand:
@@ -264,20 +258,20 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::exile_it:
         case effect_action::return_it:
         case effect_action::return_it_to_hand:
-        case effect_action::warp_exile:   // lane U
-        case effect_action::exile_library_top:   // resolution moves the cards together
+        case effect_action::warp_exile:
+        case effect_action::exile_library_top:
         case effect_action::exile_library:
         case effect_action::exile_graveyard_random:
-        case effect_action::cast_exiled:         // resolution asks and casts
-        case effect_action::cascade:             // lane U: resolution exiles, asks and casts
-        case effect_action::miracle:             // lane U: resolution asks and casts
+        case effect_action::cast_exiled:
+        case effect_action::cascade:
+        case effect_action::miracle:
         case effect_action::graveyard_retrace:
         case effect_action::separate_piles:
         case effect_action::gain_level:
-        case effect_action::event_object_damage:   // lane O: resolution knows the event's object
-        case effect_action::vote_exile:            // lane O: resolution asks each player to vote
-        case effect_action::destroy_chosen_random: // lane X: resolution asks and destroys
-        case effect_action::oath_reveal:           // lane Y: resolution moves the cards
+        case effect_action::event_object_damage:
+        case effect_action::vote_exile:
+        case effect_action::destroy_chosen_random:
+        case effect_action::oath_reveal:
         case effect_action::weld:
         case effect_action::keep_cards_exile_rest:
         case effect_action::let_controller_draw:
@@ -326,56 +320,56 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::return_it_tapped:
         case effect_action::grant_lasting_trigger:
         case effect_action::exile_own_graveyard:
-        case effect_action::enchant:   // an Aura spell's target, used as it resolves (resolution.cpp)
-        case effect_action::return_and_attach:   // auras.cpp
+        case effect_action::enchant:
+        case effect_action::return_and_attach:
         case effect_action::sacrifice_returned:
         case effect_action::create_token_attach:
-        case effect_action::endure:   // lane Q: resolution asks and acts
+        case effect_action::endure:
         case effect_action::amass:
-        case effect_action::proliferate:   // lane V: resolution asks and adds the counters
-        case effect_action::play_hidden:   // lane V: resolution asks and casts
-        case effect_action::exile_it_from_graveyard:   // lane W: resolution moves the cards
+        case effect_action::proliferate:
+        case effect_action::play_hidden:
+        case effect_action::exile_it_from_graveyard:
         case effect_action::linked_to_battlefield:
         case effect_action::linked_to_graveyard:
         case effect_action::play_marked_exiled:
         case effect_action::spell_to_library:
         case effect_action::sacrifice_put_unless_pays:
-        case effect_action::attach_to_source:   // lane R: resolution attaches
+        case effect_action::attach_to_source:
         case effect_action::return_self_attach:
         case effect_action::gain_ability:
         case effect_action::unattach:
-        case effect_action::exchange_control:   // lane P: resolution pairs the two targets
-        case effect_action::emblem_grant_keyword:   // lane P: resolution adds the lasting effect
-        case effect_action::pay_energy:   // lane T: resolution asks and pays
-        case effect_action::monstrosity:  // lane T: resolution knows its source
-        case effect_action::return_it_from_graveyard:   // resolution knows which card "it" is
+        case effect_action::exchange_control:
+        case effect_action::emblem_grant_keyword:
+        case effect_action::pay_energy:
+        case effect_action::monstrosity:
+        case effect_action::return_it_from_graveyard:
         case effect_action::shuffle_it_into_library:
         case effect_action::owner_shuffles_graveyard:
         case effect_action::play_from_graveyard:
         case effect_action::exile_instead_of_graveyard:
             break;
-        case effect_action::no_life_gain:   // lane T: only a player target; a creature "it" does nothing
+        case effect_action::no_life_gain:
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].cant_gain_life = true;
             break;
-        case effect_action::get_energy:   // lane T: "you get {E}{E}"
+        case effect_action::get_energy:
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].energy += e.amount;
             break;
-        case effect_action::get_experience:   // lane Y
+        case effect_action::get_experience:
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) b.players[each.player_index].experience += e.amount;
             break;
-        case effect_action::top_to_bottom:   // the same object: a library card doesn't change zones
+        case effect_action::top_to_bottom:
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
                 auto& library = b.players[each.player_index].library;
                 if (library.size() > 1) std::rotate(library.begin(), library.end() - 1, library.end());
             }
             break;
-        case effect_action::grant_sacrifice_mana:   // lane X: the permanents it affects as it resolves (rule 611.2c)
+        case effect_action::grant_sacrifice_mana:
             for (const auto& object : b.players[controller].battlefield) {
-                if (!matches_filter(e.count_filter, permanent_filter_subject(b, object), controller)) continue;
+                if (!matches_filter(e.count_filter, b, object, controller)) continue;
                 mana_ability granted;
                 granted.index = Battle::granted_mana_index;
                 for (const auto& each : b.granted_mana_abilities)
@@ -386,16 +380,16 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 b.granted_mana_abilities.push_back({object.id, granted, b.next_timestamp});
             }
             break;
-        case effect_action::attacks_player_this_combat:   // lane X: the source, this combat
+        case effect_action::attacks_player_this_combat:
             for (int id : permanent_ids(b, targets)) b.must_attack_player.push_back(id);
             break;
-        case effect_action::assigns_damage_by_toughness:   // lane X: this turn
+        case effect_action::assigns_damage_by_toughness:
             for (int id : permanent_ids(b, targets)) b.damage_by_toughness.push_back(id);
             break;
-        case effect_action::damage_cant_be_prevented:   // lane X: for the rest of this turn
+        case effect_action::damage_cant_be_prevented:
             b.damage_unpreventable_turn = b.turn_number;
             break;
-        case effect_action::shuffle_library:   // lane W
+        case effect_action::shuffle_library:
             for (const auto& each : targets)
                 if (each.player_index >= 0 && each.permanent_index == -1) engine_detail::shuffle_library(b, each.player_index);
             break;
@@ -411,7 +405,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             for (int player : players) engine_detail::shuffle_library(b, player);
             break;
         }
-        case effect_action::become_saddled:   // lane T: until end of turn (or until it leaves)
+        case effect_action::become_saddled:
             for (int id : permanent_ids(b, targets))
                 if (permanent* object = find_permanent(b, id)) object->saddled_turn = b.turn_number;
             break;
@@ -433,9 +427,9 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                 if (each.player_index >= 0 && each.permanent_index == -1)
                     lose_life(b.players[each.player_index], e.amount);
             break;
-        case effect_action::draw:   // resolution draws for one player at a time
+        case effect_action::draw:
             break;
-        case effect_action::destroy: {   // indestructible permanents aren't destroyed (rule 702.12b)
+        case effect_action::destroy: {
             std::vector<int> destroyed;
             for (int id : permanent_ids(b, targets))
                 if (const permanent* object = find_permanent(b, id);
@@ -454,10 +448,10 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             for (const target& each : targets)
                 engine_detail::counter_spell(b, each.stack_id, e.counter().destination);
             break;
-        case effect_action::phase_out:   // MTGO cube
+        case effect_action::phase_out:
             for (int id : permanent_ids(b, targets)) engine_detail::phase_out(b, id);
             break;
-        case effect_action::tap_stun:   // MTGO cube
+        case effect_action::tap_stun:
             for (const target& each : targets) {
                 const int id = b.players[each.player_index].battlefield[each.permanent_index].id;
                 engine_detail::tap_permanent(b, id);
@@ -474,13 +468,13 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         }
         case effect_action::exile:
-        {   // all at the same time
+        {
             std::vector<zone_move> moves;
             for (int id : permanent_ids(b, targets)) moves.push_back({id, {zone::exile}});
             engine_detail::move_cards_simultaneously(b, moves);
             break;
         }
-        case effect_action::look_library_top:   // the controller now knows that card
+        case effect_action::look_library_top:
             for (const auto& each : targets) {
                 if (each.player_index < 0 || each.permanent_index != -1) continue;
                 const auto& library = b.players[each.player_index].library;
@@ -509,7 +503,6 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             std::vector<zone_move> exiles, returns;
             std::vector<int> cards;
             for (int id : permanent_ids(b, targets)) {
-                // A token that has left the battlefield can't come back (rule 111.8).
                 const permanent* object = find_permanent(b, id);
                 if (object && !object->source->token) cards.push_back(object->identity.id);
                 exiles.push_back({id, {zone::exile}});
@@ -524,7 +517,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
         case effect_action::change_control:
             for (int id : permanent_ids(b, targets)) {
                 const bool ends = e.duration == continuous_duration::while_source;
-                if (ends) {   // lane Y: not if the source has left already
+                if (ends) {
                     const permanent* object = find_permanent(b, id);
                     if (!object || !find_permanent(b, e.while_source_id)) continue;
                     b.borrowed.push_back({id, e.while_source_id, controller, object->controller});
@@ -556,7 +549,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         case effect_action::apply_continuous:
             if (const auto* change = e.continuous()) {
-                if (e.amount_is_count || e.amount_is_graveyard_types) {   // "+1/+0 for each ...": once per counted
+                if (e.amount_is_count || e.amount_is_graveyard_types) {
                     continuous_change scaled = *change;
                     scaled.stats = {change->stats.power * e.amount, change->stats.toughness * e.amount};
                     if (e.amount != 0) apply_lasting_change(b, controller, e, targets, scaled);
@@ -592,20 +585,16 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
                         object->counters[e.counter_kind] += added;
                         object->counter_timestamps[e.counter_kind] = b.next_timestamp++;
                     }
-                    // Lore counters put on a Saga trigger its chapter abilities (rule 714.2c).
                     if (added > 0 && e.counter_kind == "lore") engine_detail::raise_lore_counters(b, id, before);
                 }
             break;
         case effect_action::search_library:
-            // Resolution schedules the private choice before applying later effects.
             break;
-        case effect_action::win_game:   // resolution ends the game
+        case effect_action::win_game:
             break;
         case effect_action::tap:
         case effect_action::untap:
         case effect_action::tap_or_untap:
-            // "Tap or untap target creature" is a "you may": switching its state is the only choice
-            // that changes anything (tapping a tapped creature does nothing, nor untapping an untapped one).
             for (int id : permanent_ids(b, targets))
                 if (permanent* object = find_permanent(b, id)) {
                     const bool untapping = e.action == effect_action::untap ||
@@ -616,7 +605,7 @@ void engine_detail::apply_effect(Battle& b, int controller, const effect& e, con
             break;
         case effect_action::explore:
         case effect_action::fight:
-            break;   // resolution carries these out
+            break;
     }
 }
 

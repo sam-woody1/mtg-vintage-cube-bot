@@ -1,4 +1,3 @@
-// legal_game_actions, object IDs and known cards, as a training program uses them.
 #define NEW(n) std::cout << "-- " n "\n"
 
 template <class T> std::vector<T> listed(const Battle& b) {
@@ -27,7 +26,6 @@ void run(const std::vector<card>& deck, const std::vector<card>& all) {
     const auto resolve = [](Battle& b, int player) { return pass_priority(b, player) && pass_priority(b, 1 - player); };
     {
         NEW("both seats are offered the same choices");
-        // Many equal permanents on both sides, so the lists are cut short.
         for (const char* name : {"Fury", "Candelabra of Tawnos", "Lightning Bolt", "Mind Twist", "Toxic Deluge"}) {
             std::size_t count[2]{};
             int own[2]{}, theirs[2]{};
@@ -164,7 +162,6 @@ void run(const std::vector<card>& deck, const std::vector<card>& all) {
     }
     {
         NEW("an object ID doesn't tell the deck slot of a hidden card");
-        // Over many shuffles, the lowest ID in a library is as often in each slot of the deck.
         constexpr int games = 4000;
         std::vector<int> slot(4, 0);
         for (int seed = 0; seed < games; ++seed) {

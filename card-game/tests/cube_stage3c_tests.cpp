@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 3 cube cards that make tokens.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "library_search.h"
@@ -22,7 +21,6 @@ struct fixture {
     int field(int player, const std::string& name) {
         return b.players[player].battlefield[put_on_battlefield(b, player, get(name))].id;
     }
-    // Casts `name` from player 0's hand with exactly `pool`, without resolving it.
     bool cast(const std::string& name, const mana_pool& pool, std::vector<target> targets = {}, int player = 0) {
         const int index = put_in_hand(b, player, get(name));
         b.players[player].mana = pool;
@@ -73,7 +71,6 @@ void test_thraben_inspector(const std::vector<card>& deck, const std::vector<car
            current_has_type(f.b, *find_permanent(f.b, clue), card_type::artifact) &&
            !current_has_type(f.b, *find_permanent(f.b, clue), card_type::creature),
            "Thraben Inspector", "investigates: a colorless Clue artifact token");
-    // Clue: {2}, Sacrifice this artifact: Draw a card.
     const auto hand = f.b.players[0].hand.size();
     report(!f.activate(clue, 1, pool_of(0, 0, 0, 0, 0, 1)), "Thraben Inspector", "the Clue costs {2}");
     report(f.activate(clue, 1, pool_of(0, 0, 0, 0, 0, 2)) && !find_permanent(f.b, clue), "Thraben Inspector",
@@ -81,7 +78,6 @@ void test_thraben_inspector(const std::vector<card>& deck, const std::vector<car
     resolve_pending(f.b);
     report(f.b.players[0].hand.size() == hand + 1 && f.b.players[0].graveyard.empty(), "Thraben Inspector",
            "draws a card; the Clue ceases to exist");
-    // Only its own entering investigates.
     f.field(0, "Grizzly Bear");
     engine_detail::grant_priority(f.b, 0);
     report(f.b.priority.pending.empty() && f.count(0, "Clue") == 0, "Thraben Inspector", "when this creature enters");
@@ -97,12 +93,10 @@ void test_monastery_mentor(const std::vector<card>& deck, const std::vector<card
     report(f.count(0, "Monk") == 1 && f.is_token(0, "Monk", 1, 1, white) && f.has(monk, keyword::prowess),
            "Monastery Mentor", "a 1/1 white Monk token with prowess");
     report(current_power(f.b, *find_permanent(f.b, mentor)) == 3, "Monastery Mentor", "its own prowess");
-    // A second spell: another Monk, and the first Monk's prowess triggers.
     report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {{1, -1}}), "Monastery Mentor", "a second spell");
     resolve_pending(f.b);
     report(f.count(0, "Monk") == 2 && current_power(f.b, *find_permanent(f.b, monk)) == 2 &&
            current_power(f.b, *find_permanent(f.b, mentor)) == 4, "Monastery Mentor", "each Monk has prowess");
-    // Creature spells and an opponent's spells don't count.
     report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)), "Monastery Mentor", "casts a creature");
     resolve_pending(f.b);
     report(f.count(0, "Monk") == 2, "Monastery Mentor", "noncreature spells only");
@@ -148,7 +142,6 @@ void test_ravenous_robots(const std::vector<card>& deck, const std::vector<card>
     report(f.count(0, "Robot") == 1 && f.is_token(0, "Robot", 1, 1, 0) &&
            current_has_type(f.b, *find_permanent(f.b, robot), card_type::artifact),
            "Ravenous Robots", "a 1/1 colorless Robot artifact creature token");
-    // {R}, {T}: Creature tokens you control gain haste until end of turn.
     const int bear = f.field(0, "Grizzly Bear");
     const int theirs = engine_detail::create_tokens(f.b, 1, card_ref(f.get("Robot")), 1).front();
     report(!f.activate(robots, 1, pool_of(0, 0, 0, 0, 1, 0)), "Ravenous Robots", "costs {R}");
@@ -178,12 +171,10 @@ void test_retrofitter_foundry(const std::vector<card>& deck, const std::vector<c
     report(f.count(0, "Servo") == 1 && f.is_token(0, "Servo", 1, 1, 0) &&
            current_has_type(f.b, *find_permanent(f.b, servo), card_type::artifact), "Retrofitter Foundry",
            "a 1/1 colorless Servo artifact creature token");
-    // {3}: Untap this artifact.
     report(!f.activate(foundry, 1, pool_of(0, 0, 0, 0, 0, 2)), "Retrofitter Foundry", "untapping costs {3}");
     report(f.activate(foundry, 1, pool_of(0, 0, 0, 0, 0, 3)), "Retrofitter Foundry", "{3}: untap");
     resolve_pending(f.b);
     report(!find_permanent(f.b, foundry)->tapped, "Retrofitter Foundry", "untaps");
-    // {1}, {T}, Sacrifice a Servo: a Thopter with flying.
     const int bear = f.field(0, "Grizzly Bear");
     report(!f.activate(foundry, 3, pool_of(0, 0, 0, 0, 0, 1), {bear}), "Retrofitter Foundry", "only a Servo");
     report(f.activate(foundry, 3, pool_of(0, 0, 0, 0, 0, 1), {servo}) && !find_permanent(f.b, servo),
@@ -192,7 +183,6 @@ void test_retrofitter_foundry(const std::vector<card>& deck, const std::vector<c
     const int thopter = f.first(0, "Thopter");
     report(f.is_token(0, "Thopter", 1, 1, 0) && f.has(thopter, keyword::flying), "Retrofitter Foundry",
            "a 1/1 colorless Thopter with flying");
-    // {T}, Sacrifice a Thopter: a 4/4 Construct.
     find_permanent(f.b, foundry)->tapped = false;
     const int ring = f.field(0, "Sol Ring");
     report(!f.activate(foundry, 4, {}, {bear}) && !f.activate(foundry, 4, {}, {ring}), "Retrofitter Foundry",
@@ -258,7 +248,6 @@ void test_lingering_souls(const std::vector<card>& deck, const std::vector<card>
     const auto spirits = f.named(0, "Spirit");
     report(spirits.size() == 2 && f.is_token(0, "Spirit", 1, 1, white) && f.has(spirits[0]->id, keyword::flying) &&
            f.has(spirits[1]->id, keyword::flying), "Lingering Souls", "two 1/1 white Spirit tokens with flying");
-    // Flashback {1}{B}.
     const int grave = f.b.players[0].graveyard.back().id;
     f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 1);
     report(!cast_from_graveyard(f.b, 0, grave, {}), "Lingering Souls", "flashback costs {1}{B}");
@@ -289,13 +278,11 @@ void test_titania(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     report(f.count(0, "Forest") == 1 && f.b.players[0].graveyard.size() == 1, "Titania, Protector of Argoth",
            "returns it to the battlefield");
-    // A land you control put into a graveyard from the battlefield: a 5/3 green Elemental.
     engine_detail::move_battlefield_to_graveyard(f.b, {f.first(0, "Forest")});
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.count(0, "Elemental") == 1 && f.is_token(0, "Elemental", 5, 3, green), "Titania, Protector of Argoth",
            "a 5/3 green Elemental token");
-    // Not an opponent's land, a nonland, or a land going elsewhere.
     engine_detail::move_battlefield_to_graveyard(f.b, {f.field(1, "Forest")});
     engine_detail::move_battlefield_to_graveyard(f.b, {f.field(0, "Sol Ring")});
     engine_detail::move_card(f.b, f.field(0, "Forest"), {zone::exile});
@@ -306,7 +293,6 @@ void test_titania(const std::vector<card>& deck, const std::vector<card>& all) {
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.count(0, "Elemental") == 1, "Titania, Protector of Argoth", "a land you control, into a graveyard");
-    // Two at once: two tokens.
     const int one = f.field(0, "Forest");
     const int two = f.field(0, "Mountain");
     engine_detail::move_battlefield_to_graveyard(f.b, {one, two});
@@ -325,14 +311,12 @@ void test_generous_ent(const std::vector<card>& deck, const std::vector<card>& a
            current_toughness(f.b, *find_permanent(f.b, ent)) == 7, "Generous Ent", "a 5/7 with reach");
     report(f.is_token(0, "Food", 0, 0, 0) && f.count(0, "Food") == 1 && current_has_type(f.b, *find_permanent(f.b, food), card_type::artifact),
            "Generous Ent", "enters: a Food token");
-    // Food: {2}, {T}, Sacrifice this artifact: You gain 3 life.
     const int life = f.b.players[0].life;
     report(!f.activate(food, 1, pool_of(0, 0, 0, 0, 0, 1)), "Generous Ent", "Food costs {2}");
     report(f.activate(food, 1, pool_of(0, 0, 0, 0, 0, 2)) && !find_permanent(f.b, food), "Generous Ent",
            "sacrificing the Food");
     resolve_pending(f.b);
     report(f.b.players[0].life == life + 3, "Generous Ent", "you gain 3 life");
-    // Forestcycling {1}: discard it to search for a Forest card.
     fixture g(deck, all);
     const int index = put_in_hand(g.b, 0, g.get("Generous Ent"));
     const int card_id = g.b.players[0].hand[index].id;

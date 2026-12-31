@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 3 cube cards that needed keywords: Cathar Commando, Faerie
-// Mastermind, Snapcaster Mage, Griselbrand and Sylvan Caryatid.
 #include "casting_permissions.h"
 #include "color_choice.h"
 #include "combat.h"
@@ -34,7 +32,6 @@ struct fixture {
     bool in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
         return std::any_of(zone.begin(), zone.end(), [&](const card_instance& each) { return each.source->card_name == name; });
     }
-    // Player `who` casts the card from hand with this pool; it doesn't resolve yet.
     bool cast(int who, const std::string& name, const mana_pool& pool, std::vector<target> targets = {}) {
         const int index = put_in_hand(b, who, get(name));
         b.players[who].mana = pool;
@@ -48,7 +45,6 @@ bool keywords(const Battle& b, const permanent* object, std::initializer_list<ke
 
 void test_cathar_commando(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
-    // Flash: cast during the opponent's turn, with a spell on the stack.
     report(f.cast(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {target{1, -1}}), "Cathar Commando", "setup");
     report(f.cast(0, "Cathar Commando", pool_of(1, 0, 0, 0, 0, 1)), "Cathar Commando", "flash");
     resolve_pending(f.b);
@@ -70,7 +66,6 @@ void test_cathar_commando(const std::vector<card>& deck, const std::vector<card>
     resolve_pending(f.b);
     report(!find_permanent(f.b, ring) && f.in_zone(f.b.players[1].graveyard, "Sol Ring"), "Cathar Commando",
            "destroys the artifact");
-    // An enchantment.
     fixture g(deck, all);
     const int other = g.field(0, "Cathar Commando");
     const int attack = g.field(1, "Sneak Attack");
@@ -100,7 +95,6 @@ void test_faerie_mastermind(const std::vector<card>& deck, const std::vector<car
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.b.players[0].hand.size() == hand + 1, "Faerie Mastermind", "only their second card");
-    // Your own second card doesn't count.
     fixture g(deck, all);
     g.field(0, "Faerie Mastermind");
     const auto mine = g.b.players[0].hand.size();
@@ -109,7 +103,6 @@ void test_faerie_mastermind(const std::vector<card>& deck, const std::vector<car
     engine_detail::grant_priority(g.b, 0);
     resolve_pending(g.b);
     report(g.b.players[0].hand.size() == mine + 2, "Faerie Mastermind", "an opponent's draws only");
-    // {3}{U}: each player draws a card.
     const int id = g.named(0, "Faerie Mastermind")->id;
     g.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 3);
     report(!apply_game_action(g.b, {0, activate_action{id, 1, {}}}), "Faerie Mastermind", "costs {3}{U}");
@@ -146,7 +139,6 @@ void test_snapcaster_mage(const std::vector<card>& deck, const std::vector<card>
     report(cast_with_permission(f.b, 0, bolt, {{1, -1}}) && pass_pair(f.b), "Snapcaster Mage", "casts it");
     report(f.b.players[1].life == 17 && f.in_zone(f.b.exile, "Lightning Bolt") &&
            !f.in_zone(f.b.players[0].graveyard, "Lightning Bolt"), "Snapcaster Mage", "then exiles it");
-    // Only until end of turn.
     fixture g(deck, all);
     const int later = add_to_graveyard(g.b, 0, g.get("Lightning Bolt"));
     report(g.cast(0, "Snapcaster Mage", pool_of(0, 1, 0, 0, 0, 1)) && pass_pair(g.b) &&
@@ -169,7 +161,6 @@ void test_griselbrand(const std::vector<card>& deck, const std::vector<card>& al
     report(apply_game_action(f.b, {0, activate_action{demon, 1, {}}}) && f.b.players[0].life == 13, "Griselbrand", "pay 7 life");
     resolve_pending(f.b);
     report(f.b.players[0].hand.size() == hand + 7, "Griselbrand", "draw seven cards");
-    // Lifelink in combat.
     object = find_permanent(f.b, demon);
     object->summoning_sick = false;
     advance_to(f.b, turn_step::declare_attackers);
@@ -195,7 +186,6 @@ void test_sylvan_caryatid(const std::vector<card>& deck, const std::vector<card>
     report(activate_mana_ability(f.b, 0, plant, 1, 4) && f.b.players[0].mana.green == 1, "Sylvan Caryatid", "green");
     find_permanent(f.b, plant)->tapped = false;
     f.b.players[0].mana = {};
-    // Hexproof: the opponent can't target it, its controller can.
     f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
     target at;
     at.permanent_id = plant;
@@ -203,7 +193,6 @@ void test_sylvan_caryatid(const std::vector<card>& deck, const std::vector<card>
     report(!play_card(f.b, 1, bolt, {at}), "Sylvan Caryatid", "hexproof");
     f.b.players[1].mana = {};
     report(f.cast(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at}), "Sylvan Caryatid", "you can target it");
-    // Defender: it can't attack.
     fixture g(deck, all);
     const int wall = g.field(0, "Sylvan Caryatid");
     find_permanent(g.b, wall)->summoning_sick = false;
@@ -212,7 +201,6 @@ void test_sylvan_caryatid(const std::vector<card>& deck, const std::vector<card>
            "defender");
 }
 
-// Player 1 tries to target this permanent with Lightning Bolt (red) or Pyrite Spellbomb (colorless).
 bool opponent_targets(fixture& f, int id, bool with_bolt) {
     target at;
     at.permanent_id = id;
@@ -258,7 +246,6 @@ void test_mother_of_runes(const std::vector<card>& deck, const std::vector<card>
     report(!opponent_targets(f, bear, true), "Mother of Runes", "protection from red");
     report(opponent_targets(f, bear, false), "Mother of Runes", "only from that color");
     resolve_pending(f.b);
-    // It can protect itself. Until end of turn.
     fixture g(deck, all);
     const int self = g.field(0, "Mother of Runes");
     target at;
@@ -295,7 +282,6 @@ void test_giver_of_runes(const std::vector<card>& deck, const std::vector<card>&
     resolve_pending(f.b);
     report(!opponent_targets(f, bear, false), "Giver of Runes", "protection from colorless");
     report(opponent_targets(f, bear, true), "Giver of Runes", "not from red");
-    // A color works too.
     fixture g(deck, all);
     const int other_giver = g.field(0, "Giver of Runes");
     const int other_bear = g.field(0, "Grizzly Bear");

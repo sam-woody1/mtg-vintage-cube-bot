@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 2 hand and discard cube cards: Gitaxian Probe, Duress, Inquisition
-// of Kozilek, Thoughtseize, Hymn to Tourach, Faithless Looting, Wheel of Fortune, Traumatic
-// Critique and Relic of Sauron.
 #include "game_actions.h"
 #include "mana_abilities.h"
 #include "test_support.h"
@@ -13,7 +10,6 @@ const std::vector<std::string> cube_stage2d_cards_with_tests = {
 };
 
 namespace {
-
 bool same_pool(const mana_pool& a, const mana_pool& b) {
     return a.white == b.white && a.blue == b.blue && a.black == b.black && a.red == b.red && a.green == b.green &&
            a.colorless == b.colorless;
@@ -37,7 +33,6 @@ struct fixture {
         return static_cast<int>(std::count_if(zone.begin(), zone.end(),
                                               [&](const auto& each) { return each.source->card_name == name; }));
     }
-    // Casts from player 0's hand with `pool` and lets both players pass.
     bool cast(const std::string& name, const mana_pool& pool, std::vector<target> targets = {},
               cost_choice choice = {}) {
         const int index = put_in_hand(b, 0, get(name));
@@ -60,7 +55,6 @@ struct fixture {
     }
 };
 
-
 const target opponent{1, -1};
 
 void test_gitaxian_probe(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -69,7 +63,6 @@ void test_gitaxian_probe(const std::vector<card>& deck, const std::vector<card>&
         const auto hand = f.set_hand(1, {"Grizzly Bear", "Mountain"});
         const auto my_hand = f.b.players[0].hand.size();
         CHECK(known_hand_cards(f.b, 0).empty());
-        // {U/P}: blue mana or 2 life.
         CHECK(f.cast("Gitaxian Probe", pay_life ? mana_pool{} : pool_of(0, 1, 0, 0, 0, 0), {opponent},
                      cost_choice{0, {}, {pay_life}}));
         report(f.b.players[0].life == (pay_life ? 18 : 20), "Gitaxian Probe", "pays U or 2 life");
@@ -77,7 +70,7 @@ void test_gitaxian_probe(const std::vector<card>& deck, const std::vector<card>&
         report(f.b.players[0].hand.size() == my_hand + 1, "Gitaxian Probe", "draws a card");
         report(f.b.players[1].hand.size() == 2 && f.b.priority.stack.empty(), "Gitaxian Probe", "nothing else");
     }
-    fixture f(deck, all);   // it needs its target
+    fixture f(deck, all);
     const int index = put_in_hand(f.b, 0, f.get("Gitaxian Probe"));
     CHECK(!play_card(f.b, 0, index, {}));
 }
@@ -85,7 +78,7 @@ void test_gitaxian_probe(const std::vector<card>& deck, const std::vector<card>&
 void test_duress(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto hand = f.set_hand(1, {"Grizzly Bear", "Mountain", "Divination", "Ruin Ledger", "Quiet Lantern Ward"});
-    CHECK(!f.cast("Duress", pool_of(0, 0, 1, 0, 0, 0), {{0, -1}}));   // target opponent
+    CHECK(!f.cast("Duress", pool_of(0, 0, 1, 0, 0, 0), {{0, -1}}));
     CHECK(f.cast("Duress", pool_of(0, 0, 1, 0, 0, 0), {opponent}));
     report((f.eligibility(0) == std::vector<bool>{false, false, true, true, true}), "Duress",
            "noncreature, nonland cards only");
@@ -96,7 +89,7 @@ void test_duress(const std::vector<card>& deck, const std::vector<card>& all) {
            "discards the chosen card");
     CHECK(f.b.priority.stack.empty());
 
-    fixture g(deck, all);   // only creatures and lands: nothing to take
+    fixture g(deck, all);
     g.set_hand(1, {"Grizzly Bear", "Mountain"});
     CHECK(g.cast("Duress", pool_of(0, 0, 1, 0, 0, 0), {opponent}));
     report(!hand_choice_for(g.b, 0) && g.b.players[1].hand.size() == 2 && g.b.priority.stack.empty(), "Duress",
@@ -126,7 +119,7 @@ void test_thoughtseize(const std::vector<card>& deck, const std::vector<card>& a
     report(f.b.players[0].life == 18 && f.b.players[1].life == 20, "Thoughtseize", "you lose 2 life");
     CHECK(f.b.priority.stack.empty());
 
-    fixture g(deck, all);   // the life loss happens even with nothing to take
+    fixture g(deck, all);
     g.set_hand(1, {"Mountain"});
     CHECK(g.cast("Thoughtseize", pool_of(0, 0, 1, 0, 0, 0), {opponent}));
     report(g.b.players[0].life == 18 && g.b.players[1].hand.size() == 1, "Thoughtseize", "whiff still costs life");
@@ -164,7 +157,6 @@ void test_faithless_looting(const std::vector<card>& deck, const std::vector<car
            "discards the chosen two");
     CHECK(f.b.priority.stack.empty());
 
-    // Flashback {2}{R}, then it is exiled.
     const auto& graveyard = f.b.players[0].graveyard;
     const auto found = std::find_if(graveyard.begin(), graveyard.end(),
                                     [](const auto& each) { return each.source->card_name == "Faithless Looting"; });
@@ -203,7 +195,7 @@ void test_traumatic_critique(const std::vector<card>& deck, const std::vector<ca
     report(f.b.players[0].hand.size() == 2 && f.count_in(f.b.players[0].graveyard, "Grizzly Bear") == 1,
            "Traumatic Critique", "discards the chosen card");
 
-    fixture g(deck, all);   // any target, including a creature
+    fixture g(deck, all);
     const int index = put_on_battlefield(g.b, 1, g.get("Venomhide Brute"));
     const int brute = g.b.players[1].battlefield[index].id;
     CHECK(g.cast("Traumatic Critique", pool_of(0, 1, 0, 1, 0, 4), {target{1, index}}, cost_choice{4}));
@@ -227,9 +219,8 @@ void test_relic_of_sauron(const std::vector<card>& deck, const std::vector<card>
             if (same_pool(f.b.players[0].mana, expected[i])) produced.insert(i);
     }
     report(produced.size() == 6, "Relic of Sauron", "two mana in any combination of U, B and R");
-    CHECK(!activate_mana_ability(f.b, 0, relic, 1, 0));   // it taps
+    CHECK(!activate_mana_ability(f.b, 0, relic, 1, 0));
 
-    // {3}, {T}: Draw two cards, then discard a card.
     find_permanent(f.b, relic)->tapped = false;
     const auto hand = f.set_hand(0, {"Grizzly Bear"});
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);

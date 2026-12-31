@@ -1,13 +1,13 @@
 using D = const std::vector<card>&;
 void run(D deck, D all) {
-    { G g(deck, all); g.empty_hands();   // 1 token vs Voidwalker
+    { G g(deck, all); g.empty_hands();
       g.field(1, "Dauthi Voidwalker"); g.field(0, "Sedgemoor Witch");
       g.play(0, "Dark Ritual"); g.drive();
       const int pest = g.first(0, "Pest"); EXPECT("pest made", pest > 0, true);
       const int before = g.life(0);
       g.play(1, "Lightning Bolt", {at(pest)}); g.drive();
       EXPECT("Pest token dies under opponent's Voidwalker: life gained", g.life(0) - before, 1); }
-    { G g(deck, all); g.empty_hands();   // 2 discard + Voidwalker
+    { G g(deck, all); g.empty_hands();
       const int iv = g.field(0, "Ivora, Insatiable Heir");
       const int u = g.b.players[0].hand[put_in_hand(g.b, 0, g.get("Unearth"))].id;
       EXPECT("cycled", g.act(0, u, 1), true); g.drive();
@@ -16,13 +16,13 @@ void run(D deck, D all) {
       const int u2 = g.b.players[0].hand[put_in_hand(g.b, 0, g.get("Unearth"))].id;
       g.act(0, u2, 1); g.drive();
       EXPECT("Ivora counter when Voidwalker exiles the discard", g.counters(iv, "+1/+1"), 2); }
-    { G g(deck, all); g.empty_hands();   // 2b YWill
+    { G g(deck, all); g.empty_hands();
       const int iv = g.field(0, "Ivora, Insatiable Heir");
       g.play(0, "Yawgmoth's Will"); g.drive();
       const int u = g.b.players[0].hand[put_in_hand(g.b, 0, g.get("Unearth"))].id;
       g.act(0, u, 1); g.drive();
       EXPECT("Ivora counter when Yawgmoth's Will exiles the discard", g.counters(iv, "+1/+1"), 1); }
-    { G g(deck, all); g.empty_hands();   // 3 Confidant
+    { G g(deck, all); g.empty_hands();
       g.field(0, "Dark Confidant"); g.next_upkeep_of(1);
       g.b.players[0].hand.clear(); g.to(turn_step::end); g.lib(0, "Life");
       const int before = g.life(0);
@@ -31,7 +31,7 @@ void run(D deck, D all) {
       EXPECT("in hand", g.in_hand(0, "Life"), true);
       bool known = false; for (int id : known_hand_cards(g.b, 1)) for (auto& c : g.b.players[0].hand) if (c.id == id && c.source->card_name == "Life") known = true;
       EXPECT("the opponent saw the revealed card", known, true); }
-    { G g(deck, all); g.empty_hands();   // 4 Bronco
+    { G g(deck, all); g.empty_hands();
       const int br = g.field(0, "Caustic Bronco"); const int big = g.field(0, "Thor, God of Thunder");
       activation_payment p; p.choice.tap_ids = {big}; 
       EXPECT("saddle", g.act(0, br, 2, {}, p), true); g.drive();
@@ -42,7 +42,7 @@ void run(D deck, D all) {
       EXPECT("Bronco dead", g.first(0, "Caustic Bronco"), 0);
       EXPECT("saddled Bronco killed in response: opponent loses 5", l1 - g.life(1), 5);
       EXPECT("saddled Bronco killed in response: you lose 0", l0 - g.life(0), 0); }
-    { G g(deck, all); g.empty_hands();   // 5 Bombardiers
+    { G g(deck, all); g.empty_hands();
       const int bo = g.field(0, "Broadside Bombardiers"); const int cu = g.field(0, "Concealing Curtains");
       g.act(0, cu, 1); g.drive();
       EXPECT("eye", find_permanent(g.b, cu)->source->card_name, std::string("Revealing Eye"));
@@ -50,13 +50,13 @@ void run(D deck, D all) {
       activation_payment p; p.choice.sacrifice_ids = {cu}; const int before = g.life(1);
       EXPECT("boast", g.act(0, bo, 1, {pl(1)}, p), true); g.drive();
       EXPECT("boast sacrificing Revealing Eye (MV 1): damage", before - g.life(1), 3); }
-    { G g(deck, all); g.empty_hands();   // 6 Laelia vs Lantern
+    { G g(deck, all); g.empty_hands();
       const int la = g.field(1, "Laelia, the Blade Reforged");
       for (auto n : {"Dark Ritual", "Entomb", "Ponder"}) g.grave(1, n);
       const int sl = g.field(0, "Soul-Guide Lantern");
       EXPECT("lantern", g.act(0, sl, 1), true); g.drive();
       EXPECT("Laelia: whole graveyard exiled at once: counters", g.counters(la, "+1/+1"), 1); }
-    { G g(deck, all); g.empty_hands();   // 7 Ragavan + faces
+    { G g(deck, all); g.empty_hands();
       for (auto n : {"Brazen Borrower", "Life", "Tony Stark"}) {
         G h(deck, all); h.empty_hands();
         const int r = h.field(0, "Ragavan, Nimble Pilferer"); const int v = h.field(1, "Dark Confidant"); (void)v; h.grave(0, "Dark Confidant");
@@ -68,7 +68,7 @@ void run(D deck, D all) {
         EXPECT(std::string("Ragavan: front castable ") + n, front > 0, true);
         EXPECT(std::string("Ragavan: other half/adventure/face castable ") + n, faces > 0, true);
       } }
-    { G g(deck, all); g.empty_hands();   // 8 YWill faces
+    { G g(deck, all); g.empty_hands();
       g.play(0, "Yawgmoth's Will"); g.drive(); g.field(1, "Dark Confidant");
       g.grave(0, "Brazen Borrower"); g.grave(0, "Life"); g.grave(0, "Griselbrand"); g.grave(0, "Embereth Shieldbreaker"); g.field(1, "Mox Ruby");
       g.b.players[0].mana = lots(); std::map<std::string,int> f, o;

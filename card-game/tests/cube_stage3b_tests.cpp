@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 3 cube cards with counters: Luminarch Aspirant, Super Shredder
-// and Bristly Bill, Spine Sower.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "zones.h"
@@ -46,9 +44,8 @@ void test_luminarch_aspirant(const std::vector<card>& deck, const std::vector<ca
     resolve_pending(f.b);
     report(f.plus(bear) == 1 && f.stats(bear, 3, 3) && f.plus(aspirant) == 0, "Luminarch Aspirant",
            "puts a +1/+1 counter on it");
-    // It can target itself; counters stay from turn to turn.
     advance_to(f.b, turn_step::cleanup);
-    advance_to(f.b, turn_step::begin_combat);   // the opponent's turn: nothing
+    advance_to(f.b, turn_step::begin_combat);
     report(f.b.active_player == 1 && trigger_choice_player(f.b) == -1 && f.plus(bear) == 1, "Luminarch Aspirant",
            "not on an opponent's turn");
     set_hand(f.b, 1, {});
@@ -65,7 +62,6 @@ void test_super_shredder(const std::vector<card>& deck, const std::vector<card>&
     const permanent* object = find_permanent(f.b, shredder);
     report(object && current_has_keyword(f.b, *object, keyword::menace) && f.stats(shredder, 1, 1), "Super Shredder",
            "a 1/1 with menace");
-    // Any other permanent, either player's, leaving for anywhere.
     const int theirs = f.field(1, "Grizzly Bear");
     const int ring = f.field(0, "Sol Ring");
     engine_detail::move_battlefield_to_graveyard(f.b, {theirs});
@@ -76,14 +72,12 @@ void test_super_shredder(const std::vector<card>& deck, const std::vector<card>&
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.plus(shredder) == 2 && f.stats(shredder, 3, 3), "Super Shredder", "your artifact is exiled");
-    // Two at once: two triggers.
     const int first = f.field(1, "Forest");
     const int second = f.field(1, "Forest");
     engine_detail::move_battlefield_to_graveyard(f.b, {first, second});
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.plus(shredder) == 4, "Super Shredder", "each permanent that leaves");
-    // Not itself.
     fixture g(deck, all);
     const int alone = g.field(0, "Super Shredder");
     engine_detail::move_card(g.b, alone, {zone::hand});
@@ -103,7 +97,6 @@ void test_bristly_bill(const std::vector<card>& deck, const std::vector<card>& a
            "landfall: target creature, any player's");
     resolve_pending(f.b);
     report(f.plus(theirs) == 1 && f.plus(bill) == 0, "Bristly Bill, Spine Sower", "a +1/+1 counter on it");
-    // An opponent's land, or your nonland permanent, doesn't trigger it.
     const int their_land = put_in_hand(f.b, 1, f.get("Forest"));
     engine_detail::move_card(f.b, f.b.players[1].hand[their_land].id, {zone::battlefield, 1});
     const int ring = put_in_hand(f.b, 0, f.get("Sol Ring"));
@@ -111,14 +104,12 @@ void test_bristly_bill(const std::vector<card>& deck, const std::vector<card>& a
     engine_detail::grant_priority(f.b, 0);
     report(trigger_choice_player(f.b) == -1 && f.b.priority.stack.empty(), "Bristly Bill, Spine Sower",
            "a land you control");
-    // A land put onto the battlefield (not played) counts.
     const int extra = put_in_hand(f.b, 0, f.get("Forest"));
     engine_detail::move_card(f.b, f.b.players[0].hand[extra].id, {zone::battlefield, 0});
     engine_detail::grant_priority(f.b, 0);
     report(trigger_choice_player(f.b) == 0 && f.choose(0, theirs), "Bristly Bill, Spine Sower", "any land entering");
     resolve_pending(f.b);
     report(f.plus(theirs) == 2, "Bristly Bill, Spine Sower", "another counter");
-    // {3}{G}{G}: double the +1/+1 counters on each creature you control.
     const int bear = f.field(0, "Grizzly Bear");
     find_permanent(f.b, bear)->counters["+1/+1"] = 2;
     find_permanent(f.b, bill)->counters["+1/+1"] = 1;

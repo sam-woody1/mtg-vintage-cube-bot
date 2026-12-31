@@ -1,5 +1,3 @@
-// Rules the audit had listed as known limits: costs locked in before mana is made, mulligans in rounds, miracle cards
-// revealed only if the player wants to, and which counter "remove a counter" takes.
 #include "game_actions.h"
 #include "mana_abilities.h"
 #include "mtgo_support.h"
@@ -17,7 +15,6 @@ void test_locked_costs(const std::vector<card>& deck, const std::vector<card>& a
     };
     fixture f(deck, all);
     f.next_turn_of(0);
-    // Emry, Lurker of the Loch ({2}{U}, affinity for artifacts) with two Lotus Petals: {U}.
     const int petal = f.field(0, "Lotus Petal");
     f.field(0, "Lotus Petal");
     const int emry = f.hold(0, "Emry, Lurker of the Loch");
@@ -107,7 +104,7 @@ void test_concede(const std::vector<card>& deck, const std::vector<card>& all) {
 }
 
 void test_combinations(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Painter's Servant makes every card share a color, so Grindstone mills the whole library, lands and all.
+    {
         const std::string name = "Painter's Servant and Grindstone";
         fixture f(deck, all);
         f.next_turn_of(0);
@@ -118,7 +115,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         f.resolve();
         report(f.you.library.empty(), name, "all of it");
     }
-    {   // "Colorless spells from the top of your library": nothing is colorless any more.
+    {
         const std::string name = "Painter's Servant and Mystic Forge";
         for (const bool painted : {false, true}) {
             fixture f(deck, all);
@@ -132,7 +129,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
             report(offered == !painted, name, painted ? "Karn isn't colorless any more" : "Karn is colorless");
         }
     }
-    {   // Thespian's Stage as Dark Depths has no ice counters: Marit Lage.
+    {
         const std::string name = "Thespian's Stage and Dark Depths";
         fixture f(deck, all);
         f.next_turn_of(0);
@@ -141,7 +138,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         report(f.activate(0, stage, 1, pool_of(0, 0, 0, 0, 0, 2), {on(depths)}) ||
                    f.activate(0, stage, 2, pool_of(0, 0, 0, 0, 0, 2), {on(depths)}), name, "copies it");
         f.resolve();
-        for (int i = 0; i < 4 && f.find(depths) && f.find(stage); ++i) {   // the legend rule: keep the copy
+        for (int i = 0; i < 4 && f.find(depths) && f.find(stage); ++i) {
             const auto view = event_choice_for(f.b, 0);
             if (!view) break;
             for (std::size_t n = 0; n < view->options.size(); ++n)
@@ -151,7 +148,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         report(f.count(0, "Marit Lage") == 1 && !f.find(stage) && !f.find(depths), name, "a 20/20");
         report(f.power(f.first(0, "Marit Lage")) == 20, name, "of the right size");
     }
-    {   // Grist is a creature card in exile: its loyalty abilities are lent too (at most one each turn, rule 606.3).
+    {
         const std::string name = "Agatha's Soul Cauldron and Grist";
         fixture f(deck, all);
         f.next_turn_of(0);
@@ -168,7 +165,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
             report(!f.activate(0, bear, lent[0].index), name, "once each turn");
         }
     }
-    {   // Voq as Grist from a graveyard: a planeswalker, with its loyalty.
+    {
         const std::string name = "Voq and Grist";
         fixture f(deck, all);
         f.next_turn_of(0);
@@ -181,7 +178,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         const int grist = f.first(0, "Grist, the Hunger Tide");
         report(grist && f.counters(grist, "loyalty") == 3 && !current_has_type(f.b, *f.find(grist), card_type::creature), name, "a planeswalker with loyalty 3");
     }
-    {   // Q's copy of a card with an adventure, cast as the adventure: nothing of it is left anywhere.
+    {
         const std::string name = "Q and Bonecrusher Giant";
         fixture f(deck, all);
         f.next_turn_of(0);
@@ -203,7 +200,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         f.resolve();
         report(f.you.life == 18 && f.b.exile.size() == 2 && f.me.graveyard.empty(), name, "2 damage, and the copy ceases to exist");
     }
-    {   // Q's copy of a card with a land on its back is a spell only: a land isn't cast.
+    {
         const std::string name = "Q and Sink into Stupor";
         fixture f(deck, all);
         f.next_turn_of(0);
@@ -222,7 +219,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         f.me.mana = any_mana();
         report(view && !cast_during_resolution(f.b, 0, view->cast_object_id, {}, std::nullopt, 0, back), name, "not the land");
     }
-    {   // Phasing out isn't leaving the battlefield (rule 702.26d): what is exiled "until it leaves" stays exiled.
+    {
         const std::string name = "Talon Gates of Madara and Deep-Cavern Bat";
         fixture f(deck, all);
         f.next_turn_of(1);
@@ -254,7 +251,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         f.resolve();
         report(f.in(f.me.hand, "Lightning Bolt") != 0, name, "returned when it dies");
     }
-    {   // A gift is given as the spell resolves (rule 702.174): not if its only target is gone.
+    {
         const std::string name = "Into the Flood Maw";
         fixture f(deck, all);
         f.next_turn_of(0);
@@ -267,7 +264,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         f.resolve();
         report(f.count(1, "Fish") == 0 && f.in(f.me.graveyard, name), name, "no Fish if the spell doesn't resolve");
     }
-    {   // "For as long as this creature remains" ends when it phases out (rule 702.26f), and doesn't start again.
+    {
         const std::string name = "Talon Gates of Madara and The Wondrous Wasp";
         fixture f(deck, all);
         f.next_turn_of(1);
@@ -305,7 +302,7 @@ void test_combinations(const std::vector<card>& deck, const std::vector<card>& a
         f.answer(0, true);
         report(f.me.hand.size() == 3, name, "an empty hand may be discarded for three cards");
     }
-    {   // Connive with the creature gone (rule 701.50b): its controller still draws and discards.
+    {
         const std::string name = "Ledger Shredder";
         fixture f(deck, all);
         f.next_turn_of(0);

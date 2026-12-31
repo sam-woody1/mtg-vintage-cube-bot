@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 4 part 1 cube cards: linked exile (Portable Hole, Deep-Cavern Bat,
-// Tidehollow Sculler) and the Baubles' draws at the next turn's upkeep.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -40,7 +38,6 @@ struct fixture {
         for (const auto& name : names) cards.push_back(get(name));
         return set_hand(b, player, cards);
     }
-    // Casts from player 0's hand; the spell resolves and its enters trigger waits.
     bool cast(const std::string& name, const mana_pool& pool) {
         const int index = put_in_hand(b, 0, get(name));
         b.players[0].mana = pool;
@@ -72,7 +69,6 @@ struct fixture {
         resolve_pending(b, true);
         return ok;
     }
-    // Leaves the battlefield; its own leaves trigger, if any, resolves.
     void remove(int id) {
         engine_detail::move_card(b, id, {zone::graveyard});
         engine_detail::grant_priority(b, 0);
@@ -84,7 +80,7 @@ void test_portable_hole(const std::vector<card>& deck, const std::vector<card>& 
     const std::string name = "Portable Hole";
     fixture f(deck, all);
     const int cheap = f.field(1, "Sol Ring");
-    const int costly = f.field(1, "Eternal Witness");   // mana value 3
+    const int costly = f.field(1, "Eternal Witness");
     const int land = f.field(1, "Mountain");
     const int mine = f.field(0, "Grizzly Bear");
     CHECK(f.cast(name, pool_of(1, 0, 0, 0, 0, 0)));
@@ -156,7 +152,7 @@ void test_baubles(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.active_player == 1 && f.b.players[0].hand.size() == mine + 1, name,
                "you draw at the next turn's upkeep");
     }
-    fixture f(deck, all);   // "target player": you may look at your own
+    fixture f(deck, all);
     const int bauble = f.field(0, "Mishra's Bauble");
     const int top = f.b.players[0].library.back().id;
     CHECK(apply_game_action(f.b, {0, activate_action{bauble, 1, {me}, {}}}));
@@ -179,7 +175,7 @@ void test_tidehollow_sculler(const std::vector<card>& deck, const std::vector<ca
         report(f.count(f.b.players[1].hand, "Divination") == 1 && f.b.exile.empty(), name,
                "returns it to its owner's hand when it leaves");
     }
-    {   // Leaves in response to its enters trigger: the card is exiled for good.
+    {
         fixture f(deck, all);
         f.hand(1, {"Divination"});
         CHECK(f.cast(name, pool_of(1, 0, 1, 0, 0, 0)));

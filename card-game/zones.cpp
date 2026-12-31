@@ -68,15 +68,37 @@ const card_instance& instance_at(const Battle& b, zone_location location) {
     throw std::logic_error("Invalid source zone");
 }
 
-// Last known information about a permanent that is about to leave (rule 608.2h).
 void remember_leaving(Battle& b, const permanent& leaving) {
-    b.last_known_power[leaving.id] = current_power(b, leaving);
-    b.last_known_colors[leaving.id] = current_characteristics(b, leaving).colors;
-    b.last_known_counters[leaving.id] = leaving.counters;
-    if (!leaving.hidden_cards.empty()) b.last_known_hidden[leaving.id] = leaving.hidden_cards;
-    b.last_known_attachment[leaving.id] = leaving.attached_to;
+    last_known known;
+    const current_view now(b, leaving);
+    known.values = leaving.bestowed && !leaving.copied ? leaving.whole_card : leaving.source;
+    if (leaving.transformed) known.whole = leaving.whole_card;
+    known.transformed = leaving.transformed && !leaving.copied;
+    known.controller = leaving.controller;
+    known.power = now.stats().power;
+    known.colors = now.colors();
+    known.x = leaving.x;
+    known.attached_to = leaving.attached_to;
+    known.tapped = leaving.tapped;
+    known.saddled = leaving.saddled_turn == b.turn_number && b.turn_number > 0;
     for (const auto ability : {keyword::lifelink, keyword::deathtouch, keyword::infect})
-        if (current_has_keyword(b, leaving, ability)) b.last_known_keywords[leaving.id].push_back(ability);
+        if (now.has_keyword(ability)) known.keywords.push_back(ability);
+    known.hidden_cards = leaving.hidden_cards;
+    known.counters = leaving.counters;
+    b.departed.edit()[leaving.id] = std::make_shared<const last_known>(std::move(known));
+}
+
+void forget_hidden_card(Battle& b, int card) {
+    const auto hides = [card](const auto& entry) {
+        return std::count(entry.second->hidden_cards.begin(), entry.second->hidden_cards.end(), card) > 0;
+    };
+    if (std::none_of(b.departed->begin(), b.departed->end(), hides)) return;
+    for (auto& entry : b.departed.edit()) {
+        if (!hides(entry)) continue;
+        auto known = *entry.second;
+        known.hidden_cards.erase(std::remove(known.hidden_cards.begin(), known.hidden_cards.end(), card), known.hidden_cards.end());
+        entry.second = std::make_shared<const last_known>(std::move(known));
+    }
 }
 
 int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_target> targets = {},
@@ -88,23 +110,13 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 return ability.condition.event == trigger_event::cards_into_library;
             }))
             b.departed_watchers.push_back({leaving.source, leaving.controller, leaving.id});
-        if (b.last_known_power.count(leaving.id) == 0) remember_leaving(b, leaving);
-        if (leaving.saddled_turn == b.turn_number && b.turn_number > 0) b.last_known_saddled.insert(leaving.id);
-        if (leaving.tapped) b.last_known_tapped.insert(leaving.id);
-        if (leaving.x != 0) b.last_known_x[leaving.id] = leaving.x;   // lane R
-        b.players[leaving.controller].permanent_left_turn = b.turn_number;   // revolt
-        // Being bestowed isn't copiable (rules 702.103b, 707.2).
-        b.last_known_copiable[leaving.id] = {leaving.bestowed && !leaving.copied ? leaving.whole_card : leaving.source,
-                                             leaving.controller,
-                                             leaving.transformed ? leaving.whole_card : card_ref{},
-                                             leaving.transformed && !leaving.copied};   // lane S
-        // Copy effects end as it leaves (rule 400.7): it is its own card again.
+        if (!last_known_of(b, leaving.id)) remember_leaving(b, leaving);
+        b.players[leaving.controller].permanent_left_turn = b.turn_number;
         if (leaving.copied) leaving.source = leaving.uncopied;
-        // Off the battlefield it is its whole card again, front face (rule 712.8a).
         if (leaving.transformed || leaving.manifested || leaving.bestowed || leaving.creature_elsewhere) leaving.source = leaving.whole_card;
     }
     card_instance object = remove_card(b, from);
-    if (from.area == zone::exile) {   // a new object from now on: nothing is linked to it (rules 400.7, 607.2a)
+    if (from.area == zone::exile) {
         const auto same = [&](int card) { return card == object.identity.id; };
         auto& links = b.linked_exiles;
         links.erase(std::remove_if(links.begin(), links.end(), [&](const auto& link) { return same(link.card); }), links.end());
@@ -112,14 +124,12 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             for (auto& each : player.battlefield)
                 each.hidden_cards.erase(std::remove_if(each.hidden_cards.begin(), each.hidden_cards.end(), same),
                                         each.hidden_cards.end());
-        for (auto& [id, cards] : b.last_known_hidden) cards.erase(std::remove_if(cards.begin(), cards.end(), same), cards.end());
+        forget_hidden_card(b, object.identity.id);
     }
     engine_detail::revoke_cast_permissions(b, object.id);
-    // A token keeps the ID it was given as it was created.
     const int new_id = from.area == zone::nowhere ? object.id : b.next_object_id++;
     if (to.area == zone::library && from.area != zone::library && !object.source->token && b.step != turn_step::opening_hand)
-        b.library_grew = true;   // lane Y (Wan Shi Tong)
-    // Lane Y (Serra Paragon): the ability the played card gains goes with it onto the battlefield, and nowhere else.
+        b.library_grew = true;
     if (to.area != zone::stack)
         for (std::size_t i = 0; i < b.gains_as_permanent.size();) {
             auto& [card_id, gained] = b.gains_as_permanent[i];
@@ -132,10 +142,11 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             if (to.area == zone::battlefield) b.emblems.push_back(gained);
             b.gains_as_permanent.erase(b.gains_as_permanent.begin() + static_cast<std::ptrdiff_t>(i));
         }
-    // Lane S: a dies trigger knows its source by the card's new ID ("a copy of it": as it last existed).
-    if (from.area == zone::battlefield) b.last_known_copiable[new_id] = b.last_known_copiable[object.id];
+    if (from.area == zone::battlefield) {
+        auto& departed = b.departed.edit();
+        departed[new_id] = departed[object.id];
+    }
     const int old_id = std::exchange(object.id, new_id);
-    // Both players see a card that goes to a hand from a zone where it was public, or revealed.
     const bool seen = to.revealed || from.area == zone::battlefield || from.area == zone::graveyard ||
                       from.area == zone::stack ||
                       (from.area == zone::exile && (!object.face_down || object.remembered_by[1 - object.identity.owner]));
@@ -150,21 +161,18 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             object.remembered_by[object.identity.owner] = true;
             object.remembered_by[1 - object.identity.owner] = was_known;
         }
-        // Put back unseen (Brainstorm): it could be any of them, so the opponent is sure of none that stay.
         else if (to.area == zone::library && !to.revealed) known.clear();
-        // Two cards with one name look the same: the opponent can't tell whether the one they had seen was played.
         else if (!was_known)
             for (const auto& each : owner.hand) {
                 const auto twin = std::find(known.begin(), known.end(), each.id);
                 if (twin == known.end() || each.source->card_name != object.source->card_name) continue;
-                known.erase(std::remove(known.begin(), known.end(), each.id), known.end());   // it may be listed twice
+                known.erase(std::remove(known.begin(), known.end(), each.id), known.end());
                 break;
             }
     }
     const int controller = to.controller == -1 ? object.identity.owner : to.controller;
     switch (to.area) {
         case zone::library:
-            // Whoever saw the card knows where it is now, until the library is shuffled.
             if (!to.library_random)
                 for (int viewer = 0; viewer < 2; ++viewer)
                     if (seen || (from.area == zone::hand && viewer == object.identity.owner))
@@ -179,21 +187,19 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             break;
         case zone::graveyard: owner.graveyard.push_back(std::move(object)); break;
         case zone::exile:
-            // Lane W: "exile it with a void counter on it".
             if (!to.counter_kind.empty() && to.counters > 0) b.exile_counters[new_id][to.counter_kind] += to.counters;
             b.exile.push_back(std::move(object));
             break;
         case zone::battlefield: {
             permanent incoming{std::move(object), controller};
             incoming.tapped = to.enters_tapped;
-            // Lane V: a daybound permanent enters transformed while it's night (rule 702.145e).
             const bool night = b.time_of_day == Battle::day_night::night &&
                                incoming.source->has_keyword(keyword::daybound);
-            if (to.bestowed) {   // lane Y
+            if (to.bestowed) {
                 incoming.whole_card = incoming.source;
                 incoming.source = card_ref{bestowed_definition(incoming.source)};
                 incoming.bestowed = true;
-            } else if (to.face_down) {   // lane Y: manifested
+            } else if (to.face_down) {
                 incoming.whole_card = incoming.source;
                 incoming.source = engine_detail::face_down_creature();
                 incoming.manifested = true;
@@ -202,12 +208,12 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
                 incoming.source = card_ref{incoming.source->face_card};
                 incoming.transformed = true;
             }
-            if (to.copy_of) {   // lane S: "enter as a copy of" (rule 707.2); its entering counters too
+            if (to.copy_of) {
                 incoming.uncopied = incoming.source;
                 incoming.source = card_ref{to.copy_of};
                 incoming.copied = true;
             }
-            if (incoming.source->creature_elsewhere) {   // MTGO cube (Grist)
+            if (incoming.source->creature_elsewhere) {
                 if (!incoming.copied) {
                     incoming.whole_card = incoming.source;
                     incoming.creature_elsewhere = true;
@@ -218,25 +224,25 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
             incoming.x = std::max(to.x, 0);
             incoming.evoked = to.evoked;
             incoming.dashed = to.dashed;
-            incoming.warped = to.warped;   // lane U
-            incoming.unearthed = to.unearthed;   // MTGO cube
+            incoming.warped = to.warped;
+            incoming.unearthed = to.unearthed;
             if (to.time_counters > 0) {
                 incoming.impending = true;
                 incoming.counters["time"] += to.time_counters;
             }
             incoming.kicked = to.kicked;
-            incoming.was_cast = to.was_cast;   // lane U
-            incoming.mana_spent = to.mana_spent;   // MTGO cube
+            incoming.was_cast = to.was_cast;
+            incoming.mana_spent = to.mana_spent;
             if (to.delved_spells > 0)
                 for (const auto& kind : incoming.source->entering_counters_per_delved) incoming.counters[kind] += to.delved_spells;
             incoming.escaped = to.escaped;
-            incoming.chosen_player = to.chosen_player;   // lane V: "as this enters, choose ..."
+            incoming.chosen_player = to.chosen_player;
             incoming.chosen_name = to.chosen_name;
-            if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;   // "with a -1/-1 counter on it"
+            if (to.counters > 0) incoming.counters[to.counter_kind] += to.counters;
             if (incoming.source->enters_prepared) engine_detail::become_prepared(incoming);
             if (incoming.x > 0)
                 for (const auto& kind : incoming.source->entering_counters_x) incoming.counters[kind] += incoming.x;
-            if (to.colors_spent > 0)   // sunburst
+            if (to.colors_spent > 0)
                 for (const auto& kind : incoming.source->entering_counters_per_color)
                     incoming.counters[kind] += to.colors_spent;
             incoming.entered_turn = b.turn_number;
@@ -264,12 +270,10 @@ int move(Battle& b, zone_location from, zone_destination to, std::vector<stack_t
     return new_id;
 }
 
-// MTGO cube: a card is about to leave its owner's graveyard ("whenever an instant or sorcery card leaves your
-// graveyard", which looks back in time, rule 603.10a; "if a card left your graveyard this turn").
 void leaving_graveyard(Battle& b, zone_location from) {
     if (from.area != zone::graveyard) return;
     const card_instance& leaving = b.players[from.player].graveyard[from.index];
-    if (leaving.source->token) return;   // not a card
+    if (leaving.source->token) return;
     b.players[from.player].card_left_graveyard_turn = b.turn_number;
     engine_detail::game_event event{trigger_event::leaves_graveyard, leaving.id, from.player};
     event.object = painted_subject(b, leaving.source, from.player);
@@ -286,7 +290,6 @@ std::optional<engine_detail::planned_zone_move> prepare_move(const Battle& b, zo
     if (destination.area == zone::battlefield) {
         const card& whole = engine_detail::definition_at(b, *from);
         const card& source = destination.transformed && whole.has_battlefield_back() ? *whole.face_card : whole;
-        // Any card can be manifested: face down it is a 2/2 creature (rules 701.40a, 701.40g).
         if (!destination.face_down && std::none_of(source.types.begin(), source.types.end(), is_battlefield_type)) return std::nullopt;
     }
     const int owner = engine_detail::identity_at(b, *from).owner;
@@ -311,7 +314,6 @@ move_result start_moves(Battle& b, const std::vector<zone_move>& requests, int t
     batch.token_creator = token_creator;
     batch.moves.reserve(requests.size());
     for (const auto& request : requests) {
-        // A copy of a spell that would leave the stack ceases to exist (rule 707.10a).
         auto& stack = b.priority.stack;
         const auto copy = std::find_if(stack.begin(), stack.end(), [&](const stack_entry& entry) {
             return entry.id == request.object_id && entry.copy;
@@ -367,7 +369,6 @@ card_identity engine_detail::identity_at(const Battle& b, zone_location location
 }
 
 namespace {
-// "Whenever you create one or more tokens": an event for each, of which a trigger sees one a batch.
 void created_tokens(Battle& b, int creator, const std::vector<int>& ids) {
     const int batch = b.next_event_batch++;
     for (int id : ids) {
@@ -380,7 +381,6 @@ void created_tokens(Battle& b, int creator, const std::vector<int>& ids) {
     }
 }
 
-// Whether a token's entry needs a choice from a player, so it enters by way of zone_moves.
 bool entry_needs_choice(const Battle& b, const card& entering, int controller, bool attacking) {
     if (attacking) {
         const auto& field = b.players[1 - controller].battlefield;
@@ -408,12 +408,10 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     b.zone_moves.reset();
     for (int player = 0; player < 2; ++player)
         if (batch.life_reserved[player] > 0) lose_life(b.players[player], batch.life_reserved[player]);
-    // Leaves-the-battlefield triggers use one pre-event view, including
-    // watchers that are also leaving and creatures whose destination changed (rule 603.10).
     const int leaving_batch = b.next_event_batch++;
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
-        if (from && plan.move.destination.area != zone::graveyard) leaving_graveyard(b, *from);   // MTGO cube
+        if (from && plan.move.destination.area != zone::graveyard) leaving_graveyard(b, *from);
         if (!from || from->area != zone::battlefield || plan.move.destination.area == zone::battlefield) continue;
         const auto& leaving = b.players[from->player].battlefield[from->index];
         game_event event{trigger_event::leaves_battlefield, leaving.id, leaving.controller,
@@ -423,14 +421,12 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         raise_event(b, event);
         if (plan.move.destination.area == zone::graveyard) {
             event.kind = trigger_event::put_into_graveyard;
-            // Lane W: "put into your graveyard": its owner's (rule 404.2), with the other cards put
-            // into a graveyard by these moves ("one or more ... cards").
             const int controller = event.player;
             event.player = identity_at(b, *from).owner;
             raise_event(b, event);
             event.player = controller;
         }
-        if (plan.move.destination.sacrificed) {   // even if a replacement sends it elsewhere (rule 701.21a)
+        if (plan.move.destination.sacrificed) {
             event.kind = trigger_event::sacrificed;
             event.to.reset();
             raise_event(b, event);
@@ -440,9 +436,8 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     std::vector<game_event> arrivals;
     std::vector<int> ids;
     std::vector<int> left_battlefield;
-    int exile_batch = 0;   // "one or more cards are put into exile": these cards together
-    int discard_batch = 0;   // lane T: "one or more cards are discarded"
-    // Those entering at the same time get their timestamps in turn order (rule 613.7m).
+    int exile_batch = 0;
+    int discard_batch = 0;
     std::vector<std::size_t> entering;
     for (std::size_t i = 0; i < batch.moves.size(); ++i)
         if (batch.moves[i].move.destination.area == zone::battlefield) entering.push_back(i);
@@ -457,20 +452,17 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             }
         for (std::size_t i = 0; i < entering.size(); ++i) batch.moves[entering[i]] = std::move(in_turn[i]);
     }
-    std::vector<int> buried;   // put into graveyards
-    // They leave at the same time: each as it was while all were still there.
+    std::vector<int> buried;
     for (const auto& plan : batch.moves)
         if (const permanent* leaving = find_permanent(b, plan.move.object_id);
             leaving && plan.move.destination.area != zone::battlefield)
             remember_leaving(b, *leaving);
-    std::vector<int> shuffled;   // owners whose library a card was shuffled into
+    std::vector<int> shuffled;
     for (const auto& plan : batch.moves) {
         const auto from = locate_card(b, plan.move.object_id);
-        // One milled that is shuffled into the library instead (Blightsteel Colossus) stays there.
         if (from && from->area == zone::library && plan.move.destination.area == zone::library &&
             plan.move.destination.shuffle)
             shuffled.push_back(identity_at(b, *from).owner);
-        // Exiled again instead of leaving exile (Dauthi Voidwalker): a new object, with its counter (rule 400.8).
         const bool exiled_again = from && from->area == zone::exile && plan.move.destination.area == zone::exile &&
                                   plan.move.destination.counters > 0;
         if (!from || (from->area == plan.move.destination.area && !exiled_again)) continue;
@@ -482,10 +474,9 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         const int id = move(b, *from, plan.move.destination);
         ids.push_back(id);
         if (destination == zone::graveyard) {
-            b.graveyard_arrivals.push_back(id);   // MTGO cube
+            b.graveyard_arrivals.push_back(id);
             buried.push_back(id);
         }
-        // Abilities that triggered on its leaving follow the card to where it went ("return it").
         for (auto& waiting : b.priority.pending)
             if (waiting.event_object_id == plan.move.object_id) waiting.event_moved_id = id;
         if (destination == zone::library && plan.move.destination.shuffle) shuffled.push_back(owner);
@@ -493,8 +484,6 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             if (plan.move.destination.spell) finish_permanent_spell(b, id, *plan.move.destination.spell);
             game_event event{trigger_event::enters, id, -1, origin, trigger_zone::battlefield};
             arrivals.push_back(event);
-            // Lane S: "... enter as a copy of any creature card in a graveyard ... When you do, exile
-            // that card": a reflexive trigger (rule 603.12) of the card's own, about that card.
             if (const permanent* entered = find_permanent(b, id);
                 entered && entered->copied && plan.move.destination.exile_copied_card > 0) {
                 stack_entry reflexive{stack_entry_kind::trigger, entered->controller, entered->uncopied,
@@ -508,7 +497,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             const int player = owner ? owner->player : -1;
             if (origin != trigger_zone::battlefield) {
                 game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
-                event.batch = leaving_batch;   // lane W: with those from the battlefield
+                event.batch = leaving_batch;
                 arrivals.push_back(event);
             } else {
                 game_event event{trigger_event::put_into_graveyard, id, player, origin, trigger_zone::graveyard};
@@ -523,10 +512,8 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
             event.batch = exile_batch;
             arrivals.push_back(event);
         }
-        // It is discarded even if an effect puts it somewhere else (rule 701.9c).
         if (plan.move.discard && origin == trigger_zone::hand) {
-            // Lane T: "whenever you discard one or more cards": these cards together.
-            b.discarded_this_turn.push_back(id);   // lane Y (mayhem)
+            b.discarded_this_turn.push_back(id);
             if (discard_batch == 0) discard_batch = b.next_event_batch++;
             game_event event{trigger_event::discards, id, owner, trigger_zone::hand, trigger_zone_of(destination)};
             event.batch = discard_batch;
@@ -536,7 +523,7 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
     for (auto& event : arrivals) {
         const auto location = locate_card(b, event.object_id);
         if (!location) continue;
-        int lore = 0;   // a Saga enters with its lore counter (rule 714.3a), which triggers chapter I
+        int lore = 0;
         if (location->area == zone::battlefield) {
             const auto& entered = b.players[location->player].battlefield[location->index];
             event.player = entered.controller;
@@ -549,14 +536,10 @@ std::vector<int> engine_detail::commit_zone_moves(Battle& b) {
         if (lore > 0) raise_lore_counters(b, event.object_id, 0);
     }
     if (buried.size() > 1) ask_graveyard_order(b, buried);
-    // "Shuffle it into its owner's library instead": once for each library. After the
-    // events, which find the cards by the object IDs a shuffle deals out again.
     for (int player = 0; player < 2; ++player)
         if (std::count(shuffled.begin(), shuffled.end(), player)) shuffle_library(b, player);
-    if (b.waiting_moves.empty()) b.incoming_tokens.clear();   // else some may belong to a move that waits
+    if (b.waiting_moves.empty()) b.incoming_tokens.clear();
     if (batch.token_creator >= 0 && !ids.empty()) created_tokens(b, batch.token_creator, ids);
-    // "Until this leaves the battlefield": the linked cards return at once (rule 610.3a).
-    // All at the same time, whichever source each was linked to.
     return_linked_exiles(b, left_battlefield, true);
     return ids;
 }
@@ -574,7 +557,6 @@ const card_ref& engine_detail::face_down_creature() {
 }
 
 void engine_detail::become_prepared(permanent& object) {
-    // One already prepared can't become prepared again.
     if (object.prepared || object.source->face != face_kind::prepare || !object.source->face_card) return;
     object.prepared = true;
     object.prepare_spell = object.source->face_card;
@@ -586,7 +568,7 @@ card engine_detail::copiable_values(const card& values, bool token) {
     copy.is_face = false;
     copy.face_of = face_kind::none;
     copy.front_mana_value = -1;
-    if (copy.face != face_kind::prepare) {   // a prepare spell is part of the copiable values (rule 723.2b)
+    if (copy.face != face_kind::prepare) {
         copy.face = face_kind::none;
         copy.face_card_id = 0;
         copy.face_card.reset();
@@ -605,7 +587,6 @@ engine_detail::token_copy engine_detail::token_copy_of(const card& up, const car
 }
 
 engine_detail::token_copy engine_detail::token_copy_of(const permanent& original) {
-    // A copy of something has only the values it copied, whatever its own card is.
     if (original.bestowed && !original.copied) return token_copy_of(original.whole_card, original.whole_card, false);
     return token_copy_of(original.source, original.whole_card, original.transformed && !original.copied);
 }
@@ -623,15 +604,12 @@ void engine_detail::set_copied_stats(card& copy, int power, int toughness) {
 }
 
 namespace {
-// "This Saga gains ..." has no duration (rule 611.2a): the permanent keeps those activated and mana abilities when it
-// starts or stops being a copy. They join its new values under keys of their own, and it counts as copied, so that
-// its card is unchanged when it leaves. Being harnessed goes with The Mind Stone's text instead.
 constexpr int carried_key = 100;
 void carry_gained(permanent& object, const card_ref& before) {
     const auto held = std::exchange(object.gained_abilities, {});
     const auto when = std::exchange(object.gained_at, {});
     card values = *object.source;
-    const auto carry = [&](auto ability, auto& to) {   // its new index, or 0
+    const auto carry = [&](auto ability, auto& to) {
         if (ability.gained == 0 || std::find(held.begin(), held.end(), ability.gained) == held.end()) return 0;
         const int old_key = ability.gained;
         if (old_key < carried_key) {
@@ -697,11 +675,10 @@ void engine_detail::end_turn_copies(Battle& b) {
             if (!object.copied) object.uncopied = card_ref{};
             object.copy_until_end_of_turn = false;
             object.copy_turn_base = card_ref{};
-            // Its own abilities find what belongs to them again; what the copied ones chose or exiled is lost.
             const auto own = std::exchange(object.set_aside, {});
             carry_gained(object, before);
             for (int key : own.gained_abilities) {
-                if (key >= carried_key) continue;   // carried along already
+                if (key >= carried_key) continue;
                 object.gained_abilities.push_back(key);
                 object.gained_at[key] = own.gained_at.count(key) ? own.gained_at.at(key) : 0;
             }
@@ -719,10 +696,9 @@ void engine_detail::end_turn_copies(Battle& b) {
 bool engine_detail::transform_permanent(Battle& b, int object_id) {
     permanent* object = find_permanent(b, object_id);
     if (!object || b.step == turn_step::game_over) return false;
-    // Lane S: a copy has only the copied face's values; it can't transform (rule 701.28c).
     if (object->copied) return false;
     if (object->transformed) {
-        if (!object->whole_card->transforms()) return false;   // MTGO cube: a spell's land face stays up
+        if (!object->whole_card->transforms()) return false;
         object->source = object->whole_card;
         object->whole_card = card_ref{};
         object->transformed = false;
@@ -731,9 +707,9 @@ bool engine_detail::transform_permanent(Battle& b, int object_id) {
         object->source = card_ref{object->source->face_card};
         object->transformed = true;
     } else {
-        return false;   // not a double-faced permanent (rule 701.28c)
+        return false;
     }
-    object->timestamp = b.next_timestamp++;   // rule 613.7g
+    object->timestamp = b.next_timestamp++;
     game_event event{trigger_event::transforms, object->id, object->controller};
     event.object = permanent_filter_subject(b, *object);
     raise_event(b, event);
@@ -775,7 +751,7 @@ const card_instance* engine_detail::spell_cast_card_at(const Battle& b, zone_loc
     if (from.area == zone::exile)
         return from.player == -1 && from.index < b.exile.size() ? &b.exile[from.index] : nullptr;
     if (!valid_player(from.player) ||
-        (from.area != zone::hand && from.area != zone::graveyard && from.area != zone::library))   // library: lane Y
+        (from.area != zone::hand && from.area != zone::graveyard && from.area != zone::library))
         return nullptr;
     const auto& player = b.players[from.player];
     const auto& cards = from.area == zone::hand ? player.hand
@@ -787,7 +763,7 @@ bool engine_detail::move_spell_to_stack(Battle& b, zone_location from, int caste
                                         bool exile_on_leave_stack) {
     if (b.step == turn_step::game_over || b.zone_moves || !valid_player(caster) || !spell_cast_card_at(b, from) ||
         (from.area == zone::hand && from.player != caster)) return false;
-    leaving_graveyard(b, from);   // MTGO cube
+    leaving_graveyard(b, from);
     move(b, from, {zone::stack, caster}, std::move(targets), exile_on_leave_stack);
     return true;
 }
@@ -799,17 +775,13 @@ bool engine_detail::draw_card(Battle& b, int player) {
         b.players[player].drew_from_empty = true;
         return false;
     }
-    // An opponent who knows the top card knows what is drawn.
     const auto& known = b.players[player].library_seen_by[1 - player];
     const bool seen = std::count(known.begin(), known.end(), library.back().id) > 0;
-    // The supported replacements do not apply to a library-to-hand move.
     const int id = move(b, {zone::library, player, library.size() - 1}, {zone::hand});
     if (seen) b.players[player].hand_seen_by_opponent.push_back(id);
-    // raise_event ignores opening hands, and the count restarts at the first untap.
     game_event drew{trigger_event::draws, id, player, trigger_zone::library, trigger_zone::hand};
     drew.object = painted_subject(b, b.players[player].hand.back().source, player);
     drew.nth_this_turn = ++b.players[player].cards_drawn_this_turn;
-    // Lane Q: the first card drawn in the player's own draw step (Orcish Bowmasters' exception).
     if (b.step == turn_step::draw && b.active_player == player &&
         b.players[player].draw_step_draw_turn != b.turn_number) {
         drew.first_draw_step_draw = true;
@@ -853,18 +825,15 @@ void engine_detail::return_linked_exiles(Battle& b, const std::vector<int>& sour
 
 std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const card_ref& definition, int count,
                                              bool tapped, bool attacking, bool created, bool transformed) {
-    // Attacking only in a combat its controller is attacking in, before combat damage is over.
     const bool in_combat = b.had_attackers && controller == b.active_player &&
                            (b.step == turn_step::declare_attackers || b.step == turn_step::declare_blockers ||
                             b.step == turn_step::combat_damage);
     std::vector<int> ids;
     b.last_created_tokens.clear();
     if (b.step == turn_step::game_over || !valid_player(controller) || !definition->token) return ids;
-    // "Twice that many of those tokens are created instead": once for each such replacement.
     if (created)
         for (int doubling = token_doublings(b, controller); doubling > 0 && count > 0 && count < 100000; --doubling)
             count *= 2;
-    // Lane V: a daybound permanent enters transformed while it's night (rule 702.145e).
     const bool back = definition->transforms() &&
                       (transformed || (b.time_of_day == Battle::day_night::night &&
                                        definition->has_keyword(keyword::daybound)));
@@ -885,7 +854,6 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
         start_moves(b, moves, created ? controller : -1);
         return ids;
     }
-    // Entering replacements see the battlefield as it was before any of these tokens arrived.
     const bool enters_tapped = tapped || token_enters_tapped(b, up, controller);
     for (int i = 0; i < count; ++i) {
         permanent token;
@@ -906,7 +874,7 @@ std::vector<int> engine_detail::create_tokens(Battle& b, int controller, const c
         ids.push_back(token.id);
         b.players[controller].battlefield.push_back(std::move(token));
     }
-    for (int id : ids) {   // raised once all have entered, so tokens created together see each other
+    for (int id : ids) {
         const auto location = locate_card(b, id);
         if (!location) continue;
         const auto& entered = b.players[location->player].battlefield[location->index];
@@ -947,25 +915,18 @@ void engine_detail::create_tokens_together(Battle& b, int controller, std::vecto
 void engine_detail::phase_out(Battle& b, int object_id) {
     const permanent* chosen = find_permanent(b, object_id);
     if (!chosen || b.step == turn_step::game_over) return;
-    const int player = chosen->controller;   // what is attached phases in with it (rule 702.26g)
+    const int player = chosen->controller;
     std::vector<int> ids{object_id};
     for (std::size_t i = 0; i < ids.size(); ++i)
         for (const auto& each : b.players)
             for (const auto& object : each.battlefield)
                 if (object.attached_to == ids[i] && std::find(ids.begin(), ids.end(), object.id) == ids.end())
                     ids.push_back(object.id);
-    for (int id : ids) {   // what abilities of theirs on the stack still know
-        const permanent& object = *find_permanent(b, id);
-        remember_leaving(b, object);
-        if (object.tapped) b.last_known_tapped.insert(id);
-        if (object.x != 0) b.last_known_x[id] = object.x;
-        b.last_known_copiable[id] = {object.bestowed && !object.copied ? object.whole_card : object.source, object.controller,
-                                     object.transformed ? object.whole_card : card_ref{}, object.transformed && !object.copied};
-    }
+    for (int id : ids) remember_leaving(b, *find_permanent(b, id));
     for (int id : ids) {
         const auto from = locate_card(b, id);
         auto object = extract(b.players[from->player].battlefield, from->index);
-        object.attacking = object.blocked = false;   // removed from combat (rule 506.4)
+        object.attacking = object.blocked = false;
         object.attacking_planeswalker = 0;
         object.blocking_id = -1;
         b.players[player].phased_out.push_back(std::move(object));
@@ -976,9 +937,7 @@ void engine_detail::phase_in(Battle& b, int player) {
     auto returning = std::exchange(b.players[player].phased_out, {});
     if (returning.empty()) return;
     for (auto& object : returning) {
-        b.last_known_power.erase(object.id);   // it is here again
-        b.last_known_keywords.erase(object.id);
-        b.last_known_tapped.erase(object.id);
+        b.departed.edit().erase(object.id);
         b.players[object.controller].battlefield.push_back(std::move(object));
     }
     turn_with_the_time(b);
@@ -993,7 +952,6 @@ bool engine_detail::still_exists(const Battle& b, int object_id) {
 }
 
 bool engine_detail::change_control(Battle& b, int permanent_id, int controller, bool lasting) {
-    // MTGO cube: a loan of a phased-out permanent that ends: it phases in under its other controller's control.
     if (valid_player(controller))
         for (auto& player : b.players)
             for (auto& object : player.phased_out)
@@ -1004,7 +962,6 @@ bool engine_detail::change_control(Battle& b, int permanent_id, int controller, 
                 }
     if (b.step == turn_step::game_over || b.zone_moves || !valid_player(controller)) return false;
     const auto from = locate_card(b, permanent_id);
-    // An effect that doesn't end comes after those that do: once they end it still applies (rule 613.7).
     if (lasting && from && from->area == zone::battlefield)
         b.borrowed.erase(std::remove_if(b.borrowed.begin(), b.borrowed.end(),
                                         [&](const auto& loan) { return loan.permanent_id == permanent_id; }),

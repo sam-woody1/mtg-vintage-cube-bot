@@ -9,12 +9,11 @@ bool valid_player(int player) {
 }
 
 void exile_graveyard(Battle& b, int player) {
-    std::vector<zone_move> moves;   // all at once: "one or more cards" triggers see them together
+    std::vector<zone_move> moves;
     for (const auto& each : b.players[player].graveyard) moves.push_back({each.id, {zone::exile}});
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
 }
 
-// Every card in the graveyard goes to the bottom of its owner's library, in a random order.
 void graveyard_to_bottom(Battle& b, int player) {
     std::vector<int> ids;
     for (const auto& each : b.players[player].graveyard) ids.push_back(each.id);
@@ -45,7 +44,7 @@ void engine_detail::apply_graveyard_effect(Battle& b, int controller, const effe
             if (valid_player(controller))
             {
                 zone_destination to{zone::battlefield, controller, false, tapped};
-                if (!instruction.counter_kind.empty()) {   // lane U: "with a lifelink counter on it"
+                if (!instruction.counter_kind.empty()) {
                     to.counters = 1;
                     to.counter_kind = instruction.counter_kind;
                 }

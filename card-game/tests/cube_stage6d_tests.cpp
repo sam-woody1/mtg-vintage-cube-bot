@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 6 part 4 cube cards: transform.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "draws.h"
@@ -34,7 +33,6 @@ struct fixture : game_fixture {
         engine_detail::grant_priority(b, player_index);
         return apply_game_action(b, {player_index, activate_action{source, index, {}, {}}});
     }
-    // Each is safe on a permanent that isn't there (a broken engine must fail a check, not crash).
     std::string name(int id) const {
         const auto* object = find_permanent(b, id);
         return object ? object->source->card_name : "";
@@ -49,7 +47,6 @@ struct fixture : game_fixture {
     int mana_value(int id) const {
         return find_permanent(b, id) ? permanent_filter_subject(b, *find_permanent(b, id)).mana_value : -100;
     }
-    // Casts it from hand as its back face and resolves it; returns the permanent's ID.
     int cast_back(const std::string& card_name, const mana_pool& pool) {
         const int index = put_in_hand(b, 0, get(card_name));
         b.players[0].mana = pool;
@@ -63,7 +60,7 @@ struct fixture : game_fixture {
 
 void test_concealing_curtains(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Concealing Curtains";
-    for (const int pick : {1, 0, -1}) {   // choose the creature card, choose nothing, no nonland card
+    for (const int pick : {1, 0, -1}) {
         fixture f(deck, all);
         report(f.cast(name, pool_of(0, 0, 1, 0, 0, 0)), name, "cast for {B}");
         const int curtains = f.first(0, name);
@@ -74,13 +71,12 @@ void test_concealing_curtains(const std::vector<card>& deck, const std::vector<c
         put_in_hand(f.b, 1, f.get("Mountain"));
         const auto hand = f.b.players[1].hand.size();
         const auto library = f.b.players[1].library.size();
-        // {2}{B}: transform, only as a sorcery.
         report(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0, name, "a spell on the stack");
         report(!f.activate(0, curtains, 1, pool_of(0, 0, 1, 0, 0, 2)), name, "transform is sorcery speed");
         resolve_pending(f.b);
         report(!f.activate(0, curtains, 1, pool_of(0, 0, 0, 0, 0, 3)), name, "transform costs {2}{B}");
         report(f.activate(0, curtains, 1, pool_of(0, 0, 1, 0, 0, 2)), name, "transform");
-        resolve_pending(f.b);   // the transform resolves; the trigger goes on the stack
+        resolve_pending(f.b);
         const auto trigger = trigger_choice_player(f.b);
         if (trigger >= 0) report(choose_trigger(f.b, 0, 0, {player(1)}), name, "target opponent");
         resolve_pending(f.b);
@@ -124,7 +120,6 @@ void test_ulvenwald_oddity(const std::vector<card>& deck, const std::vector<card
            "a 4/4 with trample and haste");
     const int bear = f.field(0, "Grizzly Bear");
     const int theirs = f.field(1, "Grizzly Bear");
-    // {5}{G}{G}: transform at any time, even in the opponent's turn.
     f.next_upkeep_of(1);
     report(!f.activate(0, oddity, 1, pool_of(0, 0, 0, 0, 1, 6)), name, "transform costs {5}{G}{G}");
     report(f.activate(0, oddity, 1, pool_of(0, 0, 0, 0, 2, 5)), name, "transform in the opponent's turn");
@@ -148,9 +143,8 @@ void test_king_tchalla(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         const int king = f.first(0, name);
         report(king > 0 && f.power(king) == 3 && f.toughness(king) == 2, name, "a 3/2");
-        // A player's second card each turn: you draw. Their first doesn't.
         const auto hand = f.b.players[0].hand.size();
-        advance_to(f.b, turn_step::draw);   // the opponent's draw step: their first card
+        advance_to(f.b, turn_step::draw);
         resolve_pending(f.b);
         report(f.b.players[0].hand.size() == hand, name, "the first card: no draw");
         engine_detail::draw_cards(f.b, 1, 1);
@@ -161,7 +155,6 @@ void test_king_tchalla(const std::vector<card>& deck, const std::vector<card>& a
         engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b);
         report(f.b.players[0].hand.size() == hand + 1, name, "the third card: no draw");
-        // {4}{W}{U}: transform, as a sorcery.
         report(!f.activate(0, king, 2, pool_of(1, 1, 0, 0, 0, 4)), name, "not in the opponent's turn");
         f.next_upkeep_of(0);
         advance_to(f.b, turn_step::main1);
@@ -170,10 +163,8 @@ void test_king_tchalla(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         report(f.name(king) == "Black Panther, Hope Enduring" && f.power(king) == 3 && f.toughness(king) == 3 &&
                f.has(king, keyword::double_strike), name, "Black Panther: a 3/3 double striker");
-        // Prevent all damage that would be dealt to it.
         report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(king)}) && find_permanent(f.b, king) &&
                find_permanent(f.b, king)->damage_marked == 0, name, "damage to Black Panther is prevented");
-        // Combat damage to a player: draw a card (once per damage step: double strike draws twice).
         const auto before = f.b.players[0].hand.size();
         const int life = f.b.players[1].life;
         advance_to(f.b, turn_step::declare_attackers);
@@ -182,7 +173,7 @@ void test_king_tchalla(const std::vector<card>& deck, const std::vector<card>& a
         report(f.b.players[1].life == life - 6 && f.b.players[0].hand.size() == before + 2, name,
                "double strike: 6 damage and two cards");
     }
-    {   // Its back face cast from hand, with flash, for {4}{W}{U}.
+    {
         fixture f(deck, all);
         f.next_upkeep_of(1);
         engine_detail::grant_priority(f.b, 0);
@@ -209,7 +200,6 @@ void test_monica_rambeau(const std::vector<card>& deck, const std::vector<card>&
         report(f.power(monica) == 5, name, "Photon is 4/4 (still +1/+1 from prowess this turn)");
         const int bear = f.field(0, "Grizzly Bear");
         const int theirs = f.field(1, "Grizzly Bear");
-        // A noncreature spell: a +1/+1 counter on each other creature you control.
         report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(1)}), name, "a noncreature spell");
         report(f.counters(bear, "+1/+1") == 1 && f.counters(monica, "+1/+1") == 0 && f.counters(theirs, "+1/+1") == 0,
                name, "a counter on each other creature you control");
@@ -217,7 +207,7 @@ void test_monica_rambeau(const std::vector<card>& deck, const std::vector<card>&
         report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 2, 0)) && f.counters(bear, "+1/+1") == 1, name,
                "a creature spell: no counters");
     }
-    {   // Its back face cast from hand for {2}{R}{W}{W}.
+    {
         fixture f(deck, all);
         const int photon = f.cast_back(name, pool_of(2, 0, 0, 1, 0, 2));
         report(photon > 0 && f.name(photon) == "Photon, Living Light" && f.power(photon) == 4 &&

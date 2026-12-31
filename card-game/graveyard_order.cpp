@@ -4,7 +4,6 @@
 #include <algorithm>
 
 namespace {
-// It has, or its other face has, an effect about the top creature card of a graveyard.
 bool looks_at_order(const card& each) {
     const auto does = [](const card& face) {
         return std::any_of(face.effects.begin(), face.effects.end(), [](const effect& one) {
@@ -32,7 +31,6 @@ bool order_matters_to(const Battle& b, int player) {
         return true;
     if (std::any_of(b.priority.stack.begin(), b.priority.stack.end(), [](const stack_entry& each) { return looks_at_order(each.source); }))
         return true;
-    // A manifested card is known to its controller, and to its owner, who misses it from the deck.
     for (const auto& side : b.players)
         for (const auto& object : side.battlefield)
             if (object.manifested && (object.controller == player || object.identity.owner == player) && looks_at_order(object.whole_card))
@@ -46,7 +44,6 @@ const card_instance* in_graveyard(const Battle& b, int player, int id) {
     return found == cards.end() ? nullptr : &*found;
 }
 
-// Those of its cards that are still there, or none if their order can't matter.
 std::vector<int> to_place(const Battle& b, const graveyard_order_request& request) {
     std::vector<int> ids;
     bool different = false;
@@ -92,11 +89,10 @@ bool engine_detail::answer_graveyard_order(Battle& b, int request_id, int select
     auto& requests = b.graveyard_orders;
     const auto request = requests.begin() + (found - requests.data());
     if (at == ids.size()) {
-        requests.erase(requests.begin(), request + 1);   // those before it have nothing to ask any more
+        requests.erase(requests.begin(), request + 1);
         return true;
     }
     std::rotate(ids.begin(), ids.begin() + selection, ids.begin() + selection + 1);
-    // They change places among themselves; where the others are makes no difference.
     auto& cards = b.players[request->player].graveyard;
     std::vector<std::size_t> places;
     std::vector<card_instance> placed;

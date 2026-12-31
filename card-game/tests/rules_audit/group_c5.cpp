@@ -1,4 +1,3 @@
-// Rules audit group c5 (see README.md here): each file below is one probe, a namespace of its own.
 #include "audit.h"
 
 namespace audit_c5 {

@@ -1,13 +1,3 @@
-// Rules audit group recorded: seeded random games that must stay exactly the same (see README.md here).
-//
-// Both players hold random cube cards and get mana of every color, so nearly every card is used. Before each
-// action three listed actions are changed a little (another ID, amount or player) and offered to the engine:
-// what it refuses is part of the record, and sometimes one that it accepts is played. A game's record is a
-// hash of the listed actions, those answers and the whole visible state after every action.
-//
-// A difference isn't always a bug. If a change to the engine is meant to change these games, check one of them,
-// then record them again: set AUDIT_RECORD=1 and put what this group prints in recorded_games.inc. To see where
-// a game first differs, set AUDIT_TRACE to a folder, run both versions and compare the files.
 #include "audit.h"
 #include "rng.h"
 
@@ -85,7 +75,6 @@ std::string state_text(const Battle& b) {
     return out.str();
 }
 
-// The action with one of its numbers changed, or nothing if that isn't an action at all.
 std::optional<game_action> changed(const Battle& b, const game_action& action, std::mt19937& rng) {
     const auto line = format_game_action(action);
     std::vector<std::pair<std::size_t, std::size_t>> numbers;
@@ -106,7 +95,7 @@ std::optional<game_action> changed(const Battle& b, const game_action& action, s
         case 1: next = old - 1; break;
         case 2: next = 0; break;
         case 3: next = 99; break;
-        default: {   // an object that is really there
+        default: {
             std::vector<int> ids;
             for (const auto& p : b.players) {
                 for (const auto& each : p.battlefield) ids.push_back(each.id);
@@ -128,7 +117,6 @@ std::uint64_t play(unsigned seed, const std::vector<card>& cube) {
     std::mt19937 rng(seed * 2654435761u + 91u);
     std::vector<card> decks[2];
     std::vector<int> order;
-    // Neighbouring seeds share one shuffle of the cube and take its next 40 cards: 14 games use every card.
     std::mt19937 shared(seed / 14 + 1);
     for (int i = 0; i < static_cast<int>(cube.size()); ++i) order.push_back(i);
     engine_rng::shuffle(order, shared);
@@ -139,7 +127,6 @@ std::uint64_t play(unsigned seed, const std::vector<card>& cube) {
     recorder record(seed);
     int supplied_turn = 0, supplied_step = -1;
     for (int actions = 0; actions < action_cap && b.step != turn_step::game_over && b.turn_number <= turn_cap; ++actions) {
-        // Mana for everyone at the start of each main phase and combat.
         if (b.step >= turn_step::upkeep && (supplied_turn != b.turn_number || supplied_step != static_cast<int>(b.step))) {
             supplied_turn = b.turn_number;
             supplied_step = static_cast<int>(b.step);
@@ -148,7 +135,6 @@ std::uint64_t play(unsigned seed, const std::vector<card>& cube) {
         const auto choices = legal_game_actions(b);
         for (const auto& each : choices) record.add(format_game_action(each));
         if (choices.empty()) { record.add("no action"); break; }
-        // A kind of action first, then one of that kind; passing only one time in four, so games are busy.
         std::vector<std::size_t> kinds;
         for (const auto& each : choices)
             if (std::find(kinds.begin(), kinds.end(), each.payload.index()) == kinds.end()) kinds.push_back(each.payload.index());

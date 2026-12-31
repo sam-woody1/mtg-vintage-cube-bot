@@ -2,7 +2,6 @@
 #include "zone_test_support.h"
 
 namespace {
-
 void test_normal_and_graveyard_costs(const std::vector<card>& deck, const card& echo) {
     Battle b = started_battle(deck);
     advance_to(b, turn_step::main1);
@@ -97,9 +96,9 @@ void test_permissions_and_timing(const std::vector<card>& deck, const card& echo
     CHECK(!cast_from_graveyard(b, 1, opponent_echo, {{0, -1}}));
     CHECK(pass_priority(b, 0));
     CHECK(cast_from_graveyard(b, 1, opponent_echo, {{0, -1}}));
-    CHECK(!cast_from_graveyard(b, 0, own_bear)); // No priority with the instant on the stack.
+    CHECK(!cast_from_graveyard(b, 0, own_bear));
     CHECK(pass_priority(b, 1));
-    CHECK(!cast_from_graveyard(b, 0, own_bear)); // It is a creature and the stack is occupied.
+    CHECK(!cast_from_graveyard(b, 0, own_bear));
     CHECK(pass_priority(b, 0));
     CHECK(b.players[0].life == 18 && b.exile.size() == 1);
     CHECK(cast_from_graveyard(b, 0, own_bear));

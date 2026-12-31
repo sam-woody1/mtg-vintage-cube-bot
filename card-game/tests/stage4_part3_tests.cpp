@@ -1,7 +1,3 @@
-// Engine tests for Stage 4 part 3: mass effects and turns. Returning every permanent, shuffling
-// hands and graveyards into libraries, a spell exiling itself, extra turns, a delayed trigger
-// with a fixed amount at your next main phase, and hands exiled face down then returned.
-// Fixture cards 138-142.
 #include "game_actions.h"
 #include "zones.h"
 #include "test_support.h"
@@ -44,7 +40,7 @@ void test_wheel(const std::vector<card>& deck, const std::vector<card>& all) {
     add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     add_to_graveyard(f.b, 1, f.get("Mountain"));
     add_to_graveyard(f.b, 1, f.get("Mountain"));
-    f.field(0, "Sol Ring");   // the battlefield stays
+    f.field(0, "Sol Ring");
     const int before[2] = {f.cards_of(0), f.cards_of(1)};
     const int shuffles[2] = {f.b.players[0].times_shuffled, f.b.players[1].times_shuffled};
     CHECK(f.cast("Second Wind", pool_of(0, 1, 0, 0, 0, 2)));
@@ -58,7 +54,7 @@ void test_wheel(const std::vector<card>& deck, const std::vector<card>& all) {
 }
 
 void test_extra_turns(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // You take the next turn too.
+    {
         fixture f(deck, all);
         CHECK(f.cast("Stolen Hour", pool_of(0, 1, 0, 0, 0, 1), {target{0, -1}}));
         const int turn = f.b.turn_number;
@@ -69,7 +65,7 @@ void test_extra_turns(const std::vector<card>& deck, const std::vector<card>& al
         advance_to(f.b, turn_step::upkeep);
         CHECK(f.b.active_player == 1);
     }
-    {   // One for each player: the last one created comes first; then the usual order resumes.
+    {
         fixture f(deck, all);
         CHECK(f.cast("Stolen Hour", pool_of(0, 1, 0, 0, 0, 1), {target{1, -1}}));
         CHECK(f.cast("Stolen Hour", pool_of(0, 1, 0, 0, 0, 1), {target{0, -1}}));
@@ -86,9 +82,9 @@ void test_extra_turns(const std::vector<card>& deck, const std::vector<card>& al
 }
 
 void test_next_main(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Cast in your first main phase: the mana comes in the second one.
+    {
         fixture f(deck, all);
-        const int target_spell = f.start(0, "Pack Caller", pool_of(1, 0, 0, 0, 0, 2));   // mana value 3
+        const int target_spell = f.start(0, "Pack Caller", pool_of(1, 0, 0, 0, 0, 2));
         CHECK(target_spell && f.start(0, "Siphon Denial", pool_of(0, 2, 0, 0, 0, 0), {spell(target_spell)}));
         resolve_pending(f.b);
         CHECK(f.count(f.b.players[0].graveyard, "Pack Caller") == 1 && f.b.players[0].mana.colorless == 0);
@@ -97,7 +93,7 @@ void test_next_main(const std::vector<card>& deck, const std::vector<card>& all)
         resolve_pending(f.b);
         CHECK(f.b.players[0].mana.colorless == 3 && f.b.delayed_triggers.empty());
     }
-    {   // Cast in the opponent's turn: not their main phase, yours.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         f.b.players[1].hand.clear();
@@ -136,7 +132,7 @@ void test_hands_exiled(const std::vector<card>& deck, const std::vector<card>& a
     resolve_pending(f.b);
     CHECK(f.b.exile.empty() && f.b.players[0].hand.size() == 2 && f.b.players[1].hand.size() == 1);
     CHECK(f.count(f.b.players[0].hand, "Grizzly Bear") == 1 && f.count(f.b.players[1].hand, "Divination") == 1);
-    CHECK(f.b.players[0].graveyard.size() == 8 && f.b.players[1].graveyard.size() == 7);   // and the Vault
+    CHECK(f.b.players[0].graveyard.size() == 8 && f.b.players[1].graveyard.size() == 7);
     CHECK(std::none_of(f.b.players[0].hand.begin(), f.b.players[0].hand.end(), [](const auto& each) { return each.face_down; }));
     (void)mine;
 }

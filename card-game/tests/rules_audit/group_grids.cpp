@@ -1,4 +1,3 @@
-// Rules audit group grids: found by testing whole tables of card properties against each other (see README.md here).
 #include "audit.h"
 
 #include <chrono>

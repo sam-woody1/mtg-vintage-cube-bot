@@ -1,8 +1,3 @@
-// Agents outside the engine: a program that reads one JSON question a line and writes one JSON answer a line.
-//   outside_bot   Claude Code or Codex on a subscription, through helper.mjs
-//   api_bot       a model behind an API, through helper.mjs
-//   program_bot   your own program: a heuristic in any language, or a trained model
-// Each seat has a process of its own, so nothing one seat is told can reach another. The messages are in README.md.
 #include "agent.h"
 
 #include <mutex>
@@ -23,7 +18,6 @@ std::wstring wide(const std::string& s) {
     MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), static_cast<int>(out.size()));
     return out;
 }
-// One argument as CommandLineToArgvW reads it back.
 std::string quoted(const std::string& s) {
     if (!s.empty() && s.find_first_of(" \t\"") == std::string::npos) return s;
     std::string out = "\"";
@@ -87,7 +81,6 @@ public:
     }
     child(const child&) = delete;
     child& operator=(const child&) = delete;
-    // Closing its input asks it to end; it gets a moment to.
     ~child() {
 #ifdef _WIN32
         CloseHandle(in_);
@@ -166,7 +159,7 @@ public:
         message.set("match", q.match).set("game", q.game).set("wins", q.wins).set("losses", q.losses).set("last", q.last).set("opponent", q.opponent).set("events", q.events);
         message.set("pool", cards(q.pool)).set("main", q.main).set("basics", std::vector<int>(q.basics.begin(), q.basics.end())).set("companion", q.companion);
         auto a = ask(message);
-        if (a.main.empty()) { a.main = q.main; a.basics = q.basics; a.companion = q.companion; }   // no deck: keep it
+        if (a.main.empty()) { a.main = q.main; a.basics = q.basics; a.companion = q.companion; }
         return a;
     }
     answer act(const game_question& q) override {
@@ -242,10 +235,10 @@ class helper_bot : public program_bot {
 public:
     explicit helper_bot(const json& settings) : program_bot(settings, {"node", settings["helper"].as_text("helper.mjs")}) {}
 protected:
-    bool wants_data() const override { return false; }   // models read the text
+    bool wants_data() const override { return false; }
 };
-class outside_bot : public helper_bot { using helper_bot::helper_bot; };   // Claude Code or Codex
-class api_bot : public helper_bot { using helper_bot::helper_bot; };       // a model behind an API
+class outside_bot : public helper_bot { using helper_bot::helper_bot; };
+class api_bot : public helper_bot { using helper_bot::helper_bot; };
 }
 
 std::unique_ptr<agent> make_program_agent(const json& settings) {

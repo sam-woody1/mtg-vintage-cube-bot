@@ -1,6 +1,3 @@
-// Engine tests for static abilities (docs/static-abilities-design.md): characteristic statics in
-// the layer system, cost increases, extra land plays, "attacks each combat if able", delirium,
-// and a trigger for every land after the first. Fixture cards 147-153.
 #include "continuous_effects.h"
 #include "static_abilities.h"
 #include "test_support.h"
@@ -22,12 +19,11 @@ void test_anthem(const std::vector<card>& deck, const std::vector<card>& all) {
     const int theirs = f.field(1, "Grizzly Bear");
     CHECK(f.power(bear) == 2);
     const int captain = f.field(0, "Banner Captain");
-    CHECK(f.power(bear) == 3 && f.toughness(bear) == 3);     // another creature you control
-    CHECK(f.power(captain) == 2);                            // not itself
-    CHECK(f.power(theirs) == 2);                             // not an opponent's
+    CHECK(f.power(bear) == 3 && f.toughness(bear) == 3);
+    CHECK(f.power(captain) == 2);
+    CHECK(f.power(theirs) == 2);
     const int later = f.field(0, "Grizzly Bear");
-    CHECK(f.power(later) == 3);                              // one that arrives later too
-    // Two anthems add up; a timed effect stacks on top in the same layer.
+    CHECK(f.power(later) == 3);
     f.field(0, "Banner Captain");
     CHECK(f.power(bear) == 4 && f.power(captain) == 3);
     continuous_effect pump;
@@ -36,20 +32,18 @@ void test_anthem(const std::vector<card>& deck, const std::vector<card>& all) {
     pump.change.stats = {1, 0};
     CHECK(add_continuous_effect(f.b, pump));
     CHECK(f.power(bear) == 5 && f.toughness(bear) == 4);
-    // A timed "loses all abilities" turns the captain's anthem off.
     continuous_effect silence;
     silence.target_id = captain;
     silence.change.operation = continuous_operation::remove_abilities;
     CHECK(add_continuous_effect(f.b, silence));
     CHECK(f.power(bear) == 4 && f.power(later) == 3);
-    // Leaving the battlefield ends it.
     engine_detail::move_card(f.b, captain, {zone::graveyard});
     expire_continuous_effects(f.b);
     CHECK(f.power(later) == 3);
 }
 
 void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Each player's noncreature spells cost {1} more; creature spells don't.
+    {
         fixture f(deck, all);
         f.field(1, "Tax Warden");
         CHECK(!f.start(0, "Branched Memorandum", pool_of(0, 0, 0, 0, 1, 1)));
@@ -57,11 +51,11 @@ void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         CHECK(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)));
         resolve_pending(f.b);
-        f.field(0, "Tax Warden");   // two of them: {2} more
+        f.field(0, "Tax Warden");
         CHECK(!f.start(0, "Branched Memorandum", pool_of(0, 0, 0, 0, 1, 2)));
         CHECK(f.start(0, "Branched Memorandum", pool_of(0, 0, 0, 0, 1, 3)));
     }
-    {   // Only its controller's opponents pay more.
+    {
         fixture f(deck, all);
         f.field(0, "Arcane Tollkeeper");
         CHECK(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)));
@@ -70,7 +64,7 @@ void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(!f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)));
         CHECK(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 2)));
     }
-    {   // The spell's mana value doesn't change (rule 202.3): only what is paid.
+    {
         fixture f(deck, all);
         f.field(1, "Tax Warden");
         const card decree = f.get("Branched Memorandum");
@@ -83,7 +77,7 @@ void test_land_plays(const std::vector<card>& deck, const std::vector<card>& all
     f.b.players[0].hand.clear();
     CHECK(f.play_land(0, "Forest"));
     CHECK(!f.play_land(0, "Forest"));
-    f.field(1, "Grove Steward");   // an opponent's doesn't help you
+    f.field(1, "Grove Steward");
     CHECK(!f.play_land(0, "Forest"));
     f.field(0, "Grove Steward");
     const int life = f.b.players[0].life;
@@ -91,9 +85,8 @@ void test_land_plays(const std::vector<card>& deck, const std::vector<card>& all
     CHECK(land_plays_allowed(f.b, 0) == 2 && land_plays_allowed(f.b, 1) == 2);
     CHECK(f.play_land(0, "Forest"));
     resolve_pending(f.b);
-    CHECK(f.b.players[0].life == life + 1);   // the second land this turn
+    CHECK(f.b.players[0].life == life + 1);
     CHECK(!f.play_land(0, "Forest"));
-    // Next turn: the first land gains nothing, the second does.
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
     CHECK(f.play_land(0, "Forest"));
@@ -115,7 +108,7 @@ void test_must_attack(const std::vector<card>& deck, const std::vector<card>& al
         CHECK(!declare_attackers(f.b, {f.index_of(0, bear)}));
         CHECK(declare_attackers(f.b, {f.index_of(0, brute)}));
     }
-    {   // A creature that can't attack doesn't have to: summoning sick, or tapped.
+    {
         fixture f(deck, all);
         const int brute = f.field(0, "Raging Brute");
         find_permanent(f.b, brute)->summoning_sick = true;
@@ -132,14 +125,14 @@ void test_delirium(const std::vector<card>& deck, const std::vector<card>& all) 
     f.b.players[0].graveyard.clear();
     CHECK(f.power(prowler) == 1 && !current_has_keyword(f.b, *find_permanent(f.b, prowler), keyword::flying));
     for (const char* name : {"Grizzly Bear", "Forest", "Grim Decree"}) add_to_graveyard(f.b, 0, f.get(name));
-    CHECK(!has_delirium(f.b, 0) && f.power(prowler) == 1);   // three types
-    add_to_graveyard(f.b, 1, f.get("Double Decree"));       // an instant, but in the opponent's graveyard
+    CHECK(!has_delirium(f.b, 0) && f.power(prowler) == 1);
+    add_to_graveyard(f.b, 1, f.get("Double Decree"));
     CHECK(!has_delirium(f.b, 0));
     add_to_graveyard(f.b, 0, f.get("Double Decree"));
     CHECK(has_delirium(f.b, 0) && f.power(prowler) == 3 && f.toughness(prowler) == 3 &&
           current_has_keyword(f.b, *find_permanent(f.b, prowler), keyword::flying));
     f.b.players[0].graveyard.pop_back();
-    CHECK(f.power(prowler) == 1);   // it switches off again with no event
+    CHECK(f.power(prowler) == 1);
 }
 
 void test_rejected_rows() {

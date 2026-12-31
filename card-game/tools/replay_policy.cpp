@@ -10,7 +10,7 @@ namespace {
 std::optional<std::vector<target>> choose_targets(const Battle& b, int player,
     const std::vector<target_spec>& specs, int casting_id = 0) {
     std::vector<target> choices{{1 - player}, {player}};
-    std::vector<int> permanent_ids{0, 0};   // the object ID behind each choice, for the game action
+    std::vector<int> permanent_ids{0, 0};
     for (int seat : {1 - player, player}) {
         const auto& field = b.players[seat].battlefield;
         for (std::size_t i = 0; i < field.size(); ++i) {
@@ -58,7 +58,7 @@ std::optional<game_action> priority_action(Battle& b, int player) {
         for (std::size_t i = 0; i < state.hand.size(); ++i)
             if (auto picks = choose_targets(b, player, targets_needed(state.hand[i].source)))
                 if (auto result = attempt(play_action{state.hand[i].id, std::move(*picks)})) return result;
-        for (const auto& object : state.hand) {   // an adventure (rule 715.3) or an MDFC's back face
+        for (const auto& object : state.hand) {
             const auto face = object.source->face;
             if ((face != face_kind::adventure && face != face_kind::modal) || !object.source->face_card) continue;
             cost_choice adventure;
@@ -67,24 +67,20 @@ std::optional<game_action> priority_action(Battle& b, int player) {
             if (auto picks = choose_targets(b, player, targets_needed(*object.source->face_card)))
                 if (auto result = attempt(play_action{object.id, std::move(*picks), adventure})) return result;
         }
-        for (const auto& object : state.battlefield) {   // a prepared permanent's spell
+        for (const auto& object : state.battlefield) {
             if (!object.prepared || !object.source->face_card) continue;
             if (auto picks = choose_targets(b, player, targets_needed(*object.source->face_card)))
                 if (auto result = attempt(prepared_cast_action{object.id, std::move(*picks)})) return result;
         }
-        // A flashback or escape spell, a land (Crucible of Worlds), or any card while the player
-        // may play from their graveyard (Yawgmoth's Will).
         for (const auto& object : state.graveyard) {
             const auto& own = object.source->cast_from_graveyard;
-            // Lane Q: escape granted by a static ability (Underworld Breach), when the card has none.
             const int granted = own ? 0 : granted_escape_exiles(b, player, object.source);
-            const bool lurrus = !own && graveyard_cast_source(b, player, object.source) != 0;   // lane U
+            const bool lurrus = !own && graveyard_cast_source(b, player, object.source) != 0;
             if (!own && granted == 0 && !lurrus && !object.source->has_type(card_type::land) &&
                 !may_play_from_graveyard(b, player))
                 continue;
             cost_choice choice;
             const int exiles = own ? own->escape_exiles : may_play_from_graveyard(b, player) || lurrus ? 0 : granted;
-            // escape: the first other cards there are exiled
             for (const auto& other : state.graveyard)
                 if (other.id != object.id && static_cast<int>(choice.exile_ids.size()) < exiles)
                     choice.exile_ids.push_back(other.id);
@@ -149,13 +145,9 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::advance: break;
         case decision_kind::replacement: {
             const auto choice = zone_choice_for(b, player);
-            // Pay life while it is cheap; discard the first land card for "you may discard a land card instead";
-            // enter as a copy of the first listed object (lane S).
             int selection = choice->kind == zone_choice_kind::discard_land || choice->kind == zone_choice_kind::copy
                                 ? 1
                             : choice->kind == zone_choice_kind::pay_life && b.players[player].life > 6 ? 1 : 0;
-            // Lane V, "as this enters, choose ...": the opponent, or the name of a permanent they
-            // control (else the first option).
             if (choice->kind == zone_choice_kind::entry_choice) {
                 selection = 0;
                 for (std::size_t i = 0; i < choice->options.size(); ++i) {
@@ -202,20 +194,20 @@ std::optional<game_action> play_demo_action(Battle& b) {
             action.payload = look_action{look->request_id, default_library_look(*look)};
             break;
         }
-        case decision_kind::copy_targets: {   // a copy keeps its targets
+        case decision_kind::copy_targets: {
             const auto view = copy_targets_for(b, player);
             action.payload = copy_action{view->request_id, std::vector<target>(view->specs.size())};
             break;
         }
-        case decision_kind::color_choice:   // the first color allowed
+        case decision_kind::color_choice:
             action.payload = color_action{color_choice_for(b, player)->request_id, color_bit(card_color::white)};
             break;
-        case decision_kind::optional_choice: {   // "you may": always yes (but "you may cast that card": no)
+        case decision_kind::optional_choice: {
             const auto view = optional_choice_for(b, player);
             action.payload = optional_action{view->request_id, view->cast_object_id == 0};
             break;
         }
-        case decision_kind::mana_payment: {   // pay from the pool if it can
+        case decision_kind::mana_payment: {
             const auto request = mana_payment_for(b, player);
             action.payload = payment_action{request->request_id, can_pay(b.players[player].mana, request->cost)};
             break;
@@ -228,7 +220,6 @@ std::optional<game_action> play_demo_action(Battle& b) {
         case decision_kind::permanent_choice: {
             const auto choice = permanent_choice_for(b, player);
             auto picks = default_permanent_choice(*choice);
-            // Lane V: proliferate only its own permanents.
             if (choice->purpose == permanent_choice_purpose::proliferate)
                 picks.erase(std::remove_if(picks.begin(), picks.end(), [&](int id) {
                                 const permanent* object = find_permanent(b, id);
@@ -239,7 +230,6 @@ std::optional<game_action> play_demo_action(Battle& b) {
             break;
         }
         case decision_kind::trigger: {
-            // A modal ability: the first choice of modes whose targets can be chosen (rule 603.3c).
             const auto entry = b.priority.pending.front();
             for (const auto& modes : mode_choices(mode_rule_of(entry.source, entry.event, entry.ability_index), 96, entry.x)) {
                 auto picks = choose_targets(b, player, targets_needed(entry.source, entry.event, entry.ability_index,

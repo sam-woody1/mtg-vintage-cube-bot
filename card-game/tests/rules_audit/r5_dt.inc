@@ -1,7 +1,6 @@
 int probe(){
  { cout<<"702.2b/704.5h deathtouch counts only since the last SBA check: Doctor Doom loses indestructible later\n"; G g; 
    int doom=g.field(0,"Doctor Doom"); int golem=g.field(0,"Walking Ballista"); 
-   // his only artifact creature: a Ballista with one counter, removed after combat damage
    for(auto&p:g.b.players[0].battlefield) if(p.id==golem) p.counters["+1/+1"]=1;
    int strix=g.field(1,"Baleful Strix"); 
    EXPECT(g.attack({doom}),"Doom attacks"); EXPECT(g.block({{strix,doom}}),"Strix blocks");

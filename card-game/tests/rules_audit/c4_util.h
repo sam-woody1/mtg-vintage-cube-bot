@@ -25,7 +25,6 @@ struct F:game_fixture{
   int hs(int i){return (int)p(i).hand.size();}
   bool act(int pl,action_payload a){return apply_game_action(b,{pl,std::move(a)});}
   void prio(int pl){engine_detail::grant_priority(b,pl);}
-  // give priority to pl by passing where possible
   bool cst(int pl,const std::string&n,mana_pool m,std::vector<target> t={},cost_choice c={}){
     int id=p(pl).hand[put_in_hand(b,pl,get(n))].id;p(pl).mana=m;return act(pl,play_action{id,t,c});}
   bool ab(int pl,int src,int i,std::vector<target> t={},mana_pool m={},activation_payment pay={}){p(pl).mana=m;return act(pl,activate_action{src,i,t,pay});}
@@ -35,7 +34,6 @@ struct F:game_fixture{
   bool pick(const std::string&s){for(auto&a:L())if(format_game_action(a).find(s)!=std::string::npos)return apply_game_action(b,a);return false;}
   bool nth(size_t i){auto l=L();return i<l.size()&&apply_game_action(b,l[i]);}
   void pass(){int pl=priority_player(b);if(pl>=0)pass_priority(b,pl);}
-  // resolve top object only
   void one(){pass_pair(b);}
   void settle(){resolve_pending(b);}
   void clearhands(){p(0).hand.clear();p(1).hand.clear();}

@@ -1,5 +1,3 @@
-// Engine tests for alternative costs, evoke and kicker (card_cost_options), and
-// graveyard_to_bottom. Fixture cards 154-160.
 #include "test_support.h"
 
 #include <algorithm>
@@ -23,8 +21,6 @@ target player_target(int player) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // Puts the card in the player's hand and casts it with these choices. Returns its stack ID,
-    // 0 if refused.
     int cast_with(int player, const std::string& name, const mana_pool& pool, std::vector<target> targets,
                   const cost_choice& choice) {
         const int index = put_in_hand(b, player, get(name));
@@ -39,7 +35,6 @@ struct fixture : game_fixture {
     bool in_zone(const std::vector<card_instance>& zone, int id) const {
         return std::any_of(zone.begin(), zone.end(), [id](const card_instance& each) { return each.id == id; });
     }
-    // Object IDs change when a card moves (rule 400.7), so these check by name.
     int named(const std::vector<card_instance>& zone, const std::string& name) const {
         return static_cast<int>(std::count_if(zone.begin(), zone.end(),
                                               [&](const card_instance& each) { return each.source->card_name == name; }));
@@ -62,12 +57,10 @@ void test_pitch_and_life(const std::vector<card>& deck, const std::vector<card>&
         const int blue = f.in_hand(0, "Tidewater Trick");
         const int green = f.in_hand(0, "Grizzly Bear");
         const int life = f.b.players[0].life;
-        // Wrong cards: none, a green one, two, or itself.
         CHECK(!f.cast_with(0, "Tidal Denial", {}, {spell(bear)}, option(1)));
         CHECK(!f.cast_with(0, "Tidal Denial", {}, {spell(bear)}, option(1, {green})));
         const int second_blue = f.in_hand(0, "Tidewater Trick");
         CHECK(!f.cast_with(0, "Tidal Denial", {}, {spell(bear)}, option(1, {blue, second_blue})));
-        // Twin Denial exiles two: the same card twice is not two cards.
         CHECK(!f.cast_with(0, "Twin Denial", {}, {spell(bear)}, option(1, {blue, blue})));
         CHECK(!f.cast_with(0, "Twin Denial", {}, {spell(bear)}, option(1, {blue, green})));
         {
@@ -84,19 +77,17 @@ void test_pitch_and_life(const std::vector<card>& deck, const std::vector<card>&
             const int index = static_cast<int>(f.b.players[0].hand.size()) - 1;
             CHECK(!apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {spell(bear)}, self}}));
         }
-        // Pitch cards without the alternative, or an option it doesn't have.
         CHECK(!f.cast_with(0, "Tidal Denial", pool_of(0, 2, 0, 0, 0, 2), {spell(bear)}, option(0, {blue})));
         CHECK(!f.cast_with(0, "Tidal Denial", {}, {spell(bear)}, option(2, {blue})));
         CHECK(f.b.players[0].life == life && f.b.priority.stack.size() == 1);
-        // The real thing: 2 life and a blue card, no mana.
         const int denial = f.cast_with(0, "Tidal Denial", {}, {spell(bear)}, option(1, {blue}));
         CHECK(denial > 0);
         CHECK(f.b.players[0].life == life - 2 && f.named(f.b.exile, "Tidewater Trick") == 1 &&
               !f.in_zone(f.b.players[0].hand, blue) && f.in_zone(f.b.players[0].hand, second_blue));
         resolve_pending(f.b);
-        CHECK(f.count(0, "Grizzly Bear") == 0);   // countered
+        CHECK(f.count(0, "Grizzly Bear") == 0);
     }
-    {   // Life can only be paid if you have that much (rule 119.4).
+    {
         fixture f(deck, all);
         const int bear = f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
         const int blue = f.in_hand(0, "Tidewater Trick");
@@ -106,7 +97,7 @@ void test_pitch_and_life(const std::vector<card>& deck, const std::vector<card>&
         CHECK(f.cast_with(0, "Tidal Denial", {}, {spell(bear)}, option(1, {blue})) > 0);
         CHECK(f.b.players[0].life == 0);
     }
-    {   // Its mana cost still works, and cost increases apply to the alternative cost (rule 601.2f).
+    {
         fixture f(deck, all);
         const int bear = f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
         CHECK(f.cast_with(0, "Tidal Denial", pool_of(0, 2, 0, 0, 0, 2), {spell(bear)}, {}) > 0);
@@ -120,7 +111,7 @@ void test_pitch_and_life(const std::vector<card>& deck, const std::vector<card>&
 }
 
 void test_conditions(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // "If you control a Swamp": yours, not an opponent's.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         f.field(1, "Sablemere Hollow");
@@ -131,12 +122,12 @@ void test_conditions(const std::vector<card>& deck, const std::vector<card>& all
         resolve_pending(f.b);
         CHECK(f.b.players[0].life == life - 3 && !find_permanent(f.b, bear));
     }
-    {   // "If it's not your turn": return a Forest you control.
+    {
         fixture f(deck, all);
         const int forest = f.field(0, "Forest");
         const int mountain = f.field(0, "Mountain");
         const int theirs = f.field(1, "Forest");
-        CHECK(!f.cast_with(0, "Tidewater Trick", {}, {}, option(1, {}, {forest})));   // your turn
+        CHECK(!f.cast_with(0, "Tidewater Trick", {}, {}, option(1, {}, {forest})));
         f.b.active_player = 1;
         engine_detail::grant_priority(f.b, 0);
         CHECK(!f.cast_with(0, "Tidewater Trick", {}, {}, option(1)));
@@ -148,9 +139,9 @@ void test_conditions(const std::vector<card>& deck, const std::vector<card>& all
         CHECK(f.cast_with(0, "Tidewater Trick", {}, {}, option(1, {}, {forest})) > 0);
         CHECK(!find_permanent(f.b, forest) && f.named(f.b.players[0].hand, "Forest") == forests + 1);
         resolve_pending(f.b);
-        CHECK(f.b.players[0].hand.size() == hand + 2);   // the Forest and a draw
+        CHECK(f.b.players[0].hand.size() == hand + 2);
     }
-    {   // "If it's your turn": not on an opponent's turn.
+    {
         fixture f(deck, all);
         const int life = f.b.players[0].life;
         CHECK(f.cast_with(0, "Quick Ember", {}, {player_target(1)}, option(1)) > 0);
@@ -169,17 +160,15 @@ void test_kicker(const std::vector<card>& deck, const std::vector<card>& all) {
     const auto hand = f.b.players[0].hand.size();
     CHECK(f.cast_with(0, "Kindled Spark", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}, {}) > 0);
     resolve_pending(f.b);
-    CHECK(f.b.players[1].life == 19 && f.b.players[0].hand.size() == hand);   // 1 damage, no draw
+    CHECK(f.b.players[1].life == 19 && f.b.players[0].hand.size() == hand);
     CHECK(!f.cast_with(0, "Kindled Spark", pool_of(0, 0, 0, 1, 0, 1), {player_target(1)}, kicked));
     f.b.players[0].hand.clear();
     CHECK(f.cast_with(0, "Kindled Spark", pool_of(0, 0, 0, 1, 0, 2), {player_target(1)}, kicked) > 0);
     CHECK(f.b.players[0].mana.total() == 0);
     resolve_pending(f.b);
-    CHECK(f.b.players[1].life == 16 && f.b.players[0].hand.size() == 1);   // 3 damage, and a draw
-    // Kicker on a card without one; a kicker isn't an alternative cost.
+    CHECK(f.b.players[1].life == 16 && f.b.players[0].hand.size() == 1);
     CHECK(!f.cast_with(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 3), {}, kicked));
     CHECK(!f.cast_with(0, "Kindled Spark", pool_of(0, 0, 0, 1, 0, 2), {player_target(1)}, option(1)));
-    // A kicker adds to an alternative cost's payment (Thalia-style increases too).
     f.field(1, "Tax Warden");
     CHECK(!f.cast_with(0, "Kindled Spark", pool_of(0, 0, 0, 1, 0, 2), {player_target(1)}, kicked));
     CHECK(f.cast_with(0, "Kindled Spark", pool_of(0, 0, 0, 1, 0, 3), {player_target(1)}, kicked) > 0);
@@ -191,32 +180,30 @@ void test_evoke(const std::vector<card>& deck, const std::vector<card>& all) {
         const int life = f.b.players[0].life;
         CHECK(f.cast_with(0, "Dawn Herald", pool_of(1, 0, 0, 0, 0, 0), {}, option(1)) > 0);
         resolve_pending(f.b);
-        CHECK(f.b.players[0].life == life + 3);              // its enters ability still happens
-        CHECK(f.count(0, "Dawn Herald") == 0);               // and it is sacrificed
+        CHECK(f.b.players[0].life == life + 3);
+        CHECK(f.count(0, "Dawn Herald") == 0);
         CHECK(std::any_of(f.b.players[0].graveyard.begin(), f.b.players[0].graveyard.end(),
                           [](const card_instance& each) { return each.source->card_name == "Dawn Herald"; }));
     }
-    {   // Cast for its mana cost, it stays.
+    {
         fixture f(deck, all);
         CHECK(f.cast_with(0, "Dawn Herald", pool_of(1, 0, 0, 0, 0, 3), {}, {}) > 0);
         resolve_pending(f.b);
         CHECK(f.count(0, "Dawn Herald") == 1);
-        // Put onto the battlefield some other way, it stays too.
         f.field(0, "Dawn Herald");
         engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b);
         CHECK(f.count(0, "Dawn Herald") == 2);
     }
-    {   // An evoked permanent sacrificed is a sacrifice.
+    {
         fixture f(deck, all);
-        CHECK(!f.cast_with(0, "Dawn Herald", {}, {}, option(1)));   // evoke {W} still costs {W}
+        CHECK(!f.cast_with(0, "Dawn Herald", {}, {}, option(1)));
         CHECK(f.cast_with(0, "Dawn Herald", pool_of(1, 0, 0, 0, 0, 0), {}, option(1)) > 0);
         resolve_pending(f.b);
         CHECK(f.count(0, "Dawn Herald") == 0);
     }
 }
 
-// Alternative costs are for casting from hand: Quick Ember's flashback pays {R}, never 2 life.
 void test_alternatives_from_hand_only(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int ember = add_to_graveyard(f.b, 0, f.get("Quick Ember"));
@@ -244,7 +231,7 @@ void test_graveyard_to_bottom(const std::vector<card>& deck, const std::vector<c
         CHECK(f.cast_with(0, "Silt Tide", pool_of(0, 0, 0, 0, 1, 1), {player_target(1)}, {}) > 0);
         resolve_pending(f.b);
         CHECK(theirs.graveyard.empty() && theirs.library.size() == size + names.size() &&
-              theirs.library.back().id == top);   // on the bottom, under the rest
+              theirs.library.back().id == top);
         std::vector<std::string> bottom;
         for (std::size_t i = 0; i < names.size(); ++i) bottom.push_back(theirs.library[i].source->card_name);
         auto sorted = bottom;
@@ -252,10 +239,10 @@ void test_graveyard_to_bottom(const std::vector<card>& deck, const std::vector<c
         std::sort(sorted.begin(), sorted.end());
         std::sort(expected.begin(), expected.end());
         CHECK(sorted == expected);
-        CHECK(f.b.players[0].graveyard.size() == own + 1);   // only the spell itself went to yours
+        CHECK(f.b.players[0].graveyard.size() == own + 1);
         if (std::find(orders.begin(), orders.end(), bottom) == orders.end()) orders.push_back(bottom);
     }
-    CHECK(orders.size() > 1);   // a random order, not the graveyard's
+    CHECK(orders.size() > 1);
 }
 
 void test_rejected_rows() {

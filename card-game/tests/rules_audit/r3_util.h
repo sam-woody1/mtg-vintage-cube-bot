@@ -16,13 +16,13 @@ inline target G(int id) { target t; t.graveyard_id = id; return t; }
 inline target S(int id) { target t; t.stack_id = id; return t; }
 struct R : game_fixture {
     using game_fixture::game_fixture;
-    std::deque<std::vector<target>> tq;   // targets for triggers put on the stack
+    std::deque<std::vector<target>> tq;
     bool accept = true;
     bool verbose = false;
     int look_kind = 0;
     int repl = 0;
     void clear_hands() { b.players[0].hand.clear(); b.players[1].hand.clear(); }
-    bool step1() {   // one decision. false when it's a priority with an empty stack / other stop
+    bool step1() {
         const auto d = current_decision(b);
         if (d.kind == decision_kind::finished) return false;
         if (d.kind == decision_kind::trigger) {
@@ -44,16 +44,14 @@ struct R : game_fixture {
         if (d.kind == decision_kind::replacement && repl < (int)all_actions.size()) return apply_game_action(b, all_actions[repl]);
         if (d.kind == decision_kind::hand_choice) return apply_game_action(b, all_actions.back());
         if (const auto event = event_choice_for(b, d.player); event && event->kind == event_choice_kind::exiled_card)
-            for (const auto& a : all_actions)   // a card, not "no more" (0)
+            for (const auto& a : all_actions)
                 if (auto* o = std::get_if<game_event_action>(&a.payload); o && event->options[static_cast<std::size_t>(o->choice)].source_id != 0)
                     return apply_game_action(b, a);
-        // prefer an action that finds something for searches
         for (const auto& a : all_actions)
             if (auto* s = std::get_if<search_action>(&a.payload); s && s->object_id) return apply_game_action(b, a);
         return apply_game_action(b, all_actions.front());
     }
     void settle() { for (int i = 0; i < 300 && step1(); ++i) {} }
-    // hand card cast by `player` (gives priority to them if needed)
     int put(int player, const std::string& name) { return b.players[player].hand[put_in_hand(b, player, get(name))].id; }
     bool play(int player, const std::string& name, std::vector<target> t = {}, cost_choice c = {}) {
         const int id = put(player, name);
@@ -93,7 +91,6 @@ struct R : game_fixture {
 };
 #define DONE std::cout << oks << " ok, " << bugs << " wrong\n"
 #define SETUP std::cout << std::unitbuf; const auto all = load_all_cards("cards.db"); const auto deck = load_deck("cards.db", "Red Green Starter");
-// r3 extras
 struct Q : R {
     using R::R;
     bool A(int p, action_payload x) { return apply_game_action(b, {p, std::move(x)}); }

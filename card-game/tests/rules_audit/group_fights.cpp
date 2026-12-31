@@ -1,4 +1,3 @@
-// Rules audit group fights: more cube cards whose texts meet in ways nobody had tried (see README.md here).
 #include "audit.h"
 
 namespace audit_fights_group {

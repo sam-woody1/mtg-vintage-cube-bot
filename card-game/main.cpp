@@ -27,7 +27,6 @@ static std::string mana_text(const mana_cost& mana){
     return text;
 }
 
-// " (mana 0: {W} or {U}; 1: ...)" for the listed mana abilities.
 static void show_mana_abilities(const std::vector<mana_ability>& abilities, const char* label){
     if (abilities.empty()) return;
     std::cout << " (" << label;
@@ -58,7 +57,6 @@ static void show_hand(const Player& p){
     }
 }
 
-
 static const char* step_name(turn_step s){
     switch(s){
         case turn_step::opening_hand:      return "Opening hand";
@@ -82,8 +80,8 @@ static const char* step_name(turn_step s){
 static bool read_int(int& out){
     while(!(std::cin >> out)){
         if (std::cin.eof()) return false;
-        std::cin.clear();               // clear the error so cin works again
-        std::cin.ignore(1000, '\n');    // throw away the bad line
+        std::cin.clear();
+        std::cin.ignore(1000, '\n');
         std::cout << "Please type a number" << std::endl;
     }
     return true;
@@ -104,7 +102,6 @@ static void show_battlefield(const Battle& b, const Player& p){
         if(perm.attached_to != 0)
             if(const permanent* equipped = find_permanent(b, perm.attached_to))
                 std::cout << " (attached to " << equipped->source->card_name << ")";
-        // Animate Dead before its trigger resolves: "enchant creature card in a graveyard".
         if(perm.enchanted_card != 0)
             if(const auto where = engine_detail::locate_card(b, perm.enchanted_card))
                 std::cout << " (enchanting " << engine_detail::definition_at(b, *where).card_name << " in a graveyard)";
@@ -112,19 +109,17 @@ static void show_battlefield(const Battle& b, const Player& p){
             std::cout << " (prepared: " << perm.source->face_card->card_name << " "
                       << mana_text(perm.source->face_card->cost) << ")";
         if(perm.transformed) std::cout << " (transformed)";
-        if(perm.manifested) std::cout << " (face down)";   // lane Y
-        // Lane V: what it chose as it entered.
+        if(perm.manifested) std::cout << " (face down)";
         if(perm.chosen_player >= 0) std::cout << " (chose player " << perm.chosen_player << ")";
         if(!perm.chosen_name.empty()) std::cout << " (chose " << perm.chosen_name << ")";
         if(perm.tapped)    std::cout << " (tapped)";
         if(perm.attacking) std::cout << " (attacking)";
         show_mana_abilities(mana_abilities_of(b, perm), "mana");
-        // Lane R: an ability gained from its own instruction ("This Saga gains ...") shows once gained.
         std::vector<int> shown;
         for (const auto& ability : perm.source->activated_abilities)
             if (has_ability_now(b, perm, ability.gained))
                 shown.push_back(ability.index);
-        for (const auto& lent : lent_abilities(b, perm)) shown.push_back(lent.index);   // MTGO cube
+        for (const auto& lent : lent_abilities(b, perm)) shown.push_back(lent.index);
         if (!shown.empty()) {
             std::cout << " (abilities";
             for (int index : shown) std::cout << ' ' << index;
@@ -150,7 +145,7 @@ static void show_permission_ids(const Battle& b, int viewer, int object) {
 static void show_board(const Battle& b, int acting){
     std::cout << "\n=== Turn " << b.turn_number << " | Player " << b.active_player
               << "'s turn | " << step_name(b.step)
-              << (b.time_of_day == Battle::day_night::day     ? " | day"     // lane V
+              << (b.time_of_day == Battle::day_night::day     ? " | day"
                   : b.time_of_day == Battle::day_night::night ? " | night"
                                                               : "")
               << " ===\n";
@@ -175,14 +170,13 @@ static void show_board(const Battle& b, int acting){
                     std::cout << ")";
                     if (!object.source->rules_text.empty()) std::cout << " " << object.source->rules_text;
                 }
-                // Lane Q: retrace or escape from another permanent (Six, Underworld Breach).
                 if (object.identity.owner == i && has_granted_retrace(b, i, object.source))
                     std::cout << " (retrace)";
                 if (const int escape = object.identity.owner == i ? granted_escape_exiles(b, i, object.source) : 0;
                     escape > 0)
                     std::cout << " (escape: its mana cost, exile " << escape << " other cards)";
                 if (object.identity.owner == i &&
-                    (graveyard_cast_source(b, i, object.source) || has_mayhem(b, i, object)))   // lane U (Lurrus)
+                    (graveyard_cast_source(b, i, object.source) || has_mayhem(b, i, object)))
                     std::cout << " (may be cast from the graveyard this turn)";
                 show_permission_ids(b, acting, object.id);
                 std::cout << '\n';
@@ -197,18 +191,17 @@ static void show_board(const Battle& b, int acting){
             std::cout << '\n';
         }
     }
-    if (may_look_at_library_top(b, acting) && !b.players[acting].library.empty())   // lane Y (Bolas's Citadel)
+    if (may_look_at_library_top(b, acting) && !b.players[acting].library.empty())
         std::cout << "Top card of your library: " << b.players[acting].library.back().source->card_name << " (play-top)\n";
     std::cout << "Player " << acting << "'s hand:\n";
     show_hand(b.players[acting]);
     show_mana(b.players[acting].mana);
 }
 
-// Asks for one target per spec. The engine checks they're legal.
 static bool read_target_specs(const std::vector<target_spec>& specs, std::vector<target>& targets) {
     for(const target_spec& spec : specs){
         const target_kind kind = spec.kind;
-        if (kind == target_kind::spell_or_permanent) {   // MTGO cube
+        if (kind == target_kind::spell_or_permanent) {
             std::cout << "Target spell ID (0: a permanent): ";
             int id;
             if (!read_int(id)) return false;
@@ -242,15 +235,12 @@ static bool read_target_specs(const std::vector<target_spec>& specs, std::vector
     return true;
 }
 
-// Lane U: the ability has a targets_x instruction ("each of up to X targets").
 static bool has_x_targets(const card& c, effect_event event, int ability_index) {
     return std::any_of(c.effects.begin(), c.effects.end(), [&](const effect& e) {
         return e.targets_x && e.event == event && e.ability_index == ability_index;
     });
 }
 
-// Asks for one target per entry in targets_needed. play_card checks they're legal. A divided
-// amount ("4 damage divided as you choose") asks for each target's share first, into `division`.
 static bool read_targets(const card& c, effect_event event, std::vector<target>& targets, int ability_index = 1,
                          const std::vector<int>& modes = {}, std::vector<int>* division = nullptr,
                          int* x = nullptr, bool ask_x = false){
@@ -265,8 +255,6 @@ static bool read_targets(const card& c, effect_event event, std::vector<target>&
             division->push_back(share);
         }
     }
-    // Lane U: "each of up to X targets": X slots, each of which may be left unchosen. A spell's X is
-    // asked first (ask_x); a trigger's is its source's.
     std::size_t slots = division ? division->size() : 0;
     if (x && has_x_targets(c, event, ability_index)) {
         if (ask_x) {
@@ -279,7 +267,6 @@ static bool read_targets(const card& c, effect_event event, std::vector<target>&
                              targets);
 }
 
-// A copy of a spell: keep its targets, or choose new ones (a target given as -1 -1 stays as it was).
 static bool do_copy_targets(Battle& b, int player) {
     const auto view = copy_targets_for(b, player);
     if (!view) return false;
@@ -293,13 +280,11 @@ static bool do_copy_targets(Battle& b, int player) {
     for (auto& each : targets)
         if (each.player_index == -1 && each.permanent_index == -1 && each.stack_id == 0 && each.graveyard_id == 0 &&
             each.exile_id == 0)
-            each = target{};   // unchanged
+            each = target{};
     if (!choose_copy_targets(b, player, view->request_id, targets)) std::cout << "Invalid targets.\n";
     return true;
 }
 
-// A modal triggered or activated ability ("choose one —"): which modes, by number. Its targets
-// then follow in printed mode order. False if input ended.
 static bool read_ability_modes(const card::mode_rule* rule, std::vector<int>& modes) {
     if (!rule) return true;
     std::cout << "Choose " << rule->choose_min;
@@ -341,14 +326,12 @@ static bool do_trigger_choice(Battle& b, int player) {
         if (reveal == 0) modes = {0};
     }
     if (!read_ability_modes(mode_rule_of(entry.source, entry.event, entry.ability_index), modes)) return false;
-    int x = entry.x;   // lane U: "each of up to X targets"
+    int x = entry.x;
     if (!read_targets(entry.source, entry.event, targets, entry.ability_index, modes, &division, &x)) return false;
     if (!choose_trigger(b, player, index, targets, division, modes)) std::cout << "Invalid modes or targets.\n";
     return true;
 }
 
-// Asks for the battlefield index of each permanent to sacrifice. False if input ended; an index
-// that names nothing is passed on as ID 0, which the engine refuses.
 static bool read_sacrifices(const Battle& b, int player, std::size_t count, cost_choice& choice) {
     const auto& field = b.players[player].battlefield;
     for (std::size_t i = 0; i < count; ++i) {
@@ -364,12 +347,10 @@ static bool read_sacrifices(const Battle& b, int player, std::size_t count, cost
 static bool read_card_picks(const std::vector<card_instance>& cards, int count, const char* prompt,
                             std::vector<int>& ids);
 
-// A modal spell: which modes, by number (targets then follow in printed mode order), and the
-// cards discarded for escalate. False if input ended.
 static bool read_modes(const Battle& b, int player, const card& spell, cost_choice& choice) {
-    if (!spell.modes || spell.is_permanent()) return true;   // a permanent's modes are its trigger's
+    if (!spell.modes || spell.is_permanent()) return true;
     const auto& rule = *spell.modes;
-    if (rule.kicker_picks) {   // lane Q: the kicker decides the mode (and its targets)
+    if (rule.kicker_picks) {
         std::cout << "Pay the kicker (mode 2)? 1 = yes, 0 = no > ";
         int kicked;
         if (!read_int(kicked)) return false;
@@ -394,8 +375,6 @@ static bool read_modes(const Battle& b, int player, const card& spell, cost_choi
                            choice.discard_ids);
 }
 
-// For a card with alternative costs, evoke or kicker: which one to use, and the cards and
-// permanents it moves. False if input ended.
 static bool read_cost_options(const Battle& b, int player, const card& spell, cost_choice& choice) {
     if (spell.cost_options.empty()) return true;
     std::cout << "Costs: 0 = its mana cost";
@@ -435,14 +414,14 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
         std::cout << "Times to pay the replicate, multikicker or squad cost > ";
         if (!read_int(choice.replicate)) return false;
     }
-    if (!(spell.modes && spell.modes->kicker_picks) &&   // lane Q: asked with the modes
+    if (!(spell.modes && spell.modes->kicker_picks) &&
         std::any_of(spell.cost_options.begin(), spell.cost_options.end(),
                     [](const cost_option& option) { return option.kind == cost_option_kind::kicker; })) {
         std::cout << "Pay the kicker? 1 = yes, 0 = no > ";
         int kicked;
         if (!read_int(kicked)) return false;
         choice.kicked = kicked == 1;
-        for (const auto& option : spell.cost_options)   // MTGO cube: bargain
+        for (const auto& option : spell.cost_options)
             if (choice.kicked && option.kind == cost_option_kind::kicker &&
                 !read_sacrifices(b, player, static_cast<std::size_t>(option.sacrifice), choice))
                 return false;
@@ -462,7 +441,7 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
                 return false;
         }
     }
-    if (spell.has_keyword(keyword::improvise)) {   // lane U
+    if (spell.has_keyword(keyword::improvise)) {
         std::cout << "Improvise: how many untapped artifacts to tap? > ";
         int count;
         if (!read_int(count)) return false;
@@ -477,8 +456,6 @@ static bool read_cost_options(const Battle& b, int player, const card& spell, co
     return true;
 }
 
-// A spell's discard, graveyard exile and life additional costs, and a choice between additional
-// costs ("sacrifice a creature or discard a card"). False if input ended.
 static bool read_additional_costs(const Battle& b, int player, const card& spell, cost_choice& choice) {
     std::vector<additional_cost> paid = spell.additional_costs;
     if (!spell.additional_choices.empty()) {
@@ -505,8 +482,6 @@ static bool read_additional_costs(const Battle& b, int player, const card& spell
     return true;
 }
 
-// Asks for `count` card indexes in a hand or graveyard. False if input ended; an index that names
-// nothing is passed on as ID 0, which the engine refuses.
 static bool read_card_picks(const std::vector<card_instance>& cards, int count, const char* prompt,
                             std::vector<int>& ids) {
     for (int i = 0; i < count; ++i) {
@@ -528,7 +503,7 @@ static bool do_activation(Battle& b, int player) {
         return true;
     }
     const auto& source = field[index];
-    const auto lent_ones = lent_abilities(b, source);   // MTGO cube
+    const auto lent_ones = lent_abilities(b, source);
     const auto lent = std::find_if(lent_ones.begin(), lent_ones.end(), [&](const lent_ability& each) { return each.index == ability_index; });
     if (lent == lent_ones.end() && !has_printed_abilities(b, source) && source.gained_abilities.empty()) {
         std::cout << "That permanent has lost its printed abilities.\n";
@@ -555,7 +530,7 @@ static bool do_activation(Battle& b, int player) {
     const auto& rows = source.source->effects;
     if (std::any_of(rows.begin(), rows.end(), [&](const effect& row) {
             return row.targets_x && row.event == effect_event::activated && row.ability_index == ability_index;
-        })) {   // "X target lands": one target for each
+        })) {
         if (!read_target_specs(targets_needed(source.source, effect_event::activated, ability_index, 0,
                                               payment.choice.modes,
                                               static_cast<std::size_t>(std::max(payment.choice.x, 0))), targets))
@@ -567,7 +542,7 @@ static bool do_activation(Battle& b, int player) {
         std::cout << "X (loyalty to remove) > ";
         if (!read_int(payment.choice.x)) return false;
     }
-    if (ability->waterbend) {   // lane Y
+    if (ability->waterbend) {
         std::cout << "Waterbend: how many untapped artifacts and creatures to tap? > ";
         int count;
         if (!read_int(count)) return false;
@@ -578,7 +553,7 @@ static bool do_activation(Battle& b, int player) {
             payment.choice.tap_ids.push_back(tapped >= 0 && static_cast<std::size_t>(tapped) < field.size() ? field[tapped].id : 0);
         }
     }
-    if (ability->tap_filter) {   // lane Y
+    if (ability->tap_filter) {
         std::cout << "Battlefield index of the permanent to tap > ";
         int tapped;
         if (!read_int(tapped)) return false;
@@ -623,7 +598,6 @@ static bool do_library_search(Battle& b, int player) {
     return true;
 }
 
-// Reads the new order of `group` as card numbers from `cards`, top first.
 static bool read_order(const library_look_view& look, std::vector<int>& group, const char* label) {
     if (group.size() < 2) return true;
     std::cout << "Order for " << label << " (card numbers, top first):";
@@ -638,7 +612,7 @@ static bool read_order(const library_look_view& look, std::vector<int>& group, c
         if (index >= 0 && static_cast<std::size_t>(index) < look.cards.size())
             ordered.push_back(look.cards[index].object_id);
     }
-    group = ordered;   // an invalid order is rejected by choose_library_look
+    group = ordered;
     return true;
 }
 
@@ -648,7 +622,7 @@ static std::optional<bool> do_mana_command(Battle& b, int player, const std::str
 static bool do_optional_choice(Battle& b, int player) {
     const auto choice = optional_choice_for(b, player);
     if (!choice) return false;
-    if (choice->cast_object_id != 0) {   // "You may cast that card": now, as the ability resolves
+    if (choice->cast_object_id != 0) {
         show_board(b, player);
         std::cout << "Player " << player << ", " << choice->source_name << ": you may " << choice->action
                   << " (card ID " << choice->cast_object_id << ") now.\n"
@@ -687,7 +661,6 @@ static bool do_color_choice(Battle& b, int player) {
     return true;
 }
 
-// Reads up to `count` indexes into a list of `size` (at least `min`; -1 stops early).
 static std::optional<std::vector<int>> read_picks(int count, int min, std::size_t size) {
     std::vector<int> picks;
     for (int n = 0; n < count; ++n) {
@@ -734,14 +707,14 @@ static bool do_permanent_choice(Battle& b, int player) {
     } else if (choice->purpose == permanent_choice_purpose::pile) {
         std::cout << "Player " << player << ", choose the permanents of the first pile (-1 to stop). The rest "
                      "are the second pile.\n";
-    } else if (choice->purpose == permanent_choice_purpose::vote) {   // lane O: will of the council
+    } else if (choice->purpose == permanent_choice_purpose::vote) {
         std::cout << "Player " << player << ", vote for one permanent. Each with the most votes is exiled.\n";
-    } else if (choice->purpose == permanent_choice_purpose::proliferate) {   // lane V
+    } else if (choice->purpose == permanent_choice_purpose::proliferate) {
         std::cout << "Player " << player << ", proliferate: choose any number of permanents (-1 to stop). Each "
                      "gets another counter of each kind already there.\n";
-    } else if (choice->purpose == permanent_choice_purpose::opponent_permanent) {   // lane X: Chaos Defiler
+    } else if (choice->purpose == permanent_choice_purpose::opponent_permanent) {
         std::cout << "Player " << player << ", choose " << choice->count << " of that player's permanent(s).\n";
-    } else if (choice->purpose == permanent_choice_purpose::counters) {   // lane Q: amass
+    } else if (choice->purpose == permanent_choice_purpose::counters) {
         std::cout << "Player " << player << ", choose " << choice->count << " permanent(s) to put the counters on.\n";
     } else
         std::cout << "Player " << player << ", choose up to " << choice->count << " permanent(s) to "
@@ -764,21 +737,21 @@ static bool do_library_look(Battle& b, int player) {
         case look_mode::surveil: allowed = "0 = top, 2 = graveyard"; break;
         case look_mode::arrange: allowed = "0 = top"; break;
         case look_mode::take:
-            allowed = look->spec.take_to_top ? "0 = top, 1 = bottom"   // lane Q: keep_top
+            allowed = look->spec.take_to_top ? "0 = top, 1 = bottom"
                       : look->spec.rest_to_graveyard ? "2 = graveyard, 3 = hand" : "1 = bottom, 3 = hand";
             break;
     }
     std::cout << "Player " << player << ", you look at the top of your library (top card first).\n";
-    if (look->spec.hideaway)   // lane V
+    if (look->spec.hideaway)
         std::cout << "Hideaway: the card you mark 3 is exiled face down; the rest go on the bottom in a random order.\n";
-    else if (look->spec.take_to_battlefield)   // lane V: "3 = hand" picks go onto the battlefield
+    else if (look->spec.take_to_battlefield)
         std::cout << "All of them are milled; the cards you mark 3 go from the graveyard onto the battlefield.\n";
-    else if (look->spec.mill_first)   // lane O: all of them are milled, then the hand picks come back
+    else if (look->spec.mill_first)
         std::cout << "All of them are milled; the cards you put into your hand return from the graveyard.\n";
     if (look->spec.mode == look_mode::take)
         std::cout << (look->spec.take_optional ? "Put up to " : "Put exactly ") << look->must_take
                   << " marked card(s) " << (look->spec.take_to_top ? "on top of your library" : "into your hand")
-                  << (look->spec.one_per_card_type ? ", each for a different card type" : "")   // lane Q (Atraxa)
+                  << (look->spec.one_per_card_type ? ", each for a different card type" : "")
                   << (look->spec.bottom_random ? "; the rest go on the bottom in a random order" : "") << ".\n";
     for (std::size_t i = 0; i < look->cards.size(); ++i)
         std::cout << i << ": " << look->cards[i].name << (look->cards[i].can_take ? " *" : "") << '\n';
@@ -812,18 +785,15 @@ static bool do_graveyard_cast(Battle& b, int player) {
         return true;
     }
     const card& definition = b.players[player].graveyard[location->index].source;
-    if (definition.has_type(card_type::land)) {   // with Crucible of Worlds or Yawgmoth's Will
+    if (definition.has_type(card_type::land)) {
         if (!cast_from_graveyard(b, player, id, {}, std::nullopt, {}))
             std::cout << "Can't play that land from the graveyard.\n";
         return true;
     }
-    const bool any_card = may_play_from_graveyard(b, player);   // "you may cast spells from your graveyard"
-    // Retrace from an emblem (Wrenn and Six) or a static ability (Six): a land card is discarded as
-    // well. Lane Q: escape from a static ability (Underworld Breach): other cards are exiled.
-    // Lane U (Lurrus): once each turn, for its mana cost; used ahead of a granted retrace or escape.
+    const bool any_card = may_play_from_graveyard(b, player);
     const bool lurrus = !definition.cast_from_graveyard && !any_card &&
         (graveyard_cast_source(b, player, definition) != 0 ||
-         has_mayhem(b, player, b.players[player].graveyard[location->index]));   // lane Y: or mayhem
+         has_mayhem(b, player, b.players[player].graveyard[location->index]));
     bool retrace = !lurrus && !definition.cast_from_graveyard && !any_card && has_granted_retrace(b, player, definition);
     const int granted_escape = !lurrus && !definition.cast_from_graveyard && !any_card
         ? granted_escape_exiles(b, player, definition) : 0;
@@ -858,7 +828,7 @@ static bool do_graveyard_cast(Battle& b, int player) {
         if (!read_card_picks(b.players[player].graveyard, granted_escape,
                              "Graveyard index of another card to exile (escape) > ", choice.exile_ids))
             return false;
-    } else if (printed_cost) {   // the card as printed, as if from hand
+    } else if (printed_cost) {
         if ((definition.cost.x_count > 0 || definition.x_life_cost) && !has_x_targets(definition, effect_event::cast, 1)) {
             std::cout << (definition.x_life_cost ? "X (life to pay): " : "X: ");
             if (!read_int(choice.x)) return false;
@@ -866,7 +836,7 @@ static bool do_graveyard_cast(Battle& b, int player) {
         if (!read_sacrifices(b, player, definition.additional_sacrifices.size(), choice)) return false;
         if (!read_additional_costs(b, player, definition, choice)) return false;
         if (!read_cost_options(b, player, definition, choice)) return false;
-    } else if (definition.cast_from_graveyard->escape_types > 0) {   // MTGO cube (Nethergoyf)
+    } else if (definition.cast_from_graveyard->escape_types > 0) {
         std::cout << "How many other cards to exile (" << definition.cast_from_graveyard->escape_types << " card types among them) > ";
         int count;
         if (!read_int(count) || !read_card_picks(b.players[player].graveyard, std::max(count, 0),
@@ -882,8 +852,6 @@ static bool do_graveyard_cast(Battle& b, int player) {
     return true;
 }
 
-// "play-top": play or cast the top card of your library (lane Y, Bolas's Citadel); a card with an
-// adventure or a second castable face is asked about.
 static bool do_play_top(Battle& b, int player) {
     if (!may_look_at_library_top(b, player) || b.players[player].library.empty()) {
         std::cout << "You can't play cards from the top of your library.\n";
@@ -915,7 +883,6 @@ static bool do_play_top(Battle& b, int player) {
     return true;
 }
 
-// "activate-graveyard <card ID> <ability index>": an ability that exiles its card from your graveyard.
 static bool do_graveyard_activation(Battle& b, int player) {
     int id, ability_index;
     if (!read_int(id) || !read_int(ability_index)) return false;
@@ -940,8 +907,6 @@ static bool do_graveyard_activation(Battle& b, int player) {
     return true;
 }
 
-// "ninjutsu <hand index> <battlefield index>" (lane Y): return that unblocked attacker to put the hand card
-// onto the battlefield tapped and attacking.
 static bool do_ninjutsu(Battle& b, int player) {
     int index, attacker;
     if (!read_int(index) || !read_int(attacker)) return false;
@@ -960,7 +925,6 @@ static bool do_ninjutsu(Battle& b, int player) {
     return true;
 }
 
-// "adventure <hand index>": cast an adventurer card as its adventure.
 static bool do_adventure(Battle& b, int player) {
     int i;
     if (!read_int(i)) return false;
@@ -977,7 +941,6 @@ static bool do_adventure(Battle& b, int player) {
     return true;
 }
 
-// "back-face <hand index>": cast a modal double-faced card as its back face.
 static bool do_back_face(Battle& b, int player) {
     int i;
     if (!read_int(i)) return false;
@@ -994,7 +957,6 @@ static bool do_back_face(Battle& b, int player) {
     return true;
 }
 
-// "cast-prepared <battlefield index>": cast a copy of a prepared permanent's spell.
 static bool do_prepared_cast(Battle& b, int player) {
     int i;
     if (!read_int(i)) return false;
@@ -1030,7 +992,6 @@ static bool do_permitted_cast(Battle& b, int player) {
     cost_choice choice;
     if (!read_modes(b, player, object->source, choice)) return false;
     if (!read_targets(object->source, effect_event::cast, targets, 1, choice.modes)) return false;
-    // While an ability resolves ("You may cast that card"), it is cast as part of that.
     const auto asked = optional_choice_for(b, player);
     if (asked && asked->cast_object_id != 0
             ? !cast_during_resolution(b, player, id, targets, std::nullopt, permission, choice)
@@ -1039,8 +1000,6 @@ static bool do_permitted_cast(Battle& b, int player) {
     return true;
 }
 
-// The mana commands, shared by priority and payments. Nothing if `cmd` isn't one of them;
-// otherwise whether input can continue.
 static std::optional<bool> do_mana_command(Battle& b, int player, const std::string& cmd) {
     const Player& p = b.players[player];
     if(cmd == "mana" || cmd == "mana-hand"){
@@ -1054,7 +1013,7 @@ static std::optional<bool> do_mana_command(Battle& b, int player, const std::str
         }
         const int id = from_hand ? p.hand[index].id : p.battlefield[index].id;
         cost_choice choice;
-        if (!from_hand)   // lane W: "Tap an untapped artifact you control"
+        if (!from_hand)
             for (const auto& each : mana_abilities_of(b, p.battlefield[index]))
                 if (each.index == ability && each.tap_cost) {
                     std::cout << "Battlefield index of the permanent to tap > ";
@@ -1080,7 +1039,7 @@ static bool do_mana_payment(Battle& b, int player) {
     const auto request = mana_payment_for(b, player);
     if (!request) return false;
     show_board(b, player);
-    if (request->spell_name.empty())   // "you may pay {4}"
+    if (request->spell_name.empty())
         std::cout << "Player " << player << ", " << request->source_name << ": you may pay " << mana_text(request->cost)
                   << ".\n";
     else
@@ -1122,9 +1081,9 @@ static bool do_priority(Battle& b, int player){
         return do_activation(b, player);
     } else if (cmd == "cast-graveyard") {
         return do_graveyard_cast(b, player);
-    } else if (cmd == "ninjutsu") {   // lane Y
+    } else if (cmd == "ninjutsu") {
         return do_ninjutsu(b, player);
-    } else if (cmd == "play-top") {   // lane Y
+    } else if (cmd == "play-top") {
         return do_play_top(b, player);
     } else if (cmd == "activate-graveyard") {
         return do_graveyard_activation(b, player);
@@ -1134,7 +1093,7 @@ static bool do_priority(Battle& b, int player){
         return do_adventure(b, player);
     } else if (cmd == "back-face") {
         return do_back_face(b, player);
-    } else if (cmd == "face-up") {   // lane Y: face-up <object ID>: turn a manifested creature card face up
+    } else if (cmd == "face-up") {
         int id;
         if (!read_int(id)) return false;
         const permanent* object = find_permanent(b, id);
@@ -1150,13 +1109,13 @@ static bool do_priority(Battle& b, int player){
             std::cout << "That isn't a face-down permanent of yours.\n";
         }
         return true;
-    } else if (cmd == "plot") {   // lane U: plot <hand index>
+    } else if (cmd == "plot") {
         int i;
         if (!read_int(i)) return false;
         if (i < 0 || static_cast<std::size_t>(i) >= p.hand.size() || !plot_card(b, player, p.hand[i].id))
             std::cout << "Can't plot that card now.\n";
         return true;
-    } else if (cmd == "companion") {   // pay {3}: your companion goes to your hand
+    } else if (cmd == "companion") {
         if (!companion_to_hand(b, player)) std::cout << "You have no companion to take, or can't pay {3} for it now.\n";
         return true;
     } else if (cmd == "cast-prepared") {
@@ -1166,14 +1125,12 @@ static bool do_priority(Battle& b, int player){
     } else if(cmd == "play"){
         int i;
         if(!read_int(i)) return false;
-        // check the index BEFORE using p.hand[i], or a bad number crashes
         if(i < 0 || static_cast<std::size_t>(i) >= p.hand.size()){
             std::cout << "No card at " << i << ".\n";
             return true;
         }
         std::vector<target> targets;
         cost_choice choice;
-        // Lane Y: splice onto Arcane: the added effects' targets are asked with the spell's own.
         card spell = p.hand[i].source;
         if (spell.has_subtype("Arcane"))
             for (const auto& each : p.hand) {
@@ -1188,13 +1145,13 @@ static bool do_priority(Battle& b, int player){
                 spell = *merged;
             }
         for (const auto& option : std::vector<cost_option>(spell.cost_options))
-            if (option.kind == cost_option_kind::bestow) {   // lane Y
+            if (option.kind == cost_option_kind::bestow) {
                 std::cout << "Bestow it (cast it as an Aura for " << mana_text(option.mana) << ")? 1 = yes, 0 = no > ";
                 int bestow;
                 if (!read_int(bestow)) return false;
                 if (bestow == 1) {
                     choice.option = option.position;
-                    if (option.collect_evidence > 0) {   // MTGO cube
+                    if (option.collect_evidence > 0) {
                         std::cout << "Collect evidence " << option.collect_evidence << ": how many cards from your graveyard? > ";
                         int cards;
                         if (!read_int(cards)) return false;
@@ -1208,7 +1165,7 @@ static bool do_priority(Battle& b, int player){
                     spell = bestowed_definition(spell);
                 }
             }
-        if (!spell.overload_effects.empty()) {   // lane Y
+        if (!spell.overload_effects.empty()) {
             std::cout << "Overload it? 1 = yes, 0 = no > ";
             int overload;
             if (!read_int(overload)) return false;
@@ -1221,9 +1178,8 @@ static bool do_priority(Battle& b, int player){
         if (!read_modes(b, player, *p.hand[i].source, choice)) return false;
         if (!read_targets(spell, effect_event::cast, targets, 1, choice.modes, &choice.division, &choice.x, true))
             return false;
-        // Hybrid and Phyrexian symbols are paid with mana when possible, otherwise with life.
         if ((p.hand[i].source->cost.x_count > 0 || p.hand[i].source->x_life_cost) &&
-            !has_x_targets(p.hand[i].source, effect_event::cast, 1)) {   // lane U: asked with the targets
+            !has_x_targets(p.hand[i].source, effect_event::cast, 1)) {
             std::cout << (p.hand[i].source->x_life_cost ? "X (life to pay): " : "X: ");
             if (!read_int(choice.x)) return false;
         }
@@ -1250,7 +1206,6 @@ static bool do_attacks(Battle& b){
     int count;
     if(!read_int(count)) return false;
 
-    // A planeswalker the defender controls may be attacked instead of the player.
     const auto& defending = b.players[1 - b.active_player].battlefield;
     std::vector<int> walkers;
     for(std::size_t i = 0; i < defending.size(); ++i)
@@ -1271,16 +1226,14 @@ static bool do_attacks(Battle& b){
                                ? defending[walker].id : 0);
     }
 
-    // only move on if it worked; otherwise the loop asks again
     if(!declare_attackers(b, attackers, attacked)) std::cout << "Can't attack with those.\n";
     return true;
 }
 
-// Cleanup: if the active player has too many cards, they choose what to discard.
 static bool do_discard(Battle& b){
     const Player& p = b.players[b.active_player];
     if(p.hand.size() <= hand_size_limit(b, b.active_player)){
-        advance_step(b);             // nothing to discard
+        advance_step(b);
         return true;
     }
     const std::size_t extra = p.hand.size() - hand_size_limit(b, b.active_player);
@@ -1294,7 +1247,6 @@ static bool do_discard(Battle& b){
         if(!read_int(index)) return false;
         picks.push_back(index);
     }
-    // on success the hand is now small enough, and the next pass of the loop advances
     if(!discard_to_hand_size(b, picks)) std::cout << "Invalid choice, try again.\n";
     return true;
 }
@@ -1320,13 +1272,11 @@ static bool do_blocks(Battle& b){
         std::cout << "Your blocker's index, then the attacker's index: ";
         int blocker_index, attacker_index;
         if(!read_int(blocker_index) || !read_int(attacker_index)) return false;
-        // it came from the keyboard, so check it before using it
         if(attacker_index < 0 ||
            static_cast<std::size_t>(attacker_index) >= attacking_player.battlefield.size()){
             std::cout << "No attacker at " << attacker_index << ".\n";
-            return true;   // asked again next time round
+            return true;
         }
-        // block wants the attacker's id, not its index
         blocks.push_back(block{blocker_index, attacking_player.battlefield[attacker_index].id});
     }
 
@@ -1353,7 +1303,7 @@ static const char* replacement_name(zone_replacement_kind kind) {
         case zone_replacement_kind::exile_instead_of_graveyard: return "exile it instead of putting it into the graveyard";
         case zone_replacement_kind::enter_as_copy: return "enter as a copy";
         case zone_replacement_kind::enter_tapped_unless_control_subtype: return "enter tapped";
-        case zone_replacement_kind::entry_choice: return "choose as it enters";   // lane V
+        case zone_replacement_kind::entry_choice: return "choose as it enters";
     }
     return "";
 }
@@ -1369,7 +1319,7 @@ static bool do_zone_choice(Battle& b, int player) {
         for (std::size_t i = 0; i < choice->options.size(); ++i)
             std::cout << i + 1 << ". Discard " << choice->options[i].source_name << " [" << choice->options[i].source_id
                       << "]\n";
-    } else if (choice->kind == zone_choice_kind::copy) {   // lane S
+    } else if (choice->kind == zone_choice_kind::copy) {
         std::cout << "0. Enter as itself\n";
         for (std::size_t i = 0; i < choice->options.size(); ++i)
             std::cout << i + 1 << ". Enter as a copy of " << choice->options[i].source_name << " ["
@@ -1378,7 +1328,7 @@ static bool do_zone_choice(Battle& b, int player) {
         std::cout << (choice->kind == zone_choice_kind::enchant ? "Choose what it enchants:\n" : "Choose what it attacks:\n");
         for (std::size_t i = 0; i < choice->options.size(); ++i)
             std::cout << i << ". " << choice->options[i].source_name << " [" << choice->options[i].source_id << "]\n";
-    } else if (choice->kind == zone_choice_kind::entry_choice) {   // lane V: "as this enters, choose ..."
+    } else if (choice->kind == zone_choice_kind::entry_choice) {
         const char* what = choice->entry_kind == entry_choice_kind::player      ? "a player"
                            : choice->entry_kind == entry_choice_kind::card_name ? "a card name"
                            : choice->entry_kind == entry_choice_kind::color     ? "a color"
@@ -1470,7 +1420,7 @@ int main(int argc, char* argv[]){
         return 1;
     }
     while(b.step ==turn_step::opening_hand){
-        if (b.begin_choice) {   // lane Y (Gemstone Caverns)
+        if (b.begin_choice) {
             const int player = 1 - b.active_player;
             const auto& hand = b.players[player].hand;
             const auto card = std::find_if(hand.begin(), hand.end(), [](const auto& each) { return can_begin_with(each.source); });
@@ -1491,7 +1441,7 @@ int main(int argc, char* argv[]){
             show_hand(b.players[player]);
             std::cout << "(k)eep or (m)ull" <<std::endl;
             char choice;
-            if(!(std::cin >> choice)) return 1;     // input ended: stop instead of looping forever
+            if(!(std::cin >> choice)) return 1;
             if(choice == 'm'){
                 mulligan(b, player);
             }
@@ -1502,19 +1452,18 @@ int main(int argc, char* argv[]){
                     std::cout << "Choose " << b.players[player].mulligans << " card(s) to put on the bottom:\n";
                     for(int i = 0; i < b.players[player].mulligans; ++i){
                         int index;
-                        if(!read_int(index)) return 1;   // asks again if they type a letter
+                        if(!read_int(index)) return 1;
                         picks.push_back(index);
                     }
                     if(!put_on_bottom(b, player, picks)){
                         std::cout << "Invalid choice, try again.\n";
-                        continue;   // skip keep_hand; they get asked again next round
+                        continue;
                     }
                 }
                 keep_hand(b, player);
             }
         }   
     }
-    // current_decision is the single source of truth for who acts next and how.
     for (game_decision decision = current_decision(b); decision.kind != decision_kind::finished;
          decision = current_decision(b)) {
         bool ok = true;
@@ -1531,15 +1480,15 @@ int main(int argc, char* argv[]){
             case decision_kind::copy_targets: ok = do_copy_targets(b, decision.player); break;
             case decision_kind::trigger: ok = do_trigger_choice(b, decision.player); break;
             case decision_kind::priority: ok = do_priority(b, decision.player); break;
-            case decision_kind::attackers: ok = do_attacks(b); break;   // shows the board itself
-            case decision_kind::blockers: ok = do_blocks(b); break;     // shows the board to the defender
+            case decision_kind::attackers: ok = do_attacks(b); break;
+            case decision_kind::blockers: ok = do_blocks(b); break;
             case decision_kind::combat_damage: ok = do_combat_damage(b); break;
-            case decision_kind::discard: ok = do_discard(b); break;     // down to the maximum hand size
-            case decision_kind::advance: advance_step(b); break;        // no decision needed in this step
-            case decision_kind::opening_hand:                           // handled before the loop
+            case decision_kind::discard: ok = do_discard(b); break;
+            case decision_kind::advance: advance_step(b); break;
+            case decision_kind::opening_hand:
             case decision_kind::finished: break;
         }
-        if (!ok) return 1;   // input ended
+        if (!ok) return 1;
     }
 
     if(b.winner == draw_result) std::cout << "Draw!\n";

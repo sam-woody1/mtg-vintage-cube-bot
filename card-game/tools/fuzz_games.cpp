@@ -1,15 +1,3 @@
-// Random-play fuzzer: plays seeded games between two uniformly random policies over
-// legal_game_actions, with random 40-card decks of implemented cube cards and basic lands.
-//
-//   fuzz_games [--games N] [--first K] [--seed S] [--turns T] [--actions A] [--out DIR] [--db PATH]
-//              [--policy uniform|kinds|builder] [--decks random|pairs] [--compare N]
-//   fuzz_games --replay FILE
-//
-// Game g (K <= g < K + N) uses seed S + g for its decks, its shuffles and both policies, so a
-// game is reproduced by its number alone. A failure (an exception, a crash, a hang, a decision
-// with no legal action, a listed action the engine refuses, no progress, or a broken invariant)
-// is written to DIR/fail-<seed>.txt with the setup and every action taken; --replay feeds that
-// file to replay_game and checks the final state again. Exit status: 0 if every game was clean.
 #include "game_actions.h"
 #include "auras.h"
 #include "continuous_effects.h"
@@ -38,18 +26,11 @@ struct options {
     int first = 0;
     unsigned seed = 1;
     int turn_cap = 60;
-    // uniform: every listed action equally likely. kinds: first an action kind (pass, play, mana,
-    // activate, ...) uniformly, then an action of that kind; it casts and activates far more often.
-    // builder: every move is built part by part with a move_builder, each option equally likely.
     std::string policy = "uniform";
-    // At one decision in this many (0: none), if the move_builder's moves can all be listed, legal_game_actions must
-    // offer none that isn't among them.
     int compare = 0;
-    // pairs: both decks hold eight copies of the same two cube cards and the mana for them. Game S + g plays
-    // pair (S + g) modulo the number of pairs, so N consecutive games cover N pairs.
     bool pairs = false;
     int action_cap = 20000;
-    int stall_cap = 3000;   // actions in one turn before the game counts as stuck
+    int stall_cap = 3000;
     std::string out = ".";
     std::string db = "cards.db";
     std::string replay;
@@ -60,11 +41,10 @@ const char* const decision_names[] = {
     "priority", "attackers", "blockers", "combat_damage", "discard", "game_event", "hand_choice",
     "optional_choice", "color_choice", "mana_payment", "permanent_choice", "copy_targets"};
 
-// The cards decks are built from: the implemented cube cards and the five basic lands.
 struct card_pool {
     std::vector<card> cube;
     std::map<std::string, card> by_name;
-    std::array<card, 5> basics;   // WUBRG
+    std::array<card, 5> basics;
 };
 
 std::vector<std::string> implemented_names(const std::string& path) {
@@ -84,13 +64,11 @@ card_pool load_pool(const options& opts, const std::string& implemented_path) {
     for (const auto& each : all)
         if (!each.is_face && !each.token) pool.by_name.emplace(each.card_name, each);
     for (const auto& name : implemented_names(implemented_path)) {
-        // A faced card listed as "A // B" is A in the database.
         auto found = pool.by_name.find(name);
         if (found == pool.by_name.end()) found = pool.by_name.find(name.substr(0, name.find(" // ")));
         if (found == pool.by_name.end()) throw std::runtime_error("cube card not in the database: " + name);
         pool.cube.push_back(found->second);
     }
-    // Plains, Island and Swamp aren't in the database: they are Forest with another land type.
     const auto forest = pool.by_name.find("Forest");
     if (forest == pool.by_name.end()) throw std::runtime_error("no Forest in the database");
     const char* names[] = {"Plains", "Island", "Swamp", "Mountain", "Forest"};
@@ -112,11 +90,10 @@ card_pool load_pool(const options& opts, const std::string& implemented_path) {
     return pool;
 }
 
-// Two colors; 23 different cube cards within them (colorless ones too) and 17 of their basics.
 std::vector<std::string> random_deck(const card_pool& pool, std::mt19937& rng) {
     std::array<int, 5> colors{0, 1, 2, 3, 4};
     std::shuffle(colors.begin(), colors.end(), rng);
-    const color_mask allowed = (1u << colors[0]) | (1u << colors[1]);   // card_color bits are 1 << WUBRG index
+    const color_mask allowed = (1u << colors[0]) | (1u << colors[1]);
     std::vector<const card*> candidates;
     for (const auto& each : pool.cube)
         if ((printed_colors(each) & ~allowed) == 0) candidates.push_back(&each);
@@ -131,8 +108,6 @@ std::vector<std::string> random_deck(const card_pool& pool, std::mt19937& rng) {
     return deck;
 }
 
-// Eight copies each of the two cards of pair `number` (a card is also paired with itself), fast mana, and
-// the basics of their colors.
 std::vector<std::string> pair_deck(const card_pool& pool, unsigned number) {
     const std::size_t cards = pool.cube.size();
     std::size_t pair = number % (cards * (cards + 1) / 2), first = 0;
@@ -152,7 +127,6 @@ std::vector<std::string> pair_deck(const card_pool& pool, unsigned number) {
     return deck;
 }
 
-// A companion of the deck's colors, whenever one may go with the deck (each of them now and then).
 std::string random_companion(const card_pool& pool, const std::vector<std::string>& deck, std::mt19937& rng) {
     std::vector<card> cards;
     color_mask colors = 0;
@@ -185,7 +159,6 @@ std::vector<card> deck_cards(const card_pool& pool, const std::vector<std::strin
     return result;
 }
 
-// Which state-based action is pending (for the failure message).
 std::string pending_state_action(const Battle& b) {
     for (int seat = 0; seat < 2; ++seat) {
         const auto& p = b.players[seat];
@@ -203,7 +176,7 @@ std::string pending_state_action(const Battle& b) {
                     current_has_type(b, each, card_type::creature))
                     return name + " is attached to " + std::to_string(each.attached_to) + ", which it can't be";
             }
-            if (is_aura(b, each) && !aura_legally_attached(b, each))   // 704.5m
+            if (is_aura(b, each) && !aura_legally_attached(b, each))
                 return name + " is an Aura that enchants nothing it legally can";
             if (current_has_type(b, each, card_type::creature)) {
                 const int toughness = current_toughness(b, each);
@@ -218,10 +191,9 @@ std::string pending_state_action(const Battle& b) {
     return "legend rule";
 }
 
-// Broken invariants of a game state, or empty.
 std::string check_state(const Battle& b, const std::set<int>& starting_cards) {
     if ((b.step == turn_step::game_over) != (b.winner != -1)) return "winner and game_over disagree";
-    std::map<int, int> card_seen;   // card_identity::id -> times seen
+    std::map<int, int> card_seen;
     std::set<int> object_ids;
     std::string problem;
     const auto object = [&](int id, const card_identity& identity, const char* zone) {
@@ -254,7 +226,6 @@ std::string check_state(const Battle& b, const std::set<int>& starting_cards) {
         const int seen = card_seen.count(id) ? card_seen[id] : 0;
         if (seen != 1) return "card " + std::to_string(id) + " is in " + std::to_string(seen) + " places";
     }
-    // When a player gets priority, state-based actions have already been checked (rule 117.5).
     if (current_decision(b).kind == decision_kind::priority) {
         Battle copy = b;
         if (check_state_based_actions(copy))
@@ -263,7 +234,6 @@ std::string check_state(const Battle& b, const std::set<int>& starting_cards) {
     return {};
 }
 
-// A digest of the game state: what a replay must reach, and what listing actions must not change.
 std::string digest(const Battle& b) {
     std::ostringstream out;
     out << b.turn_number << ' ' << b.active_player << ' ' << b.winner << ' ' << static_cast<int>(b.step) << ' '
@@ -291,7 +261,7 @@ std::string digest(const Battle& b) {
     }
     objects(b.exile);
     for (const auto& entry : b.priority.stack) out << '|' << entry.id << ' ' << entry.controller << ' ' << entry.targets.size();
-    auto rng = b.rng;   // the generator's next outputs stand for its state
+    auto rng = b.rng;
     out << '|' << rng() << ' ' << rng();
     return out.str();
 }
@@ -299,7 +269,7 @@ std::string digest(const Battle& b) {
 struct game_record {
     unsigned seed = 0;
     std::array<std::vector<std::string>, 2> decks;
-    std::array<std::string, 2> companions;   // empty: none
+    std::array<std::string, 2> companions;
     game_setup setup;
     std::vector<game_action> log;
 };
@@ -314,7 +284,7 @@ std::string replay_header(const game_record& game, const std::string& reason) {
     }
     for (std::size_t seat = 0; seat < 2; ++seat)
         if (!game.companions[seat].empty()) out << "companion" << seat << ' ' << game.companions[seat] << "\n";
-    out << "actions\n";   // one per line, to the end of the file
+    out << "actions\n";
     return out.str();
 }
 
@@ -369,11 +339,6 @@ std::set<int> card_identities(const Battle& b) {
     return ids;
 }
 
-// The game being played, for the watchdog. Its actions are also appended to a journal file as
-// they are chosen (flushed each time), so a crash that kills the process still leaves
-// DIR/running-<seed>.txt to replay. current_mutex guards the game, the journal and its path
-// between the main thread and the watchdog; the crash handler takes no lock and only writes
-// crash_message, prepared when the journal opens.
 std::mutex current_mutex;
 const game_record* current_game = nullptr;
 std::FILE* journal = nullptr;
@@ -416,7 +381,6 @@ void close_journal() {
     std::remove(journal_path.c_str());
 }
 
-// Keeps the journal as the game's failure file.
 void keep_journal(const char* reason) {
     if (!current_game || !journal) return;
     std::fclose(journal);
@@ -427,8 +391,6 @@ void keep_journal(const char* reason) {
     std::cerr << "\n" << reason << " in game seed " << current_game->seed << "; replay written to " << path << "\n";
 }
 
-// Only async-signal-safe work: write a message prepared in advance, then leave. The journal
-// (DIR/running-<seed>.txt) has every action so far and is kept as the replay.
 void on_crash(int) {
     const auto length = crash_message_length;
     if (length > 0) {
@@ -443,13 +405,12 @@ void on_crash(int) {
 long compared = 0, too_many = 0;
 
 struct outcome {
-    std::string failure;   // empty if the game was clean
+    std::string failure;
     enum { won, drawn, turn_capped, action_capped, failed } kind = failed;
     std::size_t actions = 0;
     int turns = 0;
 };
 
-// Moves are the same if they lead to the same game.
 std::string compare_lists(const Battle& b, const std::vector<game_action>& listed) {
     const auto built = engine_detail::every_built_move(b, false, 1500);
     if (!built) { ++too_many; return {}; }
@@ -536,7 +497,7 @@ outcome play(const card_pool& pool, const options& opts, unsigned seed, std::map
                 move_builder build(b);
                 while (!build.finished()) {
                     std::size_t option = rng() % build.options().size();
-                    const auto& whole = build.options()[option].whole;   // pass less often
+                    const auto& whole = build.options()[option].whole;
                     if (whole && std::holds_alternative<pass_action>(whole->payload)) option = rng() % build.options().size();
                     build.choose(option);
                 }
@@ -560,7 +521,7 @@ outcome play(const card_pool& pool, const options& opts, unsigned seed, std::map
             }
         }
         if (b.step == turn_step::game_over) result.kind = b.winner == draw_result ? outcome::drawn : outcome::won;
-        if (result.failure.empty()) {   // the log, as written to a replay file, replays to the same game
+        if (result.failure.empty()) {
             std::vector<game_action> logged;
             std::string unparsed;
             for (std::size_t i = 0; i < game.log.size() && unparsed.empty(); ++i) {
@@ -656,7 +617,6 @@ int main(int argc, char* argv[]) {
                          "[--out DIR] [--db PATH] [--policy uniform|kinds|builder] [--decks random|pairs] [--compare N] | --replay FILE\n";
             return 2;
         }
-        // cube_implemented.txt sits in the source directory, next to the build directory.
         const char* implemented = std::getenv("CUBE_IMPLEMENTED");
         const auto pool = load_pool(opts, implemented ? implemented : "../cube_implemented.txt");
         if (!opts.replay.empty()) return replay(pool, opts);
@@ -667,7 +627,7 @@ int main(int argc, char* argv[]) {
         std::signal(SIGFPE, on_crash);
         std::signal(SIGILL, on_crash);
         std::atomic<bool> done{false};
-        std::thread watchdog([&] {   // one action or listing taking two minutes is a hang
+        std::thread watchdog([&] {
             long long last = -1;
             int quiet = 0;
             while (!done) {

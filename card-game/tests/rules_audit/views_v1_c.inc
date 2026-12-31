@@ -1,5 +1,4 @@
 #include "leaving_h.h"
-// What a view holds: everything the player may know, and not one thing more.
 static bool says(const Battle& b, int viewer, const std::string& text) { return format_player_view(view_for(b, viewer)).find(text) != std::string::npos; }
 static const visible_permanent* seen(const player_view& v, int id) { for (auto& p : v.players) for (auto& each : p.battlefield) if (each.id == id) return &each; return nullptr; }
 void run(D deck, D all) {

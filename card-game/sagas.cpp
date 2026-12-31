@@ -6,13 +6,10 @@
 #include <algorithm>
 
 namespace {
-// A Saga with chapter abilities, as it is on the battlefield now (one that has lost its abilities
-// has none, rule 714.4).
 bool has_chapters(const Battle& b, const permanent& object) {
     return object.source->final_chapter > 0 && has_printed_abilities(b, object);
 }
 
-// A chapter ability of `object` waits to be put on the stack or is on it (rule 714.4).
 bool chapter_waiting(const Battle& b, const permanent& object) {
     const auto chapter_of = [&](const stack_entry& entry) {
         if (entry.kind != stack_entry_kind::trigger || entry.source_object_id != object.id ||

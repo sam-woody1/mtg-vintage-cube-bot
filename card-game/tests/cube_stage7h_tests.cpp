@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 3 (lane E) cube cards: Celestial Colonnade, Restless
-// Vinestalk, Creeping Tar Pit, Urborg, Tomb of Yawgmoth, Yavimaya, Cradle of Growth, Figure of
-// Destiny, Figure of Fable, Portal to Phyrexia and Tishana's Tidebinder.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "mana_abilities.h"
@@ -43,18 +40,16 @@ struct fixture : game_fixture {
     bool land(int id) const { return current_has_type(b, object(id), card_type::land); }
     std::vector<std::string> subtypes(int id) const { return current_characteristics(b, object(id)).subtypes; }
     color_mask colors(int id) const { return current_characteristics(b, object(id)).colors; }
-    // Every mana option of the permanent's abilities, as symbols ("WU").
     std::string mana(int id) const {
         std::string symbols;
         for (const auto& ability : mana_abilities_of(b, object(id)))
             for (const auto& option : ability.options)
                 symbols += option.w_cost ? "W" : option.u_cost ? "U" : option.b_cost ? "B" : option.r_cost ? "R"
                          : option.g_cost ? "G" : "C";
-        const std::string order = "WUBRGC";   // printed produces come first; compare as a set
+        const std::string order = "WUBRGC";
         std::sort(symbols.begin(), symbols.end(), [&](char x, char y) { return order.find(x) < order.find(y); });
         return symbols;
     }
-    // Plays a land from player 0's hand; returns its object ID.
     int play_land(const std::string& name) {
         const int index = put_in_hand(b, 0, get(name));
         const int id = b.players[0].hand[index].id;
@@ -66,8 +61,6 @@ struct fixture : game_fixture {
 
 color_mask both(card_color first, card_color second) { return color_bit(first) | color_bit(second); }
 
-// Shared by the three creature lands: enters tapped, taps for either color, and the animation
-// lasts until end of turn.
 void check_creature_land_basics(const std::vector<card>& deck, const std::vector<card>& all, const std::string& name,
                                 const char* mana) {
     fixture f(deck, all);
@@ -149,7 +142,7 @@ void test_restless_vinestalk(const std::vector<card>& deck, const std::vector<ca
         report(f.power(charger) == 5 && f.toughness(charger) == 4 && !f.creature(vinestalk), name,
                "until end of turn");
     }
-    {   // "up to one": no target.
+    {
         fixture f(deck, all);
         const int vinestalk = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -163,7 +156,6 @@ void test_restless_vinestalk(const std::vector<card>& deck, const std::vector<ca
     }
 }
 
-// "Each land is a <type> in addition to its other land types."
 void check_land_type_land(const std::vector<card>& deck, const std::vector<card>& all, const std::string& name,
                           const char* subtype, const char* mountain_mana, const char* plains_mana) {
     fixture f(deck, all);
@@ -254,7 +246,6 @@ void test_figure_of_destiny(const std::vector<card>& deck, const std::vector<car
     f.next_upkeep_of(1);
     f.next_upkeep_of(0);
     avatar("still an Avatar next turn");
-    // The first ability again: a 2/2 Spirit, though the keywords stay (nothing removes them).
     report(f.activate(0, figure, 1, pool_of(0, 0, 0, 1, 0, 0)), name, "the first ability again");
     report(f.power(figure) == 2 && f.subtypes(figure) == names{"Kithkin", "Spirit"} && f.has(figure, keyword::flying),
            name, "the newest change wins");
@@ -306,7 +297,6 @@ void test_figure_of_fable(const std::vector<card>& deck, const std::vector<card>
     f.next_upkeep_of(0);
     report(f.power(figure) == 7 && f.toughness(figure) == 8 && f.subtypes(figure) == names{"Kithkin", "Avatar"}, name,
            "it stays a 7/8 Avatar");
-    // Protection from each of your opponents, which lasts too.
     engine_detail::grant_priority(f.b, 1);
     report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(figure)}) == 0, name,
            "the opponent can't target it");
@@ -345,7 +335,6 @@ void test_portal_to_phyrexia(const std::vector<card>& deck, const std::vector<ca
     report(f.count(1, "Grizzly Bear") == 0 && find_permanent(f.b, charger) && find_permanent(f.b, land) &&
                find_permanent(f.b, mine) && f.b.players[1].graveyard.size() == 3,
            name, "three sacrificed; the rest and your creatures stay");
-    // Your upkeep: a creature card from any graveyard comes back under your control, a Phyrexian.
     f.next_upkeep_of(1);
     report(trigger_choice_player(f.b) < 0, name, "not on the opponent's upkeep");
     f.next_upkeep_of(0);
@@ -391,7 +380,6 @@ void test_tishanas_tidebinder(const std::vector<card>& deck, const std::vector<c
         t.stack_id = id;
         return t;
     };
-    // Player 1 flashes it in with an ability of player 0's on the stack; returns its ID.
     const auto answer = [&](fixture& f, std::vector<target> targets) {
         const int ability = f.b.priority.stack.back().id;
         engine_detail::grant_priority(f.b, 1);
@@ -403,11 +391,10 @@ void test_tishanas_tidebinder(const std::vector<card>& deck, const std::vector<c
         resolve_pending(f.b);
         return f.first(1, name);
     };
-    {   // A creature's ability: countered, and the creature loses all abilities while it stays.
+    {
         fixture f(deck, all);
         const int figure = f.field(0, "Figure of Destiny");
-        CHECK(f.activate(0, figure, 1, pool_of(0, 0, 0, 1, 0, 0)));   // a Spirit (resolved)
-        // The second ability, left on the stack.
+        CHECK(f.activate(0, figure, 1, pool_of(0, 0, 0, 1, 0, 0)));
         f.b.players[0].mana = pool_of(0, 0, 0, 3, 0, 0);
         engine_detail::grant_priority(f.b, 0);
         CHECK(apply_game_action(f.b, {0, activate_action{figure, 2, {}, {}}}));
@@ -422,7 +409,7 @@ void test_tishanas_tidebinder(const std::vector<card>& deck, const std::vector<c
         report(f.activate(0, figure, 2, pool_of(0, 0, 0, 3, 0, 0)) && f.power(figure) == 4, name,
                "the Tidebinder left: abilities back");
     }
-    {   // A land's ability: countered, but the land keeps its abilities.
+    {
         fixture f(deck, all);
         const int colonnade = f.field(0, "Celestial Colonnade");
         f.b.players[0].mana = pool_of(1, 1, 0, 0, 0, 3);
@@ -433,12 +420,12 @@ void test_tishanas_tidebinder(const std::vector<card>& deck, const std::vector<c
         report(f.activate(0, colonnade, 1, pool_of(1, 1, 0, 0, 0, 3)) && f.creature(colonnade), name,
                "but a land keeps its abilities");
     }
-    {   // A triggered ability.
+    {
         fixture f(deck, all);
         f.field(1, "Grizzly Bear");
         f.field(1, "Grizzly Bear");
         report(f.start(0, "Portal to Phyrexia", pool_of(0, 0, 0, 0, 0, 9)) > 0, name, "Portal to Phyrexia cast");
-        CHECK(pass_pair(f.b));   // the Portal resolves; its trigger goes on the stack
+        CHECK(pass_pair(f.b));
         engine_detail::grant_priority(f.b, 0);
         report(!f.b.priority.stack.empty() && f.b.priority.stack.back().kind == stack_entry_kind::trigger, name,
                "its enters trigger on the stack");
@@ -448,7 +435,7 @@ void test_tishanas_tidebinder(const std::vector<card>& deck, const std::vector<c
         report(current_characteristics(f.b, f.object(portal)).printed_abilities == false, name,
                "an artifact loses all abilities");
     }
-    {   // Up to one: none chosen, and it can't target a spell.
+    {
         fixture f(deck, all);
         const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {target{1, -1}});
         CHECK(bolt > 0);

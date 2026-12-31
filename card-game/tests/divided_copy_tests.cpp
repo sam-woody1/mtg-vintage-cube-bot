@@ -1,6 +1,3 @@
-// Engine tests for divided damage (rule 601.2d) and copies of spells (rule 707.10): storm,
-// replicate, "that player may copy this spell" (with a cost), "cast or copy" triggers and the
-// copy's new targets. Original fixture cards 340-349 only.
 #include "continuous_effects.h"
 #include "effects.h"
 #include "game_actions.h"
@@ -27,7 +24,6 @@ target player(int index) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // `who` casts a card from hand with this choice; returns the stack item's ID (0 if refused).
     int cast(int who, const std::string& name, const mana_pool& pool, std::vector<target> targets,
              cost_choice choice = {}) {
         const int index = put_in_hand(b, who, get(name));
@@ -37,7 +33,7 @@ struct fixture : game_fixture {
             return 0;
         for (auto it = b.priority.stack.rbegin(); it != b.priority.stack.rend(); ++it)
             if (it->kind == stack_entry_kind::spell) return it->id;
-        return -1;   // a permanent spell that has already resolved
+        return -1;
     }
     int damage(int id) const { return find_permanent(b, id) ? find_permanent(b, id)->damage_marked : -1; }
     int life(int who) const { return b.players[who].life; }
@@ -49,18 +45,15 @@ struct fixture : game_fixture {
         return static_cast<int>(std::count_if(b.priority.stack.begin(), b.priority.stack.end(),
                                               [](const stack_entry& entry) { return entry.copy; }));
     }
-    // Both players pass until the stack is empty or a choice is needed.
     void resolve_all() {
         for (int i = 0; i < 40 && !b.priority.stack.empty() && pass_pair(b); ++i) {}
     }
-    // Keeps or changes the targets of the copy now waiting; false if none is waiting for `who`.
     bool copy_targets(int who, std::vector<target> targets) {
         const auto view = copy_targets_for(b, who);
         if (!view) return false;
         if (targets.empty()) targets.resize(view->specs.size());
         return apply_game_action(b, {who, copy_action{view->request_id, std::move(targets)}});
     }
-    // Player 0 puts a pending trigger on the stack with these targets and division.
     bool place(std::size_t index, std::vector<target> targets, std::vector<int> division = {}) {
         return apply_game_action(b, {0, trigger_action{index, std::move(targets), std::move(division)}});
     }
@@ -83,7 +76,7 @@ cost_choice divided(std::vector<int> shares, int x = 0) {
 
 void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Spark Fan";
-    {   // 2 and 1 to two creatures.
+    {
         fixture f(deck, all);
         const int big = f.field(1, "Tusked Charger");
         const int other = f.field(1, "Tusked Charger");
@@ -93,7 +86,7 @@ void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& 
         f.resolve_all();
         report(f.damage(big) == 2 && f.damage(other) == 1, name, "each target gets its share");
     }
-    {   // Divisions that don't fit are refused.
+    {
         fixture f(deck, all);
         const int big = f.field(1, "Tusked Charger");
         const int other = f.field(1, "Tusked Charger");
@@ -110,7 +103,7 @@ void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& 
         report(f.cast(0, "Storm Pellet", pool_of(0, 0, 0, 1, 0, 0), {player(1)}, divided({1})) == 0, name,
                "no division for a spell that isn't divided");
     }
-    {   // No division: one target takes everything, or no target at all.
+    {
         fixture f(deck, all);
         const int big = f.field(1, "Tusked Charger");
         report(f.cast(0, name, pool_of(0, 0, 0, 1, 0, 1), {at(big)}) > 0, name, "one target");
@@ -126,7 +119,7 @@ void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& 
         f.resolve_all();
         report(f.damage(fresh) == 3, name, "that target gets it");
     }
-    {   // An illegal target's share isn't dealt to the others (608.2b).
+    {
         fixture f(deck, all);
         const int big = f.field(1, "Tusked Charger");
         const int bear = f.field(1, "Grizzly Bear");
@@ -135,7 +128,6 @@ void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& 
         engine_detail::move_card(f.b, bear, zone_destination{zone::hand});
         f.resolve_all();
         report(f.damage(big) == 1, name, "the charger still gets only 1");
-        // A target still on the battlefield but no longer legal (hexproof): its share isn't dealt.
         const int shy = f.field(1, "Grizzly Bear");
         const int fresh = f.field(1, "Tusked Charger");
         report(f.cast(0, name, pool_of(0, 0, 0, 1, 0, 1), {at(shy), at(fresh)}, divided({2, 1})) > 0, name,
@@ -147,7 +139,6 @@ void test_divided_spell(const std::vector<card>& deck, const std::vector<card>& 
         report(add_continuous_effect(f.b, hexproof), name, "the bear gains hexproof");
         f.resolve_all();
         report(f.damage(shy) == 0 && f.damage(fresh) == 1, name, "the hexproof bear is dealt nothing");
-        // Every target illegal: it doesn't resolve.
         report(f.cast(0, name, pool_of(0, 0, 0, 1, 0, 1), {at(big)}) > 0, name, "cast at the charger");
         engine_detail::move_card(f.b, big, zone_destination{zone::hand});
         f.resolve_all();
@@ -198,8 +189,6 @@ void test_divided_trigger(const std::vector<card>& deck, const std::vector<card>
            "the creature is dealt 1 and the planeswalker loses 1 loyalty");
 }
 
-// Storm: a copy for each spell cast before it this turn, by either player; spells cast later
-// don't count; the copies are made even if the spell has left the stack.
 void test_storm(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Storm Pellet";
     {
@@ -208,12 +197,11 @@ void test_storm(const std::vector<card>& deck, const std::vector<card>& all) {
         f.b.players[1].spells_cast_this_turn = 1;
         const int pellet = f.cast(0, name, pool_of(0, 0, 0, 1, 0, 0), {player(1)});
         report(pellet > 0, name, "cast at the opponent");
-        f.b.priority.stack.front().uncounterable = true;   // as if paid with mana that makes it so
+        f.b.priority.stack.front().uncounterable = true;
         report(f.b.priority.stack.size() == 2 && f.b.priority.stack.back().kind == stack_entry_kind::trigger, name,
                "its storm trigger goes on the stack");
-        // A spell cast in response doesn't count: it was cast after.
         report(f.cast(1, "Spark Fan", pool_of(0, 0, 0, 1, 0, 1), {target{}}) > 0, name, "a spell in response");
-        f.resolve_all();   // Spark Fan resolves; then the storm trigger asks about the first copy
+        f.resolve_all();
         report(current_decision(f.b).kind == decision_kind::copy_targets, name, "the copy's targets are asked for");
         const auto view = copy_targets_for(f.b, 0);
         report(view && view->copies_left == 2 && view->spell_name == name && view->targets.size() == 1 &&
@@ -238,7 +226,7 @@ void test_storm(const std::vector<card>& deck, const std::vector<card>& all) {
                    return each.source->card_name == name;
                }) == 1, name, "the copies cease to exist");
     }
-    {   // Countered in response to the storm trigger: the copies are still made (last known information).
+    {
         fixture f(deck, all);
         f.b.players[0].spells_cast_this_turn = 1;
         const int pellet = f.cast(0, name, pool_of(0, 0, 0, 1, 0, 0), {player(1)});
@@ -249,7 +237,7 @@ void test_storm(const std::vector<card>& deck, const std::vector<card>& all) {
         f.resolve_all();
         report(f.life(1) == 19, name, "the copy deals its damage");
     }
-    {   // The first spell of the turn: no copies.
+    {
         fixture f(deck, all);
         report(f.cast(0, name, pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0, name, "cast first");
         f.resolve_all();
@@ -258,8 +246,6 @@ void test_storm(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
-// Replicate: paid any number of times, a copy each time; not paid, no trigger. A copy keeps the
-// division and may change its targets, which must be legal and different.
 void test_replicate(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Twin Spark";
     {
@@ -304,7 +290,6 @@ void test_replicate(const std::vector<card>& deck, const std::vector<card>& all)
     }
 }
 
-// "That player may copy this spell": the target's controller decides and controls the copy.
 void test_chain_copy(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Echo Jolt";
     {
@@ -341,7 +326,7 @@ void test_chain_copy(const std::vector<card>& deck, const std::vector<card>& all
         f.resolve_all();
         report(f.b.priority.stack.empty(), name, "done");
     }
-    {   // Declining: no copy. An illegal target: it doesn't resolve, nothing is asked.
+    {
         fixture f(deck, all);
         report(f.cast(0, name, pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0, name, "cast at the opponent");
         f.resolve_all();
@@ -356,7 +341,6 @@ void test_chain_copy(const std::vector<card>& deck, const std::vector<card>& all
     }
 }
 
-// "That player may pay {1}. If they do, they may copy this spell."
 void test_paid_copy(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Toll Echo";
     fixture f(deck, all);
@@ -381,7 +365,6 @@ void test_paid_copy(const std::vector<card>& deck, const std::vector<card>& all)
            "you may pay for a copy back");
     report(f.pay(0, false), name, "you decline");
     report(f.b.priority.stack.empty(), name, "done");
-    // Paying and then not copying is allowed.
     report(f.cast(0, name, pool_of(0, 0, 1, 0, 0, 0), {player(1)}) > 0, name, "a third time");
     f.resolve_all();
     f.b.players[1].mana = pool_of(0, 0, 0, 0, 0, 1);
@@ -389,8 +372,6 @@ void test_paid_copy(const std::vector<card>& deck, const std::vector<card>& all)
     report(f.b.priority.stack.empty() && f.b.players[1].mana.total() == 0, name, "paid for nothing");
 }
 
-// A spell without targets: the copy goes straight onto the stack. "Cast or copy" triggers see the
-// copy; "cast" triggers don't.
 void test_untargeted_copy_and_watchers(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Mirror Lesson";
     fixture f(deck, all);
@@ -398,7 +379,7 @@ void test_untargeted_copy_and_watchers(const std::vector<card>& deck, const std:
     f.field(0, "Cast Watcher");
     const int hand = static_cast<int>(f.b.players[0].hand.size());
     report(f.cast(0, name, pool_of(0, 1, 0, 0, 0, 2), {}) > 0, name, "cast");
-    resolve_pending(f.b);   // both watchers' triggers resolve
+    resolve_pending(f.b);
     report(f.life(0) == 22, name, "casting it: both watchers");
     report(current_decision(f.b).kind == decision_kind::optional_choice, name, "you may copy it");
     report(f.answer(0, true), name, "copy it");
@@ -437,7 +418,6 @@ void test_legal_actions(const std::vector<card>& deck, const std::vector<card>& 
             const auto parsed = parse_game_action(format_game_action(action));
             all_legal = all_legal && parsed && format_game_action(*parsed) == format_game_action(action);
         }
-        // No target, each creature alone; then both, in one order, split 1+2 and 2+1.
         report(divisions.size() == 5 && all_legal, name, "five ways to cast Spark Fan, each legal and as text");
         report(std::count(divisions.begin(), divisions.end(), std::vector<int>{1, 2}) == 1 &&
                    std::count(divisions.begin(), divisions.end(), std::vector<int>{2, 1}) == 1 &&
@@ -446,7 +426,7 @@ void test_legal_actions(const std::vector<card>& deck, const std::vector<card>& 
         (void)a;
         (void)c;
     }
-    {   // The trigger's divisions.
+    {
         fixture f(deck, all);
         f.field(1, "Tusked Charger");
         f.field(1, "Grizzly Bear");
@@ -458,13 +438,12 @@ void test_legal_actions(const std::vector<card>& deck, const std::vector<card>& 
             if (const auto* trigger = std::get_if<trigger_action>(&action.payload))
                 split += trigger->division == std::vector<int>({1, 1}) && trigger->targets.size() == 2 &&
                          is_legal_game_action(f.b, action);
-        // Two creatures and Shard Hurler itself: three pairs.
         report(split == 3, name, "1 and 1 over each pair of creatures");
         const auto parsed = parse_game_action(format_game_action(actions.back()));
         report(parsed && format_game_action(*parsed) == format_game_action(actions.back()), name,
                "a trigger with a division as text");
     }
-    {   // Copy targets: keeping comes first; every change is legal.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         f.b.players[0].spells_cast_this_turn = 1;
@@ -483,11 +462,10 @@ void test_legal_actions(const std::vector<card>& deck, const std::vector<card>& 
             const auto& copy = std::get<copy_action>(action.payload);
             to_bear = to_bear || (!copy.targets.empty() && copy.targets[0].permanent_id == bear);
         }
-        // Keep, both players, and the bear.
         report(legal && actions.size() == 4 && to_bear, name, "every new target is listed and legal");
         report(legal_game_actions(f.b, 1).empty(), name, "nothing for the other player");
     }
-    {   // Replicate counts are listed up to what the pool can pay.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         put_in_hand(f.b, 0, f.get("Twin Spark"));

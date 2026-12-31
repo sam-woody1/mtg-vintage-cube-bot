@@ -1,5 +1,3 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 7: a planeswalker that is a creature elsewhere, collect
-// evidence, gained static abilities, "when it dies this turn" and copies of graveyard cards.
 #include "game_actions.h"
 #include "mtgo_support.h"
 

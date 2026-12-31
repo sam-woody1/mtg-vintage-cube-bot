@@ -15,7 +15,6 @@ bool needs_choice(const combat_damage_choice& route) {
     return route.blockers.size() > 1 || (route.blockers.size() == 1 && route.can_damage_defender);
 }
 
-// The combat damage a creature assigns: its power, or (lane X, Plagon) its toughness this turn.
 int assigned_amount(const Battle& b, const permanent& creature) {
     if (std::find(b.damage_by_toughness.begin(), b.damage_by_toughness.end(), creature.id) !=
         b.damage_by_toughness.end())
@@ -42,7 +41,6 @@ std::vector<combat_damage_choice> damage_routes(const Battle& b) {
                 total_lethal += lethal;
                 route.blockers.push_back({blocker.id, lethal});
             }
-            // Once the planeswalker it attacks has left, it attacks nothing it could trample over to (rule 506.4c).
             const permanent* walker = attacker.attacking_planeswalker != 0 ? find_permanent(b, attacker.attacking_planeswalker) : nullptr;
             const bool defended = attacker.attacking_planeswalker == 0 || (walker && walker->controller != b.active_player &&
                                                                           current_has_type(b, *walker, card_type::planeswalker));
@@ -104,8 +102,6 @@ void deal_combat_damage(Battle& b, const std::vector<combat_damage_assignment>& 
             if (slot >= 0) hits.push_back({{defender_side, item.blocker_id}, item.damage,
                                           attacker->id, attacker->source->card_name, deathtouch, true});
         }
-        // To the planeswalker it attacks, if that is still a planeswalker the defender controls;
-        // otherwise nothing (rule 506.4c). Or to the defending player.
         damage_recipient attacked{defender_side};
         if (const int walker = attacker->attacking_planeswalker; walker != 0) {
             const permanent* target = find_permanent(b, walker);
@@ -165,7 +161,7 @@ bool assign_combat_damage(Battle& b, int player, const std::vector<combat_damage
 }
 
 void engine_detail::begin_combat_damage_step(Battle& b) {
-    if (b.combat_damage_step == Battle::damage_step::regular) return;   // the second step
+    if (b.combat_damage_step == Battle::damage_step::regular) return;
     const auto strikes_first = [&](const permanent& object) {
         return current_has_keyword(b, object, keyword::first_strike) ||
                current_has_keyword(b, object, keyword::double_strike);
@@ -192,6 +188,5 @@ bool engine_detail::deals_combat_damage_now(const Battle& b, const permanent& cr
 }
 
 void engine_detail::begin_combat_damage(Battle& b) {
-    // An empty submission works when every assignment has a single legal result.
     assign_combat_damage(b, b.active_player, {});
 }

@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 3 part 6 cube cards: exalted, entering tapped unless you control
-// a basic land, "into its owner's library", and cards the engine already supported.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "event_choice.h"
@@ -91,20 +89,18 @@ void test_loran(const std::vector<card>& deck, const std::vector<card>& all) {
     const int ring = f.field(1, "Sol Ring");
     const int bear = f.field(1, "Grizzly Bear");
     report(f.cast(name, pool_of(1, 0, 0, 0, 0, 2)), name, "costs {2}{W}");
-    resolve_pending(f.b);   // the creature resolves; its enters trigger waits for a target
+    resolve_pending(f.b);
     report(!apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}), name, "artifact or enchantment only");
     report(apply_game_action(f.b, {0, trigger_action{0, {at(ring)}}}), name, "destroy target artifact");
     resolve_pending(f.b);
     report(!find_permanent(f.b, ring), name, "destroyed");
     const int loran = f.first(0, name);
     report(f.has(loran, keyword::vigilance), name, "vigilance");
-    // Up to one: none.
     fixture g(deck, all);
     g.cast(name, pool_of(1, 0, 0, 0, 0, 2));
     resolve_pending(g.b);
     report(apply_game_action(g.b, {0, trigger_action{0, {{}}}}), name, "up to one target");
     resolve_pending(g.b);
-    // {T}: You and target opponent each draw a card.
     find_permanent(f.b, loran)->summoning_sick = false;
     const auto mine = f.b.players[0].hand.size(), theirs = f.b.players[1].hand.size();
     report(!f.activate(loran, 1, {}, {{0, -1}}), name, "target opponent");
@@ -125,7 +121,6 @@ void test_oust(const std::vector<card>& deck, const std::vector<card>& all) {
     report(!find_permanent(f.b, bear) && library.size() >= 2 && library[library.size() - 2].identity.id == card, name,
            "second from the top of its owner's library");
     report(f.b.players[1].life == 23 && f.b.players[0].life == 20, name, "its controller gains 3 life");
-    // A sorcery.
     pass_priority(f.b, 0);
     const int other = f.field(1, "Grizzly Bear");
     report(!f.cast(name, pool_of(1, 0, 0, 0, 0, 0), {at(other)}, 1) || f.b.active_player == 1, name, "sorcery timing");
@@ -162,7 +157,6 @@ void test_hierarch(const std::vector<card>& deck, const std::vector<card>& all, 
         report(made && amount == 1 && find_permanent(f.b, hierarch)->tapped, name, "{T}: add one of three colors");
     }
     report(!activate_mana_ability(f.b, 0, hierarch, 1, 3), name, "only those three");
-    // Exalted.
     find_permanent(f.b, hierarch)->tapped = false;
     const int bear = f.field(0, "Grizzly Bear");
     advance_to(f.b, turn_step::declare_attackers);
@@ -195,7 +189,7 @@ void test_lotus_cobra(const std::vector<card>& deck, const std::vector<card>& al
         f.field(0, name);
         const int index = put_in_hand(f.b, 0, f.get("Forest"));
         CHECK(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, {}}}));
-        resolve_pending(f.b);   // stops at the choice
+        resolve_pending(f.b);
         const auto choice = event_choice_for(f.b, 0);
         report(choice && choice->kind == event_choice_kind::mana && choice->options.size() == 5, name,
                "landfall: one mana of any color");
@@ -206,11 +200,10 @@ void test_lotus_cobra(const std::vector<card>& deck, const std::vector<card>& al
         report(amounts[option] == 1 && pool.white + pool.blue + pool.black + pool.red + pool.green == 1, name,
                "the chosen color");
     }
-    // An opponent's land, or a nonland permanent, doesn't trigger it.
     fixture f(deck, all);
     f.field(0, name);
     const int theirs = set_hand(f.b, 1, {f.get("Forest")}).front();
-    engine_detail::move_card(f.b, theirs, {zone::battlefield});   // enters, raising its event
+    engine_detail::move_card(f.b, theirs, {zone::battlefield});
     engine_detail::grant_priority(f.b, 0);
     report(f.b.players[1].battlefield.back().source->card_name == "Forest", name, "an opponent's land enters");
     f.cast("Sol Ring", pool_of(0, 0, 0, 0, 0, 1));

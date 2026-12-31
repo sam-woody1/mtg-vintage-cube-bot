@@ -1,6 +1,3 @@
-// Engine tests for Stage 3 part 6: exalted ("attacks alone"), "that creature" (the event's
-// object), lands that enter tapped unless you control a basic land, and putting a permanent into
-// its owner's library at a depth. Fixture cards 121-124.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "effects.h"
@@ -26,7 +23,6 @@ int ready(Battle& b, int player, const card& c) {
     find_permanent(b, id)->summoning_sick = false;
     return id;
 }
-// The active player declares these attackers; triggers resolve.
 void attack(Battle& b, const std::vector<int>& attackers) {
     advance_to(b, turn_step::declare_attackers);
     std::vector<int> indexes;
@@ -39,19 +35,19 @@ int power(const Battle& b, int id) { return current_power(b, *find_permanent(b, 
 void test_exalted(const std::vector<card>& deck, const std::vector<card>& all) {
     const card champion = find_card(all, "Lone Champion");
     const card bear = find_card(all, "Grizzly Bear");
-    {   // Each instance triggers: two exalted permanents give +2/+2 to a lone attacker.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         field(b, 0, champion);
         field(b, 0, champion);
-        field(b, 1, champion);   // an opponent's exalted doesn't trigger for your attack
+        field(b, 1, champion);
         const int attacker = ready(b, 0, bear);
         attack(b, {attacker});
         CHECK(power(b, attacker) == 4 && current_toughness(b, *find_permanent(b, attacker)) == 4);
         advance_to(b, turn_step::cleanup);
-        CHECK(power(b, attacker) == 2);   // until end of turn
+        CHECK(power(b, attacker) == 2);
     }
-    {   // Two attackers: nobody attacks alone.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         field(b, 0, champion);
@@ -60,7 +56,7 @@ void test_exalted(const std::vector<card>& deck, const std::vector<card>& all) {
         attack(b, {one, two});
         CHECK(power(b, one) == 2 && power(b, two) == 2);
     }
-    {   // The exalted creature itself can attack alone.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int self = ready(b, 0, champion);
@@ -81,7 +77,6 @@ void test_event_object(const std::vector<card>& deck, const std::vector<card>& a
     attack(b, {watcher, one, two});
     const auto plus = [&](int id) { return find_permanent(b, id)->counter_count("+1/+1"); };
     CHECK(plus(one) == 1 && plus(two) == 1 && plus(watcher) == 0 && plus(resting) == 0);
-    // A filter on "attacks alone" sees the attacker: green, not red.
     for (const char* name : {"Grizzly Bear", "Raiding Hound"}) {
         Battle c = started_battle(deck);
         advance_to(c, turn_step::main1);
@@ -101,7 +96,7 @@ void test_basic_land_condition(const std::vector<card>& deck, const std::vector<
         b.players[1].battlefield.clear();
         if (mine) field(b, 0, find_card(all, "Mountain"));
         if (theirs) field(b, 1, find_card(all, "Mountain"));
-        field(b, 0, find_card(all, "Ridge Outpost"));   // a nonbasic land doesn't count
+        field(b, 0, find_card(all, "Ridge Outpost"));
         const int index = put_in_hand(b, 0, outpost);
         CHECK(apply_game_action(b, {0, play_action{b.players[0].hand[index].id, {}, {}}}));
         return b.players[0].battlefield.back().tapped;
@@ -120,18 +115,18 @@ void test_into_library(const std::vector<card>& deck, const std::vector<card>& a
         CHECK(apply_game_action(b, {0, play_action{b.players[0].hand[index].id, {at(id)}, {}}}));
         resolve_pending(b);
     };
-    {   // Third from the top of its owner's library.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int theirs = field(b, 1, bear);
         const auto size = b.players[1].library.size();
-        const int card = find_permanent(b, theirs)->identity.id;   // the same card, whatever else is a Bear
+        const int card = find_permanent(b, theirs)->identity.id;
         bury(b, theirs);
         const auto& library = b.players[1].library;
         CHECK(!find_permanent(b, theirs) && library.size() == size + 1 &&
               library[library.size() - 3].identity.id == card && b.players[0].library.size() > 0);
     }
-    {   // A short library: as deep as it goes, at the bottom.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int mine = field(b, 0, bear);

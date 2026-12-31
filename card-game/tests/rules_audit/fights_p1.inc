@@ -1,7 +1,6 @@
 #include "fights_util.h"
 inline cost_choice opt(int o) { cost_choice c; c.option = o; return c; }
 inline mana_pool P(int w, int u, int b, int r, int gr, int c) { return pool_of(w, u, b, r, gr, c); }
-// is there a legal listed action containing sub with exactly this pool
 inline int with(G& g, int p, mana_pool m, const std::string& sub, bool print = false) { G h = g; h.b.players[p].mana = m; if (priority_player(h.b) == 1 - p) pass_priority(h.b, 1 - p); h.b.players[p].mana = m; return list(h, sub, print); }
 void run(D deck, D all) {
   { NEW("Dismember life: 4 life two symbols kills; 3 life only one"); const int t = fld(g, 1, "Grizzly Bear"); (void)t; const int d = inh(g, 0, "Dismember"); const std::string s = "play " + std::to_string(d); g.b.players[0].life = 4; EXPECT("1 mana at 4", with(g, 0, P(0, 0, 0, 0, 0, 1), s) > 0, true); g.b.players[0].life = 3; EXPECT("1 mana at 3", with(g, 0, P(0, 0, 0, 0, 0, 1), s), 0); EXPECT("B1 at 3", with(g, 0, P(0, 0, 1, 0, 0, 1), s) > 0, true); g.b.players[0].life = 4; g.b.players[0].mana = P(0, 0, 0, 0, 0, 1); for (auto& a : legal_game_actions(g.b)) if (format_game_action(a).find(s) != std::string::npos) { apply_game_action(g.b, a); break; } EXPECT("dead before it resolves", g.b.winner, 1); EXPECT("bear lives", alive(g, t), true); }

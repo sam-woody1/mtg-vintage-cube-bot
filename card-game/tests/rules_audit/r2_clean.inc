@@ -18,7 +18,7 @@ void probe() {
                show(mode == 1 ? "after Joke: Panther's prevention works again in cleanup" : "control: Panther survives", true, g.o(bp) != nullptr); }
         resolve_pending(g.b); show("sacrificed", 0, g.count(0, "Grizzly Bear"));
     }
-    {   // discarding a card that is exiled instead is still a discard (701.9c)
+    {
         G g; const int iv = g.field(0, "Ivora, Insatiable Heir"); g.field(1, "Dauthi Voidwalker"); const int frog = g.field(0, "Psychic Frog");
         const int i = put_in_hand(g.b, 0, g.get("Forest")); activation_payment pay; pay.choice.discard_ids = {g.b.players[0].hand[i].id};
         CHECK(g.act(0, frog, 1, {}, {}, pay)); resolve_pending(g.b); show("discarded card exiled by Dauthi Voidwalker", 1, (int)g.b.exile.size());

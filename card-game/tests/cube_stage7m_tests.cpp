@@ -1,7 +1,3 @@
-// Behaviour tests for the Stage 7 part 4 (lane J) cube cards: mana rocks and artifact abilities.
-// Manifold Key, City of Traitors, Mana Crypt, Mana Vault, The One Ring, Coalition Relic, The
-// Mightstone and Weakstone, Umezawa's Jitte, Vivi Ornitier, Loot, the Pathfinder, Chrome Mox, Mox
-// Diamond and Candelabra of Tawnos.
 #include "abilities.h"
 #include "continuous_effects.h"
 #include "event_choice.h"
@@ -111,7 +107,6 @@ void test_manifold_key(const std::vector<card>& deck, const std::vector<card>& a
     report(f.activate(0, key, 1, {f.permanent_target(theirs)}), name, "an opponent's artifact can be the target");
     resolve_pending(f.b);
     report(!f.tapped(theirs), name, "and untaps");
-    // {3}, {T}: Target creature can't be blocked this turn.
     find_permanent(f.b, key)->tapped = false;
     find_permanent(f.b, bear)->tapped = false;
     const int blocker = f.field(1, "Grizzly Bear");
@@ -148,7 +143,6 @@ void test_city_of_traitors(const std::vector<card>& deck, const std::vector<card
     resolve_pending(f.b);
     report(!find_permanent(f.b, city) && f.in_zone(f.b.players[0].graveyard, name), name, "the City is sacrificed");
     report(f.count(0, "Forest") == 1, name, "the new land stays");
-    // An opponent's land doesn't matter.
     fixture g(deck, all);
     const int theirs = g.field(1, name);
     g.start(0, "Forest", {});
@@ -167,7 +161,7 @@ void test_mana_crypt(const std::vector<card>& deck, const std::vector<card>& all
                    "{T}: Add {C}{C}");
         f.b.rng.seed(seed);
         f.next_upkeep_of(1);
-        if (f.life(0) != 20 || !f.b.priority.stack.empty()) ++other;   // not at the opponent's upkeep
+        if (f.life(0) != 20 || !f.b.priority.stack.empty()) ++other;
         f.next_upkeep_of(0);
         resolve_pending(f.b);
         const int change = f.life(0) - 20;
@@ -262,7 +256,7 @@ void test_the_one_ring(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         report(f.life(0) == 17 && f.life(1) == 17, name, "upkeep: 2 life for two counters, its controller only");
     }
-    {   // Not cast: no protection.
+    {
         fixture f(deck, all);
         const int card_id = f.give(0, name);
         engine_detail::move_card(f.b, card_id, {zone::battlefield, 0});
@@ -300,7 +294,6 @@ void test_coalition_relic(const std::vector<card>& deck, const std::vector<card>
     advance_to(f.b, turn_step::main2);
     resolve_pending(f.b);
     report(event_choice_player(f.b) == -1 && f.b.priority.stack.empty(), name, "nothing at the second main phase");
-    // Two counters (charged on two turns' worth): two picks.
     find_permanent(f.b, relic)->counters["charge"] = 2;
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
@@ -372,7 +365,6 @@ void test_jitte(const std::vector<card>& deck, const std::vector<card>& all) {
     advance_to(f.b, turn_step::cleanup);
     advance_to(f.b, turn_step::upkeep);
     report(f.power(enemy) == 2, name, "until end of turn");
-    // Blocked: damage to the blocker counts, and the pump mode.
     f.to_attack(0);
     f.attack(0, {bear});
     advance_to(f.b, turn_step::declare_blockers);

@@ -25,9 +25,9 @@ inline target onstack(int id) { target t; t.stack_id = id; return t; }
 inline mana_pool lots() { return pool_of(20, 20, 20, 20, 20, 20); }
 struct G : game_fixture {
     using game_fixture::game_fixture;
-    std::deque<target> want;      // wanted trigger targets, in order
+    std::deque<target> want;
     bool accept = true, pay = false;
-    std::function<bool(const game_action&)> prefer;   // first matching legal action is taken
+    std::function<bool(const game_action&)> prefer;
     bool trace = false;
     bool same(const target& a, const target& w) {
         if (w.graveyard_id) return a.graveyard_id == w.graveyard_id;
@@ -38,7 +38,6 @@ struct G : game_fixture {
         }
         return a.player_index == w.player_index && a.permanent_index < 0 && !a.permanent_id && !a.graveyard_id && !a.stack_id;
     }
-    // One automatic step. False if at a priority decision with an empty stack or other non-resolution decision.
     bool tick() {
         const auto d = current_decision(b);
         if (d.kind == decision_kind::finished) return false;
@@ -60,7 +59,7 @@ struct G : game_fixture {
                 if (!want.empty() && !o->targets.empty() && same(o->targets[0], want.front())) { pick = &a; want.pop_front(); break; }
             }
         }
-        if (!pick) {   // most picks
+        if (!pick) {
             pick = &acts.front();
             for (const auto& a : acts)
                 if (auto* o = std::get_if<hand_choice_action>(&a.payload))
@@ -96,7 +95,6 @@ struct G : game_fixture {
     int in_exile(const std::string& n) const { for (auto& c : b.exile) if (c.source->card_name == n) return c.id; return 0; }
     int power(int id) const { auto* o = find_permanent(b, id); return o ? current_power(b, *o) : -100; }
     int tough(int id) const { auto* o = find_permanent(b, id); return o ? current_toughness(b, *o) : -100; }
-    // Goes on (passing, no attacks unless given) to a step.
     void to(turn_step s) { for (int i = 0; i < 200 && b.step != s && b.step != turn_step::game_over; ++i) {
         if (!tick()) advance_one_plain(); } }
     void advance_one_plain() {

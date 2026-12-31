@@ -1,5 +1,3 @@
-// Engine tests for transform: transforming double-faced cards and modal double-faced cards, the
-// transforms trigger, rule 701.28f and prevent_damage_to_self. Fixture cards 182-185.
 #include "continuous_effects.h"
 #include "effects.h"
 #include "game_actions.h"
@@ -28,7 +26,6 @@ struct fixture : game_fixture {
         engine_detail::grant_priority(b, player);
         return apply_game_action(b, {player, activate_action{source, index, {}, {}}});
     }
-    // Each is safe on a permanent that isn't there (a broken engine must fail a check, not crash).
     std::string name(int id) const {
         const auto* object = find_permanent(b, id);
         return object ? object->source->card_name : "";
@@ -61,27 +58,21 @@ void test_transform(const std::vector<card>& deck, const std::vector<card>& all)
     object.damage_marked = 1;
     CHECK(f.power(squire) == 3 && !object.transformed);
     const int life = f.b.players[0].life;
-    // {2}: transform, as a sorcery.
     CHECK(!f.activate(0, squire, 1, pool_of(0, 0, 0, 0, 0, 1)));
     CHECK(f.activate(0, squire, 1, pool_of(0, 0, 0, 0, 0, 2)));
     resolve_pending(f.b);
-    // The same object, now its back face: counters and damage stay.
     const auto* howler = find_permanent(f.b, squire);
     CHECK(howler && howler->transformed && f.name(squire) == "Silver Howler");
     CHECK(f.power(squire) == 5 && f.toughness(squire) == 5 && howler->damage_marked == 1);
     CHECK(current_has_keyword(f.b, *howler, keyword::trample));
-    // Its color indicator, and its front face's mana value (rule 712.8e).
     const auto characteristics = current_characteristics(f.b, *howler);
     CHECK(characteristics.colors == static_cast<color_mask>(card_color::green));
     CHECK(permanent_filter_subject(f.b, *howler).mana_value == 2);
-    // "When this creature transforms into Silver Howler": it triggered.
     CHECK(f.b.players[0].life == life + 3);
-    // The back face's own ability transforms it back; the trigger doesn't fire for that.
     CHECK(f.activate(0, squire, 2, pool_of(0, 0, 0, 0, 0, 1)));
     resolve_pending(f.b);
     CHECK(f.name(squire) == "Moonlit Squire" && !f.transformed(squire));
     CHECK(f.power(squire) == 3 && f.b.players[0].life == life + 3);
-    // Not a double-faced card: nothing happens (rule 701.28c).
     const int bear = f.field(0, "Grizzly Bear");
     CHECK(!engine_detail::transform_permanent(f.b, bear) && f.name(bear) == "Grizzly Bear");
 }
@@ -91,8 +82,6 @@ void test_transform_once(const std::vector<card>& deck, const std::vector<card>&
     const int squire = f.field(0, "Moonlit Squire");
     CHECK(engine_detail::transform_permanent(f.b, squire));
     resolve_pending(f.b);
-    // Two "transform this" on the stack: the first turns it back; the second, from a face no
-    // longer up, does nothing (rule 701.28f).
     CHECK(f.activate(0, squire, 2, pool_of(0, 0, 0, 0, 0, 1)));
     CHECK(f.activate(0, squire, 2, pool_of(0, 0, 0, 0, 0, 1)));
     resolve_pending(f.b);
@@ -104,13 +93,11 @@ void test_transformed_leaves(const std::vector<card>& deck, const std::vector<ca
     const int squire = f.field(0, "Moonlit Squire");
     CHECK(engine_detail::transform_permanent(f.b, squire));
     resolve_pending(f.b);
-    // Off the battlefield it is the whole card, front face up (rule 712.8a).
     CHECK(f.cast("Driftback", pool_of(0, 1, 0, 0, 0, 1), {at(squire)}));
     const auto& hand = f.b.players[0].hand;
     const auto found = std::find_if(hand.begin(), hand.end(),
                                     [](const auto& each) { return each.source->card_name == "Moonlit Squire"; });
     CHECK(found != hand.end());
-    // Cast again, it enters front face up.
     if (found != hand.end()) {
         f.b.players[0].mana = pool_of(1, 0, 0, 0, 0, 1);
         CHECK(apply_game_action(f.b, {0, play_action{found->id}}));
@@ -118,12 +105,11 @@ void test_transformed_leaves(const std::vector<card>& deck, const std::vector<ca
         const int again = f.first(0, "Moonlit Squire");
         CHECK(again > 0 && !f.transformed(again));
     }
-    // Dying transformed: the card in the graveyard is the front.
     const int other = f.field(0, "Moonlit Squire");
     CHECK(engine_detail::transform_permanent(f.b, other));
     resolve_pending(f.b);
     CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(other)}));
-    CHECK(f.power(other) == 4);   // 4/4: it survives 3
+    CHECK(f.power(other) == 4);
     if (auto* object = find_permanent(f.b, other)) object->damage_marked = 4;
     check_state_based_actions(f.b);
     const auto& graveyard = f.b.players[0].graveyard;
@@ -135,11 +121,9 @@ void test_transformed_leaves(const std::vector<card>& deck, const std::vector<ca
 
 void test_modal_double_faced(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
-    // Only a modal double-faced card is cast as its back face.
     CHECK(f.cast_back(0, "Moonlit Squire", pool_of(5, 0, 0, 0, 0, 0)) == 0);
     CHECK(f.cast_back(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 5, 0)) == 0);
     f.b.players[0].hand.clear();
-    // The back face's cost: {3}{U}{U}, not {1}{U}.
     CHECK(f.cast_back(0, "Twinned Envoy", pool_of(0, 1, 0, 0, 0, 1)) == 0);
     f.b.players[0].hand.clear();
     const int spell = f.cast_back(0, "Twinned Envoy", pool_of(0, 2, 0, 0, 0, 3));
@@ -154,13 +138,10 @@ void test_modal_double_faced(const std::vector<card>& deck, const std::vector<ca
     CHECK(envoy > 0 && f.transformed(envoy));
     CHECK(f.mana_value(envoy) == 5);
     CHECK(f.has(envoy, keyword::flying));
-    // "Prevent all damage that would be dealt to this creature."
     CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(envoy)}));
     CHECK(find_permanent(f.b, envoy) && find_permanent(f.b, envoy)->damage_marked == 0);
-    // Its front can transform into it too, and it can turn back (the release notes' rule change).
     CHECK(engine_detail::transform_permanent(f.b, envoy) && f.name(envoy) == "Twinned Envoy");
     CHECK(f.mana_value(envoy) == 2);
-    // Cast normally, it is its front.
     CHECK(f.cast("Twinned Envoy", pool_of(0, 1, 0, 0, 0, 1)));
     const auto& field = f.b.players[0].battlefield;
     CHECK(std::count_if(field.begin(), field.end(),
@@ -169,7 +150,6 @@ void test_modal_double_faced(const std::vector<card>& deck, const std::vector<ca
     CHECK(f.activate(0, front, 1, pool_of(0, 0, 0, 0, 0, 3)));
     resolve_pending(f.b);
     CHECK(f.name(front) == "Envoy Ascendant");
-    // Adventure and back face together: refused.
     const int index = put_in_hand(f.b, 0, f.get("Twinned Envoy"));
     cost_choice both = back_face();
     both.adventure = true;

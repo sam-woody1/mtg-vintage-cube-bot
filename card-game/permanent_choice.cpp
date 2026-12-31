@@ -7,7 +7,6 @@
 #include <set>
 
 namespace {
-// A keep category's name: its card types ("artifact"), for display.
 std::string category_name(const target_alternative& alternative) {
     std::string name;
     for (card_type type : alternative.types) {
@@ -28,26 +27,24 @@ const permanent_choice_request* pending_choice(const Battle& b) {
     return engine_detail::pending_resolution_choice<permanent_choice_request>(b);
 }
 
-// The permanents the chooser controls that fit. Untapping an untapped permanent does nothing, so
-// only tapped ones are offered for an untap.
 std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_choice_purpose purpose,
                                        const target_filter& filter, int excluded_id = 0, int vote_controller = -1) {
     std::vector<const permanent*> found;
-    if (purpose == permanent_choice_purpose::vote) {   // lane O: a permanent the spell's controller doesn't control
+    if (purpose == permanent_choice_purpose::vote) {
         for (const auto& player : b.players)
             for (const auto& object : player.battlefield)
                 if (object.controller != vote_controller &&
-                    matches_filter(filter, permanent_filter_subject(b, object), chooser))
+                    matches_filter(filter, b, object, chooser))
                     found.push_back(&object);
         return found;
     }
-    if (purpose == permanent_choice_purpose::opponent_permanent) {   // lane X: `chooser` is whose permanents
+    if (purpose == permanent_choice_purpose::opponent_permanent) {
         for (const auto& object : b.players[chooser].battlefield)
-            if (object.controller == chooser && matches_filter(filter, permanent_filter_subject(b, object), chooser))
+            if (object.controller == chooser && matches_filter(filter, b, object, chooser))
                 found.push_back(&object);
         return found;
     }
-    if (purpose == permanent_choice_purpose::proliferate) {   // lane V: anything with a counter on it
+    if (purpose == permanent_choice_purpose::proliferate) {
         for (const auto& player : b.players)
             for (const auto& object : player.battlefield)
                 if (std::any_of(object.counters.begin(), object.counters.end(),
@@ -55,50 +52,46 @@ std::vector<const permanent*> eligible(const Battle& b, int chooser, permanent_c
                     found.push_back(&object);
         return found;
     }
-    if (purpose == permanent_choice_purpose::untap) {   // "untap up to three lands": anyone's
+    if (purpose == permanent_choice_purpose::untap) {
         for (const int seat : {chooser, 1 - chooser})
             for (const auto& object : b.players[seat].battlefield)
-                if (object.tapped && (filter.empty() || matches_filter(filter, permanent_filter_subject(b, object), chooser)))
+                if (object.tapped && (filter.empty() || matches_filter(filter, b, object, chooser)))
                     found.push_back(&object);
         return found;
     }
     for (const auto& object : b.players[chooser].battlefield) {
-        if (purpose == permanent_choice_purpose::pile) {   // every permanent of that player
+        if (purpose == permanent_choice_purpose::pile) {
             found.push_back(&object);
             continue;
         }
         if (excluded_id != 0 && object.id == excluded_id) {
-            // "Another creature or an artifact": the source can still be the artifact.
             target_filter others;
             for (const auto& alternative : filter.alternatives)
                 if (!alternative.another) others.alternatives.push_back(alternative);
-            if (others.empty() || !matches_filter(others, permanent_filter_subject(b, object), chooser)) continue;
+            if (others.empty() || !matches_filter(others, b, object, chooser)) continue;
         }
-        if (purpose == permanent_choice_purpose::keep) {   // every nonland permanent; the filter names categories
+        if (purpose == permanent_choice_purpose::keep) {
             if (!current_has_type(b, object, card_type::land)) found.push_back(&object);
             continue;
         }
-        if (!filter.empty() && !matches_filter(filter, permanent_filter_subject(b, object), chooser)) continue;
+        if (!filter.empty() && !matches_filter(filter, b, object, chooser)) continue;
         if (purpose == permanent_choice_purpose::tap && object.tapped) continue;
         found.push_back(&object);
     }
     return found;
 }
 
-// Keep: whether `object` can be kept as the filter's `category`th alternative.
 bool fits(const Battle& b, int chooser, const target_filter& filter, std::size_t category, const permanent& object) {
     target_filter one;
     one.alternatives.push_back(filter.alternatives[category]);
-    return matches_filter(one, permanent_filter_subject(b, object), chooser);
+    return matches_filter(one, b, object, chooser);
 }
 
-// Keep: the largest set of permanents among `pool` that can each be kept for a different
-// category (a matching; categories are few, so it searches them all).
 std::vector<int> best_keep(const Battle& b, int chooser, const target_filter& filter,
                            const std::vector<const permanent*>& pool, std::size_t category = 0,
                            std::vector<int> kept = {}) {
     if (category == filter.alternatives.size()) return kept;
-    std::vector<int> best = best_keep(b, chooser, filter, pool, category + 1, kept);   // none for this one
+    std::vector<int> best = best_keep(b, chooser, filter, pool, category + 1, kept);
     for (const auto* object : pool) {
         if (std::find(kept.begin(), kept.end(), object->id) != kept.end() ||
             !fits(b, chooser, filter, category, *object))
@@ -111,8 +104,6 @@ std::vector<int> best_keep(const Battle& b, int chooser, const target_filter& fi
     return best;
 }
 
-// Keep: one permanent may be chosen for several categories (an artifact creature as both), so what is kept is
-// valid if each permanent has a category of its own and every category that `pool` can fill has one.
 bool keeps_enough(const Battle& b, int chooser, const target_filter& filter, const std::vector<const permanent*>& pool,
                   const std::vector<const permanent*>& kept) {
     if (best_keep(b, chooser, filter, kept).size() != kept.size()) return false;
@@ -123,9 +114,8 @@ bool keeps_enough(const Battle& b, int chooser, const target_filter& filter, con
     return true;
 }
 
-// Keep: how few permanents can be enough.
 int fewest_kept(const Battle& b, int chooser, const target_filter& filter, const std::vector<const permanent*>& pool) {
-    std::set<unsigned> kinds;   // the categories each permanent fits, as bits
+    std::set<unsigned> kinds;
     unsigned all = 0;
     for (const auto* each : pool) {
         unsigned bits = 0;
@@ -144,7 +134,6 @@ int fewest_kept(const Battle& b, int chooser, const target_filter& filter, const
     }
 }
 
-// Whose permanents the request chooses from.
 int pool_owner(const permanent_choice_request& request) {
     return request.owner >= 0 ? request.owner : request.chooser;
 }
@@ -153,7 +142,7 @@ int minimum(const Battle& b, const permanent_choice_request& request) {
     switch (request.purpose) {
         case permanent_choice_purpose::sacrifice:
         case permanent_choice_purpose::counters:
-        case permanent_choice_purpose::opponent_permanent:   // lane X
+        case permanent_choice_purpose::opponent_permanent:
         case permanent_choice_purpose::vote: return request.count;
         case permanent_choice_purpose::untap:
         case permanent_choice_purpose::tap: return 0;
@@ -177,7 +166,6 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
                                            int owner) {
     const auto found = eligible(b, owner >= 0 ? owner : chooser, purpose, filter, excluded_id, vote_controller);
     if (purpose == permanent_choice_purpose::keep) {
-        // Nothing to choose if every nonland permanent must be kept.
         if (fewest_kept(b, chooser, filter, found) == static_cast<int>(found.size())) return false;
         b.priority.resolving->choice = permanent_choice_request{b.priority.next_search_id++, chooser, purpose,
                                                                 static_cast<int>(filter.alternatives.size()), filter};
@@ -185,9 +173,8 @@ bool engine_detail::start_permanent_choice(Battle& b, int chooser, permanent_cho
     }
     const int picks = std::min(static_cast<int>(found.size()), std::max(count, 0));
     if (picks == 0) return false;
-    // Lane V: proliferate is "any number" and an untap "up to" one: even all of them is a choice.
     if (picks == static_cast<int>(found.size()) && purpose != permanent_choice_purpose::proliferate &&
-        purpose != permanent_choice_purpose::untap && purpose != permanent_choice_purpose::tap) {   // no choice to make
+        purpose != permanent_choice_purpose::untap && purpose != permanent_choice_purpose::tap) {
         std::vector<int> ids;
         for (const auto* object : found) ids.push_back(object->id);
         hold(b, ids);
@@ -231,13 +218,12 @@ bool choose_permanents(Battle& b, int player, int request_id, const std::vector<
     for (int id : object_ids)
         if (std::none_of(allowed.begin(), allowed.end(), [id](const permanent* each) { return each->id == id; }))
             return false;
-    if (request->purpose == permanent_choice_purpose::pile) {   // the first pile; the rest is the second
+    if (request->purpose == permanent_choice_purpose::pile) {
         b.priority.resolving->pile = object_ids;
         engine_detail::finish_resolution_choice(b);
         return true;
     }
     if (request->purpose == permanent_choice_purpose::keep) {
-        // What isn't kept is sacrificed.
         std::vector<const permanent*> picked;
         for (const auto* each : allowed)
             if (std::find(object_ids.begin(), object_ids.end(), each->id) != object_ids.end()) picked.push_back(each);

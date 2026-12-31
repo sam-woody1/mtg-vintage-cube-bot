@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 3 (lane F) cube cards: combat restrictions and attack
-// triggers. Troll of Khazad-dûm, Questing Beast, Gut, True Soul Zealot, Adeline, Resplendent
-// Cathar and Coveted Jewel.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "library_search.h"
@@ -20,14 +17,12 @@ namespace {
 constexpr color_mask black = static_cast<color_mask>(card_color::black);
 constexpr color_mask white = static_cast<color_mask>(card_color::white);
 
-
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
     int power(int id) const { return find_permanent(b, id) ? current_power(b, *find_permanent(b, id)) : -100; }
     bool in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // On to `player`'s declare attackers step (this turn's if it is theirs and not past it).
     void to_attack(int player) {
         if (b.active_player != player || b.step > turn_step::declare_attackers) next_upkeep_of(player);
         advance_to(b, turn_step::declare_attackers);
@@ -37,7 +32,6 @@ struct fixture : game_fixture {
         for (int id : ids) indexes.push_back(index_of(player, id));
         return declare_attackers(b, indexes, planeswalkers);
     }
-    // Blocks by object IDs: {blocker, attacker} pairs.
     bool blocks(const std::vector<std::pair<int, int>>& pairs) {
         std::vector<block> chosen;
         for (const auto& [blocker, attacker] : pairs) chosen.push_back({index_of(1 - b.active_player, blocker), attacker});
@@ -68,7 +62,6 @@ struct fixture : game_fixture {
         find_permanent(b, id)->counters["loyalty"] = loyalty;
         return id;
     }
-    // A permanent as a positional target (choose_trigger takes positions).
     target at(int id) const {
         for (int player = 0; player < 2; ++player) {
             const int index = index_of(player, id);
@@ -76,7 +69,6 @@ struct fixture : game_fixture {
         }
         return {};
     }
-    // Triggered abilities waiting to be put on the stack, or already there.
     std::size_t waiting() const { return b.priority.pending.size() + b.priority.stack.size(); }
     int loyalty(int id) const { return find_permanent(b, id) ? find_permanent(b, id)->counter_count("loyalty") : -1; }
     void pump(int id, int power, int toughness) {
@@ -90,7 +82,7 @@ struct fixture : game_fixture {
 
 void test_troll(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Troll of Khazad-dûm";
-    {   // Can't be blocked except by three or more creatures.
+    {
         fixture f(deck, all);
         const int troll = f.field(0, name);
         const int a = f.field(1, "Grizzly Bear");
@@ -103,7 +95,7 @@ void test_troll(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!f.blocks({{a, troll}, {b2, troll}}), name, "two blockers aren't enough");
         report(f.blocks({{a, troll}, {b2, troll}, {c, troll}}), name, "three creatures can block it");
     }
-    {   // Unblocked, it deals 6.
+    {
         fixture f(deck, all);
         const int troll = f.field(0, name);
         f.field(1, "Grizzly Bear");
@@ -114,7 +106,7 @@ void test_troll(const std::vector<card>& deck, const std::vector<card>& all) {
         advance_to(f.b, turn_step::end_combat);
         report(f.b.players[1].life == 14, name, "a 6/5");
     }
-    {   // Swampcycling {1}.
+    {
         fixture f(deck, all);
         auto& library = f.b.players[0].library;
         const auto bury = [&](const std::string& card_name) {
@@ -145,7 +137,7 @@ void test_troll(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_questing_beast(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Questing Beast";
-    {   // Haste and vigilance; creatures with power 2 or less can't block it.
+    {
         fixture f(deck, all);
         const int beast = f.field(0, name);
         find_permanent(f.b, beast)->summoning_sick = true;
@@ -158,7 +150,7 @@ void test_questing_beast(const std::vector<card>& deck, const std::vector<card>&
         report(!f.blocks({{bear, beast}}), name, "a power-2 creature can't block it");
         report(f.blocks({{boar, beast}}), name, "a power-3 creature can");
     }
-    {   // Deathtouch: a 3/7 blocker dies to 4 damage.
+    {
         fixture f(deck, all);
         const int beast = f.field(0, name);
         const int boar = f.field(1, "Dawn Herald");
@@ -170,7 +162,7 @@ void test_questing_beast(const std::vector<card>& deck, const std::vector<card>&
         advance_to(f.b, turn_step::end_combat);
         report(!find_permanent(f.b, boar) && find_permanent(f.b, beast), name, "deathtouch kills the blocker");
     }
-    {   // Combat damage your creatures would deal can't be prevented; the opponent's still can.
+    {
         fixture f(deck, all);
         const int beast = f.field(0, name);
         const int mine = f.field(0, "Dawn Herald");
@@ -186,7 +178,7 @@ void test_questing_beast(const std::vector<card>& deck, const std::vector<card>&
         report(find_permanent(f.b, mine) && find_permanent(f.b, mine)->damage_marked == 0, name,
                "the opponent's creature's damage is still prevented");
     }
-    {   // Combat damage to an opponent: that much damage to target planeswalker that player controls.
+    {
         fixture f(deck, all);
         const int beast = f.field(0, name);
         const int walker = f.planeswalker(1, "The Wandering Emperor", 10);
@@ -197,14 +189,14 @@ void test_questing_beast(const std::vector<card>& deck, const std::vector<card>&
         CHECK(f.blocks({}));
         for (int i = 0; i < 10 && f.b.step != turn_step::end_combat && f.waiting() == 0; ++i) advance_one(f.b);
         report(f.b.players[1].life == 16 && f.b.priority.pending.size() == 1, name, "4 damage to the opponent triggers");
-        f.pump(beast, 3, 0);   // "that much": the damage dealt, not its power now
+        f.pump(beast, 3, 0);
         report(trigger_choice_player(f.b) == 0 && !choose_trigger(f.b, 0, 0, {f.at(own)}), name,
                "only a planeswalker that player controls");
         report(choose_trigger(f.b, 0, 0, {f.at(walker)}), name, "targets their planeswalker");
         resolve_pending(f.b);
         report(f.loyalty(walker) == 6 && f.loyalty(own) == 10, name, "it deals that much damage to it");
     }
-    {   // A bigger hit: 6 combat damage, so 6 to the planeswalker.
+    {
         fixture f(deck, all);
         const int beast = f.field(0, name);
         const int walker = f.planeswalker(1, "The Wandering Emperor", 10);
@@ -218,7 +210,7 @@ void test_questing_beast(const std::vector<card>& deck, const std::vector<card>&
         resolve_pending(f.b);
         report(f.b.players[1].life == 14 && f.loyalty(walker) == 4, name, "the damage dealt, not a fixed 4");
     }
-    {   // Damage to a planeswalker, or by another creature, doesn't trigger it.
+    {
         fixture f(deck, all);
         const int beast = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -235,7 +227,7 @@ void test_questing_beast(const std::vector<card>& deck, const std::vector<card>&
 
 void test_gut(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Gut, True Soul Zealot";
-    {   // Whenever you attack: sacrifice another creature or an artifact for a 4/1 attacking Skeleton.
+    {
         fixture f(deck, all);
         const int gut = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -266,7 +258,7 @@ void test_gut(const std::vector<card>& deck, const std::vector<card>& all) {
         advance_to(f.b, turn_step::end_combat);
         report(f.b.players[1].life == 14, name, "Gut and the Skeleton deal 6");
     }
-    {   // Gut needn't attack; declining sacrifices nothing.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -277,7 +269,7 @@ void test_gut(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.named(0, "Skeleton").empty() && find_permanent(f.b, bear), name, "declined: nothing happens");
     }
-    {   // Nothing else to sacrifice: no Skeleton.
+    {
         fixture f(deck, all);
         const int gut = f.field(0, name);
         f.to_attack(0);
@@ -288,7 +280,7 @@ void test_gut(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.named(0, "Skeleton").empty() && find_permanent(f.b, gut), name,
                "\"if you do\": nothing sacrificed, no token");
     }
-    {   // The opponent attacking doesn't trigger it.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const int theirs = f.field(1, "Grizzly Bear");
@@ -300,7 +292,7 @@ void test_gut(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_adeline(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Adeline, Resplendent Cathar";
-    {   // Power: the number of creatures you control.
+    {
         fixture f(deck, all);
         const int adeline = f.field(0, name);
         report(f.power(adeline) == 1 && current_toughness(f.b, *find_permanent(f.b, adeline)) == 4, name,
@@ -310,7 +302,7 @@ void test_adeline(const std::vector<card>& deck, const std::vector<card>& all) {
         f.field(0, "Ruin Ledger");
         report(f.power(adeline) == 2, name, "counts only creatures you control");
     }
-    {   // Whenever you attack: a 1/1 white Human, tapped and attacking; vigilance.
+    {
         fixture f(deck, all);
         const int adeline = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -329,7 +321,7 @@ void test_adeline(const std::vector<card>& deck, const std::vector<card>& all) {
         advance_to(f.b, turn_step::end_combat);
         report(f.b.players[1].life == 20 - 3 - 2 - 1, name, "all three deal damage");
     }
-    {   // Only when you attack; Adeline herself needn't.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -348,7 +340,7 @@ void test_adeline(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_coveted_jewel(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Coveted Jewel";
-    {   // Enters: draw three. {T}: three mana of any one color.
+    {
         fixture f(deck, all);
         const auto before = f.b.players[0].hand.size();
         report(f.cast(name, pool_of(0, 0, 0, 0, 0, 6)), name, "cast for {6}");
@@ -362,7 +354,7 @@ void test_coveted_jewel(const std::vector<card>& deck, const std::vector<card>& 
         f.b.players[0].mana = {};
         report(activate_mana_ability(f.b, 0, jewel, 1, 4) && f.b.players[0].mana.green == 3, name, "or three green");
     }
-    {   // An opponent's unblocked attackers: they draw three and take it, untapped.
+    {
         fixture f(deck, all);
         const int jewel = f.field(0, name);
         const int bear = f.field(1, "Grizzly Bear");
@@ -380,7 +372,7 @@ void test_coveted_jewel(const std::vector<card>& deck, const std::vector<card>& 
         report(f.b.players[1].hand.size() == before + 3, name, "that player draws three");
         report(taken && taken->controller == 1 && !taken->tapped, name, "and gains control of it, untapped");
     }
-    {   // Every attacker blocked, attacking only a planeswalker, or its controller attacking: nothing.
+    {
         fixture f(deck, all);
         const int jewel = f.field(0, name);
         const int bear = f.field(1, "Grizzly Bear");

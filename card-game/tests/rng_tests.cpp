@@ -1,5 +1,3 @@
-// The engine's randomness gives the same results on every compiler: these values are pinned.
-// std::mt19937's raw output is fixed by the standard, and engine_rng uses nothing else.
 #include "rng.h"
 #include "test_support.h"
 
@@ -13,7 +11,6 @@ void run_rng_tests() {
     std::vector<std::uint32_t> rolls;
     for (int i = 0; i < 5; ++i) rolls.push_back(engine_rng::below(dice, 6));
     CHECK((rolls == std::vector<std::uint32_t>{3, 4, 1, 2, 1}));
-    // Every value in range turns up, and none outside it.
     std::mt19937 spread(1);
     std::vector<int> seen(5, 0);
     bool in_range = true;

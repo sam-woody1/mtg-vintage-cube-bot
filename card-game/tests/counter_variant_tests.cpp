@@ -1,5 +1,3 @@
-// Engine tests for counterspell variants ("unless its controller pays", where a countered spell
-// goes) and return_to_hand. Uses original fixture cards 82–87.
 #include "game_actions.h"
 #include "stack.h"
 #include "zones.h"
@@ -11,12 +9,10 @@ struct fixture {
     const std::vector<card>& all;
     fixture(const std::vector<card>& deck, const std::vector<card>& all_cards)
         : b(started_battle(deck)), all(all_cards) {
-        advance_to(b, turn_step::main1);   // player 0's turn
+        advance_to(b, turn_step::main1);
         b.players[0].mana = b.players[1].mana = {};
     }
     card get(const std::string& name) const { return find_card(all, name); }
-    // Player 0 casts `spell`; player 1 answers with `answer` aimed at it. Both resolve as far as
-    // they go. Returns the countered spell's card name.
     bool cast_and_answer(const std::string& spell, const std::string& answer) {
         const int index = put_in_hand(b, 0, get(spell));
         b.players[0].mana = pool_of(1, 1, 1, 1, 1, 3);
@@ -31,7 +27,7 @@ struct fixture {
         aimed.stack_id = spell_id;
         if (!play_card(b, 1, counter, {aimed})) return false;
         b.players[1].mana = {};
-        return pass_pair(b);   // the answer starts resolving
+        return pass_pair(b);
     }
     int lands(int player, int count) {
         for (int i = 0; i < count; ++i) put_on_battlefield(b, player, get("Forest"));
@@ -42,7 +38,6 @@ struct fixture {
     }
 };
 
-// The spell's controller decides; they can tap lands while deciding, but nothing else.
 void test_unless_pays(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const bool pay : {true, false}) {
         fixture f(deck, all);
@@ -55,19 +50,18 @@ void test_unless_pays(const std::vector<card>& deck, const std::vector<card>& al
         CHECK(!mana_payment_for(f.b, 1) && mana_payment_player(f.b) == 0 && priority_player(f.b) == -1);
         CHECK(current_decision(f.b).kind == decision_kind::mana_payment && current_decision(f.b).player == 0);
         if (!request) continue;
-        // An empty pool can't pay; mana abilities fill it. Only the payer may use them.
         CHECK(!choose_mana_payment(f.b, 0, request->request_id, true));
         const int first = f.b.players[0].battlefield[0].id, second = f.b.players[0].battlefield[1].id;
         CHECK(!apply_game_action(f.b, {1, mana_action{first, 0}}));
         const int theirs = put_on_battlefield(f.b, 1, f.get("Forest"));
-        CHECK(!tap_for_mana(f.b, 1, theirs) && f.b.players[1].mana.green == 0);   // not their payment
+        CHECK(!tap_for_mana(f.b, 1, theirs) && f.b.players[1].mana.green == 0);
         CHECK(apply_game_action(f.b, {0, mana_action{first, 0}}));
         CHECK(apply_game_action(f.b, {0, tap_action{second}}));
         CHECK(f.b.players[0].mana.green == 2);
         CHECK(!apply_game_action(f.b, {0, pass_action{}}));
         const int bolt = put_in_hand(f.b, 0, f.get("Lightning Bolt"));
         f.b.players[0].mana.red = 1;
-        CHECK(!play_card(f.b, 0, bolt, {target{1, -1}}));   // no spells while paying
+        CHECK(!play_card(f.b, 0, bolt, {target{1, -1}}));
         f.b.players[0].mana.red = 0;
         CHECK(!choose_mana_payment(f.b, 1, request->request_id, pay));
         CHECK(apply_game_action(f.b, {0, payment_action{request->request_id, pay}}));
@@ -80,8 +74,6 @@ void test_unless_pays(const std::vector<card>& deck, const std::vector<card>& al
     }
 }
 
-// Mana abilities used to pay don't run state-based actions mid-resolution (rule 704.3): a player
-// a Talisman takes to 0 life loses only once the counterspell has finished.
 void test_paying_mid_resolution(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     f.lands(0, 1);
@@ -97,7 +89,6 @@ void test_paying_mid_resolution(const std::vector<card>& deck, const std::vector
     CHECK(f.b.step == turn_step::game_over);
 }
 
-// Nothing to ask when the spell can't be countered or has gone.
 void test_unless_pays_not_asked(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int index = put_in_hand(f.b, 0, f.get("Grizzly Bear"));
@@ -126,7 +117,7 @@ void test_countered_destinations(const std::vector<card>& deck, const std::vecto
         CHECK(f.b.players[0].hand.size() == hand + 1 && f.in(f.b.players[0].hand, "Lightning Bolt"));
         CHECK(f.in(f.b.players[1].graveyard, "Tidal Refusal"));
     }
-    {   // unless pays, then exile; a creature spell isn't a legal target
+    {
         fixture f(deck, all);
         CHECK(f.cast_and_answer("Lightning Bolt", "Banishing Toll"));
         const auto request = mana_payment_for(f.b, 0);
@@ -136,7 +127,7 @@ void test_countered_destinations(const std::vector<card>& deck, const std::vecto
         fixture g(deck, all);
         CHECK(!g.cast_and_answer("Grizzly Bear", "Banishing Toll"));
     }
-    {   // Flashback's exile wins over "put it on top of its owner's library".
+    {
         fixture f(deck, all);
         const int echo = put_in_hand(f.b, 0, f.get("Emberline Echo"));
         CHECK(engine_detail::move_card(f.b, f.b.players[0].hand[echo].id, {zone::graveyard}));
@@ -150,7 +141,7 @@ void test_countered_destinations(const std::vector<card>& deck, const std::vecto
         CHECK(play_card(f.b, 1, rebuke, {aimed}) && pass_pair(f.b));
         CHECK(f.in(f.b.exile, "Emberline Echo") && f.b.players[0].library.back().source->card_name != "Emberline Echo");
     }
-    {   // An uncounterable spell stays on the stack and resolves.
+    {
         fixture f(deck, all);
         const int index = put_in_hand(f.b, 0, f.get("Lightning Bolt"));
         f.b.players[0].mana.red = 1;
@@ -168,7 +159,7 @@ void test_countered_destinations(const std::vector<card>& deck, const std::vecto
 }
 
 void test_return_to_hand(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // A spell goes back to its owner's hand, even one that can't be countered.
+    {
         fixture f(deck, all);
         const int index = put_in_hand(f.b, 0, f.get("Lightning Bolt"));
         f.b.players[0].mana.red = 1;
@@ -181,8 +172,7 @@ void test_return_to_hand(const std::vector<card>& deck, const std::vector<card>&
         CHECK(play_card(f.b, 1, gust, {aimed}) && pass_pair(f.b));
         CHECK(f.b.priority.stack.empty() && f.in(f.b.players[0].hand, "Lightning Bolt") && f.b.players[1].life == 20);
     }
-    {   // A creature goes to its owner's hand untapped, as a new object, even from another
-        // player's control.
+    {
         fixture f(deck, all);
         const int index = put_on_battlefield(f.b, 1, f.get("Grizzly Bear"));
         auto& bear = f.b.players[1].battlefield[index];

@@ -5,12 +5,10 @@
 void run_cube_catalog_tests() {
     std::cout << "SQL cube registry and gameplay eligibility\n";
     const auto registry = load_cube_catalog("cards.db");
-    CHECK(registry.size() == 662);   // CubeList.txt's 552 and CubeAdditions.txt's 110
+    CHECK(registry.size() == 662);
     std::set<std::string> identities;
     std::set<std::string> linked;
     int last_line = 0;
-    // One load for all of them: load_card reads the whole database each call. It is still used for the cards
-    // listed by another name than their own, which it finds through the registry.
     const auto all = load_all_cards("cards.db");
     const auto by_name = [&](const std::string& name) {
         for (const card& c : all)
@@ -22,10 +20,8 @@ void run_cube_catalog_tests() {
         CHECK(row.source_line > last_line && row.oracle_id.size() == 36 && !row.reference_url.empty());
         last_line = row.source_line;
         if (row.gameplay_card_id) {
-            // Cube cards use ID 1000 + their number: their CubeList.txt line, or 598 + their CubeAdditions.txt line.
             CHECK(*row.gameplay_card_id == 1000 + row.source_line);
             linked.insert(row.canonical_name);
-            // A card with a second face is named for both ("Brazen Borrower // Petty Theft").
             const card loaded = by_name(row.list_name);
             CHECK(loaded.id == *row.gameplay_card_id);
             CHECK((loaded.face_card ? loaded.card_name + " // " + loaded.face_card->card_name : loaded.card_name) ==
@@ -33,7 +29,6 @@ void run_cube_catalog_tests() {
         }
     }
     CHECK(identities.size() == registry.size());
-    // Every playable cube card has a behaviour test, and every tested card is playable.
     std::vector<std::string> all_tested = cube_cards_with_tests;
     all_tested.insert(all_tested.end(), cube_stage1_cards_with_tests.begin(), cube_stage1_cards_with_tests.end());
     all_tested.insert(all_tested.end(), cube_stage1b_cards_with_tests.begin(), cube_stage1b_cards_with_tests.end());
@@ -111,7 +106,7 @@ void run_cube_catalog_tests() {
     const auto alias = std::find_if(registry.begin(), registry.end(), [](const auto& row) {
         return row.list_name != row.canonical_name && !row.gameplay_card_id;
     });
-    if (alias == registry.end()) return;   // every card listed by another name is playable
+    if (alias == registry.end()) return;
     bool rejected = false;
     try {
         load_card("cards.db", alias->list_name);
