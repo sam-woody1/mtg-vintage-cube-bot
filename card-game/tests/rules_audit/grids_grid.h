@@ -2,7 +2,7 @@
 using CC = cost_choice;
 struct Way {
   std::string name; bool alt = true; std::optional<mana_cost> fixed{}; int exiles = 0; bool land = false; int inc = 0, red = 0; bool lifemv = false, any = false, hand = false, during = false, own = false, frontonly = false;
-  std::function<bool(const card& whole, const card& face, int x, int id)> fits; std::function<int(G&, const std::string&)> place; bool perm = false, gyard = false; char dest = 'g';   // g graveyard, x exile
+  std::function<bool(const card& whole, const card& face, int x, int id)> fits; std::function<int(G&, const std::string&)> place; bool perm = false, gyard = false; char dest = 'g';
 };
 inline int card_action(const card& c, effect_action a) { for (auto& e : c.effects) if (e.action == a && e.event == effect_event::activated) return e.ability_index; return 0; }
 inline mana_cost gen(int n) { mana_cost m; m.generic_cost = n; return m; }
@@ -26,7 +26,6 @@ inline bool cond(const Battle& b, const cost_option& o) { switch (o.condition) {
 inline void cell(G& g, const Way& w, const std::string& name, int id, int tax, Stat& st, bool verbose) {
   const Battle base = g.b; const card whole = FACE(g, name); const bool splitc = whole.face == face_kind::split;
   std::string line; const auto flag = [&](const std::string& s) { line += " | " + s; ++st.flags; };
-  // offered
   std::map<Sig, int> off; g.b.players[0].mana = lots(); for (auto& a : legal_game_actions(g.b)) { const CC* c = nullptr; int o = 0; if (auto* p = std::get_if<play_action>(&a.payload)) { c = &p->choice; o = p->object_id; } else if (auto* p = std::get_if<graveyard_cast_action>(&a.payload)) { c = &p->choice; o = p->object_id; } else if (auto* p = std::get_if<permitted_cast_action>(&a.payload)) { c = &p->choice; o = p->object_id; } if (c && o == id && c->splice_ids.empty()) ++off[sigof(*c)]; }
   std::set<Sig> legalsigs, seen;
   for (int f = 0; f < 2; ++f) {
@@ -46,7 +45,6 @@ inline void cell(G& g, const Way& w, const std::string& name, int id, int tax, S
       if (x && !xs && !face.x_life_cost) ok = false; if (k && km.x_count && !x) ok = false;
       if (!w.fits(whole, d, xs ? x : countx ? 0 : 0, id)) ok = false; if (f && w.frontonly) ok = false; if (!w.during && (base.active_player != 0 || !base.priority.stack.empty()) && !d.has_type(card_type::instant) && !d.has_keyword(keyword::flash) && !d.has_keyword(keyword::flash_sacrifice)) ok = false;
       CC c; c.adventure = f && whole.face == face_kind::adventure; c.back_face = f && castable_back(whole.face); c.option = o; c.kicked = k; c.buyback = bu; c.replicate = r; c.additional_choice = add; c.x = x;
-      // fill
       auto req = d.additional_sacrifices; int di = w.land ? 1 : 0, ex = esc, li = 0; const auto ad = [&](const additional_cost& a) { if (a.kind == additional_cost_kind::sacrifice) req.push_back({a.filter, false}); else if (a.kind == additional_cost_kind::discard) di += a.amount; else if (a.kind == additional_cost_kind::exile_graveyard) ex += a.amount; else li += a.amount; };
       for (auto& a : d.additional_costs) ad(a); for (auto& a : d.additional_choices) if (a.position == add) ad(a); if (opt) { for (int i = 0; i < opt->sacrifice; ++i) req.push_back({opt->sacrifice_filter, false}); li += opt->life; }
       if (face.x_life_cost) li += x; if (w.lifemv) li += face.cost.mana_value();

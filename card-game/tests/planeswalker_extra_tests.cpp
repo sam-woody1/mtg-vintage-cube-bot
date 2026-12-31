@@ -1,6 +1,3 @@
-// Engine tests for the Stage 7 part 6 (lane P) mechanics the remaining planeswalkers need:
-// exchanging control (rule 701.12b), "becomes a <creature type>" (rule 205.1b), and the
-// 'colored', 'colorless' and keyword target filter terms. Fixture cards 500-519.
 #include "continuous_effects.h"
 #include "effects.h"
 #include "game_actions.h"
@@ -48,13 +45,13 @@ void test_exchange_control(const std::vector<card>& deck, const std::vector<card
         const int bear = f.field(0, "Grizzly Bear");
         const int charger = f.field(1, "Tusked Charger");
         const mana_pool blue = pool_of(0, 1, 0, 0, 0, 1);
-        CHECK(f.start(0, "Swap Rune", blue, {at(charger), at(bear)}) == 0);   // yours first
+        CHECK(f.start(0, "Swap Rune", blue, {at(charger), at(bear)}) == 0);
         CHECK(f.cast("Swap Rune", blue, {at(bear), at(charger)}));
         CHECK(f.controller(bear) == 1 && f.controller(charger) == 0 && f.index_of(0, charger) >= 0 &&
               f.index_of(1, bear) >= 0);
         CHECK(f.b.priority.stack.empty());
     }
-    {   // One target gone: nothing is exchanged (rule 701.12b).
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int charger = f.field(1, "Tusked Charger");
@@ -64,14 +61,13 @@ void test_exchange_control(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         CHECK(!find_permanent(f.b, other) && f.controller(bear) == 0 && f.controller(charger) == 1);
     }
-    {   // Both now controlled by the same player: nothing happens.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int charger = f.field(1, "Tusked Charger");
         CHECK(f.start(0, "Swap Rune", pool_of(0, 1, 0, 0, 0, 1), {at(bear), at(charger)}) > 0);
         CHECK(engine_detail::change_control(f.b, charger, 0));
         resolve_pending(f.b);
-        // The Charger is no longer "a creature an opponent controls": its target is illegal.
         CHECK(f.controller(bear) == 0 && f.controller(charger) == 0);
     }
 }
@@ -83,7 +79,6 @@ void test_creature_types(const std::vector<card>& deck, const std::vector<card>&
     CHECK((f.subtypes(raider) == std::vector<std::string>{"Human", "Warrior"}));
     CHECK(f.cast("Beast Mask", pool_of(0, 0, 0, 0, 1, 0), {at(raider)}));
     CHECK((f.subtypes(raider) == std::vector<std::string>{"Beast"}));
-    // Artifact and land types stay (a Food Elk); a creature type is replaced.
     const int food = f.token(0, "Food");
     continuous_effect elk;
     elk.target_id = food;
@@ -113,9 +108,8 @@ void test_filter_terms(const std::vector<card>& deck, const std::vector<card>& a
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int charger = f.field(1, "Tusked Charger");
-        CHECK(f.start(0, "Keen Shot", red, {at(bear)}) == 0);   // no trample or haste
+        CHECK(f.start(0, "Keen Shot", red, {at(bear)}) == 0);
         CHECK(f.cast("Keen Shot", red, {at(charger)}) && find_permanent(f.b, charger)->damage_marked == 2);
-        // Its keywords as they are now: a granted haste counts.
         continuous_effect haste;
         haste.target_id = bear;
         haste.change.operation = continuous_operation::grant_keyword;
@@ -141,12 +135,10 @@ void test_search_into_exile(const std::vector<card>& deck, const std::vector<car
     CHECK(choose_library_card(f.b, 0, view->request_id, mox));
     CHECK(choose_library_card(f.b, 0, view->request_id, sol));
     CHECK(choose_library_card(f.b, 0, view->request_id, jet));
-    // Every match picked: it still waits for the searcher to stop.
     const auto again = library_search_for(f.b, 0);
     CHECK(again && again->options.empty());
     CHECK(choose_library_card(f.b, 0, view->request_id, std::nullopt));
     CHECK(f.b.exile.size() == 3 && f.b.players[0].library.size() == size - 3 && f.b.cast_permissions.size() == 3);
-    // Cast with its mana cost paid (not free).
     int sol_exiled = 0;
     for (const auto& each : f.b.exile)
         if (each.source->card_name == "Sol Ring") sol_exiled = each.id;
@@ -165,7 +157,7 @@ void test_sacrifice_reflexive(const std::vector<card>& deck, const std::vector<c
         f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
         return apply_game_action(f.b, {0, activate_action{pyre, 1, {}, {}}}) && pass_pair(f.b);
     };
-    {   // A Warrior (Choosing Raider, 2/2) pumped to 4/4: 4 damage, 4 life, from its last power.
+    {
         fixture f(deck, all);
         const int pyre = f.field(0, "Offering Pyre");
         const int raider = f.field(0, "Choosing Raider");
@@ -179,16 +171,16 @@ void test_sacrifice_reflexive(const std::vector<card>& deck, const std::vector<c
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == 16 && f.b.players[0].life == 24 && find_permanent(f.b, bear));
     }
-    {   // Not a Warrior: damage only.
+    {
         fixture f(deck, all);
         const int pyre = f.field(0, "Offering Pyre");
         f.field(0, "Grizzly Bear");
-        CHECK(use(f, pyre));   // the only creature: sacrificed without a choice
+        CHECK(use(f, pyre));
         CHECK(choose_trigger(f.b, 0, 0, {player(1)}));
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == 18 && f.b.players[0].life == 20);
     }
-    {   // Nothing sacrificed: no "when you do".
+    {
         fixture f(deck, all);
         const int pyre = f.field(0, "Offering Pyre");
         CHECK(use(f, pyre));
@@ -210,7 +202,6 @@ void test_mana_trigger_and_emblem(const std::vector<card>& deck, const std::vect
         };
         CHECK(tap(mountain).red == 3);
         CHECK(tap(forest).total() == 1);
-        // A Forest that is also a Mountain now counts.
         continuous_effect both;
         both.target_id = forest;
         both.change.operation = continuous_operation::add_subtype;
@@ -218,9 +209,8 @@ void test_mana_trigger_and_emblem(const std::vector<card>& deck, const std::vect
         both.expires_at_cleanup = false;
         CHECK(add_continuous_effect(f.b, both));
         find_permanent(f.b, forest)->tapped = false;
-        const auto mixed = tap(forest);   // its {G}, and {R}{R} more
+        const auto mixed = tap(forest);
         CHECK(mixed.green == 1 && mixed.red == 2);
-        // Without its abilities, nothing extra.
         continuous_effect silence;
         silence.target_id = chanter;
         silence.change.operation = continuous_operation::remove_abilities;

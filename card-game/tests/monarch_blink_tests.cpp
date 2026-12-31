@@ -1,9 +1,3 @@
-// Engine tests for the monarch (rule 724: become_monarch, its end-step draw and combat-damage
-// triggers, condition 'monarch', trigger rules 'you_attacked' and 'attacked', link
-// 'until_opponent_monarch'), amount_from 'recipient_hand', grant_trigger from a spell and about
-// one creature, once-per-batch combat damage triggers, create_linked_token, exile_return,
-// condition 'it_returned_to_you', and domain (domain_cost_reduction, stats_equal_domain).
-// Fixture cards 360-372.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "monarch.h"
@@ -33,7 +27,6 @@ struct fixture : game_fixture {
         for (int id : ids) indexes.push_back(index_of(who, id));
         return declare_attackers(b, indexes, planeswalkers);
     }
-    // Declares the attack, resolves its triggers, declares no blocks and deals combat damage.
     void attack_unblocked(int who, const std::vector<int>& ids, const std::vector<int>& planeswalkers = {}) {
         CHECK(attack(who, ids, planeswalkers));
         resolve_pending(b);
@@ -41,12 +34,9 @@ struct fixture : game_fixture {
         CHECK(declare_blockers(b, {}));
         advance_to(b, turn_step::end_combat);
     }
-    // Player 0 casts a permanent spell and it resolves; its enters trigger waits for its targets.
     bool spell(const std::string& name, const mana_pool& pool) {
         return start(0, name, pool) != 0 && pass_pair(b);
     }
-    // Puts the first waiting trigger on the stack with these targets ({}: its one "up to one"
-    // target left unchosen) and resolves everything.
     bool aim(std::vector<target> targets) {
         if (targets.empty()) targets.push_back(target{});
         const int chooser = trigger_choice_player(b);
@@ -69,7 +59,6 @@ struct fixture : game_fixture {
         find_permanent(b, id)->counters["loyalty"] = loyalty;
         return id;
     }
-    // Outside the game's own flow, so its triggers are handed out here.
     void destroy(int id) {
         engine_detail::move_battlefield_to_graveyard(b, {id});
         engine_detail::grant_priority(b, b.active_player);
@@ -84,13 +73,13 @@ const std::string rules_card = "The Monarch";
 
 void test_monarch(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "monarch";
-    {   // Nobody is the monarch until an effect says so.
+    {
         fixture f(deck, all);
         report(f.b.monarch == -1, name, "a game starts with no monarch");
         advance_to(f.b, turn_step::end);
         report(f.waiting_from(rules_card) == 0, name, "no monarch, no draw");
     }
-    {   // become_monarch; the monarch draws at the beginning of their own end step.
+    {
         fixture f(deck, all);
         report(f.cast("Crown Bearer", pool_of(1, 0, 0, 0, 0, 1)) && f.b.monarch == 0, name, "you become the monarch");
         f.hand_of(0, 0);
@@ -106,7 +95,7 @@ void test_monarch(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.active_player == 1 && f.waiting_from(rules_card) == 0, name, "not at another player's end step");
         report(f.b.monarch == 0, name, "still the monarch");
     }
-    {   // Combat damage to the monarch: the creature's controller becomes the monarch.
+    {
         fixture f(deck, all);
         engine_detail::become_monarch(f.b, 0);
         const int bear = f.field(1, "Grizzly Bear");
@@ -125,7 +114,7 @@ void test_monarch(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.b.players[1].hand.size() == 1, name, "the new monarch draws at their end step");
     }
-    {   // A creature that hits a planeswalker leaves the monarch alone.
+    {
         fixture f(deck, all);
         engine_detail::become_monarch(f.b, 0);
         const int bear = f.field(1, "Grizzly Bear");
@@ -147,7 +136,7 @@ void test_monarch(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.players[1].life == 18 && f.b.monarch == 0 && f.waiting_from(rules_card) == 0, name,
                "the monarch's own creatures change nothing: damage to another player isn't a trigger");
     }
-    {   // Becoming the monarch again does nothing; the other player taking it ends your reign.
+    {
         fixture f(deck, all);
         engine_detail::become_monarch(f.b, 1);
         engine_detail::become_monarch(f.b, 1);
@@ -173,7 +162,7 @@ void test_attacked_monarch(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         report(f.b.players[1].life == 17 && f.b.players[0].life == 20, name, "damage equal to the cards in their hand");
     }
-    {   // An empty hand: no damage.
+    {
         fixture f(deck, all);
         f.field(0, "Throne Guard");
         const int bear = f.field(1, "Grizzly Bear");
@@ -184,7 +173,7 @@ void test_attacked_monarch(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         report(f.b.players[1].life == 20, name, "no cards, no damage");
     }
-    {   // Not the monarch, or the attacker is: nothing triggers.
+    {
         fixture f(deck, all);
         f.field(0, "Throne Guard");
         const int bear = f.field(1, "Grizzly Bear");
@@ -201,7 +190,7 @@ void test_attacked_monarch(const std::vector<card>& deck, const std::vector<card
         CHECK(f.attack(1, {bear}));
         report(f.waiting() == 0, name, "the attacker is the monarch");
     }
-    {   // Only a planeswalker is attacked: that isn't attacking you.
+    {
         fixture f(deck, all);
         f.field(0, "Throne Guard");
         const int bear = f.field(1, "Grizzly Bear");
@@ -213,7 +202,7 @@ void test_attacked_monarch(const std::vector<card>& deck, const std::vector<card
         CHECK(f.attack(1, {bear, bear2}, {walker, walker}));
         report(f.waiting() == 0, name, "attacking only a planeswalker");
     }
-    {   // One at the planeswalker and one at you: once.
+    {
         fixture f(deck, all);
         f.field(0, "Throne Guard");
         const int bear = f.field(1, "Grizzly Bear");
@@ -225,7 +214,7 @@ void test_attacked_monarch(const std::vector<card>& deck, const std::vector<card
         CHECK(f.attack(1, {bear, bear2}, {walker, 0}));
         report(f.waiting_from("Throne Guard") == 1, name, "one creature attacks you: one trigger");
     }
-    {   // Its controller attacking isn't an opponent attacking.
+    {
         fixture f(deck, all);
         const int guard = f.field(0, "Throne Guard");
         engine_detail::become_monarch(f.b, 0);
@@ -254,7 +243,7 @@ void test_until_opponent_monarch(const std::vector<card>& deck, const std::vecto
                name, "an opponent becomes the monarch: it returns under its owner's control");
         report(f.b.linked_exiles.empty(), name, "the link is over");
     }
-    {   // The opponent already being the monarch isn't becoming it.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         engine_detail::become_monarch(f.b, 1);
@@ -266,7 +255,7 @@ void test_until_opponent_monarch(const std::vector<card>& deck, const std::vecto
         engine_detail::become_monarch(f.b, 1);
         report(f.exiled("Grizzly Bear") == 0 && f.count(1, "Grizzly Bear") == 1, name, "taking it back returns it");
     }
-    {   // Through the game's own trigger: combat damage to the monarch.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int other = f.field(1, "Venomhide Brute");
@@ -278,7 +267,7 @@ void test_until_opponent_monarch(const std::vector<card>& deck, const std::vecto
         resolve_pending(f.b);
         report(f.b.monarch == 1 && f.count(1, "Grizzly Bear") == 1, name, "the title changing hands frees it");
     }
-    {   // Becoming the monarch ends only this kind of link.
+    {
         fixture f(deck, all);
         const int brute = f.field(1, "Venomhide Brute");
         CHECK(f.spell("Vault Warden", pool_of(1, 0, 0, 0, 0, 1)));
@@ -325,7 +314,7 @@ void test_granted_object_trigger(const std::vector<card>& deck, const std::vecto
         advance_to(f.b, turn_step::upkeep);
         report(f.b.turn_triggers.empty() && !f.has(a, keyword::trample), name, "both end with the turn");
     }
-    {   // The defending player isn't the monarch.
+    {
         fixture f(deck, all);
         f.field(0, "Arena Mentor");
         const int a = f.field(0, "Grizzly Bear");
@@ -336,7 +325,7 @@ void test_granted_object_trigger(const std::vector<card>& deck, const std::vecto
         CHECK(f.attack(0, {a}));
         report(f.waiting() == 0 && !f.has(a, keyword::trample), name, "attacking a player who isn't the monarch");
     }
-    {   // Attacking the monarch's planeswalker isn't attacking the monarch.
+    {
         fixture f(deck, all);
         f.field(0, "Arena Mentor");
         const int a = f.field(0, "Grizzly Bear");
@@ -348,7 +337,7 @@ void test_granted_object_trigger(const std::vector<card>& deck, const std::vecto
         CHECK(f.attack(0, {a}, {walker}));
         report(f.waiting() == 0, name, "attacking a planeswalker");
     }
-    {   // The target gone as it resolves: no counter and nothing granted.
+    {
         fixture f(deck, all);
         f.field(0, "Arena Mentor");
         const int a = f.field(0, "Grizzly Bear");
@@ -362,7 +351,7 @@ void test_granted_object_trigger(const std::vector<card>& deck, const std::vecto
 
 void test_spell_granted_trigger(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "a spell's granted trigger";
-    {   // Two creatures connect at once: one trigger.
+    {
         fixture f(deck, all);
         const int a = f.field(0, "Grizzly Bear");
         const int b2 = f.field(0, "Grizzly Bear");
@@ -378,7 +367,7 @@ void test_spell_granted_trigger(const std::vector<card>& deck, const std::vector
         resolve_pending(f.b);
         report(f.b.players[0].life == 23 && f.b.players[1].life == 16, name, "gain 3 life once");
     }
-    {   // Two of them: each triggers.
+    {
         fixture f(deck, all);
         const int a = f.field(0, "Grizzly Bear");
         CHECK(f.cast("Rallying Cry", pool_of(0, 0, 0, 1, 0, 0)));
@@ -388,7 +377,7 @@ void test_spell_granted_trigger(const std::vector<card>& deck, const std::vector
         resolve_pending(f.b);
         report(f.b.players[0].life == 26, name, "two spells, two triggers");
     }
-    {   // No damage dealt to a player: nothing. Gone next turn.
+    {
         fixture f(deck, all);
         const int a = f.field(0, "Grizzly Bear");
         const int blocker = f.field(1, "Venomhide Brute");
@@ -402,7 +391,7 @@ void test_spell_granted_trigger(const std::vector<card>& deck, const std::vector
         f.to_attack(1);
         report(f.b.turn_triggers.empty(), name, "\"this turn\" ends");
     }
-    {   // An opponent's creatures aren't "creatures you control".
+    {
         fixture f(deck, all);
         const int theirs = f.field(1, "Grizzly Bear");
         f.to_attack(1);
@@ -417,7 +406,7 @@ void test_linked_token(const std::vector<card>& deck, const std::vector<card>& a
     const std::string name = "create_linked_token";
     {
         fixture f(deck, all);
-        const int brute = f.field(1, "Venomhide Brute");   // mana value 4
+        const int brute = f.field(1, "Venomhide Brute");
         CHECK(f.spell("Vault Warden", pool_of(1, 0, 0, 0, 0, 1)));
         CHECK(f.aim({at(brute)}));
         report(f.exiled("Venomhide Brute") == 1, name, "exiles the target");
@@ -434,7 +423,7 @@ void test_linked_token(const std::vector<card>& deck, const std::vector<card>& a
                name, "a creature token whose own power and toughness are X");
         report(f.exiled("Venomhide Brute") == 1 && f.b.linked_exiles.empty(), name, "the card stays exiled");
     }
-    {   // No target: no card, no token.
+    {
         fixture f(deck, all);
         f.field(1, "Venomhide Brute");
         CHECK(f.spell("Vault Warden", pool_of(1, 0, 0, 0, 0, 1)));
@@ -442,10 +431,9 @@ void test_linked_token(const std::vector<card>& deck, const std::vector<card>& a
         f.destroy(f.first(0, "Vault Warden"));
         resolve_pending(f.b);
         report(f.count(1, "Phantom") == 0 && f.count(0, "Phantom") == 0, name, "nothing exiled, no token");
-        // Not even a 0/0 that dies at once: nothing has left the opponent's battlefield.
         report(f.b.players[1].permanent_left_turn != f.b.turn_number, name, "no token was created and died");
     }
-    {   // The card has left exile: it's no longer "the exiled card".
+    {
         fixture f(deck, all);
         const int brute = f.field(1, "Venomhide Brute");
         CHECK(f.spell("Vault Warden", pool_of(1, 0, 0, 0, 0, 1)));
@@ -455,7 +443,7 @@ void test_linked_token(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         report(f.count(1, "Phantom") == 0, name, "a card that left exile makes no token");
     }
-    {   // An exiled token has ceased to exist.
+    {
         fixture f(deck, all);
         const int squire = engine_detail::create_tokens(f.b, 1, card_ref{f.get("Squire")}, 1).front();
         CHECK(f.spell("Vault Warden", pool_of(1, 0, 0, 0, 0, 1)));
@@ -464,7 +452,7 @@ void test_linked_token(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         report(f.count(1, "Phantom") == 0, name, "an exiled token is gone: no Phantom");
     }
-    {   // Another Warden's card isn't this one's.
+    {
         fixture f(deck, all);
         const int brute = f.field(1, "Venomhide Brute");
         const int bear = f.field(1, "Grizzly Bear");
@@ -483,7 +471,7 @@ void test_linked_token(const std::vector<card>& deck, const std::vector<card>& a
 
 void test_exile_return(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "exile_return";
-    {   // A new object: no counters, untapped, and its enters trigger.
+    {
         fixture f(deck, all);
         const int warden = f.field(0, "Hearth Warden");
         find_permanent(f.b, warden)->counters["+1/+1"] = 2;
@@ -499,7 +487,7 @@ void test_exile_return(const std::vector<card>& deck, const std::vector<card>& a
                "untapped, no counters, summoning sick");
         report(f.b.players[0].life == 23, name, "it entered again: its enters trigger");
     }
-    {   // Under its owner's control.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(engine_detail::change_control(f.b, bear, 0));
@@ -508,12 +496,12 @@ void test_exile_return(const std::vector<card>& deck, const std::vector<card>& a
         report(f.count(1, "Grizzly Bear") == 1 && f.count(0, "Grizzly Bear") == 0, name,
                "returns under its owner's control");
     }
-    {   // A token ceases to exist; no target does nothing.
+    {
         fixture f(deck, all);
         const int squire = engine_detail::create_tokens(f.b, 0, card_ref{f.get("Squire")}, 1).front();
         CHECK(f.spell("Flicker Adept", pool_of(0, 1, 0, 0, 0, 1)));
         CHECK(f.aim({at(squire)}));
-        engine_detail::grant_priority(f.b, 0);   // state-based actions: a token in exile ceases to exist
+        engine_detail::grant_priority(f.b, 0);
         report(f.count(0, "Squire") == 0 && f.b.exile.empty(), name, "a token doesn't come back");
         CHECK(f.spell("Flicker Adept", pool_of(0, 1, 0, 0, 0, 1)));
         report(f.aim({}) && f.count(0, "Flicker Adept") == 2, name, "up to one: no target");
@@ -527,7 +515,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         CHECK(f.attack(0, {shepherd}));
         CHECK(f.aim({at(victim)}));
     };
-    {   // Your own card: it comes back to you, so a counter.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         const int warden = f.field(0, "Hearth Warden");
@@ -544,7 +532,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         report(f.counters(shepherd, "+1/+1") == 1, name, "it entered under your control: a counter");
         report(f.b.players[0].life == 23, name, "and its enters trigger");
     }
-    {   // An opponent's card returns to them: no counter.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         const int bear = f.field(1, "Grizzly Bear");
@@ -554,7 +542,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         report(f.count(1, "Grizzly Bear") == 1 && f.counters(shepherd, "+1/+1") == 0, name,
                "under its owner's control, so no counter");
     }
-    {   // A card you control but don't own returns to its owner.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         const int bear = f.field(1, "Grizzly Bear");
@@ -565,7 +553,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         report(f.count(1, "Grizzly Bear") == 1 && f.count(0, "Grizzly Bear") == 0 &&
                    f.counters(shepherd, "+1/+1") == 0, name, "a stolen creature goes home: no counter");
     }
-    {   // A card you own that an opponent controlled comes back to you.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         const int bear = f.field(0, "Grizzly Bear");
@@ -576,7 +564,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         report(f.count(0, "Grizzly Bear") == 1 && f.counters(shepherd, "+1/+1") == 1, name,
                "your card from their side: a counter");
     }
-    {   // No target: nothing is set up.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         f.to_attack(0);
@@ -584,7 +572,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         CHECK(f.aim({}));
         report(f.b.delayed_triggers.empty(), name, "no target, no delayed trigger");
     }
-    {   // A token never returns.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         const int squire = engine_detail::create_tokens(f.b, 0, card_ref{f.get("Squire")}, 1).front();
@@ -593,7 +581,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         resolve_pending(f.b);
         report(f.count(0, "Squire") == 0 && f.counters(shepherd, "+1/+1") == 0, name, "a token doesn't return: no counter");
     }
-    {   // The card left exile first: nothing returns, no counter.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         const int warden = f.field(0, "Hearth Warden");
@@ -604,7 +592,7 @@ void test_returned_to_you(const std::vector<card>& deck, const std::vector<card>
         report(f.count(0, "Hearth Warden") == 0 && f.counters(shepherd, "+1/+1") == 0, name,
                "a card that left exile isn't returned");
     }
-    {   // The Shepherd is gone: the card still returns.
+    {
         fixture f(deck, all);
         const int shepherd = f.field(0, "Dusk Shepherd");
         const int warden = f.field(0, "Hearth Warden");
@@ -634,7 +622,7 @@ void test_domain(const std::vector<card>& deck, const std::vector<card>& all) {
         report(engine_detail::domain_count(f.b, 0) == 5 && engine_detail::domain_count(f.b, 2) == 0, name,
                "types a land gains count");
     }
-    {   // Cost reduction: {5}{U} less {1} for each type.
+    {
         fixture f(deck, all);
         report(f.start(0, "Fivefold Seal", pool_of(0, 1, 0, 0, 0, 4)) == 0, name, "no types: the full cost");
         f.b.players[0].hand.clear();
@@ -650,7 +638,7 @@ void test_domain(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.cast("Fivefold Seal", pool_of(0, 1, 0, 0, 0, 4)) && f.b.players[0].mana.total() == 1, name,
                "two types: {1} less for each");
     }
-    {   // Five types: only the colored mana is left; a tax is paid first.
+    {
         fixture f(deck, all);
         for (const char* land : {"Forest", "Mountain", "Sablemere Hollow", "Tidewater Flat"}) f.field(0, land);
         report(f.start(0, "Fivefold Seal", pool_of(0, 0, 0, 0, 0, 3)) == 0, name, "the colored mana is never reduced");
@@ -660,7 +648,6 @@ void test_domain(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.start(0, "Fivefold Seal", pool_of(0, 1, 0, 0, 0, 0)) == 0, name, "an increase applies first");
         f.b.players[0].hand.clear();
         report(f.cast("Fivefold Seal", pool_of(0, 1, 0, 0, 0, 1)), name, "{6}{U} less five");
-        // A reduction larger than the generic cost leaves none, never less.
         card cheap = f.get("Fivefold Seal");
         cheap.cost = parse_mana_cost("{1}{U}");
         const int index = put_in_hand(f.b, 0, cheap);
@@ -669,7 +656,7 @@ void test_domain(const std::vector<card>& deck, const std::vector<card>& all) {
         report(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, {}}}), name,
                "{1}{U} (with the tax, {2}{U}) less five is {U}");
     }
-    {   // Power and toughness.
+    {
         fixture f(deck, all);
         const int forest = f.field(0, "Forest");
         f.field(0, "Mountain");

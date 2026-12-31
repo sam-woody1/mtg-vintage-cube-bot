@@ -1,6 +1,3 @@
-// Engine tests for "each player" and "each opponent" instructions. Draws and discard choices go one
-// player at a time in APNAP order (rule 101.4), and the discarded cards then go together; damage,
-// life and mills affect both players at once. Uses original fixture cards.
 #include "game_actions.h"
 #include "test_support.h"
 
@@ -10,7 +7,7 @@ struct fixture {
     const std::vector<card>& all;
     fixture(const std::vector<card>& deck, const std::vector<card>& all_cards)
         : b(started_battle(deck)), all(all_cards) {
-        advance_to(b, turn_step::main1);   // player 0's turn
+        advance_to(b, turn_step::main1);
         b.players[0].mana = b.players[1].mana = {};
     }
     card get(const std::string& name) const { return find_card(all, name); }
@@ -19,7 +16,6 @@ struct fixture {
         for (const auto& name : names) cards.push_back(get(name));
         return ::set_hand(b, player, cards);
     }
-    // Player 1 casts an instant during player 0's turn, so the caster is the nonactive player.
     bool opponent_casts(const std::string& name) {
         const int index = put_in_hand(b, 1, get(name));
         b.players[1].mana = pool_of(0, 1, 1, 1, 0, 1);
@@ -42,8 +38,6 @@ struct fixture {
     }
 };
 
-// The active player chooses first even when the other player cast the spell, and nothing is
-// discarded until both have chosen.
 void test_each_player_discards(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto active = f.set_hand(0, {"Mountain", "Grizzly Bear"});
@@ -53,23 +47,20 @@ void test_each_player_discards(const std::vector<card>& deck, const std::vector<
     const auto first = hand_choice_for(f.b, 0);
     CHECK(first && first->owner == 0 && first->count == 1 && !hand_choice_for(f.b, 1));
     if (!first) return;
-    CHECK(!choose_hand_cards(f.b, 0, first->request_id, {other[0]}));   // not your hand
+    CHECK(!choose_hand_cards(f.b, 0, first->request_id, {other[0]}));
     CHECK(choose_hand_cards(f.b, 0, first->request_id, {active[1]}));
-    // The chosen card stays in hand until every player has chosen.
     CHECK(f.in_hand(0, active[1]) && hand_choice_player(f.b) == 1);
     const auto second = hand_choice_for(f.b, 1);
     CHECK(second && second->owner == 1 && second->request_id != first->request_id);
     if (!second) return;
-    CHECK(!choose_hand_cards(f.b, 1, first->request_id, {other[1]}));   // the old request
+    CHECK(!choose_hand_cards(f.b, 1, first->request_id, {other[1]}));
     CHECK(apply_game_action(f.b, {1, hand_choice_action{second->request_id, {other[1]}}}));
     CHECK(!f.in_hand(0, active[1]) && !f.in_hand(1, other[1]) && f.in_hand(0, active[0]) && f.in_hand(1, other[0]));
     CHECK(f.graveyard_count(0, "Grizzly Bear") == 1 && f.graveyard_count(1, "Divination") == 1);
     CHECK(f.b.priority.stack.empty() && f.graveyard_count(1, "Mutual Purge") == 1);
-    // Discarding your own cards reveals nothing to the other player.
     CHECK(known_hand_cards(f.b, 1).empty() && known_hand_cards(f.b, 0).empty());
 }
 
-// A player with one card (or none) has no choice; their card waits for the other player's choice.
 void test_forced_discard_waits(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto active = f.set_hand(0, {"Mountain"});
@@ -88,8 +79,6 @@ void test_forced_discard_waits(const std::vector<card>& deck, const std::vector<
     CHECK(g.b.priority.stack.empty() && !lone.empty());
 }
 
-// The active player draws first. When their draw stops for a replacement choice, the other
-// player's draw waits for it and then still happens.
 void test_each_player_draws_in_order(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     CHECK(replace_next_draw(f.b, 0, {draw_rule_kind::skip}, "Skip"));
@@ -99,7 +88,7 @@ void test_each_player_draws_in_order(const std::vector<card>& deck, const std::v
     CHECK(f.opponent_casts("Shared Insight"));
     const auto choice = event_choice_for(f.b, 0);
     CHECK(choice && choice->kind == event_choice_kind::draw_replacement);
-    CHECK(f.b.players[1].hand.size() == hand1);   // Shared Insight came and went; nothing drawn yet
+    CHECK(f.b.players[1].hand.size() == hand1);
     if (!choice) return;
     std::size_t vigor = 0;
     while (vigor < choice->options.size() && choice->options[vigor].description.find("Vigor") == std::string::npos) ++vigor;
@@ -120,7 +109,6 @@ void test_each_player_at_once(const std::vector<card>& deck, const std::vector<c
     CHECK(f.b.players[0].life == 18 && f.b.players[1].life == 18);
     CHECK(f.b.players[0].library.size() == library0 - 2 && f.b.players[1].library.size() == library1 - 2);
     CHECK(f.b.players[0].hand.size() == 1 && f.b.players[1].hand.empty());
-    // Two milled, one discarded, plus the spell for its caster.
     CHECK(f.b.players[0].graveyard.size() == 4 && f.b.players[1].graveyard.size() == 3);
 
     fixture g(deck, all);
@@ -128,13 +116,12 @@ void test_each_player_at_once(const std::vector<card>& deck, const std::vector<c
     CHECK(g.b.players[0].life == 22 && g.b.players[1].life == 22 && g.b.priority.stack.empty());
 }
 
-// "Each opponent" in a two-player game is the other player, whoever is active.
 void test_each_opponent(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto mine = f.set_hand(0, {"Mountain", "Forest"});
     const auto theirs = f.set_hand(1, {"Divination", "Grizzly Bear"});
     CHECK(f.cast("Taxing Whisper"));
-    CHECK(hand_choice_player(f.b) == 1);   // they choose their own discard
+    CHECK(hand_choice_player(f.b) == 1);
     const auto view = hand_choice_for(f.b, 1);
     CHECK(view && view->owner == 1 && choose_hand_cards(f.b, 1, view->request_id, {theirs[0]}));
     CHECK(!f.in_hand(1, theirs[0]) && f.in_hand(1, theirs[1]) && f.b.players[1].life == 19);

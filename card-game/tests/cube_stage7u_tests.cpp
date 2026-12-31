@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane R) cube cards: Equipment and attachments.
-// Nettlecyst, Kaldra Compleat, Sword of the Meek, Iron Man Armor, Lion Sash, Thieving Skydiver,
-// Tony Stark, Esika's Chariot, The Fantasticar and Urza's Saga.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -60,7 +57,6 @@ struct fixture : game_fixture {
             return 0;
         return b.priority.stack.empty() ? -1 : b.priority.stack.back().id;
     }
-    // Resolves everything, answering each "you may" with `accept`; how many were asked.
     int settle(bool accept) {
         int asked = 0;
         for (int i = 0; i < 30; ++i) {
@@ -90,8 +86,8 @@ void test_nettlecyst(const std::vector<card>& deck, const std::vector<card>& all
     report(cyst && germ && f.attached(cyst) == germ && f.object(germ)->source->token, name,
            "living weapon: a Germ token, with it attached");
     report(f.power(germ) == 2 && f.toughness(germ) == 2, name, "+1/+1 for each artifact (two) you control");
-    f.field(1, "Sol Ring");   // an opponent's doesn't count
-    f.field(0, "Underworld Breach");   // an enchantment does
+    f.field(1, "Sol Ring");
+    f.field(0, "Underworld Breach");
     report(f.power(germ) == 3 && f.toughness(germ) == 3, name, "and/or enchantment");
     const int bear = f.field(0, "Grizzly Bear");
     report(f.activate(0, cyst, 1, {at(bear)}, pool_of(0, 0, 0, 0, 0, 2)), name, "equip {2}");
@@ -111,7 +107,6 @@ void test_kaldra_compleat(const std::vector<card>& deck, const std::vector<card>
     report(f.power(germ) == 5 && f.toughness(germ) == 5 && f.has(germ, keyword::first_strike) &&
                f.has(germ, keyword::trample) && f.has(germ, keyword::indestructible) && f.has(germ, keyword::haste),
            name, "+5/+5, first strike, trample, indestructible and haste");
-    // Haste: it attacks the turn it was made. A creature it deals combat damage to is exiled.
     const int atraxa = f.field(1, "Atraxa, Grand Unifier");
     f.attack({germ});
     resolve_pending(f.b);
@@ -121,7 +116,6 @@ void test_kaldra_compleat(const std::vector<card>& deck, const std::vector<card>
     report(!f.object(atraxa) && f.in_zone(f.b.exile, "Atraxa, Grand Unifier"), name,
            "the 7/7 blocker survives the damage and is exiled");
     report(f.object(germ) != nullptr, name, "the Germ survives");
-    // The Equipment is the trigger's source: unattached, its old creature has nothing.
     fixture g(deck, all);
     const int bear = g.field(0, "Grizzly Bear");
     const int other = g.field(0, name);
@@ -149,10 +143,8 @@ void test_sword_of_the_meek(const std::vector<card>& deck, const std::vector<car
         f.b.players[0].graveyard.clear();
         const int card_id = add_to_graveyard(f.b, 0, f.get(name));
         (void)card_id;
-        // A 2/2 entering doesn't trigger it.
         report(f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 2, 0)) && f.settle(true) == 0, name,
                "not for a 2/2");
-        // A 1/1 creature you control entering does.
         report(f.cast("Mother of Runes", pool_of(1, 0, 0, 0, 0, 0)), name, "a 1/1 enters");
         report(f.settle(accept) == 1, name, "you may return it");
         const int mother = f.first(0, "Mother of Runes");
@@ -165,7 +157,7 @@ void test_sword_of_the_meek(const std::vector<card>& deck, const std::vector<car
             report(!sword && f.in_zone(f.b.players[0].graveyard, name), name, "declined: it stays");
         }
     }
-    {   // Only from your own graveyard, for your own creatures.
+    {
         fixture f(deck, all);
         f.b.players[1].graveyard.clear();
         add_to_graveyard(f.b, 1, f.get(name));
@@ -188,7 +180,6 @@ void test_iron_man_armor(const std::vector<card>& deck, const std::vector<card>&
     resolve_pending(f.b);
     report(f.attached(armor) == bear && f.power(bear) == 4 && f.toughness(bear) == 3 && f.has(bear, keyword::flying),
            name, "attached: +2/+1 and flying");
-    // {2}: a 0/0 Construct Hero artifact creature with flying, +1/+1 for each artifact you control.
     report(f.activate(0, armor, 1, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "{2}: animate");
     resolve_pending(f.b);
     report(f.creature(armor) && f.power(armor) == 2 && f.toughness(armor) == 2 && f.has(armor, keyword::flying) &&
@@ -196,13 +187,11 @@ void test_iron_man_armor(const std::vector<card>& deck, const std::vector<card>&
                current_has_subtype(f.b, *f.object(armor), "Hero"),
            name, "a 2/2 (two artifacts) Construct Hero with flying");
     report(f.attached(armor) == 0 && f.power(bear) == 2, name, "as a creature it becomes unattached");
-    // Already a creature: nothing happens.
     report(f.activate(0, armor, 1, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "again");
     resolve_pending(f.b);
     report(f.power(armor) == 2 && f.toughness(armor) == 2, name, "if it isn't a creature: no second bonus");
     f.next_upkeep_of(1);
     report(!f.creature(armor), name, "until end of turn");
-    // Equip {2}, as a sorcery.
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
     report(f.activate(0, armor, 2, {at(bear)}, pool_of(0, 0, 0, 0, 0, 2)), name, "equip {2}");
@@ -225,7 +214,6 @@ void test_lion_sash(const std::vector<card>& deck, const std::vector<card>& all)
     resolve_pending(f.b);
     report(f.in_zone(f.b.exile, "Grizzly Bear") && f.counters(sash, "+1/+1") == 1 && f.power(sash) == 2, name,
            "a permanent card: a +1/+1 counter");
-    // Reconfigure {2}: attach to target creature you control, as a sorcery.
     const int bear = f.field(0, "Grizzly Bear");
     report(!f.activate(0, sash, 3, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "unattach only while attached");
     report(!f.activate(0, sash, 2, {at(sash)}, pool_of(0, 0, 0, 0, 0, 2)), name, "not to itself");
@@ -243,7 +231,6 @@ void test_lion_sash(const std::vector<card>& deck, const std::vector<card>& all)
     resolve_pending(f.b);
     report(f.attached(sash) == 0 && f.creature(sash) && f.power(sash) == 3 && f.power(bear) == 2, name,
            "a 3/3 creature again");
-    // Attached, it is unattached when the creature leaves; then it is a creature.
     CHECK(f.activate(0, sash, 2, {at(bear)}, pool_of(0, 0, 0, 0, 0, 2)));
     resolve_pending(f.b);
     engine_detail::grant_priority(f.b, 1);
@@ -254,7 +241,7 @@ void test_lion_sash(const std::vector<card>& deck, const std::vector<card>& all)
 
 void test_thieving_skydiver(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Thieving Skydiver";
-    {   // Kicked with X 1: gains control of an artifact with mana value 1 or less, attaching Equipment.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int boots = f.field(1, "Lavaspur Boots");
@@ -281,7 +268,7 @@ void test_thieving_skydiver(const std::vector<card>& deck, const std::vector<car
                    f.has(diver, keyword::haste) && f.power(bear) == 2,
                name, "gains control of it and attaches it to itself");
     }
-    {   // A non-Equipment artifact isn't attached; with X 2 a mana value 2 artifact can be taken.
+    {
         fixture f(deck, all);
         const int sol = f.field(1, "Sol Ring");
         const int sword = f.field(1, "Sword of the Meek");
@@ -295,7 +282,7 @@ void test_thieving_skydiver(const std::vector<card>& deck, const std::vector<car
         report(f.first(0, "Sol Ring") == sol && f.attached(sol) == 0 && f.first(1, "Sword of the Meek") == sword,
                name, "Sol Ring is taken, not attached");
     }
-    {   // Not kicked: no trigger.
+    {
         fixture f(deck, all);
         f.field(1, "Sol Ring");
         CHECK(f.cast_with(0, name, pool_of(0, 1, 0, 0, 0, 1), {}, {}) > 0);
@@ -336,8 +323,6 @@ void test_tony_stark(const std::vector<card>& deck, const std::vector<card>& all
     report(f.object(tony) && f.object(tony)->source->card_name == "The Invincible Iron Man" && f.power(tony) == 5 &&
                f.has(tony, keyword::flying) && f.has(tony, keyword::haste),
            name, "The Invincible Iron Man: a 5/5 with flying and haste");
-    // At the beginning of combat on your turn: you may put an artifact card from your hand onto the
-    // battlefield; an Equipment is attached to it.
     put_in_hand(f.b, 0, f.get("Skullclamp"));
     put_in_hand(f.b, 0, f.get("Grizzly Bear"));
     advance_to(f.b, turn_step::begin_combat);
@@ -356,7 +341,6 @@ void test_tony_stark(const std::vector<card>& deck, const std::vector<card>& all
     const int on_field = f.first(0, "Skullclamp");
     report(on_field && f.attached(on_field) == tony && f.power(tony) == 6 && f.toughness(tony) == 4, name,
            "Skullclamp, attached to it");
-    // A non-Equipment artifact isn't attached; declining puts nothing.
     f.next_upkeep_of(0);
     put_in_hand(f.b, 0, f.get("Sol Ring"));
     advance_to(f.b, turn_step::begin_combat);
@@ -422,7 +406,7 @@ void test_the_fantasticar(const std::vector<card>& deck, const std::vector<card>
                    current_has_type(f.b, *f.object(construct), card_type::artifact),
                name, "4/4 artifact creatures with flying and haste");
     }
-    {   // Until end of turn; declining the sacrifice keeps it.
+    {
         fixture f(deck, all);
         const int car = f.field(0, name);
         for (int i = 0; i < 4; ++i) {
@@ -433,7 +417,6 @@ void test_the_fantasticar(const std::vector<card>& deck, const std::vector<card>
                "declined: it stays");
         f.next_upkeep_of(1);
         report(!f.creature(car), name, "a creature until end of turn");
-        // An opponent's spells don't count.
         engine_detail::grant_priority(f.b, 1);
         target me;
         me.player_index = 0;
@@ -472,7 +455,6 @@ void test_urzas_saga(const std::vector<card>& deck, const std::vector<card>& all
            name, "a 0/0 artifact Construct, +1/+1 for each artifact you control (two)");
     f.field(0, "Sol Ring");
     report(f.power(construct) == 3, name, "it grows with each artifact");
-    // III: an artifact card with mana cost {0} or {1}, onto the battlefield; then it is sacrificed.
     for (const char* each : {"Walking Ballista", "Portable Hole", "Black Lotus", "Mishra's Bauble", "Grizzly Bear"})
         put_on_library_top(f.b, 0, f.get(each));
     f.next_upkeep_of(1);

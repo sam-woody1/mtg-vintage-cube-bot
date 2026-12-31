@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 6 part 2 cube cards: Equipment and Vehicles.
 #include "abilities.h"
 #include "combat.h"
 #include "continuous_effects.h"
@@ -73,7 +72,6 @@ void test_stoneforge_mystic(const std::vector<card>& deck, const std::vector<car
         CHECK(choose_library_card(f.b, 0, view->request_id, view->options.front().object_id));
         resolve_pending(f.b);
         report(f.named(f.b.players[0].hand, "Skullclamp") == 1, name, "put it into your hand");
-        // {1}{W}, {T}: You may put an Equipment card from your hand onto the battlefield.
         const int mystic = f.first(0, name);
         find_permanent(f.b, mystic)->summoning_sick = false;
         put_in_hand(f.b, 0, f.get("Grizzly Bear"));
@@ -108,13 +106,11 @@ void test_lavaspur_boots(const std::vector<card>& deck, const std::vector<card>&
         report(f.equip(boots, bear, pool_of(0, 0, 0, 0, 0, 1)) && f.attached(boots) == bear, name, "attach");
         report(f.power(bear) == 3 && f.toughness(bear) == 2 && f.has(bear, keyword::haste), name,
                "equipped creature gets +1/+0 and has haste");
-        // Equip only as a sorcery: not with a spell on the stack.
         const int other = f.field(0, "Grizzly Bear");
         CHECK(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(f.field(1, "Grizzly Bear"))}) > 0);
         f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
         report(!f.activate(0, boots, 1, {at(other)}), name, "equip only as a sorcery");
         resolve_pending(f.b);
-        // Ward {1}: an opponent's spell targeting it is countered unless they pay {1}.
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0);
         CHECK(pass_pair(f.b));
@@ -127,7 +123,6 @@ void test_lavaspur_boots(const std::vector<card>& deck, const std::vector<card>&
         report((find_permanent(f.b, bear) == nullptr) == they_pay, name,
                they_pay ? "paid: the Bolt resolves" : "not paid: the Bolt is countered");
     }
-    // Your own spells don't trigger ward.
     fixture f(deck, all);
     f.main_phase();
     const int boots = f.field(0, name);
@@ -148,14 +143,12 @@ void test_skullclamp(const std::vector<card>& deck, const std::vector<card>& all
     report(!f.activate(0, clamp, 1, {at(f.field(1, "Grizzly Bear"))}), name, "equip: target creature you control");
     report(f.equip(clamp, bear, pool_of(0, 0, 0, 0, 0, 1)), name, "equip {1}");
     report(f.power(bear) == 3 && f.toughness(bear) == 1, name, "equipped creature gets +1/-1");
-    // A 1/1 dies at once: draw two.
     const int token = f.field(0, "Pilot");
     report(f.equip(clamp, token, pool_of(0, 0, 0, 0, 0, 1)) && !find_permanent(f.b, token), name,
            "a 1/1 equipped becomes 2/0 and dies");
     report(f.b.players[0].hand.size() == 2, name, "whenever equipped creature dies, draw two cards");
     report(find_permanent(f.b, clamp) && f.attached(clamp) == 0 && f.power(bear) == 2, name,
            "it stays on the battlefield, unattached");
-    // Dying while not equipped: no draw.
     engine_detail::grant_priority(f.b, 1);
     CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0);
     resolve_pending(f.b);
@@ -202,7 +195,6 @@ void test_reckoner_bankbuster(const std::vector<card>& deck, const std::vector<c
     find_permanent(f.b, bank)->tapped = false;
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
     report(!f.activate(0, bank, 1), name, "no charge counter to remove");
-    // Crew 3: the 1/1 Pilot crews as 3.
     const int pilot = f.first(0, "Pilot");
     report(f.power(pilot) == 1 && f.toughness(pilot) == 1 && find_permanent(f.b, pilot)->source->token, name,
            "a 1/1 Pilot token");
@@ -240,7 +232,6 @@ void test_smugglers_copter(const std::vector<card>& deck, const std::vector<card
     if (discard) CHECK(choose_hand_cards(f.b, 0, discard->request_id, {discard->cards.front().object_id}));
     resolve_pending(f.b);
     report(f.b.players[0].hand.size() == 1 && f.b.players[0].graveyard.size() == 1, name, "draw then discard");
-    // Blocks: the same, on the opponent's turn.
     fixture g(deck, all);
     const int theirs = g.field(1, "Grizzly Bear");
     const int blocker = g.field(0, name);

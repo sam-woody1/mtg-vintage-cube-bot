@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 1 (batch c) cube cards: Spectacular Spider-Man, Krang,
-// Sedgemoor Witch, Witherbloom Apprentice, Eagles of the North and Oliphaunt.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "library_search.h"
@@ -40,7 +38,6 @@ struct fixture : game_fixture {
     bool in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // Triggers wait for priority; any with a choice of targets are answered with `targets`.
     void settle(std::vector<target> targets = {}) {
         engine_detail::grant_priority(b, 0);
         for (int i = 0; i < 20; ++i) {
@@ -54,7 +51,6 @@ struct fixture : game_fixture {
             engine_detail::grant_priority(b, 0);
         }
     }
-    // Puts a card into the middle of the player's library; returns its object ID.
     int library(int who, const std::string& name) {
         auto& cards = b.players[who].library;
         auto object = engine_detail::make_card_instance(b, who, get(name));
@@ -67,7 +63,6 @@ struct fixture : game_fixture {
         return view && std::any_of(view->options.begin(), view->options.end(),
                                    [&](const auto& option) { return option.object_id == id; });
     }
-    // Landcycling {1}: the card is discarded and its search offers only cards of `subtype`.
     void landcycle(const std::string& name, const std::string& wanted, const std::string& other1,
                    const std::string& other2) {
         const int good = library(0, wanted);
@@ -89,7 +84,7 @@ struct fixture : game_fixture {
 
 void test_spider_man(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Spectacular Spider-Man";
-    {   // Flash: cast while a spell is on the stack.
+    {
         fixture f(deck, all);
         report(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(1)}) > 0, name, "a spell on the stack");
         report(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) == 0, name, "a non-flash creature can't follow");
@@ -99,7 +94,7 @@ void test_spider_man(const std::vector<card>& deck, const std::vector<card>& all
         report(f.power(spidey) == 3 && f.toughness(spidey) == 2 && !f.has(spidey, keyword::flying), name,
                "a 3/2 without flying");
     }
-    {   // {1}: flying until end of turn.
+    {
         fixture f(deck, all);
         const int spidey = f.field(0, name);
         report(!f.activate(0, spidey, 1), name, "{1} needs mana");
@@ -110,7 +105,7 @@ void test_spider_man(const std::vector<card>& deck, const std::vector<card>& all
         f.next_upkeep_of(1);
         report(!f.has(spidey, keyword::flying), name, "until end of turn");
     }
-    {   // {1}, sacrifice: creatures you control gain hexproof and indestructible until end of turn.
+    {
         fixture f(deck, all);
         const int spidey = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -145,7 +140,6 @@ void test_krang(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!f.has(bear, each), name, "not a non-artifact creature");
         report(!f.has(theirs, each), name, "not the opponent's artifact creatures");
     }
-    // Haste: Krang attacks the turn he arrives.
     advance_to(f.b, turn_step::declare_attackers);
     report(apply_game_action(f.b, {0, attack_action{{krang}}}), name, "haste: attacks at once");
     engine_detail::move_card(f.b, krang, {zone::exile});
@@ -154,7 +148,7 @@ void test_krang(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_sedgemoor_witch(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Sedgemoor Witch";
-    {   // Magecraft: an instant or a sorcery you cast makes a Pest.
+    {
         fixture f(deck, all);
         report(f.cast(name, pool_of(0, 0, 1, 0, 0, 2)), name, "cast for {2}{B}");
         const int witch = f.first(0, name);
@@ -175,14 +169,12 @@ void test_sedgemoor_witch(const std::vector<card>& deck, const std::vector<card>
         report(f.power(pest) == 1 && f.toughness(pest) == 1 &&
                colors == (static_cast<color_mask>(card_color::black) | static_cast<color_mask>(card_color::green)),
                name, "a 1/1 black and green Pest");
-        // The opponent's instant: no Pest.
         engine_detail::grant_priority(f.b, 1);
         report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) > 0, name, "opponent casts");
         engine_detail::grant_priority(f.b, 1);
         report(trigger_choice_player(f.b) < 0 && f.b.priority.pending.empty(), name, "not the opponent's spells");
         resolve_pending(f.b);
         report(f.count(0, "Pest") == 2, name, "still two Pests");
-        // When the Pest dies, you gain 1 life. Not when it is exiled.
         const int life = f.b.players[0].life;
         engine_detail::move_card(f.b, pest, {zone::graveyard});
         f.settle();
@@ -191,7 +183,6 @@ void test_sedgemoor_witch(const std::vector<card>& deck, const std::vector<card>
         f.settle();
         report(f.b.players[0].life == life + 1 && f.count(0, "Pest") == 0, name, "exiled: no life");
     }
-    // Ward—Pay 3 life: the opponent's spell is countered unless they pay.
     for (const bool pay : {true, false}) {
         fixture f(deck, all);
         const int witch = f.field(0, name);
@@ -210,7 +201,7 @@ void test_sedgemoor_witch(const std::vector<card>& deck, const std::vector<card>
         report((find_permanent(f.b, witch) == nullptr) == pay, name,
                pay ? "paid: the Bolt resolves" : "declined: the Bolt is countered");
     }
-    {   // Your own spells aren't taxed.
+    {
         fixture f(deck, all);
         const int witch = f.field(0, name);
         report(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(witch)}) > 0, name, "you target her");
@@ -275,7 +266,7 @@ void test_oliphaunt(const std::vector<card>& deck, const std::vector<card>& all)
         const int cast = f.first(0, name);
         report(f.power(cast) == 6 && f.toughness(cast) == 4 && f.has(cast, keyword::trample), name, "a 6/4 trampler");
     }
-    {   // Whenever it attacks, another target creature you control gets +2/+0 and trample.
+    {
         fixture f(deck, all);
         const int oliphaunt = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");

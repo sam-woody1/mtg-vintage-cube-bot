@@ -91,7 +91,6 @@ std::vector<int> known_library_cards(const Battle& b, int viewer, int owner) {
     const auto& library = b.players[owner].library;
     const auto& seen = b.players[owner].library_seen_by[viewer];
     std::vector<int> ids;
-    // Lane Y (Bolas's Citadel): "You may look at the top card of your library any time."
     const bool top = viewer == owner && !library.empty() && may_look_at_library_top(b, viewer);
     for (auto it = library.rbegin(); it != library.rend(); ++it)
         if ((top && it == library.rbegin()) || std::find(seen.begin(), seen.end(), it->id) != seen.end())
@@ -102,7 +101,7 @@ std::vector<int> known_library_cards(const Battle& b, int viewer, int owner) {
 void engine_detail::reveal_hand(Battle& b, int viewer, int owner) {
     if (viewer == owner) return;
     auto& seen = b.players[owner].hand_seen_by_opponent;
-    seen.clear();   // cards that left the hand are new objects; the whole hand is known now
+    seen.clear();
     for (const auto& object : b.players[owner].hand) seen.push_back(object.id);
 }
 
@@ -118,7 +117,7 @@ bool engine_detail::start_hand_discard(Battle& b, int chooser, int owner, int co
         b.priority.resolving->choice = request;
         return true;
     }
-    if (picks == ids.size()) {   // no choice to make
+    if (picks == ids.size()) {
         hold(b, ids);
         return false;
     }
@@ -130,7 +129,6 @@ bool engine_detail::start_hand_discard(Battle& b, int chooser, int owner, int co
 bool engine_detail::start_hand_put(Battle& b, int owner, int count, const target_filter& filter) {
     const auto ids = eligible_ids(b, owner, filter);
     if (ids.empty() || count <= 0) return false;
-    // "May": even with few eligible cards, putting none is a choice.
     b.priority.resolving->choice = hand_choice_request{
         b.priority.next_search_id++, owner, owner, std::min(count, static_cast<int>(ids.size())), filter, true};
     return true;
@@ -140,7 +138,7 @@ bool engine_detail::start_hand_to_library(Battle& b, int owner, int count) {
     const auto ids = eligible_ids(b, owner, {});
     const auto picks = std::min(ids.size(), static_cast<std::size_t>(std::max(count, 0)));
     if (picks == 0) return false;
-    if (ids.size() == 1) {   // one card, one order
+    if (ids.size() == 1) {
         hold(b, ids);
         return false;
     }

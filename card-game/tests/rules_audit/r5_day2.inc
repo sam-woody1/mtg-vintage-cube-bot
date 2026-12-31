@@ -4,7 +4,6 @@ int probe(){
    for(int t=0;t<8&&!kj;t++){ g.pass_turn_to(0); kj=g.first(0,"Reflection of Kiki-Jiki"); } for(auto&p:g.b.players[0].battlefield) p.summoning_sick=false; g.lots(0); g.act(0,{"activate "+to_string(kj)+"<",to_string(s)+"<"}); g.run();
    int tok=0; for(auto&p:g.b.players[0].battlefield) if(p.source->token&&p.source->card_name=="Storm-Charged Slasher") tok=p.id; EXPECT(tok,"night: token Slasher"); 
    for(int i=0;i<2;i++){int b1=g.hand(0,"Grizzly Bear"); g.lots(0); EXPECT(apply_game_action(g.b,{0,play_action{b1}}),"cast"); g.run();} 
-   // the token would be sacrificed at end step: give it no matter; look at an ordinary copy instead (Metamorph)
    int m=g.hand(0,"Phyrexian Metamorph"); g.lots(0); EXPECT(apply_game_action(g.b,{0,play_action{m}}),"cast Metamorph"); for(int i=0;i<10;i++){ if(g.who()==0&&!g.legal_pass()) break; g.step1(); } if(auto v=zone_choice_for(g.b,0)) for(size_t i=0;i<v->options.size();++i) if(v->options[i].source_id==s) { apply_game_action(g.b,{0,replacement_action{v->id,(int)i+1}}); break; } g.dump(0,"metamorph"); g.act(0,{to_string(s)}) ; g.run(); g.dump(0,"after");
    int mm=0; for(auto&p:g.b.players[0].battlefield) { if(p.id!=s&&p.source->card_name=="Storm-Charged Slasher"&&!p.source->token) mm=p.id; } EXPECT(mm,"Metamorph is a Slasher"); 
    g.pass_turn_to(1); EXPECT(face(g,s)=="Reckless Stormseeker","day: original flips"); cout<<"  metamorph now "<<face(g,mm)<<"\n"; EXPECT(face(g,mm)=="Storm-Charged Slasher","a single-faced card copying the Slasher can't transform"); }

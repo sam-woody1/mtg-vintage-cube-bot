@@ -1,6 +1,3 @@
-// Engine tests for transforming cards with planeswalker back faces: exile_return_transformed,
-// graveyard_at_least, until_your_next_turn, target_card_matches, emblems, half_library,
-// once_per_batch, reflexive triggers and sacrifice_unchosen. Fixture cards 186-190.
 #include "continuous_effects.h"
 #include "effects.h"
 #include "event_choice.h"
@@ -46,8 +43,6 @@ struct fixture : game_fixture {
         const auto& zone = b.players[who].hand;
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // Ember Apprentice loots with `graveyard` cards already there (and an empty hand, so the
-    // discard needs no choice). Returns the Apprentice's object ID.
     int loot(int graveyard) {
         b.players[0].graveyard.clear();
         for (int i = 0; i < graveyard; ++i) add_to_graveyard(b, 0, get("Mountain"));
@@ -56,14 +51,12 @@ struct fixture : game_fixture {
         CHECK(activate(0, apprentice, 1));
         return apprentice;
     }
-    // Ember Adept, returned transformed by its front's ability. Returns its object ID.
     int adept() {
         loot(2);
         resolve_pending(b);
         b.players[0].hand.clear();
         return first(0, "Ember Adept");
     }
-    // Hound Marshal, returned transformed when a Hound died. Returns its object ID.
     int marshal() {
         field(0, "Hound Keeper");
         const int hound = field(0, "Hound");
@@ -71,7 +64,6 @@ struct fixture : game_fixture {
         answer_optional(true);
         return first(0, "Hound Marshal");
     }
-    // Resolves until the "you may" is asked, answers it, then resolves the rest.
     void answer_optional(bool accept) {
         engine_detail::grant_priority(b, 0);
         resolve_pending(b);
@@ -82,38 +74,36 @@ struct fixture : game_fixture {
 };
 
 void test_exile_return_transformed(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Two cards in the graveyard before the loot: three after it, so it returns transformed.
+    {
         fixture f(deck, all);
         const int apprentice = f.loot(2);
         resolve_pending(f.b);
         const int adept = f.first(0, "Ember Adept");
         CHECK(adept > 0 && adept != apprentice && !find_permanent(f.b, apprentice));
         CHECK(adept > 0 && find_permanent(f.b, adept) && find_permanent(f.b, adept)->transformed);
-        // A new object with the back face's printed loyalty, under its owner's control.
         CHECK(f.loyalty(adept) == 5 && f.count(0, "Ember Apprentice") == 0);
         CHECK(f.b.players[0].graveyard.size() == 3 && f.b.exile.empty());
-        // A new object can use a loyalty ability this turn.
         CHECK(adept > 0 && f.activate(0, adept, 1, {at(f.field(1, "Grizzly Bear"))}));
     }
-    {   // One card short: no exile.
+    {
         fixture f(deck, all);
         const int apprentice = f.loot(1);
         resolve_pending(f.b);
         CHECK(find_permanent(f.b, apprentice) && f.count(0, "Ember Adept") == 0);
         CHECK(f.b.players[0].graveyard.size() == 2 && f.b.exile.empty());
     }
-    {   // Gone before it resolves: nothing is exiled and nothing returns (rule 400.7).
+    {
         fixture f(deck, all);
         const int apprentice = f.loot(2);
         engine_detail::move_card(f.b, apprentice, {zone::hand});
         resolve_pending(f.b);
         CHECK(f.count(0, "Ember Adept") == 0 && f.in_hand(0, "Ember Apprentice") && f.b.exile.empty());
     }
-    {   // Already transformed when it resolves: the same object no longer has that face up.
+    {
         fixture f(deck, all);
         const int apprentice = f.loot(2);
         CHECK(engine_detail::transform_permanent(f.b, apprentice));
-        find_permanent(f.b, apprentice)->counters["loyalty"] = 1;   // a planeswalker now: keep it alive
+        find_permanent(f.b, apprentice)->counters["loyalty"] = 1;
         resolve_pending(f.b);
         CHECK(find_permanent(f.b, apprentice) && f.b.exile.empty());
     }
@@ -123,19 +113,15 @@ void test_until_your_next_turn(const std::vector<card>& deck, const std::vector<
     fixture f(deck, all);
     const int adept = f.adept();
     const int bear = f.field(1, "Grizzly Bear");
-    // +1: up to one target creature gets -2/-0 until your next turn.
     CHECK(f.activate(0, adept, 1, {at(bear)}));
     resolve_pending(f.b);
     CHECK(f.loyalty(adept) == 6 && f.power(bear) == 0);
-    // Past this turn's cleanup and through the opponent's whole turn.
     f.next_upkeep_of(1);
     CHECK(f.power(bear) == 0);
     advance_to(f.b, turn_step::end);
     CHECK(f.power(bear) == 0);
-    // It ends as its controller's next turn begins.
     f.next_upkeep_of(0);
     CHECK(f.power(bear) == 2);
-    // With no target chosen, it still resolves.
     advance_to(f.b, turn_step::main1);
     CHECK(f.activate(0, adept, 1, {target{}}));
     resolve_pending(f.b);
@@ -148,7 +134,6 @@ void test_green_card_check(const std::vector<card>& deck, const std::vector<card
         const int adept = f.adept();
         const std::string returned = green ? "Tonic Ration" : "Lightning Bolt";
         const int card = add_to_graveyard(f.b, 0, f.get(returned));
-        // -2: return target instant or sorcery card; if it's a green card, add one mana of any color.
         CHECK(f.activate(0, adept, 2, {card_in_graveyard(card)}));
         engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b);
@@ -167,13 +152,12 @@ void test_green_card_check(const std::vector<card>& deck, const std::vector<card
 }
 
 void test_emblems(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // -3: an emblem with "Whenever you cast a spell, target opponent loses 1 life."
+    {
         fixture f(deck, all);
         const int adept = f.adept();
         CHECK(f.activate(0, adept, 3));
         resolve_pending(f.b);
         CHECK(f.b.emblems.size() == 1 && f.loyalty(adept) == 2);
-        // It outlasts its planeswalker and the turn.
         engine_detail::move_card(f.b, adept, {zone::graveyard});
         f.next_upkeep_of(0);
         advance_to(f.b, turn_step::main1);
@@ -183,7 +167,6 @@ void test_emblems(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(trigger_choice_player(f.b) == 0 && choose_trigger(f.b, 0, 0, {player(1)}));
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == life - 4);
-        // Only its owner's spells.
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) > 0);
         engine_detail::grant_priority(f.b, 1);
@@ -191,7 +174,7 @@ void test_emblems(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == life - 4);
     }
-    {   // -5: draw half the library, rounded up, and no maximum hand size.
+    {
         fixture f(deck, all);
         const int adept = f.adept();
         auto& library = f.b.players[0].library;
@@ -199,8 +182,7 @@ void test_emblems(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(f.activate(0, adept, 4));
         resolve_pending(f.b);
         CHECK(f.b.players[0].hand.size() == 5 && library.size() == 4 && f.b.players[0].no_max_hand_size);
-        CHECK(!find_permanent(f.b, adept));   // 0 loyalty
-        // Cleanup asks for no discard with ten cards.
+        CHECK(!find_permanent(f.b, adept));
         for (int i = 0; i < 5; ++i) put_in_hand(f.b, 0, f.get("Mountain"));
         advance_to(f.b, turn_step::cleanup);
         CHECK(current_decision(f.b).kind != decision_kind::discard && f.b.players[0].hand.size() == 10);
@@ -209,7 +191,7 @@ void test_emblems(const std::vector<card>& deck, const std::vector<card>& all) {
 }
 
 void test_once_per_batch(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Two Hounds die together: one trigger.
+    {
         fixture f(deck, all);
         const int keeper = f.field(0, "Hound Keeper");
         const int a = f.field(0, "Hound");
@@ -220,7 +202,7 @@ void test_once_per_batch(const std::vector<card>& deck, const std::vector<card>&
         const int marshal = f.first(0, "Hound Marshal");
         CHECK(marshal > 0 && marshal != keeper && f.loyalty(marshal) == 4);
     }
-    {   // One at a time: one trigger each; declining leaves it.
+    {
         fixture f(deck, all);
         const int keeper = f.field(0, "Hound Keeper");
         const int a = f.field(0, "Hound");
@@ -231,7 +213,7 @@ void test_once_per_batch(const std::vector<card>& deck, const std::vector<card>&
         f.b.priority.pending.clear();
         CHECK(find_permanent(f.b, keeper));
     }
-    {   // Not for an opponent's Hound, a Hound leaving another way, or a non-Hound.
+    {
         fixture f(deck, all);
         f.field(0, "Hound Keeper");
         engine_detail::move_card(f.b, f.field(1, "Hound"), {zone::graveyard});
@@ -239,7 +221,7 @@ void test_once_per_batch(const std::vector<card>& deck, const std::vector<card>&
         engine_detail::move_card(f.b, f.field(0, "Grizzly Bear"), {zone::graveyard});
         CHECK(f.b.priority.pending.empty());
     }
-    {   // "You may": declined, it stays.
+    {
         fixture f(deck, all);
         const int keeper = f.field(0, "Hound Keeper");
         engine_detail::move_card(f.b, f.field(0, "Hound"), {zone::graveyard});
@@ -252,7 +234,6 @@ void test_granted_until_your_next_turn(const std::vector<card>& deck, const std:
     fixture f(deck, all);
     const int marshal = f.marshal();
     CHECK(marshal > 0);
-    // +1: until your next turn, an opponent's attacking creature gets -1/-0.
     CHECK(f.activate(0, marshal, 1));
     resolve_pending(f.b);
     CHECK(f.loyalty(marshal) == 5);
@@ -264,10 +245,8 @@ void test_granted_until_your_next_turn(const std::vector<card>& deck, const std:
     engine_detail::grant_priority(f.b, 1);
     resolve_pending(f.b);
     CHECK(f.power(bear) == 1);
-    // Until end of turn only, and the grant ends as its controller's turn begins.
     f.next_upkeep_of(0);
     CHECK(f.power(bear) == 2 && f.b.turn_triggers.empty());
-    // My own attackers never were affected.
     advance_to(f.b, turn_step::declare_attackers);
     CHECK(apply_game_action(f.b, {0, attack_action{{mine}}}));
     resolve_pending(f.b);
@@ -281,19 +260,16 @@ void test_reflexive_trigger(const std::vector<card>& deck, const std::vector<car
         f.field(0, "Grizzly Bear");
         if (red) f.field(0, "Ember Apprentice");
         const int life = f.b.players[1].life;
-        // 0: a Hound token; when you do, if another red permanent, damage equal to your creatures.
         CHECK(f.activate(0, marshal, 2));
         engine_detail::grant_priority(f.b, 0);
-        resolve_pending(f.b);   // the token is made; the reflexive trigger waits for its target
+        resolve_pending(f.b);
         CHECK(f.count(0, "Hound") == 1);
         const bool waiting = trigger_choice_player(f.b) == 0;
         CHECK(waiting == red);
         if (waiting) {
-            // Its target is chosen now, as it goes on the stack.
             CHECK(choose_trigger(f.b, 0, 0, {player(1)}));
             resolve_pending(f.b);
         }
-        // Grizzly Bear, the Hound, and (red) Ember Apprentice: three creatures.
         CHECK(f.b.players[1].life == (red ? life - 3 : life));
     }
 }
@@ -302,11 +278,11 @@ void test_sacrifice_unchosen(const std::vector<card>& deck, const std::vector<ca
     fixture f(deck, all);
     const int marshal = f.marshal();
     if (auto* walker = find_permanent(f.b, marshal)) walker->counters["loyalty"] = 3;
-    const int golem = f.field(1, "Charged Golem");      // artifact creature
-    find_permanent(f.b, golem)->counters["+1/+1"] = 2;  // it would otherwise be 0/0
+    const int golem = f.field(1, "Charged Golem");
+    find_permanent(f.b, golem)->counters["+1/+1"] = 2;
     const int bear = f.field(1, "Grizzly Bear");
-    const int ledger = f.field(1, "Ruin Ledger");       // artifact
-    const int ward = f.field(1, "Quiet Lantern Ward");  // enchantment
+    const int ledger = f.field(1, "Ruin Ledger");
+    const int ward = f.field(1, "Quiet Lantern Ward");
     const int other_ward = f.field(1, "Quiet Lantern Ward");
     const int mountain = f.field(1, "Mountain");
     CHECK(f.activate(0, marshal, 3));
@@ -314,35 +290,32 @@ void test_sacrifice_unchosen(const std::vector<card>& deck, const std::vector<ca
     resolve_pending(f.b);
     const auto view = permanent_choice_for(f.b, 1);
     CHECK(view && view->purpose == permanent_choice_purpose::keep && view->count == 4 && view->min == 2);
-    CHECK(view && view->options.size() == 5 && view->categories.size() == 4);   // not the land
+    CHECK(view && view->options.size() == 5 && view->categories.size() == 4);
     if (!view) return;
-    // Two enchantments for one category, or no enchantment, or a permanent kept twice: refused.
     CHECK(!choose_permanents(f.b, 1, view->request_id, {ward, other_ward, golem}));
     CHECK(!choose_permanents(f.b, 1, view->request_id, {golem, ledger}));
-    {   // The golem as both the artifact and the creature (a ruling of Ajani, Nacatl Avenger).
+    {
         auto g = f;
         CHECK(choose_permanents(g.b, 1, view->request_id, {golem, ward}));
         CHECK(!find_permanent(g.b, ledger) && !find_permanent(g.b, bear) && find_permanent(g.b, golem));
     }
     CHECK(!choose_permanents(f.b, 1, view->request_id, {golem, golem, ward}));
-    // The golem can be kept as the creature, with the ledger as the artifact.
     CHECK(choose_permanents(f.b, 1, view->request_id, {golem, ledger, ward}));
     resolve_pending(f.b);
     CHECK(find_permanent(f.b, golem) && find_permanent(f.b, ledger) && find_permanent(f.b, ward));
     CHECK(!find_permanent(f.b, bear) && !find_permanent(f.b, other_ward) && find_permanent(f.b, mountain));
     CHECK(f.in_graveyard(1, "Grizzly Bear") && f.in_graveyard(1, "Quiet Lantern Ward"));
-    // Its controller's own permanents are untouched.
     CHECK(find_permanent(f.b, marshal) == nullptr || find_permanent(f.b, marshal)->controller == 0);
     CHECK(f.count(0, "Hound Keeper") == 0 && f.b.players[0].battlefield.size() == 0);
 }
 
 void test_keep_without_choice(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Everything can be kept, or the golem alone, as both the artifact and the creature.
+    {
         fixture f(deck, all);
         const int marshal = f.marshal();
         if (auto* walker = find_permanent(f.b, marshal)) walker->counters["loyalty"] = 3;
         const int golem = f.field(1, "Charged Golem");
-        find_permanent(f.b, golem)->counters["+1/+1"] = 2;   // it would otherwise be 0/0
+        find_permanent(f.b, golem)->counters["+1/+1"] = 2;
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.activate(0, marshal, 3));
         engine_detail::grant_priority(f.b, 0);
@@ -355,12 +328,12 @@ void test_keep_without_choice(const std::vector<card>& deck, const std::vector<c
         resolve_pending(f.b);
         CHECK(find_permanent(f.b, golem) && find_permanent(f.b, bear));
     }
-    {   // The suggested set is a largest one, even when the first fit for a category is wrong.
+    {
         fixture f(deck, all);
         const int marshal = f.marshal();
         if (auto* walker = find_permanent(f.b, marshal)) walker->counters["loyalty"] = 3;
         const int golem = f.field(1, "Charged Golem");
-        find_permanent(f.b, golem)->counters["+1/+1"] = 2;   // it would otherwise be 0/0
+        find_permanent(f.b, golem)->counters["+1/+1"] = 2;
         const int ledger = f.field(1, "Ruin Ledger");
         f.field(1, "Ruin Ledger");
         CHECK(f.activate(0, marshal, 3));

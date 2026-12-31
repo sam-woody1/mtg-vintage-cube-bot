@@ -1,5 +1,3 @@
-// Behaviour tests for the second half of Stage 1: hybrid, Phyrexian and X costs, cycling,
-// restricted and variable mana, the legend rule, untapping artifacts and mana choices on resolution.
 #include "event_choice.h"
 #include "game_actions.h"
 #include "mana_abilities.h"
@@ -14,7 +12,6 @@ const std::vector<std::string> cube_stage1b_cards_with_tests = {
 };
 
 namespace {
-
 bool same_pool(const mana_pool& a, const mana_pool& b) {
     return a.white == b.white && a.blue == b.blue && a.black == b.black && a.red == b.red &&
            a.green == b.green && a.colorless == b.colorless;
@@ -43,7 +40,6 @@ struct fixture {
     }
 };
 
-
 target creature_at(const Battle& b, int player, int id) {
     const auto& field = b.players[player].battlefield;
     for (std::size_t i = 0; i < field.size(); ++i)
@@ -54,17 +50,16 @@ target creature_at(const Battle& b, int player, int id) {
 void test_dismember(const std::vector<card>& deck, const std::vector<card>& all) {
     const card dismember = find_card(all, "Dismember");
     CHECK(dismember.cost.mana_value() == 3 && dismember.cost.phyrexian[2] == 2 && dismember.cost.generic_cost == 1);
-    // Mana when possible, life otherwise, and explicit choices as given.
     struct payment_case { mana_pool pool; cost_choice choice; bool castable; int life_paid; };
     const payment_case cases[] = {
         {pool_of(0, 0, 2, 0, 0, 1), {}, true, 0},
         {pool_of(0, 0, 1, 0, 0, 1), {}, true, 2},
         {pool_of(0, 0, 0, 0, 0, 1), {}, true, 4},
         {pool_of(0, 0, 2, 0, 0, 1), {0, {}, {true, false}}, true, 2},
-        {pool_of(0, 0, 0, 0, 0, 1), {0, {}, {false, true}}, false, 0},   // no {B} for the first symbol
-        {pool_of(0, 0, 0, 0, 0, 0), {}, false, 0},                       // the generic {1} can't be life
-        {pool_of(0, 0, 0, 0, 0, 1), {0, {}, {true}}, false, 0},          // wrong number of choices
-        {pool_of(0, 0, 0, 0, 0, 1), {1, {}, {}}, false, 0},              // no {X} in the cost
+        {pool_of(0, 0, 0, 0, 0, 1), {0, {}, {false, true}}, false, 0},
+        {pool_of(0, 0, 0, 0, 0, 0), {}, false, 0},
+        {pool_of(0, 0, 0, 0, 0, 1), {0, {}, {true}}, false, 0},
+        {pool_of(0, 0, 0, 0, 0, 1), {1, {}, {}}, false, 0},
     };
     for (const auto& item : cases) {
         fixture f(deck, all);
@@ -81,13 +76,13 @@ void test_dismember(const std::vector<card>& deck, const std::vector<card>& all)
         report(!f.object(bear), "Dismember", "-5/-5 kills a 2/2");
     }
     {
-        fixture f(deck, all);   // a player can't pay more life than they have
+        fixture f(deck, all);
         f.b.players[0].life = 3;
         const int bear = f.field(1, "Grizzly Bear");
         const int index = f.hand(0, "Dismember");
         f.pool() = pool_of(0, 0, 0, 0, 0, 1);
         CHECK(!play_card(f.b, 0, index, {creature_at(f.b, 1, bear)}));
-        f.b.players[0].life = 4;   // exactly enough: paying to 0 is allowed, and then you lose
+        f.b.players[0].life = 4;
         CHECK(play_card(f.b, 0, index, {creature_at(f.b, 1, bear)}));
         CHECK(f.b.step == turn_step::game_over && f.b.winner == 1);
     }
@@ -96,7 +91,7 @@ void test_dismember(const std::vector<card>& deck, const std::vector<card>& all)
 void test_sunken_ruins(const std::vector<card>& deck, const std::vector<card>& all) {
     const mana_pool outputs[] = {pool_of(0, 2, 0, 0, 0, 0), pool_of(0, 1, 1, 0, 0, 0), pool_of(0, 0, 2, 0, 0, 0)};
     for (int option = 0; option < 3; ++option) {
-        for (int paid_with = 0; paid_with < 3; ++paid_with) {   // {U}, {B}, {R}
+        for (int paid_with = 0; paid_with < 3; ++paid_with) {
             fixture f(deck, all);
             const int ruins = f.field(0, "Sunken Ruins");
             f.pool() = paid_with == 0 ? pool_of(0, 1, 0, 0, 0, 0) : paid_with == 1 ? pool_of(0, 0, 1, 0, 0, 0)
@@ -111,7 +106,7 @@ void test_sunken_ruins(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(tap_for_mana(f.b, 0, 0) && same_pool(f.pool(), pool_of(0, 0, 0, 0, 0, 1)));
     f.object(ruins)->tapped = false;
     f.pool() = pool_of(0, 0, 1, 0, 0, 0);
-    CHECK(!activate_mana_ability(f.b, 0, ruins, 1, 0, std::nullopt, {0, {0}, {}}));   // {U/B} as {U}: no {U}
+    CHECK(!activate_mana_ability(f.b, 0, ruins, 1, 0, std::nullopt, {0, {0}, {}}));
     CHECK(activate_mana_ability(f.b, 0, ruins, 1, 0, std::nullopt, {0, {1}, {}}));
     CHECK(same_pool(f.pool(), pool_of(0, 2, 0, 0, 0, 0)));
 }
@@ -124,7 +119,7 @@ void test_manamorphose(const std::vector<card>& deck, const std::vector<card>& a
             fixture f(deck, all);
             const int card_index = f.hand(0, "Manamorphose");
             f.pool() = pool_of(1, 0, 0, 0, 0, 0);
-            CHECK(!play_card(f.b, 0, card_index));   // {R/G} needs red or green
+            CHECK(!play_card(f.b, 0, card_index));
             f.pool() = pool_of(0, 0, 0, 0, 1, 1);
             CHECK(play_card(f.b, 0, card_index) && pass_pair(f.b));
             const auto choice = event_choice_for(f.b, 0);
@@ -171,7 +166,7 @@ void test_mind_twist(const std::vector<card>& deck, const std::vector<card>& all
         const auto graveyard = f.b.players[1].graveyard.size();
         f.pool() = pool_of(0, 0, 1, 0, 0, x);
         const target opponent{1, -1};
-        CHECK(!play_card(f.b, 0, index, {opponent}, {x + 1}));   // can't afford a larger X
+        CHECK(!play_card(f.b, 0, index, {opponent}, {x + 1}));
         CHECK(!play_card(f.b, 0, index, {opponent}, {-1}));
         CHECK(play_card(f.b, 0, index, {opponent}, {x}));
         CHECK(f.b.priority.stack.back().x == x && f.pool().total() == 0);
@@ -203,7 +198,6 @@ void test_triomes(const std::vector<card>& deck, const std::vector<card>& all) {
         }
         report(found == 3, name, "the right three colors");
 
-        // Cycling {3}: from hand only, discarding the card, then draw a card.
         const int index = f.hand(0, name);
         const int id = f.hand_id(0, index);
         report(!activate_ability(f.b, 0, land.id, 1), name, "can't cycle from the battlefield");
@@ -227,11 +221,11 @@ void test_monoliths(const std::vector<card>& deck, const std::vector<card>& all)
         const int id = f.field(0, name);
         CHECK(tap_for_mana(f.b, 0, 0) && same_pool(f.pool(), pool_of(0, 0, 0, 0, 0, 3)));
         f.pool() = {};
-        for (auto& player : f.b.players) player.hand.clear();   // no cleanup discards on the way
+        for (auto& player : f.b.players) player.hand.clear();
         advance_to(f.b, turn_step::end);
-        advance_to(f.b, turn_step::main1);   // the opponent's turn
+        advance_to(f.b, turn_step::main1);
         advance_to(f.b, turn_step::end);
-        advance_to(f.b, turn_step::main1);   // our next turn
+        advance_to(f.b, turn_step::main1);
         report(f.b.active_player == 0 && f.object(id)->tapped, name, "doesn't untap during the untap step");
         f.pool() = pool_of(0, 0, 0, 0, 0, untap_cost - 1);
         report(!activate_ability(f.b, 0, id, 1), name, "untap costs mana");
@@ -248,8 +242,8 @@ void test_mox_opal_and_legend_rule(const std::vector<card>& deck, const std::vec
         fixture f(deck, all);
         const int opal = f.field(0, "Mox Opal");
         f.field(0, "Sol Ring");
-        CHECK(!activate_mana_ability(f.b, 0, opal, 1, 0));   // two artifacts
-        f.field(1, "Mind Stone");                             // the opponent's don't count
+        CHECK(!activate_mana_ability(f.b, 0, opal, 1, 0));
+        f.field(1, "Mind Stone");
         CHECK(!activate_mana_ability(f.b, 0, opal, 1, 0));
         f.field(0, "Mind Stone");
         for (int option = 0; option < 5; ++option) {
@@ -258,7 +252,6 @@ void test_mox_opal_and_legend_rule(const std::vector<card>& deck, const std::vec
             CHECK(activate_mana_ability(f.b, 0, opal, 1, option) && f.pool().total() == 1 && f.pool().colorless == 0);
         }
     }
-    // A second Mox Opal triggers the legend rule: its controller keeps one.
     for (int keep = 0; keep < 2; ++keep) {
         fixture f(deck, all);
         const int first = f.field(0, "Mox Opal");
@@ -277,7 +270,6 @@ void test_mox_opal_and_legend_rule(const std::vector<card>& deck, const std::vec
         CHECK((kept == first) == (keep == 0));
     }
     {
-        // Each player may control one: the rule looks at one controller at a time.
         fixture f(deck, all);
         f.field(1, "Mox Opal");
         CHECK(cast_and_resolve(f.b, 0, f.hand(0, "Mox Opal")));
@@ -289,7 +281,7 @@ void test_variable_mana(const std::vector<card>& deck, const std::vector<card>& 
     {
         fixture f(deck, all);
         const int cradle = f.field(0, "Gaea's Cradle");
-        CHECK(activate_mana_ability(f.b, 0, cradle, 1, 0) && f.pool().total() == 0);   // no creatures
+        CHECK(activate_mana_ability(f.b, 0, cradle, 1, 0) && f.pool().total() == 0);
         f.object(cradle)->tapped = false;
         for (int i = 0; i < 3; ++i) f.field(0, "Grizzly Bear");
         f.field(1, "Grizzly Bear");
@@ -312,25 +304,24 @@ void test_mishras_workshop(const std::vector<card>& deck, const std::vector<card
     CHECK(!tap_for_mana(f.b, 0, 0));
     CHECK(activate_mana_ability(f.b, 0, workshop, 1, 0));
     CHECK(f.pool().total() == 0 && f.b.players[0].restricted_mana.size() == 1);
-    CHECK(!play_card(f.b, 0, f.hand(0, "Night's Whisper")));   // not an artifact spell
-    CHECK(!activate_ability(f.b, 0, f.field(0, "Mind Stone"), 1));   // not a spell at all
-    CHECK(play_card(f.b, 0, f.hand(0, "Grim Monolith")));            // {2}
+    CHECK(!play_card(f.b, 0, f.hand(0, "Night's Whisper")));
+    CHECK(!activate_ability(f.b, 0, f.field(0, "Mind Stone"), 1));
+    CHECK(play_card(f.b, 0, f.hand(0, "Grim Monolith")));
     const auto& left = f.b.players[0].restricted_mana;
     CHECK(left.size() == 1 && left.front().mana.colorless == 1 && f.pool().total() == 0);
     resolve_pending(f.b);
     advance_to(f.b, turn_step::begin_combat);
-    CHECK(f.b.players[0].restricted_mana.empty());   // empties with the pool
-    // Restricted mana is spent before ordinary mana.
+    CHECK(f.b.players[0].restricted_mana.empty());
     fixture g(deck, all);
     const int other = g.field(0, "Mishra's Workshop");
     CHECK(activate_mana_ability(g.b, 0, other, 1, 0));
     g.pool() = pool_of(0, 0, 0, 0, 0, 2);
-    CHECK(play_card(g.b, 0, g.hand(0, "Basalt Monolith")));   // {3}
+    CHECK(play_card(g.b, 0, g.hand(0, "Basalt Monolith")));
     CHECK(g.pool().colorless == 2 && g.b.players[0].restricted_mana.empty());
 }
 
 void test_delighted_halfling(const std::vector<card>& deck, const std::vector<card>& all) {
-    card legendary_bear = find_card(all, "Grizzly Bear");   // a stand-in legendary spell, {1}{G}
+    card legendary_bear = find_card(all, "Grizzly Bear");
     legendary_bear.card_name = "Legendary Bear";
     legendary_bear.supertypes.push_back(card_supertype::legendary);
     {
@@ -340,14 +331,13 @@ void test_delighted_halfling(const std::vector<card>& deck, const std::vector<ca
         CHECK(printed.power == 1 && printed.toughness == 2);
         CHECK(tap_for_mana(f.b, 0, 0) && same_pool(f.pool(), pool_of(0, 0, 0, 0, 0, 1)));
         f.object(halfling)->tapped = false;
-        CHECK(activate_mana_ability(f.b, 0, halfling, 1, 4));   // green, for legendary spells
+        CHECK(activate_mana_ability(f.b, 0, halfling, 1, 4));
         CHECK(f.b.players[0].restricted_mana.size() == 1);
-        CHECK(!play_card(f.b, 0, f.hand(0, "Grizzly Bear")));   // not legendary
+        CHECK(!play_card(f.b, 0, f.hand(0, "Grizzly Bear")));
         CHECK(play_card(f.b, 0, put_in_hand(f.b, 0, legendary_bear)));
         CHECK(!f.b.priority.stack.empty());
         if (f.b.priority.stack.empty()) return;
         CHECK(f.b.priority.stack.back().uncounterable && f.pool().total() == 0);
-        // The opponent's Counterspell resolves, but the spell can't be countered.
         const int spell = f.b.priority.stack.back().id;
         CHECK(pass_priority(f.b, 0));
         f.pool(1) = pool_of(0, 2, 0, 0, 0, 0);
@@ -361,7 +351,6 @@ void test_delighted_halfling(const std::vector<card>& deck, const std::vector<ca
         }));
     }
     {
-        // Paid without the Halfling's mana, the same spell can be countered.
         fixture f(deck, all);
         f.pool() = pool_of(0, 0, 0, 0, 1, 1);
         CHECK(play_card(f.b, 0, put_in_hand(f.b, 0, legendary_bear)));
@@ -380,7 +369,7 @@ void test_any_color_artifacts(const std::vector<card>& deck, const std::vector<c
         {
             fixture f(deck, all);
             const int diamond = f.field(0, "Lion's Eye Diamond");
-            f.object(diamond)->tapped = true;   // the cost doesn't tap it
+            f.object(diamond)->tapped = true;
             const auto hand = f.b.players[0].hand.size();
             const auto graveyard = f.b.players[0].graveyard.size();
             CHECK(hand > 0);
@@ -393,14 +382,12 @@ void test_any_color_artifacts(const std::vector<card>& deck, const std::vector<c
         {
             fixture f(deck, all);
             const int star = f.field(0, "Chromatic Star");
-            CHECK(!activate_mana_ability(f.b, 0, star, 1, option));   // costs {1}
+            CHECK(!activate_mana_ability(f.b, 0, star, 1, option));
             f.pool() = pool_of(0, 0, 0, 0, 0, 1);
             const auto hand = f.b.players[0].hand.size();
             CHECK(activate_mana_ability(f.b, 0, star, 1, option));
             report(f.pool().total() == 1 && f.pool().colorless == 0 && !f.object(star), "Chromatic Star",
                    "one mana of the chosen color");
-            // The trigger waits, so the mana can still pay for a sorcery-speed spell; passing puts it on
-            // the stack first.
             CHECK(f.b.priority.stack.empty() && f.b.priority.pending.size() == 1 && priority_player(f.b) == 0);
             CHECK(pass_priority(f.b, 0) && f.b.priority.stack.size() == 1 && priority_player(f.b) == 0);
             CHECK(pass_pair(f.b));
@@ -408,14 +395,13 @@ void test_any_color_artifacts(const std::vector<card>& deck, const std::vector<c
         }
     }
     {
-        // Any route to the graveyard draws, including being destroyed.
         fixture f(deck, all);
         const int star = f.field(0, "Chromatic Star");
         const auto hand = f.b.players[0].hand.size();
         f.pool() = pool_of(1, 0, 1, 0, 0, 1);
         CHECK(play_card(f.b, 0, f.hand(0, "Vindicate"), {creature_at(f.b, 0, star)}));
         resolve_pending(f.b);
-        CHECK(!f.object(star) && f.b.players[0].hand.size() == hand + 1);   // Vindicate left; the draw replaced it
+        CHECK(!f.object(star) && f.b.players[0].hand.size() == hand + 1);
     }
 }
 }

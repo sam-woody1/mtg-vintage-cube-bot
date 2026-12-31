@@ -1,4 +1,3 @@
-// Rules audit group cards: exact amounts of single cards (see README.md here).
 #include "audit.h"
 
 namespace audit_cards_group {

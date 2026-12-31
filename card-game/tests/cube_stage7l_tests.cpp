@@ -1,7 +1,3 @@
-// Behaviour tests for the Stage 7 part 4 (lane I) cube cards: the monarch, linked exile and blink.
-// Palace Jailer, Emberwilde Captain, Okoye, Mighty and Adored, Aragorn, King of Gondor,
-// Forth Eorlingas!, Skyclave Apparition, Leyline Binding, Displacer Kitten and Phelia, Exuberant
-// Shepherd.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "monarch.h"
@@ -49,7 +45,6 @@ struct fixture : game_fixture {
         std::vector<block> chosen{{index_of(1 - b.active_player, blocker), attacker}};
         return declare_blockers(copy, chosen);
     }
-    // No blocks, then combat damage and the triggers it causes.
     void connect() {
         resolve_pending(b);
         pass_pair(b);
@@ -57,12 +52,9 @@ struct fixture : game_fixture {
         advance_to(b, turn_step::end_combat);
         resolve_pending(b);
     }
-    // Player 0 casts a permanent spell, which resolves; its enters triggers wait to be placed.
     bool spell(const std::string& name, const mana_pool& pool) {
         return start(0, name, pool) != 0 && pass_pair(b);
     }
-    // Puts every waiting trigger on the stack, with these targets where they fit and none where
-    // they don't ({}: an "up to one" target left unchosen), and resolves them.
     bool aim(std::vector<target> targets) {
         if (targets.empty()) targets.push_back(target{});
         bool used = false;
@@ -75,7 +67,6 @@ struct fixture : game_fixture {
         resolve_pending(b);
         return used;
     }
-    // Whether the first waiting trigger may take this target (the game is left unchanged).
     bool may_target(int id) const {
         Battle copy = b;
         const int chooser = trigger_choice_player(copy);
@@ -86,7 +77,6 @@ struct fixture : game_fixture {
         return static_cast<int>(std::count_if(b.exile.begin(), b.exile.end(),
                                               [&](const auto& each) { return each.source->card_name == name; }));
     }
-    // Outside the game's own flow, so its triggers are handed out here.
     void destroy(int id) {
         engine_detail::move_battlefield_to_graveyard(b, {id});
         engine_detail::grant_priority(b, b.active_player);
@@ -126,7 +116,7 @@ void test_palace_jailer(const std::vector<card>& deck, const std::vector<card>& 
         report(f.exiled("Grizzly Bear") == 0 && f.count(1, "Grizzly Bear") == 1, name,
                "until an opponent becomes the monarch: the creature returns to its owner");
     }
-    {   // You becoming the monarch again (another Jailer) frees nothing.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.spell(name, pool_of(2, 0, 0, 0, 0, 2)));
@@ -153,7 +143,7 @@ void test_emberwilde_captain(const std::vector<card>& deck, const std::vector<ca
         report(f.b.players[1].life == 16 && f.b.players[0].life == 20, name,
                "damage to that player equal to the cards in their hand");
     }
-    {   // Not the monarch any more: no trigger.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.cast(name, pool_of(0, 0, 0, 1, 0, 3)));
@@ -163,7 +153,7 @@ void test_emberwilde_captain(const std::vector<card>& deck, const std::vector<ca
         CHECK(f.attack(1, {bear}));
         report(f.waiting() == 0 && f.b.players[1].life == 20, name, "only while you're the monarch");
     }
-    {   // You attacking isn't an opponent attacking you.
+    {
         fixture f(deck, all);
         const int captain = f.field(0, name);
         engine_detail::become_monarch(f.b, 0);
@@ -207,7 +197,7 @@ void test_okoye(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!f.has(bear, keyword::double_strike) && f.counters(bear, "+1/+1") == 1, name,
                "until end of turn; the counter stays");
     }
-    {   // The defending player isn't the monarch: only the counter.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -218,7 +208,7 @@ void test_okoye(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(f.attack(0, {bear}));
         report(f.waiting() == 0 && !f.has(bear, keyword::double_strike), name, "attacking a player who isn't the monarch");
     }
-    {   // Not on the opponent's turn.
+    {
         fixture f(deck, all);
         f.next_upkeep_of(1);
         f.field(0, name);
@@ -250,7 +240,7 @@ void test_aragorn(const std::vector<card>& deck, const std::vector<card>& all) {
         advance_to(f.b, turn_step::end_combat);
         report(f.b.players[1].life == 16 && f.b.players[0].life == 24, name, "lifelink");
     }
-    {   // Not the monarch: only the target can't block.
+    {
         fixture f(deck, all);
         const int aragorn = f.field(0, name);
         const int a = f.field(1, "Grizzly Bear");
@@ -263,7 +253,7 @@ void test_aragorn(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!f.can_block_it(a, aragorn) && f.can_block_it(b2, aragorn), name,
                "not the monarch: only the target creature can't block");
     }
-    {   // Up to one target: none, and the monarch's part still happens.
+    {
         fixture f(deck, all);
         const int aragorn = f.field(0, name);
         const int a = f.field(1, "Grizzly Bear");
@@ -323,7 +313,7 @@ void test_forth_eorlingas(const std::vector<card>& deck, const std::vector<card>
         resolve_pending(f.b);
         report(f.b.monarch == 0 && f.b.players[1].life == 14, name, "you become the monarch");
     }
-    {   // X = 0: no tokens, but the rest of the turn still counts.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         report(cast_x(f, 0, pool_of(1, 0, 0, 1, 0, 0)) && f.count(0, "Human Knight") == 0, name, "X can be 0");
@@ -332,7 +322,7 @@ void test_forth_eorlingas(const std::vector<card>& deck, const std::vector<card>
         f.connect();
         report(f.b.monarch == 0, name, "any creature you control dealing combat damage to a player");
     }
-    {   // Only this turn.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         CHECK(cast_x(f, 0, pool_of(1, 0, 0, 1, 0, 0)));
@@ -348,8 +338,8 @@ void test_skyclave_apparition(const std::vector<card>& deck, const std::vector<c
     const std::string name = "Skyclave Apparition";
     {
         fixture f(deck, all);
-        const int witness = f.field(1, "Eternal Witness");   // mana value 3
-        const int big = f.field(1, "Griselbrand");            // mana value 8
+        const int witness = f.field(1, "Eternal Witness");
+        const int big = f.field(1, "Griselbrand");
         const int land = f.field(1, "Mountain");
         const int mine = f.field(0, "Sol Ring");
         const int token = engine_detail::create_tokens(f.b, 1, card_ref{f.get("Squire")}, 1).front();
@@ -373,7 +363,7 @@ void test_skyclave_apparition(const std::vector<card>& deck, const std::vector<c
                name, "an X/X blue Illusion, X the exiled card's mana value");
         report(f.exiled("Eternal Witness") == 1, name, "the card stays exiled");
     }
-    {   // Up to one: with no target there is no token.
+    {
         fixture f(deck, all);
         f.field(1, "Eternal Witness");
         CHECK(f.spell(name, pool_of(2, 0, 0, 0, 0, 1)));
@@ -383,9 +373,9 @@ void test_skyclave_apparition(const std::vector<card>& deck, const std::vector<c
         report(f.count(1, "Illusion") == 0 && f.count(0, "Illusion") == 0 && f.count(1, "Eternal Witness") == 1, name,
                "no target, no token");
     }
-    {   // Leaving any way counts: returned to hand.
+    {
         fixture f(deck, all);
-        const int ring = f.field(1, "Sol Ring");   // mana value 1
+        const int ring = f.field(1, "Sol Ring");
         CHECK(f.spell(name, pool_of(2, 0, 0, 0, 0, 1)));
         CHECK(f.aim({at(ring)}));
         CHECK(engine_detail::move_card(f.b, f.first(0, name), {zone::hand}).has_value());
@@ -414,11 +404,11 @@ void test_leyline_binding(const std::vector<card>& deck, const std::vector<card>
         f.destroy(f.first(0, name));
         report(f.exiled("Sol Ring") == 0 && f.count(1, "Sol Ring") == 1, name, "until the Binding leaves the battlefield");
     }
-    {   // Domain: {1} less for each basic land type among lands you control.
+    {
         fixture f(deck, all);
-        f.field(0, "Tundra");            // Plains Island
-        f.field(0, "Volcanic Island");   // Island Mountain
-        f.field(1, "Bayou");             // the opponent's lands don't count
+        f.field(0, "Tundra");
+        f.field(0, "Volcanic Island");
+        f.field(1, "Bayou");
         report(f.start(0, name, pool_of(1, 0, 0, 0, 0, 1)) == 0, name, "three types: {2}{W}, not less");
         f.b.players[0].hand.clear();
         report(f.spell(name, pool_of(1, 0, 0, 0, 0, 2)), name, "three types: {2}{W}");
@@ -427,12 +417,12 @@ void test_leyline_binding(const std::vector<card>& deck, const std::vector<card>
         fixture f(deck, all);
         f.field(0, "Tundra");
         f.field(0, "Volcanic Island");
-        f.field(0, "Bayou");             // Swamp Forest
+        f.field(0, "Bayou");
         report(f.start(0, name, pool_of(0, 0, 0, 0, 0, 3)) == 0, name, "the {W} is always paid");
         f.b.players[0].hand.clear();
         report(f.spell(name, pool_of(1, 0, 0, 0, 0, 0)), name, "all five types: {W}");
     }
-    {   // Flash: on the opponent's turn.
+    {
         fixture f(deck, all);
         const int ring = f.field(1, "Sol Ring");
         f.next_upkeep_of(1);
@@ -467,7 +457,7 @@ void test_displacer_kitten(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         report(f.b.players[0].hand.size() == cards + 2, name, "the spell still resolves");
     }
-    {   // A creature spell, or an opponent's spell: no trigger.
+    {
         fixture f(deck, all);
         f.field(0, name);
         report(f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1)) != 0 && f.b.priority.pending.empty() &&
@@ -477,7 +467,7 @@ void test_displacer_kitten(const std::vector<card>& deck, const std::vector<card
         report(f.start(1, "Healing Salve", pool_of(1, 0, 0, 0, 0, 0)) != 0 && f.b.priority.pending.empty() &&
                    f.b.priority.stack.size() == 1, name, "an opponent's spell doesn't trigger it");
     }
-    {   // Up to one: no target is fine.
+    {
         fixture f(deck, all);
         const int kitten = f.field(0, name);
         CHECK(f.start(0, "Healing Salve", pool_of(1, 0, 0, 0, 0, 0)) != 0);
@@ -509,7 +499,7 @@ void test_phelia(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.counters(phelia, "+1/+1") == 1 && f.power(phelia) == 3, name,
                "it entered under your control: a +1/+1 counter on Phelia");
     }
-    {   // An opponent's permanent comes back to them: no counter.
+    {
         fixture f(deck, all);
         const int phelia = f.field(0, name);
         const int ring = f.field(1, "Sol Ring");
@@ -522,7 +512,7 @@ void test_phelia(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.count(1, "Sol Ring") == 1 && f.count(0, "Sol Ring") == 0 && f.counters(phelia, "+1/+1") == 0, name,
                "it entered under its owner's control: no counter");
     }
-    {   // Up to one.
+    {
         fixture f(deck, all);
         const int phelia = f.field(0, name);
         f.to_attack(0);
@@ -534,7 +524,6 @@ void test_phelia(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
-// One generic mana short of each card's cost isn't enough.
 void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
     const struct { const char* name; mana_pool short_pool; } cases[] = {
         {"Palace Jailer", pool_of(2, 0, 0, 0, 0, 1)},

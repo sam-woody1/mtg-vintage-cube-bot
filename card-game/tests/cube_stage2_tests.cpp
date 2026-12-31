@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 2 cube cards. Target filters: Strip Mine, Wasteland, Cut Down,
-// Exorcise, Stern Scolding, Unearth, Haywire Mite and Auriok Salvagers. Firebolt needed only
-// flashback, which graveyard casting already supported.
 #include "abilities.h"
 #include "effects.h"
 #include "test_support.h"
@@ -40,8 +37,6 @@ struct fixture {
     }
 };
 
-
-// Strip Mine destroys any land; Wasteland only a nonbasic one. Both tap for {C}.
 void test_land_destruction(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const bool any_land : {true, false}) {
         const std::string name = any_land ? "Strip Mine" : "Wasteland";
@@ -67,9 +62,9 @@ void test_land_destruction(const std::vector<card>& deck, const std::vector<card
 
 void test_cut_down(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
-    const target charger = f.field(1, "Tusked Charger");   // 5/4
-    const target boar = f.field(1, "Raging Boar");         // 3/2: exactly 5
-    const target brute = f.field(1, "Venomhide Brute");    // 3/3: one too many
+    const target charger = f.field(1, "Tusked Charger");
+    const target boar = f.field(1, "Raging Boar");
+    const target brute = f.field(1, "Venomhide Brute");
     const int index = f.hand(0, "Cut Down");
     f.b.players[0].mana.black = 1;
     CHECK(!play_card(f.b, 0, index, {charger}));
@@ -121,9 +116,9 @@ void test_stern_scolding(const std::vector<card>& deck, const std::vector<card>&
 
 void test_unearth(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
-    const int boar = f.graveyard(0, "Raging Boar");          // mana value 3
-    const int charger = f.graveyard(0, "Tusked Charger");    // mana value 5
-    const int brute = f.graveyard(0, "Venomhide Brute");     // mana value 4, just over the limit
+    const int boar = f.graveyard(0, "Raging Boar");
+    const int charger = f.graveyard(0, "Tusked Charger");
+    const int brute = f.graveyard(0, "Venomhide Brute");
     const int theirs = f.graveyard(1, "Grizzly Bear");
     const int spell = f.graveyard(0, "Divination");
     const int index = f.hand(0, "Unearth");
@@ -135,7 +130,6 @@ void test_unearth(const std::vector<card>& deck, const std::vector<card>& all) {
     CHECK(cast_and_resolve(f.b, 0, index, {{-1, -1, 0, boar}}));
     CHECK(f.on_battlefield(0, "Raging Boar") && f.in(f.b.players[0].graveyard, "Unearth"));
 
-    // Cycling {2}: discard it from hand to draw a card.
     const int cycled = f.hand(0, "Unearth");
     const int card_id = f.b.players[0].hand[cycled].id;
     const auto hand_size = f.b.players[0].hand.size();
@@ -154,21 +148,21 @@ void test_haywire_mite(const std::vector<card>& deck, const std::vector<card>& a
     const int mite_id = f.id(mite);
     f.b.players[0].mana.green = 1;
     CHECK(!activate_ability(f.b, 0, mite_id, 1, {creature}));
-    CHECK(!activate_ability(f.b, 0, mite_id, 1, {mite}));   // an artifact creature is not noncreature
+    CHECK(!activate_ability(f.b, 0, mite_id, 1, {mite}));
     CHECK(activate_ability(f.b, 0, mite_id, 1, {artifact}));
     CHECK(!find_permanent(f.b, mite_id) && f.in(f.b.players[0].graveyard, "Haywire Mite"));
     const int life = f.b.players[0].life;
     resolve_pending(f.b);
-    CHECK(f.b.players[0].life == life + 2);   // the dies trigger
+    CHECK(f.b.players[0].life == life + 2);
     CHECK(f.in(f.b.exile, "Ruin Ledger") && f.on_battlefield(1, "Grizzly Bear"));
 }
 
 void test_auriok_salvagers(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int salvagers = f.id(f.field(0, "Auriok Salvagers"));
-    const int cheap = f.graveyard(0, "Ruin Ledger");          // {1}
-    const int costly = f.graveyard(0, "Echo Reservoir");      // {3}
-    const int two = f.graveyard(0, "Mind Stone");             // {2}, just over the limit
+    const int cheap = f.graveyard(0, "Ruin Ledger");
+    const int costly = f.graveyard(0, "Echo Reservoir");
+    const int two = f.graveyard(0, "Mind Stone");
     const int theirs = f.graveyard(1, "Ruin Ledger");
     f.b.players[0].mana.white = 2;
     f.b.players[0].mana.colorless = 2;
@@ -192,7 +186,7 @@ void test_firebolt(const std::vector<card>& deck, const std::vector<card>& all) 
 
     f.b.players[0].mana.red = 1;
     f.b.players[0].mana.colorless = 3;
-    CHECK(!cast_from_graveyard(f.b, 0, bolt, {{1, -1}}));     // flashback costs {4}{R}
+    CHECK(!cast_from_graveyard(f.b, 0, bolt, {{1, -1}}));
     f.b.players[0].mana.colorless = 4;
     const target bear = f.field(1, "Grizzly Bear");
     const int bear_id = f.id(bear);
@@ -200,7 +194,6 @@ void test_firebolt(const std::vector<card>& deck, const std::vector<card>& all) 
     resolve_pending(f.b);
     CHECK(!find_permanent(f.b, bear_id) && f.in(f.b.exile, "Firebolt") && !f.in(f.b.players[0].graveyard, "Firebolt"));
 
-    // A sorcery: no flashback while a spell is on the stack.
     fixture g(deck, all);
     const int gy = g.graveyard(0, "Firebolt");
     const int divination = g.hand(0, "Divination");

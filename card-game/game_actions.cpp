@@ -4,10 +4,8 @@
 game_decision current_decision(const Battle& b) {
     if (b.step == turn_step::game_over) return {decision_kind::finished, -1};
     if (b.step == turn_step::opening_hand) {
-        // (With both hands kept, that is Battle::begin_choice, lane Y.)
         const auto& starting = b.players[b.active_player];
         const auto& other = b.players[1 - b.active_player];
-        // In rounds, the starting player first (rule 103.5).
         const int player = starting.kept_hand || (!other.kept_hand && other.mulligans < starting.mulligans)
                                ? 1 - b.active_player : b.active_player;
         return {decision_kind::opening_hand, player};
@@ -45,7 +43,6 @@ game_decision current_decision(const Battle& b) {
 }
 
 namespace {
-// The positions of these objects in a zone, or nothing if any is missing or repeated.
 std::optional<std::vector<int>> positions(const std::vector<int>& ids, const std::vector<card_instance>& zone) {
     std::vector<int> result;
     for (std::size_t n = 0; n < ids.size(); ++n) {
@@ -79,7 +76,6 @@ std::optional<int> position(int id, const std::vector<permanent>& zone) {
     return found ? std::optional<int>{found->front()} : std::nullopt;
 }
 
-// Turns permanent_id targets into positions. A target that names a permanent by position is refused.
 std::optional<std::vector<target>> located(const Battle& b, std::vector<target> targets) {
     for (auto& each : targets) {
         if (each.permanent_index != -1) return std::nullopt;
@@ -162,13 +158,11 @@ struct dispatch {
         return decision == decision_kind::mana_payment &&
             choose_mana_payment(b, player, action.request_id, action.pay);
     }
-    // "You may cast that card" while an ability resolves: the card it asks about, or 0.
     int resolution_cast() const {
         if (decision != decision_kind::optional_choice) return 0;
         const auto view = optional_choice_for(b, player);
         return view ? view->cast_object_id : 0;
     }
-    // Mana abilities may be activated while paying a cost (rule 605.3a).
     bool paying_or_priority() const {
         return decision == decision_kind::priority || decision == decision_kind::mana_payment ||
                resolution_cast() != 0;
@@ -211,7 +205,7 @@ struct dispatch {
         return decision == decision_kind::priority && targets && cast_with_permission(b, player, action.object_id,
             *targets, action.allocation, action.permission_id, action.choice);
     }
-    bool operator()(const plot_action& action) const {   // lane U
+    bool operator()(const plot_action& action) const {
         return decision == decision_kind::priority && plot_card(b, player, action.object_id, action.allocation);
     }
     bool operator()(const companion_action& action) const {
@@ -251,7 +245,6 @@ struct dispatch {
 };
 }
 
-// graveyard_source names a permission to cast or play from the graveyard, and belongs to nothing else.
 static bool names_unused_permission(const action_payload& payload) {
     return std::visit([](const auto& each) {
         using T = std::decay_t<decltype(each)>;
@@ -266,7 +259,7 @@ static bool names_unused_permission(const action_payload& payload) {
 
 bool engine_detail::carry_out_action(Battle& b, const game_action& action) {
     if (names_unused_permission(action.payload)) return false;
-    if (const auto barred = b.barred_results) {   // it may not go on with a loop
+    if (const auto barred = b.barred_results) {
         Battle after = b;
         after.barred_results.reset();
         if (!carry_out_action(after, action) || goes_on_looping(*barred, after)) return false;

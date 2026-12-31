@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 2 (lane B) cube cards: Brainstorm, Dig Through Time, Bitter
-// Triumph, Bone Shards, Mine Collapse, Corpse Dance, Malevolent Rumble, Consult the Star Charts and
-// Brightglass Gearhulk.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -180,7 +177,6 @@ void test_bone_shards(const std::vector<card>& deck, const std::vector<card>& al
         report(!find_permanent(f.b, walker) && fixture::named(f.b.players[0].graveyard, "Healing Salve") == 1 &&
                    fixture::named(f.b.players[1].graveyard, "Ashen Tactician") == 1,
                name, "destroys a planeswalker");
-        // A sorcery: not on an opponent's turn.
         engine_detail::grant_priority(f.b, 1);
         const int bear = f.field(0, "Grizzly Bear");
         const int other = f.in_hand(1, "Healing Salve");
@@ -231,7 +227,7 @@ void test_corpse_dance(const std::vector<card>& deck, const std::vector<card>& a
     const std::string name = "Corpse Dance";
     fixture f(deck, all);
     f.in_graveyard(0, "Tusked Charger");
-    f.in_graveyard(0, "Grizzly Bear");   // the top creature card
+    f.in_graveyard(0, "Grizzly Bear");
     f.in_graveyard(0, "Healing Salve");
     cost_choice buyback;
     buyback.buyback = true;
@@ -259,7 +255,7 @@ void test_malevolent_rumble(const std::vector<card>& deck, const std::vector<car
     const std::string name = "Malevolent Rumble";
     fixture f(deck, all);
     set_hand(f.b, 0, {});
-    f.on_top(0, "Healing Salve");   // fifth from the top: not looked at
+    f.on_top(0, "Healing Salve");
     const int land = f.on_top(0, "Forest");
     const int instant = f.on_top(0, "Divination");
     const int creature = f.on_top(0, "Grizzly Bear");
@@ -288,7 +284,6 @@ void test_malevolent_rumble(const std::vector<card>& deck, const std::vector<car
     f.b.players[0].mana = {};
     report(activate_mana_ability(f.b, 0, spawn, 1) && f.b.players[0].mana.colorless == 1 && !find_permanent(f.b, spawn),
            name, "sacrifice it: add {C}");
-    // Taking nothing: all four go to the graveyard.
     fixture g(deck, all);
     for (const char* each : {"Forest", "Mountain", "Divination", "Healing Salve"}) g.on_top(0, each);
     g.cast_with(0, name, pool_of(0, 0, 0, 0, 1, 1), {}, {});
@@ -323,7 +318,7 @@ void test_consult_the_star_charts(const std::vector<card>& deck, const std::vect
     {
         fixture f(deck, all);
         for (int i = 0; i < 4; ++i) f.field(0, "Forest");
-        f.field(0, "Grizzly Bear");   // not a land
+        f.field(0, "Grizzly Bear");
         cost_choice kicked;
         kicked.kicked = true;
         report(!f.cast_with(0, name, pool_of(0, 1, 0, 0, 0, 3), {}, kicked), name, "kicker {1}{U}");
@@ -357,9 +352,9 @@ void test_brightglass_gearhulk(const std::vector<card>& deck, const std::vector<
            name, "a 4/4 with first strike and trample");
     std::vector<int> cheap;
     for (const char* each : {"Mox Pearl", "Mox Emerald", "Avacyn's Pilgrim", "Fastbond"}) cheap.push_back(f.on_top(0, each));
-    const int wave = f.on_top(0, "Parallax Wave");   // an enchantment with mana value 4
-    const int bear = f.on_top(0, "Grizzly Bear");   // mana value 2
-    const int land = f.on_top(0, "Forest");         // a land, mana value 0
+    const int wave = f.on_top(0, "Parallax Wave");
+    const int bear = f.on_top(0, "Grizzly Bear");
+    const int land = f.on_top(0, "Forest");
     report(f.cast_with(0, name, pool_of(2, 0, 0, 0, 2, 0), {}, {}) > 0, name, "casts for {G}{G}{W}{W}");
     resolve_pending(f.b);
     for (int i = 0; i < 4 && optional_choice_for(f.b, 0) == std::nullopt && !f.b.priority.stack.empty(); ++i)

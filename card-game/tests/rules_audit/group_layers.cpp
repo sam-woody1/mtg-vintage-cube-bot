@@ -1,4 +1,3 @@
-// Rules audit group layers: more cube cards whose texts meet in ways nobody had tried (see README.md here).
 #include "audit.h"
 
 namespace audit_layers_group {
@@ -54,6 +53,9 @@ namespace p_layers_p {
 namespace p_layers_q {
 #include "layers_q.inc"
 }
+namespace p_layers_r {
+#include "layers_r.inc"
+}
 }
 
 std::vector<audit_probe> audit_probes_layers() {
@@ -75,5 +77,6 @@ std::vector<audit_probe> audit_probes_layers() {
         {"layers_o", [] { audit_layers_group::p_layers_o::probe(); }},
         {"layers_p", [] { audit_layers_group::p_layers_p::probe(); }},
         {"layers_q", [] { audit_layers_group::p_layers_q::probe(); }},
+        {"layers_r", [] { audit_layers_group::p_layers_r::probe(); }},
     };
 }

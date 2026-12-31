@@ -1,7 +1,3 @@
-// Behaviour tests for the Stage 7 part 4 (lane L) cube cards: spell-count triggers (Cosmogrand
-// Zenith, Cori-Steel Cutter, Sage of the Skies, Thor, God of Thunder, Stormchaser's Talent) and
-// planeswalkers with emblems (Professor Dellian Fel, Chandra, Torch of Defiance, Wrenn and Six,
-// Dack Fayden, Jace, the Mind Sculptor, Elspeth, Storm Slayer, Liliana of the Veil).
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -59,7 +55,6 @@ struct fixture : game_fixture {
         const auto view = optional_choice_for(b, who);
         return view && apply_game_action(b, {who, optional_action{view->request_id, yes}});
     }
-    // Lightning Bolt from player 0's hand at this target; left on the stack.
     bool bolt(target where) { return start(0, "Lightning Bolt", red, {where}) > 0; }
     int in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
         for (const auto& each : zone)
@@ -78,7 +73,6 @@ struct fixture : game_fixture {
     }
     int power(int id) const { return current_power(b, *find_permanent(b, id)); }
     int toughness(int id) const { return current_toughness(b, *find_permanent(b, id)); }
-    // `who` picks these cards for the hand choice they face.
     bool pick(int who, std::vector<int> ids) {
         const auto view = hand_choice_for(b, who);
         return view && apply_game_action(b, {who, hand_choice_action{view->request_id, std::move(ids)}});
@@ -116,7 +110,7 @@ void test_spell_count_creatures(const std::vector<card>& deck, const std::vector
             report(f.life(1) == 14, name, "both spells resolved");
             report(f.bolt(player(1)) && f.b.priority.pending.empty(), name, "the third spell doesn't trigger it");
         }
-        {   // An opponent's spells don't count.
+        {
             fixture f(deck, all);
             f.field(1, name);
             report(f.bolt(player(1)), name, "an opponent's first spell");
@@ -141,7 +135,6 @@ void test_spell_count_creatures(const std::vector<card>& deck, const std::vector
                    f.has(monk, keyword::haste),
                name, "equipped creature gets +1/+1 and has trample and haste");
         resolve_pending(f.b);
-        // Equip {1}{R}, as a sorcery.
         const int bear = f.field(0, "Grizzly Bear");
         report(!f.activate(cutter, 1, {at(bear)}, pool_of(0, 0, 0, 1, 0, 0)), name, "equip costs {1}{R}");
         report(f.activate(cutter, 1, {at(bear)}, pool_of(0, 0, 0, 1, 0, 1)), name, "equip");
@@ -249,7 +242,7 @@ void test_spell_count_creatures(const std::vector<card>& deck, const std::vector
 void test_red_walkers(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         const char* name = "Chandra, Torch of Defiance";
-        {   // +1: exile the top card; cast it...
+        {
             fixture f(deck, all);
             const int chandra = f.walker(name, 4);
             put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
@@ -263,7 +256,7 @@ void test_red_walkers(const std::vector<card>& deck, const std::vector<card>& al
             resolve_pending(f.b);
             report(f.life(1) == 17, name, "the Bolt resolves");
         }
-        {   // ... or don't.
+        {
             fixture f(deck, all);
             const int chandra = f.walker(name, 4);
             put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
@@ -271,7 +264,7 @@ void test_red_walkers(const std::vector<card>& deck, const std::vector<card>& al
             report(f.life(1) == 18 && f.life(0) == 20 && f.in_zone(f.b.exile, "Lightning Bolt") != 0, name,
                    "2 damage to each opponent; the card stays exiled");
         }
-        {   // +1: Add {R}{R}.
+        {
             fixture f(deck, all);
             const int chandra = f.walker(name, 4);
             report(f.activate(chandra, 2) && f.loyalty(chandra) == 5 && f.b.priority.stack.size() == 1, name,
@@ -279,7 +272,7 @@ void test_red_walkers(const std::vector<card>& deck, const std::vector<card>& al
             resolve_pending(f.b);
             report(f.b.players[0].mana.red == 2 && f.b.players[0].mana.total() == 2, name, "{R}{R}");
         }
-        {   // −3: 4 damage to target creature.
+        {
             fixture f(deck, all);
             const int chandra = f.walker(name, 4);
             const int charger = f.field(1, "Tusked Charger");
@@ -287,7 +280,7 @@ void test_red_walkers(const std::vector<card>& deck, const std::vector<card>& al
             resolve_pending(f.b);
             report(!find_permanent(f.b, charger) && f.loyalty(chandra) == 1, name, "4 damage kills a 5/4");
         }
-        {   // −7: the emblem.
+        {
             fixture f(deck, all);
             const int chandra = f.walker(name, 7);
             report(f.activate(chandra, 4), name, "−7");
@@ -454,7 +447,6 @@ void test_other_walkers(const std::vector<card>& deck, const std::vector<card>& 
             fixture f(deck, all);
             const int jace = f.walker(name, 3);
             const auto hand = set_hand(f.b, 0, {f.get("Forest"), f.get("Grizzly Bear")});
-            // The physical cards: a card put into the library is a new object (rule 400.7).
             const int first = f.b.players[0].hand[0].identity.id, second = f.b.players[0].hand[1].identity.id;
             const std::size_t size = f.b.players[0].library.size();
             report(f.activate(jace, 2) && pass_pair(f.b), name, "0");

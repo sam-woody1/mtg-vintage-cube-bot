@@ -1,8 +1,5 @@
-// Engine tests for discards chosen from a hand, looking at a hand, and discarding whole hands.
-// Uses original fixture cards from cards.sql.
 #include "game_actions.h"
 #include "test_support.h"
-
 
 namespace {
 struct fixture {
@@ -14,7 +11,6 @@ struct fixture {
         b.players[0].mana = b.players[1].mana = {};
     }
     card get(const std::string& name) const { return find_card(all, name); }
-    // Replaces a player's hand. Returns the new cards' object IDs in order.
     std::vector<int> set_hand(int player, const std::vector<std::string>& names) {
         std::vector<card> cards;
         for (const auto& name : names) cards.push_back(get(name));
@@ -25,7 +21,6 @@ struct fixture {
         for (const auto& each : b.players[player].graveyard) found += each.source->card_name == name;
         return found == object_count;
     }
-    // Casts from player 0's hand with enough mana and lets both players pass.
     bool cast(const std::string& name, std::vector<target> targets = {}, int x = 0) {
         const int index = put_in_hand(b, 0, get(name));
         auto& pool = b.players[0].mana;
@@ -49,44 +44,42 @@ void test_opponent_chooses_nonland(const std::vector<card>& deck, const std::vec
     CHECK(view && view->owner == 1 && view->count == 1 && view->cards.size() == 3);
     if (!view) return;
     CHECK(!view->cards[0].eligible && view->cards[1].eligible && view->cards[2].eligible);
-    // The whole hand is revealed to the caster.
     CHECK(known_hand_cards(f.b, 0) == hand);
-    CHECK(!choose_hand_cards(f.b, 0, view->request_id, {hand[0]}));            // a land
-    CHECK(!choose_hand_cards(f.b, 0, view->request_id, {hand[1], hand[2]}));   // only one
+    CHECK(!choose_hand_cards(f.b, 0, view->request_id, {hand[0]}));
+    CHECK(!choose_hand_cards(f.b, 0, view->request_id, {hand[1], hand[2]}));
     CHECK(!choose_hand_cards(f.b, 0, view->request_id, {}));
     CHECK(!choose_hand_cards(f.b, 0, view->request_id + 1, {hand[1]}));
-    CHECK(!choose_hand_cards(f.b, 1, view->request_id, {hand[1]}));            // the caster chooses
+    CHECK(!choose_hand_cards(f.b, 1, view->request_id, {hand[1]}));
     CHECK(!apply_game_action(f.b, {1, hand_choice_action{view->request_id, {hand[1]}}}));
     CHECK(apply_game_action(f.b, {0, hand_choice_action{view->request_id, {hand[2]}}}));
     CHECK(f.in_graveyard(1, 1, "Divination") && f.b.players[1].hand.size() == 2);
     CHECK(f.b.priority.stack.empty() && priority_player(f.b) == 0);
-    // The caster still knows the rest of the hand, but not a card drawn later.
     CHECK((known_hand_cards(f.b, 0) == std::vector<int>{hand[0], hand[1]}));
     engine_detail::draw_cards(f.b, 1, 1);
     CHECK(f.b.players[1].hand.size() == 3 && known_hand_cards(f.b, 0).size() == 2);
 }
 
 void test_forced_and_empty_choices(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // one nonland card: no choice to make
+    {
         fixture f(deck, all);
         f.set_hand(1, {"Mountain", "Grizzly Bear", "Forest"});
         CHECK(f.cast("Mindpry Hex", {player1}));
         CHECK(!hand_choice_for(f.b, 0) && f.in_graveyard(1, 1, "Grizzly Bear") && f.b.priority.stack.empty());
     }
-    {   // only lands: nothing is discarded, but the hand is still revealed
+    {
         fixture f(deck, all);
         const auto hand = f.set_hand(1, {"Mountain", "Forest"});
         CHECK(f.cast("Mindpry Hex", {player1}));
         CHECK(!hand_choice_for(f.b, 0) && f.b.players[1].hand.size() == 2 && f.b.priority.stack.empty());
         CHECK(known_hand_cards(f.b, 0) == hand);
     }
-    {   // an empty hand
+    {
         fixture f(deck, all);
         f.set_hand(1, {});
         CHECK(f.cast("Mindpry Hex", {player1}));
         CHECK(!hand_choice_for(f.b, 0) && f.b.priority.stack.empty() && priority_player(f.b) == 0);
     }
-    {   // targeting yourself: you still reveal your hand, then choose from it
+    {
         fixture f(deck, all);
         const auto hand = f.set_hand(0, {"Grizzly Bear", "Divination"});
         CHECK(f.cast("Mindpry Hex", {target{0, -1}}));
@@ -106,16 +99,15 @@ void test_draw_then_discard(const std::vector<card>& deck, const std::vector<car
     CHECK(view && view->owner == 0 && view->count == 2 && view->cards.size() == 4);
     if (!view) return;
     CHECK(std::all_of(view->cards.begin(), view->cards.end(), [](const auto& each) { return each.eligible; }));
-    CHECK(!choose_hand_cards(f.b, 0, view->request_id, {hand[0], hand[0]}));   // two different cards
+    CHECK(!choose_hand_cards(f.b, 0, view->request_id, {hand[0], hand[0]}));
     CHECK(!choose_hand_cards(f.b, 0, view->request_id, {hand[0], 999}));
-    const int drawn = view->cards[2].object_id;   // drawing made a new object
+    const int drawn = view->cards[2].object_id;
     CHECK(drawn != hand[0] && drawn != hand[1]);
-    CHECK(choose_hand_cards(f.b, 0, view->request_id, {drawn, hand[1]}));   // a drawn card can go
+    CHECK(choose_hand_cards(f.b, 0, view->request_id, {drawn, hand[1]}));
     CHECK(f.b.players[0].hand.size() == 2 && f.b.players[0].hand.front().id == hand[0]);
     CHECK(f.in_graveyard(0, 1, "Mountain") && f.in_graveyard(0, 1, "Grim Rummage"));
     CHECK(f.b.priority.stack.empty() && priority_player(f.b) == 0);
 
-    // With exactly two cards after drawing, both go without a choice.
     fixture g(deck, all);
     g.set_hand(0, {});
     CHECK(g.cast("Grim Rummage"));
@@ -126,7 +118,6 @@ void test_target_player_chooses(const std::vector<card>& deck, const std::vector
     fixture f(deck, all);
     const auto hand = f.set_hand(1, {"Grizzly Bear", "Mountain", "Divination", "Forest"});
     CHECK(f.cast("Emptied Mind", {player1}, 2));
-    // The discarding player makes the choice, and nothing is revealed.
     CHECK(current_decision(f.b).kind == decision_kind::hand_choice && current_decision(f.b).player == 1);
     CHECK(!hand_choice_for(f.b, 0) && known_hand_cards(f.b, 0).empty());
     const auto view = hand_choice_for(f.b, 1);
@@ -146,7 +137,7 @@ void test_look_at_hand(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(f.cast("Peering Glimpse", {player1}));
     CHECK(f.b.priority.stack.empty() && f.b.players[0].hand.size() == hand_size + 1);
     CHECK(known_hand_cards(f.b, 0) == hand && known_hand_cards(f.b, 1).empty());
-    CHECK(f.b.players[1].hand.size() == 2);   // nothing is discarded
+    CHECK(f.b.players[1].hand.size() == 2);
 }
 
 void test_discard_every_hand(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -172,7 +163,6 @@ void test_choose_several(const std::vector<card>& deck, const std::vector<card>&
     CHECK(choose_hand_cards(f.b, 0, view->request_id, {hand[3], hand[0]}));
     CHECK(f.b.players[1].hand.size() == 2 && f.in_graveyard(1, 1, "Divination") && f.in_graveyard(1, 1, "Grim Rummage"));
 
-    // Fewer qualifying cards than the count: the ones there are go.
     fixture g(deck, all);
     g.set_hand(1, {"Divination", "Grizzly Bear"});
     CHECK(g.cast("Petty Extortion", {{1, -1}}));

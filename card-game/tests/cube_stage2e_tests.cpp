@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 2 counterspell variant and bounce cube cards: Spell Pierce, Mana
-// Leak, Miscalculation, No More Lies, Memory Lapse, Remand, Reprieve, Aether Spellbomb and Karakas.
 #include "game_actions.h"
 #include "stack.h"
 #include "test_support.h"
@@ -23,8 +21,6 @@ struct fixture {
         return static_cast<int>(std::count_if(zone.begin(), zone.end(),
                                               [&](const auto& each) { return each.source->card_name == name; }));
     }
-    // Player 0 casts `spell` (Lightning Bolt at player 1, or a creature); player 1 answers with
-    // `answer` from `pool`, aimed at it. Returns whether the answer was cast and started resolving.
     bool cast_and_answer(const std::string& spell, const std::string& answer, const mana_pool& pool) {
         const int index = put_in_hand(b, 0, get(spell));
         b.players[0].mana = pool_of(1, 1, 1, 1, 1, 3);
@@ -40,7 +36,6 @@ struct fixture {
         b.players[1].mana = {};
         return pass_pair(b);
     }
-    // Answers the payment request; `pool` is what player 0 has when deciding.
     bool pay(const mana_pool& pool, bool pay) {
         const auto request = mana_payment_for(b, 0);
         if (!request) return false;
@@ -49,7 +44,6 @@ struct fixture {
     }
 };
 
-// "Unless its controller pays N": paying N keeps the spell, N-1 can't pay, declining counters it.
 void test_tax_counter(const std::vector<card>& deck, const std::vector<card>& all, const std::string& name,
                       const mana_pool& pool, int tax, bool exiles) {
     {
@@ -124,7 +118,6 @@ void test_remand(const std::vector<card>& deck, const std::vector<card>& all) {
            f.b.players[1].life == 20, "Remand", "returns the spell to its owner's hand");
     report(f.b.players[1].hand.size() == hand1 + 1 && f.count_in(f.b.players[1].graveyard, "Remand") == 1,
            "Remand", "draws a card");
-    // An uncounterable spell isn't countered, so it isn't returned; Remand still draws.
     fixture g(deck, all);
     const int index = put_in_hand(g.b, 0, g.get("Lightning Bolt"));
     g.b.players[0].mana.red = 1;

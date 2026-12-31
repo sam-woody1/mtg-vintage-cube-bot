@@ -2,7 +2,6 @@ static void loy(Battle&b,int id,int n){ find_permanent(b,id)->counters["loyalty"
 void probe(){ setup();
  std::cout<<"402.3/400.2 known hand cards: reveal, then card leaves and returns\n";
  { Battle b=fresh(); put_in_hand(b,1,C("Counterspell")); put_in_hand(b,1,C("Lightning Bolt")); EX(known_hand_cards(b,0).size(),(size_t)0); cast(b,0,"Gitaxian Probe",pool_of(0,1,0,0,0,0),{target{1}}); settle(b); EX(known_hand_cards(b,0).size(),(size_t)2); 
-   // opponent draws: not known
    cast(b,0,"Ancestral Recall",pool_of(0,1,0,0,0,0),{target{1}}); settle(b); EX(known_hand_cards(b,0).size(),(size_t)2); 
    cast(b,0,"Timetwister",pool_of(0,1,0,0,0,2)); settle(b); EX(known_hand_cards(b,0).size(),(size_t)0); EX(known_hand_cards(b,1).size(),(size_t)0); }
  std::cout<<"401.2 library knowledge: Brainstorm/Ponder knows top; shuffle forgets\n";

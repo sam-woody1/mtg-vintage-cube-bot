@@ -21,7 +21,6 @@ const card_instance* library_card(const Battle& b, int player, int id) {
 }
 
 bool can_take(const Battle& b, const library_look_spec& spec, const card& source, int player) {
-    // A milled card that is shuffled into the library instead can't be found (rule 701.17c).
     if (spec.mill_first && std::any_of(source.zone_replacements.begin(), source.zone_replacements.end(), [](const auto& rule) {
             return rule.kind == zone_replacement_kind::shuffle_into_library_instead;
         }))
@@ -30,10 +29,8 @@ bool can_take(const Battle& b, const library_look_spec& spec, const card& source
            (spec.filter.empty() || matches_filter(spec.filter, painted_subject(b, source, player), player));
 }
 
-// Lane Q (Atraxa): the most of `cards` that can each be matched to a different card type (rule
-// 205.2a), by augmenting paths.
 int type_matching(const std::vector<const card*>& cards) {
-    std::map<card_type, std::size_t> owner;   // a type and the card matched to it
+    std::map<card_type, std::size_t> owner;
     std::function<bool(std::size_t, std::set<card_type>&)> augment = [&](std::size_t i, std::set<card_type>& seen) {
         for (const card_type type : cards[i]->types) {
             if (!seen.insert(type).second) continue;
@@ -86,8 +83,6 @@ bool valid_choice(const Battle& b, const library_look_request& request, const li
         case look_mode::surveil: return choice.bottom.empty() && choice.hand.empty();
         case look_mode::arrange: return choice.bottom.empty() && choice.graveyard.empty() && choice.hand.empty();
         case look_mode::take: {
-            // The rest go on the bottom, or into the graveyard with rest_to_graveyard. Lane Q: with
-            // take_to_top the chosen cards stay on top instead of going to hand.
             const auto& chosen = spec.take_to_top ? choice.top : choice.hand;
             if (!(spec.take_to_top ? choice.hand : choice.top).empty() ||
                 !(spec.rest_to_graveyard ? choice.bottom : choice.graveyard).empty())
@@ -95,7 +90,6 @@ bool valid_choice(const Battle& b, const library_look_request& request, const li
             const int limit = must_take(b, request);
             const int taken = static_cast<int>(chosen.size());
             if (spec.take_optional ? taken > limit : taken != limit) return false;
-            // Lane Q (Atraxa): each card taken for a different card type.
             if (spec.one_per_card_type && type_matching(definitions(b, request.player, chosen)) != taken) return false;
             return std::all_of(chosen.begin(), chosen.end(), [&](int id) {
                 return can_take(b, spec, library_card(b, request.player, id)->source, request.player);
@@ -105,7 +99,6 @@ bool valid_choice(const Battle& b, const library_look_request& request, const li
     return false;
 }
 
-// Pulls the listed cards out of `pool` in the listed order.
 std::vector<card_instance> take_in_order(std::vector<card_instance>& pool, const std::vector<int>& ids) {
     std::vector<card_instance> result;
     for (int id : ids) {
@@ -149,11 +142,8 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     auto top = take_in_order(looked, choice.top);
     auto bottom = take_in_order(looked, choice.bottom);
     if (spec.bottom_random) engine_rng::shuffle(bottom, b.rng);
-    // The library's front is its bottom and its back its top.
     library.insert(library.begin(), std::make_move_iterator(bottom.rbegin()), std::make_move_iterator(bottom.rend()));
     library.insert(library.end(), std::make_move_iterator(top.rbegin()), std::make_move_iterator(top.rend()));
-    // Someone who had seen these cards no longer knows which is which: the opponent if there are several (the order
-    // and who goes where is hidden), and nobody those put on the bottom at random.
     const auto forget = [&](int viewer, const std::vector<int>& ids) {
         auto& known = b.players[player].library_seen_by[viewer];
         known.erase(std::remove_if(known.begin(), known.end(), [&](int id) { return std::count(ids.begin(), ids.end(), id) > 0; }),
@@ -163,15 +153,11 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     forget(player, choice.bottom);
     if (looked_count > 1)
         for (const auto* ids : {&choice.top, &choice.bottom, &choice.hand}) forget(1 - player, *ids);
-    // The player knows where the cards that stay are, unless they went to the bottom at random.
     auto& seen = b.players[player].library_seen_by[player];
     seen.insert(seen.end(), choice.top.begin(), choice.top.end());
     if (!spec.bottom_random || choice.bottom.size() < 2) seen.insert(seen.end(), choice.bottom.begin(), choice.bottom.end());
-    // Cards leaving the library wait on top and then move together.
     library.insert(library.end(), std::make_move_iterator(looked.begin()), std::make_move_iterator(looked.end()));
     std::vector<zone_move> moves;
-    // "Mill them, then put one from among them into your hand": all of them are milled first.
-    // Lane V, hideaway: the card taken is exiled face down, linked to the resolving ability's source.
     if (spec.hideaway) {
         permanent* source = b.priority.stack.empty() ? nullptr : find_permanent(b, b.priority.stack.back().source_object_id);
         for (int id : choice.hand) {
@@ -183,18 +169,17 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
     } else
     for (int id : choice.hand) {
         zone_destination to{spec.mill_first ? zone::graveyard : spec.take_to_battlefield ? zone::battlefield : zone::hand};
-        to.enters_tapped = !spec.mill_first && spec.take_tapped;   // MTGO cube
-        // "You may reveal a creature card from among them": a card with a quality is shown.
+        to.enters_tapped = !spec.mill_first && spec.take_tapped;
         to.revealed = !spec.mill_first && !spec.take_to_battlefield && (!spec.filter.empty() || spec.one_per_card_type);
         moves.push_back({id, to});
     }
     for (int id : choice.graveyard) moves.push_back({id, {zone::graveyard}});
-    std::vector<int> chosen;   // mill_first: the physical cards picked for hand
+    std::vector<int> chosen;
     if (spec.mill_first)
         for (int id : choice.hand) chosen.push_back(library_card(b, player, id)->identity.id);
 
     if (!moves.empty()) engine_detail::move_cards_simultaneously(b, moves);
-    if (!chosen.empty())   // once they have been milled, which may wait for a choice
+    if (!chosen.empty())
         engine_detail::after_zone_moves(b, {engine_detail::zone_move_followup::kind::take_milled, player, 0, 0,
                                             std::move(chosen), spec.take_to_battlefield});
     if (choice.shuffle)
@@ -206,10 +191,8 @@ bool choose_library_look(Battle& b, int player, int request_id, const library_lo
 library_look_choice default_library_look(const library_look_view& view) {
     library_look_choice choice;
     int remaining = view.must_take;
-    std::vector<card> kept;   // one_per_card_type: the types of the cards taken so far
+    std::vector<card> kept;
     for (const auto& each : view.cards) {
-        // Lane Q (Atraxa): take a card only if every card taken still has a type of its own
-        // (greedy is enough: the sets that can be matched form a matroid).
         bool fits = true;
         if (view.spec.one_per_card_type && each.can_take && remaining > 0) {
             kept.push_back(card{});

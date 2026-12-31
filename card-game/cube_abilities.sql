@@ -77,7 +77,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target)
     VALUES (1411, 1, 'cast', 'destroy', 0, 'permanent');
 
 -- ---------------------------------------------------------------------------
--- Stage 1: mana abilities, life costs, activation conditions, enters-tapped rules.
+-- Mana abilities, life costs, activation conditions, enters-tapped rules.
 -- Dual lands need no rows: their basic land types give "{T}: Add ..." (rule 305.6).
 -- ---------------------------------------------------------------------------
 
@@ -243,7 +243,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, mana
     VALUES (1154, 1, 'cast', 'add_mana', 0, 'you', '{B}{B}{B}');
 
 -- ---------------------------------------------------------------------------
--- Stage 1, part 2: hybrid, Phyrexian and X costs, cycling, restricted and variable mana,
+-- Part 2: hybrid, Phyrexian and X costs, cycling, restricted and variable mana,
 -- the legend rule, and untapping artifacts.
 -- ---------------------------------------------------------------------------
 
@@ -357,7 +357,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target)
 
 
 -- ---------------------------------------------------------------------------
--- Stage 2: target filters
+-- Target filters
 -- ---------------------------------------------------------------------------
 
 -- Strip Mine: {T}: Add {C}. / {T}, Sacrifice Strip Mine: Destroy target land.
@@ -411,7 +411,7 @@ INSERT INTO card_graveyard_casting (card_id, mana_cost, exile_on_leave_stack) VA
 
 
 -- ---------------------------------------------------------------------------
--- Stage 2: library search
+-- Library search
 -- ---------------------------------------------------------------------------
 
 -- Demonic Tutor: Search your library for a card, put that card into your hand, then shuffle.
@@ -460,7 +460,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 
 
 -- ---------------------------------------------------------------------------
--- Stage 2: library looks
+-- Library looks
 -- ---------------------------------------------------------------------------
 
 -- Surveil lands (Meticulous Archive, Undercity Sewers, Raucous Theater, Commercial District,
@@ -518,7 +518,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 
 
 -- ---------------------------------------------------------------------------
--- Stage 2: hands and discards
+-- Hands and discards
 -- ---------------------------------------------------------------------------
 
 -- Gitaxian Probe: Look at target player's hand. / Draw a card.
@@ -576,7 +576,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 
 
 -- ---------------------------------------------------------------------------
--- Stage 2: counterspell variants and bounce
+-- Counterspell variants and bounce
 -- ---------------------------------------------------------------------------
 
 -- Spell Pierce: Counter target noncreature spell unless its controller pays {2}.
@@ -631,7 +631,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     VALUES (1531, 1, 'activated', 'return_to_hand', 0, 'creature', 1, 'legendary');
 
 -- ---------------------------------------------------------------------------
--- Stage 2: sacrifice as a cost
+-- Sacrifice as a cost
 -- ---------------------------------------------------------------------------
 
 -- Tinker: As an additional cost to cast this spell, sacrifice an artifact. / Search your library
@@ -671,7 +671,7 @@ INSERT INTO card_mana_abilities (card_id, ability_index, sacrifice_filter, produ
     VALUES (1193, 1, 'Forest', '{R}{R}{R}|{R}{R}{G}|{R}{G}{G}|{G}{G}{G}');
 
 -- ---------------------------------------------------------------------------
--- Stage 2: choices while resolving (put from hand, untap, life by mana value)
+-- Choices while resolving (put from hand, untap, life by mana value)
 -- ---------------------------------------------------------------------------
 
 -- Show and Tell: Each player may put an artifact, creature, enchantment, or land card from
@@ -692,7 +692,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, amou
     (1173, 2, 'cast', 'lose_life', 0, 'you', 'target_mana_value');
 
 -- ---------------------------------------------------------------------------
--- Stage 2: follow-ups and delayed triggers
+-- Follow-ups and delayed triggers
 -- ---------------------------------------------------------------------------
 
 -- Sneak Attack: {R}: You may put a creature card from your hand onto the battlefield. That
@@ -716,7 +716,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (1025, 1, 'enters', 'exile', 0, 'permanent', 'another', 1),
     (1025, 1, 'delayed', 'return_it', 0, 'none', NULL, NULL);
 
--- Stage 3 part 1: keywords. Flash, reach, defender, menace, lifelink, indestructible, hexproof
+-- keywords. Flash, reach, defender, menace, lifelink, indestructible, hexproof
 -- and shroud come from card_keywords; these rows add each card's other abilities.
 
 -- Cathar Commando: Flash / {1}, Sacrifice this creature: Destroy target artifact or enchantment.
@@ -763,7 +763,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
      'grant_protection', 'chosen_color_or_colorless'),
     (1005, 1, 'activated', 'apply_continuous', 0, 'creature', 1, 'you_control', 'grant_protection', 'chosen_color');
 
--- Stage 3 part 2: counters.
+-- counters.
 
 -- Luminarch Aspirant: At the beginning of combat on your turn, put a +1/+1 counter on target
 -- creature you control.
@@ -787,7 +787,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     VALUES (1263, 1, 'triggered', 'put_counters', 1, 'creature', 1, NULL, '+1/+1'),
            (1263, 1, 'activated', 'double_counters', 0, 'each_creature', 1, 'you_control', '+1/+1');
 
--- Stage 3 part 3: tokens. Token definitions use IDs from 3001; they aren't cube cards.
+-- tokens. Token definitions use IDs from 3001; they aren't cube cards.
 INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
     (3001, 'Clue', '{2}, Sacrifice this artifact: Draw a card.', NULL, NULL),
     (3002, 'Monk', 'Prowess', 1, 1),
@@ -901,7 +901,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           search_subtype, search_destination)
     VALUES (1293, 1, 'activated', 'search_library', 0, 'you', 1, 'Land', 'Forest', 'hand');
 
--- Stage 3 part 4: Treasure, counter costs and stun, attacking tokens and battle cry, "up to" targets.
+-- Treasure, counter costs and stun, attacking tokens and battle cry, "up to" targets.
 INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
     (3013, 'Treasure', '{T}, Sacrifice this artifact: Add one mana of any color.', NULL, NULL),
     (3014, 'White Soldier', '', 1, 1),
@@ -996,7 +996,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1020, 1, 'triggered', 'put_counters', 1, 'creature', 1, '+1/+1', 1, 1),
     (1020, 2, 'triggered', 'put_counters', 1, 'creature', 1, '+1/+1', 1, 1);
 
--- Stage 3 part 5: combat damage triggers, discard and graveyard-exile costs, amounts from objects.
+-- combat damage triggers, discard and graveyard-exile costs, amounts from objects.
 INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
     (3016, 'Blood', '{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.', NULL, NULL);
 INSERT INTO card_types (card_id, type) VALUES (3016, 'Artifact');
@@ -1045,7 +1045,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1383, 1, 'activated', 'put_counters', 1, 'self', 1, '+1/+1', NULL, NULL),
     (1383, 1, 'activated', 'apply_continuous', 0, 'self', 2, NULL, 'grant_keyword', 'flying');
 
--- Stage 3 part 6: exalted, "that creature", basic-land entry, into library, and cards the engine
+-- exalted, "that creature", basic-land entry, into library, and cards the engine
 -- already supported.
 
 -- Selfless Spirit: Flying / Sacrifice this creature: Creatures you control gain indestructible
@@ -1155,7 +1155,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1407, 1, 'triggered', 'exile_chosen', 1, 'target_opponent', 1, 'nonland', 'exiled_with_source'),
     (1407, 1, 'triggered', 'return_linked', 0, 'none', 2, NULL, NULL);
 
--- Stage 4 part 2: variable amounts.
+-- variable amounts.
 INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3017, 'Rabbit', '', 1, 1);
 INSERT INTO card_types (card_id, type) VALUES (3017, 'Creature');
 INSERT INTO card_subtypes (card_id, subtype) VALUES (3017, 'Rabbit');
@@ -1220,7 +1220,7 @@ INSERT INTO card_additional_costs (card_id, position, kind) VALUES (1424, 1, 'x_
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter)
     VALUES (1424, 1, 'cast', 'destroy', 0, 'each_permanent', 'artifact mv<=x|creature mv<=x');
 
--- Stage 4 part 3: mass effects, wheels and turns.
+-- mass effects, wheels and turns.
 -- Upheaval: Return all permanents to their owners' hands.
 INSERT INTO card_effects (card_id, position, event, action, amount, target)
     VALUES (1127, 1, 'cast', 'return_to_hand', 0, 'each_permanent');
@@ -1265,7 +1265,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target) VALU
 -- Time Warp: Target player takes an extra turn after this one.
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES (1124, 1, 'cast', 'extra_turn', 0, 'player');
 
--- Stage 4 part 4: sacrifice triggers.
+-- sacrifice triggers.
 -- Tireless Tracker: Landfall — Whenever a land you control enters, investigate. Whenever you
 -- sacrifice a Clue, put a +1/+1 counter on this creature.
 INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
@@ -1295,7 +1295,6 @@ VALUES
     (1285, 2, 'triggered', 'untap_source', 0, 'none', 1, NULL, NULL),
     (1285, 1, 'activated', 'gain_life', 2, 'you', 2, NULL, NULL);
 
--- Stage 4 part 5: Stage 3 stragglers.
 -- Parallax Wave: Fading 5 (This enchantment enters with five fade counters on it. At the beginning
 -- of your upkeep, remove a fade counter from it. If you can't, sacrifice it.) Remove a fade counter
 -- from this enchantment: Exile target creature. When this enchantment leaves the battlefield, each
@@ -1323,7 +1322,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1061, 1, 'activated', 'grant_trigger', 1, 'none', 1),
     (1061, 1, 'triggered', 'draw', 1, 'you', 1);
 
--- Stage 5 part 1: static abilities (docs/static-abilities-design.md).
+-- static abilities (docs/static-abilities-design.md).
 -- Thalia, Guardian of Thraben: First strike. Noncreature spells cost {1} more to cast.
 INSERT INTO card_static_abilities (card_id, position, effect, amount, spell_filter, player)
     VALUES (1017, 1, 'cost_increase', 1, 'noncreature', 'each');
@@ -1369,7 +1368,7 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, min_n
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1305, 1, 'triggered', 'damage', 1, 'you', 1);
 
--- Stage 5 part 2: alternative costs, evoke, kicker and flashback.
+-- alternative costs, evoke, kicker and flashback.
 -- Force of Will: You may pay 1 life and exile a blue card from your hand rather than pay this
 -- spell's mana cost. Counter target spell.
 INSERT INTO card_cost_options (card_id, position, kind, life, exile_from_hand, exile_filter)
@@ -1436,7 +1435,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target) VALU
     (1125, 2, 'cast', 'draw', 7, 'each_player');
 
 
--- Stage 5 part 3: modal spells.
+-- modal spells.
 -- Mystic Confluence: Choose three. You may choose the same mode more than once. • Counter target
 -- spell unless its controller pays {3}. • Return target creature to its owner's hand. • Draw a card.
 INSERT INTO card_modes (card_id, choose_min, choose_max, repeatable) VALUES (1113, 3, 3, 1);
@@ -1484,7 +1483,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, look
     (1177, 3, 'cast', 'lose_life', 2, 'target_opponent', NULL, 3),
     (1177, 4, 'cast', 'gain_life', 2, 'you', NULL, 3);
 
--- Stage 6 part 1: planeswalkers, and removal that reaches them.
+-- planeswalkers, and removal that reaches them.
 
 -- Samurai: a 2/2 white creature token with vigilance (The Wandering Emperor).
 INSERT INTO cards (id, name, rules_text, power, toughness) VALUES (3020, 'Samurai', 'Vigilance', 2, 2);
@@ -1554,7 +1553,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter) VALUES
     (1232, 1, 'cast', 'damage', 4, 'permanent', 'creature|planeswalker');
 
--- Stage 6 part 2: Equipment and Vehicles.
+-- Equipment and Vehicles.
 
 -- Pilot: a 1/1 colorless creature token with "This token crews Vehicles as though its power
 -- were 2 greater" (Reckoner Bankbuster).
@@ -1638,7 +1637,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1352, 4, 'triggered', 'discard', 1, 'you', 2, NULL, 'if_you_did', NULL, NULL),
     (1352, 5, 'activated', 'apply_continuous', 0, 'self', 3, NULL, NULL, 'add_type', 'Creature');
 
--- Stage 6 part 3: adventures and prepare. A face's rows use its own ID (4000 + CubeList line).
+-- adventures and prepare. A face's rows use its own ID (4000 + CubeList line).
 
 -- Brazen Borrower: Flash / Flying / This creature can block only creatures with flying.
 INSERT INTO card_static_abilities (card_id, position, effect, affects) VALUES (1072, 1, 'blocks_only_flying', 'self');
@@ -1669,7 +1668,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1275, 1, 'triggered', 'prepare', 0, 'self', 1, 'controls_at_least', 'land', 8),
     (4275, 1, 'cast', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 1, NULL, NULL, 0);
 
--- Stage 6 part 4: transform. Back faces use their own IDs (4000 + CubeList line).
+-- transform. Back faces use their own IDs (4000 + CubeList line).
 
 -- Concealing Curtains: Defender / {2}{B}: Transform this creature. Activate only as a sorcery.
 -- Revealing Eye: Menace / When this creature transforms into Revealing Eye, target opponent
@@ -1718,7 +1717,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1428, 1, 'activated', 'transform', 0, 'self', 1, NULL, NULL),
     (4428, 1, 'triggered', 'put_counters', 1, 'each_creature', 1, 'another you_control', '+1/+1');
 
--- Stage 6 part 5: transforming cards with planeswalker back faces.
+-- transforming cards with planeswalker back faces.
 
 -- Jace, Vryn's Prodigy: {T}: Draw a card, then discard a card. If there are five or more cards in
 -- your graveyard, exile Jace, then return him to the battlefield transformed under his owner's
@@ -1809,7 +1808,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (4434, 6, 'activated', 'no_maximum_hand_size', 0, 'you', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
          NULL);
 
--- Stage 7 part 1 (batch a)
+-- batch a
 
 -- Containment Priest: Flash / If a nontoken creature would enter and it wasn't cast, exile it
 -- instead. (Flash is generated.)
@@ -1840,7 +1839,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1420, 4, 'activated', 'lose_life', 2, 'each_opponent', 2, NULL, NULL),
     (1420, 5, 'activated', 'exile_graveyard_card', 0, 'graveyard_card', 3, 'creature', NULL),
     (1420, 6, 'activated', 'gain_life', 2, 'you', 3, NULL, NULL);
--- Stage 7 part 1 (batch b)
+-- batch b
 
 -- Teferi, Hero of Dominaria: +1: Draw a card. At the beginning of the next end step, untap up to
 -- two lands. / −3: Put target nonland permanent into its owner's library third from the top. /
@@ -1887,7 +1886,7 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_sou
     VALUES (1525, 1, '{3}', 1, 'permanent', 'artifact', 1);
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
     VALUES (1525, 1, 'activated', 'create_token', 1, 'you', 1, 3026);
--- Stage 7 part 1 (batch c)
+-- batch c
 
 -- Spectacular Spider-Man (CubeList.txt: Ademi of the Silkchutes): Flash / {1}: Spectacular
 -- Spider-Man gains flying until end of turn. / {1}, Sacrifice Spectacular Spider-Man: Creatures
@@ -1965,7 +1964,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
          NULL, NULL),
     (1223, 1, 'activated', 'search_library', 0, 'you', 1, NULL, NULL, NULL, NULL, NULL, 'Mountain');
 
--- Stage 7 part 2 (lane A)
 
 -- Fatal Push: Destroy target creature if it has mana value 2 or less. / Revolt — Destroy that
 -- creature if it has mana value 4 or less instead if a permanent left the battlefield under your
@@ -2088,7 +2086,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1403, 3, 'activated', 'put_counters', 1, 'previous_target', 1, NULL, 'lifelink', NULL, NULL),
     (1403, 4, 'activated', 'put_counters', 1, 'self', 1, NULL, '+1/+1', NULL, NULL),
     (1403, 5, 'activated', 'put_counters', 1, 'self', 1, NULL, 'lifelink', NULL, NULL);
--- Stage 7 part 2 (lane B)
 -- Brainstorm: Draw three cards, then put two cards from your hand on top of your library in any order.
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (1094, 1, 'cast', 'draw', 3, 'you'),
@@ -2164,7 +2161,6 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1404,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, search_filter, optional)
     VALUES (1404, 1, 'triggered', 'search_library', 2, 'you', 1,
             'artifact mv<=1|creature mv<=1|enchantment mv<=1', 1);
--- Stage 7 part 2 (lane C)
 
 -- Map: an artifact token with "{1}, {T}, Sacrifice this token: Target creature you control
 -- explores. Activate only as a sorcery." (Get Lost, Sentinel of the Nameless City)
@@ -2232,7 +2228,7 @@ INSERT INTO card_entering_counters (card_id, counter_kind, amount) VALUES (1530,
 INSERT INTO card_mana_abilities (card_id, ability_index, tap_source, produces, remove_counter_kind,
                                  remove_counter_count, sacrifice_if_no_counters)
     VALUES (1530, 1, 1, '{W}|{U}|{B}|{R}|{G}', 'mining', 1, 1);
--- Stage 7 part 2 (lane D): player-rule statics. Playing lands from a graveyard, a limit on draws,
+-- player-rule statics. Playing lands from a graveyard, a limit on draws,
 -- casting only at sorcery speed, sorceries with flash until your next turn, and "you become the
 -- target".
 
@@ -2282,7 +2278,6 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, filter, playe
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, optional) VALUES
     (1445, 1, 'triggered', 'draw', 1, 'you', 1, 1),
     (1445, 2, 'triggered', 'draw', 1, 'you', 2, 1);
--- Stage 7 part 3 (lane E)
 -- Creature lands. Celestial Colonnade: This land enters tapped. / {T}: Add {W} or {U}. /
 -- {3}{W}{U}: Until end of turn, this land becomes a 4/4 white and blue Elemental creature with
 -- flying and vigilance. It's still a land.
@@ -2405,7 +2400,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1078, 1, 'triggered', 'counter', 0, 'ability', 1, NULL, 1, NULL, NULL),
     (1078, 2, 'triggered', 'apply_continuous', 0, 'countered_source', 1, 'artifact|creature|planeswalker', NULL,
          'remove_abilities', 'while_source');
--- Stage 7 part 3 (lane F)
 
 -- Troll of Khazad-dûm: This creature can't be blocked except by three or more creatures. /
 -- Swampcycling {1}
@@ -2474,7 +2468,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1372, 1, 'triggered', 'draw', 3, 'opponent', 2),
     (1372, 2, 'triggered', 'source_to_opponent', 0, 'none', 2),
     (1372, 3, 'triggered', 'untap_source', 0, 'none', 2);
--- Stage 7 part 3 (lane G)
 -- Ragavan, Nimble Pilferer: Whenever Ragavan deals combat damage to a player, create a Treasure
 -- token and exile the top card of that player's library. Until end of turn, you may cast that
 -- card. / Dash {1}{R}
@@ -2523,7 +2516,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1216, 1, 'triggered', 'discard_chosen', 2, 'you', 1, 1, NULL, NULL, 0, NULL),
     (1216, 2, 'triggered', 'draw', 0, 'you', 1, NULL, 'discarded', NULL, 0, NULL),
     (1216, 1, 'triggered', 'exile_graveyard_random', 1, 'you', 2, NULL, NULL, 'graveyard_at_least', 7, 'play');
--- Stage 7 part 3 (lane H)
 -- Fury: Double strike / When this creature enters, it deals 4 damage divided as you choose among
 -- any number of target creatures and/or planeswalkers. / Evoke—Exile a red card from your hand.
 INSERT INTO card_cost_options (card_id, position, kind, exile_from_hand, exile_filter)
@@ -2572,7 +2564,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, opti
     (1236, 1, 'cast', 'damage', 3, 'any', NULL, NULL),
     (1236, 2, 'cast', 'copy_spell', 1, 'target_controller', 1, '{R}{R}');
 
--- Stage 7 part 4 (lane L)
 -- Tokens: Human Soldier (white 1/1), Otter (blue and red 1/1 with prowess).
 INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
     (3080, 'Human Soldier', '', 1, 1),
@@ -2748,7 +2739,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1131, 1, 'triggered', 'return_graveyard_to_hand', 0, 'own_graveyard_card', 4, 'instant|sorcery', NULL),
     (1131, 1, 'triggered', 'create_token', 1, 'you', 5, NULL, 3081);
 
--- Stage 7 part 4 (lane I): the monarch, linked exile and blink.
+-- the monarch, linked exile and blink.
 
 -- Palace Jailer: When this creature enters, you become the monarch. / When this creature enters,
 -- exile target creature an opponent controls until an opponent becomes the monarch.
@@ -2853,7 +2844,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1014, 1, 'triggered', 'exile', 0, 'permanent', 1, 'another nonland', 1, 1, NULL, NULL),
     (1014, 1, 'delayed', 'return_it', 0, 'none', 1, NULL, NULL, NULL, NULL, NULL),
     (1014, 2, 'delayed', 'put_counters', 1, 'self', 1, NULL, NULL, NULL, 'it_returned_to_you', '+1/+1');
--- Stage 7 part 4 (lane K)
 -- Graveyard recursion and finishers: escape, persist, infect, "shuffle into its owner's library",
 -- protection from colored spells, abilities activated from the graveyard and Yawgmoth's Will.
 
@@ -2949,7 +2939,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target) VALUES
     (1184, 1, 'cast', 'play_from_graveyard', 0, 'you'),
     (1184, 2, 'cast', 'exile_instead_of_graveyard', 0, 'you');
--- Stage 7 part 4 (lane J): mana rocks and artifact abilities.
+-- mana rocks and artifact abilities.
 
 -- Manifold Key: {1}, {T}: Untap another target artifact. / {3}, {T}: Target creature can't be
 -- blocked this turn.
@@ -3090,7 +3080,7 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_sou
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_filter, targets_x)
     VALUES (1334, 1, 'activated', 'untap', 0, 'permanent', 1, 'land', 1);
 
--- Stage 7 part 5 (lane O): channel lands, Lhurgoyfs and voting.
+-- channel lands, Lhurgoyfs and voting.
 -- Boseiju, Who Endures: {T}: Add {G}. / Channel — {1}{G}, Discard this card: Destroy target
 -- artifact, enchantment, or nonbasic land an opponent controls. That player may search their
 -- library for a land card with a basic land type, put it onto the battlefield, then shuffle. This
@@ -3140,7 +3130,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 INSERT INTO card_effects (card_id, position, event, action, amount, target, choice_filter)
     VALUES (1051, 1, 'cast', 'vote_exile', 0, 'none', 'nonland');
 
--- Stage 7 part 5 (lane M): Auras (docs/aura-design.md).
+-- Auras (docs/aura-design.md).
 -- Animate Dead: Enchant creature card in a graveyard / When this Aura enters, if it's on the
 -- battlefield, it loses "enchant creature card in a graveyard" and gains "enchant creature put onto
 -- the battlefield with this Aura." Return enchanted creature card to the battlefield under your
@@ -3188,7 +3178,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1054, 1, 'triggered', 'draw', 1, 'you', 2, NULL, NULL),
     (1054, 1, 'activated', 'attach', 0, 'creature', 1, 'you_control', NULL);
 
--- Stage 7 part 5 (lane N): modal triggered abilities and Sagas.
+-- modal triggered abilities and Sagas.
 -- Territorial Kavu: Domain — Territorial Kavu's power and toughness are each equal to the number
 -- of basic land types among lands you control. / Whenever this creature attacks, choose one —
 -- • Discard a card. If you do, draw a card. • Exile up to one target card from a graveyard.
@@ -3202,7 +3192,6 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1396, 2, 'triggered', 'draw', 0, 'you', 1, 1, 'discarded', NULL),
     (1396, 3, 'triggered', 'exile_graveyard_card', 0, 'graveyard_card', 1, 2, NULL, 1);
 
--- (Cosmogrand Zenith is with lane L's cards above; its modes are a card_ability_modes row.)
 
 -- Fable of the Mirror-Breaker // Reflection of Kiki-Jiki: (As this Saga enters and after your
 -- draw step, add a lore counter.) I — Create a 2/2 red Goblin Shaman creature token with
@@ -3258,7 +3247,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1251, 1, 'triggered', 'exile_return_transformed', 1, 'self', 3, NULL, NULL, NULL, NULL, NULL);
 
 -- ---------------------------------------------------------------------------
--- Stage 7 part 6 (lane P): the remaining planeswalkers.
+-- the remaining planeswalkers.
 -- ---------------------------------------------------------------------------
 
 -- Oko, Thief of Crowns: +2: Create a Food token. (It's an artifact with "{2}, {T}, Sacrifice this
@@ -3396,7 +3385,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1297, 2, 'activated', 'search_library', -1, 'you', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Land',
          'Forest', 'battlefield', 1);
 
--- Stage 7 part 6 (lane Q): classic spells and creatures.
+-- classic spells and creatures.
 -- Six: Reach / Whenever Six attacks, mill three cards. You may put a land card from among them into
 -- your hand. / During your turn, nonland permanent cards in your graveyard have retrace.
 INSERT INTO card_static_abilities (card_id, position, effect, spell_filter, condition) VALUES
@@ -3417,7 +3406,7 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, step)
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index)
     VALUES (1248, 1, 'triggered', 'sacrifice_source', 0, 'none', 1);
 
--- Lane Q tokens: a white Spirit (endure makes it N/N), a red Warrior (mobilize) and a black Orc
+-- tokens: a white Spirit (endure makes it N/N), a red Warrior (mobilize) and a black Orc
 -- Army (amass Orcs).
 INSERT INTO cards (id, name, rules_text, power, toughness) VALUES
     (3520, 'Spirit (endure)', '', 1, 1),
@@ -3522,7 +3511,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           look_rest, look_one_per_type)
     VALUES (1449, 1, 'triggered', 'look_take', 10, 'you', 1, 7, 1, 'bottom_random', 1);
 
--- Stage 7 part 6 (lane R): Equipment and attachments.
+-- Equipment and attachments.
 -- Tokens (names are unique; the Construct token 3006 is taken): a 0/0 black Phyrexian Germ (living
 -- weapon); Urza's Saga's 0/0 Construct with "This token
 -- gets +1/+1 for each artifact you control"; a 2/2 green Cat; a 4/4 Construct with flying and haste.
@@ -3702,7 +3691,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1548, 1, 'activated', 'create_token', 1, 'you', 5, 3541, NULL, NULL);
 
 -- ---------------------------------------------------------------------------
--- Stage 7 part 6 (lane S): copy effects and token makers (tests/cube_stage7v_tests.cpp)
+-- copy effects and token makers (tests/cube_stage7v_tests.cpp)
 -- ---------------------------------------------------------------------------
 
 -- Phyrexian Metamorph: ({U/P} can be paid with either {U} or 2 life.) You may have this creature
@@ -3783,7 +3772,7 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, conditi
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index) VALUES
     (1543, 1, 'activated', 'become_copy', 0, 'own_graveyard_permanent', 2);
 
--- Stage 7 part 6 (lane T): creatures with counters, triggers and small statics
+-- creatures with counters, triggers and small statics
 
 -- The Wondrous Wasp: Flash / Flying / Wasp's Sting — When The Wondrous Wasp enters, tap up to one
 -- target creature. It loses all abilities for as long as The Wondrous Wasp remains on the
@@ -3906,7 +3895,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 
 -- Forensic Gadgeteer: Whenever you cast an artifact spell, investigate. / Activated abilities of
 -- artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to
--- less than one mana. (Mana abilities aren't included: see the plan's lane T limits.)
+-- less than one mana. (Mana abilities aren't included: see the plan's limits.)
 INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filter) VALUES
     (1073, 1, 'cast', 'any', 'you', 'artifact');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
@@ -3979,7 +3968,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           copy_toughness, copy_no_mana_cost, copy_colors, copy_subtype)
     VALUES (1266, 1, 'activated', 'create_token_copy', 0, 'self', 2, 4, 4, 1, 'B', 'Zombie');
 
--- Stage 7 part 6 (lane U): named keyword mechanics.
+-- named keyword mechanics.
 -- Batroc the Leaper: Multikicker {2} / Batroc enters with a +1/+1 counter on him for each time he was
 -- kicked. / When Batroc enters, he deals damage equal to his power to each of up to X targets, where X
 -- is the number of times he was kicked.
@@ -4112,7 +4101,7 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject) VALUES (1148,
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, target_optional, counter_kind)
     VALUES (1148, 1, 'triggered', 'return_graveyard_to_battlefield', 0, 'own_graveyard_creature', 1, 1, 'lifelink');
 
--- Stage 7 part 6 (lane V): choices made as a permanent enters (rule 614.12; card_entry_choices).
+-- choices made as a permanent enters (rule 614.12; card_entry_choices).
 
 -- True-Name Nemesis: As this creature enters, choose a player. / This creature has protection from
 -- the chosen player.
@@ -4217,7 +4206,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     (1542, 1, 'activated', 'play_hidden', 0, 'you', 2, NULL, NULL, 1, 'library_at_most', 20);
 
 -- ---------------------------------------------------------------------------
--- Stage 7 part 6, lane W: replacement effects, linked exile and the library.
+-- replacement effects, linked exile and the library.
 -- ---------------------------------------------------------------------------
 
 -- Hullbreacher: Flash / If an opponent would draw a card except the first one they draw in each of
@@ -4255,7 +4244,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
                           target_optional) VALUES
     (1399, 1, 'triggered', 'fight', 0, 'creature', 1, 'another', 1);
 
--- Lane W: cards exiled with a permanent (link 'exiled_with_source') and marked exiled cards.
+-- Cards exiled with a permanent (link 'exiled_with_source') and marked exiled cards.
 -- Keen-Eyed Curator: As long as there are four or more card types among cards exiled with this
 -- creature, it gets +4/+4 and has trample. / {1}: Exile target card from a graveyard.
 INSERT INTO card_static_abilities (card_id, position, effect, affects, continuous_operation, continuous_argument,
@@ -4307,7 +4296,7 @@ INSERT INTO card_activated_abilities (card_id, ability_index, tap_source, sacrif
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, counter_kind)
     VALUES (1138, 1, 'activated', 'play_marked_exiled', 0, 'none', 1, 'void');
 
--- Lane W: the library and graveyard.
+-- The library and graveyard.
 -- Once Upon a Time: If this spell is the first spell you've cast this game, you may cast it without
 -- paying its mana cost. / Look at the top five cards of your library. You may reveal a creature or
 -- land card from among them and put it into your hand. Put the rest on the bottom of your library in
@@ -4352,7 +4341,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
     VALUES (1134, 1, 'triggered', 'remove_counters', 1, 'self', 1, '-1/-1');
 
 -- ---------------------------------------------------------------------------
--- Stage 7 part 6, lane X: one-off pieces.
+-- one-off pieces.
 -- ---------------------------------------------------------------------------
 
 -- Impractical Joke: Damage can't be prevented this turn. Impractical Joke deals 3 damage to up to one
@@ -4367,7 +4356,7 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, from_zone) VA
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, choice_filter) VALUES
     (1393, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 1, 'nonland'),
     (1393, 1, 'triggered', 'destroy_chosen_random', 0, 'each_opponent', 2, 'nonland');
--- Mutagen token (lane X): an artifact with "{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target
+-- Mutagen token: an artifact with "{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target
 -- creature. Activate only as a sorcery."
 INSERT INTO cards (id, name, rules_text) VALUES
     (3660, 'Mutagen', '{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.');
@@ -4486,9 +4475,8 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, abil
 -- resolves with, rule 611.2c.)
 INSERT INTO card_effects (card_id, position, event, action, amount, target, mana, count_filter)
     VALUES (1157, 1, 'cast', 'grant_sacrifice_mana', 0, 'you', '{B}', 'land');
--- (lane X cube rows end)
 
--- Stage 7 part 6, lane Y: rules-heavy cards.
+-- rules-heavy cards.
 
 -- Oath of Druids: At the beginning of each player's upkeep, that player chooses target player who controls more
 -- creatures than they do and is their opponent. The first player may reveal cards from the top of their library
@@ -4980,7 +4968,6 @@ INSERT INTO card_static_abilities (card_id, position, effect, affects, continuou
 INSERT INTO card_triggers (card_id, ability_index, event, subject, filter) VALUES (1272, 1, 'enters', 'any', 'land you_control');
 INSERT INTO card_effects (card_id, position, event, action, amount, target, ability_index, token_card_id)
     VALUES (1272, 1, 'triggered', 'nantuko_landfall', 0, 'none', 1, 3695);
--- (lane Y cube rows end)
 
 -- Damn: Destroy target creature. A creature destroyed this way can't be regenerated (nothing in the
 -- engine regenerates). / Overload {2}{W}{W}
@@ -5641,7 +5628,7 @@ INSERT INTO card_triggers (card_id, ability_index, event, subject, player, filte
 INSERT INTO card_effects (card_id, position, event, action, amount, target, counter_kind)
     VALUES (1616, 1, 'triggered', 'put_counters', 1, 'self', '+1/+1');
 
--- MTGO cube, part 4: Flame of Anor to Thespian's Stage.
+-- Part 4: Flame of Anor to Thespian's Stage.
 
 -- Flame of Anor: Choose one. If you control a Wizard as you cast this spell, you may choose two instead. / Target player
 -- draws two cards. / Destroy target artifact. / Flame of Anor deals 5 damage to target creature.
@@ -5731,7 +5718,7 @@ INSERT INTO card_activated_abilities (card_id, ability_index, mana_cost, tap_sou
 INSERT INTO card_effects (card_id, position, event, action, amount, target, target_filter, copy_keeps_ability)
     VALUES (1709, 1, 'activated', 'become_copy', 0, 'permanent', 'land', 1);
 
--- MTGO cube, part 5: Nethergoyf to Delayed Blast Fireball.
+-- Part 5: Nethergoyf to Delayed Blast Fireball.
 
 -- Nethergoyf: Its power is equal to the number of card types among cards in your graveyard and its toughness is equal to
 -- that number plus 1. / Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types
@@ -5789,7 +5776,7 @@ INSERT INTO card_effects (card_id, position, event, action, amount, target, targ
     (1642, 3, 'cast', 'damage', 5, 'each_opponent', NULL, 'cast_from_exile'),
     (1642, 4, 'cast', 'damage', 5, 'each_creature', 'opponent_controls', 'cast_from_exile');
 
--- MTGO cube, part 6: Talon Gates of Madara to Graveyard Trespasser.
+-- Part 6: Talon Gates of Madara to Graveyard Trespasser.
 
 -- Talon Gates of Madara: When this land enters, up to one target creature phases out. / {T}: Add {C}. / {1}, {T}: Add
 -- one mana of any color. / {4}: Put this card from your hand onto the battlefield.

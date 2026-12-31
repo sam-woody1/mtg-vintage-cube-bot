@@ -1,4 +1,3 @@
-// Random combats of plain creatures with combat keywords against an independent model of rules 508-510, 702.x, 704.
 struct M { int id, side, p, t; std::set<keyword> k; int dmg = 0; bool dt = false, dead = false; int blk = -1; bool blocked = false, atk = false; };
 int probe() {
     std::mt19937 r(7); auto R = [&](int n) { return (int)(r() % n); };
@@ -20,7 +19,7 @@ int probe() {
         bool any = false; for (auto& x : m) if ((x.atk || x.blk >= 0) && (has(x, keyword::first_strike) || has(x, keyword::double_strike))) any = true;
         bool over = false; if (!pass_pair(g.b)) ++bad;
         for (int step = any ? 0 : 1; step < 2 && !over; ++step) {
-            std::map<int, std::pair<std::vector<blocker_damage>, int>> asg;   // chosen assignments
+            std::map<int, std::pair<std::vector<blocker_damage>, int>> asg;
             struct H { int src, dst, amt; }; std::vector<H> hits;
             auto now = [&](const M& x) { const bool fs = has(x, keyword::first_strike) || has(x, keyword::double_strike); return !any || (step == 0 ? fs : (!fs || has(x, keyword::double_strike))); };
             std::vector<combat_damage_assignment> submit;

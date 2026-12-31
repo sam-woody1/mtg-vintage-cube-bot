@@ -1,4 +1,3 @@
-// draft_sim: drafts the cube, builds decks and plays Swiss rounds between any mix of agents. See README.md here.
 #include "simulator.h"
 
 #include <cstring>

@@ -1,7 +1,3 @@
-// Engine tests for Stage 7 part 2 (lane B): discard, graveyard exile and life as additional costs,
-// a choice between additional costs, sacrifice as an alternative cost, delve, buyback, putting
-// cards from hand on top of the library, the rest of a look into the graveyard, a look whose size
-// is a count, and searches for up to N cards. Fixture cards 220-232.
 #include "game_actions.h"
 #include "hand_choice.h"
 #include "library_look.h"
@@ -24,8 +20,6 @@ target player_target(int player) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // Puts the card in the player's hand and casts it with these choices. Returns its stack ID,
-    // 0 if refused (the card stays in hand).
     int cast_with(int player, const std::string& name, const mana_pool& pool, std::vector<target> targets,
                   const cost_choice& choice) {
         const int index = put_in_hand(b, player, get(name));
@@ -60,7 +54,6 @@ cost_choice additional(int position, std::vector<int> discards = {}, std::vector
     return choice;
 }
 
-// Bitter Levy: "discard a card or pay 3 life". Exactly one is chosen and paid.
 void test_choice_discard_or_life(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -68,14 +61,14 @@ void test_choice_discard_or_life(const std::vector<card>& deck, const std::vecto
         const int spare = f.in_hand(0, "Divination");
         const int life = f.b.players[0].life;
         const auto mana = pool_of(0, 0, 1, 0, 0, 1);
-        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, {}));                        // no choice made
-        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(3, {spare})));    // no such choice
-        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(1)));             // discard nothing
-        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(2, {spare})));    // life, not a discard
+        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, {}));
+        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(3, {spare})));
+        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(1)));
+        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(2, {spare})));
         CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(1, {spare, spare})));
         const int other = f.in_hand(0, "Healing Salve");
-        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(1, {spare, other})));   // two cards
-        {   // The spell can't discard itself.
+        CHECK(!f.cast_with(0, "Bitter Levy", mana, {at(bear)}, additional(1, {spare, other})));
+        {
             const int index = put_in_hand(f.b, 0, f.get("Bitter Levy"));
             const int self = f.b.players[0].hand[index].id;
             f.b.players[0].mana = mana;
@@ -89,7 +82,7 @@ void test_choice_discard_or_life(const std::vector<card>& deck, const std::vecto
         resolve_pending(f.b);
         CHECK(!find_permanent(f.b, bear));
     }
-    {   // Paying 3 life instead: only with 3 or more life (rule 119.4).
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const auto hand = f.b.players[0].hand.size();
@@ -100,14 +93,13 @@ void test_choice_discard_or_life(const std::vector<card>& deck, const std::vecto
         CHECK(f.cast_with(0, "Bitter Levy", pool_of(0, 0, 1, 0, 0, 1), {at(bear)}, additional(2)) > 0);
         CHECK(f.b.players[0].life == 0 && f.b.players[0].hand.size() == hand);
     }
-    {   // A spell with no choice of additional costs takes none.
+    {
         fixture f(deck, all);
         CHECK(!f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}, additional(1)));
         CHECK(f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}, {}) > 0);
     }
 }
 
-// Marrow Toll: "sacrifice a creature or exile two cards from your graveyard".
 void test_choice_sacrifice_or_exile(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -116,16 +108,16 @@ void test_choice_sacrifice_or_exile(const std::vector<card>& deck, const std::ve
         const int theirs = f.field(1, "Grizzly Bear");
         const int one = f.in_graveyard(0, "Divination");
         const auto mana = pool_of(0, 0, 1, 0, 0, 0);
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(1)));                  // nothing sacrificed
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(1, {}, {}, {forest})));   // not a creature
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(1, {}, {}, {theirs})));   // not yours
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one}, {bear})));  // both costs
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(1)));
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(1, {}, {}, {forest})));
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(1, {}, {}, {theirs})));
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one}, {bear})));
         const auto hand = f.b.players[0].hand.size();
         CHECK(f.cast_with(0, "Marrow Toll", mana, {}, additional(1, {}, {}, {bear})) > 0);
         CHECK(!find_permanent(f.b, bear) && fixture::named(f.b.players[0].graveyard, "Grizzly Bear") == 1 &&
               fixture::in_zone(f.b.players[0].graveyard, one));
         resolve_pending(f.b);
-        CHECK(f.b.players[0].hand.size() == hand + 1);   // drew a card (the spell left the hand)
+        CHECK(f.b.players[0].hand.size() == hand + 1);
     }
     {
         fixture f(deck, all);
@@ -135,10 +127,10 @@ void test_choice_sacrifice_or_exile(const std::vector<card>& deck, const std::ve
         const int theirs = f.in_graveyard(1, "Divination");
         const int held = f.in_hand(0, "Divination");
         const auto mana = pool_of(0, 0, 1, 0, 0, 0);
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one})));          // one card
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, one})));     // the same twice
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, theirs})));  // not yours
-        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, held})));    // not in a graveyard
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one})));
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, one})));
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, theirs})));
+        CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, held})));
         CHECK(!f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, two}, {bear})));
         CHECK(f.cast_with(0, "Marrow Toll", mana, {}, additional(2, {}, {one, two})) > 0);
         CHECK(fixture::named(f.b.exile, "Divination") == 1 && fixture::named(f.b.exile, "Healing Salve") == 1 &&
@@ -146,8 +138,6 @@ void test_choice_sacrifice_or_exile(const std::vector<card>& deck, const std::ve
     }
 }
 
-// Costs that are always paid: Reckless Offering discards two; Dust Offering exiles two cards from
-// the graveyard and pays 2 life.
 void test_fixed_additional_costs(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -171,7 +161,7 @@ void test_fixed_additional_costs(const std::vector<card>& deck, const std::vecto
         const int life = f.b.players[0].life;
         CHECK(!f.cast_with(0, "Dust Offering", pool_of(0, 1, 0, 0, 0, 0), {}, additional(0, {}, {one})));
         CHECK(!f.cast_with(0, "Dust Offering", pool_of(0, 1, 0, 0, 0, 0), {}, additional(0, {}, {two, two})));
-        f.b.players[0].life = 1;   // 2 life can't be paid
+        f.b.players[0].life = 1;
         CHECK(!f.cast_with(0, "Dust Offering", pool_of(0, 1, 0, 0, 0, 0), {}, additional(0, {}, {one, two})));
         f.b.players[0].life = life;
         const auto hand = f.b.players[0].hand.size();
@@ -182,7 +172,6 @@ void test_fixed_additional_costs(const std::vector<card>& deck, const std::vecto
     }
 }
 
-// Quarry Collapse: "If it's your turn, you may sacrifice a Mountain rather than pay this spell's mana cost."
 void test_sacrifice_alternative(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -192,7 +181,7 @@ void test_sacrifice_alternative(const std::vector<card>& deck, const std::vector
         const int theirs = f.field(1, "Mountain");
         cost_choice choice;
         choice.option = 1;
-        CHECK(!f.cast_with(0, "Quarry Collapse", {}, {at(bear)}, choice));   // no Mountain named
+        CHECK(!f.cast_with(0, "Quarry Collapse", {}, {at(bear)}, choice));
         choice.sacrifice_ids = {forest};
         CHECK(!f.cast_with(0, "Quarry Collapse", {}, {at(bear)}, choice));
         choice.sacrifice_ids = {theirs};
@@ -201,7 +190,7 @@ void test_sacrifice_alternative(const std::vector<card>& deck, const std::vector
         CHECK(!f.cast_with(0, "Quarry Collapse", {}, {at(bear)}, choice));
         choice.sacrifice_ids = {mountain};
         cost_choice plain;
-        plain.sacrifice_ids = {mountain};   // the Mountain is no part of its mana cost
+        plain.sacrifice_ids = {mountain};
         CHECK(!f.cast_with(0, "Quarry Collapse", pool_of(0, 0, 0, 1, 0, 3), {at(bear)}, plain));
         CHECK(f.cast_with(0, "Quarry Collapse", {}, {at(bear)}, choice) > 0);
         CHECK(!find_permanent(f.b, mountain) && fixture::named(f.b.players[0].graveyard, "Mountain") == 1 &&
@@ -209,7 +198,7 @@ void test_sacrifice_alternative(const std::vector<card>& deck, const std::vector
         resolve_pending(f.b);
         CHECK(!find_permanent(f.b, bear));
     }
-    {   // Not on an opponent's turn; its mana cost works then.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int mountain = f.field(1, "Mountain");
@@ -229,7 +218,6 @@ cost_choice delve(std::vector<int> ids) {
     return choice;
 }
 
-// Tomb Scour ({5}{U}): delve.
 void test_delve(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
@@ -237,11 +225,10 @@ void test_delve(const std::vector<card>& deck, const std::vector<card>& all) {
         for (int i = 0; i < 6; ++i) cards.push_back(f.in_graveyard(0, i % 2 ? "Divination" : "Healing Salve"));
         const std::vector<int> five(cards.begin(), cards.begin() + 5);
         const int held = f.in_hand(0, "Divination");
-        CHECK(!f.cast_with(0, "Tomb Scour", pool_of(0, 1, 0, 0, 0, 0), {}, delve(cards)));   // 6 is more than {5}
+        CHECK(!f.cast_with(0, "Tomb Scour", pool_of(0, 1, 0, 0, 0, 0), {}, delve(cards)));
         CHECK(!f.cast_with(0, "Tomb Scour", pool_of(0, 1, 0, 0, 0, 0), {}, delve({cards[0], cards[0], cards[1], cards[2], cards[3]})));
         CHECK(!f.cast_with(0, "Tomb Scour", pool_of(0, 1, 0, 0, 0, 0), {}, delve({held, cards[1], cards[2], cards[3], cards[4]})));
-        CHECK(!f.cast_with(0, "Tomb Scour", pool_of(0, 1, 0, 0, 0, 0), {}, delve({cards[0], cards[1]})));   // {3} unpaid
-        // Delve only on a spell with delve, and it is no alternative cost to choose.
+        CHECK(!f.cast_with(0, "Tomb Scour", pool_of(0, 1, 0, 0, 0, 0), {}, delve({cards[0], cards[1]})));
         CHECK(!f.cast_with(0, "Divination", pool_of(0, 1, 0, 0, 0, 0), {}, delve({cards[0], cards[1]})));
         cost_choice as_option;
         as_option.option = 1;
@@ -252,7 +239,7 @@ void test_delve(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         CHECK(f.b.players[0].hand.size() == hand + 3);
     }
-    {   // Cast from the graveyard (flashback {2}{B}): the spell can't exile itself.
+    {
         fixture f(deck, all);
         const int recall = f.in_graveyard(0, "Ashen Recall");
         const int other = f.in_graveyard(0, "Divination");
@@ -262,7 +249,7 @@ void test_delve(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(cast_from_graveyard(f.b, 0, recall, {}, std::nullopt, delve({other, f.in_graveyard(0, "Healing Salve")})));
         CHECK(f.b.priority.stack.size() == 1 && f.b.exile.size() == 2);
     }
-    {   // Some cards and some mana; and cost increases are paid by delve too (rule 702.66a).
+    {
         fixture f(deck, all);
         const int one = f.in_graveyard(0, "Divination");
         const int two = f.in_graveyard(0, "Healing Salve");
@@ -283,26 +270,24 @@ cost_choice bought(bool paid = true) {
     return choice;
 }
 
-// Echoing Jolt: buyback {3}.
 void test_buyback(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
         const int life = f.b.players[1].life;
         set_hand(f.b, 0, {});
-        CHECK(!f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 1, 0, 2), {player_target(1)}, bought()));   // {3} more
+        CHECK(!f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 1, 0, 2), {player_target(1)}, bought()));
         f.b.players[0].hand.clear();
         CHECK(f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 1, 0, 3), {player_target(1)}, bought()) > 0);
         CHECK(f.b.players[0].mana.total() == 0);
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == life - 1 && fixture::named(f.b.players[0].hand, "Echoing Jolt") == 1 &&
               fixture::named(f.b.players[0].graveyard, "Echoing Jolt") == 0);
-        // Without it, the graveyard.
         CHECK(f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 1, 0, 3), {player_target(1)}, {}) > 0);
         resolve_pending(f.b);
         CHECK(fixture::named(f.b.players[0].graveyard, "Echoing Jolt") == 1 && f.b.players[0].mana.colorless == 3);
         CHECK(f.b.players[1].life == life - 2);
     }
-    {   // A spell that doesn't resolve (its target is gone) goes to the graveyard.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 1, 0, 3), {at(bear)}, bought()) > 0);
@@ -311,11 +296,11 @@ void test_buyback(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(fixture::named(f.b.players[0].graveyard, "Echoing Jolt") == 1 &&
               fixture::named(f.b.players[0].hand, "Echoing Jolt") == 0);
     }
-    {   // Only a spell with buyback; a land takes none of these choices.
+    {
         fixture f(deck, all);
         CHECK(!f.cast_with(0, "Healing Salve", pool_of(1, 0, 0, 0, 0, 3), {}, bought()));
         cost_choice as_option;
-        as_option.option = 1;   // buyback is no alternative cost
+        as_option.option = 1;
         CHECK(!f.cast_with(0, "Echoing Jolt", pool_of(0, 0, 0, 0, 0, 0), {player_target(1)}, as_option));
         f.b.players[0].hand.clear();
         const int forest = f.in_hand(0, "Forest");
@@ -325,10 +310,8 @@ void test_buyback(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
-// Stash Away: "Put a card from your hand on top of your library." Shuffle Thoughts: draw two, then
-// put two back in any order.
 void test_hand_to_library_top(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // An empty hand: nothing to put back.
+    {
         fixture f(deck, all);
         set_hand(f.b, 0, {});
         const int life = f.b.players[0].life;
@@ -337,14 +320,14 @@ void test_hand_to_library_top(const std::vector<card>& deck, const std::vector<c
         resolve_pending(f.b);
         CHECK(f.b.players[0].life == life + 2 && f.b.players[0].library.size() == library);
     }
-    {   // One card: no choice.
+    {
         fixture f(deck, all);
         set_hand(f.b, 0, {f.get("Divination")});
         CHECK(f.cast_with(0, "Stash Away", pool_of(0, 1, 0, 0, 0, 0), {}, {}) > 0);
         resolve_pending(f.b);
         CHECK(f.b.players[0].hand.empty() && f.top_name(0) == "Divination" && !hand_choice_for(f.b, 0));
     }
-    {   // Two cards: choose one.
+    {
         fixture f(deck, all);
         const auto ids = set_hand(f.b, 0, {f.get("Divination"), f.get("Healing Salve")});
         CHECK(f.cast_with(0, "Stash Away", pool_of(0, 1, 0, 0, 0, 0), {}, {}) > 0);
@@ -359,7 +342,7 @@ void test_hand_to_library_top(const std::vector<card>& deck, const std::vector<c
         CHECK(f.top_name(0) == "Healing Salve" && f.b.players[0].hand.size() == 1 &&
               f.b.players[0].hand[0].id == ids[0]);
     }
-    {   // Draw two, put two back: the first listed ends on top.
+    {
         fixture f(deck, all);
         const auto ids = set_hand(f.b, 0, {f.get("Divination")});
         f.on_top(0, "Grizzly Bear");
@@ -379,7 +362,6 @@ void test_hand_to_library_top(const std::vector<card>& deck, const std::vector<c
     }
 }
 
-// Grave Sift: look at three, you may take a creature, the rest into the graveyard.
 void test_look_rest_to_graveyard(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     set_hand(f.b, 0, {});
@@ -393,13 +375,12 @@ void test_look_rest_to_graveyard(const std::vector<card>& deck, const std::vecto
     if (!view) return;
     const auto suggested = default_library_look(*view);
     CHECK(suggested.bottom.empty() && suggested.graveyard.size() == 2 && suggested.hand == std::vector<int>{bear});
-    CHECK(!choose_library_look(f.b, 0, view->request_id, {{}, {salve, forest}, {}, {bear}}));   // not the bottom
-    CHECK(!choose_library_look(f.b, 0, view->request_id, {{}, {}, {bear, forest}, {salve}}));   // not a creature
+    CHECK(!choose_library_look(f.b, 0, view->request_id, {{}, {salve, forest}, {}, {bear}}));
+    CHECK(!choose_library_look(f.b, 0, view->request_id, {{}, {}, {bear, forest}, {salve}}));
     CHECK(choose_library_look(f.b, 0, view->request_id, {{}, {}, {salve, forest}, {bear}}));
     CHECK(fixture::named(f.b.players[0].hand, "Grizzly Bear") == 1 &&
           fixture::named(f.b.players[0].graveyard, "Healing Salve") == 1 &&
           fixture::named(f.b.players[0].graveyard, "Forest") == 1);
-    // Taking none puts all three into the graveyard.
     fixture g(deck, all);
     for (const char* name : {"Grizzly Bear", "Divination", "Forest"}) g.on_top(0, name);
     CHECK(g.cast_with(0, "Grave Sift", pool_of(0, 0, 0, 0, 1, 1), {}, {}) > 0);
@@ -408,23 +389,22 @@ void test_look_rest_to_graveyard(const std::vector<card>& deck, const std::vecto
     CHECK(second && choose_library_look(g.b, 0, second->request_id, {{}, {}, {second->cards[0].object_id,
                                                                         second->cards[1].object_id,
                                                                         second->cards[2].object_id}, {}}));
-    CHECK(g.b.players[0].graveyard.size() == 4);   // and Grave Sift itself
+    CHECK(g.b.players[0].graveyard.size() == 4);
 }
 
-// Land Survey: look at the top X cards, X the lands you control.
 void test_look_count(const std::vector<card>& deck, const std::vector<card>& all) {
     {
         fixture f(deck, all);
         f.field(0, "Forest");
         f.field(0, "Mountain");
         f.field(0, "Grizzly Bear");
-        f.field(1, "Forest");   // an opponent's land doesn't count
+        f.field(1, "Forest");
         CHECK(f.cast_with(0, "Land Survey", pool_of(0, 1, 0, 0, 0, 0), {}, {}) > 0);
         CHECK(pass_pair(f.b));
         const auto view = library_look_for(f.b, 0);
         CHECK(view && view->cards.size() == 2 && view->must_take == 1);
     }
-    {   // No lands: no look, and the spell still resolves.
+    {
         fixture f(deck, all);
         CHECK(f.cast_with(0, "Land Survey", pool_of(0, 1, 0, 0, 0, 0), {}, {}) > 0);
         CHECK(pass_pair(f.b));
@@ -432,8 +412,6 @@ void test_look_count(const std::vector<card>& deck, const std::vector<card>& all
     }
 }
 
-// Twin Tutor: up to two creature cards to hand. Twin Planting: up to two basic lands onto the
-// battlefield tapped.
 void test_search_up_to(const std::vector<card>& deck, const std::vector<card>& all) {
     const auto start = [&](fixture& f, const std::string& name, const mana_pool& pool) {
         CHECK(f.cast_with(0, name, pool, {}, {}) > 0);
@@ -457,7 +435,6 @@ void test_search_up_to(const std::vector<card>& deck, const std::vector<card>& a
         if (!view) return;
         CHECK(!choose_library_card(f.b, 0, view->request_id, salve));
         CHECK(choose_library_card(f.b, 0, view->request_id, first));
-        // Still searching: the same request, without the picked card.
         const auto again = library_search_for(f.b, 0);
         CHECK(again && again->request_id == view->request_id && !offered(*again, first) && offered(*again, second));
         CHECK(fixture::in_zone(f.b.players[0].library, first) && f.b.players[0].hand.size() == hand);
@@ -468,9 +445,9 @@ void test_search_up_to(const std::vector<card>& deck, const std::vector<card>& a
               fixture::named(f.b.players[0].hand, "Tusked Charger") >= 1 && f.b.priority.stack.empty());
         std::vector<int> after;
         for (const auto& each : f.b.players[0].library) after.push_back(each.id);
-        CHECK(after.size() == order.size() && after != order);   // then shuffle
+        CHECK(after.size() == order.size() && after != order);
     }
-    {   // Stopping after one, or before any.
+    {
         fixture f(deck, all);
         const int first = f.on_top(0, "Grizzly Bear");
         f.on_top(0, "Tusked Charger");
@@ -492,7 +469,7 @@ void test_search_up_to(const std::vector<card>& deck, const std::vector<card>& a
         const int mountain = f.on_top(0, "Mountain");
         const auto view = start(f, "Twin Planting", pool_of(0, 0, 0, 0, 1, 2));
         CHECK(view && choose_library_card(f.b, 0, view->request_id, forest));
-        CHECK(f.count(0, "Forest") == 0);   // nothing moves until the search ends
+        CHECK(f.count(0, "Forest") == 0);
         CHECK(choose_library_card(f.b, 0, view->request_id, mountain));
         CHECK(f.count(0, "Forest") == 1 && f.count(0, "Mountain") == 1);
         for (const auto& each : f.b.players[0].battlefield) CHECK(each.tapped);

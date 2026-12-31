@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 2 (lane D) cube cards: Crucible of Worlds, Icetill
-// Explorer, Narset, Parter of Veils, Teferi, Time Raveler and Leovold, Emissary of Trest.
 #include "game_actions.h"
 #include "library_look.h"
 #include "optional_choice.h"
@@ -51,14 +49,12 @@ struct fixture : game_fixture {
         const auto& zone = b.players[who].graveyard;
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.id == id; });
     }
-    // Replaces a library with these cards, listed from the bottom up. Returns their IDs in that order.
     std::vector<int> set_library(int who, const std::vector<std::string>& bottom_up) {
         b.players[who].library.clear();
         std::vector<int> ids;
         for (const auto& name : bottom_up) ids.push_back(put_on_library_top(b, who, get(name)));
         return ids;
     }
-    // Triggered abilities waiting or on the stack.
     int triggers() const {
         const auto& stack = b.priority.stack;
         return static_cast<int>(b.priority.pending.size()) +
@@ -66,7 +62,6 @@ struct fixture : game_fixture {
                    return each.kind == stack_entry_kind::trigger;
                }));
     }
-    // Answers the pending "you may" and lets everything resolve.
     bool answer(int who, bool accept) {
         resolve_pending(b);
         const auto view = optional_choice_for(b, who);
@@ -91,7 +86,6 @@ void test_crucible(const std::vector<card>& deck, const std::vector<card>& all) 
     report(f.from_graveyard(0, forest) && f.first(0, "Forest") != 0 && !f.in_graveyard(0, forest), name,
            "plays a land from the graveyard");
     report(!f.from_graveyard(0, mountain), name, "it is the turn's land play");
-    // An opponent's Crucible doesn't let you.
     fixture g(deck, all);
     g.field(1, name);
     g.b.players[0].lands_played_this_turn = 0;
@@ -121,7 +115,6 @@ void test_icetill_explorer(const std::vector<card>& deck, const std::vector<card
     resolve_pending(f.b);
     report(f.b.players[0].library.size() == 2, name, "landfall again");
     report(!f.play_land(0, "Mountain"), name, "two land plays, not three");
-    // An opponent's land doesn't trigger it.
     f.next_upkeep_of(1);
     advance_to(f.b, turn_step::main1);
     const auto mine = f.b.players[0].library.size();
@@ -136,7 +129,7 @@ void test_icetill_explorer(const std::vector<card>& deck, const std::vector<card
 
 void test_narset(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Narset, Parter of Veils";
-    {   // Each opponent can't draw more than one card each turn.
+    {
         fixture f(deck, all);
         const card printed = f.get(name);
         report(printed.loyalty == 5 && printed.has_type(card_type::planeswalker) &&
@@ -158,13 +151,13 @@ void test_narset(const std::vector<card>& deck, const std::vector<card>& all) {
         engine_detail::draw_cards(f.b, 1, 1);
         report(f.b.players[1].hand.size() == 1, name, "but nothing after it");
     }
-    {   // −2: the top four; a noncreature, nonland card may go to hand; the rest on the bottom.
+    {
         fixture f(deck, all);
         const int narset = f.field(0, name);
         find_permanent(f.b, narset)->counters["loyalty"] = 5;
         const auto ids = f.set_library(0, {"Healing Salve", "Grizzly Bear", "Forest", "Divination", "Lightning Bolt"});
         f.b.players[0].hand.clear();
-        engine_detail::shuffle_library(f.b, 1);   // moves the random state on, so the order below isn't kept
+        engine_detail::shuffle_library(f.b, 1);
         report(f.activate(0, narset, 1), name, "-2");
         resolve_pending(f.b);
         report(f.loyalty(narset) == 3, name, "loyalty 3");
@@ -201,10 +194,8 @@ void test_narset(const std::vector<card>& deck, const std::vector<card>& all) {
         std::sort(expected.begin(), expected.end());
         report(library.size() == 4 && bottom == expected && library.back().id == ids[0], name,
                "the rest on the bottom");
-        // In a random order, not the order chosen (bottom.back() would be the bottom card).
         report(library.size() == 4 && !(library[0].id == ids[3] && library[1].id == ids[2] && library[2].id == ids[1]),
                name, "in a random order");
-        // May take none.
         fixture g(deck, all);
         const int other = g.field(0, name);
         find_permanent(g.b, other)->counters["loyalty"] = 5;
@@ -226,7 +217,7 @@ void test_narset(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Teferi, Time Raveler";
-    {   // Each opponent can cast spells only any time they could cast a sorcery.
+    {
         fixture f(deck, all);
         const card printed = f.get(name);
         report(printed.loyalty == 4 && printed.has_type(card_type::planeswalker) &&
@@ -249,7 +240,7 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
                "in their main phase with an empty stack, yes");
         resolve_pending(f.b);
     }
-    {   // +1: until your next turn, sorceries as though they had flash.
+    {
         fixture f(deck, all);
         const int teferi = f.field(0, name);
         find_permanent(f.b, teferi)->counters["loyalty"] = 4;
@@ -275,7 +266,7 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!f.start_with_priority(0, "Divination", pool_of(0, 1, 0, 0, 0, 2)), name,
                "it ends as your next turn begins");
     }
-    {   // −3: return up to one target artifact, creature, or enchantment to its owner's hand. Draw a card.
+    {
         fixture f(deck, all);
         const int teferi = f.field(0, name);
         find_permanent(f.b, teferi)->counters["loyalty"] = 4;
@@ -315,7 +306,7 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_leovold(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Leovold, Emissary of Trest";
-    {   // Each opponent can't draw more than one card each turn.
+    {
         fixture f(deck, all);
         const card printed = f.get(name);
         report(printed.power == 3 && printed.toughness == 3 && printed.has_supertype(card_supertype::legendary) &&
@@ -330,7 +321,7 @@ void test_leovold(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.players[1].hand.size() == theirs + 1 && f.b.players[0].hand.size() == mine + 3, name,
                "the opponent draws one; you draw all three");
     }
-    {   // You become the target of an opponent's spell: you may draw a card.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const auto hand = f.b.players[0].hand.size();
@@ -349,7 +340,7 @@ void test_leovold(const std::vector<card>& deck, const std::vector<card>& all) {
                f.triggers() == 0, name, "not your own spell");
         resolve_pending(f.b);
     }
-    {   // A permanent you control becomes the target of an opponent's spell or ability.
+    {
         fixture f(deck, all);
         const int leovold = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -369,7 +360,6 @@ void test_leovold(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.start_with_priority(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(leovold)}) > 0 &&
                f.triggers() == 1, name, "Leovold itself targeted");
         report(f.answer(0, true) && f.b.players[0].hand.size() == hand + 2, name, "draw again");
-        // An opponent's activated ability.
         fixture g(deck, all);
         const int mine = g.field(0, name);
         const int bombardment = g.field(1, "Goblin Bombardment");
@@ -381,7 +371,6 @@ void test_leovold(const std::vector<card>& deck, const std::vector<card>& all) {
         report(apply_game_action(g.b, {1, activate_action{bombardment, 1, {at(mine)}, payment}}) &&
                    g.triggers() == 1, name, "an opponent's ability triggers it");
         report(g.answer(0, true) && g.b.players[0].hand.size() == before + 1, name, "draw a card");
-        // A noncreature permanent: Strip Mine at your land.
         fixture h(deck, all);
         h.field(0, name);
         const int land = h.field(0, "Forest");

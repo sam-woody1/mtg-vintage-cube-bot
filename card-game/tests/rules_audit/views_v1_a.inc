@@ -6,17 +6,15 @@
 #define SEED0 1
 #endif
 #include "leaving_h.h"
-// Random cube games. At every decision each card a player can't know is replaced, for both players: neither view may change.
 static std::string text(const Battle& b, int a) { std::string o = format_player_view(view_for(b, a)); for (auto& x : legal_game_actions(b, a)) o += format_game_action(x) + "\n"; return o; }
 void run(D deck, D all) {
   std::vector<card> cube; { std::set<std::string> n; for (auto& c : all) if (!c.is_face && !c.token && n.insert(c.card_name).second) cube.push_back(c); }
   (void)deck;
-  // extra weight for the cards that deal with hidden things
   const std::set<std::string> hot{"Brainstorm","Show and Tell","Balance","Memory Jar","Timetwister","Doomsday","Shelldock Isle","Headliner Scarlett","Abhorrent Oculus","Tamiyo, Collector of Tales","Karn, Scion of Urza","Phyrexian Revoker","Anointed Peacekeeper","Deep-Cavern Bat","Bolas's Citadel","Jace, the Mind Sculptor","Goblin Welder","Dauthi Voidwalker","Elite Spellbinder","Tidehollow Sculler","Thoughtseize","Gitaxian Probe","Mishra's Bauble","Urza's Bauble","Oath of Druids","Sneak Attack","Fallen Shinobi","Kaito, Bane of Nightmares","Phyrexian Metamorph","Mox Diamond","Chrome Mox","Cloak and Dagger, Entwined"};
   std::vector<card> hots; for (auto& c : cube) if (hot.count(c.card_name)) hots.push_back(c);
   long steps = 0, checked = 0, diff = 0; std::map<std::string, int> kinds; 
   for (unsigned seed = SEED0; seed < SEED0 + GAMES; ++seed) {
-    std::mt19937 r(seed); std::vector<card> d[2]; { std::vector<const card*> h, c; for (auto& x : hots) h.push_back(&x); for (auto& x : cube) if (!hot.count(x.card_name)) c.push_back(&x); for (auto* p : {&h, &c}) for (std::size_t i = p->size(); i > 1; --i) std::swap((*p)[i - 1], (*p)[r() % i]);   // one of each card, as in a cube
+    std::mt19937 r(seed); std::vector<card> d[2]; { std::vector<const card*> h, c; for (auto& x : hots) h.push_back(&x); for (auto& x : cube) if (!hot.count(x.card_name)) c.push_back(&x); for (auto* p : {&h, &c}) for (std::size_t i = p->size(); i > 1; --i) std::swap((*p)[i - 1], (*p)[r() % i]);
       for (auto& x : d) for (int i = 0; i < 28; ++i) { auto& from = i % 2 ? h : c; auto& pile = from.empty() ? c : from; x.push_back(*pile.back()); pile.pop_back(); }
       for (auto& x : d) for (auto& c : cube) if (c.card_name == "Island" || c.card_name == "Swamp") for (int i = 0; i < 4; ++i) x.push_back(c); }
     Battle b; start_battle(b, d[0], d[1], seed, seed % 2);
@@ -27,7 +25,6 @@ void run(D deck, D all) {
         if (k.kind == decision_kind::priority && r() % 2) b.players[k.player].mana = mana_pool{6, 6, 6, 6, 6, 6};
         for (int a = 0; a < 2; ++a) { const int o = 1 - a;
 
-        // A move barred to end a loop depends on the whole position being the same, hidden cards too (endless_loops.h).
                 if (!b.barred_results && (n % 2 == 0 || k.kind != decision_kind::priority)) {
           Battle c = b; ++checked; const auto kh = known_hand_cards(b, a); auto K = [](const std::vector<int>& v, int id) { return std::count(v.begin(), v.end(), id) > 0; };
           std::set<int> shown; if (auto v = hand_choice_for(b, a)) for (auto& e : v->cards) shown.insert(e.object_id); if (auto v = event_choice_for(b, a)) if (v->kind == event_choice_kind::exiled_card) for (auto& e : v->options) shown.insert(e.source_id); if (auto v = library_look_for(b, a)) for (auto& e : v->cards) shown.insert(e.object_id);

@@ -4,7 +4,6 @@ void probe(){ setup();
  { Battle b=fresh(); int i=put_in_hand(b,0,C("Tundra")); put_in_hand(b,0,C("Taiga")); put_in_hand(b,1,C("Tundra")); cast(b,0,"Lightning Bolt",pool_of(0,0,0,1,0,0),{target{1}}); EX(play_card(b,0,i),false); settle(b); EX(play_card(b,0,i),true); EX(priority_player(b),0); EX(b.priority.stack.size(),(size_t)0); EX(play_card(b,0,0),false); pass_priority(b,0); EX(play_card(b,1,0),false);}
  std::cout<<"117.3c/d, 117.4: pass, respond, pass resolves top only, AP gets priority\n";
  { Battle b=fresh(); cast(b,0,"Lightning Bolt",pool_of(0,0,0,1,0,0),{target{1}}); EX(priority_player(b),0); pass_priority(b,0); cast(b,1,"Lightning Bolt",pool_of(0,0,0,1,0,0),{target{0}}); EX(priority_player(b),1); pass_priority(b,1); EX(priority_player(b),0); pass_priority(b,0); EX(b.players[0].life,17); EX(b.players[1].life,20); EX(priority_player(b),0); EX(b.priority.stack.size(),(size_t)1); 
-   // mana ability in between resets pass?
    pass_priority(b,0); int t=bf(b,1,"Tundra"); EX(activate_mana_ability(b,1,t,0),true); pass_priority(b,1); P(b.priority.stack.size()); P(priority_player(b)); }
  std::cout<<"116.2a special action keeps priority; plot; 117.1c sorcery timing\n";
  { Battle b=fresh(); int i=put_in_hand(b,0,C("Pillage the Bog")); b.players[0].mana=pool_of(0,0,1,0,1,1); int id=b.players[0].hand[i].id; EX(plot_card(b,0,id),true); EX(priority_player(b),0); EX(b.exile.size(),(size_t)1); EX(cast_with_permission(b,0,b.exile[0].id),false); }

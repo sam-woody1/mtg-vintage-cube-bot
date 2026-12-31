@@ -1,5 +1,4 @@
 #pragma once
-// Everything the audit probes use, included once so each probe can sit in its own namespace.
 #include "abilities.h"
 #include "cards.h"
 #include "casting_permissions.h"
@@ -41,7 +40,6 @@
 #include <utility>
 #include <vector>
 
-// Every probe loads the cards; they are read from the database once.
 const std::vector<card>& audit_cards();
 const std::vector<card>& audit_deck();
 #define load_all_cards(database) audit_cards()

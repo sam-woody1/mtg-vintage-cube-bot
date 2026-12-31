@@ -1,5 +1,3 @@
-// Simplifications that are gone: proliferating players is a choice, mana can be made while a spell or ability is being
-// paid for, loops end as the rules say, and cards put into a graveyard together are put in order.
 #include "endless_loops.h"
 #include "graveyard_order.h"
 #include "game_actions.h"
@@ -44,13 +42,13 @@ void test_proliferate(const std::vector<card>& deck, const std::vector<card>& al
 
 void test_mana_while_casting(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "mana while casting";
-    {   // Emry with two Lotus Petals: its cost is fixed at {U} while both are there.
+    {
         fixture f(deck, all);
         const int petal = f.field(0, "Lotus Petal");
         f.field(0, "Lotus Petal");
         const int emry = f.hold(0, "Emry, Lurker of the Loch");
         cost_choice paying;
-        paying.mana = {step(petal, 1, 0)};   // white
+        paying.mana = {step(petal, 1, 0)};
         const std::string before = engine_detail::loop_state(f.b);
         report(!apply_game_action(f.b, {0, play_action{emry, {}, paying}}) && engine_detail::loop_state(f.b) == before && f.find(petal),
                name, "the wrong mana: nothing has happened");
@@ -62,7 +60,7 @@ void test_mana_while_casting(const std::vector<card>& deck, const std::vector<ca
         report(!f.find(petal) && f.b.priority.stack.size() == 1 && f.me.mana.total() == 0, name, "the Petal is gone");
         report(f.b.paying_player == -1, name, "done paying");
     }
-    {   // A spell can target the creature that is then sacrificed for the mana to cast it.
+    {
         fixture f(deck, all);
         const int spawn = f.field(0, "Eldrazi Spawn"), other = f.field(1, "Grizzly Bear");
         const int bolt = f.hold(0, "Lightning Bolt"), ring = f.hold(0, "Sol Ring");
@@ -77,7 +75,7 @@ void test_mana_while_casting(const std::vector<card>& deck, const std::vector<ca
         f.resolve();
         report(f.b.priority.stack.empty() && f.find(other), name, "it does nothing: its target is gone");
     }
-    {   // An ability of the permanent sacrificed for mana: it stays on the stack.
+    {
         fixture f(deck, all);
         const int bombardment = f.field(0, "Goblin Bombardment"), spawn = f.field(0, "Eldrazi Spawn");
         activation_payment paying;
@@ -86,14 +84,14 @@ void test_mana_while_casting(const std::vector<card>& deck, const std::vector<ca
         report(!apply_game_action(f.b, {0, activate_action{bombardment, 1, {on_player(1)}, paying}}) && f.find(spawn), name,
                "one creature can't be sacrificed for the cost and for mana");
     }
-    {   // Lion's Eye Diamond: only as an instant, so never while casting.
+    {
         fixture f(deck, all);
         const int diamond = f.field(0, "Lion's Eye Diamond"), bolt = f.hold(0, "Lightning Bolt");
         cost_choice paying;
         paying.mana = {step(diamond, 1, 3)};
         report(!apply_game_action(f.b, {0, play_action{bolt, {on_player(1)}, paying}}) && f.find(diamond), name, "not Lion's Eye Diamond");
     }
-    {   // Chromatic Star: the card is drawn only once the sorcery is on the stack.
+    {
         fixture f(deck, all);
         const int star = f.field(0, "Chromatic Star"), ritual = f.hold(0, "Dark Ritual");
         const auto hand = f.me.hand.size();
@@ -107,7 +105,6 @@ void test_mana_while_casting(const std::vector<card>& deck, const std::vector<ca
     }
 }
 
-// Chooses the option that fits, if there is one.
 bool choose(move_builder& build, const std::function<bool(const move_option&)>& fits) {
     if (build.finished()) return false;
     const auto& options = build.options();
@@ -125,7 +122,7 @@ bool offers(const move_builder& build, move_part part, int id) {
 
 void test_building_moves(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "building moves";
-    {   // Ten creatures attack and ten can block: 11^10 declarations, and any one of them can be built.
+    {
         fixture f(deck, all);
         std::vector<int> attackers, blockers;
         for (int i = 0; i < 10; ++i) { attackers.push_back(f.field(0, "Grizzly Bear")); blockers.push_back(f.field(1, "Grizzly Bear")); }
@@ -145,7 +142,7 @@ void test_building_moves(const std::vector<card>& deck, const std::vector<card>&
             if (wanted[i]) same = made->blocks[at].blocker_id == blockers[i] && made->blocks[at++].attacker_id == wanted[i];
         report(same && apply_game_action(f.b, build.action()), name, "the blocks chosen are declared");
     }
-    {   // Three against three: 4^3 declarations, each once.
+    {
         fixture f(deck, all);
         std::vector<int> attackers;
         for (int i = 0; i < 3; ++i) { attackers.push_back(f.field(0, "Grizzly Bear")); f.field(1, "Grizzly Bear"); }
@@ -156,7 +153,7 @@ void test_building_moves(const std::vector<card>& deck, const std::vector<card>&
         if (built) for (const auto& each : *built) different.insert(format_game_action(each));
         report(built && built->size() == 64 && different.size() == 64 && legal_game_actions(f.b).size() == 64, name, "every declaration once");
     }
-    {   // The target is chosen first, then sacrificed for the mana.
+    {
         fixture f(deck, all);
         const int spawn = f.field(0, "Eldrazi Spawn"), mountain = f.field(0, "Mountain"), sprite = f.hold(0, "Lightning Bolt");
         f.me.mana = {};
@@ -168,13 +165,13 @@ void test_building_moves(const std::vector<card>& deck, const std::vector<card>&
         report(choose(build, move_part::make_mana, spawn), name, "by sacrificing the target");
         while (!build.finished() && choose(build, [&](const move_option& each) { return each.part == move_part::make_mana || each.part == move_part::pay || each.part == move_part::spend; })) {}
         report(build.finished() && apply_game_action(f.b, build.action()) && !f.find(spawn) && f.find(mountain)->tapped && f.b.priority.stack.size() == 1, name, "cast");
-        fixture g(deck, all);   // only with what is in the pool
+        fixture g(deck, all);
         g.field(0, "Mountain");
         const int bolt = g.hold(0, "Lightning Bolt");
         g.me.mana = {};
         report(!offers(move_builder(g.b, false), move_part::cast, bolt) && offers(move_builder(g.b), move_part::cast, bolt), name, "with and without making mana");
     }
-    {   // An ability that costs mana to make mana: white becomes blue.
+    {
         fixture f(deck, all);
         f.field(0, "Plains");
         f.field(0, "Chromatic Star");
@@ -186,7 +183,7 @@ void test_building_moves(const std::vector<card>& deck, const std::vector<card>&
         while (!build.finished()) build.choose(0);
         report(apply_game_action(f.b, build.action()) && f.b.priority.stack.size() == 2, name, "and pays for the spell");
     }
-    {   // X, a sacrifice and a division: nothing is offered that can't be finished.
+    {
         fixture f(deck, all);
         for (int i = 0; i < 5; ++i) f.field(0, "Mountain");
         const int fireball = f.hold(0, "Walking Ballista");
@@ -199,7 +196,6 @@ void test_building_moves(const std::vector<card>& deck, const std::vector<card>&
     }
 }
 
-// A creature that exiles an enchantment until it leaves, returned by Animate Dead, which it exiles.
 void test_loops(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "endless loops";
     for (const bool way_out : {false, true}) {
@@ -222,7 +218,6 @@ void test_loops(const std::vector<card>& deck, const std::vector<card>& all) {
         for (; actions < 3000 && f.b.step != turn_step::game_over; ++actions) {
             const auto choices = legal_game_actions(f.b);
             if (choices.empty()) break;
-            // Passes, and keeps the loop going.
             const game_action* chosen = &choices.front();
             for (const auto& each : choices)
                 if (const auto* trigger = std::get_if<trigger_action>(&each.payload))
@@ -237,7 +232,7 @@ void test_loops(const std::vector<card>& deck, const std::vector<card>& all) {
                     "a loop of mandatory actions is a draw");
         report(most_mandatory > 100, name, "the loop went on");
     }
-    {   // The same loop, gaining a life each time around: nothing ends it, so it is a draw as well.
+    {
         fixture f(deck, all);
         for (auto& player : f.b.players) player.hand.clear(), player.graveyard.clear();
         card dragon = f.get("Grizzly Bear");
@@ -264,7 +259,7 @@ void test_loops(const std::vector<card>& deck, const std::vector<card>& all) {
             if (!apply_game_action(f.b, legal_game_actions(f.b).front())) break;
         report(f.b.winner == draw_result && f.me.life > 60 && actions > 300, name, "a loop that only gains life is a draw");
     }
-    {   // Basalt Monolith untaps itself with its own mana. Nothing changes, so its controller has to stop.
+    {
         fixture f(deck, all);
         for (auto& player : f.b.players) player.hand.clear(), player.graveyard.clear();
         const int monolith = f.field(0, "Basalt Monolith");
@@ -298,7 +293,6 @@ void test_loops(const std::vector<card>& deck, const std::vector<card>& all) {
     }
 }
 
-// Which of the cards put into a graveyard together is on top matters to Corpse Dance and Shallow Grave (rule 404.3).
 void test_graveyard_order(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "graveyard order";
     enum class where { nowhere, mine, theirs_unseen, theirs_seen, theirs_buried };
@@ -348,7 +342,6 @@ void test_graveyard_order(const std::vector<card>& deck, const std::vector<card>
     report(std::any_of(f->me.battlefield.begin(), f->me.battlefield.end(), [&](const permanent& each) { return each.source->card_name == top; }),
            name, "the one put on top returns");
 
-    // Three cards: one after another, or leaving the rest as it is.
     for (const bool leave : {false, true}) {
         fixture g(deck, all);
         for (auto& player : g.b.players) player.hand.clear(), player.graveyard.clear();
@@ -375,8 +368,6 @@ void test_graveyard_order(const std::vector<card>& deck, const std::vector<card>
     }
 }
 
-// Random games full of creatures, sweepers and both cards. Whenever a player is asked for an order, the opponent's view is
-// the one they would have without the question; only the player who has such a card, or has seen one, is asked.
 void test_random_orders(const std::vector<card>& all) {
     const std::string name = "graveyard order in random games";
     std::map<std::string, card> by_name;
@@ -389,7 +380,6 @@ void test_random_orders(const std::vector<card>& all) {
         std::mt19937 rng(seed);
         std::vector<card> decks[2];
         for (int player = 0; player < 2; ++player) {
-            // In a third of the games only one player has the cards that care.
             const bool has = seed % 3 != 0 || player == 0;
             for (int i = 0; i < 40; ++i) {
                 const auto found = by_name.find(i % 8 == 0 ? (has ? (i % 16 ? "Corpse Dance" : "Shallow Grave") : "Swamp")
@@ -406,7 +396,7 @@ void test_random_orders(const std::vector<card>& all) {
             if (player >= 0) {
                 ++asked;
                 Battle without = b;
-                auto& orders = without.graveyard_orders;   // the opponent may have a question of their own coming
+                auto& orders = without.graveyard_orders;
                 orders.erase(std::remove_if(orders.begin(), orders.end(), [&](const auto& each) { return each.player == player; }), orders.end());
                 if (format_player_view(view_for(b, 1 - player)) != format_player_view(view_for(without, 1 - player))) ++shown;
                 if (seed % 3 == 0 && player == 1 && fixture::in(b.players[0].graveyard, "Corpse Dance") == 0 &&
@@ -435,7 +425,6 @@ void test_random_orders(const std::vector<card>& all) {
     report(wrong == 0, name, "nothing goes wrong");
 }
 
-// Permanents that enter together: the active player's are older (rule 613.7m).
 void test_entering_together(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "entering together";
     for (const bool mine_first : {false, true}) {
@@ -450,7 +439,6 @@ void test_entering_together(const std::vector<card>& deck, const std::vector<car
     }
 }
 
-// "Choose a nonland card name": also one that none of your cards has.
 void test_any_name(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Tamiyo, Collector of Tales";
     fixture f(deck, all);

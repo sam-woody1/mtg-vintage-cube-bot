@@ -1,5 +1,4 @@
 #include "leaving_h.h"
-// names P(viewer) is told are in the other hand
 static std::string kh(G& g, int viewer) { std::multiset<std::string> s; for (int id : known_hand_cards(g.b, viewer)) s.insert(nid(g, id)); std::string r; for (auto& x : s) r += x + ","; return r; }
 static std::string kl(G& g, int viewer, int owner) { std::string r; for (int id : known_library_cards(g.b, viewer, owner)) r += nid(g, id) + ","; return r; }
 static std::function<bool(const game_action&)> put(G& g, std::set<std::string> want) { return [&g, want](const game_action& a) { auto* h = std::get_if<hand_choice_action>(&a.payload); if (!h || h->object_ids.size() != want.size()) return false; std::set<std::string> s; for (int i : h->object_ids) s.insert(nid(g, i)); return s == want; }; }

@@ -239,8 +239,6 @@ void test_simultaneous_deaths_use_one_board(const std::vector<card>& deck, bool 
     CHECK(has_printed_abilities(b, b.players[0].battlefield.front()));
     CHECK(has_printed_abilities(b, b.players[1].battlefield.front()));
 
-    // A lone blue creature would be blue after the two color effects. Both
-    // creatures die in one event, so suppression sees the original board.
     if (destroy) {
         card sweeper;
         sweeper.types = {card_type::sorcery};

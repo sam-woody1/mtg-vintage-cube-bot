@@ -1,5 +1,3 @@
-// Engine tests for Stage 7 part 6 (lane X): one-off pieces for single cube cards, with original
-// fixture cards 660-679 (cards.sql).
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "combat.h"
@@ -38,7 +36,6 @@ struct fixture : game_fixture {
         b.players[player].mana = pool;
         return apply_game_action(b, {player, activate_action{source, index, std::move(targets), {}}});
     }
-    // Passes priority until `who` has a trigger to put on the stack.
     bool until_trigger(int who) {
         for (int i = 0; i < 6; ++i) {
             if (trigger_choice_player(b) == who) return true;
@@ -52,10 +49,9 @@ struct fixture : game_fixture {
 void test_damage_cant_be_prevented(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int bear = f.field(1, "Grizzly Bear");
-    CHECK(f.cast("Watchlight Screen", pool_of(0, 0, 0, 0, 1, 0), {at(bear)}));   // a three-point shield
+    CHECK(f.cast("Watchlight Screen", pool_of(0, 0, 0, 0, 1, 0), {at(bear)}));
     CHECK(f.cast("Bare Spark", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}));
-    CHECK(f.object(bear) == nullptr);   // the shield prevented nothing
-    // Only this turn.
+    CHECK(f.object(bear) == nullptr);
     const int other = f.field(1, "Grizzly Bear");
     f.next_upkeep_of(1);
     advance_to(f.b, turn_step::main1);
@@ -76,7 +72,7 @@ void test_destroy_chosen_random(const std::vector<card>& deck, const std::vector
         CHECK(f.cast("Grudge Totem", pool_of(0, 0, 1, 0, 0, 3)));
         const auto view = permanent_choice_for(f.b, 0);
         CHECK(view && view->purpose == permanent_choice_purpose::opponent_permanent && view->count == 1 &&
-              view->min == 1 && view->options.size() == 2);   // the opponent's nonland permanents only
+              view->min == 1 && view->options.size() == 2);
         CHECK(!choose_permanents(f.b, 0, view->request_id, {land}));
         CHECK(!choose_permanents(f.b, 0, view->request_id, {mine}));
         CHECK(choose_permanents(f.b, 0, view->request_id, {other}));
@@ -84,13 +80,13 @@ void test_destroy_chosen_random(const std::vector<card>& deck, const std::vector
         CHECK(f.object(other) == nullptr && f.object(bear) && f.object(land) && f.object(mine));
     }
     {
-        fixture f(deck, all);   // one choice: no question
+        fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.cast("Grudge Totem", pool_of(0, 0, 1, 0, 0, 3)));
         CHECK(!permanent_choice_for(f.b, 0) && f.object(bear) == nullptr);
     }
     {
-        fixture f(deck, all);   // nothing to choose
+        fixture f(deck, all);
         f.field(1, "Forest");
         CHECK(f.cast("Grudge Totem", pool_of(0, 0, 1, 0, 0, 3)));
         CHECK(f.first(0, "Grudge Totem") != 0 && f.b.priority.stack.empty());
@@ -106,13 +102,13 @@ void test_event_counters(const std::vector<card>& deck, const std::vector<card>&
     f.find(bear)->counters["+1/+1"] = 2;
     f.find(theirs)->counters["+1/+1"] = 1;
     CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(plain)}));
-    CHECK(f.count(0, "Squire") == 0);   // no +1/+1 counter on it
+    CHECK(f.count(0, "Squire") == 0);
     CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(theirs)}));
-    CHECK(f.count(0, "Squire") == 0);   // not a creature you control
-    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}));   // a 4/4: dies to two
+    CHECK(f.count(0, "Squire") == 0);
+    CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}));
     CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}));
     resolve_pending(f.b);
-    CHECK(f.object(bear) == nullptr && f.count(0, "Squire") == 2);   // one per counter it had
+    CHECK(f.object(bear) == nullptr && f.count(0, "Squire") == 2);
 }
 
 void test_cost_reduction_to_zero(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -121,20 +117,19 @@ void test_cost_reduction_to_zero(const std::vector<card>& deck, const std::vecto
     const int mutagen = engine_detail::create_tokens(f.b, 0, card_ref{f.get("Mutagen")}, 1).front();
     const int bear = f.field(0, "Grizzly Bear");
     const auto& ability = f.object(mutagen)->source->activated_abilities.front();
-    CHECK(activation_mana_cost(f.b, 0, ability, f.object(mutagen), nullptr).mana_value() == 0);   // {1} to {0}
+    CHECK(activation_mana_cost(f.b, 0, ability, f.object(mutagen), nullptr).mana_value() == 0);
     CHECK(f.activate(0, mutagen, 1, {at(bear)}));
     resolve_pending(f.b);
     CHECK(f.counters(bear, "+1/+1") == 1 && f.object(mutagen) == nullptr);
-    // Only artifact tokens: Slim Tinker's own creature isn't one.
     CHECK(ability_cost_reduction(f.b, 0, f.object(tinker), true) == 0);
 }
 
 void test_toughness_over_power(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
-    f.field(0, "Grizzly Bear");   // 2/2: not counted
+    f.field(0, "Grizzly Bear");
     const std::size_t before = f.hand(0);
     CHECK(f.cast("Lanky Sage", pool_of(0, 1, 0, 0, 0, 2)));
-    CHECK(f.hand(0) == before + 1);   // itself, a 0/3
+    CHECK(f.hand(0) == before + 1);
     const int sage = f.first(0, "Lanky Sage");
     f.find(sage)->summoning_sick = false;
     f.next_upkeep_of(0);
@@ -146,10 +141,10 @@ void test_toughness_over_power(const std::vector<card>& deck, const std::vector<
     pass_pair(f.b);
     CHECK(declare_blockers(f.b, {}));
     advance_to(f.b, turn_step::end_combat);
-    CHECK(f.b.players[1].life == 17);   // its toughness, 3
+    CHECK(f.b.players[1].life == 17);
     CHECK(f.b.damage_by_toughness.size() == 1);
     f.next_upkeep_of(1);
-    CHECK(f.b.damage_by_toughness.empty());   // this turn only
+    CHECK(f.b.damage_by_toughness.empty());
 }
 
 target player_target(int player) {
@@ -174,9 +169,9 @@ void test_spell_becomes_target(const std::vector<card>& deck, const std::vector<
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Wayward Gust", pool_of(0, 1, 0, 0, 0, 0), {spell_target(bear)}) > 0);
         resolve_pending(f.b);
-        CHECK(f.hand(0) == before + 2);   // an opponent's spell targeted it: drew one; the Bear came back
+        CHECK(f.hand(0) == before + 2);
     }
-    {   // Your own spell, or a noncreature spell: nothing.
+    {
         fixture f(deck, all);
         f.field(0, "Spell Watcher");
         const int bear = f.start(0, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
@@ -191,7 +186,7 @@ void test_spell_becomes_target(const std::vector<card>& deck, const std::vector<
 }
 
 void test_counter_spell_or_ability(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // An activated ability.
+    {
         fixture f(deck, all);
         const int lens = f.field(1, "Spinning Lens");
         const std::size_t before = f.hand(1);
@@ -200,10 +195,10 @@ void test_counter_spell_or_ability(const std::vector<card>& deck, const std::vec
         engine_detail::grant_priority(f.b, 0);
         CHECK(f.start(0, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(ability)}) > 0);
         resolve_pending(f.b);
-        CHECK(f.b.priority.stack.empty() && f.object(lens) != nullptr);   // countered: the Lens stays
-        CHECK(f.hand(1) == before + 1);   // its controller drew one (from Stack Snap)
+        CHECK(f.b.priority.stack.empty() && f.object(lens) != nullptr);
+        CHECK(f.hand(1) == before + 1);
     }
-    {   // A spell.
+    {
         fixture f(deck, all);
         engine_detail::grant_priority(f.b, 1);
         const int bolt = f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(0)});
@@ -214,7 +209,7 @@ void test_counter_spell_or_ability(const std::vector<card>& deck, const std::vec
         resolve_pending(f.b);
         CHECK(f.b.players[0].life == 20 && f.b.players[1].graveyard.size() == 1 && f.hand(1) == before + 1);
     }
-    {   // Not a permanent or a player; nothing on the stack: no legal target.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(!f.start(0, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {at(bear)}));
@@ -228,10 +223,9 @@ void test_then_not_creature(const std::vector<card>& deck, const std::vector<car
     CHECK(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(lamb)}));
     resolve_pending(f.b);
     const int back = f.first(0, "Lasting Lamb");
-    CHECK(back != 0 && back != lamb);   // returned: a new object
+    CHECK(back != 0 && back != lamb);
     CHECK(!current_has_type(f.b, *f.object(back), card_type::creature) &&
           current_has_type(f.b, *f.object(back), card_type::enchantment));
-    // Not a creature now: destroyed again, it stays in the graveyard ("if it was a creature").
     CHECK(f.cast("Vindicate", pool_of(1, 0, 1, 0, 0, 1), {at(back)}));
     resolve_pending(f.b);
     CHECK(f.first(0, "Lasting Lamb") == 0 && f.b.players[0].graveyard.size() >= 1);
@@ -245,8 +239,7 @@ void test_spells_cant_be_countered(const std::vector<card>& deck, const std::vec
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(bolt)}) > 0);
         resolve_pending(f.b);
-        CHECK(f.b.players[1].life == 17);   // not countered
-        // "Unless its controller pays": nothing is asked.
+        CHECK(f.b.players[1].life == 17);
         const int again = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Toll Ward", pool_of(0, 1, 0, 0, 0, 1), {spell_target(again)}) > 0);
@@ -255,7 +248,7 @@ void test_spells_cant_be_countered(const std::vector<card>& deck, const std::vec
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == 14);
     }
-    {   // Only its controller's spells; abilities can still be countered.
+    {
         fixture f(deck, all);
         f.field(1, "Hushed Hall");
         const int lens = f.field(0, "Spinning Lens");
@@ -265,7 +258,7 @@ void test_spells_cant_be_countered(const std::vector<card>& deck, const std::vec
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(bolt)}) > 0);
         pass_pair(f.b);
-        CHECK(f.b.players[1].life == 20 && f.b.priority.stack.size() == 1);   // the Bolt is countered
+        CHECK(f.b.players[1].life == 20 && f.b.priority.stack.size() == 1);
         engine_detail::grant_priority(f.b, 1);
         CHECK(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(ability)}) > 0);
         resolve_pending(f.b);
@@ -282,28 +275,28 @@ void test_attacks_player_this_combat(const std::vector<card>& deck, const std::v
     add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
     add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
-    add_to_graveyard(f.b, 1, f.get("Spinning Lens"));   // the opponent's graveyard doesn't count
+    add_to_graveyard(f.b, 1, f.get("Spinning Lens"));
     advance_to(f.b, turn_step::declare_attackers);
-    CHECK(f.power(brute) == 3 && f.toughness(brute) == 3);   // creature and instant: +2/+2
+    CHECK(f.power(brute) == 3 && f.toughness(brute) == 3);
     CHECK(f.b.must_attack_player.size() == 1);
     CHECK(!declare_attackers(f.b, {}));
     CHECK(!declare_attackers(f.b, {f.index_of(0, bear)}));
-    CHECK(!declare_attackers(f.b, {f.index_of(0, brute)}, {walker}));   // the player, not a planeswalker
+    CHECK(!declare_attackers(f.b, {f.index_of(0, brute)}, {walker}));
     CHECK(declare_attackers(f.b, {f.index_of(0, brute), f.index_of(0, bear)}, {0, walker}));
     pass_pair(f.b);
     CHECK(declare_blockers(f.b, {}));
     advance_to(f.b, turn_step::main2);
-    CHECK(f.b.must_attack_player.empty());   // this combat only
+    CHECK(f.b.must_attack_player.empty());
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
-    CHECK(f.power(brute) == 1);   // until end of turn
+    CHECK(f.power(brute) == 1);
 }
 
 void test_gained_trigger(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int lantern = f.field(0, "Dormant Lantern");
     advance_to(f.b, turn_step::cleanup);
-    CHECK(f.b.players[0].life == 20);   // not gained yet
+    CHECK(f.b.players[0].life == 20);
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
     CHECK(f.activate(0, lantern, 1, {}, pool_of(0, 0, 0, 0, 0, 3)));
@@ -312,8 +305,7 @@ void test_gained_trigger(const std::vector<card>& deck, const std::vector<card>&
     CHECK(f.b.players[0].life == 21);
     f.next_upkeep_of(1);
     advance_to(f.b, turn_step::cleanup);
-    CHECK(f.b.players[0].life == 21);   // "your" end step only
-    // A new object doesn't have it.
+    CHECK(f.b.players[0].life == 21);
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::main1);
     engine_detail::move_card(f.b, lantern, {zone::hand});
@@ -328,13 +320,12 @@ void test_grant_sacrifice_mana(const std::vector<card>& deck, const std::vector<
     const int lens = f.field(0, "Spinning Lens");
     const int theirs = f.field(1, "Spinning Lens");
     CHECK(f.cast("Ash Offering", pool_of(0, 0, 0, 1, 0, 0)));
-    const int later = f.field(0, "Spinning Lens");   // after it resolved: not affected (rule 611.2c)
+    const int later = f.field(0, "Spinning Lens");
     CHECK(mana_abilities_of(f.b, *f.object(lens)).size() == 1 && mana_abilities_of(f.b, *f.object(later)).empty() &&
           mana_abilities_of(f.b, *f.object(theirs)).empty());
     const int index = mana_abilities_of(f.b, *f.object(lens)).front().index;
     CHECK(apply_game_action(f.b, {0, mana_action{lens, index}}));
-    CHECK(f.object(lens) == nullptr && f.b.players[0].mana.red == 1);   // sacrificed for {R}
-    // Until end of turn.
+    CHECK(f.object(lens) == nullptr && f.b.players[0].mana.red == 1);
     const int other = f.field(0, "Spinning Lens");
     CHECK(f.cast("Ash Offering", pool_of(0, 0, 0, 1, 0, 0)));
     CHECK(!mana_abilities_of(f.b, *f.object(other)).empty());

@@ -1,6 +1,3 @@
-// Engine tests for Stage 7 part 6 (lane R): Equipment and attachments, with original fixture cards
-// 540-559 (cards.sql). Counted stat bonuses, reconfigure, gained abilities, "deals combat damage to
-// a creature" and an exact mana cost in a filter.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -39,17 +36,13 @@ void test_counted_bonus(const std::vector<card>& deck, const std::vector<card>& 
     const int bear = f.field(0, "Grizzly Bear");
     CHECK(f.activate(0, plate, 1, {at(bear)}, pool_of(0, 0, 0, 0, 0, 1)));
     resolve_pending(f.b);
-    CHECK(f.attached(plate) == bear && f.power(bear) == 3 && f.toughness(bear) == 2);   // one creature
+    CHECK(f.attached(plate) == bear && f.power(bear) == 3 && f.toughness(bear) == 2);
     const int other = f.field(0, "Grizzly Bear");
-    CHECK(f.power(bear) == 4 && f.power(other) == 2);   // two creatures; only the equipped one gets it
+    CHECK(f.power(bear) == 4 && f.power(other) == 2);
     f.field(1, "Grizzly Bear");
-    CHECK(f.power(bear) == 4);   // an opponent's creature isn't "you control"
-    // "You" is the Equipment's controller: equipping an opponent's creature isn't possible, so give
-    // the opponent control of the Plate and see the count follow its controller.
+    CHECK(f.power(bear) == 4);
     engine_detail::change_control(f.b, plate, 1);
-    CHECK(f.attached(plate) == bear && f.power(bear) == 3);   // the opponent controls one creature
-    // A timed "+1/+1 for each artifact you control" (Iron Man Armor's) counts for the affected object's
-    // controller, and a 0/0 artifact that becomes a creature counts itself.
+    CHECK(f.attached(plate) == bear && f.power(bear) == 3);
     const int totem = f.field(0, "Waking Totem");
     continuous_effect animate;
     animate.target_id = totem;
@@ -72,7 +65,7 @@ void test_counted_bonus(const std::vector<card>& deck, const std::vector<card>& 
     yours.alternatives = {artifacts};
     count.change.per_count = std::make_shared<const target_filter>(yours);
     CHECK(add_continuous_effect(f.b, count));
-    CHECK(f.power(totem) == 1 && f.toughness(totem) == 1);   // the Totem (the Plate is the opponent's)
+    CHECK(f.power(totem) == 1 && f.toughness(totem) == 1);
     f.field(0, "Sol Ring");
     CHECK(f.power(totem) == 2);
 }
@@ -83,12 +76,10 @@ void test_reconfigure(const std::vector<card>& deck, const std::vector<card>& al
     const int hook = f.field(0, "Grafting Hook");
     const int bear = f.field(0, "Grizzly Bear");
     CHECK(f.creature(hook) && current_has_subtype(f.b, *f.object(hook), "Insect"));
-    CHECK(!f.activate(0, hook, 2, {}, pool_of(0, 0, 0, 0, 0, 1)));   // unattach: only while attached
-    CHECK(!f.activate(0, hook, 1, {at(hook)}, pool_of(0, 0, 0, 0, 0, 1)));   // not to itself
+    CHECK(!f.activate(0, hook, 2, {}, pool_of(0, 0, 0, 0, 0, 1)));
+    CHECK(!f.activate(0, hook, 1, {at(hook)}, pool_of(0, 0, 0, 0, 0, 1)));
     CHECK(f.activate(0, hook, 1, {at(bear)}, pool_of(0, 0, 0, 0, 0, 1)));
     resolve_pending(f.b);
-    // Attached: not a creature, no creature types, still an Equipment artifact; state-based actions
-    // leave it attached.
     CHECK(f.attached(hook) == bear && !f.creature(hook) && !current_has_subtype(f.b, *f.object(hook), "Insect") &&
           current_has_subtype(f.b, *f.object(hook), "Equipment") &&
           current_has_type(f.b, *f.object(hook), card_type::artifact));
@@ -96,12 +87,11 @@ void test_reconfigure(const std::vector<card>& deck, const std::vector<card>& al
     CHECK(f.activate(0, hook, 2, {}, pool_of(0, 0, 0, 0, 0, 1)));
     resolve_pending(f.b);
     CHECK(f.attached(hook) == 0 && f.creature(hook) && f.power(hook) == 1 && f.power(bear) == 2);
-    // An opponent's creature isn't a legal choice; and the creature leaving unattaches it.
     CHECK(!f.activate(0, hook, 1, {at(f.field(1, "Grizzly Bear"))}, pool_of(0, 0, 0, 0, 0, 1)));
     CHECK(f.activate(0, hook, 1, {at(bear)}, pool_of(0, 0, 0, 0, 0, 1)));
     resolve_pending(f.b);
     engine_detail::grant_priority(f.b, 1);
-    CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0);   // 3 damage to a 3/3
+    CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0);
     resolve_pending(f.b);
     CHECK(!f.object(bear));
     CHECK(f.attached(hook) == 0 && f.creature(hook));
@@ -117,13 +107,11 @@ void test_gained_ability(const std::vector<card>& deck, const std::vector<card>&
     const auto abilities = mana_abilities_of(f.b, *f.object(totem));
     CHECK(abilities.size() == 1 && abilities[0].options.size() == 1 &&
           abilities[0].options[0] == parse_mana_cost("{G}"));
-    // Gaining it again adds nothing; a new object starts without it.
     CHECK(f.activate(0, totem, 1, {}, pool_of(0, 0, 0, 0, 0, 1)));
     resolve_pending(f.b);
     CHECK(mana_abilities_of(f.b, *f.object(totem)).size() == 1 && f.object(totem)->gained_abilities.size() == 1);
     const auto moved = engine_detail::move_card(f.b, totem, {zone::battlefield, 0});
     CHECK(!moved || (f.object(*moved) && mana_abilities_of(f.b, *f.object(*moved)).empty()));
-    // Another Totem's gain is its own.
     const int first = f.field(0, "Waking Totem");
     const int second = f.field(0, "Waking Totem");
     CHECK(f.activate(0, first, 1, {}, pool_of(0, 0, 0, 0, 0, 1)));
@@ -133,7 +121,7 @@ void test_gained_ability(const std::vector<card>& deck, const std::vector<card>&
 
 void test_damage_to_creature(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Equipment: whenever this creature deals combat damage to a creature\n";
-    {   // Blocked by a creature that survives the damage: it is destroyed.
+    {
         fixture f(deck, all);
         const int boar = f.field(0, "Tuskbreaker");
         const int big = f.field(1, "Atraxa, Grand Unifier");
@@ -142,11 +130,11 @@ void test_damage_to_creature(const std::vector<card>& deck, const std::vector<ca
         advance_to(f.b, turn_step::declare_blockers);
         CHECK(declare_blockers(f.b, {{f.index_of(1, big), boar}}));
         advance_to(f.b, turn_step::main2);
-        CHECK(!f.object(big) && !f.object(boar));   // Atraxa (7 power) kills it too
+        CHECK(!f.object(big) && !f.object(boar));
         CHECK(std::any_of(f.b.players[1].graveyard.begin(), f.b.players[1].graveyard.end(),
                           [](const card_instance& each) { return each.source->card_name == "Atraxa, Grand Unifier"; }));
     }
-    {   // Unblocked: combat damage to a player doesn't trigger it.
+    {
         fixture f(deck, all);
         const int boar = f.field(0, "Tuskbreaker");
         const int bear = f.field(1, "Grizzly Bear");
@@ -155,7 +143,7 @@ void test_damage_to_creature(const std::vector<card>& deck, const std::vector<ca
         advance_to(f.b, turn_step::main2);
         CHECK(f.b.players[1].life == 17 && f.object(bear));
     }
-    {   // It is the dealer that matters: damage a creature deals to it doesn't trigger it.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int boar = f.field(1, "Tuskbreaker");
@@ -164,7 +152,7 @@ void test_damage_to_creature(const std::vector<card>& deck, const std::vector<ca
         advance_to(f.b, turn_step::declare_blockers);
         CHECK(declare_blockers(f.b, {{f.index_of(1, boar), bear}}));
         advance_to(f.b, turn_step::main2);
-        CHECK(!f.object(bear) && f.object(boar));   // the Boar's trigger: destroyed (already dead)
+        CHECK(!f.object(bear) && f.object(boar));
     }
 }
 

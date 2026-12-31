@@ -31,7 +31,6 @@ struct env{ Battle b; const vector<card>&all; bool trace=false;
  int gy(int p,const string&n){int c=0;for(auto&x:b.players[p].graveyard)c+=x.source->card_name==n;return c;}
  permanent*o(int id){return find_permanent(b,id);}
  int hs(int p){return (int)b.players[p].hand.size();}
- // Drives: yes = answer to may questions; stops at something else than passing with an empty stack
  function<optional<game_action>(const vector<game_action>&)> pick;
  bool yes=true;
  void settle(int max=60){ for(int i=0;i<max;++i){ if(b.step==turn_step::game_over)return; auto d=current_decision(b);
@@ -40,7 +39,6 @@ struct env{ Battle b; const vector<card>&all; bool trace=false;
    if(pick){auto r=pick(acts); if(r){ if(!apply_game_action(b,*r))cout<<"   refused pick\n"; continue;}}
    if(d.kind==decision_kind::optional_choice){auto v=optional_choice_for(b,d.player); if(v->cast_object_id==0||!yes){choose_optional(b,d.player,v->request_id,yes);continue;} bool done=false; for(auto&a:acts)if(holds_alternative<permitted_cast_action>(a.payload)){apply_game_action(b,a);done=true;break;} if(!done)choose_optional(b,d.player,v->request_id,false);continue;}
    if(acts.empty()){cout<<"   no legal actions, decision "<<(int)d.kind<<"\n";return;}
-   // prefer an action that targets something / last of list
    apply_game_action(b,acts.back()); } }
  string field_names(int p){string s;for(auto&x:b.players[p].battlefield){s+=x.source->card_name+(x.tapped?"(T)":"")+(x.source->token?"*":"")+", ";}return s;}
 };

@@ -58,7 +58,6 @@ std::string numbers(const std::vector<int>& values) {
     return join(parts);
 }
 
-// The parts of a cost that were chosen.
 std::string cost_text(const object_index& objects, const cost_choice& c, const card* definition) {
     std::string out;
     const auto add = [&](const std::string& text) { out += ", " + text; };
@@ -122,7 +121,6 @@ std::string counters_text(const std::map<std::string, int>& counters) {
     return parts.empty() ? "" : join(parts) + " counters";
 }
 
-// "has the abilities of ...": those a card gained from other cards, by the numbers actions name them with.
 std::string lent_text(const std::vector<lent_ability>& lent) {
     std::vector<std::string> parts;
     for (const auto& each : lent) parts.push_back("ability " + std::to_string(each.index) + " from " + each.source->card_name);
@@ -250,7 +248,6 @@ object_index::object_index(const player_view& view) {
     for (const auto& each : view.exile) add(each, each.owner);
     for (const auto* list : {&view.stack, &view.waiting})
         for (const auto& each : *list) if (each.id > 0) objects_[each.id] = {each.name, each.definition, each.controller, nullptr, &each};
-    // Cards the viewer is choosing among may be in a place they can't otherwise see.
     const auto offer = [&](int id, const std::string& name, int owner) { if (!name.empty() && !objects_.count(id)) objects_[id] = {name, card_ref(), owner, nullptr, nullptr}; };
     if (view.look) for (const auto& each : view.look->cards) offer(each.object_id, each.name, view.viewer);
     if (view.search) for (const auto& each : view.search->options) offer(each.object_id, each.name, view.viewer);
@@ -269,7 +266,7 @@ std::string object_index::name(int id) const {
 std::string state_text(const player_view& view) {
     const object_index objects(view);
     std::ostringstream out;
-    std::map<std::string, card_ref> cards;   // whose text is worth giving
+    std::map<std::string, card_ref> cards;
     const auto note = [&](const visible_card& each) { if (!each.name.empty()) cards.emplace(each.name, each.definition); };
     out << "Turn " << view.turn_number << " (" << (view.active_player == view.viewer ? "your turn" : "the opponent's turn") << "), " << step_name(view.step) << ".\n";
     if (view.time_of_day != Battle::day_night::neither) out << "It is " << (view.time_of_day == Battle::day_night::day ? "day" : "night") << ".\n";
@@ -495,7 +492,7 @@ struct action_writer {
         std::string cost;
         if (const auto* c = definition(a.object_id))
             for (const auto& each : c->activated_abilities) if (each.index == a.ability_index) cost = ability_cost(each);
-        const auto borrowed = [&](const auto& objects_seen) {   // MTGO cube: another card's ability
+        const auto borrowed = [&](const auto& objects_seen) {
             for (const auto& object : objects_seen)
                 if (object.id == a.object_id)
                     for (const auto& lent : object.lent)

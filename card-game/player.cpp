@@ -13,7 +13,7 @@ void change_life(Player& player, std::int64_t amount) {
 }
 
 void lose_life(Player& player, int amount){
-    if (amount > 0) player.lost_life_this_turn = true;   // lane Y
+    if (amount > 0) player.lost_life_this_turn = true;
     change_life(player, -std::int64_t{amount});
 }
 
@@ -29,7 +29,7 @@ void spend_combat_mana(Player& player) {
 }
 
 void gain_life(Player& player, int amount){
-    if (amount > 0) player.gained_life_this_turn = true;   // lane Y
+    if (amount > 0) player.gained_life_this_turn = true;
     change_life(player, amount);
 }
 
@@ -38,5 +38,4 @@ bool can_tap_as_cost(const Battle& b, const permanent& object) {
         (!current_has_type(b, object, card_type::creature) || !object.summoning_sick ||
          current_has_keyword(b, object, keyword::haste));
 }
-
 

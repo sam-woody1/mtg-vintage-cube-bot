@@ -1,4 +1,3 @@
-// Token copies: what a copy needs as it enters.
 static int kiki(F& f){ int fab=f.field(0,"Fable of the Mirror-Breaker"); f.o(fab)->counters["lore"]=2; f.main_of(0); settle(f.b);
   int r=f.first(0,"Reflection of Kiki-Jiki"); CHECK(r>0); if(r) f.o(r)->summoning_sick=false; return r; }
 void probe(){ Env e;
@@ -14,8 +13,8 @@ void probe(){ Env e;
  { F f(e.deck,e.all); f.field(0,"Ultron, Artificial Malevolence"); int i=put_in_hand(f.b,0,f.get("Walking Ballista")); f.b.players[0].mana=pool_of(0,0,0,0,0,6); cost_choice c; c.x=2; CHECK(play_card(f.b,0,i,{},c)); settle(f.b); show("Ultron copy of Ballista (0/0, a creature) dies","1",N(f.count(0,"Walking Ballista"))); }
  { F f(e.deck,e.all); f.field(0,"Ultron, Artificial Malevolence"); int i=put_in_hand(f.b,0,f.get("Black Lotus")); f.b.players[0].mana=pool_of(0,0,0,0,0,2); CHECK(play_card(f.b,0,i,{})); settle(f.b); int t=f.newest(0,"Black Lotus"); f.o(t)->summoning_sick=false; f.field(0,"Badgermole Cub"); f.b.players[0].mana={}; CHECK(activate_mana_ability(f.b,0,t,1,0)); show("tap+sacrifice a creature Lotus with Badgermole Cub: WWW+G","4",N(f.b.players[0].mana.total())); }
  { F f(e.deck,e.all); int u=f.field(0,"Ultron, Artificial Malevolence"); (void)u; int i=put_in_hand(f.b,0,f.get("Esika's Chariot")); f.b.players[0].mana=pool_of(0,0,0,0,1,5); CHECK(play_card(f.b,0,i,{})); settle(f.b); show("Ultron on the legendary Chariot: legend rule leaves one","1",N(f.count(0,"Esika's Chariot"))); }
- { // Chariot copying a Kiki token copy, an Incubator-like, a Clue
+ {
    F f(e.deck,e.all); int ch=f.field(0,"Esika's Chariot"); f.b.players[0].mana={}; int tr=f.field(0,"Tireless Tracker"); (void)tr; CHECK(f.play(0,"Forest",{})); settle(f.b); int clue=f.first(0,"Clue"); CHECK(clue>0); f.field(0,"Oliphaunt"); engine_detail::grant_priority(f.b,0); show("crew",yn(true),yn(act_on(f,0,ch,0,{}))); settle(f.b); show("crewed","yes",yn(f.ty(ch,card_type::creature))); advance_to(f.b,turn_step::declare_attackers); CHECK(f.attack({ch})); settle(f.b,targeting(clue)); show("Chariot copies the Clue","2",N(f.count(0,"Clue"))); }
- { // Vaultborn
+ {
    F f(e.deck,e.all); int k=kiki(f); int vt=f.field(0,"Vaultborn Tyrant"); int life=f.b.players[0].life; f.b.players[0].hand.clear(); CHECK(act_on(f,0,k,vt,pool_of(0,0,0,0,0,1))); settle(f.b); show("Kiki copy of Tyrant: both see it: +6, 2 cards","6/2",N(f.b.players[0].life-life)+"/"+N((int)f.b.players[0].hand.size())); int t=f.newest(0,"Vaultborn Tyrant"); show("haste","yes",yn(f.kw(t,keyword::haste))); advance_to(f.b,turn_step::end); settle(f.b); show("token sacrificed: no further copy","1",N(f.count(0,"Vaultborn Tyrant"))); }
  std::cout<<failed<<" setup failures\n"; }

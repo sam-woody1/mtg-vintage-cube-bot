@@ -1,5 +1,3 @@
-// Engine tests for modal spells (card_modes, effect modes), escalate and the target_matches
-// condition ("if it's blue"). Fixture cards 162-165.
 #include "continuous_effects.h"
 #include "test_support.h"
 
@@ -30,8 +28,6 @@ cost_choice modes(std::vector<int> chosen, std::vector<int> discards = {}) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // Puts the card in the player's hand and casts it with these choices. Returns its stack ID,
-    // 0 if refused.
     int cast_with(int player, const std::string& name, const mana_pool& pool, std::vector<target> targets,
                   const cost_choice& choice) {
         const int index = put_in_hand(b, player, get(name));
@@ -58,27 +54,24 @@ void test_choosing_modes(const std::vector<card>& deck, const std::vector<card>&
     fixture f(deck, all);
     const int bear = f.field(1, "Grizzly Bear");
     const int ledger = f.field(1, "Ruin Ledger");
-    // A choice the card doesn't allow: none, two of a choose-one, a mode it doesn't have.
     CHECK(!f.cast_with(0, "Split Decision", split_mana, {at(bear)}, {}));
     CHECK(!f.cast_with(0, "Split Decision", split_mana, {at(bear), at(ledger)}, modes({1, 2})));
     CHECK(!f.cast_with(0, "Split Decision", split_mana, {at(bear)}, modes({3})));
-    CHECK(!f.cast_with(0, "Split Decision", split_mana, {}, modes({3})));   // a mode with nothing to target
+    CHECK(!f.cast_with(0, "Split Decision", split_mana, {}, modes({3})));
     CHECK(!f.cast_with(0, "Split Decision", split_mana, {at(bear)}, modes({0})));
-    // Each mode's own targets.
     CHECK(!f.cast_with(0, "Split Decision", split_mana, {at(bear)}, modes({2})));
     CHECK(!f.cast_with(0, "Split Decision", split_mana, {at(ledger)}, modes({1})));
     CHECK(!f.cast_with(0, "Split Decision", split_mana, {}, modes({2})));
-    CHECK(f.b.players[0].mana.total() == 2 && f.b.priority.stack.empty());   // nothing was paid
+    CHECK(f.b.players[0].mana.total() == 2 && f.b.priority.stack.empty());
     const int split = f.cast_with(0, "Split Decision", split_mana, {at(ledger)}, modes({2}));
     CHECK(split > 0);
     const auto* entry = engine_detail::find_spell(f.b, split);
     CHECK(entry && entry->modes == std::vector<int>{2});
     resolve_pending(f.b);
-    CHECK(!find_permanent(f.b, ledger) && find_permanent(f.b, bear));   // only the chosen mode
+    CHECK(!find_permanent(f.b, ledger) && find_permanent(f.b, bear));
     CHECK(f.cast_with(0, "Split Decision", split_mana, {at(bear)}, modes({1})) > 0);
     resolve_pending(f.b);
     CHECK(!find_permanent(f.b, bear) && f.named(f.b.players[1].graveyard, "Grizzly Bear") == 1);
-    // A spell that isn't modal chooses no modes; nor does a land.
     CHECK(!f.cast_with(0, "Kindled Spark", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)}, modes({1})));
     CHECK(!f.cast_with(0, "Forest", {}, {}, modes({1})));
 }
@@ -87,9 +80,8 @@ void test_repeated_modes(const std::vector<card>& deck, const std::vector<card>&
     {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
-        CHECK(!f.cast_with(0, "Triple Tide", tide_mana, {player_target(1)}, modes({1, 2})));      // three
-        CHECK(!f.cast_with(0, "Triple Tide", tide_mana, {player_target(1)}, modes({1, 2, 3, 3}))); // exactly
-        // Chosen out of order: done in printed order, each mode 1 with its own target.
+        CHECK(!f.cast_with(0, "Triple Tide", tide_mana, {player_target(1)}, modes({1, 2})));
+        CHECK(!f.cast_with(0, "Triple Tide", tide_mana, {player_target(1)}, modes({1, 2, 3, 3})));
         const auto hand = f.b.players[0].hand.size();
         const int tide = f.cast_with(0, "Triple Tide", tide_mana, {player_target(1), at(bear)}, modes({3, 1, 1}));
         CHECK(tide > 0);
@@ -101,21 +93,21 @@ void test_repeated_modes(const std::vector<card>& deck, const std::vector<card>&
               f.b.players[0].hand.size() == hand + 1);
     }
     {
-        fixture f(deck, all);   // the same mode three times, no targets
+        fixture f(deck, all);
         const int life = f.b.players[0].life;
         CHECK(f.cast_with(0, "Triple Tide", tide_mana, {}, modes({2, 2, 2})) > 0);
         resolve_pending(f.b);
         CHECK(f.b.players[0].life == life + 3);
     }
     {
-        fixture f(deck, all);   // one target chosen for each "target" (rule 115.3)
+        fixture f(deck, all);
         CHECK(f.cast_with(0, "Triple Tide", tide_mana, {player_target(1), player_target(1), player_target(1)},
                           modes({1, 1, 1})) > 0);
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == 17);
     }
     {
-        fixture f(deck, all);   // a choose-one card never repeats
+        fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(!f.cast_with(0, "Grim Choice", pool_of(0, 0, 1, 0, 0, 0), {at(bear), at(bear)}, modes({2, 2})));
     }
@@ -123,13 +115,13 @@ void test_repeated_modes(const std::vector<card>& deck, const std::vector<card>&
 
 void test_escalate(const std::vector<card>& deck, const std::vector<card>& all) {
     {
-        fixture f(deck, all);   // one mode: no extra cost
+        fixture f(deck, all);
         const auto hand = f.b.players[0].hand.size();
         CHECK(f.cast_with(0, "Grim Choice", pool_of(0, 0, 1, 0, 0, 0), {}, modes({3})) > 0);
         resolve_pending(f.b);
         CHECK(f.b.players[0].hand.size() == hand + 1);
         const int spare = f.in_hand(0, "Forest");
-        CHECK(!f.cast_with(0, "Grim Choice", pool_of(0, 0, 1, 0, 0, 0), {}, modes({3}, {spare})));   // no discard
+        CHECK(!f.cast_with(0, "Grim Choice", pool_of(0, 0, 1, 0, 0, 0), {}, modes({3}, {spare})));
     }
     {
         fixture f(deck, all);
@@ -140,11 +132,11 @@ void test_escalate(const std::vector<card>& deck, const std::vector<card>& all) 
         const int grim = f.in_hand(0, "Grim Choice");
         const auto black = pool_of(0, 0, 1, 0, 0, 0);
         const std::vector<target> two{player_target(1), at(bear)};
-        CHECK(!f.cast_held(0, grim, black, {player_target(1)}, modes({1, 3})));                 // a discard is owed
-        CHECK(!f.cast_held(0, grim, black, {player_target(1)}, modes({1, 3}, {grim})));         // not itself
-        CHECK(!f.cast_held(0, grim, black, {player_target(1)}, modes({1, 3}, {theirs})));       // from your hand
+        CHECK(!f.cast_held(0, grim, black, {player_target(1)}, modes({1, 3})));
+        CHECK(!f.cast_held(0, grim, black, {player_target(1)}, modes({1, 3}, {grim})));
+        CHECK(!f.cast_held(0, grim, black, {player_target(1)}, modes({1, 3}, {theirs})));
         CHECK(!f.cast_held(0, grim, black, {player_target(1)}, modes({1, 3}, {forest, mountain})));
-        CHECK(!f.cast_held(0, grim, black, two, modes({1, 2, 3}, {forest})));                   // two for three
+        CHECK(!f.cast_held(0, grim, black, two, modes({1, 2, 3}, {forest})));
         CHECK(!f.cast_held(0, grim, black, two, modes({1, 2, 3}, {forest, forest})));
         const int life = f.b.players[0].life;
         CHECK(f.cast_held(0, grim, black, two, modes({1, 2, 3}, {forest, mountain})) > 0);
@@ -152,7 +144,6 @@ void test_escalate(const std::vector<card>& deck, const std::vector<card>& all) 
         const auto hand = f.b.players[0].hand.size();
         resolve_pending(f.b);
         const auto* shrunk = find_permanent(f.b, bear);
-        // Mode 1 is two instructions: they lose 2 and you gain 2.
         CHECK(f.b.players[1].life == 18 && f.b.players[0].life == life + 2 && shrunk &&
               current_power(f.b, *shrunk) == 1 && current_toughness(f.b, *shrunk) == 1 &&
               f.b.players[0].hand.size() == hand + 1);
@@ -170,7 +161,7 @@ void test_if_its_blue(const std::vector<card>& deck, const std::vector<card>& al
         CHECK(f.named(f.b.players[0].graveyard, "Divination") == 1 && f.b.players[0].hand.size() == hand);
     }
     {
-        fixture f(deck, all);   // any spell can be the target; a red one isn't countered
+        fixture f(deck, all);
         const int ember = f.start(0, "Quick Ember", pool_of(0, 0, 0, 1, 0, 2), {player_target(1)});
         CHECK(f.cast_with(0, "Azure Snuff", red, {spell(ember)}, modes({1})) > 0);
         resolve_pending(f.b);

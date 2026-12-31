@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 4 part 5 cube cards: Stage 3 stragglers.
 #include "game_actions.h"
 #include "zones.h"
 #include "test_support.h"
@@ -59,7 +58,7 @@ void test_parallax_wave(const std::vector<card>& deck, const std::vector<card>& 
         report(f.on_battlefield(1, "Grizzly Bear") && f.on_battlefield(0, "Eternal Witness"), name,
                "leaving: each card returns under its owner's control");
     }
-    {   // With no fade counters left it is sacrificed at your upkeep, and returns what it exiled.
+    {
         fixture f(deck, all);
         const int wave = f.cast(name, pool_of(2, 0, 0, 0, 0, 3));
         f.field(1, "Grizzly Bear");
@@ -106,7 +105,6 @@ void test_flitterwing(const std::vector<card>& deck, const std::vector<card>& al
     advance_to(f.b, turn_step::end_combat);
     resolve_pending(f.b);
     report(f.b.players[0].hand.size() == later, name, "only that turn");
-    // On an opponent's turn their creature's damage to you draws nothing: "a creature you control".
     fixture g(deck, all);
     const int other = g.cast(name, pool_of(0, 1, 0, 0, 0, 1));
     find_permanent(g.b, other)->counters["-1/-1"] = 1;

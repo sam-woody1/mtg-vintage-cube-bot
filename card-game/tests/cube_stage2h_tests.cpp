@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 2 cube cards with follow-ups and delayed triggers: Sneak
-// Attack, Shallow Grave and Flickerwisp.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "zones.h"
@@ -46,7 +44,6 @@ void test_sneak_attack(const std::vector<card>& deck, const std::vector<card>& a
     const auto view = hand_choice_for(f.b, 0);
     report(view && view->min == 0 && !view->cards[0].eligible && view->cards[1].eligible &&
            choose_hand_cards(f.b, 0, view->request_id, {hand[1]}), "Sneak Attack", "you may put a creature card");
-    // Flametongue Kavu's own trigger needs a target: give it the opponent's creature.
     const int target_id = f.field(1, "Grizzly Bear");
     target bear;
     bear.permanent_id = target_id;
@@ -60,7 +57,6 @@ void test_sneak_attack(const std::vector<card>& deck, const std::vector<card>& a
            f.named(0, "Sneak Attack"), "Sneak Attack", "sacrificed at the beginning of the next end step");
 }
 
-// "a creature card": one, even with two in hand.
 void test_sneak_attack_one_card(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int sneak = f.field(0, "Sneak Attack");
@@ -79,7 +75,7 @@ void test_shallow_grave(const std::vector<card>& deck, const std::vector<card>& 
     add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
     add_to_graveyard(f.b, 0, f.get("Ashen Hound"));
     add_to_graveyard(f.b, 0, f.get("Sol Ring"));
-    add_to_graveyard(f.b, 1, f.get("Flametongue Kavu"));   // only your own graveyard
+    add_to_graveyard(f.b, 1, f.get("Flametongue Kavu"));
     report(f.cast("Shallow Grave", pool_of(0, 0, 1, 0, 0, 1)), "Shallow Grave", "casts");
     resolve_pending(f.b);
     permanent* hound = f.named(0, "Ashen Hound");

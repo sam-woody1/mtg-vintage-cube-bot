@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 4 (lane K) cube cards: graveyard recursion and finishers.
-// Uro, Phlage, Woodfall Primus, Worldspine Wurm, Blightsteel Colossus, Emrakul, the Aeons Torn,
-// Seasoned Pyromancer and Yawgmoth's Will.
 #include "abilities.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -73,8 +70,6 @@ struct fixture : game_fixture {
         b.players[who].mana = pool;
         return apply_game_action(b, {who, graveyard_cast_action{id, std::move(targets), std::nullopt, choice}});
     }
-    // Puts the waiting triggers on the stack, giving `targets` to the ones that need them, and
-    // resolves everything.
     void place(const std::vector<target>& targets) {
         for (int i = 0; i < 10 && trigger_choice_player(b) >= 0; ++i) {
             const int who = trigger_choice_player(b);
@@ -82,7 +77,6 @@ struct fixture : game_fixture {
         }
         resolve_pending(b);
     }
-    // Five other cards in player 0's graveyard, for an escape cost.
     std::vector<int> fill_graveyard(int cards = 5) {
         std::vector<int> ids;
         for (int i = 0; i < cards; ++i) ids.push_back(add_to_graveyard(b, 0, get("Forest")));
@@ -103,7 +97,7 @@ cost_choice exiling(std::vector<int> ids) {
 
 void test_uro(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Uro, Titan of Nature's Wrath";
-    {   // From hand: it gains 3, draws, may put a land onto the battlefield, and is sacrificed.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         const int stack_id = f.start(0, name, pool_of(0, 1, 0, 0, 2, 0));
@@ -123,7 +117,7 @@ void test_uro(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.count(0, "Forest") == 1, name, "the land is on the battlefield");
         report(f.count(0, name) == 0 && f.in_zone(f.b.players[0].graveyard, name), name, "sacrificed: it didn't escape");
     }
-    {   // Escape: {G}{G}{U}{U} and five other cards.
+    {
         fixture f(deck, all);
         const int uro = add_to_graveyard(f.b, 0, f.get(name));
         auto others = f.fill_graveyard(4);
@@ -227,7 +221,7 @@ void test_worldspine_wurm(const std::vector<card>& deck, const std::vector<card>
         report(f.b.players[0].graveyard.empty() && f.b.players[0].library.size() == library + 1 &&
                    f.in_zone(f.b.players[0].library, name), name, "and it is shuffled into its owner's library");
     }
-    {   // Discarded: shuffled in, no tokens.
+    {
         fixture f(deck, all);
         const auto ids = set_hand(f.b, 0, {f.get(name)});
         engine_detail::discard_cards(f.b, ids);
@@ -239,7 +233,7 @@ void test_worldspine_wurm(const std::vector<card>& deck, const std::vector<card>
 
 void test_blightsteel(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Blightsteel Colossus";
-    {   // Unblocked: eleven poison counters, and the defending player loses.
+    {
         fixture f(deck, all);
         const int colossus = f.field(0, name);
         const auto view = current_characteristics(f.b, *find_permanent(f.b, colossus));
@@ -254,7 +248,7 @@ void test_blightsteel(const std::vector<card>& deck, const std::vector<card>& al
         report(f.b.players[1].poison == 11 && f.b.players[1].life == 20, name, "eleven poison counters, no life lost");
         report(f.b.step == turn_step::game_over && f.b.winner == 0, name, "ten or more: the defending player loses");
     }
-    {   // Blocked: -1/-1 counters on the blocker, the rest tramples over as poison.
+    {
         fixture f(deck, all);
         const int colossus = f.field(0, name);
         const int bear = f.field(1, "Grizzly Bear");
@@ -268,7 +262,7 @@ void test_blightsteel(const std::vector<card>& deck, const std::vector<card>& al
         report(find_permanent(f.b, colossus) && find_permanent(f.b, colossus)->damage_marked == 2, name,
                "it is dealt damage as usual");
     }
-    {   // It never reaches a graveyard.
+    {
         fixture f(deck, all);
         const int colossus = f.field(0, name);
         engine_detail::move_card(f.b, colossus, engine_detail::sacrifice_destination());
@@ -289,7 +283,7 @@ void test_blightsteel(const std::vector<card>& deck, const std::vector<card>& al
 
 void test_emrakul(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Emrakul, the Aeons Torn";
-    {   // Can't be countered; an extra turn when cast.
+    {
         fixture f(deck, all);
         const int stack_id = f.start(0, name, pool_of(0, 0, 0, 0, 0, 15));
         report(stack_id > 0, name, "cast for {15}");
@@ -310,7 +304,7 @@ void test_emrakul(const std::vector<card>& deck, const std::vector<card>& all) {
         advance_to(f.b, turn_step::upkeep);
         report(f.b.active_player == 0, name, "the extra turn is taken");
     }
-    {   // Countering the cast trigger's source doesn't matter: the trigger is independent of the spell.
+    {
         fixture f(deck, all);
         const int emrakul = f.field(0, name);
         const int bear = f.field(1, "Grizzly Bear");
@@ -327,7 +321,7 @@ void test_emrakul(const std::vector<card>& deck, const std::vector<card>& all) {
         report(find_permanent(f.b, emrakul)->damage_marked == 4, name, "and damages it");
         (void)bear;
     }
-    {   // Annihilator 6.
+    {
         fixture f(deck, all);
         const int emrakul = f.field(0, name);
         std::vector<int> theirs;
@@ -350,7 +344,7 @@ void test_emrakul(const std::vector<card>& deck, const std::vector<card>& all) {
                "two permanents are left");
         report(f.index_of(0, mine) >= 0, name, "the attacker's permanents are untouched");
     }
-    {   // Fewer than six: all of them.
+    {
         fixture f(deck, all);
         const int emrakul = f.field(0, name);
         f.field(1, "Forest");
@@ -363,7 +357,7 @@ void test_emrakul(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.b.players[1].battlefield.empty(), name, "with fewer than six, everything is sacrificed");
     }
-    {   // Put into a graveyard from anywhere: its owner shuffles their graveyard into their library.
+    {
         fixture f(deck, all);
         add_to_graveyard(f.b, 0, f.get("Forest"));
         add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -401,7 +395,7 @@ void test_seasoned_pyromancer(const std::vector<card>& deck, const std::vector<c
         report(view.stats.power == 1 && view.stats.toughness == 1 && view.has_subtype("Elemental") &&
                    view.colors == static_cast<color_mask>(card_color::red), name, "a 1/1 red Elemental");
     }
-    {   // Two nonland cards: two tokens. An empty hand: nothing discarded, two cards drawn.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         CHECK(f.start(0, name, pool_of(0, 0, 0, 3, 0, 0)) > 0);
@@ -416,7 +410,7 @@ void test_seasoned_pyromancer(const std::vector<card>& deck, const std::vector<c
         report(f.count(0, "Red Elemental") == 2 && f.b.players[0].hand.size() == 2, name,
                "an empty hand: no tokens, two cards");
     }
-    {   // From the graveyard: {3}{R}{R}, exile it: two Elementals.
+    {
         fixture f(deck, all);
         const int card_id = add_to_graveyard(f.b, 0, f.get(name));
         f.b.players[0].mana = pool_of(0, 0, 0, 4, 0, 0);
@@ -448,7 +442,6 @@ void test_yawgmoths_will(const std::vector<card>& deck, const std::vector<card>&
     resolve_pending(f.b);
     report(f.count(1, "Grizzly Bear") == 0 && f.in_zone(f.b.exile, "Thorn Dart"), name,
            "it resolves and is exiled instead of going back");
-    // A card with escape, cast for its mana cost: not escaped, so sacrificed, and exiled instead.
     cost_choice printed;
     printed.graveyard_play = true;
     f.b.players[0].hand.clear();

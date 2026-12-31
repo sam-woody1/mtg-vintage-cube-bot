@@ -6,7 +6,6 @@
 #ifndef GAMES
 #define GAMES 12
 #endif
-// When a player makes a choice, every option that looks the same from outside must leave the other player knowing the same.
 static std::string outside(const Battle& b, const game_action& x, const Battle& before) {
   std::ostringstream o; o << x.payload.index() << " s" << int(b.step) << " a" << b.active_player << " n" << b.exile.size();
   for (auto& p : b.players) { o << " L" << p.life << " h" << p.hand.size() << " l" << p.library.size() << " e" << p.energy << " G"; for (auto& c : p.graveyard) o << c.source->card_name << ","; std::multiset<std::string> f; for (auto& c : p.battlefield) f.insert(std::to_string(c.id) + (c.manifested ? std::string("face-down") : c.source->card_name) + (c.tapped ? "T" : "") + std::to_string(c.counters.size()) + "/" + std::to_string(c.attached_to != 0)); o << " B"; for (auto& c : f) o << c << ","; }
@@ -24,12 +23,10 @@ void run(D deck, D all) {
   (void)deck;
   const std::set<std::string> hot{"Brainstorm","Show and Tell","Balance","Memory Jar","Timetwister","Doomsday","Shelldock Isle","Headliner Scarlett","Abhorrent Oculus","Tamiyo, Collector of Tales","Karn, Scion of Urza","Phyrexian Revoker","Anointed Peacekeeper","Deep-Cavern Bat","Bolas's Citadel","Jace, the Mind Sculptor","Goblin Welder","Dauthi Voidwalker","Elite Spellbinder","Tidehollow Sculler","Thoughtseize","Gitaxian Probe","Mishra's Bauble","Urza's Bauble","Oath of Druids","Sneak Attack","Fallen Shinobi","Kaito, Bane of Nightmares","Phyrexian Metamorph","Mox Diamond","Chrome Mox","Cloak and Dagger, Entwined"};
   std::vector<card> hots; for (auto& c : cube) if (hot.count(c.card_name)) hots.push_back(c);
-  // Cards that say to reveal what was picked, and three test cards written without it.
-  // (And Doomsday, whose exiled pile is numbered in the old order of the library, which is gone by then.)
   const std::set<std::string> reveals{"Doomsday", "Atraxa, Grand Unifier", "Brightglass Gearhulk", "Eagles of the North", "Enlightened Tutor", "Environmental Scientist", "Expedition Map", "Formidable Speaker", "Generous Ent", "Lórien Revealed", "Mystical Tutor", "Narset, Parter of Veils", "Oliphaunt", "Once Upon a Time", "Spellseeker", "Tezzeret, Cruel Captain", "Thundertrap Trainer", "Torsten, Founder of Benalia", "Trailmark Crossing", "Trinket Call", "Trinket Mage", "Troll of Khazad-dûm", "Twin Tutor", "Rootdig Survey", "Stacked Omen", "Tinkerer's Scout"};
   long checked = 0, groups = 0, diff = 0; std::map<std::string, int> seen; (void)seen;
   for (unsigned seed = SEED0; seed < SEED0 + GAMES; ++seed) {
-    std::mt19937 r(seed); std::vector<card> d[2]; { std::vector<const card*> h, c; for (auto& x : hots) h.push_back(&x); for (auto& x : cube) if (!hot.count(x.card_name)) c.push_back(&x); for (auto* p : {&h, &c}) for (std::size_t i = p->size(); i > 1; --i) std::swap((*p)[i - 1], (*p)[r() % i]);   // one of each card, as in a cube
+    std::mt19937 r(seed); std::vector<card> d[2]; { std::vector<const card*> h, c; for (auto& x : hots) h.push_back(&x); for (auto& x : cube) if (!hot.count(x.card_name)) c.push_back(&x); for (auto* p : {&h, &c}) for (std::size_t i = p->size(); i > 1; --i) std::swap((*p)[i - 1], (*p)[r() % i]);
       for (auto& x : d) for (int i = 0; i < 28; ++i) { auto& from = i % 2 ? h : c; auto& pile = from.empty() ? c : from; x.push_back(*pile.back()); pile.pop_back(); }
       for (auto& x : d) for (auto& c : cube) if (c.card_name == "Island" || c.card_name == "Swamp") for (int i = 0; i < 4; ++i) x.push_back(c); }
     Battle b; start_battle(b, d[0], d[1], seed, seed % 2);

@@ -16,7 +16,6 @@ void probe(){ Env e;
      {F g=f; std::cout<<"   kicked at player: "<<yn(cast_during_resolution(g.b,0,v->cast_object_id,{P(1)},std::nullopt,0,k))<<"\n";}
      {F g=f; std::cout<<"   kicked at artifact: "<<yn(cast_during_resolution(g.b,0,v->cast_object_id,artp,std::nullopt,0,k))<<"\n";}
    } }
- // opponent cards: order
  { F f(e.deck,e.all); put_on_library_top(f.b,0,f.get("Sol Ring")); put_on_library_top(f.b,1,f.get("Grizzly Bear")); CHECK(f.cast("Etali, Primal Conqueror",pool_of(0,0,0,2,0,5)));
    auto v=event_choice_for(f.b,0); show("Etali asks which card to cast first: no more, or either card","3",N(v?(long long)v->options.size():0)); }
  std::cout<<failed<<" setup failures\n"; }

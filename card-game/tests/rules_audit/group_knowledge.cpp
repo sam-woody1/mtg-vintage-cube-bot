@@ -1,4 +1,3 @@
-// Rules audit group knowledge: what a player may know: seen cards, looks and hidden cards (see README.md here).
 #include "audit.h"
 
 #include <chrono>

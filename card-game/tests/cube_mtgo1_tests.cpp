@@ -1,4 +1,3 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 1: cards written with the rules the engine had.
 #include "mtgo_support.h"
 
 using namespace mtgo;
@@ -57,7 +56,6 @@ const card_scenario table[] = {
     report(f.me.hand.size() == hand + 2 && f.pick_hand(0, {bear}), name, "the second spell: draws, then discards");
     f.resolve();
     report(f.counters(bird, "+1/+1") == 1 && f.keyword_of(bird, keyword::flying), name, "a +1/+1 counter for a nonland card");
-    // An opponent's second spell too, and a land discarded gives no counter.
     set_hand(f.b, 0, {});
     f.put(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {on_player(0)});
     f.resolve();

@@ -1,7 +1,3 @@
-// Engine tests for lane S (Stage 7 part 6): copy effects (rule 707). "Enter as a copy of"
-// (card_copy_entries, a zone replacement choice), "becomes a copy of ... until end of turn"
-// (become_copy), token copies of what has left the battlefield, and "enters tapped unless you
-// control a <subtype>". Fixture cards 560-565 in cards.sql.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "test_support.h"
@@ -29,7 +25,6 @@ struct fixture : game_fixture {
             return each.source->card_name == name;
         });
     }
-    // Answers the pending copy choice with object `id` (0: as itself). False if none is asked.
     bool answer_copy(int id) {
         const auto choice = zone_choice_for(b, 0);
         if (!choice || choice->kind != zone_choice_kind::copy) return false;
@@ -38,12 +33,11 @@ struct fixture : game_fixture {
             if (choice->options[i].source_id == id) selection = static_cast<int>(i) + 1;
         return choose_zone_replacement(b, 0, choice->id, selection);
     }
-    // The battlefield ID of player 0's permanent that entered last.
     int newest() const { return b.players[0].battlefield.empty() ? 0 : b.players[0].battlefield.back().id; }
 };
 
 void test_enter_as_copy(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Put onto the battlefield (not cast): still asked. The copy has no counters or effects.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         find_permanent(f.b, bear)->counters["+1/+1"] = 2;
@@ -56,17 +50,15 @@ void test_enter_as_copy(const std::vector<card>& deck, const std::vector<card>& 
         const int mimic = f.newest();
         CHECK(f.name_of(mimic) == "Grizzly Bear" && f.power(mimic) == 2 && f.object(mimic)->copied);
         CHECK(f.object(mimic)->counters.empty());
-        // A copy of the copy is a Grizzly Bear too (copy effects are copiable, rule 707.3).
         const int second = add_to_graveyard(f.b, 0, f.get("Mirror Mimic"));
         CHECK(engine_detail::request_card_move(f.b, second, {zone::battlefield}));
         CHECK(f.answer_copy(mimic));
         CHECK(f.name_of(f.newest()) == "Grizzly Bear");
-        // Leaving, each is its own card again.
         engine_detail::move_battlefield_to_graveyard(f.b, {mimic});
         engine_detail::grant_priority(f.b, 0);
         CHECK(f.in_graveyard(0, "Mirror Mimic") && !f.in_graveyard(0, "Grizzly Bear"));
     }
-    {   // Declined: it enters as itself (a 0/0, which dies).
+    {
         fixture f(deck, all);
         f.field(1, "Grizzly Bear");
         const int card = add_to_graveyard(f.b, 0, f.get("Mirror Mimic"));
@@ -76,7 +68,7 @@ void test_enter_as_copy(const std::vector<card>& deck, const std::vector<card>& 
         check_state_based_actions(f.b);
         CHECK(f.in_graveyard(0, "Mirror Mimic"));
     }
-    {   // A stale request ID and an out-of-range selection are refused.
+    {
         fixture f(deck, all);
         f.field(1, "Grizzly Bear");
         const int card = add_to_graveyard(f.b, 0, f.get("Mirror Mimic"));
@@ -92,7 +84,7 @@ void test_enter_as_copy(const std::vector<card>& deck, const std::vector<card>& 
 void test_graveyard_copy(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
-    add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));   // not in your graveyard
+    add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
     const int card = put_in_hand(f.b, 0, f.get("Grave Mimic"));
     f.b.players[0].mana = pool_of(0, 0, 1, 0, 0, 3);
     CHECK(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[card].id, {}, {}}}));
@@ -103,14 +95,14 @@ void test_graveyard_copy(const std::vector<card>& deck, const std::vector<card>&
     const int mimic = f.first(0, "Grave Mimic");
     CHECK(mimic && f.power(mimic) == 3 && f.object(mimic)->source->has_subtype("Zombie") &&
           f.object(mimic)->copied && f.object(mimic)->source->rules_text == f.get("Grizzly Bear").rules_text);
-    resolve_pending(f.b);   // the reflexive "exile that card"
+    resolve_pending(f.b);
     CHECK(f.b.players[0].graveyard.empty() && f.b.players[1].graveyard.size() == 1);
     CHECK(std::any_of(f.b.exile.begin(), f.b.exile.end(),
                       [](const card_instance& each) { return each.source->card_name == "Grizzly Bear"; }));
 }
 
 void test_become_copy(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Until end of turn, then itself again; something that copies it meanwhile keeps the copy.
+    {
         fixture f(deck, all);
         const int lantern = f.field(0, "Copy Lantern");
         const int bear = f.field(1, "Grizzly Bear");
@@ -129,7 +121,7 @@ void test_become_copy(const std::vector<card>& deck, const std::vector<card>& al
         CHECK(f.name_of(lantern) == "Copy Lantern" && !f.object(lantern)->copied);
         CHECK(f.name_of(mimic) == "Grizzly Bear");
     }
-    {   // Two targets: the first becomes a copy of the second; leaving ends it at once.
+    {
         fixture f(deck, all);
         const int beast = f.field(0, "Echo Beast");
         const int bear = f.field(1, "Grizzly Bear");
@@ -140,7 +132,6 @@ void test_become_copy(const std::vector<card>& deck, const std::vector<card>& al
         engine_detail::move_battlefield_to_graveyard(f.b, {beast});
         engine_detail::grant_priority(f.b, 0);
         resolve_pending(f.b);
-        // As a Grizzly Bear it had no dies trigger: no token; the card is Echo Beast.
         CHECK(f.in_graveyard(0, "Echo Beast") && f.count(0, "Echo Beast") == 0);
     }
 }
@@ -156,7 +147,7 @@ void test_token_copy_of_what_left(const std::vector<card>& deck, const std::vect
     engine_detail::move_battlefield_to_graveyard(f.b, {token});
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
-    CHECK(f.count(0, "Echo Beast") == 0);   // "if it's not a token"
+    CHECK(f.count(0, "Echo Beast") == 0);
 }
 
 void test_enters_tapped_unless_subtype(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -169,7 +160,6 @@ void test_enters_tapped_unless_subtype(const std::vector<card>& deck, const std:
     CHECK(g.start(0, "Glade Gate", {}) != 0);
     const int other = g.first(0, "Glade Gate");
     CHECK(g.object(other) && !g.object(other)->tapped);
-    // A token made with it isn't asked anything.
     CHECK(!engine_detail::token_enters_tapped(g.b, card_ref{g.get("Glade Gate")}, 0));
 }
 
@@ -213,7 +203,7 @@ void test_rejected_rows() {
     };
     expect_rejected_rows(rows, "lane S rows");
 }
-}   // namespace
+}
 
 void run_copy_token_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_enter_as_copy(deck, all);

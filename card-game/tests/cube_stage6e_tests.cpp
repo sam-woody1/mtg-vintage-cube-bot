@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 6 part 5 cube cards: transforming cards with planeswalker back faces.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "draws.h"
@@ -51,7 +50,6 @@ struct fixture : game_fixture {
     bool in_zone(const std::vector<card_instance>& zone, const std::string& name) const {
         return std::any_of(zone.begin(), zone.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // A back face on the battlefield: its front, transformed, with `loyalty` counters.
     int back(const std::string& front, int loyalty) {
         const int id = field(0, front);
         CHECK(engine_detail::transform_permanent(b, id));
@@ -63,7 +61,6 @@ struct fixture : game_fixture {
         b.players[who].graveyard.clear();
         for (int i = 0; i < count; ++i) add_to_graveyard(b, who, get("Mountain"));
     }
-    // Triggers wait for priority; any with a choice of targets are answered with `targets`.
     void settle(std::vector<target> targets = {}) {
         engine_detail::grant_priority(b, 0);
         for (int i = 0; i < 20; ++i) {
@@ -92,7 +89,6 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.power(jace) == 0 && f.toughness(jace) == 2, name, "a 0/2");
         report(!f.activate(0, jace, 1), name, "summoning sick: no {T} ability");
         find_permanent(f.b, jace)->summoning_sick = false;
-        // Three cards, then four after the loot: he stays.
         f.fill_graveyard(0, 3);
         f.b.players[0].hand.clear();
         const auto library = f.b.players[0].library.size();
@@ -102,7 +98,7 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
                f.b.players[0].graveyard.size() == 4 && find_permanent(f.b, jace) && !f.transformed(jace), name,
                "draw, then discard; four cards: no transform");
     }
-    {   // Four cards, five after the discard: exiled and returned transformed.
+    {
         fixture f(deck, all);
         const int jace = f.field(0, name);
         f.fill_graveyard(0, 4);
@@ -113,7 +109,6 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
         report(unbound > 0 && unbound != jace && f.transformed(unbound) && f.loyalty(unbound) == 5, name,
                "five cards: returns transformed with 5 loyalty");
         report(f.b.players[0].graveyard.size() == 5, name, "Jace himself isn't left in the graveyard");
-        // +1: up to one target creature gets -2/-0 until your next turn.
         const int bear = f.field(1, "Grizzly Bear");
         report(f.activate(0, unbound, 1, {at(bear)}), name, "+1");
         resolve_pending(f.b);
@@ -123,7 +118,7 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
         f.next_upkeep_of(0);
         report(f.power(bear) == 2, name, "until your next turn");
     }
-    {   // −3: cast target instant or sorcery card from your graveyard this turn, exiled after.
+    {
         fixture f(deck, all);
         const int unbound = f.back("Jace, Vryn's Prodigy", 5);
         const int bolt = add_to_graveyard(f.b, 0, f.get("Lightning Bolt"));
@@ -145,7 +140,7 @@ void test_jace(const std::vector<card>& deck, const std::vector<card>& all) {
                    !f.in_zone(f.b.players[0].graveyard, "Lightning Bolt"), name, "then exiled");
         }
     }
-    {   // −9: an emblem; each spell you cast mills target opponent five.
+    {
         fixture f(deck, all);
         const int unbound = f.back("Jace, Vryn's Prodigy", 9);
         report(f.activate(0, unbound, 3), name, "-9");
@@ -170,14 +165,13 @@ void test_tamiyo(const std::vector<card>& deck, const std::vector<card>& all) {
         const int tamiyo = f.first(0, name);
         report(f.power(tamiyo) == 0 && f.toughness(tamiyo) == 3 && f.has(tamiyo, keyword::flying), name,
                "a 0/3 flier");
-        // Whenever she attacks, investigate.
         find_permanent(f.b, tamiyo)->summoning_sick = false;
         advance_to(f.b, turn_step::declare_attackers);
         report(apply_game_action(f.b, {0, attack_action{{tamiyo}}}), name, "attacks");
         f.settle();
         report(f.count(0, "Clue") == 1, name, "investigate");
     }
-    {   // When you draw your third card in a turn: exile, return transformed.
+    {
         fixture f(deck, all);
         const int tamiyo = f.field(0, name);
         f.b.players[0].cards_drawn_this_turn = 0;
@@ -192,7 +186,6 @@ void test_tamiyo(const std::vector<card>& deck, const std::vector<card>& all) {
         const int scholar = f.first(0, "Tamiyo, Seasoned Scholar");
         report(scholar > 0 && scholar != tamiyo && f.loyalty(scholar) == 2, name,
                "the third card: returns transformed with 2 loyalty");
-        // +2: until your next turn, an attacking creature of the opponent's gets -1/-0.
         report(f.activate(0, scholar, 1), name, "+2");
         resolve_pending(f.b);
         report(f.loyalty(scholar) == 4, name, "loyalty 2 + 2");
@@ -205,7 +198,6 @@ void test_tamiyo(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.power(bear) == 1, name, "it gets -1/-0");
         f.next_upkeep_of(0);
         report(f.power(bear) == 2 && f.b.turn_triggers.empty(), name, "it ends as your turn begins");
-        // Not your own attackers.
         fixture g(deck, all);
         const int scholar2 = g.back("Tamiyo, Inquisitive Student", 2);
         report(g.activate(0, scholar2, 1), name, "+2 again");
@@ -217,7 +209,7 @@ void test_tamiyo(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(g.b);
         report(g.power(mine) == 2, name, "your attackers aren't affected");
     }
-    for (const bool green : {true, false}) {   // −3: return an instant or sorcery; green adds mana
+    for (const bool green : {true, false}) {
         fixture f(deck, all);
         const int scholar = f.back("Tamiyo, Inquisitive Student", 3);
         const std::string returned = green ? "Tonic Ration" : "Lightning Bolt";
@@ -235,7 +227,7 @@ void test_tamiyo(const std::vector<card>& deck, const std::vector<card>& all) {
             report(f.b.players[0].mana.blue == 1, name, "the chosen color");
         }
     }
-    {   // −7: draw half the library, rounded up; no maximum hand size.
+    {
         fixture f(deck, all);
         const int scholar = f.back("Tamiyo, Inquisitive Student", 7);
         auto& library = f.b.players[0].library;
@@ -261,7 +253,6 @@ void test_ajani(const std::vector<card>& deck, const std::vector<card>& all) {
         const int cat = f.first(0, "Cat Warrior");
         report(f.power(ajani) == 1 && f.toughness(ajani) == 2, name, "a 1/2");
         report(cat > 0 && f.power(cat) == 2 && f.toughness(cat) == 1, name, "enters: a 2/1 Cat Warrior token");
-        // The Cat dies: you may exile Ajani and return him transformed.
         report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(cat)}), name, "the token is dealt 3");
         f.settle();
         const int avenger = f.first(0, "Ajani, Nacatl Avenger");
@@ -272,7 +263,7 @@ void test_ajani(const std::vector<card>& deck, const std::vector<card>& all) {
         report(colors == (static_cast<color_mask>(card_color::white) | static_cast<color_mask>(card_color::red)), name,
                "Ajani, Nacatl Avenger is red and white");
     }
-    {   // Two Cats die together: one trigger. A non-Cat, an opponent's Cat or Ajani alone: none.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const int a = f.field(0, "Cat Warrior");
@@ -289,7 +280,6 @@ void test_ajani(const std::vector<card>& deck, const std::vector<card>& all) {
         h.field(0, "Cat Warrior");
         engine_detail::move_card(h.b, ajani, {zone::graveyard});
         report(h.b.priority.pending.empty(), name, "not Ajani himself");
-        // "You may": declined, he stays.
         fixture d(deck, all);
         const int stays = d.field(0, name);
         engine_detail::move_card(d.b, d.field(0, "Cat Warrior"), {zone::graveyard});
@@ -301,7 +291,7 @@ void test_ajani(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(d.b);
         report(find_permanent(d.b, stays) && d.count(0, "Ajani, Nacatl Avenger") == 0, name, "declined: he stays");
     }
-    {   // +2: a +1/+1 counter on each Cat you control.
+    {
         fixture f(deck, all);
         const int avenger = f.back("Ajani, Nacatl Pariah", 3);
         const int cat = f.field(0, "Cat Warrior");
@@ -312,7 +302,7 @@ void test_ajani(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.loyalty(avenger) == 5 && f.counters(cat, "+1/+1") == 1 && f.counters(bear, "+1/+1") == 0 &&
                f.counters(theirs, "+1/+1") == 0, name, "only your Cats");
     }
-    for (const bool red : {true, false}) {   // 0: a Cat; when you do, if another red permanent, damage
+    for (const bool red : {true, false}) {
         fixture f(deck, all);
         const int avenger = f.back("Ajani, Nacatl Pariah", 3);
         f.field(0, "Grizzly Bear");
@@ -328,7 +318,7 @@ void test_ajani(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.b.players[1].life == (red ? life - 3 : life), name,
                red ? "a red permanent: damage equal to your creatures (3)" : "no other red permanent: no damage");
     }
-    {   // −4: the opponent keeps an artifact, a creature, an enchantment and a planeswalker.
+    {
         fixture f(deck, all);
         const int avenger = f.back("Ajani, Nacatl Pariah", 4);
         const int bear = f.field(1, "Grizzly Bear");

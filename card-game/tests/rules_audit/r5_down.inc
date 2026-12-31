@@ -1,9 +1,7 @@
 static string face(G&g,int id){ return g.o(id)?g.o(id)->source->card_name:string("gone"); }
-// player 0 has Oculus; at player 1's upkeep manifests n (top) over a Mountain
 static int manifest(G& g, const string& n){ g.field(0,"Abhorrent Oculus"); g.to(turn_step::main2); int id=0; g.top(0,"Mountain"); id=g.top(0,n); (void)id;
   int turn=g.b.turn_number; for(int i=0;i<60;i++){ if(g.b.turn_number!=turn && g.who()==0 && !g.legal_pass()) break; g.step1(); }
   int lk=0; for(auto&a:legal_game_actions(g.b,0)){ (void)a; ++lk; } if(lk>3||lk==0) g.dump(0); else g.dump(0,"look"); 
-  // choose the arrangement that keeps n
   for(auto&a:legal_game_actions(g.b,0)){ Battle c=g.b; if(apply_game_action(c,a)){ for(auto&p:c.players[0].battlefield) if(p.manifested&&p.whole_card->card_name==n){ apply_game_action(g.b,a); return p.id; } } }
   cout<<"  not manifested\n"; return 0; }
 int probe(){

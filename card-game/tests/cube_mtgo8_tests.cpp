@@ -1,5 +1,3 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 8: everything one color more, abilities an Equipment gives,
-// emerge, and an exiled card that can be copied.
 #include "game_actions.h"
 #include "mana_abilities.h"
 #include "static_abilities.h"
@@ -19,7 +17,6 @@ int offers(const Battle& b, int id) {
         if (const auto* a = std::get_if<A>(&each.payload)) found += a->object_id == id;
     return found;
 }
-// Casts the card an ability is asking about, for `pool`.
 bool cast_offered(fixture& f, int player, const mana_pool& pool, std::vector<target> targets = {}) {
     const auto view = optional_choice_for(f.b, player);
     if (!view || view->cast_object_id == 0) return false;
@@ -160,7 +157,6 @@ const card_scenario table[] = {
     f.hold(0, "Island");
     engine_detail::grant_priority(f.b, 0);
     report(offers<activate_action>(f.b, bolt) == 0, name, "only during your turn");
-    // A permanent card: the copy becomes a token.
     fixture g(deck, all);
     g.next_turn_of(0);
     g.me.library.clear();

@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 6 part 1 cube cards: a planeswalker, and cards that reach them.
 #include "abilities.h"
 #include "combat.h"
 #include "continuous_effects.h"
@@ -35,7 +34,6 @@ struct fixture : game_fixture {
             return 0;
         return b.priority.stack.empty() ? -1 : b.priority.stack.back().id;
     }
-    // A planeswalker put straight onto the battlefield with its printed loyalty.
     int walker(int player, const std::string& name) {
         const int id = field(player, name);
         find_permanent(b, id)->counters["loyalty"] = get(name).loyalty;
@@ -56,7 +54,6 @@ struct fixture : game_fixture {
         return static_cast<int>(std::count_if(zone.begin(), zone.end(),
                                               [&](const card_instance& each) { return each.source->card_name == name; }));
     }
-    // Resolves everything; a sacrifice picks `sacrifice` if it is an option, a discard the first card.
     void resolve_choosing(int sacrifice = 0) {
         for (int i = 0; i < 20; ++i) {
             resolve_pending(b);
@@ -83,7 +80,6 @@ struct fixture : game_fixture {
         next_upkeep_of(player);
         advance_to(b, turn_step::main1);
     }
-    // Four card types in player 0's graveyard: creature, land, instant, artifact.
     void delirium() {
         for (const char* name : {"Grizzly Bear", "Forest", "Lightning Bolt", "Sol Ring"})
             add_to_graveyard(b, 0, get(name));
@@ -154,7 +150,6 @@ void test_archon_of_cruelty(const std::vector<card>& deck, const std::vector<car
     report(f.b.players[0].hand.size() == my_hand + 1 && f.b.players[0].life == my_life + 3, name,
            "you draw a card and gain 3 life");
     report(current_has_keyword(f.b, *find_permanent(f.b, f.first(0, name)), keyword::flying), name, "flying");
-    // Whenever it attacks: the same again.
     f.main_phase_of(0);
     advance_to(f.b, turn_step::declare_attackers);
     const int archon = f.first(0, name);
@@ -178,7 +173,6 @@ void test_sheoldreds_edict(const std::vector<card>& deck, const std::vector<card
         cost_choice choice;
         choice.modes = {mode};
         CHECK(f.cast_with(0, name, pool_of(0, 0, 1, 0, 0, 1), {}, choice) > 0);
-        // They would rather lose something the mode doesn't allow.
         f.resolve_choosing(mode == 1 ? samurai : bear);
         const bool kept[] = {find_permanent(f.b, bear) != nullptr, find_permanent(f.b, samurai) != nullptr,
                              find_permanent(f.b, emperor) != nullptr};
@@ -225,7 +219,7 @@ void test_unholy_heat(const std::vector<card>& deck, const std::vector<card>& al
             report(still && still->damage_marked == 2, name, "2 damage to target creature");
     }
     {
-        fixture f(deck, all);   // 6 instead of 2, not as well
+        fixture f(deck, all);
         f.b.players[0].graveyard.clear();
         f.delirium();
         const int emperor = f.walker(1, "The Wandering Emperor");

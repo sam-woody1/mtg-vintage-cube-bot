@@ -39,7 +39,7 @@ std::vector<int> run_search_demo(const std::vector<card>& deck, unsigned seed, b
     if (crossing.source->card_name != "Trailmark Crossing") return {};
     const int crossing_id = crossing.id;
     const int physical_crossing = crossing.identity.id;
-    CHECK(!activate_ability(b, 0, crossing_id, 1)); // Mana has not been paid.
+    CHECK(!activate_ability(b, 0, crossing_id, 1));
     CHECK(player.battlefield.size() == 2 && player.graveyard.empty());
     CHECK(tap_for_mana(b, 0, 0));
     CHECK(activate_ability(b, 0, crossing_id, 1));

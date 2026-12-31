@@ -130,9 +130,8 @@ visible_player show_player(const Battle& b, int player, int viewer) {
         if (player != viewer && !has_id(known, object.id)) continue;
         result.hand.push_back(shown<visible_hand_card>(object));
         if (player == viewer) result.hand.back().seen_by_opponent = has_id(from.hand_seen_by_opponent, object.id);
-        else result.hand.back().id = 0;   // it would tell which of two equal cards was played
+        else result.hand.back().id = 0;
     }
-    // Where a card is in the opponent's hand says nothing the viewer may know.
     if (player != viewer)
         std::sort(result.hand.begin(), result.hand.end(), [](const auto& one, const auto& other) {
             return one.name < other.name;
@@ -169,7 +168,6 @@ visible_player show_player(const Battle& b, int player, int viewer) {
     return result;
 }
 
-// The permanent an exiled card is linked to, or 0.
 int linked_to(const Battle& b, const card_instance& object) {
     for (const auto& link : b.linked_exiles)
         if (link.card == object.identity.id) return std::abs(link.source_object_id);
@@ -187,8 +185,6 @@ std::optional<View> without_id(std::optional<View> view) {
 
 void show_choice(const Battle& b, player_view& view) {
     const auto decision = current_decision(b);
-    // Being asked for the order of a graveyard says something about a player's cards: the opponent sees the game as if
-    // it were answered (graveyard_order.h).
     if (const int asked = graveyard_order_player(b); asked >= 0 && asked == decision.player && asked != view.viewer) {
         Battle answered = b;
         auto& orders = answered.graveyard_orders;
@@ -198,7 +194,6 @@ void show_choice(const Battle& b, player_view& view) {
     }
     view.deciding = decision.player;
     if (const auto& resolving = b.priority.resolving) {
-        // The permanents and graveyard cards picked are announced; a card in a hand or library only its owner picked.
         const auto& own = b.players[view.viewer].hand;
         for (int id : resolving->held_objects) {
             const auto location = engine_detail::locate_card(b, id);
@@ -289,7 +284,7 @@ struct writer {
     std::ostringstream out;
 
     template <class T>
-    writer& field(const char* name, const T& value) {   // nothing for the usual value, to keep lines short
+    writer& field(const char* name, const T& value) {
         if (!(value == T{})) out << ' ' << name << '=' << value;
         return *this;
     }

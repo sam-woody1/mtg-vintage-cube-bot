@@ -17,7 +17,6 @@ void probe(){ Env e;
       show("LED cracked mid-resolution","no",yn(activate_mana_ability(g.b,0,led,1,4)));
       show("Bear cast off LED mana","no",yn(cast_during_resolution(g.b,0,v->cast_object_id,{}))); } } }
    CHECK(n>0); }
- // Extra mana from a sacrificed creature artifact
  { F f(e.deck,e.all); f.field(0,"Badgermole Cub"); int t=f.field(0,"Black Lotus");
    show("Lotus not a creature: 3 mana","3",N((activate_mana_ability(f.b,0,t,1,0),f.b.players[0].mana.total())));
  }

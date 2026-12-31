@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane W) cube cards: replacement effects, cards exiled with
-// a permanent, and the library and graveyard.
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
@@ -46,7 +44,6 @@ struct fixture : game_fixture {
         b.players[player].mana = pool;
         return apply_game_action(b, {player, activate_action{source, index, std::move(targets), {}}});
     }
-    // Casts `name` for player 0 with this cost choice and lets it resolve.
     bool cast_with(const std::string& name, const mana_pool& pool, const cost_choice& choice,
                    std::vector<target> targets = {}) {
         const int index = put_in_hand(b, 0, get(name));
@@ -55,7 +52,6 @@ struct fixture : game_fixture {
             return false;
         return true;
     }
-    // Passes priority until `who` has a trigger to put on the stack.
     bool until_trigger(int who) {
         for (int i = 0; i < 6; ++i) {
             if (trigger_choice_player(b) == who) return true;
@@ -81,7 +77,6 @@ void test_hullbreacher(const std::vector<card>& deck, const std::vector<card>& a
     resolve_pending(f.b);
     const int breacher = f.first(0, name);
     report(breacher != 0, name, "it resolves");
-    // The opponent's first draw in their draw step is theirs.
     advance_to(f.b, turn_step::main1);
     resolve_pending(f.b);
     report(f.hand(1) == 1 && f.count(0, "Treasure") == 0, name, "the first draw of their draw step is drawn");
@@ -168,7 +163,6 @@ void test_wolverine(const std::vector<card>& deck, const std::vector<card>& all)
     f.hurt(wolverine, 3);
     resolve_pending(f.b);
     report(f.object(wolverine) && f.object(wolverine)->damage_marked == 3, name, "3 and then 1 don't add up");
-    // With no other creature, the trigger may target nothing.
     fixture g(deck, all);
     report(g.start(0, name, pool_of(0, 0, 0, 1, 1, 2)) > 0, name, "cast again");
     if (g.until_trigger(0)) CHECK(apply_game_action(g.b, {0, trigger_action{0, {target{}}}}));
@@ -194,7 +188,6 @@ int exiled(const Battle& b, const std::string& name) {
     return 0;
 }
 
-// Answers the triggers, "you may" questions (with `yes`) and passes until the stack is empty.
 void settle(Battle& b, bool yes) {
     for (int step = 0; step < 12; ++step) {
         if (const int chooser = trigger_choice_player(b); chooser >= 0) CHECK(choose_trigger(b, chooser, 0));
@@ -224,7 +217,6 @@ void test_keen_eyed_curator(const std::vector<card>& deck, const std::vector<car
     report(f.power(curator) == 7 && f.toughness(curator) == 7 &&
                current_has_keyword(f.b, *f.object(curator), keyword::trample),
            name, "instant, creature, land and artifact: +4/+4 and trample");
-    // Cards exiled by another Curator aren't "exiled with this creature".
     fixture g(deck, all);
     const int mine = g.field(0, name);
     const int other = g.field(0, name);
@@ -242,7 +234,6 @@ void test_currency_converter(const std::vector<card>& deck, const std::vector<ca
     const int converter = f.field(0, name);
     set_hand(f.b, 0, {f.get("Forest")});
     put_on_library_top(f.b, 0, f.get("Lightning Bolt"));
-    // {2}, {T}: draw a card, then discard a card.
     report(f.activate(0, converter, 2, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "{2}, {T}: loot");
     const auto discard = f.until_hand_choice(0);
     report(discard && discard->cards.size() == 2, name, "drew the Bolt; discard a card");
@@ -254,7 +245,6 @@ void test_currency_converter(const std::vector<card>& deck, const std::vector<ca
     settle(f.b, true);
     report(exiled(f.b, "Lightning Bolt") != 0 && f.b.players[0].graveyard.empty(), name,
            "whenever you discard a card, you may exile it from your graveyard");
-    // {T}: put it into its owner's graveyard; a nonland card makes a 2/2 black Rogue.
     f.find(converter)->tapped = false;
     report(f.activate(0, converter, 3, {}), name, "{T}: put a card exiled with it into a graveyard");
     resolve_pending(f.b);
@@ -263,7 +253,6 @@ void test_currency_converter(const std::vector<card>& deck, const std::vector<ca
                (printed_colors(*f.object(rogue)->source) & color_bit(card_color::black)) != 0 &&
                f.count(0, "Treasure") == 0,
            name, "a nonland card: a 2/2 black Rogue");
-    // A land card makes a Treasure.
     engine_detail::discard_cards(f.b, {f.b.players[0].hand.front().id});
     engine_detail::grant_priority(f.b, 0);
     settle(f.b, true);
@@ -271,12 +260,10 @@ void test_currency_converter(const std::vector<card>& deck, const std::vector<ca
     CHECK(f.activate(0, converter, 3, {}));
     resolve_pending(f.b);
     report(f.count(0, "Treasure") == 1 && f.count(0, "Rogue") == 1, name, "a land card: a Treasure");
-    // With nothing exiled with it, nothing happens.
     f.find(converter)->tapped = false;
     CHECK(f.activate(0, converter, 3, {}));
     resolve_pending(f.b);
     report(f.count(0, "Treasure") == 1 && f.count(0, "Rogue") == 1, name, "nothing exiled with it: nothing");
-    // The opponent's discards don't trigger it.
     set_hand(f.b, 1, {f.get("Forest")});
     engine_detail::discard_cards(f.b, {f.b.players[1].hand.front().id});
     engine_detail::grant_priority(f.b, 0);
@@ -295,7 +282,6 @@ void test_ghost_vacuum(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(f.activate(0, vacuum, 1, {in_graveyard(bolt)}));
     resolve_pending(f.b);
     f.find(vacuum)->tapped = false;
-    // Activate only as a sorcery.
     advance_to(f.b, turn_step::upkeep);
     f.next_upkeep_of(0);
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 6);
@@ -320,7 +306,6 @@ void test_dauthi_voidwalker(const std::vector<card>& deck, const std::vector<car
     fixture f(deck, all);
     const int dauthi = f.field(0, name);
     report(current_has_keyword(f.b, *f.object(dauthi), keyword::shadow), name, "shadow");
-    // The opponent's Bolt goes to exile with a void counter instead of their graveyard.
     engine_detail::grant_priority(f.b, 1);
     CHECK(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player(0)}) > 0);
     resolve_pending(f.b);
@@ -330,7 +315,6 @@ void test_dauthi_voidwalker(const std::vector<card>& deck, const std::vector<car
     set_hand(f.b, 0, {f.get("Forest")});
     engine_detail::discard_cards(f.b, {f.b.players[0].hand.front().id});
     report(f.b.players[0].graveyard.size() == 1, name, "your own cards go to your graveyard");
-    // {T}, Sacrifice: you may play it this turn without paying its mana cost.
     report(f.activate(0, dauthi, 1, {}), name, "{T}, sacrifice it");
     resolve_pending(f.b);
     const auto options = temporary_cast_options(f.b, 0, bolt);
@@ -351,7 +335,6 @@ void test_once_upon_a_time(const std::vector<card>& deck, const std::vector<card
     free.option = 1;
     fixture f(deck, all);
     set_hand(f.b, 0, {});
-    // The top five: Mountain, Bolt, Sol Ring, Bear, Bolt; then the Forest.
     for (const char* each : {"Forest", "Lightning Bolt", "Grizzly Bear", "Sol Ring", "Lightning Bolt", "Mountain"})
         put_on_library_top(f.b, 0, f.get(each));
     report(f.cast_with(name, {}, free), name, "the first spell you've cast this game: free");
@@ -374,7 +357,6 @@ void test_once_upon_a_time(const std::vector<card>& deck, const std::vector<card
     report(f.b.players[0].hand.size() == 1 && f.b.players[0].hand.front().source->card_name == "Grizzly Bear" &&
                library.size() >= 5 && library.back().source->card_name == "Forest",
            name, "the rest on the bottom");
-    // The second spell this game costs {1}{G}.
     report(!f.cast_with(name, {}, free), name, "not free as your second spell");
     f.b.players[0].hand.pop_back();
     report(f.cast_with(name, pool_of(0, 0, 0, 0, 1, 1), {}), name, "{1}{G}");
@@ -394,7 +376,6 @@ void test_urza(const std::vector<card>& deck, const std::vector<card>& all) {
     const int construct = f.first(0, "Artifact Construct");
     report(construct != 0 && f.power(construct) == 2 && f.toughness(construct) == 2, name,
            "a 0/0 Construct with +1/+1 for each artifact you control (it and Sol Ring)");
-    // Tap an untapped artifact you control: Add {U}. Even the new Construct (no {T} in the cost).
     f.b.players[0].mana = {};
     engine_detail::grant_priority(f.b, 0);
     cost_choice tap;
@@ -406,7 +387,6 @@ void test_urza(const std::vector<card>& deck, const std::vector<card>& all) {
     report(activate_mana_ability(f.b, 0, urza, 1, 0, std::nullopt, tap) && f.b.players[0].mana.blue == 2, name,
            "tap Sol Ring: add {U}");
     report(!activate_mana_ability(f.b, 0, urza, 1, 0, std::nullopt, tap), name, "only untapped artifacts");
-    // {5}: shuffle, exile the top card; you may play it this turn without paying its mana cost.
     const int shuffles = f.b.players[0].times_shuffled;
     for (auto& card_in_library : f.b.players[0].library) card_in_library = engine_detail::make_card_instance(f.b, 0, f.get("Grizzly Bear"));
     report(f.activate(0, urza, 2, {}, pool_of(0, 0, 0, 0, 0, 5)), name, "{5}");
@@ -439,14 +419,12 @@ void test_moonshadow(const std::vector<card>& deck, const std::vector<card>& all
         return std::count_if(f.b.priority.pending.begin(), f.b.priority.pending.end(),
                              [&](const stack_entry& each) { return each.source_object_id == shadow; });
     };
-    // Two permanent cards discarded together: one counter removed.
     const auto hand = set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Forest")});
     engine_detail::move_cards_simultaneously(f.b, {{hand[0], {zone::graveyard}, true}, {hand[1], {zone::graveyard}, true}});
     report(triggers() == 1, name, "one or more permanent cards put into your graveyard: one trigger");
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     report(f.find(shadow)->counter_count("-1/-1") == 5, name, "remove a -1/-1 counter");
-    // From the battlefield too; not an instant card, nor the opponent's graveyard.
     const int bear = f.field(0, "Grizzly Bear");
     engine_detail::move_cards_simultaneously(f.b, {{bear, {zone::graveyard}}});
     report(triggers() == 1, name, "from anywhere: the battlefield");
@@ -457,7 +435,6 @@ void test_moonshadow(const std::vector<card>& deck, const std::vector<card>& all
     engine_detail::move_cards_simultaneously(f.b, {{bolt, {zone::graveyard}}, {theirs, {zone::graveyard}}});
     report(triggers() == 0 && f.find(shadow)->counter_count("-1/-1") == 4, name,
            "not an instant card or another player's graveyard");
-    // Without a -1/-1 counter on it, nothing happens.
     f.find(shadow)->counters.erase("-1/-1");
     const int forest = set_hand(f.b, 0, {f.get("Forest")}).front();
     engine_detail::move_cards_simultaneously(f.b, {{forest, {zone::graveyard}}});

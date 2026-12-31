@@ -1,6 +1,3 @@
-// Behaviour tests for the implemented cube cards (cube_cards.sql + cube_abilities.sql).
-// Every card in cube_implemented.txt must appear in cube_cards_with_tests and have a scenario here;
-// cube_catalog_tests checks that list against the cards linked in the database.
 #include "abilities.h"
 #include "game_actions.h"
 #include "library_search.h"
@@ -19,18 +16,17 @@ const std::vector<std::string> cube_cards_with_tests = {
 };
 
 namespace {
-// One ability's cost, as printed or as loaded.
 struct ability_cost {
-    bool from_hand = false;   // cycling
+    bool from_hand = false;
     bool tap = false;
     mana_cost mana{};
     int life = 0;
     bool sacrifice_source = false;
-    int sacrifices = 0;            // "Sacrifice a/an/another ..."
-    bool return_to_hand = false;   // "Return this ... to its owner's hand"
-    std::optional<int> loyalty{};  // "+1:", "0:", "−2:"
-    bool loyalty_x = false;        // "−X:"
-    int crew = 0;                  // "Crew N"
+    int sacrifices = 0;
+    bool return_to_hand = false;
+    std::optional<int> loyalty{};
+    bool loyalty_x = false;
+    int crew = 0;
     bool operator==(const ability_cost& other) const {
         return from_hand == other.from_hand && tap == other.tap && mana == other.mana && life == other.life &&
             sacrifice_source == other.sacrifice_source && sacrifices == other.sacrifices &&
@@ -49,7 +45,6 @@ std::string describe(const ability_cost& cost) {
     return text.str();
 }
 
-// The costs of every "cost: effect" line (and cycling keyword) in the oracle text.
 std::vector<ability_cost> printed_costs(const card& c) {
     static const std::regex reminder(R"(\([^)]*\))");
     static const std::regex symbol(R"(\{[^}]+\})");
@@ -67,18 +62,14 @@ std::vector<ability_cost> printed_costs(const card& c) {
     for (std::string line; std::getline(lines, line);) {
         while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
         while (!line.empty() && line.front() == ' ') line.erase(line.begin());
-        // An ability word ("Metalcraft — {T}: ...") isn't part of the cost.
         const auto dash = line.find(" \xE2\x80\x94 ");
         if (dash != std::string::npos && line.find_first_of("{:") > dash) line = line.substr(dash + 5);
-        // A modal activated ability ("cost: Choose one —" and a bullet for each mode) is written as
-        // one ability for each mode, all with that cost (Umezawa's Jitte).
         if (line.rfind("\xE2\x80\xA2", 0) == 0) {
             if (modal_cost) costs.push_back(*modal_cost);
             continue;
         }
         modal_cost.reset();
         std::smatch match;
-        // Loyalty abilities: "+N:", "0:", "−N:" or "−X:" (a Unicode minus sign).
         static const std::regex loyalty_cost("^(\\+|\xE2\x88\x92)?(\\d+|X): ");
         if (std::regex_search(line, match, loyalty_cost)) {
             ability_cost printed;
@@ -88,16 +79,14 @@ std::vector<ability_cost> printed_costs(const card& c) {
             costs.push_back(printed);
             continue;
         }
-        // Keyword costs: "Equip {N}" is that mana; "Crew N" taps creatures.
         static const std::regex equip(R"(^Equip ((\{[^}]+\})+)$)");
-        static const std::regex crew(R"(^(?:Crew|Saddle) (\d+)$)");   // lane T: saddle is crew-like
+        static const std::regex crew(R"(^(?:Crew|Saddle) (\d+)$)");
         if (std::regex_match(line, match, equip)) {
             ability_cost printed;
             printed.mana = mana_in(match[1].str());
             costs.push_back(printed);
             continue;
         }
-        // Lane T: "Eternalize {2}{G}{G}" is an ability activated from the graveyard for that mana.
         static const std::regex eternalize(R"(^(?:Eternalize|Embalm|Unearth) ((\{[^}]+\})+)( \(.*\))?$)");
         if (std::regex_match(line, match, eternalize)) {
             ability_cost printed;
@@ -105,13 +94,11 @@ std::vector<ability_cost> printed_costs(const card& c) {
             costs.push_back(printed);
             continue;
         }
-        // Lane Y: "Ninjutsu {2}{U}{B} (...)" is an ability activated from hand for that mana.
         static const std::regex ninjutsu(R"(^Ninjutsu ((\{[^}]+\})+)( \(.*\))?$)");
         if (std::regex_match(line, match, ninjutsu)) {
             costs.push_back({true, false, mana_in(match[1].str())});
             continue;
         }
-        // Lane U: "Level up {1} (...)" is an ability for that mana.
         static const std::regex level_up(R"(^Level up ((\{[^}]+\})+)( \(.*\))?$)");
         if (std::regex_match(line, match, level_up)) {
             ability_cost printed;
@@ -119,7 +106,6 @@ std::vector<ability_cost> printed_costs(const card& c) {
             costs.push_back(printed);
             continue;
         }
-        // Lane R: "Reconfigure {N}" is two abilities with that mana cost: attach, and unattach.
         static const std::regex reconfigure(R"(^Reconfigure ((\{[^}]+\})+)$)");
         if (std::regex_match(line, match, reconfigure)) {
             ability_cost printed;
@@ -128,7 +114,6 @@ std::vector<ability_cost> printed_costs(const card& c) {
             costs.push_back(printed);
             continue;
         }
-        // Lane R: "This Saga gains \"{T}: Add {C}.\"": the gained ability's cost.
         static const std::regex gains(R"(gains "(\{[^"]*?: .*)$)");
         if (std::regex_search(line, match, gains)) line = match[1].str();
         if (std::regex_match(line, match, crew)) {
@@ -154,17 +139,15 @@ std::vector<ability_cost> printed_costs(const card& c) {
         static const std::regex sacrifice_other(R"(Sacrifice (a|an|another) )");
         printed.sacrifices = static_cast<int>(std::distance(
             std::sregex_iterator(cost.begin(), cost.end(), sacrifice_other), std::sregex_iterator()));
-        // Lane Y: "Sacrifice ten nonland permanents".
         static const std::regex sacrifice_several(R"(Sacrifice (two|three|four|five|ten) )");
         static const std::map<std::string, int> number_words{{"two", 2}, {"three", 3}, {"four", 4}, {"five", 5}, {"ten", 10}};
         if (std::regex_search(cost, match, sacrifice_several)) printed.sacrifices += number_words.at(match[1].str());
         printed.return_to_hand = cost.find("Return this") != std::string::npos;
-        printed.from_hand = cost.find("Discard this card") != std::string::npos ||   // channel (lane O)
+        printed.from_hand = cost.find("Discard this card") != std::string::npos ||
                             line.find("Put this card from your hand onto the battlefield") != std::string::npos;
-        if (line.find(": Choose one") != std::string::npos) modal_cost = printed;   // its bullets follow
+        if (line.find(": Choose one") != std::string::npos) modal_cost = printed;
         else costs.push_back(printed);
     }
-    // "As an additional cost to cast this spell, sacrifice a ...": one entry for the spell itself.
     static const std::regex additional(R"(As an additional cost to cast this spell, sacrifice (a|an) )");
     if (std::regex_search(c.rules_text, additional)) {
         ability_cost spell;
@@ -178,15 +161,13 @@ std::vector<ability_cost> loaded_costs(const card& c) {
     std::vector<ability_cost> costs;
     if (!(c.produces == mana_cost{})) costs.push_back({false, true});
     for (const auto& ability : c.activated_abilities)
-        if (!ability.from_exile)   // what another card gains (Q, Stacking the Deck) is printed in quotes
+        if (!ability.from_exile)
         costs.push_back({ability.from_hand, ability.tap_source, ability.mana, ability.life,
                          ability.sacrifice_source, static_cast<int>(ability.sacrifices.size()),
                          ability.return_source_to_hand, ability.loyalty, ability.loyalty_x, ability.crew});
     for (const auto& ability : c.mana_abilities)
         costs.push_back({false, ability.tap_source, ability.cost, ability.life, ability.sacrifice_source,
                          static_cast<int>(ability.sacrifices.size())});
-    // A sacrifice that is one choice of an additional cost ("sacrifice a creature or discard a card")
-    // is printed the same way.
     const int chosen_sacrifices = static_cast<int>(std::count_if(
         c.additional_choices.begin(), c.additional_choices.end(),
         [](const additional_cost& each) { return each.kind == additional_cost_kind::sacrifice; }));
@@ -198,8 +179,6 @@ std::vector<ability_cost> loaded_costs(const card& c) {
     return costs;
 }
 
-// Every cube card's ability costs must be exactly the printed ones: the ability rows are written by
-// hand, the oracle text comes from Scryfall, so a typo in either shows up here.
 void test_ability_costs_match_oracle(const std::vector<card>& all) {
     int checked = 0;
     for (const auto& c : all) {
@@ -221,10 +200,9 @@ void test_ability_costs_match_oracle(const std::vector<card>& all) {
             std::cerr << "  " << c.card_name << ": printed cost not loaded: " << describe(cost) << '\n';
         CHECK(same);
     }
-    CHECK(checked >= 90);   // the check really ran over the cube's abilities
+    CHECK(checked >= 90);
 }
 
-// A 2/5 stand-in creature, to tell 4 damage from more.
 card tough_bear(const std::vector<card>& all) {
     card c = find_card(all, "Grizzly Bear");
     c.card_name = "Tough Bear";
@@ -268,7 +246,7 @@ void test_ancestral_recall(const std::vector<card>& deck, const std::vector<card
     const int recall = f.hand(0, "Ancestral Recall");
     const int bear = f.field(1, "Grizzly Bear");
     f.b.players[0].mana.blue = 1;
-    CHECK(!play_card(f.b, 0, recall, {{1, bear}}));   // a player, not a creature
+    CHECK(!play_card(f.b, 0, recall, {{1, bear}}));
     const auto hand = f.b.players[1].hand.size();
     const auto library = f.b.players[1].library.size();
     CHECK(cast_and_resolve(f.b, 0, recall, {{1, -1}}));
@@ -285,7 +263,7 @@ void test_counterspell(const std::vector<card>& deck, const std::vector<card>& a
     CHECK(play_card(f.b, 0, bolt, {{1, -1}}));
     const int spell = f.b.priority.stack.back().id;
     CHECK(pass_priority(f.b, 0));
-    CHECK(!play_card(f.b, 1, counter, {{0, -1}}));   // only a spell can be targeted
+    CHECK(!play_card(f.b, 1, counter, {{0, -1}}));
     CHECK(play_card(f.b, 1, counter, {{-1, -1, spell}}));
     CHECK(pass_pair(f.b));
     CHECK(f.b.priority.stack.empty() && f.b.players[1].life == 20);
@@ -296,7 +274,7 @@ void test_nights_whisper(const std::vector<card>& deck, const std::vector<card>&
     cube_fixture f(deck, all);
     const int whisper = f.hand(0, "Night's Whisper");
     f.b.players[0].mana.black = 1;
-    CHECK(!play_card(f.b, 0, whisper));   // {1}{B}
+    CHECK(!play_card(f.b, 0, whisper));
     f.b.players[0].mana.colorless = 1;
     const auto hand = f.b.players[0].hand.size();
     CHECK(cast_and_resolve(f.b, 0, whisper));
@@ -312,13 +290,12 @@ void test_flametongue_kavu(const std::vector<card>& deck, const std::vector<card
         f.b.players[0].mana.colorless = 3;
         CHECK(play_card(f.b, 0, kavu) && pass_pair(f.b));
         CHECK(trigger_choice_player(f.b) == 0);
-        CHECK(!choose_trigger(f.b, 0, 0, {{1, -1}}));   // creature only
+        CHECK(!choose_trigger(f.b, 0, 0, {{1, -1}}));
         CHECK(choose_trigger(f.b, 0, 0, {{1, 0}}) && pass_pair(f.b));
         CHECK(f.b.players[1].battlefield.empty() && in_zone(f.b.players[1].graveyard, "Grizzly Bear"));
         CHECK(on_battlefield(f.b.players[0], "Flametongue Kavu"));
     }
     {
-        // Exactly 4 damage: a 5-toughness creature survives with 4 marked.
         cube_fixture f(deck, all);
         const int kavu = f.hand(0, "Flametongue Kavu");
         put_on_battlefield(f.b, 1, tough_bear(all));
@@ -329,7 +306,6 @@ void test_flametongue_kavu(const std::vector<card>& deck, const std::vector<card
         CHECK(f.b.players[1].battlefield.size() == 1 && f.b.players[1].battlefield[0].damage_marked == 4);
     }
     {
-        // With no other creature, the mandatory trigger must target the Kavu itself.
         cube_fixture f(deck, all);
         const int kavu = f.hand(0, "Flametongue Kavu");
         f.b.players[0].mana.red = 1;
@@ -360,16 +336,15 @@ void test_flame_slash(const std::vector<card>& deck, const std::vector<card>& al
     const int slash = f.hand(0, "Flame Slash");
     const int bolt = f.hand(0, "Lightning Bolt");
     f.b.players[0].mana.red = 2;
-    CHECK(!play_card(f.b, 0, slash, {{1, -1}}));   // creature only
+    CHECK(!play_card(f.b, 0, slash, {{1, -1}}));
     CHECK(play_card(f.b, 0, bolt, {{1, -1}}));
-    CHECK(!play_card(f.b, 0, slash, {{1, bear}}));   // sorcery: not while the stack is nonempty
+    CHECK(!play_card(f.b, 0, slash, {{1, bear}}));
     CHECK(pass_pair(f.b));
     const int index = static_cast<int>(f.b.players[0].hand.size()) - 1;
     CHECK(f.b.players[0].hand[index].source->card_name == "Flame Slash");
     CHECK(cast_and_resolve(f.b, 0, index, {{1, bear}}));
     CHECK(f.b.players[1].battlefield.empty() && f.b.players[1].life == 17);
 
-    // Exactly 4 damage: a 5-toughness creature survives with 4 marked.
     cube_fixture g(deck, all);
     const int tough = put_on_battlefield(g.b, 1, tough_bear(all));
     g.b.players[0].mana.red = 1;
@@ -377,7 +352,6 @@ void test_flame_slash(const std::vector<card>& deck, const std::vector<card>& al
     CHECK(g.b.players[1].battlefield.size() == 1 && g.b.players[1].battlefield[0].damage_marked == 4);
 }
 
-// Game actions name cards and permanents by object ID; a battlefield position is refused.
 void test_actions_use_object_ids(const std::vector<card>& deck, const std::vector<card>& all) {
     cube_fixture f(deck, all);
     f.field(1, "Grizzly Bear");
@@ -388,11 +362,11 @@ void test_actions_use_object_ids(const std::vector<card>& deck, const std::vecto
     const int bear_index = static_cast<int>(f.b.players[1].battlefield.size()) - 1;
     CHECK(!apply_game_action(f.b, {0, tap_action{mountain + 1000}}));
     CHECK(apply_game_action(f.b, {0, tap_action{mountain}}) && f.b.players[0].mana.red == 1);
-    CHECK(!apply_game_action(f.b, {0, play_action{slash, {target{1, bear_index}}}}));   // a position
-    CHECK(!apply_game_action(f.b, {0, play_action{theirs, {}}}));                     // not in your hand
+    CHECK(!apply_game_action(f.b, {0, play_action{slash, {target{1, bear_index}}}}));
+    CHECK(!apply_game_action(f.b, {0, play_action{theirs, {}}}));
     target by_id;
     by_id.permanent_id = bear;
-    CHECK(!apply_game_action(f.b, {0, play_action{slash, {target{1, -1, 0, 0, 0, bear}}}}));   // both
+    CHECK(!apply_game_action(f.b, {0, play_action{slash, {target{1, -1, 0, 0, 0, bear}}}}));
     CHECK(apply_game_action(f.b, {0, play_action{slash, {by_id}}}));
     CHECK(pass_pair(f.b) && f.b.players[1].battlefield.size() == static_cast<std::size_t>(bear_index));
 }
@@ -402,7 +376,7 @@ void test_pyrite_spellbomb(const std::vector<card>& deck, const std::vector<card
     const int first = f.field_id(0, f.field(0, "Pyrite Spellbomb"));
     const int second = f.field_id(0, f.field(0, "Pyrite Spellbomb"));
     f.b.players[0].mana.green = 1;
-    CHECK(!activate_ability(f.b, 0, first, 1, {{1, -1}}));   // needs {R}
+    CHECK(!activate_ability(f.b, 0, first, 1, {{1, -1}}));
     f.b.players[0].mana = {};
     f.b.players[0].mana.red = 1;
     CHECK(activate_ability(f.b, 0, first, 1, {{1, -1}}));
@@ -437,9 +411,8 @@ void test_fixed_mana_sources(const std::vector<card>& deck, const std::vector<ca
                            pool.red == want.red && pool.green == want.green && pool.colorless == want.colorless;
         if (!exact) std::cout << "  wrong mana from " << source.name << "\n";
         CHECK(exact);
-        CHECK(!tap_for_mana(f.b, 0, index));   // already tapped
+        CHECK(!tap_for_mana(f.b, 0, index));
     }
-    // A zero-cost Mox is cast like any artifact and can be tapped right away.
     cube_fixture f(deck, all);
     const int mox = f.hand(0, "Mox Ruby");
     CHECK(cast_and_resolve(f.b, 0, mox));
@@ -450,7 +423,7 @@ void test_expedition_map(const std::vector<card>& deck, const std::vector<card>&
     cube_fixture f(deck, all);
     const int map = f.field_id(0, f.field(0, "Expedition Map"));
     f.b.players[0].mana.colorless = 1;
-    CHECK(!activate_ability(f.b, 0, map, 1));   // {2}
+    CHECK(!activate_ability(f.b, 0, map, 1));
     f.b.players[0].mana.colorless = 2;
     const auto hand = f.b.players[0].hand.size();
     CHECK(activate_ability(f.b, 0, map, 1) && in_zone(f.b.players[0].graveyard, "Expedition Map"));
@@ -480,7 +453,6 @@ void test_soul_guide_lantern(const std::vector<card>& deck, const std::vector<ca
         const int source = f.b.players[0].battlefield.back().id;
         CHECK(activate_ability(f.b, 0, source, 1) && pass_pair(f.b));
         CHECK(f.b.players[1].graveyard.empty() && f.b.exile.size() == 2);
-        // Your own graveyard keeps its cards; the Lantern was sacrificed into it.
         CHECK(engine_detail::locate_card(f.b, mine) && in_zone(f.b.players[0].graveyard, "Soul-Guide Lantern"));
     }
     {
@@ -488,9 +460,9 @@ void test_soul_guide_lantern(const std::vector<card>& deck, const std::vector<ca
         const int lantern = f.hand(0, "Soul-Guide Lantern");
         f.b.players[0].mana.colorless = 1;
         CHECK(play_card(f.b, 0, lantern) && pass_pair(f.b));
-        CHECK(trigger_choice_player(f.b) == -1 && f.b.priority.stack.empty());   // no legal target
+        CHECK(trigger_choice_player(f.b) == -1 && f.b.priority.stack.empty());
         const int source = f.b.players[0].battlefield.back().id;
-        CHECK(!activate_ability(f.b, 0, source, 2));   // {1}
+        CHECK(!activate_ability(f.b, 0, source, 2));
         f.b.players[0].mana.colorless = 1;
         const auto hand = f.b.players[0].hand.size();
         CHECK(activate_ability(f.b, 0, source, 2) && pass_pair(f.b));
@@ -503,10 +475,10 @@ void test_mind_stone(const std::vector<card>& deck, const std::vector<card>& all
     const int index = f.field(0, "Mind Stone");
     const int stone = f.field_id(0, index);
     CHECK(tap_for_mana(f.b, 0, index));
-    CHECK(!activate_ability(f.b, 0, stone, 1));   // {T} is part of the cost
+    CHECK(!activate_ability(f.b, 0, stone, 1));
     f.b.players[0].battlefield[index].tapped = false;
     const auto hand = f.b.players[0].hand.size();
-    CHECK(activate_ability(f.b, 0, stone, 1) && pass_pair(f.b));   // the floating {C} pays {1}
+    CHECK(activate_ability(f.b, 0, stone, 1) && pass_pair(f.b));
     CHECK(f.b.players[0].hand.size() == hand + 1 && in_zone(f.b.players[0].graveyard, "Mind Stone"));
 }
 
@@ -529,7 +501,7 @@ void test_vindicate(const std::vector<card>& deck, const std::vector<card>& all)
     const int first = f.hand(0, "Vindicate");
     f.b.players[0].mana.white = f.b.players[0].mana.black = 1;
     f.b.players[0].mana.colorless = 1;
-    CHECK(!play_card(f.b, 0, first, {{1, -1}}));   // a permanent, not a player
+    CHECK(!play_card(f.b, 0, first, {{1, -1}}));
     CHECK(cast_and_resolve(f.b, 0, first, {{1, land}}));
     CHECK(f.b.players[1].battlefield.empty() && in_zone(f.b.players[1].graveyard, "Forest"));
     const int bear = f.field(1, "Grizzly Bear");

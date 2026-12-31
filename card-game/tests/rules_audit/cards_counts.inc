@@ -1,15 +1,11 @@
-// Exact amounts of single cards, one block for each card row that a mutation (tools/mutate-cards.mjs --auto)
-// could change without any other test noticing.
 using D = const std::vector<card>&;
 #define NEW(n) G g(deck, all); g.empty_hands(); std::cout << "-- " n "\n"
 void run(D deck, D all) {
-    // Cards of a hand that can't be cast by accident.
     const auto hold = [](G& g, int player, std::initializer_list<const char*> names) {
         for (const char* name : names) put_in_hand(g.b, player, g.get(name));
     };
     const auto known = [](G& g, int player) { for (int i = 0; i < 6; ++i) g.lib(player, "Grizzly Bear"); };
     const auto graves = [](G& g, int player) { return int(g.b.players[player].graveyard.size()); };
-    // Passes until the resolving effect shows a player some cards of their library; how many.
     const auto looked_at = [](G& g) {
         for (int i = 0; i < 40; ++i) {
             for (int player = 0; player < 2; ++player)
@@ -105,7 +101,6 @@ void run(D deck, D all) {
       g.want = {at(land)}; g.play(0, "Badgermole Cub"); g.drive(); EXPECT("power", g.power(land), 1); EXPECT("toughness", g.tough(land), 1); }
     { NEW("Smuggler's Copter blocks: draw one, discard one"); known(g, 1); hold(g, 1, {"Ponder", "Preordain", "Brainstorm"});
       const int copter = g.field(1, "Smuggler's Copter"), pilot = g.field(1, "Grizzly Bear"), wurm = g.field(0, "Griselbrand"); find_permanent(g.b, wurm)->summoning_sick = false;
-      // a ground attacker, so the Copter can block it
       const int ground = g.field(0, "Grizzly Bear"); find_permanent(g.b, ground)->summoning_sick = false;
       EXPECT("attacks", g.attack({ground}), true); activation_payment crew; crew.choice.tap_ids = {pilot}; EXPECT("crewed", g.act(1, copter, 3, {}, crew), true); g.drive();
       g.to(turn_step::declare_blockers); EXPECT("blocks", apply_game_action(g.b, {1, block_action{{{copter, ground}}}}), true); g.drive();

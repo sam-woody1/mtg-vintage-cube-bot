@@ -1,5 +1,3 @@
-// Engine tests for Stage 4 part 5: fading (remove a counter or sacrifice) and "this turn"
-// triggers granted to a player by an ability. Fixture cards 145-146.
 #include "game_actions.h"
 #include "zones.h"
 #include "test_support.h"
@@ -30,18 +28,18 @@ void test_fading(const std::vector<card>& deck, const std::vector<card>& all) {
     find_permanent(f.b, theirs)->counters["fade"] = 2;
     CHECK(f.counters(idol, "fade") == 2);
     f.next_upkeep_of(1);
-    CHECK(f.counters(idol, "fade") == 2 && f.counters(theirs, "fade") == 1);   // only its controller's upkeep
+    CHECK(f.counters(idol, "fade") == 2 && f.counters(theirs, "fade") == 1);
     f.next_upkeep_of(0);
     CHECK(f.counters(idol, "fade") == 1);
     f.next_upkeep_of(0);
     CHECK(f.counters(idol, "fade") == 0 && find_permanent(f.b, idol));
     f.next_upkeep_of(0);
     CHECK(!find_permanent(f.b, idol) && f.b.players[0].graveyard.size() >= 1);
-    CHECK(f.counters(collector, "+1/+1") == 1);   // sacrificed, not just put into the graveyard
+    CHECK(f.counters(collector, "+1/+1") == 1);
 }
 
 void test_granted(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Twice: two abilities; they last after the banner leaves, and end with the turn.
+    {
         fixture f(deck, all);
         const int banner = f.field(0, "Rallying Banner");
         const int bear = f.field(0, "Grizzly Bear");
@@ -58,9 +56,9 @@ void test_granted(const std::vector<card>& deck, const std::vector<card>& all) {
         f.next_upkeep_of(0);
         advance_to(f.b, turn_step::main1);
         f.attack({bear});
-        CHECK(f.b.players[0].life == life + 4);   // ended at cleanup
+        CHECK(f.b.players[0].life == life + 4);
     }
-    {   // The opponent's creatures attacking don't count; nor does anything before it's granted.
+    {
         fixture f(deck, all);
         const int banner = f.field(0, "Rallying Banner");
         f.field(1, "Grizzly Bear");

@@ -1,7 +1,7 @@
 static void loy(Battle&b,int id,int n){ find_permanent(b,id)->counters["loyalty"]=n; }
 void probe(){ setup();
  std::cout<<"119.9/120.3f lifelink with several recipients: one life-gain event per source (Professor emblem / Omnath etc.)\n";
- { // Fury + lifelink? Use Cloak... : Dellian emblem 'Whenever you gain life, target opponent loses that much' ; lifelink trample creature hits player+blocker
+ {
    Battle b=fresh(); int d=bf(b,0,"Professor Dellian Fel"); loy(b,d,6); EX(activate_ability(b,0,d,4),true); settle(b); P(b.emblems.size());
    int ph=bf(b,0,"Lurrus of the Dream-Den"); int jt=bf(b,0,"Kaldra Compleat"); find_permanent(b,jt)->attached_to=ph; int bl=bf(b,1,"Elvish Mystic");
    EX(fight(b,{ph},{{bl,ph}}),true); show(b,5); settle(b,1); show(b,5); int trig=0; while(trigger_choice_player(b)>=0||!b.priority.stack.empty()){ if(trigger_choice_player(b)>=0){ ++trig; choose_trigger(b,trigger_choice_player(b),0,{target{1}}); } else { P(b.priority.stack.size()); pass_pair(b);} if(trig>5) break; }

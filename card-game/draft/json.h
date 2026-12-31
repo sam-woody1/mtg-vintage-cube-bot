@@ -1,5 +1,4 @@
 #pragma once
-// A small JSON value: enough for the messages to agents, their settings and the database.
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -31,7 +30,6 @@ public:
     bool is_array() const { return type_ == type::array; }
     bool is_object() const { return type_ == type::object; }
 
-    // Reads never throw: a missing or wrongly typed value gives the fallback.
     bool as_bool(bool fallback = false) const { return type_ == type::boolean ? number_ != 0 : fallback; }
     int as_int(int fallback = 0) const { return type_ == type::number && std::fabs(number_) < 2e9 ? static_cast<int>(number_) : fallback; }
     double as_number(double fallback = 0) const { return type_ == type::number ? number_ : fallback; }
@@ -52,7 +50,6 @@ public:
     json& push(json value) { type_ = type::array; items_.push_back(std::move(value)); return *this; }
 
     std::string dump() const { std::string out; write(out); return out; }
-    // Throws std::runtime_error for text that isn't one JSON value.
     static json parse(const std::string& text) {
         std::size_t at = 0;
         json result = read(text, at, 0);

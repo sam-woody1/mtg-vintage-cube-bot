@@ -1,4 +1,3 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 6: phasing, lands on the back of spells, ward by discarding.
 #include "game_actions.h"
 #include "mtgo_support.h"
 #include "player_view.h"
@@ -42,7 +41,6 @@ const card_scenario table[] = {
     f.find(gates)->tapped = false;
     f.me.mana = pool_of(0, 0, 0, 0, 0, 1);
     report(f.make_mana(0, gates, 2, 3) && f.me.mana.red == 1 && f.me.mana.colorless == 0, name, "{1}, {T}: any color");
-    // An attacker that phases out leaves combat; damage and effects until end of turn wear off while it is gone.
     fixture g(deck, all);
     const int mine = g.field(0, "Grizzly Bear");
     g.next_turn_of(0);
@@ -59,7 +57,6 @@ const card_scenario table[] = {
     report(g.you.life == 20, name, "it deals no combat damage");
     g.next_turn_of(1); g.next_turn_of(0);
     report(g.find(mine) && g.power(mine) == 3 && !g.find(mine)->attacking, name, "until end of turn is over; its Role came back with it");
-    // A token survives, and what was attached to a phased-out creature isn't put into the graveyard.
     fixture h(deck, all);
     const int goblin = h.field(1, "Plain Goblin");
     h.play(0, h.hold(0, name), {});
@@ -114,7 +111,6 @@ const card_scenario table[] = {
     const int springs = f.first(0, "Soporific Springs");
     report(springs && f.find(springs)->tapped && f.me.life == 20, name, "the land, tapped without paying");
     report(!engine_detail::transform_permanent(f.b, springs), name, "it can't become the instant");
-    // From the graveyard with Crucible of Worlds; the instant itself never enters the battlefield.
     fixture g(deck, all);
     g.field(0, "Crucible of Worlds");
     const int buried = g.bury(0, name);
@@ -144,7 +140,6 @@ const card_scenario table[] = {
     } else {
         report(true, name, "it was night");
     }
-    // Ward: discard a card.
     fixture g(deck, all);
     const int target = g.field(0, name);
     g.next_turn_of(1);
@@ -169,7 +164,6 @@ const card_scenario table[] = {
     k.put(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {on(other)});
     k.resolve();
     report(k.find(other) != nullptr, name, "with no cards in hand it is countered");
-    // Graveyard Glutton: up to two cards, 1 life for each creature card.
     fixture n(deck, all);
     n.b.time_of_day = Battle::day_night::night;
     const int one = n.bury(1, "Grizzly Bear"), two = n.bury(1, "Griselbrand");

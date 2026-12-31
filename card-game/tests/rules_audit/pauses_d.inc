@@ -3,7 +3,6 @@ void run(D deck, D all) {
   const auto turn = [&](G& g, int p) { g.b.active_player = p; engine_detail::grant_priority(g.b, p); };
   const auto hole = [&](G& g, int p, int x, const char* n = "Portable Hole") { turn(g, p); g.want = {at(x)}; g.play(p, n); g.drive(); EXPECT("took it", alive(g, x), false); return newestn(g, p, n); };
   const auto meta = [&](G& g, int p, const char* n) { turn(g, p); g.prefer = copying(g, n); g.play(p, "Phyrexian Metamorph"); g.drive(); g.prefer = {}; return newestn(g, p, n); };
-  // P0's Cloak and Dagger takes a Metamorph of P1
   const auto cloak = [&](G& g, int x) { turn(g, 0); g.play(0, "Cloak and Dagger, Entwined"); g.prefer = [&g, x](const game_action& a) { if (auto* t = std::get_if<trigger_action>(&a.payload)) { for (auto& e : t->targets) if (g.same(e, at(x))) return true; return false; } if (auto* p = std::get_if<permanent_choice_action>(&a.payload)) return p->object_ids == std::vector<int>{x}; return false; };
     for (int i = 0; i < 30; ++i) { const auto acts = legal_game_actions(g.b); if (!acts.empty() && format_game_action(acts.back()).find("game_event") != std::string::npos) { apply_game_action(g.b, acts.back()); continue; } if (!g.tick()) break; } g.prefer = {}; EXPECT("cloak took it", alive(g, x), false); return newestn(g, 0, "Cloak and Dagger, Entwined"); };
   const auto copyAny = [&](G& g, const char* n) { g.prefer = copying(g, n); };

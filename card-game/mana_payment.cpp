@@ -18,9 +18,7 @@ bool choose_mana_payment(Battle& b, int player, int request_id, bool pay) {
     const auto* request = engine_detail::pending_resolution_choice<mana_payment_request>(b);
     if (!request || request->player != player || request->id != request_id) return false;
     if (pay) {
-        // Not a spell's cost: mana that only can't be spent on spells may pay it.
         auto& state = b.players[player];
-        // A Phyrexian symbol is paid with life when there isn't the mana for it (rule 107.4f).
         std::optional<engine_detail::cost_payment> planned;
         const int symbols = request->cost.phyrexian_count();
         for (int lives = 0; lives <= symbols && !planned; ++lives)

@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane S) cube cards: copy effects and token makers.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "mana_payment.h"
@@ -43,7 +42,6 @@ struct fixture : game_fixture {
         b.players[0].mana = pool;
         return apply_game_action(b, {0, activate_action{source, index, std::move(targets), {}}});
     }
-    // Passes priority until a copy choice is asked of player 0 (or nothing is left to do).
     std::optional<zone_replacement_choice> copy_choice() {
         for (int i = 0; i < 20; ++i) {
             if (auto choice = zone_choice_for(b, 0)) return choice;
@@ -56,7 +54,6 @@ struct fixture : game_fixture {
         }
         return zone_choice_for(b, 0);
     }
-    // Answers a copy choice with the listed object `id` (0: enter as itself).
     bool copy(const zone_replacement_choice& choice, int id) {
         int selection = 0;
         for (std::size_t i = 0; i < choice.options.size(); ++i)
@@ -71,7 +68,7 @@ struct fixture : game_fixture {
 
 void test_phyrexian_metamorph(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Phyrexian Metamorph";
-    {   // A copy of a creature, and an artifact too; it leaves as Phyrexian Metamorph.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int ring = f.field(1, "Sol Ring");
@@ -93,7 +90,7 @@ void test_phyrexian_metamorph(const std::vector<card>& deck, const std::vector<c
         resolve_pending(f.b);
         report(f.in_zone(f.b.players[0].graveyard, name) != 0, name, "in the graveyard it is Phyrexian Metamorph");
     }
-    {   // A copy of an artifact: Sol Ring's mana ability.
+    {
         fixture f(deck, all);
         f.field(1, "Sol Ring");
         f.b.players[0].life = 20;
@@ -113,7 +110,7 @@ void test_phyrexian_metamorph(const std::vector<card>& deck, const std::vector<c
         report(tap_for_mana(f.b, 0, f.index_of(0, ring)) && f.b.players[0].mana.colorless == 2, name,
                "taps for {C}{C}");
     }
-    {   // Entering as itself: a 0/0 that dies. With nothing to copy, nothing is asked.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         f.start(0, name, pool_of(0, 1, 0, 0, 0, 3));
@@ -165,7 +162,7 @@ void test_fractured_identity(const std::vector<card>& deck, const std::vector<ca
                    f.count(1, "Grizzly Bear") == 0,
                name, "exiled; you (not its controller) get a token copy");
     }
-    {   // Your own permanent: the opponent gets the copy.
+    {
         fixture f(deck, all);
         const int ring = f.field(0, "Sol Ring");
         report(f.cast(name, pool_of(1, 1, 0, 0, 0, 3), {at(ring)}), name, "casts at your own artifact");
@@ -293,7 +290,7 @@ void test_shifting_woodland(const std::vector<card>& deck, const std::vector<car
     advance_to(f.b, turn_step::upkeep);
     report(f.name_of(woodland) == name && f.is(woodland, card_type::land), name, "at end of turn it is a land again");
 }
-}   // namespace
+}
 
 void run_cube_stage7v_tests(const std::vector<card>& deck, const std::vector<card>& all) {
     test_phyrexian_metamorph(deck, all);

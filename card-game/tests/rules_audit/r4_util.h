@@ -17,12 +17,12 @@ inline target G(int id) { target t; t.graveyard_id = id; return t; }
 inline target S(int id) { target t; t.stack_id = id; return t; }
 struct R : game_fixture {
     using game_fixture::game_fixture;
-    std::deque<std::vector<target>> tq;   // targets for triggers put on the stack
+    std::deque<std::vector<target>> tq;
     bool accept = true;
     bool verbose = false;
-    std::vector<std::string> want;   // replacement options to pick, by description, in order
+    std::vector<std::string> want;
     void clear_hands() { b.players[0].hand.clear(); b.players[1].hand.clear(); }
-    bool step1() {   // one decision. false when it's a priority with an empty stack / other stop
+    bool step1() {
         const auto d = current_decision(b);
         if (d.kind == decision_kind::finished) return false;
         if (d.kind == decision_kind::trigger) {
@@ -65,13 +65,11 @@ struct R : game_fixture {
             }
             return apply_game_action(b, *best);
         }
-        // prefer an action that finds something for searches
         for (const auto& a : all_actions)
             if (auto* s = std::get_if<search_action>(&a.payload); s && s->object_id) return apply_game_action(b, a);
         return apply_game_action(b, all_actions.front());
     }
     void settle() { for (int i = 0; i < 300 && step1(); ++i) {} }
-    // hand card cast by `player` (gives priority to them if needed)
     int put(int player, const std::string& name) { return b.players[player].hand[put_in_hand(b, player, get(name))].id; }
     bool play(int player, const std::string& name, std::vector<target> t = {}, cost_choice c = {}) {
         const int id = put(player, name);

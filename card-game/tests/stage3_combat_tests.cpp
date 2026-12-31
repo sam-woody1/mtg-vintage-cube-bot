@@ -1,6 +1,3 @@
-// Engine tests for Stage 3 part 5: "deals combat damage to a player" triggers, discard and
-// graveyard-exile activation costs, and amounts read from objects (a target's power, the mana
-// value of cards put into hand from the library). Fixture cards 116-120.
 #include "combat.h"
 #include "continuous_effects.h"
 #include "damage.h"
@@ -23,8 +20,6 @@ target at(int id) {
     return t;
 }
 
-// Player 0 attacks with `attackers`; player 1 blocks as given. Ends after combat, with any
-// triggers resolved.
 void fight(Battle& b, const std::vector<int>& attackers, const std::vector<block>& blocks = {}) {
     advance_to(b, turn_step::declare_attackers);
     std::vector<int> indexes;
@@ -41,7 +36,7 @@ void test_combat_damage_triggers(const std::vector<card>& deck, const std::vecto
     const card hound = find_card(all, "Raiding Hound");
     const card chronicler = find_card(all, "War Chronicler");
     const card bear = find_card(all, "Grizzly Bear");
-    {   // Unblocked: it deals combat damage to the player and draws.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int attacker = field(b, 0, hound);
@@ -50,7 +45,7 @@ void test_combat_damage_triggers(const std::vector<card>& deck, const std::vecto
         fight(b, {attacker});
         CHECK(b.players[1].life == 18 && b.players[0].hand.size() == hand + 1);
     }
-    {   // Blocked: no damage to a player, no trigger.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int attacker = field(b, 0, hound);
@@ -60,7 +55,7 @@ void test_combat_damage_triggers(const std::vector<card>& deck, const std::vecto
         fight(b, {attacker}, {{index_of(b, 1, blocker), attacker}});
         CHECK(b.players[1].life == 20 && b.players[0].hand.size() == hand);
     }
-    {   // Prevented damage isn't dealt.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int attacker = field(b, 0, hound);
@@ -70,7 +65,7 @@ void test_combat_damage_triggers(const std::vector<card>& deck, const std::vecto
         fight(b, {attacker});
         CHECK(b.players[1].life == 20 && b.players[0].hand.size() == hand);
     }
-    {   // Noncombat damage from it doesn't count.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int source = field(b, 0, hound);
@@ -80,7 +75,7 @@ void test_combat_damage_triggers(const std::vector<card>& deck, const std::vecto
         resolve_pending(b);
         CHECK(b.players[1].life == 18 && b.players[0].hand.size() == hand);
     }
-    {   // "Another creature you control ... to an opponent": once per other creature, not itself.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int watcher = field(b, 0, chronicler);
@@ -89,14 +84,13 @@ void test_combat_damage_triggers(const std::vector<card>& deck, const std::vecto
         for (int id : {watcher, one, two}) find_permanent(b, id)->summoning_sick = false;
         fight(b, {watcher, one, two});
         CHECK(b.players[1].life == 15 && b.players[0].life == 22);
-        // An opponent's creature dealing damage to you doesn't count.
         set_hand(b, 0, {});
         advance_to(b, turn_step::end);
         advance_to(b, turn_step::main1);
         CHECK(b.active_player == 1);
         const int theirs = field(b, 1, bear);
         find_permanent(b, theirs)->summoning_sick = false;
-        for (int id : {watcher, one, two}) find_permanent(b, id)->tapped = true;   // no blockers
+        for (int id : {watcher, one, two}) find_permanent(b, id)->tapped = true;
         fight(b, {theirs});
         CHECK(b.players[0].life == 20);
     }
@@ -117,17 +111,15 @@ void test_card_costs(const std::vector<card>& deck, const std::vector<card>& all
         b.players[0].mana = pool;
         return apply_game_action(b, {0, activate_action{source, index, {}, payment}});
     };
-    // Discard a card: exactly one card from your own hand.
     CHECK(!activate(1, {}, {}));
     CHECK(!activate(1, {hand[0], hand[1]}, {}));
     CHECK(!activate(1, {other_hand}, {}));
     CHECK(!activate(1, {source}, {}));
-    CHECK(!activate(1, {hand[0]}, {hand[1]}));   // the ability has no exile cost
+    CHECK(!activate(1, {hand[0]}, {hand[1]}));
     CHECK(activate(1, {hand[0]}, {}));
     CHECK(b.players[0].hand.size() == 1 && b.players[0].graveyard.size() == 1);
     resolve_pending(b);
     CHECK(find_permanent(b, source)->counter_count("+1/+1") == 1);
-    // Exile two cards from your graveyard: two different cards of your own.
     const int mine = add_to_graveyard(b, 0, bear);
     const int first = b.players[0].graveyard.front().id;
     const int theirs = add_to_graveyard(b, 1, bear);
@@ -135,14 +127,13 @@ void test_card_costs(const std::vector<card>& deck, const std::vector<card>& all
     CHECK(!activate(2, {}, {mine}, one));
     CHECK(!activate(2, {}, {mine, mine}, one));
     CHECK(!activate(2, {}, {mine, theirs}, one));
-    CHECK(!activate(2, {}, {mine, first}));   // and {1}
+    CHECK(!activate(2, {}, {mine, first}));
     const auto cards = b.players[0].hand.size();
     const auto exiled = b.exile.size();
     CHECK(activate(2, {}, {mine, first}, one));
     CHECK(b.players[0].graveyard.empty() && b.exile.size() == exiled + 2 && b.players[1].graveyard.size() == 1);
     resolve_pending(b);
     CHECK(b.players[0].hand.size() == cards + 1);
-    // Discarding as a cost is a discard: "whenever you discard" sees it.
     const card watcher = find_card(all, "Ivora, Insatiable Heir");
     const int ivora = field(b, 0, watcher);
     CHECK(activate(1, {b.players[0].hand.front().id}, {}));
@@ -158,7 +149,7 @@ void test_object_amounts(const std::vector<card>& deck, const std::vector<card>&
         b.players[0].mana = pool_of(1, 0, 0, 0, 0, 0);
         return apply_game_action(b, {0, play_action{b.players[0].hand[index].id, {at(target_id)}, {}}});
     };
-    {   // Its controller gains life equal to its power, counters included.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int theirs = field(b, 1, bear);
@@ -171,7 +162,7 @@ void test_object_amounts(const std::vector<card>& deck, const std::vector<card>&
         resolve_pending(b);
         CHECK(b.players[0].life == 22 && b.players[1].life == 23);
     }
-    {   // If the target has gone, nothing happens.
+    {
         Battle b = started_battle(deck);
         advance_to(b, turn_step::main1);
         const int theirs = field(b, 1, bear);
@@ -180,8 +171,6 @@ void test_object_amounts(const std::vector<card>& deck, const std::vector<card>&
         resolve_pending(b);
         CHECK(b.players[1].life == 20 && b.players[0].life == 20);
     }
-    // At the beginning of your upkeep: the top two cards into your hand, and life lost equal to
-    // their total mana value.
     const card oracle = find_card(all, "Oracle of Debts");
     for (const bool empty : {false, true}) {
         Battle b = started_battle(deck);
@@ -190,12 +179,12 @@ void test_object_amounts(const std::vector<card>& deck, const std::vector<card>&
         set_hand(b, 0, {});
         advance_to(b, turn_step::end);
         advance_to(b, turn_step::main1);
-        CHECK(b.active_player == 1 && b.players[0].life == 20);   // only your upkeep
+        CHECK(b.active_player == 1 && b.players[0].life == 20);
         set_hand(b, 1, {});
         advance_to(b, turn_step::end);
         if (empty) b.players[0].library.clear();
-        put_on_library_top(b, 0, find_card(all, "Lightning Bolt"));   // mana value 1
-        put_on_library_top(b, 0, bear);                                  // mana value 2
+        put_on_library_top(b, 0, find_card(all, "Lightning Bolt"));
+        put_on_library_top(b, 0, bear);
         if (empty) b.players[0].library.clear();
         const auto library = b.players[0].library.size();
         advance_to(b, turn_step::upkeep);

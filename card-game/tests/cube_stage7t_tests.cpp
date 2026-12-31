@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane Q) cube cards: classic spells and creatures.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "event_choice.h"
@@ -50,8 +49,6 @@ struct fixture : game_fixture {
         b.players[who].mana = pool;
         return apply_game_action(b, {who, graveyard_cast_action{id, std::move(targets), std::nullopt, choice}});
     }
-    // Attacks the opponent with these creatures and stops at the first decision of player 0, or
-    // after combat.
     void attack(const std::vector<int>& attackers) {
         advance_to(b, turn_step::declare_attackers);
         std::vector<int> indexes;
@@ -62,7 +59,7 @@ struct fixture : game_fixture {
 
 void test_six(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Six";
-    {   // The attack trigger mills three; a land card may go to hand.
+    {
         fixture f(deck, all);
         const int six = f.field(0, name);
         report(current_has_keyword(f.b, *f.object(six), keyword::reach), name, "reach");
@@ -86,7 +83,7 @@ void test_six(const std::vector<card>& deck, const std::vector<card>& all) {
                    f.in_zone(f.b.players[0].graveyard, "Lightning Bolt") && f.b.players[0].graveyard.size() == 2,
                name, "the Forest to hand, the rest stay milled");
     }
-    {   // Retrace for nonland permanent cards, during your turn only.
+    {
         fixture f(deck, all);
         f.field(0, name);
         f.empty_graveyards();
@@ -109,7 +106,6 @@ void test_six(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.first(0, "Grizzly Bear") != 0 && f.in_zone(f.b.players[0].graveyard, "Forest") &&
                    f.b.players[0].hand.size() == 1,
                name, "the creature is on the battlefield and the land card is discarded");
-        // On the opponent's turn the creature card has no retrace.
         add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
         f.next_upkeep_of(1);
         report(!has_granted_retrace(f.b, 0, f.b.players[0].graveyard.back().source), name,
@@ -148,11 +144,9 @@ void test_underworld_breach(const std::vector<card>& deck, const std::vector<car
                name, "3 damage; the other three are exiled and the Bolt returns to the graveyard");
         report(!f.graveyard_cast(0, bolt, {player(1)}, three, pool_of(0, 0, 0, 1, 0, 0)), name,
                "not without three other cards");
-        // The opponent's graveyard cards have no escape.
         add_to_graveyard(f.b, 1, f.get("Lightning Bolt"));
         report(granted_escape_exiles(f.b, 1, f.b.players[1].graveyard.back().source) == 0, name,
                "only its controller's cards");
-        // At the beginning of the end step, it is sacrificed.
         advance_to(f.b, turn_step::end);
         resolve_pending(f.b);
         report(!f.object(breach) && f.in_zone(f.b.players[0].graveyard, name), name, "sacrificed at the end step");
@@ -160,7 +154,7 @@ void test_underworld_breach(const std::vector<card>& deck, const std::vector<car
 }
 void test_voice_of_victory(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Voice of Victory";
-    {   // Mobilize 2: two tapped and attacking Warriors, sacrificed at the next end step.
+    {
         fixture f(deck, all);
         const int voice = f.field(0, name);
         f.attack({voice});
@@ -180,7 +174,7 @@ void test_voice_of_victory(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         report(f.count(0, "Warrior") == 0 && f.object(voice), name, "the Warriors are sacrificed at the end step");
     }
-    {   // Opponents can't cast spells during your turn.
+    {
         fixture f(deck, all);
         f.field(0, name);
         report(cant_cast_spells(f.b, 1) && !cant_cast_spells(f.b, 0), name, "opponents can't cast on your turn");
@@ -193,7 +187,7 @@ void test_voice_of_victory(const std::vector<card>& deck, const std::vector<card
 
 void test_descendant_of_storms(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Descendant of Storms";
-    for (const int answer : {0, 1, 2}) {   // 0: don't pay; 1: pay, counters; 2: pay, token
+    for (const int answer : {0, 1, 2}) {
         fixture f(deck, all);
         const int descendant = f.field(0, name);
         f.attack({descendant});
@@ -225,7 +219,7 @@ void test_descendant_of_storms(const std::vector<card>& deck, const std::vector<
 
 void test_raffine(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Raffine, Scheming Seer";
-    {   // Whenever you attack, target attacking creature connives X (the number of attackers).
+    {
         fixture f(deck, all);
         const int raffine = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
@@ -243,14 +237,14 @@ void test_raffine(const std::vector<card>& deck, const std::vector<card>& all) {
         if (!discard) return;
         std::vector<int> picks;
         for (const auto& each : discard->cards)
-            if (each.name != "Forest") picks.push_back(each.object_id);   // the Mountain and the Bolt
+            if (each.name != "Forest") picks.push_back(each.object_id);
         CHECK(choose_hand_cards(f.b, 0, discard->request_id, picks));
         resolve_pending(f.b);
         report(f.counters(bear, "+1/+1") == 1 && f.counters(raffine, "+1/+1") == 0 &&
                    f.b.players[0].hand.size() == 1,
                name, "one nonland card discarded: one +1/+1 counter on the target");
     }
-    {   // Ward {1}.
+    {
         fixture f(deck, all);
         const int raffine = f.field(0, name);
         engine_detail::grant_priority(f.b, 1);
@@ -270,7 +264,7 @@ void test_raffine(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_orcish_bowmasters(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Orcish Bowmasters";
-    {   // Flash; it enters: 1 damage, then amass Orcs 1.
+    {
         fixture f(deck, all);
         advance_to(f.b, turn_step::upkeep);
         f.next_upkeep_of(1);
@@ -284,7 +278,6 @@ void test_orcish_bowmasters(const std::vector<card>& deck, const std::vector<car
         const int army = f.first(0, "Orc Army");
         report(f.life(1) == 19 && army != 0 && f.power(army) == 1 && f.toughness(army) == 1, name,
                "1 damage and a 0/0 Orc Army with a +1/+1 counter");
-        // The opponent's first draw in their draw step doesn't trigger it; another draw does.
         const int life = f.life(1);
         advance_to(f.b, turn_step::main1);
         resolve_pending(f.b);
@@ -301,7 +294,6 @@ void test_orcish_bowmasters(const std::vector<card>& deck, const std::vector<car
         report(trigger_choice_player(f.b) < 0, name, "your own draws don't trigger it");
     }
 }
-// Answers every permanent and hand choice with the first allowed picks.
 void answer_choices(Battle& b) {
     for (int i = 0; i < 20; ++i) {
         bool answered = false;
@@ -398,7 +390,7 @@ void test_tear_asunder(const std::vector<card>& deck, const std::vector<card>& a
 }
 void test_thassas_oracle(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Thassa's Oracle";
-    {   // Devotion 4 (with another Oracle): look at four, keep one on top, the rest on the bottom.
+    {
         fixture f(deck, all);
         f.field(0, name);
         auto& library = f.b.players[0].library;
@@ -426,7 +418,7 @@ void test_thassas_oracle(const std::vector<card>& deck, const std::vector<card>&
         to_hand.bottom = {look->cards[0].object_id, look->cards[1].object_id, look->cards[3].object_id};
         report(!choose_library_look(f.b, 0, look->request_id, to_hand), name, "not into the hand");
         library_look_choice keep;
-        keep.top = {look->cards[2].object_id};   // the Grizzly Bear
+        keep.top = {look->cards[2].object_id};
         keep.bottom = {look->cards[0].object_id, look->cards[1].object_id, look->cards[3].object_id};
         report(choose_library_look(f.b, 0, look->request_id, keep), name, "keep one on top");
         resolve_pending(f.b);
@@ -434,7 +426,7 @@ void test_thassas_oracle(const std::vector<card>& deck, const std::vector<card>&
                    library[library.size() - 2].source->card_name == "Forest" && f.b.step != turn_step::game_over,
                name, "the Bear on top, three on the bottom; 4 is fewer than 7 cards: no win");
     }
-    {   // X at least the library's size: you win.
+    {
         fixture f(deck, all);
         auto& library = f.b.players[0].library;
         library.clear();
@@ -487,7 +479,7 @@ void test_subtlety(const std::vector<card>& deck, const std::vector<card>& all) 
 }
 void test_flash(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Flash";
-    for (const int answer : {0, 1, 2}) {   // 0: put nothing; 1: put the Bear and pay {G}; 2: don't pay
+    for (const int answer : {0, 1, 2}) {
         fixture f(deck, all);
         set_hand(f.b, 0, {f.get("Grizzly Bear"), f.get("Lightning Bolt")});
         report(f.start(0, name, pool_of(0, 1, 0, 0, 0, 1)) > 0, name, "cast for {1}{U}");

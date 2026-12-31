@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 1 (batch b) cube cards: Teferi, Hero of Dominaria; Torsten,
-// Founder of Benalia; Castle Doom.
 #include "continuous_effects.h"
 #include "draws.h"
 #include "game_actions.h"
@@ -40,7 +38,6 @@ struct fixture : game_fixture {
         const auto& hand = b.players[who].hand;
         return std::any_of(hand.begin(), hand.end(), [&](const auto& each) { return each.source->card_name == name; });
     }
-    // Replaces a library with these cards, listed from the bottom up. Returns their IDs in that order.
     std::vector<int> set_library(int who, const std::vector<std::string>& bottom_up) {
         b.players[who].library.clear();
         std::vector<int> ids;
@@ -51,7 +48,7 @@ struct fixture : game_fixture {
 
 void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Teferi, Hero of Dominaria";
-    {   // +1: draw a card; at the beginning of the next end step, untap up to two lands.
+    {
         fixture f(deck, all);
         const card printed = f.get(name);
         report(printed.loyalty == 4 && printed.has_type(card_type::planeswalker) &&
@@ -89,7 +86,6 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(!f.tapped(a) && f.tapped(c) && !f.tapped(d) && f.tapped(ring) && f.tapped(theirs), name,
                "the two chosen lands untap");
-        // Only the next end step.
         f.next_upkeep_of(1);
         for (int id : {a, d}) find_permanent(f.b, id)->tapped = true;
         advance_to(f.b, turn_step::end);
@@ -97,7 +93,7 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(!permanent_choice_for(f.b, 0) && f.tapped(a) && f.tapped(d), name, "not at a later end step");
     }
-    {   // −3: target nonland permanent goes into its owner's library third from the top.
+    {
         fixture f(deck, all);
         const int teferi = f.field(0, name);
         find_permanent(f.b, teferi)->counters["loyalty"] = 4;
@@ -111,7 +107,7 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
         report(library.size() >= 3 && library[library.size() - 3].source->card_name == "Grizzly Bear" &&
                library[library.size() - 2].source->card_name != "Grizzly Bear", name, "third from the top");
     }
-    {   // −8: an emblem; whenever you draw a card, exile target permanent an opponent controls.
+    {
         fixture f(deck, all);
         const int teferi = f.field(0, name);
         find_permanent(f.b, teferi)->counters["loyalty"] = 8;
@@ -135,7 +131,7 @@ void test_teferi(const std::vector<card>& deck, const std::vector<card>& all) {
         };
         report(!find_permanent(f.b, bear) && !find_permanent(f.b, land) && exiled("Grizzly Bear") &&
                exiled("Mountain") && find_permanent(f.b, mine), name, "both exiled");
-        f.field(1, "Grizzly Bear");   // a legal target remains
+        f.field(1, "Grizzly Bear");
         engine_detail::draw_cards(f.b, 1, 1);
         engine_detail::grant_priority(f.b, 1);
         report(f.b.priority.pending.empty() && f.b.priority.stack.empty(), name, "not when the opponent draws");
@@ -182,7 +178,7 @@ void test_torsten(const std::vector<card>& deck, const std::vector<card>& all) {
                f.in_hand(0, "Grizzly Bear") && f.b.players[0].hand.size() == 4, name, "four cards to hand");
         report(library.size() == 4 && library.back().id == ids[0], name, "the rest on the bottom");
     }
-    {   // Any number: none at all.
+    {
         fixture f(deck, all);
         f.set_library(0, {"Grizzly Bear", "Forest"});
         f.b.players[0].hand.clear();
@@ -197,7 +193,7 @@ void test_torsten(const std::vector<card>& deck, const std::vector<card>& all) {
         }
         report(f.b.players[0].hand.empty() && f.b.players[0].library.size() == 2, name, "nothing to hand");
     }
-    {   // When Torsten dies, seven 1/1 white Soldier tokens.
+    {
         fixture f(deck, all);
         const int torsten = f.field(0, name);
         engine_detail::move_card(f.b, torsten, {zone::graveyard});
@@ -224,7 +220,7 @@ void test_torsten(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_castle_doom(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Castle Doom";
-    {   // {T}: Add {C}.
+    {
         fixture f(deck, all);
         const card printed = f.get(name);
         report(printed.has_type(card_type::land) && printed.types.size() == 1, name, "a land");
@@ -233,7 +229,7 @@ void test_castle_doom(const std::vector<card>& deck, const std::vector<card>& al
                f.b.players[0].mana.total() == 1, name, "{T}: add {C}");
         report(!activate_mana_ability(f.b, 0, castle, 1, 0), name, "tapped: no more mana");
     }
-    {   // {T}: one mana of any color, only for artifact spells.
+    {
         fixture f(deck, all);
         const int castle = f.field(0, name);
         report(activate_mana_ability(f.b, 0, castle, 1, 4), name, "{T}: green");
@@ -252,7 +248,7 @@ void test_castle_doom(const std::vector<card>& deck, const std::vector<card>& al
         report(!play_card(g.b, 0, put_in_hand(g.b, 0, g.get("Healing Salve"))), name,
                "white mana, still not for a white instant");
     }
-    {   // {3}, {T}, Sacrifice an artifact: a 3/3 Doombot. Sorcery speed.
+    {
         fixture f(deck, all);
         const int castle = f.field(0, name);
         const int ring = f.field(0, "Sol Ring");
@@ -262,7 +258,6 @@ void test_castle_doom(const std::vector<card>& deck, const std::vector<card>& al
         f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 3);
         report(!f.activate(0, castle, 1, {}, {bear}), name, "sacrifice an artifact, not a creature");
         report(!f.activate(0, castle, 1, {}, {castle}), name, "not the land itself");
-        // Not with a spell on the stack.
         f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 3);
         const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 3), {at(bear)});
         report(bolt > 0 && !f.activate(0, castle, 1, {}, {ring}), name, "only as a sorcery");
@@ -282,7 +277,6 @@ void test_castle_doom(const std::vector<card>& deck, const std::vector<card>& al
                    current_has_type(f.b, object, card_type::creature) && object.source->has_subtype("Robot") &&
                    object.source->has_subtype("Villain"), name, "a colorless Robot Villain artifact creature");
         }
-        // Not on the opponent's turn.
         fixture g(deck, all);
         const int castle2 = g.field(0, name);
         const int ring2 = g.field(0, "Sol Ring");

@@ -47,9 +47,6 @@ inline std::string N(long long x){ return std::to_string(x); }
 struct Env{ std::vector<card> all=load_all_cards("cards.db"), deck=load_deck("cards.db","Red Green Starter"); };
 #include <functional>
 #include <set>
-// Drives every decision until the stack is empty and a player has priority with nothing waiting.
-// want(b, action) picks among the legal actions of a non-priority decision; otherwise yes to
-// options, pay if possible, and the first listed action.
 using Want=std::function<bool(const Battle&,const game_action&)>;
 inline void settle(Battle& b,const Want& want=nullptr,bool yes=true){
   for(int i=0;i<300;i++){ auto d=current_decision(b); if(d.kind==decision_kind::finished) return;
@@ -59,7 +56,6 @@ inline void settle(Battle& b,const Want& want=nullptr,bool yes=true){
     const game_action* p=nullptr; if(want) for(auto&a:l) if(want(b,a)){ p=&a; break; }
     if(!p) for(auto&a:l){ if(auto*o=std::get_if<optional_action>(&a.payload)) if(o->accept==yes){p=&a;break;} if(auto*o=std::get_if<payment_action>(&a.payload)) if(o->pay==yes){p=&a;break;} }
     if(!p) for(auto&a:l){ if(auto*h=std::get_if<hand_choice_action>(&a.payload)) if(!p||h->object_ids.size()>std::get<hand_choice_action>(p->payload).object_ids.size()) p=&a; } if(!p) p=&l.front(); if(!apply_game_action(b,*p)){ ++failed; std::cout<<"  refused\n"; return; } } }
-// Activates the first legal activation of `id` that names `t` (0: any), with this mana.
 inline bool act_on(F& f,int p,int id,int t,mana_pool pool,int index=0){ engine_detail::grant_priority(f.b,p); f.b.players[p].mana=pool;
   for(auto&a:legal_game_actions(f.b)) if(auto*x=std::get_if<activate_action>(&a.payload)) if(x->object_id==id&&(!index||x->ability_index==index)&&(!t||(x->targets.size()&&(x->targets[0].permanent_id==t||x->targets[0].graveyard_id==t||(t<0&&x->targets[0].permanent_id==0&&x->targets[0].player_index==-1-t)||(x->targets[0].permanent_index>=0&&f.b.players[x->targets[0].player_index].battlefield[x->targets[0].permanent_index].id==t))))) return apply_game_action(f.b,a);
   return false; }

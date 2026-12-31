@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane P) cube cards: the remaining planeswalkers.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "event_choice.h"
@@ -56,7 +55,7 @@ struct fixture : game_fixture {
     }
     int token(int who, const std::string& name) {
         const auto ids = engine_detail::create_tokens(b, who, card_ref{get(name)}, 1);
-        engine_detail::grant_priority(b, 0);   // any trigger is put on the stack
+        engine_detail::grant_priority(b, 0);
         return ids.empty() ? 0 : ids.front();
     }
     const permanent* object(int id) const { return find_permanent(b, id); }
@@ -68,7 +67,7 @@ struct fixture : game_fixture {
 
 void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Oko, Thief of Crowns";
-    {   // +2: a Food token.
+    {
         fixture f(deck, all);
         const int oko = f.walker(name, 4);
         report(f.activate(oko, 1), name, "+2");
@@ -76,7 +75,7 @@ void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
         const int food = f.first(0, "Food");
         report(food != 0 && f.object(food)->source->token && f.loyalty(oko) == 6, name, "a Food token");
     }
-    {   // +1: an opponent's creature becomes a 3/3 green Elk with no abilities, for good.
+    {
         fixture f(deck, all);
         const int oko = f.walker(name, 4);
         const int mother = f.field(1, "Mother of Runes");
@@ -95,7 +94,7 @@ void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.power(mother) == 3 && f.now(mother).subtypes == std::vector<std::string>{"Elk"}, name,
                "it stays an Elk");
     }
-    {   // +1 on your own Food: just an Elk creature (ruling: it loses any other card types, such as artifact).
+    {
         fixture f(deck, all);
         const int oko = f.walker(name, 4);
         const int food = f.token(0, "Food");
@@ -107,7 +106,7 @@ void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
                name, "a 3/3 Elk that is no longer a Food artifact");
         report(!f.activate(food, 1, {}, pool_of(0, 0, 0, 0, 0, 2)), name, "it can't be sacrificed for life any more");
     }
-    {   // −5: exchange control.
+    {
         fixture f(deck, all);
         const int oko = f.walker(name, 5);
         const int food = f.token(0, "Food");
@@ -123,7 +122,7 @@ void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
         f.next_upkeep_of(1);
         report(f.controller(food) == 1 && f.controller(bear) == 0, name, "for good");
     }
-    {   // If one target is gone, nothing is exchanged.
+    {
         fixture f(deck, all);
         const int oko = f.walker(name, 6);
         const int food = f.token(0, "Food");
@@ -138,7 +137,7 @@ void test_oko(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Tezzeret, Cruel Captain";
-    {   // An artifact you control entering puts a loyalty counter on him.
+    {
         fixture f(deck, all);
         const int tezzeret = f.walker(name, 4);
         report(f.cast("Mox Pearl", {}) && f.loyalty(tezzeret) == 5, name, "your artifact enters: +1 loyalty");
@@ -149,7 +148,7 @@ void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) 
         resolve_pending(f.b);
         report(f.loyalty(tezzeret) == 6, name, "a token counts");
     }
-    {   // 0: untap target artifact or creature; an artifact creature gets a +1/+1 counter.
+    {
         fixture f(deck, all);
         const int tezzeret = f.walker(name, 4);
         const int bear = f.field(0, "Grizzly Bear");
@@ -166,14 +165,14 @@ void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) 
         fixture f(deck, all);
         const int tezzeret = f.walker(name, 4);
         const int servo = f.token(0, "Servo");
-        resolve_pending(f.b);   // the loyalty trigger
+        resolve_pending(f.b);
         find_permanent(f.b, servo)->tapped = true;
         report(f.activate(tezzeret, 1, {at(servo)}), name, "0 at an artifact creature");
         resolve_pending(f.b);
         report(!f.object(servo)->tapped && f.counters(servo, "+1/+1") == 1 && f.power(servo) == 2, name,
                "untapped, with a +1/+1 counter");
     }
-    {   // −3: an artifact card with mana value 1 or less.
+    {
         fixture f(deck, all);
         const int tezzeret = f.walker(name, 4);
         const int mox = put_on_library_top(f.b, 0, f.get("Mox Pearl"));
@@ -188,7 +187,7 @@ void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) 
         report(view && apply_game_action(f.b, {0, search_action{view->request_id, mox}}), name, "find the Mox");
         report(f.in_zone(f.b.players[0].hand, "Mox Pearl") != 0 && f.loyalty(tezzeret) == 1, name, "into your hand");
     }
-    {   // −7: the emblem.
+    {
         fixture f(deck, all);
         const int tezzeret = f.walker(name, 7);
         const int mox = f.field(0, "Mox Pearl");
@@ -196,7 +195,6 @@ void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) 
         resolve_pending(f.b);
         report(f.activate(tezzeret, 3), name, "−7");
         resolve_pending(f.b);
-        // 7, +1 for the Servo, −7.
         report(f.b.emblems.size() == 1 && f.loyalty(tezzeret) == 1, name, "an emblem");
         advance_to(f.b, turn_step::begin_combat);
         report(trigger_choice_player(f.b) == 0, name, "it triggers at the beginning of combat");
@@ -222,7 +220,7 @@ void test_tezzeret(const std::vector<card>& deck, const std::vector<card>& all) 
 void test_ugin(const std::vector<card>& deck, const std::vector<card>& all) {
     const char* name = "Ugin, Eye of the Storms";
     const mana_pool seven = pool_of(0, 0, 0, 0, 0, 7);
-    {   // When you cast it: exile up to one target permanent that's one or more colors.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int mox = f.field(1, "Mox Pearl");
@@ -234,7 +232,7 @@ void test_ugin(const std::vector<card>& deck, const std::vector<card>& all) {
                    f.loyalty(f.first(0, name)) == 7,
                name, "the Bear is exiled and Ugin resolves");
     }
-    {   // Up to one: no target.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         report(f.start(0, name, seven) > 0, name, "cast");
@@ -242,7 +240,7 @@ void test_ugin(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.first(0, name) != 0 && find_permanent(f.b, bear) && f.b.exile.empty(), name, "nothing is exiled");
     }
-    {   // Whenever you cast a colorless spell.
+    {
         fixture f(deck, all);
         f.walker(name, 7);
         const int bear = f.field(1, "Grizzly Bear");
@@ -256,7 +254,7 @@ void test_ugin(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(find_permanent(f.b, other) != nullptr, name, "the Mother stays");
     }
-    {   // +2 and 0.
+    {
         fixture f(deck, all);
         const int ugin = f.walker(name, 7);
         const auto hand = f.b.players[0].hand.size();
@@ -269,7 +267,7 @@ void test_ugin(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.activate(ugin, 2) && pass_pair(f.b), name, "0");
         report(f.b.players[0].mana.colorless == 3 && f.loyalty(ugin) == 9, name, "{C}{C}{C}");
     }
-    {   // −11: any number of colorless nonland cards, exiled, then cast free this turn.
+    {
         fixture f(deck, all);
         const int ugin = f.walker(name, 11);
         const int sol = put_on_library_top(f.b, 0, f.get("Sol Ring"));
@@ -309,7 +307,7 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
         const auto ask = optional_choice_for(f.b, 0);
         return ask && choose_optional(f.b, 0, ask->request_id, true);
     };
-    {   // Enters: you may create Boo.
+    {
         fixture f(deck, all);
         report(f.start(0, name, pool_of(0, 0, 0, 1, 1, 2)) > 0 && pass_pair(f.b), name, "cast");
         resolve_pending(f.b);
@@ -321,7 +319,6 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
                    now.has_subtype("Hamster") && f.power(boo) == 1 && f.object(boo)->source->has_keyword(keyword::trample) &&
                    f.object(boo)->source->has_keyword(keyword::haste) && f.loyalty(f.first(0, name)) == 3,
                name, "a legendary 1/1 red Hamster with trample and haste");
-        // At the beginning of your upkeep: another Boo; the legend rule keeps one.
         f.next_upkeep_of(1);
         f.b.players[0].hand.clear();
         advance_to(f.b, turn_step::cleanup);
@@ -334,7 +331,7 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
                    choose_game_event(f.b, 0, legend->id, 0) && f.count(0, "Boo") == 1,
                name, "the legend rule: only one Boo stays");
     }
-    {   // Declined: no token.
+    {
         fixture f(deck, all);
         report(f.start(0, name, pool_of(0, 0, 0, 1, 1, 2)) > 0 && pass_pair(f.b), name, "cast again");
         resolve_pending(f.b);
@@ -343,7 +340,7 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.first(0, "Boo") == 0, name, "no Boo");
     }
-    {   // +1: three +1/+1 counters on up to one target creature with trample or haste.
+    {
         fixture f(deck, all);
         const int minsc = f.walker(name, 3);
         const int bear = f.field(0, "Grizzly Bear");
@@ -353,7 +350,7 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.counters(charger, "+1/+1") == 3 && f.loyalty(minsc) == 4, name, "three counters");
         f.next_upkeep_of(0);
-        const auto ask = optional_choice_for(f.b, 0);   // the upkeep trigger: no Boo this time
+        const auto ask = optional_choice_for(f.b, 0);
         report(ask && choose_optional(f.b, 0, ask->request_id, false), name, "upkeep: decline Boo");
         resolve_pending(f.b);
         advance_to(f.b, turn_step::main1);
@@ -361,12 +358,12 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.loyalty(minsc) == 5, name, "just the loyalty");
     }
-    {   // −2: sacrifice a creature; X damage to any target; a Hamster draws X.
+    {
         fixture f(deck, all);
         const int minsc = f.walker(name, 3);
         const int charger = f.field(0, "Tusked Charger");
         const int bear = f.field(0, "Grizzly Bear");
-        find_permanent(f.b, charger)->counters["+1/+1"] = 1;   // a 6/5
+        find_permanent(f.b, charger)->counters["+1/+1"] = 1;
         const auto hand = f.b.players[0].hand.size();
         report(f.activate(minsc, 2) && pass_pair(f.b), name, "−2");
         const auto choice = permanent_choice_for(f.b, 0);
@@ -381,17 +378,16 @@ void test_minsc(const std::vector<card>& deck, const std::vector<card>& all) {
         fixture f(deck, all);
         const int minsc = f.walker(name, 3);
         const int boo = f.token(0, "Boo");
-        find_permanent(f.b, boo)->counters["+1/+1"] = 3;   // a 4/4
-        const int charger = f.field(1, "Tusked Charger");   // 5/4
+        find_permanent(f.b, boo)->counters["+1/+1"] = 3;
+        const int charger = f.field(1, "Tusked Charger");
         const auto hand = f.b.players[0].hand.size();
-        // Boo is the only creature you control: it is sacrificed without a choice.
         report(f.activate(minsc, 2) && pass_pair(f.b) && !find_permanent(f.b, boo), name, "−2 sacrifices Boo");
         report(f.place({at(charger)}), name, "at a creature");
         resolve_pending(f.b);
         report(!find_permanent(f.b, charger) && f.b.players[0].hand.size() == hand + 4, name,
                "4 damage kills the Charger and, a Hamster, 4 cards");
     }
-    {   // No creature to sacrifice: no reflexive trigger.
+    {
         fixture f(deck, all);
         const int minsc = f.walker(name, 3);
         report(f.activate(minsc, 2), name, "−2 with no creature");
@@ -406,7 +402,7 @@ void test_nissa(const std::vector<card>& deck, const std::vector<card>& all) {
         f.b.players[who].mana = {};
         return activate_mana_ability(f.b, who, land, 0) ? f.b.players[who].mana : mana_pool{};
     };
-    {   // Whenever you tap a Forest for mana, add an additional {G}.
+    {
         fixture f(deck, all);
         f.walker(name, 5);
         const int forest = f.field(0, "Forest");
@@ -416,8 +412,7 @@ void test_nissa(const std::vector<card>& deck, const std::vector<card>& all) {
         report(tap(f, 0, mountain).red == 1 && f.b.players[0].mana.total() == 1, name, "a Mountain doesn't");
         report(tap(f, 1, theirs).total() == 1, name, "nor an opponent's Forest");
     }
-    {   // +1: three +1/+1 counters on up to one target noncreature land you control; untap it; it
-        // becomes a 0/0 Elemental creature with vigilance and haste that's still a land.
+    {
         fixture f(deck, all);
         const int nissa = f.walker(name, 5);
         const int forest = f.field(0, "Forest");
@@ -445,7 +440,7 @@ void test_nissa(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.loyalty(nissa) == 6, name, "just the loyalty");
     }
-    {   // −8: the emblem, and any number of Forests onto the battlefield tapped.
+    {
         fixture f(deck, all);
         const int nissa = f.walker(name, 8);
         const int mountain = f.field(0, "Mountain");

@@ -1,10 +1,3 @@
-// Stage 7 part 4 (lane J): mana rocks and artifact abilities, with the fixture cards 380-393.
-// Coin flips, "you may pay", an intervening "if this is tapped", "when you play another land",
-// protection from everything for a player, amounts counted from the source's counters, counters
-// turned into mana, a choice between a targeted and an untargeted mode, mana that can't pay for
-// nonartifact spells, "equipped creature deals combat damage" and "equipped creature gets",
-// mana equal to the source's power, exhaust, imprint, "discard a land card instead" and {X} in
-// activation costs.
 #include "abilities.h"
 #include "continuous_effects.h"
 #include "damage.h"
@@ -35,7 +28,6 @@ struct fixture : game_fixture {
         chosen.permanent_id = id;
         return chosen;
     }
-    // A permanent as a positional target (choose_trigger takes positions).
     target at(int id) const {
         for (int player = 0; player < 2; ++player) {
             const int index = index_of(player, id);
@@ -73,11 +65,9 @@ struct fixture : game_fixture {
         for (const auto& extra : b.players[player].restricted_mana) total += extra.mana.total();
         return total;
     }
-    // Puts a card in `player`'s hand; returns its object ID.
     int give(int player, const std::string& name) {
         return b.players[player].hand[put_in_hand(b, player, get(name))].id;
     }
-    // On to `player`'s declare attackers step.
     void to_attack(int player) {
         if (b.active_player != player || b.step > turn_step::declare_attackers) next_upkeep_of(player);
         advance_to(b, turn_step::declare_attackers);
@@ -116,7 +106,6 @@ void test_coin_flip(const std::vector<card>& deck, const std::vector<card>& all)
     }
     report(other == 0, name, "each flip is won (gain 1) or lost (2 damage), never both or neither");
     report(wins >= 3 && losses >= 3, name, "both results come up");
-    // The same seed flips the same way.
     std::vector<int> again;
     for (unsigned seed = 1; seed <= 16; ++seed) {
         fixture f(deck, all);
@@ -188,7 +177,7 @@ void test_pay_mana_and_tapped_if(const std::vector<card>& deck, const std::vecto
         resolve_pending(f.b);
         report(f.life(0) == 19 && f.life(1) == 20, name, "tapped at the draw step: 1 damage to its controller");
     }
-    {   // The intervening "if" is checked again as it resolves (rule 603.4).
+    {
         fixture f(deck, all);
         const int dynamo = f.field(0, "Sleeping Dynamo");
         f.mana(0, dynamo, 0);
@@ -200,7 +189,7 @@ void test_pay_mana_and_tapped_if(const std::vector<card>& deck, const std::vecto
         resolve_pending(f.b);
         report(f.life(0) == 20, name, "untapped before it resolves: no damage");
     }
-    {   // Untapped as the draw step begins: it doesn't trigger at all.
+    {
         fixture f(deck, all);
         f.field(0, "Sleeping Dynamo");
         f.next_upkeep_of(0);
@@ -242,7 +231,7 @@ void test_another_land(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         report(find_permanent(f.b, outpost) != nullptr, name, "an opponent's land play doesn't count");
     }
-    {   // A land whose entering waits for a replacement choice is still another land.
+    {
         fixture f(deck, all);
         const int outpost = f.field(0, "Crumbling Outpost");
         const auto shock = std::find_if(all.begin(), all.end(), [](const card& each) {
@@ -269,17 +258,14 @@ void test_player_protection(const std::vector<card>& deck, const std::vector<car
     const int band = f.first(0, "Warding Band");
     report(band > 0 && f.b.players[0].protection_from_everything && !f.b.players[1].protection_from_everything, name,
            "its controller has protection from everything");
-    // No spell or ability can target that player, their own included.
     report(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {target{0, -1}}) == 0, name,
            "their own spell can't target them");
     report(f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {target{1, -1}}) != 0, name,
            "the other player can be targeted");
     resolve_pending(f.b);
     report(f.life(1) == 17, name, "and takes the damage");
-    // Damage that doesn't target is prevented; a gain of life isn't.
     report(f.cast("Ember Tide", pool_of(0, 0, 0, 1, 0, 0)), name, "damage to each player");
     report(f.life(0) == 23 && f.life(1) == 19, name, "prevented for the protected player only");
-    // The opponent's turn: it still holds.
     const int bear = f.field(1, "Grizzly Bear");
     const int mine = f.field(0, "Grizzly Bear");
     f.next_upkeep_of(1);
@@ -302,7 +288,6 @@ void test_player_protection(const std::vector<card>& deck, const std::vector<car
     f.next_upkeep_of(0);
     report(!f.b.players[0].protection_from_everything, name, "it ends as their next turn begins");
     resolve_pending(f.b);
-    // A spell that targeted them before they were protected does nothing.
     report(pass_priority(f.b, 0) && f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {target{0, -1}}) != 0, name,
            "they can be targeted again");
     const int now = f.life(0);
@@ -321,14 +306,12 @@ void test_protection_scope(const std::vector<card>& deck, const std::vector<card
     const char* name = "player_protection scope";
     fixture f(deck, all);
     f.b.players[0].protection_from_everything = true;
-    // Only the player is protected: their permanents can be targeted and damaged.
     const int bear = f.field(0, "Grizzly Bear");
     report(pass_priority(f.b, 0) &&
            f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {f.permanent_target(bear)}) != 0, name,
            "their permanents can still be targeted");
     resolve_pending(f.b);
     report(!find_permanent(f.b, bear), name, "and damaged");
-    // Damage that can't be prevented is dealt.
     damage_hit hit{{0, 0}, 2, 0, "test"};
     hit.preventable = false;
     engine_detail::deal_damage(f.b, {hit});
@@ -357,14 +340,14 @@ void test_source_counters(const std::vector<card>& deck, const std::vector<card>
         resolve_pending(f.b);
         report(f.life(0) == 18 && f.life(1) == 20, name, "1 life lost for each counter at its controller's upkeep");
     }
-    {   // No counters: no life is lost.
+    {
         fixture f(deck, all);
         f.field(0, "Warding Band");
         f.next_upkeep_of(0);
         resolve_pending(f.b);
         report(f.life(0) == 20, name, "no counters, no loss");
     }
-    {   // The source left in response: its counters as it last existed are counted (rule 608.2h).
+    {
         fixture f(deck, all);
         const int band = f.field(0, "Warding Band");
         find_permanent(f.b, band)->counters["dread"] = 3;
@@ -374,7 +357,7 @@ void test_source_counters(const std::vector<card>& deck, const std::vector<card>
         resolve_pending(f.b);
         report(f.hand(0) == cards + 3, name, "three cards for the counters it had as it left");
     }
-    {   // The upkeep trigger too.
+    {
         fixture f(deck, all);
         const int band = f.field(0, "Warding Band");
         find_permanent(f.b, band)->counters["dread"] = 2;
@@ -427,7 +410,7 @@ void test_counters_for_mana(const std::vector<card>& deck, const std::vector<car
         report(pool.white == 1 && pool.red == 2 && pool.total() == 3, name, "one mana for each counter removed");
         report(f.b.priority.stack.empty() && f.b.step == turn_step::main1, name, "the ability has resolved in the main phase");
     }
-    {   // No counters: nothing to pick.
+    {
         fixture f(deck, all);
         f.field(0, "Prism Battery");
         f.next_upkeep_of(0);
@@ -436,7 +419,7 @@ void test_counters_for_mana(const std::vector<card>& deck, const std::vector<car
         report(event_choice_player(f.b) == -1 && f.b.players[0].mana.total() == 0 && f.b.priority.stack.empty(), name,
                "no counters, no mana");
     }
-    {   // One kind of mana: no choice.
+    {
         fixture f(deck, all);
         const int cell = f.field(0, "Spark Cell");
         find_permanent(f.b, cell)->counters["charge"] = 2;
@@ -445,7 +428,7 @@ void test_counters_for_mana(const std::vector<card>& deck, const std::vector<car
         report(event_choice_player(f.b) == -1 && f.b.players[0].mana.red == 2 && f.b.players[0].mana.total() == 2 &&
                f.counters(cell, "charge") == 0, name, "{R} for each counter, without a choice");
     }
-    {   // The source left: nothing is removed, so nothing is added.
+    {
         fixture f(deck, all);
         const int cell = f.field(0, "Spark Cell");
         find_permanent(f.b, cell)->counters["charge"] = 2;
@@ -497,7 +480,7 @@ void test_modes_and_restricted_mana(const std::vector<card>& deck, const std::ve
         report(f.power(charger) == 2 && f.hand(0) == cards, name, "-3/-3 and no cards");
         report(find_permanent(f.b, bear) != nullptr, name, "the other creature is untouched");
     }
-    {   // The chosen target is gone: the ability does nothing (it isn't the draw mode).
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int cards = f.hand(0);
@@ -519,7 +502,6 @@ void test_modes_and_restricted_mana(const std::vector<card>& deck, const std::ve
         f.b.players[0].hand.clear();
         report(f.start(0, "Sol Ring", {}) != 0 && f.restricted(0) == 1, name, "it pays for an artifact spell");
         resolve_pending(f.b);
-        // Costs that aren't spells: an activated ability.
         const int brute = f.field(0, "Swelling Brute");
         f.b.players[0].mana = {};
         report(f.restricted(0) == 1 && f.activate(0, brute, 1) && f.restricted(0) == 0, name,
@@ -528,7 +510,7 @@ void test_modes_and_restricted_mana(const std::vector<card>& deck, const std::ve
         report(f.power(brute) == 3, name, "which resolves");
         report(!f.activate(0, brute, 1), name, "and is gone once spent");
     }
-    {   // Restricted mana is spent before ordinary mana of the same kind.
+    {
         fixture f(deck, all);
         const int relic = f.field(0, "Twinned Relic");
         const int brute = f.field(0, "Swelling Brute");
@@ -538,7 +520,7 @@ void test_modes_and_restricted_mana(const std::vector<card>& deck, const std::ve
                "the restricted mana goes first");
         resolve_pending(f.b);
     }
-    {   // "Counter unless you pay" and "you may pay" aren't spells either.
+    {
         fixture f(deck, all);
         const int relic = f.field(0, "Twinned Relic");
         f.mana(0, relic, 1);
@@ -563,7 +545,7 @@ void test_modes_and_restricted_mana(const std::vector<card>& deck, const std::ve
                "a mana ability during the payment");
         report(f.pay(0, true) && f.restricted(0) == 0 && !f.tapped(dynamo), name, "pays the {2} of 'you may pay'");
     }
-    {   // A mana ability's own mana cost.
+    {
         fixture f(deck, all);
         const int relic = f.field(0, "Twinned Relic");
         const int scout = f.field(0, "Trailblazer");
@@ -573,7 +555,7 @@ void test_modes_and_restricted_mana(const std::vector<card>& deck, const std::ve
         report(f.mana(0, scout, 1, 4) && f.restricted(0) == 0 && f.b.players[0].mana.green == 3, name,
                "restricted {G} pays a mana ability's cost");
     }
-    {   // The older restrictions still pay only for their spells.
+    {
         fixture f(deck, all);
         const int brute = f.field(0, "Swelling Brute");
         f.b.players[0].restricted_mana = {{pool_of(0, 0, 0, 0, 0, 1), mana_restriction::artifact_spells}};
@@ -581,7 +563,7 @@ void test_modes_and_restricted_mana(const std::vector<card>& deck, const std::ve
         f.b.players[0].restricted_mana = {{pool_of(0, 0, 0, 0, 0, 1), mana_restriction::legendary_spells_uncounterable}};
         report(!f.activate(0, brute, 1) && f.restricted(0) == 1, name, "nor does legendary-spell mana");
     }
-    {   // The pools empty together.
+    {
         fixture f(deck, all);
         const int relic = f.field(0, "Twinned Relic");
         f.mana(0, relic, 1);
@@ -607,7 +589,6 @@ void test_equipment(const std::vector<card>& deck, const std::vector<card>& all)
         advance_to(f.b, turn_step::main2);
         report(f.life(1) == 20 - 2 - 5, name, "combat damage to the player");
         report(f.counters(charm, "charge") == 1, name, "one counter for the equipped creature's damage only");
-        // The pump: the equipped creature, found as it resolves.
         report(f.activate(0, charm, 2) && f.counters(charm, "charge") == 0, name, "a counter is removed as the cost");
         resolve_pending(f.b);
         report(f.power(bear) == 3 && f.power(other) == 5, name, "the equipped creature gets +1/+1");
@@ -615,7 +596,7 @@ void test_equipment(const std::vector<card>& deck, const std::vector<card>& all)
         advance_to(f.b, turn_step::upkeep);
         report(f.power(bear) == 2, name, "until end of turn");
     }
-    {   // Damage to a blocker counts, and several creatures damaged at once count once.
+    {
         fixture f(deck, all);
         const int charm = f.field(0, "Duelist's Charm");
         const int charger = f.field(0, "Tusked Charger");
@@ -630,7 +611,7 @@ void test_equipment(const std::vector<card>& deck, const std::vector<card>& all)
         report(!find_permanent(f.b, first) && !find_permanent(f.b, second), name, "both blockers took damage");
         report(f.counters(charm, "charge") == 1, name, "one trigger for the damage to both and the player");
     }
-    {   // The equipped creature blocking; an unequipped creature's damage doesn't count.
+    {
         fixture f(deck, all);
         const int charm = f.field(1, "Duelist's Charm");
         const int blocker = f.field(1, "Tusked Charger");
@@ -652,7 +633,7 @@ void test_equipment(const std::vector<card>& deck, const std::vector<card>& all)
         advance_to(f.b, turn_step::main2);
         report(f.counters(charm, "charge") == 0, name, "unattached: no trigger");
     }
-    {   // Damage that isn't combat damage.
+    {
         fixture f(deck, all);
         const int charm = f.field(0, "Duelist's Charm");
         const int brute = f.field(0, "Grizzly Bear");
@@ -662,13 +643,12 @@ void test_equipment(const std::vector<card>& deck, const std::vector<card>& all)
         f.attack(0, {brute});
         advance_to(f.b, turn_step::declare_blockers);
         f.blocks({{blocker, brute}});
-        // All of its combat damage is prevented: it deals none.
         prevent_combat_damage_this_turn(f.b, "test");
         advance_to(f.b, turn_step::main2);
         report(f.counters(charm, "charge") == 0, name, "prevented damage isn't dealt");
     }
     name = "target attached";
-    {   // Moved to another creature in response: the creature it is on as it resolves.
+    {
         fixture f(deck, all);
         const int charm = f.field(0, "Duelist's Charm");
         const int bear = f.field(0, "Grizzly Bear");
@@ -679,13 +659,11 @@ void test_equipment(const std::vector<card>& deck, const std::vector<card>& all)
         find_permanent(f.b, charm)->attached_to = other;
         resolve_pending(f.b);
         report(f.power(bear) == 2 && f.power(other) == 6, name, "the creature it is attached to as it resolves");
-        // Unattached: nothing happens.
         find_permanent(f.b, charm)->attached_to = 0;
         report(f.activate(0, charm, 2), name, "activated while unattached");
         resolve_pending(f.b);
         report(f.power(bear) == 2 && f.power(other) == 6 && f.counters(charm, "charge") == 1, name,
                "no equipped creature, no effect");
-        // The Equipment left in response: the creature it was attached to (rule 608.2h).
         find_permanent(f.b, charm)->attached_to = bear;
         report(f.activate(0, charm, 2), name, "activated once more");
         engine_detail::move_card(f.b, charm, {zone::graveyard});
@@ -735,7 +713,6 @@ void test_power_mana(const std::vector<card>& deck, const std::vector<card>& all
     find_permanent(f.b, adept)->counters["-1/-1"] = 2;
     report(mana_abilities_of(f.b, *find_permanent(f.b, adept))[0].options.empty() && !f.mana(0, adept, 1, 0), name,
            "power 0: nothing to add");
-    // Two of them count their own uses.
     fixture g(deck, all);
     const int one = g.field(0, "Cinder Savant");
     const int two = g.field(0, "Cinder Savant");
@@ -768,7 +745,6 @@ void test_exhaust(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 2, 0);
     report(!f.mana(0, scout, 1, 0) && !f.activate(0, scout, 2), name, "a later turn doesn't reset it");
-    // Another permanent, and the same card as a new object, start fresh.
     const int other = f.field(0, "Trailblazer");
     report(f.activate(0, other, 2), name, "another Trailblazer has its own");
     resolve_pending(f.b);
@@ -809,12 +785,11 @@ void test_imprint(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!f.mana(0, stone, 1, 1), name, "no other color");
         report(f.mana(0, stone, 1, 0) && f.b.players[0].mana.red == 1 && f.b.players[0].mana.total() == 1, name,
                "{T}: Add {R}");
-        // The card leaves exile: nothing to read.
         find_permanent(f.b, stone)->tapped = false;
         f.b.exile.clear();
         report(!f.mana(0, stone, 1, 0), name, "no exiled card, no mana");
     }
-    {   // Declining, and a second Lodestone doesn't read the first one's card.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         f.give(0, "Lightning Bolt");
@@ -839,7 +814,7 @@ void test_imprint(const std::vector<card>& deck, const std::vector<card>& all) {
         report(second > 0 && f.mana(0, second, 1, 0) && !f.mana(0, stone, 1, 0), name,
                "each reads only the card exiled with it");
     }
-    {   // A multicolored card gives each of its colors; a colorless one none; an empty hand asks nothing.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         const int savant = f.give(0, "Cinder Savant");
@@ -891,7 +866,7 @@ void test_discard_land(const std::vector<card>& deck, const std::vector<card>& a
         report(f.count(0, "Flint Opal") == 0 && f.in_zone(f.b.players[0].graveyard, "Flint Opal") && f.hand(0) == 1, name,
                "it goes to its owner's graveyard and the land stays in hand");
     }
-    {   // No land card: no choice.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         f.give(0, "Lightning Bolt");
@@ -900,7 +875,7 @@ void test_discard_land(const std::vector<card>& deck, const std::vector<card>& a
         report(zone_choice_player(f.b) == -1 && f.count(0, "Flint Opal") == 0 &&
                f.in_zone(f.b.players[0].graveyard, "Flint Opal"), name, "without a land card it goes to the graveyard");
     }
-    {   // The discard is a discard: a discard trigger sees it.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         f.give(0, "Forest");
@@ -911,7 +886,7 @@ void test_discard_land(const std::vector<card>& deck, const std::vector<card>& a
         report(f.b.players[0].graveyard.size() == before + 1 && f.count(0, "Flint Opal") == 1 && f.hand(0) == 0, name,
                "one land, discarded");
     }
-    {   // Two entering together can't share one land card.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         const int a = f.give(0, "Flint Opal");
@@ -961,7 +936,7 @@ void test_x_activation(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         report(!f.tapped(a) && !f.tapped(d) && f.tapped(c) && f.tapped(bear), name, "the two target lands untap");
     }
-    {   // X = 0 has no targets; an illegal target is left alone.
+    {
         fixture f(deck, all);
         const int lantern = f.field(0, "Tide Lantern");
         const int a = f.field(0, "Forest");
@@ -998,7 +973,6 @@ void test_x_activation(const std::vector<card>& deck, const std::vector<card>& a
 
 void test_rejected_rows() {
     const bad_row cases[] = {
-        // flip_coin and its conditions
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 380 AND position = 1", "flip_coin with an amount"},
         {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 380 AND position = 1", "an opponent's flip"},
         {"UPDATE card_effects SET condition = 'threshold' WHERE card_id = 380 AND position = 1", "a conditional flip"},
@@ -1006,7 +980,6 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET position = 4 WHERE card_id = 380 AND position = 1", "lost_flip before the flip"},
         {"UPDATE card_effects SET condition = 'won_flip' WHERE card_id = 381 AND position = 2", "won_flip without a flip"},
         {"UPDATE card_effects SET condition = 'lost_flip' WHERE card_id = 382", "lost_flip without a flip"},
-        // pay_mana
         {"UPDATE card_effects SET mana = NULL WHERE card_id = 381 AND action = 'pay_mana'", "pay_mana without mana"},
         {"UPDATE card_effects SET mana = '{0}' WHERE card_id = 381 AND action = 'pay_mana'", "paying nothing"},
         {"UPDATE card_effects SET mana = '{X}' WHERE card_id = 381 AND action = 'pay_mana'", "paying {X}"},
@@ -1019,16 +992,13 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET action = 'gain_life', amount = 1, mana = NULL WHERE card_id = 381 AND action = 'pay_mana'",
          "if_you_did without a 'may'"},
         {"UPDATE card_effects SET mana = '{2}' WHERE card_id = 382", "mana on another action"},
-        // the intervening "if this is tapped"
         {"UPDATE card_effects SET condition = NULL, condition_filter = NULL WHERE card_id = 381 AND ability_index = 2",
          "an intervening if that isn't checked again"},
         {"UPDATE card_triggers SET if_source_matches = 'bogus' WHERE card_id = 381 AND ability_index = 2",
          "an unknown source filter"},
-        // plays_land subjects
         {"UPDATE card_triggers SET subject = 'self' WHERE card_id = 382", "plays_land about itself"},
         {"UPDATE card_triggers SET subject = 'attached' WHERE card_id = 382", "plays_land about the equipped creature"},
         {"UPDATE card_triggers SET subject = 'another' WHERE card_id = 380", "step_begins about another object"},
-        // player_protection
         {"UPDATE card_effects SET until_your_next_turn = NULL WHERE card_id = 383 AND action = 'player_protection'",
          "protection without a duration"},
         {"UPDATE card_effects SET target = 'opponent' WHERE card_id = 383 AND action = 'player_protection'",
@@ -1036,7 +1006,6 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET amount = 1 WHERE card_id = 383 AND action = 'player_protection'",
          "protection with an amount"},
         {"UPDATE card_effects SET until_your_next_turn = 1 WHERE card_id = 382", "a duration on a sacrifice"},
-        // amount_from 'source_counters'
         {"UPDATE card_effects SET counter_kind = NULL WHERE card_id = 383 AND action = 'lose_life'",
          "source_counters without a kind"},
         {"UPDATE card_effects SET counter_kind = 'any' WHERE card_id = 383 AND action = 'lose_life'",
@@ -1049,7 +1018,6 @@ void test_rejected_rows() {
          "a counter kind on a plain lose_life"},
         {"UPDATE card_effects SET amount_from = 'source_counters', counter_kind = 'charge', amount = 0 WHERE card_id = 6",
          "source_counters on a sorcery"},
-        // remove_counters_for_mana
         {"UPDATE card_effects SET counter_kind = NULL WHERE card_id = 384 AND action = 'remove_counters_for_mana'",
          "counters for mana without a kind"},
         {"UPDATE card_effects SET counter_kind = 'any' WHERE card_id = 384 AND action = 'remove_counters_for_mana'",
@@ -1062,13 +1030,11 @@ void test_rejected_rows() {
          "counters for mana with an amount"},
         {"UPDATE card_effects SET optional = 1 WHERE card_id = 384 AND action = 'remove_counters_for_mana'",
          "optional counters for mana"},
-        // no_target_chosen
         {"UPDATE card_effects SET target_optional = NULL WHERE card_id = 385 AND position = 1",
          "no_target_chosen beside a required target"},
         {"UPDATE card_effects SET condition = 'no_target_chosen' WHERE card_id = 385 AND position = 1",
          "no_target_chosen on the targeted row"},
         {"UPDATE card_effects SET condition = 'no_target_chosen' WHERE card_id = 382", "no_target_chosen without targets"},
-        // spend restrictions and variable mana
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_mana_abilities SET spend_restriction = 'bogus' WHERE card_id = 385", "an unknown restriction", true},
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_mana_abilities SET variable = 'bogus' WHERE card_id = 387", "an unknown variable", true},
         {"UPDATE card_mana_abilities SET produces = '{U}|{R}|{G}' WHERE card_id = 387", "source_power with three options"},
@@ -1083,26 +1049,22 @@ void test_rejected_rows() {
         {"UPDATE card_effects SET link = NULL WHERE card_id = 389", "imprint without a link"},
         {"UPDATE card_mana_abilities SET variable = NULL WHERE card_id = 389", "a link nobody reads"},
         {"UPDATE card_effects SET optional = NULL WHERE card_id = 389", "exile_chosen from your own hand, not optional"},
-        // exhaust and once_per_turn
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_mana_abilities SET exhaust = 2 WHERE card_id = 388", "exhaust 2", true},
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_mana_abilities SET once_per_turn = 2 WHERE card_id = 387", "once_per_turn 2", true},
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_activated_abilities SET exhaust = 2 WHERE card_id = 388", "an activated exhaust 2", true},
         {"UPDATE card_activated_abilities SET exhaust = 1 WHERE card_id = 171", "exhaust with crew"},
-        // the combat damage event and 'attached'
         {"UPDATE card_triggers SET subject = 'any', player = 'you' WHERE card_id = 386",
          "a player on a combat damage trigger"},
         {"UPDATE card_effects SET target = 'attached' WHERE card_id = 383 AND action = 'put_counters'",
          "'attached' on a card that isn't Equipment"},
         {"UPDATE card_effects SET action = 'destroy', continuous_operation = NULL, continuous_power = NULL, "
          "continuous_toughness = NULL WHERE card_id = 386 AND target = 'attached'", "destroy the equipped creature"},
-        // discard_land_or_graveyard
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_zone_replacements SET life = 1 WHERE card_id = 390", "a life payment on the discard", true},
         {"PRAGMA ignore_check_constraints = 1; UPDATE card_zone_replacements SET kind = 'bogus' WHERE card_id = 390", "an unknown replacement", true},
         {"INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (382, 1, 'discard_land_or_graveyard', 0)",
          "a land that needs a land discarded"},
         {"INSERT INTO card_zone_replacements (card_id, position, kind, life) VALUES (109, 1, 'discard_land_or_graveyard', 0)",
          "a token that needs a land discarded"},
-        // {X} activation costs and targets_x
         {"UPDATE card_activated_abilities SET mana_cost = '{1}' WHERE card_id = 391", "targets_x without {X}"},
         {"UPDATE card_activated_abilities SET mana_cost = '{1}' WHERE card_id = 392", "amount_x without {X}"},
         {"UPDATE card_effects SET action = 'destroy' WHERE card_id = 391", "destroy X targets"},

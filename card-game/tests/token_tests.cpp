@@ -1,7 +1,3 @@
-// Engine tests for tokens (Stage 3 part 3): token definitions, color indicators, creating
-// tokens, tokens ceasing to exist off the battlefield, the token / nontoken filter terms, and
-// the entering replacements tokens meet.
-// Fixture cards 109 (Squire, a token) and 110 (Call the Squires).
 #include "continuous_effects.h"
 #include "effects.h"
 #include "game_actions.h"
@@ -45,7 +41,6 @@ void test_casting(const std::vector<card>& deck, const std::vector<card>& all) {
               current_power(b, *token) == 1 && current_toughness(b, *token) == 1);
     }
     CHECK(made.size() == 2 && made[0] != made[1]);
-    // Tokens enter the battlefield: each one raises an enters event.
     Battle c = started_battle(deck);
     advance_to(c, turn_step::main1);
     put_on_battlefield(c, 0, find_card(all, "Meadow Cartographer"));
@@ -54,12 +49,10 @@ void test_casting(const std::vector<card>& deck, const std::vector<card>& all) {
     engine_detail::grant_priority(c, 0);
     resolve_pending(c);
     CHECK(c.players[0].life == life + 2);
-    // A token whose definition enters with counters gets them.
     card counted = find_card(all, "Squire");
     counted.entering_counters = {{"+1/+1", 2}};
     const int big = engine_detail::create_tokens(c, 0, card_ref(counted), 1).front();
     CHECK(find_permanent(c, big)->counter_count("+1/+1") == 2 && current_power(c, *find_permanent(c, big)) == 3);
-    // The spell went to the graveyard; the tokens didn't.
     CHECK(b.players[0].graveyard.size() == 1 && b.players[0].graveyard[0].source->card_name == "Call the Squires");
 }
 
@@ -69,12 +62,10 @@ void test_ceasing_to_exist(const std::vector<card>& deck, const std::vector<card
     const card_ref squire(find_card(all, "Squire"));
     auto made = engine_detail::create_tokens(b, 1, squire, 4);
     CHECK(made.size() == 4 && squires(b, 1).size() == 4);
-    // A token that dies goes to the graveyard, then ceases to exist (rule 704.5d)...
     engine_detail::move_battlefield_to_graveyard(b, {made[0]});
     CHECK(b.players[1].graveyard.size() == 1);
     engine_detail::grant_priority(b, 0);
     CHECK(b.players[1].graveyard.empty() && squires(b, 1).size() == 3);
-    // ... as does one returned to hand, exiled or put into a library.
     const auto hand = b.players[1].hand.size();
     const auto library = b.players[1].library.size();
     engine_detail::move_card(b, made[1], {zone::hand});
@@ -84,12 +75,10 @@ void test_ceasing_to_exist(const std::vector<card>& deck, const std::vector<card
     engine_detail::grant_priority(b, 0);
     CHECK(b.players[1].hand.size() == hand && b.exile.empty() && b.players[1].library.size() == library &&
           squires(b, 1).empty());
-    // Ordinary cards stay where they went.
     const int bear = b.players[0].battlefield[put_on_battlefield(b, 0, find_card(all, "Grizzly Bear"))].id;
     engine_detail::move_battlefield_to_graveyard(b, {bear});
     engine_detail::grant_priority(b, 0);
     CHECK(b.players[0].graveyard.size() == 1);
-    // Only a token definition makes tokens.
     CHECK(engine_detail::create_tokens(b, 0, card_ref(find_card(all, "Grizzly Bear")), 1).empty());
     CHECK(engine_detail::create_tokens(b, 2, squire, 1).empty() && engine_detail::create_tokens(b, 0, squire, 0).empty());
 }
@@ -107,16 +96,12 @@ void test_filters(const std::vector<card>& deck, const std::vector<card>& all) {
     const auto subject = [&](int id) { return permanent_filter_subject(b, *find_permanent(b, id)); };
     CHECK(matches_filter(tokens, subject(token), 0) && !matches_filter(tokens, subject(bear), 0));
     CHECK(!matches_filter(nontokens, subject(token), 0) && matches_filter(nontokens, subject(bear), 0));
-    // A token's color indicator counts for color filters.
     target_filter white;
     white.alternatives.push_back({});
     white.alternatives.back().colors = static_cast<color_mask>(card_color::white);
     CHECK(matches_filter(white, subject(token), 0) && !matches_filter(white, subject(bear), 0));
 }
 
-// Replacement effects that modify how a permanent enters apply to tokens too (rules 614.1c,
-// 614.12): a token is created onto the battlefield, so "permanents enter tapped" and its own
-// "enters tapped" clauses apply. Fixtures 31 (Drowsing Bell), 32 (Rift Gatekeeper), Forest.
 bool token_tapped(Battle& b, int controller, const card& definition) {
     const auto made = engine_detail::create_tokens(b, controller, card_ref(definition), 1);
     const permanent* token = made.size() == 1 ? find_permanent(b, made.front()) : nullptr;
@@ -135,30 +120,27 @@ Battle empty_main_phase(const std::vector<card>& deck) {
 void test_entering_replacements(const std::vector<card>& deck, const std::vector<card>& all) {
     const card squire = find_card(all, "Squire");
     const card bell = find_card(all, "Drowsing Bell");
-    // "Permanents enter tapped", from either player's battlefield.
     for (int holder = 0; holder < 2; ++holder) {
         Battle b = empty_main_phase(deck);
         CHECK(!token_tapped(b, 0, squire));
         put_on_battlefield(b, holder, bell);
         CHECK(token_tapped(b, 0, squire) && token_tapped(b, 1, squire));
-        // Without its abilities, the Bell taps nothing.
         CHECK(add_continuous_effect(b, {0, {}, {continuous_operation::remove_abilities}}));
         CHECK(!token_tapped(b, 0, squire));
     }
-    {   // Tokens created at once don't see each other's statics; later ones do (rule 614.12).
+    {
         Battle b = empty_main_phase(deck);
         card chiming = squire;
         chiming.zone_replacements = {{zone_replacement_kind::permanents_enter_tapped}};
         const auto made = engine_detail::create_tokens(b, 0, card_ref(chiming), 2);
         CHECK(made.size() == 2 && !b.players[0].battlefield[0].tapped && !b.players[0].battlefield[1].tapped);
         CHECK(token_tapped(b, 1, squire));
-        // An effect that already says "enters tapped" still does.
         b.players[1].battlefield.clear();
         b.players[0].battlefield.clear();
         CHECK(engine_detail::create_tokens(b, 0, card_ref(squire), 1, true).size() == 1 &&
               b.players[0].battlefield.back().tapped);
     }
-    {   // The token's own "this enters tapped", unless it would enter without its abilities.
+    {
         Battle b = empty_main_phase(deck);
         card sleepy = squire;
         sleepy.zone_replacements = {{zone_replacement_kind::enter_tapped}};
@@ -166,7 +148,7 @@ void test_entering_replacements(const std::vector<card>& deck, const std::vector
         CHECK(add_continuous_effect(b, {0, {}, {continuous_operation::remove_abilities}}));
         CHECK(!token_tapped(b, 0, sleepy));
     }
-    {   // Its own conditional clauses, judged for the token's controller.
+    {
         Battle b = empty_main_phase(deck);
         const card forest = find_card(all, "Forest");
         card basic_check = squire;
@@ -189,7 +171,7 @@ void test_entering_replacements(const std::vector<card>& deck, const std::vector
         b.players[0].turns_started = 4;
         CHECK(token_tapped(b, 0, early));
     }
-    {   // "A nontoken creature put onto the battlefield without being cast": tokens still enter.
+    {
         Battle b = empty_main_phase(deck);
         put_on_battlefield(b, 1, find_card(all, "Rift Gatekeeper"));
         const auto made = engine_detail::create_tokens(b, 0, card_ref(squire), 1);

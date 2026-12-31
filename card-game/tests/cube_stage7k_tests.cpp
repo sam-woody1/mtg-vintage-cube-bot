@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 3 (lane H) cube cards: divided damage (Fury, Pyrokinesis,
-// Fire Covenant) and copies of spells (Brain Freeze, Tendrils of Agony, Chain of Smog, Lose Focus,
-// Chain Lightning), and magecraft seeing copies (Sedgemoor Witch, Witherbloom Apprentice).
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "mana_payment.h"
@@ -30,7 +27,6 @@ target player(int index) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // `who` casts a card from hand; returns the spell's stack ID (-1 once resolved, 0 if refused).
     int cast(int who, const std::string& name, const mana_pool& pool, std::vector<target> targets,
              cost_choice choice = {}) {
         const int index = put_in_hand(b, who, get(name));
@@ -56,7 +52,6 @@ struct fixture : game_fixture {
         if (targets.empty()) targets.resize(view->specs.size());
         return apply_game_action(b, {who, copy_action{view->request_id, std::move(targets)}});
     }
-    // Player 0 puts a pending trigger on the stack with these targets and division.
     bool place(std::size_t index, std::vector<target> targets, std::vector<int> division = {}) {
         return apply_game_action(b, {0, trigger_action{index, std::move(targets), std::move(division)}});
     }
@@ -87,7 +82,7 @@ cost_choice divided(std::vector<int> shares, int x = 0) {
 
 void test_fury(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Fury";
-    {   // Evoked by exiling a red card: 4 damage divided among creatures and planeswalkers, then sacrificed.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int charger = f.field(1, "Tusked Charger");
@@ -117,7 +112,7 @@ void test_fury(const std::vector<card>& deck, const std::vector<card>& all) {
                name, "the bear dies, the charger has 1 damage, the planeswalker loses 1 loyalty");
         report(f.in(f.b.players[0].graveyard, name), name, "evoked: sacrificed");
     }
-    {   // Cast for its mana cost: a 3/3 double striker that stays.
+    {
         fixture f(deck, all);
         const int charger = f.field(1, "Tusked Charger");
         report(f.cast(0, name, pool_of(0, 0, 0, 2, 0, 3), {}) != 0, name, "cast for {3}{R}{R}");
@@ -212,7 +207,7 @@ void test_chain_of_smog(const std::vector<card>& deck, const std::vector<card>& 
     f.hand_of(0, 2);
     f.hand_of(1, 2);
     report(f.cast(0, name, pool_of(0, 0, 1, 0, 0, 1), {player(1)}) > 0, name, "cast at the opponent");
-    f.hand_of(0, 2);   // casting it took it from a hand of three
+    f.hand_of(0, 2);
     f.resolve_all();
     report(f.b.players[1].hand.empty(), name, "they discard two cards");
     report(current_decision(f.b).kind == decision_kind::optional_choice && current_decision(f.b).player == 1, name,
@@ -277,7 +272,6 @@ void test_chain_lightning(const std::vector<card>& deck, const std::vector<card>
     report(f.pay(1, false) && f.b.priority.stack.empty(), name, "they decline: no copy");
 }
 
-// Magecraft ("cast or copy") sees copies: storm copies make Pests and drain.
 void test_magecraft_copies(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     f.field(0, "Sedgemoor Witch");
@@ -295,7 +289,6 @@ void test_magecraft_copies(const std::vector<card>& deck, const std::vector<card
     int pests = 0;
     for (const auto& each : f.b.players[0].battlefield) pests += each.source->card_name == "Pest";
     report(pests == 2, "Sedgemoor Witch", "a Pest for the spell and one for its copy");
-    // Tendrils twice (4 each way) and the Apprentice twice (1 each way).
     report(f.life(1) == 14 && f.life(0) == 26, "Witherbloom Apprentice", "drains for the spell and for its copy");
 }
 }

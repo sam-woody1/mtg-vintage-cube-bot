@@ -16,11 +16,11 @@
 
 namespace draft {
 namespace {
-constexpr std::size_t remembered = 12;    // decisions an agent is reminded of
-constexpr int fresh_starts = 5;           // times one decision may be spent on building a move
-constexpr int attempts = 4;               // answers to one question before the draft is paused
+constexpr std::size_t remembered = 12;
+constexpr int fresh_starts = 5;
+constexpr int attempts = 4;
 
-std::uint32_t mix(std::uint32_t seed, const std::string& text) {   // FNV-1a
+std::uint32_t mix(std::uint32_t seed, const std::string& text) {
     std::uint32_t hash = 2166136261u ^ (seed * 2654435761u);
     for (const char c : text) hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
     return hash ^ (hash >> 15);
@@ -32,12 +32,12 @@ template <class T> void shuffle(std::vector<T>& items, std::uint32_t seed) {
 
 struct seat_state {
     std::unique_ptr<agent> player;
-    std::string log, notes;   // the two halves of its notebook
-    std::map<int, std::pair<std::vector<std::string>, std::string>> packs;   // this round's packs as it saw them, and what it took, by pick
+    std::string log, notes;
+    std::map<int, std::pair<std::vector<std::string>, std::string>> packs;
     std::deque<memory_entry> recent;
     std::vector<card_ref> pool, deck;
     std::optional<card> companion;
-    answer built;             // the deck as numbers of the pool; sideboarding changes all three until the match is over
+    answer built;
     seat_result result;
     std::set<int> met;
 };
@@ -54,8 +54,6 @@ struct context {
         *options.log << line << std::endl;
     }
 
-    // Puts a question to a seat until the answer is one it may give. `check` says what is wrong with an answer (empty:
-    // nothing) and `describe` what was chosen.
     template <class Question, class Ask, class Check, class Describe>
     answer ask(int seat, Question& q, decision_record what, const std::string& when, Ask call, Check check, Describe describe, bool remember = true) {
         auto& state = seats[static_cast<std::size_t>(seat)];
@@ -132,7 +130,6 @@ std::string joined(const std::vector<std::string>& lines, const char* between = 
     return out;
 }
 
-// Runs work(0) .. work(count - 1) on at most `threads` threads. All of them get to end before the first error is thrown.
 template <class Work> void side_by_side(int count, int threads, Work work) {
     std::vector<std::exception_ptr> errors(static_cast<std::size_t>(count));
     std::atomic<int> next{0};
@@ -148,7 +145,6 @@ template <class Work> void side_by_side(int count, int threads, Work work) {
     for (const auto& each : errors) if (each) std::rethrow_exception(each);
 }
 
-// The start of a notebook: who and where the agent is.
 std::string first_page(const run_options& options, int seat) {
     const auto& settings = options.seats[static_cast<std::size_t>(seat)].settings;
     const int seats = options.rules.seats;
@@ -158,7 +154,6 @@ std::string first_page(const run_options& options, int seat) {
            " in odd packs and to seat " + std::to_string((seat + seats - 1) % seats) + " in even packs\n";
 }
 
-// Writes a pick in the draft log: what was in the pack, what was taken and why.
 void log_pick(seat_state& state, int seats, int pack, int pick, const std::vector<std::string>& cards, const std::string& taken, const std::string& thoughts) {
     if (pick == 1) state.packs.clear();
     state.log += "\n## Pack " + std::to_string(pack) + ", pick " + std::to_string(pick) + "\n\nIn the pack (" + std::to_string(cards.size()) + "): " + joined(cards, "; ") + "\n";
@@ -190,7 +185,6 @@ void draft_cards(context& run, const card_pool& pool) {
     for (int pack = 1; pack <= rules.packs; ++pack) {
         std::vector<std::vector<card_ref>> packs(static_cast<std::size_t>(rules.seats));
         for (auto& each : packs) for (int i = 0; i < rules.pack_size; ++i) each.push_back(cube[at++]);
-        // Everyone picks at the same time, and waits only for the neighbor who still has the next pack.
         std::mutex mutex;
         std::condition_variable passed_on;
         std::vector<int> done(static_cast<std::size_t>(rules.seats));
@@ -207,11 +201,10 @@ void draft_cards(context& run, const card_pool& pool) {
                     { std::lock_guard<std::mutex> lock(mutex); ++done[static_cast<std::size_t>(seat)]; }
                     passed_on.notify_all();
                 };
-                // Packs go to the left, then to the right, and so on.
                 const int moved = (pick - 1) % rules.seats;
                 auto& cards = packs[static_cast<std::size_t>(((pack % 2 ? seat - moved : seat + moved) + rules.seats) % rules.seats)];
                 auto& state = run.seats[static_cast<std::size_t>(seat)];
-                if (cards.size() == 1) {   // nothing to ask
+                if (cards.size() == 1) {
                     if (run.record) run.record->pick(seat, pack, pick, names_of(cards), cards.front()->card_name);
                     state.result.picks.push_back(cards.front()->card_name);
                     state.pool.push_back(cards.front());
@@ -257,14 +250,12 @@ void draft_cards(context& run, const card_pool& pool) {
     }
 }
 
-// A deck given as numbers of the pool and basic lands.
 std::vector<card_ref> deck_of(const std::vector<card_ref>& pool, const std::array<card_ref, 5>& basics, const answer& a) {
     std::vector<card_ref> deck;
     for (int i : a.main) deck.push_back(pool[static_cast<std::size_t>(i)]);
     for (std::size_t i = 0; i < 5; ++i) deck.insert(deck.end(), static_cast<std::size_t>(a.basics[i]), basics[i]);
     return deck;
 }
-// What is wrong with it (empty: nothing).
 std::string deck_problem(const std::vector<card_ref>& pool, const std::array<card_ref, 5>& basics, int needed, const answer& a) {
     const std::set<int> once(a.main.begin(), a.main.end());
     if (once.size() != a.main.size()) return "a card from the pool may be used only once";
@@ -320,7 +311,6 @@ void build_decks(context& run, const card_pool& pool) {
     run.log("decks built");
 }
 
-// Whether there is more to do than the listed options show, for an agent that builds moves.
 bool more_to_build(const Battle& b) {
     const move_builder build(b);
     if (build.finished()) return false;
@@ -329,12 +319,11 @@ bool more_to_build(const Battle& b) {
     });
 }
 
-// "Pass until ...": what an agent asked for when it passed.
 struct waiting {
     std::string until;
     int turn = 0;
     turn_step step = turn_step::untap;
-    std::set<int> seen;   // what was on the stack
+    std::set<int> seen;
     bool holds(const player_view& view) const {
         if (until.empty()) return false;
         const bool moved = view.turn_number != turn || view.step != step;
@@ -343,13 +332,13 @@ struct waiting {
     }
 };
 
-struct table {   // one game and who sits at it
+struct table {
     context& run;
-    std::array<int, 2> seats;   // engine seat -> draft seat
-    std::string key;            // "game:MATCH:NUMBER"
-    game_question base{};       // match, game, wins and losses are seat 0's
+    std::array<int, 2> seats;
+    std::string key;
+    game_question base{};
     int game_id = 0;
-    std::array<std::vector<std::string>, 2> events{};   // when it is over: what each player saw since their last decision
+    std::array<std::vector<std::string>, 2> events{};
 };
 
 played_game play(table& at, unsigned seed, int first) {
@@ -427,7 +416,7 @@ played_game play(table& at, unsigned seed, int first) {
             for (const auto& each : b.players[1 - player].hand) hand.push_back(each.source->card_name);
             what.hidden = "The opponent's hand: " + (hand.empty() ? "empty" : joined(hand, ", "));
         }
-        std::optional<option> custom;   // attackers or blocks named one by one
+        std::optional<option> custom;
         const object_index objects(view);
         const auto when = "game " + std::to_string(q.game) + " turn " + std::to_string(view.turn_number) + ", " + step_name(view.step);
         const auto ask = [&](const std::vector<option>& choices, auto check, auto describe, bool remember) {
@@ -457,7 +446,7 @@ played_game play(table& at, unsigned seed, int first) {
         for (int starts = 1; !custom && options[static_cast<std::size_t>(given.choice)].build; ++starts) {
             move_builder build(b);
             std::string thoughts = given.thoughts;
-            run.seats[static_cast<std::size_t>(seat)].recent.pop_back();   // the move will be remembered, not its steps
+            run.seats[static_cast<std::size_t>(seat)].recent.pop_back();
             q.building = true;
             q.built.clear();
             q.events.clear();
@@ -500,7 +489,6 @@ played_game play(table& at, unsigned seed, int first) {
     return result;
 }
 
-// Between games each player may change their deck, without the other seeing it.
 void sideboard(context& run, const card_pool& pool, table& at, int next, const std::array<int, 2>& wins, int winner) {
     side_by_side(2, 2, [&](int player) {
         const auto me = static_cast<std::size_t>(player);
@@ -551,7 +539,6 @@ void sideboard(context& run, const card_pool& pool, table& at, int next, const s
     });
 }
 
-// Asks one of the two players whether to play first; gives the player (0 or 1) who does.
 int who_starts(context& run, const table& at, int chooser, const std::string& why) {
     const auto me = static_cast<std::size_t>(chooser);
     const int seat = at.seats[me];
@@ -592,7 +579,7 @@ void play_match(context& run, const card_pool& pool, int round, int number, int 
     std::array<int, 2> wins{};
     const std::array<answer, 2> decks{run.seats[static_cast<std::size_t>(seat_a)].built, run.seats[static_cast<std::size_t>(seat_b)].built};
     const int needed = run.options.rules.wins_needed;
-    const auto more = [&](int game) { return game <= 2 * needed + 1 && wins[0] < needed && wins[1] < needed; };   // drawn games are played again, twice at most
+    const auto more = [&](int game) { return game <= 2 * needed + 1 && wins[0] < needed && wins[1] < needed; };
     for (int game = 1; more(game); ++game) {
         const auto key = "game:" + std::to_string(match) + ":" + std::to_string(game);
         const unsigned seed = mix(run.options.seed, key);
@@ -608,7 +595,7 @@ void play_match(context& run, const card_pool& pool, int round, int number, int 
         else why = "the last game was a draw, and you had the choice before it";
         if (more(game + 1)) sideboard(run, pool, at, game + 1, wins, played.winner);
     }
-    use_deck(run.seats[static_cast<std::size_t>(seat_a)], pool.basics, decks[0]);   // the next match starts with the deck as it was built
+    use_deck(run.seats[static_cast<std::size_t>(seat_a)], pool.basics, decks[0]);
     use_deck(run.seats[static_cast<std::size_t>(seat_b)], pool.basics, decks[1]);
     a.game_wins += wins[0]; a.game_losses += wins[1];
     b.game_wins += wins[1]; b.game_losses += wins[0];
@@ -619,7 +606,6 @@ void play_match(context& run, const card_pool& pool, int round, int number, int 
     run.log(name + " " + std::to_string(wins[0]) + "-" + std::to_string(wins[1]) + " seat " + std::to_string(seat_b) + " (" + run.options.seats[static_cast<std::size_t>(seat_b)].name + ")");
 }
 
-// Swiss: players with the same record meet, and nobody meets twice while that can be avoided.
 std::vector<std::pair<int, int>> pair_up(const context& run, int round) {
     std::vector<int> order(run.seats.size());
     std::iota(order.begin(), order.end(), 0);
@@ -630,7 +616,7 @@ std::vector<std::pair<int, int>> pair_up(const context& run, int round) {
         return 2 * a.match_wins + a.match_ties > 2 * b.match_wins + b.match_ties;
     });
     std::vector<std::pair<int, int>> pairs;
-    if (order.size() % 2) {   // the lowest player without a bye so far gets one
+    if (order.size() % 2) {
         for (std::size_t i = order.size(); i-- > 0;)
             if (!run.seats[static_cast<std::size_t>(order[i])].met.count(-1) || i == 0) { pairs.emplace_back(order[i], -1); order.erase(order.begin() + static_cast<std::ptrdiff_t>(i)); break; }
     }
@@ -653,7 +639,6 @@ std::vector<std::pair<int, int>> pair_up(const context& run, int round) {
 }
 }
 
-// The database's own names of cards that a list may give another printed name (Kavaero, Mind-Bitten is Superior Spider-Man).
 static std::map<std::string, std::string> other_names(const std::string& cards_db) {
     std::map<std::string, std::string> names;
     sqlite3* db = nullptr;
@@ -684,7 +669,6 @@ card_pool load_card_pool(const std::string& cards_db, const std::string& impleme
         pool.cube.push_back(found->second);
     }
     for (const auto& each : by_name) pool.others.push_back(each.second);
-    // Some basic lands aren't in the database: they are Forest with another land type.
     const char* const names[] = {"Plains", "Island", "Swamp", "Mountain", "Forest"};
     const char* const symbols[] = {"{W}", "{U}", "{B}", "{R}", "{G}"};
     for (std::size_t i = 0; i < 5; ++i) {
@@ -733,7 +717,7 @@ std::vector<seat_result> run_draft(const card_pool& pool, const run_options& opt
 }
 
 played_game play_one_game(const game_setup_for_agents& setup) {
-    struct borrowed : agent {   // the caller keeps its agents
+    struct borrowed : agent {
         agent* real;
         explicit borrowed(agent* a) : real(a) {}
         answer pick(const pick_question& q) override { return real->pick(q); }

@@ -1,4 +1,3 @@
-// Rules audit group views: what player_view shows each player, and that nothing hidden is in it (see README.md here).
 #include "audit.h"
 #include "player_view.h"
 

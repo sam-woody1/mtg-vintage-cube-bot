@@ -1,4 +1,3 @@
-// Shared helpers of the r5 probes: act() performs a LEGAL action chosen by its printed text.
 #include "test_support.h"
 #include "abilities.h"
 #include "casting_permissions.h"
@@ -44,23 +43,19 @@ struct G : game_fixture {
     bool prio(int p){ for(int i=0;i<2&&priority_player(b)!=p;++i) if(!pass()) return false; return priority_player(b)==p; }
     void settle(){ resolve_pending(b); }
     bool ingy(int p,int id){ for(auto&c:b.players[p].graveyard) if(c.id==id) return true; return false; }
-    int zone(const string& n){ // count by zone code: 1 hand0 ...
+    int zone(const string& n){
         return 0; }
     int count_in(const vector<card_instance>& z,const string& n){ int k=0; for(auto&c:z) if(c.source->card_name==n) ++k; return k; }
     void to(turn_step s){ advance_to(b,s); }
-    // the attack step with these attackers of the active player
     bool attack(vector<int> ids, vector<int> pw_ids={}){ advance_to(b,turn_step::declare_attackers); return apply_game_action(b,{b.active_player,attack_action{ids,pw_ids}}); }
     bool block(vector<block_choice> bl){ for(int i=0;i<30&&b.step!=turn_step::declare_blockers;++i){ resolve_pending(b); if(b.step==turn_step::declare_blockers)break; if(!pass_pair(b)) advance_step(b);} return apply_game_action(b,{1-b.active_player,block_action{bl}}); }
-    // one default step: pass, no attack, no block, otherwise the first legal action
     bool step1(){ auto d=current_decision(b); auto acts=legal_game_actions(b); if(acts.empty()) return apply_game_action(b,{-1,advance_action{}});
         const game_action* pick=nullptr; for(auto&a:acts){ if(holds_alternative<pass_action>(a.payload)) pick=&a; if(auto*x=get_if<attack_action>(&a.payload); x&&x->attacker_ids.empty()&&!pick) pick=&a; if(auto*x=get_if<block_action>(&a.payload); x&&x->blocks.empty()&&!pick) pick=&a; if(auto*x=get_if<trigger_action>(&a.payload);x&&!pick){ } }
         if(!pick) pick=&acts[0]; (void)d; return apply_game_action(b,*pick); }
     bool pass_turn_to(int p){ int n=0; int t=b.turn_number; do { if(!step1()) {cout<<"  (stuck)\n"; dump(current_decision(b).player); return false;} } while(!(b.turn_number!=t && b.active_player==p && b.step==turn_step::main1) && b.step!=turn_step::game_over && ++n<600); return n<600; }
     bool go(turn_step s2){ int n=0; do { if(!step1()) return false; } while(b.step!=s2&&++n<300); return n<300; }
-    // pass priority around until the stack is empty, first legal action for choices
     void run(){ for(int i=0;i<200&&(!b.priority.stack.empty()||trigger_choice_player(b)>=0||!legal_pass());++i) if(!step1()) break; }
     bool legal_pass(){ for(auto&a:legal_game_actions(b)) if(holds_alternative<pass_action>(a.payload)||holds_alternative<attack_action>(a.payload)||holds_alternative<block_action>(a.payload)) return true; return false; }
-    // pass until player p has a legal action with this text, then take it
     bool until(int p, vector<string> w){ for(int i=0;i<30;++i){ if(legal(p,w)) return act(p,w); if(!step1()) break; } cout<<"  (never legal:"; for(auto&x:w) cout<<" ["<<x<<"]"; cout<<")\n"; return false; }
 };
 static int done(){ cout<<"SUMMARY ok "<<r5_ok<<" wrong "<<r5_bad<<" (CHECK failed "<<failed<<")\n"; return 0; }

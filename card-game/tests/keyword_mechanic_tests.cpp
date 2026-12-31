@@ -1,6 +1,3 @@
-// Engine tests for Stage 7 part 6 (lane U): named keyword mechanics, with original fixture cards
-// 600-619 (cards.sql). Multikicker and squad (counted additional costs that are the permanent's X),
-// "each of up to X targets", and "choose up to X" modes.
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
@@ -35,14 +32,12 @@ struct fixture : game_fixture {
     const permanent* object(int id) const { return find_permanent(b, id); }
     int power(int id) const { return object(id) ? current_power(b, *object(id)) : -100; }
     int toughness(int id) const { return object(id) ? current_toughness(b, *object(id)) : -100; }
-    // Casts a card from player 0's hand with this cost choice; true if the cast was accepted.
     bool cast_with(const std::string& name, const mana_pool& pool, const cost_choice& choice,
                    std::vector<target> targets = {}) {
         const int index = put_in_hand(b, 0, get(name));
         b.players[0].mana = pool;
         return apply_game_action(b, {0, play_action{b.players[0].hand[index].id, std::move(targets), choice}});
     }
-    // Passes priority until a trigger of player 0's waits to be put on the stack, or nothing is left.
     bool until_trigger() {
         for (int i = 0; i < 20; ++i) {
             if (trigger_choice_player(b) == 0) return true;
@@ -60,10 +55,10 @@ cost_choice paid_times(int times) {
 
 void test_multikicker(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Lane U: multikicker, and each of up to X targets\n";
-    {   // Kicked twice: two +1/+1 counters, and 1 damage to each of up to two targets.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
-        CHECK(!f.cast_with("Volley Captain", pool_of(0, 0, 0, 1, 0, 2), paid_times(2)));   // {1}{R}{1}{1} is 4
+        CHECK(!f.cast_with("Volley Captain", pool_of(0, 0, 0, 1, 0, 2), paid_times(2)));
         f.b.players[0].hand.clear();
         CHECK(f.cast_with("Volley Captain", pool_of(0, 0, 0, 1, 0, 3), paid_times(2)));
         CHECK(f.b.priority.stack.back().x == 2 && f.b.priority.stack.back().kicked);
@@ -71,14 +66,13 @@ void test_multikicker(const std::vector<card>& deck, const std::vector<card>& al
         const int captain = f.first(0, "Volley Captain");
         CHECK(f.counters(captain, "+1/+1") == 2 && f.power(captain) == 3);
         CHECK(f.object(captain)->x == 2 && f.object(captain)->kicked);
-        // Two target slots: the same object can't be named twice; one may be left unchosen.
         CHECK(!apply_game_action(f.b, {0, trigger_action{0, {at(bear)}}}));
         CHECK(!apply_game_action(f.b, {0, trigger_action{0, {at(bear), at(bear)}}}));
         CHECK(apply_game_action(f.b, {0, trigger_action{0, {at(bear), player(1)}}}));
         resolve_pending(f.b);
         CHECK(f.object(bear)->damage_marked == 1 && f.b.players[1].life == 19);
     }
-    {   // Not kicked: no counters, and no targets.
+    {
         fixture f(deck, all);
         CHECK(f.cast_with("Volley Captain", pool_of(0, 0, 0, 1, 0, 1), {}));
         resolve_pending(f.b);
@@ -86,7 +80,7 @@ void test_multikicker(const std::vector<card>& deck, const std::vector<card>& al
         CHECK(captain && f.counters(captain, "+1/+1") == 0 && !f.object(captain)->kicked);
         CHECK(f.b.players[1].life == 20);
     }
-    {   // The legal actions offer each number of payments that can be afforded.
+    {
         fixture f(deck, all);
         const int index = put_in_hand(f.b, 0, f.get("Volley Captain"));
         const int id = f.b.players[0].hand[index].id;
@@ -109,14 +103,13 @@ void test_squad(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const auto& each : f.b.players[0].battlefield)
         if (each.source->card_name == "Squad Recruiter" && each.source->token) {
             ++tokens;
-            CHECK(each.x == 0);   // a copy isn't cast: no squad of its own
+            CHECK(each.x == 0);
         }
     CHECK(tokens == 2 && f.b.priority.stack.empty());
     fixture g(deck, all);
     CHECK(g.cast_with("Squad Recruiter", pool_of(0, 0, 0, 0, 0, 2), {}));
     resolve_pending(g.b);
     CHECK(g.count(0, "Squad Recruiter") == 1);
-    // X belongs to the counted cost, not to a choice of its own.
     fixture h(deck, all);
     cost_choice with_x = paid_times(1);
     with_x.x = 1;
@@ -131,14 +124,13 @@ void test_up_to_x_targets_spell(const std::vector<card>& deck, const std::vector
     const int bear = f.field(1, "Grizzly Bear");
     cost_choice x2;
     x2.x = 2;
-    CHECK(!f.cast_with("Scrap Sweep", pool_of(0, 0, 0, 1, 0, 2), x2, {at(ring)}));   // two slots
+    CHECK(!f.cast_with("Scrap Sweep", pool_of(0, 0, 0, 1, 0, 2), x2, {at(ring)}));
     f.b.players[0].hand.clear();
-    CHECK(!f.cast_with("Scrap Sweep", pool_of(0, 0, 0, 1, 0, 2), x2, {at(ring), at(bear)}));   // not an artifact
+    CHECK(!f.cast_with("Scrap Sweep", pool_of(0, 0, 0, 1, 0, 2), x2, {at(ring), at(bear)}));
     f.b.players[0].hand.clear();
     CHECK(f.cast_with("Scrap Sweep", pool_of(0, 0, 0, 1, 0, 2), x2, {at(ring), target{}}));
     resolve_pending(f.b);
     CHECK(!find_permanent(f.b, ring) && find_permanent(f.b, other) && find_permanent(f.b, bear));
-    // X 2 with both chosen destroys both.
     fixture g(deck, all);
     const int a = g.field(1, "Sol Ring");
     const int c = g.field(1, "Sol Ring");
@@ -155,11 +147,11 @@ void test_up_to_x_modes(const std::vector<card>& deck, const std::vector<card>& 
     f.b.players[0].life = 20;
     CHECK(f.cast_with("Mob Boss", pool_of(0, 0, 1, 0, 0, 1), x1));
     CHECK(f.until_trigger());
-    CHECK(!apply_game_action(f.b, {0, trigger_action{0, {player(1)}, {}, {1, 2}}}));   // two modes, X is 1
+    CHECK(!apply_game_action(f.b, {0, trigger_action{0, {player(1)}, {}, {1, 2}}}));
     CHECK(apply_game_action(f.b, {0, trigger_action{0, {player(1)}, {}, {2}}}));
     resolve_pending(f.b);
     CHECK(f.b.players[1].life == 18 && f.b.players[0].life == 20);
-    {   // X 2: both; X 0: none.
+    {
         fixture g(deck, all);
         cost_choice x2;
         x2.x = 2;
@@ -186,7 +178,6 @@ void test_up_to_x_modes(const std::vector<card>& deck, const std::vector<card>& 
     CHECK(h.b.players[1].life == 20);
 }
 
-// Player 0's library from bottom to top; returns the IDs.
 std::vector<int> stack_library(fixture& f, const std::vector<std::string>& bottom_to_top) {
     f.b.players[0].library.clear();
     std::vector<int> ids;
@@ -202,7 +193,7 @@ int exiled_named(const Battle& b, const std::string& name) {
 
 void test_cascade(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Lane U: cascade\n";
-    {   // A land and a card with mana value 3 are passed over; Lightning Bolt is cast for free.
+    {
         fixture f(deck, all);
         stack_library(f, {"Grizzly Bear", "Lightning Bolt", "Cascade Herald", "Mountain"});
         CHECK(f.cast_with("Cascade Herald", pool_of(0, 0, 0, 1, 0, 2), {}));
@@ -218,15 +209,14 @@ void test_cascade(const std::vector<card>& deck, const std::vector<card>& all) {
                 offered = offered || cast->object_id == bolt;
         CHECK(offered);
         CHECK(apply_game_action(f.b, {0, permitted_cast_action{bolt, 0, {player(1)}, std::nullopt, {}}}));
-        CHECK(f.b.players[0].mana.total() == 0);   // without paying its mana cost
-        // The other exiled cards are on the bottom; the Bear never left the top.
+        CHECK(f.b.players[0].mana.total() == 0);
         const auto& library = f.b.players[0].library;
         CHECK(library.size() == 3 && library.back().source->card_name == "Grizzly Bear");
         CHECK(exiled_named(f.b, "Mountain") == 0 && exiled_named(f.b, "Cascade Herald") == 0);
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == 17 && f.count(0, "Cascade Herald") == 1);
     }
-    {   // Declined: every exiled card goes to the bottom.
+    {
         fixture f(deck, all);
         stack_library(f, {"Grizzly Bear", "Lightning Bolt", "Mountain"});
         CHECK(f.cast_with("Cascade Herald", pool_of(0, 0, 0, 1, 0, 2), {}));
@@ -238,7 +228,7 @@ void test_cascade(const std::vector<card>& deck, const std::vector<card>& all) {
         CHECK(library.size() == 3 && library.back().source->card_name == "Grizzly Bear");
         CHECK(f.b.exile.empty() && f.b.players[1].life == 20);
     }
-    {   // No hit: every card is exiled and put back on the bottom.
+    {
         fixture f(deck, all);
         stack_library(f, {"Mountain", "Cascade Herald"});
         CHECK(f.cast_with("Cascade Herald", pool_of(0, 0, 0, 1, 0, 2), {}));
@@ -256,14 +246,14 @@ target spell_at(int id) {
 
 void test_companion_texts(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Lane U: if you cast it, copy target spell; graveyard casting once a turn; ability costs\n";
-    {   // Echo Familiar cast in response to your Lightning Bolt: the Bolt is copied.
+    {
         fixture f(deck, all);
         const int bolt = f.cast_with("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {}, {player(1)})
                              ? f.b.priority.stack.back().id : 0;
         CHECK(bolt != 0);
         CHECK(f.cast_with("Echo Familiar", pool_of(0, 1, 0, 0, 0, 1), {}));
         CHECK(f.until_trigger());
-        CHECK(!apply_game_action(f.b, {0, trigger_action{0, {player(1)}}}));   // a spell, not a player
+        CHECK(!apply_game_action(f.b, {0, trigger_action{0, {player(1)}}}));
         CHECK(apply_game_action(f.b, {0, trigger_action{0, {spell_at(bolt)}}}));
         for (int i = 0; i < 10 && !copy_targets_for(f.b, 0) && pass_pair(f.b); ++i) {}
         const auto view = copy_targets_for(f.b, 0);
@@ -273,7 +263,7 @@ void test_companion_texts(const std::vector<card>& deck, const std::vector<card>
         for (int i = 0; i < 10 && !f.b.priority.stack.empty() && pass_pair(f.b); ++i) {}
         CHECK(f.b.players[1].life == 14);
     }
-    {   // Put onto the battlefield (not cast): no trigger.
+    {
         fixture f(deck, all);
         CHECK(f.cast_with("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {}, {player(1)}));
         f.field(0, "Echo Familiar");
@@ -281,7 +271,7 @@ void test_companion_texts(const std::vector<card>& deck, const std::vector<card>
         resolve_pending(f.b);
         CHECK(f.b.players[1].life == 17);
     }
-    {   // An opponent's spell is no legal target.
+    {
         fixture f(deck, all);
         const int opposing = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
         (void)opposing;
@@ -289,7 +279,7 @@ void test_companion_texts(const std::vector<card>& deck, const std::vector<card>
         resolve_pending(f.b);
         CHECK(f.count(0, "Echo Familiar") == 1 && trigger_choice_player(f.b) != 0);
     }
-    {   // Grave Patron: one creature spell of mana value 2 or less from the graveyard each of your turns.
+    {
         fixture f(deck, all);
         f.field(0, "Grave Patron");
         const int bear = add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -301,37 +291,34 @@ void test_companion_texts(const std::vector<card>& deck, const std::vector<card>
             if (const auto* cast = std::get_if<graveyard_cast_action>(&action.payload))
                 offered = offered || cast->object_id == bear;
         CHECK(offered);
-        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{bolt, {player(1)}}}));   // not a creature
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{bolt, {player(1)}}}));
         CHECK(apply_game_action(f.b, {0, graveyard_cast_action{bear}}));
         resolve_pending(f.b);
         CHECK(f.count(0, "Grizzly Bear") == 1);
         f.b.players[0].mana = pool_of(0, 0, 0, 0, 1, 1);
-        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{second}}));   // once each turn
-        // Not during the opponent's turn either.
+        CHECK(!apply_game_action(f.b, {0, graveyard_cast_action{second}}));
         f.b.turn_number += 1;
         f.b.active_player = 1;
         CHECK(graveyard_cast_source(f.b, 0, f.get("Grizzly Bear")) == 0);
         f.b.active_player = 0;
-        CHECK(graveyard_cast_source(f.b, 0, f.get("Grizzly Bear")) != 0);   // a new turn of yours
+        CHECK(graveyard_cast_source(f.b, 0, f.get("Grizzly Bear")) != 0);
     }
-    {   // Tinker Savant: abilities you activate cost {1} less, from the battlefield or a graveyard.
+    {
         fixture f(deck, all);
         f.field(0, "Tinker Savant");
         const int envoy = f.field(0, "Twinned Envoy");
         f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 2);
-        CHECK(apply_game_action(f.b, {0, activate_action{envoy, 1}}));   // {3} costs {2}
+        CHECK(apply_game_action(f.b, {0, activate_action{envoy, 1}}));
         CHECK(f.b.players[0].mana.total() == 0);
         const int sifter = add_to_graveyard(f.b, 0, f.get("Scrap Sifter"));
         f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 1);
-        CHECK(apply_game_action(f.b, {0, activate_action{sifter, 1}}));   // {2}{R} costs {1}{R}
+        CHECK(apply_game_action(f.b, {0, activate_action{sifter, 1}}));
         CHECK(f.b.players[0].mana.total() == 0);
-        // Never below one mana: Grizzly Bear has none to reduce, and an opponent's Savant does nothing.
         f.b.players[1].battlefield.clear();
         const auto& savant = f.b.players[0].battlefield.front();
         CHECK(ability_cost_reduction(f.b, 1, &savant) == 0 && ability_cost_reduction(f.b, 0, nullptr) == 1);
     }
 }
-
 
 void test_level_up(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Lane U: level up\n";
@@ -344,19 +331,17 @@ void test_level_up(const std::vector<card>& deck, const std::vector<card>& all) 
         return true;
     };
     CHECK(level_up() && f.counters(squire, "level") == 1 && f.power(squire) == 1);
-    CHECK(level_up() && f.power(squire) == 3 && f.toughness(squire) == 3);   // LEVEL 2-3
-    // Protection from red: a red spell can't target it.
+    CHECK(level_up() && f.power(squire) == 3 && f.toughness(squire) == 3);
     const int bolt_index = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
     (void)bolt_index;
     const auto& field = f.b.players[0].battlefield;
     const auto& object = *std::find_if(field.begin(), field.end(), [&](const permanent& p) { return p.id == squire; });
     CHECK(has_protection_from(f.b, object, source_qualities{color_bit(card_color::red), 1, true}));
-    CHECK(level_up() && level_up() && f.power(squire) == 5 && f.toughness(squire) == 5);   // LEVEL 4+
+    CHECK(level_up() && level_up() && f.power(squire) == 5 && f.toughness(squire) == 5);
     CHECK(!has_protection_from(f.b, object, source_qualities{color_bit(card_color::red), 1, true}));
-    // Its +1/+1 counters still count on top (layer 7c after 7b).
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
     advance_to(f.b, turn_step::begin_combat);
-    CHECK(!apply_game_action(f.b, {0, activate_action{squire, 1}}));   // only as a sorcery
+    CHECK(!apply_game_action(f.b, {0, activate_action{squire, 1}}));
 }
 
 void test_improvise(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -372,7 +357,6 @@ void test_improvise(const std::vector<card>& deck, const std::vector<card>& all)
         return choice;
     };
     const auto& hand = f.b.players[0].hand;
-    // Not an artifact, the same one twice, more than the generic mana, or a spell without improvise.
     CHECK(!f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 3), tapping({bear})));
     CHECK(!f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 2), tapping({first, first})));
     f.b.players[0].hand.clear();
@@ -386,13 +370,11 @@ void test_improvise(const std::vector<card>& deck, const std::vector<card>& all)
             offered = offered || play->choice.tap_ids.size() == 3;
     CHECK(offered);
     f.b.players[0].hand.clear();
-    // {4}{U}: three artifacts pay for {3}; {1}{U} is paid with mana.
     CHECK(f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 1), tapping({first, second, stone})));
     CHECK(f.b.players[0].mana.total() == 0 && hand.empty());
     CHECK(f.object(first)->tapped && f.object(second)->tapped && f.object(stone)->tapped && !f.object(bear)->tapped);
     resolve_pending(f.b);
     CHECK(f.count(0, "Scrap Colossus") == 3);
-    // A tapped artifact can't be tapped again.
     CHECK(!f.cast_with("Scrap Colossus", pool_of(0, 1, 0, 0, 0, 3), tapping({first})));
 }
 
@@ -417,10 +399,8 @@ void test_warp(const std::vector<card>& deck, const std::vector<card>& all) {
     resolve_pending(f.b);
     CHECK(f.count(0, "Blink Courier") == 0 && f.b.exile.size() == 1);
     const int exiled = f.b.exile.empty() ? 0 : f.b.exile.front().id;
-    CHECK(temporary_cast_options(f.b, 0, exiled).empty());   // not this turn
-    // Its owner's next turn: cast it from exile for its mana cost, not for warp.
+    CHECK(temporary_cast_options(f.b, 0, exiled).empty());
     advance_to(f.b, turn_step::cleanup);
-    // Two turns later (the opponent's turn passes untouched here): its owner's next main phase.
     f.b.turn_number += 2;
     f.b.step = turn_step::main1;
     engine_detail::grant_priority(f.b, 0);
@@ -434,7 +414,7 @@ void test_warp(const std::vector<card>& deck, const std::vector<card>& all) {
     CHECK(again && !f.object(again)->warped);
     advance_to(f.b, turn_step::end);
     resolve_pending(f.b);
-    CHECK(f.count(0, "Blink Courier") == 1);   // cast normally: it stays
+    CHECK(f.count(0, "Blink Courier") == 1);
 }
 
 void test_plot(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -448,26 +428,24 @@ void test_plot(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const auto& action : legal_game_actions(f.b, 0))
         if (const auto* plot = std::get_if<plot_action>(&action.payload)) offered = offered || plot->object_id == id;
     CHECK(offered);
-    // Not without its cost: {R}, not {1}.
     f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
     CHECK(!apply_game_action(f.b, {0, plot_action{id}}));
     f.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
     CHECK(apply_game_action(f.b, {0, plot_action{id}}));
     CHECK(f.b.players[0].hand.empty() && f.b.exile.size() == 1 && f.b.priority.stack.empty());
-    CHECK(priority_player(f.b) == 0);   // a special action: no stack, they keep priority
+    CHECK(priority_player(f.b) == 0);
     const int exiled = f.b.exile.front().id;
-    CHECK(temporary_cast_options(f.b, 0, exiled).empty());   // not this turn
+    CHECK(temporary_cast_options(f.b, 0, exiled).empty());
     CHECK(format_game_action({0, plot_action{exiled}}).find("plot") != std::string::npos);
     advance_to(f.b, turn_step::cleanup);
-    f.b.turn_number += 2;   // a later turn of theirs
+    f.b.turn_number += 2;
     f.b.step = turn_step::main1;
     engine_detail::grant_priority(f.b, 0);
     CHECK(temporary_cast_options(f.b, 0, exiled).size() == 1);
     f.b.players[0].mana = mana_pool{};
-    CHECK(apply_game_action(f.b, {0, permitted_cast_action{exiled, 0, {player(1)}, std::nullopt, {}}}));   // free
+    CHECK(apply_game_action(f.b, {0, permitted_cast_action{exiled, 0, {player(1)}, std::nullopt, {}}}));
     resolve_pending(f.b);
     CHECK(f.b.players[1].life == 17);
-    // Only as a sorcery: not during combat.
     fixture g(deck, all);
     const int second = g.b.players[0].hand[put_in_hand(g.b, 0, g.get("Patient Scheme"))].id;
     g.b.players[0].mana = pool_of(0, 0, 0, 1, 0, 0);
@@ -477,7 +455,7 @@ void test_plot(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_miracle(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Lane U: miracle\n";
-    {   // The first card drawn this turn: cast it for {U}.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         f.b.players[0].library.clear();
@@ -491,14 +469,14 @@ void test_miracle(const std::vector<card>& deck, const std::vector<card>& all) {
         const int drawn = f.b.players[0].hand.empty() ? 0 : f.b.players[0].hand.front().id;
         CHECK(choice && drawn && choice->cast_object_id == drawn);
         f.b.players[0].mana = pool_of(0, 0, 0, 0, 0, 1);
-        CHECK(!apply_game_action(f.b, {0, permitted_cast_action{drawn, 0, {}, std::nullopt, {}}}));   // {U}
+        CHECK(!apply_game_action(f.b, {0, permitted_cast_action{drawn, 0, {}, std::nullopt, {}}}));
         f.b.players[0].mana = pool_of(0, 1, 0, 0, 0, 0);
         CHECK(apply_game_action(f.b, {0, permitted_cast_action{drawn, 0, {}, std::nullopt, {}}}));
         CHECK(f.b.players[0].mana.total() == 0 && f.b.cast_permissions.empty());
         resolve_pending(f.b);
         CHECK(f.b.players[0].hand.size() == 2 && f.b.players[0].graveyard.size() == 1);
     }
-    {   // Declined, it stays in hand. Not the first card drawn this turn: no trigger.
+    {
         fixture f(deck, all);
         f.b.players[0].hand.clear();
         f.b.players[0].library.clear();

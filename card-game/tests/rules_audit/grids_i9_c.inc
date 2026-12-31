@@ -1,6 +1,5 @@
 #include "leftovers_util.h"
 using namespace engine_detail;
-// The Super Hero Civil War (p) with these creatures under its control through its own chapter I
 static int war(G& g, int p, std::vector<int> ids) { g.want.clear(); for (int i : ids) g.want.push_back(at(i)); g.prefer = [ids](const game_action& a) { auto* t = std::get_if<trigger_action>(&a.payload); if (!t || t->targets.size() < ids.size()) return false; for (std::size_t i = 0; i < ids.size(); ++i) if (t->targets[i].permanent_id != ids[i]) return false; return true; }; g.play(p, "The Super Hero Civil War"); g.drive(); g.prefer = {}; return fst(g, p, "The Super Hero Civil War"); }
 void run(D deck, D all) {
   S("Civil War leaves: the borrowed legend goes back to an owner who has the same legend: legend rule before anyone gets priority", const int a = fld(g, 1, "Ragavan, Nimble Pilferer"); const int w = war(g, 0, {a}); EXPECT("mine", ctl(g, a), 0); const int c = fld(g, 1, "Ragavan, Nimble Pilferer"); (void)c; move_card(g.b, w, {zone::graveyard}); grant_priority(g.b, 0); EXPECT("back", ctl(g, a), 1); EXPECT("a choice is pending", int(current_decision(g.b).kind), int(decision_kind::game_event)); g.drive(); EXPECT("one left", cnt(g, 1, "Ragavan, Nimble Pilferer"), 1);)

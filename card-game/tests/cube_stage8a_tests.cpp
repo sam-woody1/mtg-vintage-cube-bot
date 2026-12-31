@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane X) cube cards: one-off pieces.
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "combat.h"
@@ -58,7 +57,6 @@ struct fixture : game_fixture {
         b.players[player].mana = pool;
         return apply_game_action(b, {player, activate_action{source, index, std::move(targets), {}}});
     }
-    // Passes priority until `who` has a trigger to put on the stack.
     bool until_trigger(int who) {
         for (int i = 0; i < 6; ++i) {
             if (trigger_choice_player(b) == who) return true;
@@ -76,7 +74,6 @@ void test_impractical_joke(const std::vector<card>& deck, const std::vector<card
         report(f.cast("Watchlight Screen", pool_of(0, 0, 0, 0, 1, 0), {at(bear)}), name, "a damage shield first");
         report(f.cast(name, pool_of(0, 0, 0, 1, 0, 0), {at(bear)}), name, "cast for {R} at a creature");
         report(f.object(bear) == nullptr, name, "3 damage that can't be prevented");
-        // The rest of the turn too.
         const int other = f.field(1, "Grizzly Bear");
         report(f.cast("Watchlight Screen", pool_of(0, 0, 0, 0, 1, 0), {at(other)}), name, "another shield");
         report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(other)}), name, "Lightning Bolt");
@@ -162,7 +159,7 @@ void test_the_ooze(const std::vector<card>& deck, const std::vector<card>& all) 
 void test_plagon(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Plagon, Lord of the Beach";
     fixture f(deck, all);
-    const int sage = f.field(0, "Lanky Sage");   // 0/3
+    const int sage = f.field(0, "Lanky Sage");
     f.field(0, "Grizzly Bear");
     const std::size_t before = f.hand(0);
     report(f.cast(name, pool_of(0, 1, 0, 0, 0, 2)), name, "cast for {2}{U}");
@@ -206,7 +203,7 @@ void test_surrak(const std::vector<card>& deck, const std::vector<card>& all) {
         report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(surrak)}), name, "your own spell");
         report(f.hand(0) == later, name, "not an opponent's: no card");
     }
-    {   // The spell trigger, with Surrak on the battlefield.
+    {
         fixture f(deck, all);
         f.field(0, name);
         const std::size_t before = f.hand(0);
@@ -222,7 +219,7 @@ void test_surrak(const std::vector<card>& deck, const std::vector<card>& all) {
 void test_ertai_resurrected(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Ertai Resurrected";
     const mana_pool cost = pool_of(0, 1, 1, 0, 0, 2);
-    {   // Flash, in response to an activated ability: counter it.
+    {
         fixture f(deck, all);
         const int lens = f.field(1, "Spinning Lens");
         const std::size_t before = f.hand(1);
@@ -237,7 +234,7 @@ void test_ertai_resurrected(const std::vector<card>& deck, const std::vector<car
         report(f.b.priority.stack.empty() && f.object(lens) != nullptr && f.hand(1) == before + 1, name,
                "countered; its controller draws a card");
     }
-    {   // Mode 2: destroy another creature; its controller draws.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const std::size_t before = f.hand(1);
@@ -250,7 +247,7 @@ void test_ertai_resurrected(const std::vector<card>& deck, const std::vector<car
         resolve_pending(f.b);
         report(f.object(bear) == nullptr && f.hand(1) == before + 1, name, "destroyed; its controller draws a card");
     }
-    {   // Up to one: no mode.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         report(f.start(0, name, cost) > 0 && f.until_trigger(0), name, "the trigger again");
@@ -300,7 +297,6 @@ void test_hexing_squelcher(const std::vector<card>& deck, const std::vector<card
     resolve_pending(f.b);
     const int squelcher = f.first(0, name);
     report(squelcher != 0, name, "this spell can't be countered");
-    // Ward—Pay 2 life: declined, the Bolt is countered.
     engine_detail::grant_priority(f.b, 1);
     report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(squelcher)}) > 0, name, "Bolt it");
     resolve_pending(f.b);
@@ -309,7 +305,6 @@ void test_hexing_squelcher(const std::vector<card>& deck, const std::vector<card
     if (choice) choose_optional(f.b, 1, choice->request_id, false);
     resolve_pending(f.b);
     report(f.object(squelcher) != nullptr && f.b.players[1].life == 20, name, "not paid: countered");
-    // Another creature you control has it too: paid, the Bolt resolves.
     const int bear = f.field(0, "Grizzly Bear");
     engine_detail::grant_priority(f.b, 1);
     report(f.start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(bear)}) > 0, name, "Bolt another creature");
@@ -319,13 +314,11 @@ void test_hexing_squelcher(const std::vector<card>& deck, const std::vector<card
     if (choice) choose_optional(f.b, 1, choice->request_id, true);
     resolve_pending(f.b);
     report(f.object(bear) == nullptr && f.b.players[1].life == 18, name, "paid 2 life: it resolves");
-    // Your own spells can't be countered.
     const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
     engine_detail::grant_priority(f.b, 1);
     report(f.start(1, "Stack Snap", pool_of(0, 1, 0, 0, 0, 1), {spell_target(bolt)}) > 0, name, "counter a Bolt");
     resolve_pending(f.b);
     report(f.b.players[1].life == 15, name, "spells you control can't be countered");
-    // Your own spell targeting your creature: no ward.
     const int other = f.field(0, "Grizzly Bear");
     report(f.cast("Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {at(other)}) && !optional_choice_for(f.b, 1) &&
                f.object(other) == nullptr, name, "only an opponent's spells");

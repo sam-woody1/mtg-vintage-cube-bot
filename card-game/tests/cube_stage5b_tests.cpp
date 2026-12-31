@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 5 part 2 cube cards: alternative costs, evoke, kicker and flashback.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -52,13 +51,10 @@ struct fixture : game_fixture {
         return static_cast<int>(std::count_if(zone.begin(), zone.end(),
                                               [&](const card_instance& each) { return each.source->card_name == name; }));
     }
-    // Player 1 casts Lightning Bolt at player 0 on player 0's turn; returns its stack ID.
     int their_bolt() {
         engine_detail::grant_priority(b, 1);
         return start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(0)});
     }
-    // Puts the pending enters trigger (the card's own, not the evoke sacrifice) on the stack with
-    // these targets, then lets everything resolve.
     bool enters_trigger(std::vector<target> targets) {
         const int chooser = trigger_choice_player(b);
         if (chooser < 0) return false;
@@ -93,7 +89,7 @@ void test_force_of_will(const std::vector<card>& deck, const std::vector<card>& 
     const int other = g.their_bolt();
     engine_detail::grant_priority(g.b, 0);
     report(g.cast_with(0, name, pool_of(0, 2, 0, 0, 0, 3), {spell(other)}, {}) > 0, name, "or its mana cost");
-    fixture h(deck, all);   // any spell, creatures too
+    fixture h(deck, all);
     h.next_upkeep_of(1);
     advance_to(h.b, turn_step::main1);
     const int bear = h.start(1, "Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
@@ -104,14 +100,14 @@ void test_force_of_will(const std::vector<card>& deck, const std::vector<card>& 
 
 void test_force_of_negation(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Force of Negation";
-    {   // On your own turn: only the mana cost.
+    {
         fixture f(deck, all);
         const int bolt = f.start(0, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(1)});
         const int blue = f.in_hand(0, "Ponder");
         report(!f.cast_with(0, name, {}, {spell(bolt)}, alternative({blue})), name, "not on your turn for free");
         report(f.cast_with(0, name, pool_of(0, 2, 0, 0, 0, 1), {spell(bolt)}, {}) > 0, name, "{1}{U}{U} any time");
     }
-    {   // On an opponent's turn: exile a blue card; their noncreature spell is exiled.
+    {
         fixture f(deck, all);
         f.next_upkeep_of(1);
         advance_to(f.b, turn_step::main1);
@@ -195,7 +191,7 @@ void test_solitude(const std::vector<card>& deck, const std::vector<card>& all) 
     {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
-        f.next_upkeep_of(1);   // flash: on an opponent's turn (this empties both hands)
+        f.next_upkeep_of(1);
         engine_detail::grant_priority(f.b, 0);
         const int white = f.in_hand(0, "Swords to Plowshares");
         const int blue = f.in_hand(0, "Ponder");
@@ -212,7 +208,7 @@ void test_solitude(const std::vector<card>& deck, const std::vector<card>& all) 
         report(f.count(0, name) == 0 && f.named(f.b.players[0].graveyard, name) == 1, name,
                "evoked: sacrificed as it enters");
     }
-    {   // Hard cast it stays, with lifelink, and "up to one" allows no target.
+    {
         fixture f(deck, all);
         CHECK(f.cast_with(0, name, pool_of(2, 0, 0, 0, 0, 3), {}, {}) > 0);
         CHECK(pass_pair(f.b));

@@ -1,6 +1,3 @@
-// Engine tests for looking at the top of the library: scry, surveil, putting cards back in any
-// order (with an optional shuffle), taking cards to hand, and putting an artifact on top of its
-// owner's library. Uses original fixture cards from cards.sql.
 #include "abilities.h"
 #include "game_actions.h"
 #include "test_support.h"
@@ -18,7 +15,6 @@ struct fixture {
     }
     card get(const std::string& name) const { return find_card(all, name); }
     int hand(int player, const std::string& name) { return put_in_hand(b, player, get(name)); }
-    // Puts a card on top of a library. Returns its object ID.
     int on_top(int player, const std::string& name) { return put_on_library_top(b, player, get(name)); }
     const std::vector<card_instance>& library(int player = 0) const { return b.players[player].library; }
     int from_top(std::size_t depth, int player = 0) const {
@@ -47,23 +43,20 @@ void test_scry(const std::vector<card>& deck, const std::vector<card>& all) {
     const int upper = f.on_top(0, "Divination");
     const auto size = f.library().size();
     f.cast("Tidewatch Glance");
-    // The engine waits for the looking player; nobody has priority meanwhile.
     CHECK(current_decision(f.b).kind == decision_kind::library_look && current_decision(f.b).player == 0);
     CHECK(priority_player(f.b) == -1 && !library_look_for(f.b, 1));
     CHECK((f.look_ids() == std::vector<int>{upper, lower}));
-    CHECK(!f.choose({{lower}, {}, {upper}}));             // scry can't put a card in the graveyard
-    CHECK(!f.choose({{lower}, {}}));                      // every card needs a place
-    CHECK(!f.choose({{lower, upper}, {upper}}));          // and only one
-    CHECK(!f.choose({{lower}, {upper}, {}, {}, true}));   // no shuffle
+    CHECK(!f.choose({{lower}, {}, {upper}}));
+    CHECK(!f.choose({{lower}, {}}));
+    CHECK(!f.choose({{lower, upper}, {upper}}));
+    CHECK(!f.choose({{lower}, {upper}, {}, {}, true}));
     CHECK(!f.choose({{lower, 999}, {upper}}));
     CHECK(apply_game_action(f.b, {0, look_action{f.request(), {{lower}, {upper}}}}));
-    // The scried card went to the bottom and the kept card was drawn.
     CHECK(f.b.players[0].hand.back().id != 0 && f.b.players[0].hand.back().source->card_name == "Grizzly Bear");
     CHECK(f.library().front().id == upper && f.library().size() == size - 1);
     CHECK(f.b.priority.stack.empty() && priority_player(f.b) == 0);
 }
 
-// Bottom cards are listed from the top down: the last one listed ends up at the very bottom.
 void test_bottom_order(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int lower = f.on_top(0, "Grizzly Bear");
@@ -79,9 +72,9 @@ void test_surveil(const std::vector<card>& deck, const std::vector<card>& all) {
     const int lower = f.on_top(0, "Grizzly Bear");
     const int upper = f.on_top(0, "Divination");
     f.cast("Silt Reading");
-    CHECK(!f.choose({{lower}, {upper}}));                  // surveil can't use the bottom
+    CHECK(!f.choose({{lower}, {upper}}));
     CHECK(f.choose({{lower}, {}, {upper}}));
-    CHECK(f.from_top(0) == lower && f.b.players[0].graveyard.size() == 2);   // with Silt Reading
+    CHECK(f.from_top(0) == lower && f.b.players[0].graveyard.size() == 2);
     CHECK(!f.b.players[0].graveyard.empty() && f.b.players[0].graveyard.front().source->card_name == "Divination");
 }
 
@@ -93,7 +86,7 @@ void test_arrange(const std::vector<card>& deck, const std::vector<card>& all) {
         const int a = f.on_top(0, "Mire Adder");
         f.cast("Shuffled Augury");
         CHECK((f.look_ids() == std::vector<int>{a, b2, c}));
-        CHECK(!f.choose({{c, a}, {b2}}));                  // everything goes back on top
+        CHECK(!f.choose({{c, a}, {b2}}));
         const auto rng = f.b.rng;
         CHECK(f.choose({{c, a, b2}, {}, {}, {}, shuffle}));
         if (shuffle) {
@@ -118,17 +111,16 @@ void test_take_with_filter(const std::vector<card>& deck, const std::vector<card
         CHECK(view && view->must_take == 1 && view->cards.size() == 4);
         if (!view) continue;
         CHECK(view->cards[0].can_take && view->cards[1].can_take && !view->cards[2].can_take && !view->cards[3].can_take);
-        CHECK(!f.choose({{creature}, {land, sorcery, artifact}}));                    // nothing stays on top
-        CHECK(!f.choose({{}, {creature, land}, {}, {sorcery, artifact}}));            // not a creature or land
-        CHECK(!f.choose({{}, {sorcery, artifact}, {}, {creature, land}}));            // only one
+        CHECK(!f.choose({{creature}, {land, sorcery, artifact}}));
+        CHECK(!f.choose({{}, {creature, land}, {}, {sorcery, artifact}}));
+        CHECK(!f.choose({{}, {sorcery, artifact}, {}, {creature, land}}));
         if (taken == 0) {
-            CHECK(f.choose({{}, {creature, land, sorcery, artifact}}));   // "you may"
+            CHECK(f.choose({{}, {creature, land, sorcery, artifact}}));
             CHECK(f.b.players[0].hand.size() == hand_size);
         } else {
             CHECK(f.choose({{}, {land, sorcery, artifact}, {}, {creature}}));
             CHECK(f.b.players[0].hand.size() == hand_size + 1 && f.b.players[0].hand.back().source->card_name == "Grizzly Bear");
         }
-        // The rest are at the bottom, in some order.
         const auto& library = f.library();
         std::set<std::string> bottom;
         for (std::size_t i = 0; i < 4u - static_cast<std::size_t>(taken); ++i) bottom.insert(library[i].source->card_name);
@@ -149,7 +141,7 @@ void test_take_exact_with_x(const std::vector<card>& deck, const std::vector<car
     CHECK((f.look_ids() == std::vector<int>{first, second, third}));
     const auto view = library_look_for(f.b, 0);
     CHECK(view && view->must_take == 2 && !view->spec.take_optional);
-    CHECK(!f.choose({{}, {second, third}, {}, {first}}));          // exactly two
+    CHECK(!f.choose({{}, {second, third}, {}, {first}}));
     CHECK(!f.choose({{}, {}, {}, {first, second, third}}));
     CHECK(f.choose({{}, {third}, {}, {first, second}}));
     CHECK(f.library().front().id == third && f.from_top(0) == below);
@@ -163,7 +155,6 @@ void test_short_and_empty_library(const std::vector<card>& deck, const std::vect
     CHECK(f.choose({f.look_ids()}));
     CHECK(f.library().empty() && f.b.priority.stack.empty());
 
-    // With no cards there is nothing to look at; the draw still happens (from an empty library).
     fixture g(deck, all);
     g.b.players[0].library.clear();
     g.cast("Tidewatch Glance");
@@ -182,7 +173,6 @@ void test_source_to_library_top(const std::vector<card>& deck, const std::vector
     CHECK(f.library().size() == library_size && f.library().back().source->card_name == "Spinning Lens");
 }
 
-// Each bad row must stop the database from loading.
 void test_loader_rejects_bad_looks() {
     const bad_row cases[] = {
         {"UPDATE card_effects SET look_take = 1 WHERE card_id = 56 AND position = 1", "take on scry"},

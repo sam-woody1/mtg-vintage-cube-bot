@@ -1,7 +1,3 @@
-// Engine tests for Stage 7 part 6 (lane V): choices made as a permanent enters (rule 614.12), with
-// original fixture cards 620-639 (cards.sql). A player (protection from the chosen player), a card
-// name (abilities that can't be activated or cost more, spells that cost more) and a basic land
-// type ("this land is the chosen type").
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
@@ -22,14 +18,12 @@ namespace {
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
     const permanent* object(int id) const { return find_permanent(b, id); }
-    // `player` casts `name` (it's their main phase) and it resolves.
     bool cast_for(int player, const std::string& name, const mana_pool& pool, std::vector<target> targets) {
         engine_detail::grant_priority(b, player);
         if (!start(player, name, pool, std::move(targets))) return false;
         resolve_pending(b);
         return true;
     }
-    // Passes priority until player 0 has an entry choice to make.
     std::optional<zone_replacement_choice> until_entry_choice() {
         for (int i = 0; i < 6; ++i) {
             if (auto choice = zone_choice_for(b, 0); choice && choice->kind == zone_choice_kind::entry_choice) return choice;
@@ -37,13 +31,11 @@ struct fixture : game_fixture {
         }
         return std::nullopt;
     }
-    // The option index of this name (or player, as "Player N"); -1 if it isn't listed.
     static int option_named(const zone_replacement_choice& choice, const std::string& name) {
         for (std::size_t i = 0; i < choice.options.size(); ++i)
             if (choice.options[i].source_name == name) return static_cast<int>(i);
         return -1;
     }
-    // Casts `name` for player 0 and chooses the option named `pick` as it enters; its object ID.
     int enter_choosing(const std::string& name, const mana_pool& pool, const std::string& pick) {
         if (!start(0, name, pool)) return 0;
         const auto choice = until_entry_choice();
@@ -63,10 +55,8 @@ void test_choose_player(const std::vector<card>& deck, const std::vector<card>& 
     CHECK(f.start(0, "Chosen Warden", pool_of(1, 0, 0, 0, 0, 1)));
     const auto choice = f.until_entry_choice();
     CHECK(choice && choice->entry_kind == entry_choice_kind::player && choice->options.size() == 2);
-    // A choice must be made: no "none", and no option past the list.
     CHECK(choice && !choose_zone_replacement(f.b, 0, choice->id, 2));
     CHECK(choice && !choose_zone_replacement(f.b, 1, choice->id, 1));
-    // The legal actions list both players.
     int listed = 0;
     for (const auto& action : legal_game_actions(f.b, 0))
         if (std::holds_alternative<replacement_action>(action.payload)) ++listed;
@@ -77,7 +67,6 @@ void test_choose_player(const std::vector<card>& deck, const std::vector<card>& 
     CHECK(warden && f.object(warden)->chosen_player == 1);
     CHECK(has_protection_from(f.b, *f.object(warden), permanent_qualities(f.b, *f.object(theirs))));
     CHECK(!has_protection_from(f.b, *f.object(warden), permanent_qualities(f.b, *f.object(mine))));
-    // A new object chooses again: put onto the battlefield from the graveyard, choosing yourself.
     CHECK(engine_detail::request_card_move(f.b, warden, {zone::graveyard}));
     const int card = f.b.players[0].graveyard.back().id;
     CHECK(engine_detail::request_card_move(f.b, card, {zone::battlefield}));
@@ -88,7 +77,6 @@ void test_choose_player(const std::vector<card>& deck, const std::vector<card>& 
     CHECK(back && f.object(back)->chosen_player == 0);
     CHECK(!has_protection_from(f.b, *f.object(back), permanent_qualities(f.b, *f.object(theirs))));
     CHECK(has_protection_from(f.b, *f.object(back), permanent_qualities(f.b, *f.object(mine))));
-    // Put onto the battlefield by a test (no choice): protection from no one.
     fixture g(deck, all);
     const int bare = g.field(0, "Chosen Warden");
     const int bear = g.field(1, "Grizzly Bear");
@@ -97,7 +85,7 @@ void test_choose_player(const std::vector<card>& deck, const std::vector<card>& 
 
 void test_choose_card_name(const std::vector<card>& deck, const std::vector<card>& all) {
     std::cout << "Lane V: as this enters, choose a card name\n";
-    {   // Name Lock: "choose a nonland card name"; abilities of sources with it can't be activated.
+    {
         fixture f(deck, all);
         const int ring = f.field(1, "Sol Ring");
         const int my_ring = f.field(0, "Sol Ring");
@@ -105,7 +93,6 @@ void test_choose_card_name(const std::vector<card>& deck, const std::vector<card
         CHECK(f.start(0, "Name Lock", pool_of(0, 0, 0, 0, 0, 1)));
         const auto choice = f.until_entry_choice();
         CHECK(choice && choice->entry_kind == entry_choice_kind::card_name);
-        // Card names in the game: Sol Ring is one, a land (Forest) and a card not in the game aren't.
         CHECK(choice && fixture::option_named(*choice, "Sol Ring") >= 0);
         CHECK(choice && fixture::option_named(*choice, "Forest") < 0);
         CHECK(choice && fixture::option_named(*choice, "Toll Keeper") < 0);
@@ -116,15 +103,14 @@ void test_choose_card_name(const std::vector<card>& deck, const std::vector<card
         const int lock = f.first(0, "Name Lock");
         CHECK(lock && f.object(lock)->chosen_name == "Sol Ring");
         CHECK(activation_forbidden(f.b, "Sol Ring") && !activation_forbidden(f.b, "Grizzly Bear"));
-        CHECK(!tap_for_mana(f.b, 0, f.index_of(0, my_ring)));   // its controller's too: a mana ability
+        CHECK(!tap_for_mana(f.b, 0, f.index_of(0, my_ring)));
         engine_detail::grant_priority(f.b, 1);
         CHECK(!tap_for_mana(f.b, 1, f.index_of(1, ring)));
-        // Once the lock leaves, it works again.
         CHECK(engine_detail::request_card_move(f.b, lock, {zone::graveyard}));
         engine_detail::grant_priority(f.b, 0);
         CHECK(tap_for_mana(f.b, 0, f.index_of(0, my_ring)) && f.b.players[0].mana.colorless == 2);
     }
-    {   // Toll Keeper: looks at the opponent's hand, then names any card (a land too).
+    {
         fixture f(deck, all);
         set_hand(f.b, 1, {f.get("Lightning Bolt"), f.get("Forest")});
         const int ring = f.field(1, "Sol Ring");
@@ -135,14 +121,13 @@ void test_choose_card_name(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         CHECK(f.b.players[1].hand_seen_by_opponent.size() == 2);
         const auto& bolt = f.b.players[1].hand.front().source.get();
-        CHECK(adjusted_spell_cost(f.b, 1, bolt, bolt.cost).mana_value() == 2);   // their Bolt costs {1} more
-        CHECK(adjusted_spell_cost(f.b, 0, bolt, bolt.cost).mana_value() == 1);   // not yours
-        // An ability of a source with another name costs the same.
+        CHECK(adjusted_spell_cost(f.b, 1, bolt, bolt.cost).mana_value() == 2);
+        CHECK(adjusted_spell_cost(f.b, 0, bolt, bolt.cost).mana_value() == 1);
         const auto& ring_ability = f.object(ring)->source->activated_abilities;
         CHECK(ring_ability.empty() || activation_mana_cost(f.b, 1, ring_ability.front(), f.object(ring)).mana_value() ==
                                           ring_ability.front().mana.mana_value());
     }
-    {   // Toll Keeper naming a source with an activated ability: it costs {1} more; mana abilities don't.
+    {
         fixture f(deck, all);
         const int keeper = f.field(0, "Toll Keeper");
         f.b.players[0].battlefield[f.index_of(0, keeper)].chosen_name = "Name Lock";
@@ -166,7 +151,7 @@ void test_choose_land_type(const std::vector<card>& deck, const std::vector<card
     const int land = f.first(0, "Shifting Ground");
     CHECK(land && current_has_subtype(f.b, *f.object(land), "Island"));
     CHECK(!current_has_subtype(f.b, *f.object(land), "Forest"));
-    CHECK(tap_for_mana(f.b, 0, f.index_of(0, land)) && f.b.players[0].mana.blue == 1);   // rule 305.6
+    CHECK(tap_for_mana(f.b, 0, f.index_of(0, land)) && f.b.players[0].mana.blue == 1);
 }
 
 void test_mill_to_battlefield(const std::vector<card>& deck, const std::vector<card>& all) {
@@ -184,7 +169,6 @@ void test_mill_to_battlefield(const std::vector<card>& deck, const std::vector<c
     if (look)
         for (const auto& each : look->cards)
             (each.name == "Grizzly Bear" ? choice.hand : choice.graveyard).push_back(each.object_id);
-    // A Lightning Bolt can't be put onto the battlefield.
     library_look_choice wrong;
     if (look)
         for (const auto& each : look->cards)
@@ -223,7 +207,6 @@ void test_once_each_turn_trigger(const std::vector<card>& deck, const std::vecto
     CHECK(may && apply_game_action(f.b, {0, optional_action{may->request_id, true}}));
     resolve_pending(f.b);
     CHECK(f.b.players[1].life == 17);
-    // Another creature of yours is dealt damage the same turn: no trigger.
     bolt_at(bear);
     CHECK(trigger_choice_player(f.b) < 0 && !find_permanent(f.b, bear) && f.b.players[1].life == 17);
 }
@@ -242,23 +225,20 @@ void test_proliferate(const std::vector<card>& deck, const std::vector<card>& al
     f.b.players[0].energy = 3;
     CHECK(f.start(0, "Spread the Growth", pool_of(0, 0, 0, 0, 1, 1)));
     for (int i = 0; i < 4 && !optional_choice_for(f.b, 0); ++i) pass_pair(f.b);
-    // You have both poison and energy counters: one of each, or none.
     const auto both = optional_choice_for(f.b, 0);
     CHECK(both && choose_optional(f.b, 0, both->request_id, true));
-    // Then the opponent, who has poison counters.
     const auto other = optional_choice_for(f.b, 0);
     CHECK(other && choose_optional(f.b, 0, other->request_id, true));
     const auto choice = permanent_choice_for(f.b, 0);
     CHECK(choice && choice->purpose == permanent_choice_purpose::proliferate && choice->min == 0 &&
           choice->options.size() == 2);
-    CHECK(choice && !choose_permanents(f.b, 0, choice->request_id, {plain}));   // no counters on it
+    CHECK(choice && !choose_permanents(f.b, 0, choice->request_id, {plain}));
     CHECK(choice && choose_permanents(f.b, 0, choice->request_id, {mine}));
     resolve_pending(f.b);
     const permanent* bear = find_permanent(f.b, mine);
     CHECK(bear && bear->counter_count("+1/+1") == 2 && bear->counter_count("charge") == 3);
     CHECK(find_permanent(f.b, theirs)->counter_count("+1/+1") == 1);
     CHECK(f.b.players[1].poison == 3 && f.b.players[0].poison == 2 && f.b.players[0].energy == 4);
-    // With nothing to choose, it just resolves.
     fixture g(deck, all);
     CHECK(g.cast("Spread the Growth", pool_of(0, 0, 0, 0, 1, 1)) && !permanent_choice_for(g.b, 0));
 }
@@ -270,25 +250,21 @@ void test_day_and_night(const std::vector<card>& deck, const std::vector<card>& 
     const int prowler = f.field(0, "Dusk Prowler");
     check_state_based_actions(f.b);
     CHECK(f.b.time_of_day == Battle::day_night::day);
-    // Player 0 casts no spells this turn: it becomes night as player 1's turn begins.
     f.next_upkeep_of(1);
     const permanent* wolf = find_permanent(f.b, prowler);
     CHECK(f.b.time_of_day == Battle::day_night::night && wolf && wolf->transformed &&
           wolf->source->card_name == "Midnight Prowler" && current_power(f.b, *wolf) == 4);
-    // A daybound permanent enters transformed while it's night.
     const int second = put_in_hand(f.b, 1, f.get("Dusk Prowler"));
     const int moved = f.b.players[1].hand[second].id;
     engine_detail::move_card(f.b, moved, zone_destination{zone::battlefield});
     const permanent* entered = f.b.players[1].battlefield.empty() ? nullptr : &f.b.players[1].battlefield.back();
     CHECK(entered && entered->transformed && entered->source->card_name == "Midnight Prowler");
-    // Player 1 casts one spell: still night.
     advance_to(f.b, turn_step::main1);
     target face;
     face.player_index = 0;
     CHECK(f.cast_for(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {face}));
     f.next_upkeep_of(0);
     CHECK(f.b.time_of_day == Battle::day_night::night);
-    // Player 0 casts two: it becomes day, and the nightbound permanents transform back.
     advance_to(f.b, turn_step::main1);
     target other;
     other.player_index = 1;
@@ -327,13 +303,11 @@ void test_hideaway(const std::vector<card>& deck, const std::vector<card>& all) 
                                      [](const card_instance& each) { return each.source->card_name == "Grizzly Bear"; });
     CHECK(hidden != f.b.exile.end() && hidden->face_down && find_permanent(f.b, grotto)->hidden_cards.size() == 1);
     CHECK(f.b.players[0].library.size() == 8 && f.b.players[0].library.back().source->card_name == "Forest");
-    // No library has five or fewer cards: nothing is cast.
     f.b.players[1].library.resize(6);
     engine_detail::grant_priority(f.b, 0);
     CHECK(apply_game_action(f.b, {0, activate_action{grotto, 1, {}, {}}}));
     resolve_pending(f.b);
     CHECK(!optional_choice_for(f.b, 0) && f.first(0, "Grizzly Bear") == 0);
-    // Five cards: it may be cast without paying its mana cost.
     find_permanent(f.b, grotto)->tapped = false;
     f.b.players[1].library.resize(5);
     engine_detail::grant_priority(f.b, 0);
@@ -341,7 +315,7 @@ void test_hideaway(const std::vector<card>& deck, const std::vector<card>& all) 
     for (int i = 0; i < 4 && !optional_choice_for(f.b, 0); ++i) pass_pair(f.b);
     const auto may = optional_choice_for(f.b, 0);
     const auto options = may ? temporary_cast_options(f.b, 0, may->cast_object_id) : std::vector<temporary_cast_permission>{};
-    CHECK(options.size() == 1 && options.front().alternate_cost && options.front().alternate_cost->mana_value() == 0);   // without paying its mana cost
+    CHECK(options.size() == 1 && options.front().alternate_cost && options.front().alternate_cost->mana_value() == 0);
     CHECK(!options.empty() &&
           apply_game_action(f.b, {0, permitted_cast_action{may->cast_object_id, options.front().id, {}, std::nullopt, {}}}));
     resolve_pending(f.b);

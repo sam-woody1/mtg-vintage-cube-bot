@@ -1,4 +1,3 @@
-// Rules audit group combos: cube cards whose texts meet in ways nobody had tried (see README.md here).
 #include "audit.h"
 
 namespace audit_combos_group {

@@ -1,6 +1,3 @@
-// Engine tests for Stage 4 part 4: sacrifice triggers. Every way of sacrificing raises one
-// sacrificed event (an activated ability's cost, a spell's additional cost, a mana ability's cost
-// and an instruction that sacrifices), and nothing else does. Fixture cards 143-144.
 #include "game_actions.h"
 #include "permanent_choice.h"
 #include "zones.h"
@@ -32,23 +29,19 @@ void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
     const int theirs = f.field(1, "Scrap Collector");
     const int stone = f.field(0, "Offering Stone");
     CHECK(f.offer(0, stone, f.field(0, "Sol Ring")));
-    CHECK(f.counters(collector) == 1 && f.counters(theirs) == 0);   // you sacrifice, not the opponent
+    CHECK(f.counters(collector) == 1 && f.counters(theirs) == 0);
     CHECK(f.offer(0, stone, f.field(0, "Grizzly Bear")));
-    CHECK(f.counters(collector) == 1);                               // not an artifact
-    // An artifact that is put into the graveyard another way isn't sacrificed.
+    CHECK(f.counters(collector) == 1);
     const int ring = f.field(0, "Sol Ring");
     engine_detail::move_card(f.b, ring, {zone::graveyard});
     engine_detail::grant_priority(f.b, 0);
     resolve_pending(f.b);
     CHECK(f.counters(collector) == 1);
-    // The opponent sacrificing an artifact.
     const int their_stone = f.field(1, "Offering Stone");
     CHECK(f.offer(1, their_stone, f.field(1, "Sol Ring")));
     CHECK(f.counters(collector) == 1 && f.counters(theirs) == 1);
-    // Sacrificing the stone to itself: the artifact is sacrificed.
     CHECK(f.offer(0, stone, stone));
     CHECK(f.counters(collector) == 2);
-    // A mana ability's sacrifice (Treasure) is a sacrifice too.
     const int treasure = f.field(0, "Treasure");
     CHECK(apply_game_action(f.b, {0, mana_action{treasure, 1, 0}}));
     engine_detail::grant_priority(f.b, 0);
@@ -57,7 +50,7 @@ void test_costs(const std::vector<card>& deck, const std::vector<card>& all) {
 }
 
 void test_other_ways(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // A spell's additional cost: a land and an artifact, together.
+    {
         fixture f(deck, all);
         const int collector = f.field(0, "Scrap Collector");
         const int land = f.field(0, "Mountain");
@@ -70,11 +63,11 @@ void test_other_ways(const std::vector<card>& deck, const std::vector<card>& all
         resolve_pending(f.b);
         CHECK(f.counters(collector) == 1);
     }
-    {   // An instruction: each opponent sacrifices a creature; theirs is an artifact creature.
+    {
         fixture f(deck, all);
         const int collector = f.field(1, "Scrap Collector");
         const int golem = f.field(1, "Charged Golem");
-        find_permanent(f.b, golem)->counters["+1/+1"] = 2;   // as if cast with X = 2
+        find_permanent(f.b, golem)->counters["+1/+1"] = 2;
         const int index = put_in_hand(f.b, 0, f.get("Grim Decree"));
         f.b.players[0].mana = pool_of(0, 0, 1, 0, 0, 1);
         CHECK(apply_game_action(f.b, {0, play_action{f.b.players[0].hand[index].id, {}, {}}}));

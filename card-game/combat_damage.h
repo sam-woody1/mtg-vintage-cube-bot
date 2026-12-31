@@ -28,17 +28,12 @@ struct combat_damage_assignment {
     int to_defender = 0;
 };
 
-// Only attackers with multiple legal assignments appear here.
 std::vector<combat_damage_choice> pending_combat_damage(const Battle& b);
 
-// Submit one assignment per pending attacker. Unlisted blockers receive zero.
 bool assign_combat_damage(Battle& b, int player, const std::vector<combat_damage_assignment>& assignments);
 
 namespace engine_detail {
 void begin_combat_damage(Battle& b);
-// Decides whether this combat damage step is the only one, the first-strike step, or the
-// regular step that follows it, and records who strikes first.
 void begin_combat_damage_step(Battle& b);
-// Whether this attacking or blocking creature deals combat damage in the current step.
 bool deals_combat_damage_now(const Battle& b, const permanent& creature);
 }

@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane V) cube cards: choices as permanents enter, double-faced
-// cards and the rest of the lane.
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
@@ -34,7 +32,6 @@ struct fixture : game_fixture {
     using game_fixture::game_fixture;
     const permanent* object(int id) const { return find_permanent(b, id); }
     int power(int id) const { return object(id) ? current_power(b, *object(id)) : -100; }
-    // Passes priority until player 0 has a choice of this kind to make as something enters.
     std::optional<zone_replacement_choice> until_zone_choice(zone_choice_kind kind) {
         for (int i = 0; i < 6; ++i) {
             if (auto choice = zone_choice_for(b, 0); choice && choice->kind == kind) return choice;
@@ -42,7 +39,6 @@ struct fixture : game_fixture {
         }
         return std::nullopt;
     }
-    // Answers player 0's entry choice with the option named `pick`.
     bool choose_entry(const std::string& pick) {
         const auto choice = until_zone_choice(zone_choice_kind::entry_choice);
         if (!choice) return false;
@@ -51,13 +47,11 @@ struct fixture : game_fixture {
                 return choose_zone_replacement(b, 0, choice->id, static_cast<int>(i));
         return false;
     }
-    // Casts `name` for player 0, choosing `pick` as it enters; its object ID.
     int enter_choosing(const std::string& name, const mana_pool& pool, const std::string& pick) {
         if (!start(0, name, pool) || !choose_entry(pick)) return 0;
         resolve_pending(b);
         return first(0, name);
     }
-    // Player 1 gets priority (player 0 passes with an empty stack in their main phase).
     void opponent_priority() { engine_detail::grant_priority(b, 1); }
     bool activate(int player, int source, int index, std::vector<target> targets, const mana_pool& pool) {
         engine_detail::grant_priority(b, player);
@@ -68,12 +62,10 @@ struct fixture : game_fixture {
         b.players[0].mana = pool;
         return apply_game_action(b, {0, prepared_cast_action{source, std::move(targets)}});
     }
-    // Deals `amount` noncombat damage to a permanent from an outside source.
     void hurt(int id, int amount) {
         engine_detail::deal_damage(b,{damage_hit{damage_recipient{object(id)->controller, id}, amount, 0, "test"}});
-        engine_detail::grant_priority(b, b.active_player);   // its triggers wait to be put on the stack
+        engine_detail::grant_priority(b, b.active_player);
     }
-    // Passes priority until `who` has a trigger to put on the stack.
     bool until_trigger(int who) {
         for (int i = 0; i < 6; ++i) {
             if (trigger_choice_player(b) == who) return true;
@@ -88,7 +80,6 @@ void test_true_name_nemesis(const std::vector<card>& deck, const std::vector<car
     fixture f(deck, all);
     const int nemesis = f.enter_choosing(name, pool_of(0, 2, 0, 0, 0, 1), "Player 1");
     report(nemesis && f.object(nemesis)->chosen_player == 1, name, "chooses the opponent as it enters");
-    // Protection from the chosen player: their spells can't target it.
     f.opponent_priority();
     const int index = put_in_hand(f.b, 1, f.get("Lightning Bolt"));
     f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
@@ -168,7 +159,6 @@ void test_jennifer_walters(const std::vector<card>& deck, const std::vector<card
     fixture f(deck, all);
     const int jen = f.field(0, "Jennifer Walters");
     const int bear = f.field(0, "Grizzly Bear");
-    // Opponents can't cast spells during your turn.
     f.opponent_priority();
     const int bolt = f.b.players[1].hand[put_in_hand(f.b, 1, f.get("Lightning Bolt"))].id;
     f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
@@ -181,7 +171,6 @@ void test_jennifer_walters(const std::vector<card>& deck, const std::vector<card
     report(hulk && hulk->source->card_name == "The Sensational She-Hulk" && f.power(jen) == 6 &&
                current_has_keyword(f.b, *hulk, keyword::reach) && current_has_keyword(f.b, *hulk, keyword::trample),
            name, "The Sensational She-Hulk: a 6/6 with reach and trample");
-    // A creature you control is dealt damage: She-Hulk may deal that much to any target.
     f.hurt(bear, 1);
     report(f.until_trigger(0), name, "a creature you control is dealt damage");
     target opponent;
@@ -257,7 +246,6 @@ void test_cankerbloom(const std::vector<card>& deck, const std::vector<card>& al
            "another +1/+1 counter, and another poison counter for the opponent");
 }
 
-// Night falls as player 1's turn begins (player 0 casts nothing), then player 0's turn comes round.
 void night_then_my_turn(fixture& f) {
     check_state_based_actions(f.b);
     f.next_upkeep_of(1);
@@ -278,7 +266,6 @@ void test_reckless_stormseeker(const std::vector<card>& deck, const std::vector<
     resolve_pending(f.b);
     report(f.power(bear) == 3 && current_has_keyword(f.b, *f.object(bear), keyword::haste), name,
            "+1/+0 and haste until end of turn");
-    // No spells this turn: night, and it transforms.
     f.next_upkeep_of(1);
     report(f.b.time_of_day == Battle::day_night::night && f.object(wolf)->transformed && f.power(wolf) == 3,
            name, "night: Storm-Charged Slasher, a 3/4");
@@ -338,12 +325,10 @@ void test_shelldock_isle(const std::vector<card>& deck, const std::vector<card>&
            "the rest on the bottom");
     find_permanent(f.b, isle)->tapped = false;
     report(activate_mana_ability(f.b, 0, isle, 1) && f.b.players[0].mana.blue == 1, name, "{T}: add {U}");
-    // Twenty-three cards in your library and more in theirs: the ability does nothing.
     find_permanent(f.b, isle)->tapped = false;
     report(f.activate(0, isle, 2, {}, pool_of(0, 1, 0, 0, 0, 0)), name, "{U}, {T}: activated");
     resolve_pending(f.b);
     report(!optional_choice_for(f.b, 0) && f.first(0, "Grizzly Bear") == 0, name, "no library of twenty or fewer");
-    // The opponent's library is down to twenty.
     f.b.players[1].library.resize(20);
     find_permanent(f.b, isle)->tapped = false;
     report(f.activate(0, isle, 2, {}, pool_of(0, 1, 0, 0, 0, 0)), name, "activated again");

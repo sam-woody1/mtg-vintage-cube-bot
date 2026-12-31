@@ -1,6 +1,4 @@
 #pragma once
-// The database of everything that happened (its tables are in schema.sql). Only the simulator writes it; no agent is
-// ever given anything from it. Safe to use from several threads.
 #include "agent.h"
 
 #include <mutex>
@@ -23,16 +21,15 @@ struct move_record { int seat, turn; std::string step, code, text; bool automati
 
 class recorder {
 public:
-    explicit recorder(const std::string& path);   // creates it if it isn't there
+    explicit recorder(const std::string& path);
     ~recorder();
     recorder(const recorder&) = delete;
     recorder& operator=(const recorder&) = delete;
 
     int new_run(unsigned seed, const draft_rules& rules, const std::vector<seat_setup>& seats, const json& settings);
     void save_settings(const json& settings);
-    // The run's settings, to go on with it. Throws if there is no such run or it is finished.
     void open_run(int run, unsigned& seed, draft_rules& rules, std::vector<seat_setup>& seats, json& settings);
-    int latest_unfinished();   // 0: none
+    int latest_unfinished();
     void finish_run(const std::string& status, const std::string& note);
 
     std::optional<saved_answer> saved(int seat, const std::string& key);

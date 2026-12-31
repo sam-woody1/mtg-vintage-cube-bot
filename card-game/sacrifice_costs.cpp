@@ -7,20 +7,17 @@
 namespace {
 bool fits(const Battle& b, int player, int source_id, const sacrifice_requirement& requirement, int id) {
     if (requirement.another && id == source_id) return false;
-    // A player's battlefield holds exactly the permanents they control.
     const permanent* object = nullptr;
     for (const auto& each : b.players[player].battlefield)
         if (each.id == id) object = &each;
     if (!object) return false;
     return requirement.filter.empty() ||
-           matches_filter(requirement.filter, permanent_filter_subject(b, *object), player);
+           matches_filter(requirement.filter, b, *object, player);
 }
 
-// Tries every assignment of distinct permanents to the requirements, in order.
 bool assign(const Battle& b, int player, int source_id, const std::vector<sacrifice_requirement>& requirements,
             std::size_t next, std::vector<int>& used) {
     if (next == requirements.size()) return true;
-    // Lane Y: "Sacrifice ten nonland permanents": in battlefield order, so each set is tried once.
     bool after = !requirements[next].repeated || used.empty();
     for (const auto& each : b.players[player].battlefield) {
         if (!after) {

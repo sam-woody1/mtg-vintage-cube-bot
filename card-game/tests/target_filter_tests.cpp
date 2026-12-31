@@ -1,9 +1,6 @@
-// Engine tests for target filters ("target nonbasic land", "creature spell with power or
-// toughness 2 or less"), using original fixture cards from cards.sql.
 #include "continuous_effects.h"
 #include "effects.h"
 #include "test_support.h"
-
 
 namespace {
 struct fixture {
@@ -39,8 +36,8 @@ void test_nonbasic_land(const std::vector<card>& deck, const std::vector<card>& 
     const target nonbasic = f.field(1, "Cinderbank Road");
     CHECK(has_legal_targets(f.b, specs, 0));
     CHECK(!is_valid_target(f.b, specs.front(), basic, 0));
-    CHECK(!is_valid_target(f.b, specs.front(), bear, 0));      // a creature, not a land
-    CHECK(!is_valid_target(f.b, specs.front(), {1, -1}, 0));  // a player
+    CHECK(!is_valid_target(f.b, specs.front(), bear, 0));
+    CHECK(!is_valid_target(f.b, specs.front(), {1, -1}, 0));
     CHECK(is_valid_target(f.b, specs.front(), nonbasic, 0));
 
     const int road = f.id_at(nonbasic);
@@ -52,7 +49,6 @@ void test_nonbasic_land(const std::vector<card>& deck, const std::vector<card>& 
 }
 
 void test_spell_filter(const std::vector<card>& deck, const std::vector<card>& all) {
-    // Each creature spell is cast by player 0 and then targeted by player 1's Measured Rebuke.
     struct cast_case { const char* creature; bool legal; };
     for (const auto& [creature, legal] : {cast_case{"Grizzly Bear", true}, cast_case{"Silt Compass", true},
                                           cast_case{"Raging Boar", true}, cast_case{"Tusked Charger", false}}) {
@@ -72,7 +68,6 @@ void test_spell_filter(const std::vector<card>& deck, const std::vector<card>& a
         resolve_pending(f.b);
         CHECK(f.b.priority.stack.empty() && f.b.players[0].graveyard.back().source->card_name == creature);
     }
-    // A noncreature spell never qualifies, even with no power to compare.
     fixture f(deck, all);
     const int divination = f.hand(0, "Divination");
     f.b.players[0].mana.blue = 3;
@@ -83,19 +78,18 @@ void test_spell_filter(const std::vector<card>& deck, const std::vector<card>& a
 void test_creature_filter(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto spec = f.needs("Hollow Verdict").front();
-    const target theirs = f.field(1, "Grizzly Bear");        // 2 + 2
+    const target theirs = f.field(1, "Grizzly Bear");
     const target mine = f.field(0, "Grizzly Bear");
-    const target large = f.field(1, "Tusked Charger");       // 5 + 4
-    const target black = f.field(1, "Cinderhex Imp");        // {B/R} makes it black and red
-    const target boar = f.field(1, "Raging Boar");           // 3 + 2: exactly 5
+    const target large = f.field(1, "Tusked Charger");
+    const target black = f.field(1, "Cinderhex Imp");
+    const target boar = f.field(1, "Raging Boar");
     CHECK(is_valid_target(f.b, spec, theirs, 0));
     CHECK(!is_valid_target(f.b, spec, mine, 0));
-    CHECK(is_valid_target(f.b, spec, mine, 1));              // "an opponent" is relative to the chooser
+    CHECK(is_valid_target(f.b, spec, mine, 1));
     CHECK(!is_valid_target(f.b, spec, large, 0));
     CHECK(!is_valid_target(f.b, spec, black, 0));
     CHECK(is_valid_target(f.b, spec, boar, 0));
 
-    // The filter is checked again on resolution against current characteristics.
     const int boar_id = f.id_at(boar);
     const int verdict = f.hand(0, "Hollow Verdict");
     f.b.players[0].mana.black = 1;
@@ -113,8 +107,8 @@ void test_creature_filter(const std::vector<card>& deck, const std::vector<card>
 void test_graveyard_and_tapped_filters(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const auto spec = f.needs("Relic Sifter").front();
-    const int cheap = f.graveyard(0, "Ruin Ledger");          // {1}
-    const int costly = f.graveyard(0, "Echo Reservoir");      // {3}
+    const int cheap = f.graveyard(0, "Ruin Ledger");
+    const int costly = f.graveyard(0, "Echo Reservoir");
     const int theirs = f.graveyard(1, "Ruin Ledger");
     const int creature = f.graveyard(0, "Mire Adder");
     CHECK(is_valid_target(f.b, spec, {-1, -1, 0, cheap}, 0));
@@ -152,7 +146,7 @@ void test_filter_matching() {
     CHECK(!matches_filter(alternative({{filter_stat::power_plus_toughness, true, 10}}), artifact, 0));
     CHECK(matches_filter(alternative({{filter_stat::mana_value, false, 4}}), artifact, 0));
     CHECK(!matches_filter(alternative({{filter_stat::mana_value, true, 3}}), artifact, 0));
-    CHECK(!matches_filter(target_filter{}, artifact, 0));   // no alternatives: callers skip empty filters
+    CHECK(!matches_filter(target_filter{}, artifact, 0));
 
     mana_cost hybrid;
     hybrid.hybrid = {{mana_color::black, mana_color::red}};
@@ -161,7 +155,6 @@ void test_filter_matching() {
                                   color_bit(card_color::blue)));
 }
 
-// Each bad filter must stop the database from loading.
 void test_loader_rejects_bad_filters() {
     const bad_row cases[] = {
         {"UPDATE card_effects SET target_filter = 'nonbasic  land' WHERE card_id = 45", "double space"},
@@ -177,7 +170,6 @@ void test_loader_rejects_bad_filters() {
     };
     expect_rejected_rows(cases, "bad target_filter");
 
-    // The schema itself: every table must be there, so card data can't vanish silently.
     const bad_row schema[] = {
         {"DROP TABLE card_static_abilities", "a missing table", true},
         {"DROP TABLE card_draw_replacements", "another missing table", true},

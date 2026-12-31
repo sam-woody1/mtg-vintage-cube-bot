@@ -1,4 +1,3 @@
-// Engine tests for "you may" instructions (card_effects.optional). Uses original fixture cards.
 #include "game_actions.h"
 #include "zones.h"
 #include "test_support.h"
@@ -22,7 +21,6 @@ struct fixture {
     }
 };
 
-// Each optional instruction asks on its own, in order, and only its controller answers.
 void test_two_optional_instructions(const std::vector<card>& deck, const std::vector<card>& all) {
     for (const bool first : {true, false}) {
         for (const bool second : {true, false}) {
@@ -39,11 +37,9 @@ void test_two_optional_instructions(const std::vector<card>& deck, const std::ve
             CHECK(!choose_optional(f.b, 1, ask->request_id, true));
             CHECK(!apply_game_action(f.b, {1, optional_action{ask->request_id, true}}));
             CHECK(!choose_optional(f.b, 0, ask->request_id + 1, true));
-            CHECK(!apply_game_action(f.b, {0, pass_action{}}));   // the choice comes first
+            CHECK(!apply_game_action(f.b, {0, pass_action{}}));
             CHECK(f.answer(first));
-            // Mid-resolution the damage is marked; the creature dies once the spell finishes (704.3).
             CHECK(f.b.players[1].battlefield[bear].damage_marked == (first ? 2 : 0));
-            // The second instruction asks afresh; the first answer doesn't carry over.
             const auto next = f.ask();
             CHECK(next && next->request_id != ask->request_id && f.b.players[1].life == 20);
             CHECK(f.answer(second));
@@ -55,7 +51,6 @@ void test_two_optional_instructions(const std::vector<card>& deck, const std::ve
     }
 }
 
-// An instruction whose target became illegal does nothing, so it asks nothing.
 void test_illegal_target_not_asked(const std::vector<card>& deck, const std::vector<card>& all) {
     fixture f(deck, all);
     const int bear = put_on_battlefield(f.b, 1, f.get("Grizzly Bear"));
@@ -66,7 +61,7 @@ void test_illegal_target_not_asked(const std::vector<card>& deck, const std::vec
     CHECK(engine_detail::move_card(f.b, bear_id, {zone::graveyard}));
     CHECK(pass_pair(f.b));
     const auto ask = f.ask();
-    CHECK(ask && ask->action == "damage");   // the player damage
+    CHECK(ask && ask->action == "damage");
     CHECK(f.answer(true));
     CHECK(f.b.players[1].life == 19 && !f.ask() && f.b.priority.stack.empty());
 }

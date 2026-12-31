@@ -1,4 +1,3 @@
-// Behaviour tests for the Stage 5 part 3 cube cards: modal spells and escalate.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "hand_choice.h"
@@ -55,7 +54,6 @@ struct fixture : game_fixture {
         return static_cast<int>(std::count_if(zone.begin(), zone.end(),
                                               [&](const card_instance& each) { return each.source->card_name == name; }));
     }
-    // Player 1 casts Lightning Bolt at player 0 on player 0's turn; returns its stack ID.
     int their_bolt() {
         engine_detail::grant_priority(b, 1);
         const int bolt = start(1, "Lightning Bolt", pool_of(0, 0, 0, 1, 0, 0), {player_target(0)});
@@ -70,7 +68,7 @@ void test_mystic_confluence(const std::vector<card>& deck, const std::vector<car
     {
         fixture f(deck, all);
         report(!f.cast_with(0, name, mana, {}, modes({3, 3})), name, "choose three");
-        const auto hand = f.b.players[0].hand.size();   // the refused copy is still there
+        const auto hand = f.b.players[0].hand.size();
         CHECK(f.cast_with(0, name, mana, {}, modes({3, 3, 3})) > 0);
         resolve_pending(f.b);
         report(f.b.players[0].hand.size() == hand + 3, name, "the same mode more than once: draw three");
@@ -97,7 +95,6 @@ void test_mystic_confluence(const std::vector<card>& deck, const std::vector<car
     }
 }
 
-// Two mana can't pay Mystic Confluence's {3}.
 void test_mystic_confluence_three(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Mystic Confluence";
     fixture f(deck, all);
@@ -180,12 +177,12 @@ void test_kolaghans_command(const std::vector<card>& deck, const std::vector<car
             CHECK(choose_hand_cards(f.b, 1, view->request_id, {f.b.players[1].hand[0].id}));
             resolve_pending(f.b);
         }
-        report(f.b.players[1].hand.size() == 1 && f.b.players[1].graveyard.size() == 2, name,   // and the Ledger
+        report(f.b.players[1].hand.size() == 1 && f.b.players[1].graveyard.size() == 2, name,
                "target player discards a card");
         report(!find_permanent(f.b, ledger), name, "destroy target artifact");
     }
     {
-        fixture f(deck, all);   // any player: yourself too
+        fixture f(deck, all);
         set_hand(f.b, 0, {f.get("Forest")});
         CHECK(f.cast_with(0, name, mana, {player_target(0), player_target(1)}, modes({2, 4})) > 0);
         resolve_pending(f.b);
@@ -250,7 +247,7 @@ void test_collective_brutality(const std::vector<card>& deck, const std::vector<
     const std::string name = "Collective Brutality";
     const auto black = pool_of(0, 0, 1, 0, 0, 1);
     {
-        fixture f(deck, all);   // one mode costs nothing more
+        fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.cast_with(0, name, black, {at(bear)}, modes({2})) > 0);
         resolve_pending(f.b);

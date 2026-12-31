@@ -11,7 +11,7 @@ std::vector<int> required_attackers(const Battle& b, int player) {
     const auto& field = b.players[player].battlefield;
     for (std::size_t i = 0; i < field.size(); ++i)
         if (can_attack(b, field[i]) &&
-            (must_attack(b, field[i]) ||   // lane X: "attacks that player this combat if able"
+            (must_attack(b, field[i]) ||
              std::find(b.must_attack_player.begin(), b.must_attack_player.end(), field[i].id) != b.must_attack_player.end()))
             required.push_back(static_cast<int>(i));
     return required;
@@ -27,7 +27,6 @@ bool can_attack(const Battle& b, const permanent& perm){
 bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, const std::vector<int>& planeswalker_ids){
     if (engine_detail::pending_game_event(b) || b.step != turn_step::declare_attackers || b.combat_declared) return false;
     Player& p = b.players[b.active_player];
-    // What each attacks: the defending player or a planeswalker that player controls (rule 508.1b).
     if (!planeswalker_ids.empty() && planeswalker_ids.size() != attacker_indexes.size()) return false;
     for (const int id : planeswalker_ids) {
         if (id == 0) continue;
@@ -43,7 +42,6 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
         if (!can_attack(b, p.battlefield[index])) return false;
         for (std::size_t j = 0; j < i; ++j)
             if(attacker_indexes[j] ==index) return false; 
-        // Lane X: one that must attack the player can't attack a planeswalker instead.
         if (!planeswalker_ids.empty() && planeswalker_ids[i] != 0 &&
             std::find(b.must_attack_player.begin(), b.must_attack_player.end(), p.battlefield[index].id) !=
                 b.must_attack_player.end())
@@ -56,12 +54,12 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
         if (std::find(attacker_indexes.begin(), attacker_indexes.end(), required) == attacker_indexes.end())
             return false;
 
-    std::vector<int> tapped;   // lane Y: raised once every attacker is declared
+    std::vector<int> tapped;
     for (std::size_t i = 0; i < attacker_indexes.size(); ++i) {
         permanent& perm = p.battlefield[attacker_indexes[i]];
         perm.attacking = true;
-        perm.attack_count = perm.attacked_turn == b.turn_number ? perm.attack_count + 1 : 1;   // lane Y
-        perm.attacked_turn = b.turn_number;   // lane T (boast)
+        perm.attack_count = perm.attacked_turn == b.turn_number ? perm.attack_count + 1 : 1;
+        perm.attacked_turn = b.turn_number;
         perm.attacking_planeswalker = planeswalker_ids.empty() ? 0 : planeswalker_ids[i];
         if(!current_has_keyword(b, perm, keyword::vigilance)) {
             perm.tapped = true;
@@ -74,16 +72,16 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
         const auto& attacker = p.battlefield[index];
         engine_detail::game_event event{trigger_event::attacks, attacker.id, b.active_player};
         event.object = permanent_filter_subject(b, attacker);
-        event.amount = attacker.attacking_planeswalker;   // what it attacks, for "the player or planeswalker it's attacking"
+        event.amount = attacker.attacking_planeswalker;
         engine_detail::raise_event(b, event);
     }
-    if (attacker_indexes.size() == 1) {   // "attacks alone" (rule 506.5)
+    if (attacker_indexes.size() == 1) {
         const auto& attacker = p.battlefield[attacker_indexes.front()];
         engine_detail::game_event event{trigger_event::attacks_alone, attacker.id, b.active_player};
         event.object = permanent_filter_subject(b, attacker);
         engine_detail::raise_event(b, event);
     }
-    if (!attacker_indexes.empty())   // "whenever you attack": once for the combat (rule 508.3d)
+    if (!attacker_indexes.empty())
         engine_detail::raise_event(b, {trigger_event::player_attacks, 0, b.active_player});
     b.combat_declared = true;
     b.had_attackers = !attacker_indexes.empty();
@@ -91,7 +89,6 @@ bool declare_attackers(Battle& b, const std::vector<int>& attacker_indexes, cons
     return true;
 }
 
-// A "this turn" restriction on it: can't block (`cant_block`) or can't be blocked.
 static bool restricted(const Battle& b, const permanent& object, bool cant_block) {
     return std::any_of(b.combat_restrictions.begin(), b.combat_restrictions.end(), [&](const combat_restriction& each) {
         return each.cant_block == cant_block &&
@@ -99,7 +96,6 @@ static bool restricted(const Battle& b, const permanent& object, bool cant_block
     });
 }
 
-// Lane Y: "This token can't block or be blocked by non-Spirit creatures."
 static bool only_with_spirits(const Battle& b, const permanent& object) {
     return std::any_of(object.source->statics.begin(), object.source->statics.end(), [](const static_ability& ability) {
                return ability.effect == static_effect::blocks_with_spirits;
@@ -111,12 +107,10 @@ static bool can_block(const Battle& b, const permanent& blocker, const permanent
     if (restricted(b, blocker, true) || restricted(b, attacker, false)) return false;
     if (blocker.tapped) return false;
     if (current_has_keyword(b, attacker, keyword::unblockable)) return false;
-    // Protection: it can't be blocked by creatures with the quality (rule 702.16f).
     if (has_protection_from(b, attacker, permanent_qualities(b, blocker))) return false;
     if (current_has_keyword(b, attacker, keyword::flying) && !current_has_keyword(b, blocker, keyword::flying) &&
         !current_has_keyword(b, blocker, keyword::reach)) return false;
     if (blocks_only_flying(b, blocker) && !current_has_keyword(b, attacker, keyword::flying)) return false;
-    // Shadow: blocks and is blocked only by creatures with shadow (rule 702.28b).
     if (current_has_keyword(b, attacker, keyword::shadow) != current_has_keyword(b, blocker, keyword::shadow))
         return false;
     if (cant_be_blocked_by(b, attacker, blocker)) return false;
@@ -148,8 +142,6 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
         }
     }
 
-    // Menace: blocked by two or more creatures, or not at all (rule 702.111b); "can't be blocked
-    // except by N or more creatures" likewise (rule 509.1b).
     for (const block& b1 : blocks) {
         const auto blockers = std::count_if(blocks.begin(), blocks.end(),
                                             [&](const block& other) { return other.attacker_id == b1.attacker_id; });
@@ -171,8 +163,6 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
             event.object = permanent_filter_subject(b, *blocker);
             engine_detail::raise_event(b, event);
         }
-    // "Whenever one or more creatures ... attack you and aren't blocked": once, for those attacking
-    // the player rather than a planeswalker (rule 509.1h).
     const auto& attacking_side = b.players[b.active_player].battlefield;
     if (std::any_of(attacking_side.begin(), attacking_side.end(), [](const permanent& each) {
             return each.attacking && !each.blocked && each.attacking_planeswalker == 0;
@@ -185,7 +175,7 @@ bool declare_blockers(Battle& b, const std::vector<block>& blocks){
 }
 
 void end_combat_step(Battle& b){
-    b.must_attack_player.clear();   // lane X: "this combat"
+    b.must_attack_player.clear();
     for (Player& p : b.players)
         for (permanent& perm : p.battlefield){
             perm.attacking = false; 

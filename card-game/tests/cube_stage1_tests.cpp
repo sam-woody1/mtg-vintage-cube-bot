@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 1 cube cards: mana abilities with choices, life costs,
-// activation conditions, enters-tapped rules, fetch lands and mana-producing spells.
 #include "game_actions.h"
 #include "library_search.h"
 #include "mana_abilities.h"
@@ -24,7 +22,6 @@ const std::vector<std::string> cube_stage1_cards_with_tests = {
 };
 
 namespace {
-// "WU" -> one mana_cost per color: {W}, {U}.
 mana_cost colors(const std::string& symbols, int each = 1) {
     mana_cost result;
     for (char symbol : symbols) {
@@ -60,7 +57,6 @@ struct stage1_fixture {
     int hand(int player, const std::string& name) { return put_in_hand(b, player, get(name)); }
     const permanent* object(int id) { return find_permanent(b, id); }
     std::vector<mana_ability> abilities(int id) { return mana_abilities_of(b, *object(id)); }
-    // Activates and checks that exactly `expected` was added to an empty pool.
     bool produces(int id, int ability, int option, const mana_cost& expected) {
         b.players[0].mana = {};
         if (!activate_mana_ability(b, 0, id, ability, option)) return false;
@@ -71,9 +67,6 @@ struct stage1_fixture {
     void untap(int id) { find_permanent(b, id)->tapped = false; }
 };
 
-
-// The ability's two options make exactly the two colors in `pair` (in either order), one mana
-// each, and the ability is spent until the source untaps.
 void check_two_colors(stage1_fixture& f, const std::string& name, int id, int ability, const std::string& pair) {
     const bool first_is_first = f.produces(id, ability, 0, colors(pair.substr(0, 1)));
     f.untap(id);
@@ -175,7 +168,7 @@ void test_any_color_sources(const std::vector<card>& deck, const std::vector<car
             f.untap(id);
         }
         CHECK(f.b.players[0].life == 15);
-        f.b.players[0].life = 1;   // Paying your last life is allowed, and then you lose.
+        f.b.players[0].life = 1;
         CHECK(activate_mana_ability(f.b, 0, id, 1, 0));
         CHECK(f.b.step == turn_step::game_over && f.b.winner == 1);
     }
@@ -194,7 +187,7 @@ void test_any_color_sources(const std::vector<card>& deck, const std::vector<car
     for (int option = 0; option < 5; ++option) {
         stage1_fixture f(deck, all);
         const int lotus = f.hand(0, "Black Lotus");
-        CHECK(cast_and_resolve(f.b, 0, lotus));   // {0}
+        CHECK(cast_and_resolve(f.b, 0, lotus));
         const int id = f.b.players[0].battlefield.back().id;
         report(f.produces(id, 1, option, colors(five.substr(option, 1), 3)), "Black Lotus", "three of one color");
         CHECK(f.b.players[0].battlefield.empty() && f.b.players[0].graveyard.back().source->card_name == "Black Lotus");
@@ -205,12 +198,11 @@ void test_any_color_sources(const std::vector<card>& deck, const std::vector<car
 }
 
 void test_verges(const std::vector<card>& deck, const std::vector<card>& all) {
-    // name, unconditional color, conditional color, a land that enables it, one that doesn't
     const struct { const char* name; const char* free; const char* conditional; const char* enabler; const char* other; } verges[] = {
         {"Blazemire Verge", "B", "R", "Mountain", "Forest"},
         {"Thornspire Verge", "R", "G", "Forest", "Sablemere Hollow"},
         {"Bleachbone Verge", "B", "W", "Sablemere Hollow", "Mountain"},
-        {"Sunbillow Verge", "W", "R", "Tundra", "Forest"},   // Tundra is a Plains
+        {"Sunbillow Verge", "W", "R", "Tundra", "Forest"},
     };
     for (const auto& verge : verges) {
         stage1_fixture f(deck, all);
@@ -232,11 +224,11 @@ void test_basic_land_conditions(const std::vector<card>& deck, const std::vector
     for (const auto& [name, pair] : lands) {
         {
             stage1_fixture f(deck, all);
-            const int id = f.field(0, name);   // already on the battlefield: it didn't enter this turn
+            const int id = f.field(0, name);
             find_permanent(f.b, id)->entered_turn = 0;
             report(f.produces(id, 0, 0, colors("C")), name, "{C}");
             f.untap(id);
-            f.field(0, "Tundra");   // a nonbasic land doesn't help
+            f.field(0, "Tundra");
             report(!activate_mana_ability(f.b, 0, id, 1, 0), name, "needs a basic land or to have just entered");
             f.field(0, "Forest");
             check_two_colors(f, name, id, 1, pair);
@@ -262,11 +254,11 @@ void test_ancient_tomb_and_library(const std::vector<card>& deck, const std::vec
     auto& hand = f.b.players[0].hand;
     CHECK(hand.size() == 7);
     CHECK(tap_for_mana(f.b, 0, 0) && pool_is(f.b.players[0].mana, colors("C")));
-    CHECK(!activate_ability(f.b, 0, id, 1));   // tapped
+    CHECK(!activate_ability(f.b, 0, id, 1));
     f.untap(id);
     const auto spare = hand.back();
     hand.pop_back();
-    CHECK(!activate_ability(f.b, 0, id, 1));   // six cards
+    CHECK(!activate_ability(f.b, 0, id, 1));
     hand.push_back(spare);
     CHECK(activate_ability(f.b, 0, id, 1) && pass_pair(f.b) && hand.size() == 8);
 }
@@ -282,7 +274,6 @@ void test_spirit_guides(const std::vector<card>& deck, const std::vector<card>& 
         report(!activate_mana_ability(f.b, 1, id, 1, 0), name, "only its owner, with priority");
         report(f.produces(id, 1, 0, colors(color)), name, "adds its color");
         report(f.b.exile.size() == 1 && f.b.exile.back().source->card_name == name, name, "exiled as the cost");
-        // A legal game action, with the same result.
         const int second = f.b.players[0].hand[f.hand(0, name)].id;
         CHECK(is_legal_game_action(f.b, {0, mana_action{second, 1, 0}}));
         CHECK(apply_game_action(f.b, {0, mana_action{second, 1, 0}}) && pool_is(f.b.players[0].mana, colors(color)));
@@ -299,7 +290,7 @@ void test_fast_lands(const std::vector<card>& deck, const std::vector<card>& all
         for (int others = 2; others <= 3; ++others) {
             stage1_fixture f(deck, all);
             for (int i = 0; i < others; ++i) f.field(0, "Forest");
-            f.field(0, "Grizzly Bear");   // not a land
+            f.field(0, "Grizzly Bear");
             CHECK(play_card(f.b, 0, f.hand(0, name)));
             const auto& entered = f.b.players[0].battlefield.back();
             report(entered.source->card_name == name && entered.tapped == (others == 3), name, "tapped with three other lands");
@@ -326,7 +317,6 @@ void test_starting_town(const std::vector<card>& deck, const std::vector<card>& 
         CHECK(f.b.players[0].battlefield.back().tapped);
     }
     {
-        // Entering on another player's turn: it isn't "your" turn.
         stage1_fixture f(deck, all);
         const int index = f.hand(1, "Starting Town");
         CHECK(engine_detail::move_card(f.b, f.b.players[1].hand[index].id, {zone::battlefield}));
@@ -365,7 +355,6 @@ void test_fetch_lands(const std::vector<card>& deck, const std::vector<card>& al
         if (!view) continue;
         std::set<std::string> offered;
         for (const auto& option : view->options) offered.insert(option.name);
-        // Count matching cards independently of the search implementation.
         std::size_t matching = 0;
         for (const auto& object : library) {
             const card& source = object.source;
@@ -392,9 +381,8 @@ void test_dark_ritual(const std::vector<card>& deck, const std::vector<card>& al
     CHECK(!play_card(f.b, 0, ritual));
     f.b.players[0].mana.black = 1;
     CHECK(play_card(f.b, 0, ritual));
-    CHECK(f.b.players[0].mana.total() == 0);   // the mana arrives on resolution
+    CHECK(f.b.players[0].mana.total() == 0);
     CHECK(pass_pair(f.b) && pool_is(f.b.players[0].mana, colors("BBB")));
-    // The mana pays for a spell, and empties when the step ends.
     const int whisper = f.hand(0, "Night's Whisper");
     CHECK(cast_and_resolve(f.b, 0, whisper) && f.b.players[0].mana.black == 1);
     advance_to(f.b, turn_step::begin_combat);

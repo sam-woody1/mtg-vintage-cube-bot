@@ -58,7 +58,6 @@ void add_mana(mana_pool& pool, const mana_cost& produced) {
     pool.colorless += produced.colorless_cost;
 }
 
-
 mana_pool to_pool(const mana_cost& mana) {
     mana_pool pool;
     add_mana(pool, mana);
@@ -82,7 +81,7 @@ constexpr mana_color wubrg[] = {mana_color::white, mana_color::blue, mana_color:
 
 bool payable(const mana_pool& pool, int life, const payable_cost& candidate,
              const std::optional<mana_pool>& allocation) {
-    if (candidate.life > life) return false;   // rule 119.4
+    if (candidate.life > life) return false;
     mana_pool copy = pool;
     return allocation ? pay(copy, candidate.mana, *allocation) : pay(copy, candidate.mana);
 }
@@ -127,7 +126,6 @@ std::optional<payable_cost> choose_payment(const mana_pool& pool, int life, cons
     if (hybrids > 12 || phyrexians > 12) return std::nullopt;
     const unsigned hybrid_combinations = any_hybrid ? 1u << hybrids : 1u;
     const unsigned phyrexian_combinations = any_phyrexian ? 1u << phyrexians : 1u;
-    // Fewest life payments first, so mana is preferred to life.
     for (std::size_t life_payments = 0; life_payments <= phyrexians; ++life_payments) {
         for (unsigned p = 0; p < phyrexian_combinations; ++p) {
             cost_choice candidate = choice;

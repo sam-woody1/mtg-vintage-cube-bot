@@ -1,6 +1,3 @@
-// Behaviour tests for the Stage 7 part 5 (lane N) cube cards: modal triggered abilities and Sagas.
-// Territorial Kavu, Fable of the Mirror-Breaker and The Legend of Roku (Cosmogrand Zenith, lane L's, is in
-// cube_stage7o_tests.cpp).
 #include "abilities.h"
 #include "casting_permissions.h"
 #include "continuous_effects.h"
@@ -18,7 +15,6 @@ const std::vector<std::string> cube_stage7q_cards_with_tests = {
     "The Legend of Roku // Avatar Roku"};
 
 namespace {
-// A permanent as a game action's target.
 target at(int id) {
     target t;
     t.permanent_id = id;
@@ -33,7 +29,6 @@ target in_graveyard(int id) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // A permanent as a target of a direct engine call: where it is on the battlefield.
     target spot(int id) const {
         for (int who = 0; who < 2; ++who)
             if (const int index = index_of(who, id); index >= 0) return target{who, index};
@@ -52,7 +47,6 @@ struct fixture : game_fixture {
         for (int id : ids) indexes.push_back(index_of(who, id));
         return declare_attackers(b, indexes, {});
     }
-    // On to `who`'s next precombat main phase, its chapter abilities left waiting.
     void next_main_of(int who) {
         next_upkeep_of(who);
         for (int i = 0; i < 10 && b.step != turn_step::main1; ++i) {
@@ -68,7 +62,7 @@ struct fixture : game_fixture {
 
 void test_territorial_kavu(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Territorial Kavu";
-    {   // Domain stats; attacking, discard a card to draw a card.
+    {
         fixture f(deck, all);
         f.field(0, "Forest");
         f.field(0, "Mountain");
@@ -89,9 +83,9 @@ void test_territorial_kavu(const std::vector<card>& deck, const std::vector<card
         report(f.in_zone(f.b.players[0].graveyard, "Grizzly Bear") && f.b.players[0].hand.size() == 1 &&
                    f.b.players[0].library.size() == library - 1, name, "mode 1: discard a card, then draw a card");
     }
-    {   // With an empty hand there is no discard, so no draw.
+    {
         fixture f(deck, all);
-        f.field(0, "Forest");   // a 1/1
+        f.field(0, "Forest");
         const int kavu = f.field(0, name);
         f.to_attack(0);
         f.b.players[0].hand.clear();
@@ -100,9 +94,9 @@ void test_territorial_kavu(const std::vector<card>& deck, const std::vector<card
         resolve_pending(f.b);
         report(f.b.players[0].hand.empty(), name, "mode 1 with no card to discard: no draw");
     }
-    {   // Exile up to one target card from a graveyard.
+    {
         fixture f(deck, all);
-        f.field(0, "Forest");   // a 1/1
+        f.field(0, "Forest");
         const int kavu = f.field(0, name);
         f.to_attack(0);
         const int card = add_to_graveyard(f.b, 1, f.get("Grizzly Bear"));
@@ -112,9 +106,9 @@ void test_territorial_kavu(const std::vector<card>& deck, const std::vector<card
         report(f.b.players[1].graveyard.empty() && f.in_zone(f.b.exile, "Grizzly Bear"), name,
                "mode 2: exile a card from a graveyard");
     }
-    {   // "Up to one": mode 2 with no target.
+    {
         fixture f(deck, all);
-        f.field(0, "Forest");   // a 1/1
+        f.field(0, "Forest");
         const int kavu = f.field(0, name);
         f.to_attack(0);
         CHECK(f.attack(0, {kavu}));

@@ -1,8 +1,7 @@
-// Rules that hold for one player or object only, and amounts exactly at their limit.
 using D = const std::vector<card>&;
 #define NEW(n) G g(deck, all); g.empty_hands(); std::cout << "-- " n "\n"
 void run(D deck, D all) {
-    const auto face = [&](const std::string& name) -> const card& {   // a card or a back face
+    const auto face = [&](const std::string& name) -> const card& {
         return *std::find_if(all.begin(), all.end(), [&](const card& each) { return each.card_name == name; });
     };
     const auto field = [&](G& g, int player, const char* name) {

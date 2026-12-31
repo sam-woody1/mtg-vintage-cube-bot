@@ -6,4 +6,3 @@ void probe(){ setup();
  std::cout<<"400.2/402.3 hidden information: same public state, a different unseen card in the opponent's library\n";
  { auto opts=[&](const char*hidden){ Battle b=fresh(); put_on_library_top(b,1,C(hidden)); cast(b,0,"Phyrexian Revoker",pool_of(0,0,0,0,0,2)); pass_pair(b); auto z=zone_choice_for(b,0); std::string t; if(z) for(auto&o:z->options) t+="["+o.source_name+"]"; return t; }; auto x=opts("Black Lotus"), y=opts("Umezawa's Jitte"); std::cout<<"   "<<x<<"\n   "<<y<<"\n"; EX(x==y,true); }
  DONE }
-// leak check: identical public state, different hidden opponent decks -> the option list differs

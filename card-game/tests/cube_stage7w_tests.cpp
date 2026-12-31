@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 6 (lane T) cube cards: creatures with counters, triggers and
-// small statics.
 #include "casting_permissions.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -47,14 +45,12 @@ struct fixture : game_fixture {
     int toughness(int id) const { return object(id) ? current_toughness(b, *object(id)) : -100; }
     bool has(int id, keyword ability) const { return object(id) && current_has_keyword(b, *object(id), ability); }
     void empty_graveyards() { b.players[0].graveyard.clear(); b.players[1].graveyard.clear(); }
-    // Casts a card from player 0's hand with this cost choice; true if the cast was accepted.
     bool cast_with(const std::string& name, const mana_pool& pool, const cost_choice& choice,
                    std::vector<target> targets = {}) {
         const int index = put_in_hand(b, 0, get(name));
         b.players[0].mana = pool;
         return apply_game_action(b, {0, play_action{b.players[0].hand[index].id, std::move(targets), choice}});
     }
-    // Passes priority until a trigger of `who` waits to be put on the stack, or nothing is left.
     bool until_trigger(int who = 0) {
         for (int i = 0; i < 20; ++i) {
             if (trigger_choice_player(b) == who) return true;
@@ -72,7 +68,6 @@ struct fixture : game_fixture {
         b.players[who].mana = pool;
         return apply_game_action(b, {who, activate_action{source, index, std::move(targets), std::move(payment)}});
     }
-    // Attacks the opponent with these creatures.
     void attack(const std::vector<int>& attackers) {
         advance_to(b, turn_step::declare_attackers);
         std::vector<int> indexes;
@@ -81,7 +76,6 @@ struct fixture : game_fixture {
     }
 };
 
-// Answers player 0's optional choices with `answers` in turn; returns how many were asked.
 int answer_optionals(Battle& b, const std::vector<bool>& answers) {
     int asked = 0;
     for (bool answer : answers) {
@@ -106,7 +100,6 @@ void test_guide_of_souls(const std::vector<card>& deck, const std::vector<card>&
     f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
     f.cast("Grizzly Bear", pool_of(0, 0, 0, 0, 1, 1));
     report(f.b.players[0].energy == 3, name, "three energy");
-    // Whenever you attack: pay {E}{E}{E}; when you do, the attacking creature gets the counters.
     const int bear = f.first(0, "Grizzly Bear");
     find_permanent(f.b, bear)->summoning_sick = false;
     f.attack({bear});
@@ -121,7 +114,6 @@ void test_guide_of_souls(const std::vector<card>& deck, const std::vector<card>&
     report(f.b.players[0].energy == 0 && f.power(bear) == 4 && f.toughness(bear) == 4 &&
                f.has(bear, keyword::flying) && current_has_subtype(f.b, *f.object(bear), "Angel"),
            name, "two +1/+1 counters, a flying counter, and an Angel too");
-    // Without three energy it isn't asked.
     fixture g(deck, all);
     g.field(0, name);
     const int attacker = g.field(0, "Grizzly Bear");
@@ -153,7 +145,7 @@ void test_broadside_bombardiers(const std::vector<card>& deck, const std::vector
     const std::string name = "Broadside Bombardiers";
     fixture f(deck, all);
     const int bombardiers = f.field(0, name);
-    const int ring = f.field(0, "Sol Ring");          // an artifact, mana value 1
+    const int ring = f.field(0, "Sol Ring");
     const int bear = f.field(0, "Grizzly Bear");
     const int target_bear = f.field(1, "Grizzly Bear");
     f.b.players[1].life = 20;
@@ -242,7 +234,6 @@ void test_inti(const std::vector<card>& deck, const std::vector<card>& all) {
     advance_to(f.b, turn_step::main2);
     engine_detail::grant_priority(f.b, 0);
     report(cast_with_permission(f.b, 0, mountain) && f.first(0, "Mountain") != 0, name, "plays the exiled land");
-    // Declining: no counter.
     fixture g(deck, all);
     const int other = g.field(0, name);
     set_hand(g.b, 0, {g.get("Forest")});
@@ -289,7 +280,6 @@ void test_does_machines(const std::vector<card>& deck, const std::vector<card>& 
                f.b.players[0].graveyard.size() == 4,
            name, "enters: mill two, draw two, discard two");
     const int machines = f.first(0, name);
-    // Level 2: up to two artifact cards back.
     f.b.players[0].graveyard.clear();
     const int ring_card = add_to_graveyard(f.b, 0, f.get("Sol Ring"));
     add_to_graveyard(f.b, 0, f.get("Grizzly Bear"));
@@ -301,7 +291,6 @@ void test_does_machines(const std::vector<card>& deck, const std::vector<card>& 
            "targets one artifact card (up to two)");
     resolve_pending(f.b);
     report(f.in_zone(f.b.players[0].hand, "Sol Ring") != 0, name, "returns it to hand");
-    // Level 3: at the beginning of combat, three counters; a noncreature artifact becomes a 0/0 Robot.
     const int ring = f.field(0, "Sol Ring");
     report(f.activate(0, machines, 3, {}, pool_of(0, 1, 0, 0, 0, 4)), name, "level 3 for {4}{U}");
     resolve_pending(f.b);
@@ -312,7 +301,6 @@ void test_does_machines(const std::vector<card>& deck, const std::vector<card>& 
     report(f.object(ring) && current_has_type(f.b, *f.object(ring), card_type::creature) &&
                current_has_subtype(f.b, *f.object(ring), "Robot") && f.power(ring) == 3 && f.toughness(ring) == 3,
            name, "a noncreature artifact becomes a 0/0 Robot creature with three counters");
-    // Next turn an artifact creature stays as it is, plus counters.
     f.next_upkeep_of(0);
     advance_to(f.b, turn_step::begin_combat);
     report(f.until_trigger(), name, "again next turn");
@@ -328,7 +316,6 @@ void test_screaming_nemesis(const std::vector<card>& deck, const std::vector<car
     f.field(1, "Grizzly Bear");
     f.b.players[1].life = 20;
     report(f.has(nemesis, keyword::haste), name, "haste");
-    // The opponent bolts it: it deals 3 to any other target.
     engine_detail::grant_priority(f.b, 1);
     const int bolt = f.b.players[1].hand[put_in_hand(f.b, 1, f.get("Lightning Bolt"))].id;
     f.b.players[1].mana = pool_of(0, 0, 0, 1, 0, 0);
@@ -340,7 +327,6 @@ void test_screaming_nemesis(const std::vector<card>& deck, const std::vector<car
     resolve_pending(f.b);
     report(f.life(1) == 17 && f.b.players[1].cant_gain_life, name,
            "3 damage; that player can't gain life for the rest of the game");
-    // At a creature: no life-gain ban for anyone.
     fixture g(deck, all);
     const int other = g.field(0, name);
     const int victim = g.field(1, "Grizzly Bear");
@@ -358,10 +344,10 @@ void test_screaming_nemesis(const std::vector<card>& deck, const std::vector<car
 
 void test_caustic_bronco(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Caustic Bronco";
-    {   // Not saddled: you lose life equal to the card's mana value.
+    {
         fixture f(deck, all);
         const int bronco = f.field(0, name);
-        put_on_library_top(f.b, 0, f.get("Grizzly Bear"));   // mana value 2
+        put_on_library_top(f.b, 0, f.get("Grizzly Bear"));
         f.b.players[0].life = 20;
         f.b.players[1].life = 20;
         f.attack({bronco});
@@ -369,12 +355,12 @@ void test_caustic_bronco(const std::vector<card>& deck, const std::vector<card>&
         report(f.in_zone(f.b.players[0].hand, "Grizzly Bear") != 0 && f.life(0) == 18 && f.life(1) == 20, name,
                "attacks: the top card to hand; not saddled, you lose 2");
     }
-    {   // Saddled (other creatures with power 3): each opponent loses that much instead.
+    {
         fixture f(deck, all);
         const int bronco = f.field(0, name);
         const int bear = f.field(0, "Grizzly Bear");
         const int other = f.field(0, "Grizzly Bear");
-        put_on_library_top(f.b, 0, f.get("Sol Ring"));   // mana value 1
+        put_on_library_top(f.b, 0, f.get("Sol Ring"));
         f.b.players[0].life = 20;
         f.b.players[1].life = 20;
         activation_payment one;
@@ -402,11 +388,10 @@ void test_fanatic_of_rhonas(const std::vector<card>& deck, const std::vector<car
     fixture g(deck, all);
     const int other = g.field(0, name);
     find_permanent(g.b, other)->summoning_sick = false;
-    g.field(0, "Alpha Deathclaw");   // a 6/6
+    g.field(0, "Alpha Deathclaw");
     engine_detail::grant_priority(g.b, 0);
     report(apply_game_action(g.b, {0, mana_action{other, 1}}) && g.b.players[0].mana.green == 4, name,
            "ferocious: {G}{G}{G}{G} with a 6/6");
-    // Eternalize.
     fixture h(deck, all);
     const int dead = add_to_graveyard(h.b, 0, h.get(name));
     report(h.activate(0, dead, 2, {}, pool_of(0, 0, 0, 0, 2, 2)), name, "eternalize {2}{G}{G}");
@@ -423,7 +408,7 @@ void test_fanatic_of_rhonas(const std::vector<card>& deck, const std::vector<car
 void test_wondrous_wasp(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "The Wondrous Wasp";
     fixture f(deck, all);
-    const int skyhunter = f.field(1, "Baleful Strix");   // flying, deathtouch
+    const int skyhunter = f.field(1, "Baleful Strix");
     report(f.start(0, name, pool_of(0, 1, 0, 0, 0, 1)) > 0, name, "casts for {1}{U}");
     report(f.until_trigger(), name, "the enters trigger");
     report(apply_game_action(f.b, {0, trigger_action{0, {at(skyhunter)}}}), name, "targets a creature");
@@ -454,7 +439,6 @@ void test_headliner_scarlett(const std::vector<card>& deck, const std::vector<ca
     advance_to(f.b, turn_step::declare_blockers);
     report(!declare_blockers(f.b, {{f.index_of(1, blocker), scarlett}}) && declare_blockers(f.b, {}), name,
            "the opponent's creatures can't block");
-    // Upkeep: exile the top card; it may be played this turn.
     fixture g(deck, all);
     g.field(0, name);
     g.next_upkeep_of(0);
@@ -468,7 +452,7 @@ void test_headliner_scarlett(const std::vector<card>& deck, const std::vector<ca
 void test_sowing_mycospawn(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Sowing Mycospawn";
     report(printed_colors(find_card(all, name)) == 0, name, "devoid: colorless");
-    {   // Kicked: a land from the library, and exile target land.
+    {
         fixture f(deck, all);
         const int land = f.field(1, "Forest");
         put_on_library_top(f.b, 0, f.get("Mountain"));
@@ -476,7 +460,6 @@ void test_sowing_mycospawn(const std::vector<card>& deck, const std::vector<card
         kicked.kicked = true;
         report(f.cast_with(name, pool_of(0, 0, 0, 0, 1, 5), kicked), name, "casts kicked for {3}{G}{1}{C}");
         report(f.until_trigger(), name, "cast triggers");
-        // Two triggers wait; the exile one needs its target.
         for (int i = 0; i < 2 && trigger_choice_player(f.b) == 0; ++i) {
             const auto& pending = f.b.priority.pending.front();
             const bool exiles = pending.ability_index == 2;
@@ -499,7 +482,7 @@ void test_sowing_mycospawn(const std::vector<card>& deck, const std::vector<card
         report(f.in_zone(f.b.exile, "Forest") != 0 && !f.object(land), name, "kicked: the target land is exiled");
         report(f.first(0, name) != 0, name, "the creature resolves");
     }
-    {   // Not kicked: only the search.
+    {
         fixture f(deck, all);
         const int land = f.field(1, "Forest");
         report(f.cast_with(name, pool_of(0, 0, 0, 0, 1, 3), {}), name, "casts for {3}{G}");
@@ -518,7 +501,7 @@ void test_sowing_mycospawn(const std::vector<card>& deck, const std::vector<card
 
 void test_death_greeters_champion(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Death-Greeter's Champion";
-    {   // Backup on another creature: a counter and double strike until end of turn.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         report(f.start(0, name, pool_of(0, 0, 0, 1, 0, 2)) > 0, name, "casts for {2}{R}");
@@ -533,7 +516,7 @@ void test_death_greeters_champion(const std::vector<card>& deck, const std::vect
         advance_to(f.b, turn_step::cleanup);
         report(!f.has(bear, keyword::double_strike), name, "the granted double strike ends");
     }
-    {   // Dashed, backup on itself: a 3/2 with haste, back to hand at the end step.
+    {
         fixture f(deck, all);
         cost_choice dash;
         dash.option = 1;
@@ -562,7 +545,7 @@ void test_thundertrap_trainer(const std::vector<card>& deck, const std::vector<c
     report(f.until_trigger() && f.b.priority.pending.size() == 2, name, "two enters triggers");
     resolve_pending(f.b);
     int looks = 0;
-    for (int i = 0; i < 2; ++i) {   // the original's look, and the token's (not kicked: no token of its own)
+    for (int i = 0; i < 2; ++i) {
         const auto look = library_look_for(f.b, 0);
         if (!look) break;
         ++looks;

@@ -1,4 +1,3 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 2.
 #include "mtgo_support.h"
 
 using namespace mtgo;
@@ -56,7 +55,7 @@ const card_scenario table[] = {
 {"Proft's Eidetic Memory", SCENARIO {
     fixture f(deck, all);
     const int bear = f.field(0, "Grizzly Bear"), theirs = f.field(1, "Grizzly Bear");
-    f.next_turn_of(0);   // one card drawn
+    f.next_turn_of(0);
     report(f.put(0, name, pool_of(0, 1, 0, 0, 0, 1)) > 0, name, "cast");
     f.resolve();
     report(f.me.cards_drawn_this_turn == 2, name, "draws a card as it enters");

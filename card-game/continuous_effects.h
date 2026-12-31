@@ -2,6 +2,7 @@
 
 #include "continuous_effect_types.h"
 
+#include <optional>
 #include <vector>
 
 struct Battle;
@@ -23,14 +24,32 @@ struct permanent_characteristics {
 
 bool add_continuous_effect(Battle& b, const continuous_effect& effect);
 namespace engine_detail {
-// An attacking or blocking permanent that isn't a creature is removed from combat (rule 506.4).
 void remove_noncreatures_from_combat(Battle& b);
 }
 void expire_continuous_effects(Battle& b);
-// Ends what lasts "until your next turn" as `player`'s turn begins.
 void expire_until_turn_of(Battle& b, int player);
-// No timed effect and no characteristic static ability: printed characteristics are current.
-bool no_continuous_effects(const Battle& b);
+class current_view {
+public:
+    current_view(const Battle& b, const permanent& object);
+    bool has_type(card_type type) const;
+    bool has_subtype(const std::string& subtype) const;
+    bool has_keyword(keyword ability) const;
+    color_mask colors() const;
+    const std::vector<protection>& protections() const;
+    bool printed_abilities() const;
+    combat_stats stats() const;
+    const permanent& object() const { return object_; }
+
+private:
+    const permanent_characteristics& computed(layer last) const;
+
+    const Battle& b_;
+    const permanent& object_;
+    unsigned touched_ = 0;
+    mutable std::optional<permanent_characteristics> computed_;
+    mutable layer computed_to_ = layer::type;
+};
+
 permanent_characteristics current_characteristics(const Battle& b, const permanent& object);
 permanent_characteristics entering_characteristics(const Battle& b, const permanent& object);
 bool current_has_type(const Battle& b, const permanent& object, card_type type);

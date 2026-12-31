@@ -1,5 +1,3 @@
-// Behaviour tests for the Stage 7 part 2 (lane C) cube cards: converge, sunburst, counter mana
-// costs, Map tokens (explore), fight and "exile it instead".
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "library_look.h"
@@ -40,7 +38,6 @@ cost_choice mode(int chosen) {
 
 struct fixture : game_fixture {
     using game_fixture::game_fixture;
-    // Casts a card from `who`'s hand with this pool; returns the stack ID (0 if refused).
     int cast_with(int who, const std::string& name, const mana_pool& pool, std::vector<target> targets = {},
                   const cost_choice& choice = {}) {
         const int index = put_in_hand(b, who, get(name));
@@ -64,7 +61,6 @@ struct fixture : game_fixture {
         if (permanent* object = find_permanent(b, id)) object->tapped = false;
     }
     int power(int id) const { return find_permanent(b, id) ? current_power(b, *find_permanent(b, id)) : -100; }
-    // Player 0's creature spell resolves and its enters trigger targets `targets`.
     void enter_with(std::vector<target> targets) {
         engine_detail::grant_priority(b, 0);
         resolve_pending(b);
@@ -73,7 +69,6 @@ struct fixture : game_fixture {
         if (trigger_choice_player(b) == 0) CHECK(apply_game_action(b, {0, trigger_action{0, std::move(targets)}}));
         resolve_pending(b);
     }
-    // Answers a pending explore choice: keep the revealed card on top or put it in the graveyard.
     void answer_explore(bool keep) {
         const auto view = library_look_for(b, 0);
         CHECK(view && view->cards.size() == 1);
@@ -93,12 +88,11 @@ void test_prismatic_ending(const std::vector<card>& deck, const std::vector<card
         const int forest = f.field(1, "Forest");
         report(!f.cast_with(0, name, pool_of(1, 1, 0, 0, 0, 0), {at(forest)}, with_x(1)), name, "nonland only");
         f.b.players[0].hand.clear();
-        // X = 1 paid with white and blue: two colors, enough for mana value 2.
         CHECK(f.cast_with(0, name, pool_of(1, 1, 0, 0, 0, 0), {at(bear)}, with_x(1)) > 0);
         resolve_pending(f.b);
         report(!find_permanent(f.b, bear) && f.in(f.b.exile, "Grizzly Bear") == 1, name, "two colors exile mana value 2");
     }
-    {   // The same X paid with white twice: one color.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.cast_with(0, name, pool_of(2, 0, 0, 0, 0, 0), {at(bear)}, with_x(1)) > 0);
@@ -106,13 +100,12 @@ void test_prismatic_ending(const std::vector<card>& deck, const std::vector<card
         report(find_permanent(f.b, bear) && f.b.exile.empty(), name, "one color: mana value 2 stays");
         report(f.in(f.b.players[0].graveyard, name) == 1, name, "still resolves");
     }
-    {   // Three colors, mana value 3: exiled; a land-only check doesn't stop artifacts.
+    {
         fixture f(deck, all);
         const int sentinel = f.field(1, "Sentinel of the Nameless City");
         CHECK(f.cast_with(0, name, pool_of(1, 0, 1, 0, 1, 0), {at(sentinel)}, with_x(2)) > 0);
         resolve_pending(f.b);
         report(!find_permanent(f.b, sentinel), name, "three colors exile mana value 3");
-        // Any nonland permanent: an artifact.
         const int prism = f.field(1, "Pentad Prism");
         CHECK(f.cast_with(0, name, pool_of(1, 0, 0, 0, 1, 0), {at(prism)}, with_x(1)) > 0);
         resolve_pending(f.b);
@@ -122,7 +115,7 @@ void test_prismatic_ending(const std::vector<card>& deck, const std::vector<card
 
 void test_together_as_one(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Together as One";
-    {   // Five colors and one colorless: X is 5.
+    {
         fixture f(deck, all);
         const int sentinel = f.field(1, "Sentinel of the Nameless City");
         const auto hand = f.b.players[1].hand.size();
@@ -133,7 +126,7 @@ void test_together_as_one(const std::vector<card>& deck, const std::vector<card>
         report(!find_permanent(f.b, sentinel), name, "X damage kills a 3/4");
         report(f.b.players[0].life == 15, name, "you gain X life");
     }
-    {   // Two colors: X is 2, to a player this time.
+    {
         fixture f(deck, all);
         const auto hand = f.b.players[0].hand.size();
         CHECK(f.cast_with(0, name, pool_of(0, 0, 0, 2, 1, 3), {player(0), player(1)}) > 0);
@@ -141,7 +134,7 @@ void test_together_as_one(const std::vector<card>& deck, const std::vector<card>
         report(f.b.players[0].hand.size() == hand + 2 && f.b.players[1].life == 18 && f.b.players[0].life == 22,
                name, "two colors");
     }
-    {   // Colorless only: nothing.
+    {
         fixture f(deck, all);
         const auto hand = f.b.players[1].hand.size();
         CHECK(f.cast_with(0, name, pool_of(0, 0, 0, 0, 0, 6), {player(1), player(1)}) > 0);
@@ -160,7 +153,6 @@ void test_pentad_prism(const std::vector<card>& deck, const std::vector<card>& a
         const int prism = f.first(0, name);
         report(f.counters(prism, "charge") == 2, name, "sunburst: two colors, two charge counters");
         engine_detail::grant_priority(f.b, 0);
-        // Remove a counter: one mana of any color, without tapping.
         report(activate_mana_ability(f.b, 0, prism, 1, 2), name, "black");
         report(f.b.players[0].mana.black == 1 && f.counters(prism, "charge") == 1 && !f.tapped(prism),
                name, "a counter for one mana, untapped");
@@ -169,7 +161,7 @@ void test_pentad_prism(const std::vector<card>& deck, const std::vector<card>& a
         report(!activate_mana_ability(f.b, 0, prism, 1, 0), name, "no counters left");
         report(find_permanent(f.b, prism) != nullptr && f.b.players[0].mana.total() == 2, name, "it stays");
     }
-    {   // Colorless mana: no counters, no mana.
+    {
         fixture f(deck, all);
         CHECK(f.cast_with(0, name, pool_of(0, 0, 0, 0, 0, 2)) > 0);
         resolve_pending(f.b);
@@ -220,7 +212,7 @@ void test_get_lost(const std::vector<card>& deck, const std::vector<card>& all) 
                    current_characteristics(f.b, *token).colors == 0,
                name, "Map is a colorless artifact token");
     }
-    {   // An enchantment and a planeswalker; your own creature gives you the Maps.
+    {
         fixture f(deck, all);
         const int ward = f.field(1, "Quiet Lantern Ward");
         CHECK(f.cast_with(0, name, mana, {at(ward)}) > 0);
@@ -238,7 +230,6 @@ void test_get_lost(const std::vector<card>& deck, const std::vector<card>& all) 
     }
 }
 
-// The Map token: {1}, {T}, Sacrifice this token: Target creature you control explores. Sorcery speed.
 void test_map(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Map";
     {
@@ -258,7 +249,7 @@ void test_map(const std::vector<card>& deck, const std::vector<card>& all) {
         f.answer_explore(false);
         report(f.in(f.b.players[0].graveyard, "Get Lost") == 1, name, "the revealed card may go to the graveyard");
     }
-    {   // A land goes to hand; only as a sorcery.
+    {
         fixture f(deck, all);
         const int sentinel = f.field(0, "Sentinel of the Nameless City");
         const int map = engine_detail::create_tokens(f.b, 0, card_ref{f.get("Map")}, 1).front();
@@ -315,7 +306,7 @@ void test_suplex(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(!find_permanent(f.b, prism) && f.in(f.b.exile, "Pentad Prism") == 1, name, "exile target artifact");
     }
-    {   // A 3/4 survives, but dies later this turn: still exiled.
+    {
         fixture f(deck, all);
         const int sentinel = f.field(1, "Sentinel of the Nameless City");
         CHECK(f.cast_with(0, name, mana, {at(sentinel)}, mode(1)) > 0);
@@ -329,7 +320,7 @@ void test_suplex(const std::vector<card>& deck, const std::vector<card>& all) {
 
 void test_mawloc(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "Mawloc";
-    {   // X = 2: a 4/4 that fights a 2/2, which is exiled instead of dying.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int mine = f.field(0, "Grizzly Bear");
@@ -345,7 +336,7 @@ void test_mawloc(const std::vector<card>& deck, const std::vector<card>& all) {
         report(!find_permanent(f.b, bear) && f.in(f.b.exile, "Grizzly Bear") == 1, name, "fights; exiled instead");
         report(f.damage(mawloc) == 2, name, "takes the other's power in damage");
     }
-    {   // It may fight nothing; a survivor that dies later this turn is still exiled.
+    {
         fixture f(deck, all);
         const int sentinel = f.field(1, "Sentinel of the Nameless City");
         CHECK(f.cast_with(0, name, pool_of(0, 0, 0, 1, 1, 1), {}, with_x(1)) > 0);
@@ -360,7 +351,7 @@ void test_mawloc(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(f.in(f.b.exile, "Sentinel of the Nameless City") == 1, name, "exiled when it dies later");
     }
-    {   // Each deals damage equal to its power: a 4/4 Mawloc takes 3 from a 3/4 and survives.
+    {
         fixture f(deck, all);
         const int sentinel = f.field(1, "Sentinel of the Nameless City");
         CHECK(f.cast_with(0, name, pool_of(0, 0, 0, 1, 1, 2), {}, with_x(2)) > 0);

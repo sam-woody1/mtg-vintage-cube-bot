@@ -1,4 +1,3 @@
-// Rules audit group gaps: what engine mutations showed no other test would notice (see README.md here).
 #include "audit.h"
 
 namespace audit_gaps_group {

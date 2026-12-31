@@ -178,7 +178,7 @@ Speed is not a concern. A trained policy's own computation will cost far more th
   It also has six paused-state `optional`s. Each list ends in its own way at cleanup.
 - Stage 5 adds more durations: "until your next turn" and "for as long as".
 - **Fix:** when S1 lands, give timed effects one shared duration type and one expiry pass.
-- `last_known_power` is never cleared. That is harmless now, but cheap to cap.
+- `last_known_power` (now part of `Battle::departed`) is never cleared. That is harmless now, but cheap to cap.
 
 ### S4. The loader is one 2,262-line file (low)
 

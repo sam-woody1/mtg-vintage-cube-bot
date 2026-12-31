@@ -6,7 +6,7 @@
 
 namespace draft {
 namespace {
-using amounts = std::array<int, 6>;   // WUBRG and colorless
+using amounts = std::array<int, 6>;
 amounts read(const mana_pool& m) { return {m.white, m.blue, m.black, m.red, m.green, m.colorless}; }
 mana_pool pool(const amounts& a) {
     mana_pool m;
@@ -18,7 +18,6 @@ int total(const amounts& a) { int sum = 0; for (int each : a) sum += each; retur
 struct way { game_action action; amounts gain{}; int life = 0; };
 struct source { int id = 0; std::vector<way> ways; };
 
-// What a mana ability gives, if tapping (and perhaps life) is all it costs.
 std::optional<way> plain_way(const Battle& b, int player, const game_action& action) {
     const auto& a = std::get<mana_action>(action.payload);
     if (!a.choice.sacrifice_ids.empty() || !a.choice.tap_ids.empty()) return std::nullopt;
@@ -52,7 +51,6 @@ bool worth_paying_for(const game_action& action) {
     }, action.payload);
 }
 
-// The action without its targets: what it costs is worked out once for all of them.
 game_action untargeted(game_action action) {
     std::visit([](auto& a) {
         using T = std::decay_t<decltype(a)>;
@@ -78,7 +76,6 @@ public:
         }
         rich_.players[player].mana = pool(most_);
     }
-    // The game as if every permanent had been tapped for every kind of mana it makes: anything affordable is legal in it.
     const Battle& rich() const { return rich_; }
 
     bool legal_with(const amounts& mana, const game_action& action) {
@@ -88,7 +85,6 @@ public:
         return legal;
     }
 
-    // Which permanents to tap for it, or nothing. Few colors are tapped before many, so what is left can pay for more.
     std::optional<std::vector<const way*>> plan(const game_action& action) {
         if (!legal_with(most_, action)) return std::nullopt;
         amounts need{};
@@ -112,7 +108,6 @@ public:
             dead_.clear();
             if (search(action, order, 0, have_, need, cost, chosen, tries)) return pruned(action, chosen);
         }
-        // Costs with a choice of colors: everything tapped, then only what is needed.
         std::vector<const way*> chosen;
         int tries = 0;
         if (every(action, order, 0, have_, chosen, tries)) return pruned(action, chosen);
@@ -124,17 +119,15 @@ private:
     int player_;
     amounts have_, most_{};
     std::vector<source> sources_;
-    std::set<std::pair<unsigned long long, amounts>> dead_;   // what is tapped and the mana made, where no more tapping helps
+    std::set<std::pair<unsigned long long, amounts>> dead_;
 
     static amounts plus(amounts a, const amounts& b) { for (std::size_t c = 0; c < 6; ++c) a[c] += b[c]; return a; }
 
-    // First the colors the cost names, then anything until there is enough.
     bool search(const game_action& action, const std::vector<const source*>& order, unsigned long long used, const amounts& mana, const amounts& need, int cost,
                 std::vector<const way*>& chosen, int& tries) {
         std::size_t missing = 6;
         for (std::size_t c = 0; c < 6 && missing == 6; ++c) if (mana[c] < need[c]) missing = c;
         if (missing == 6 && total(mana) >= cost) return ++tries <= 24 && legal_with(mana, action);
-        // Not if all the rest can't make up what is missing (a dual land is one mana, not two), nor what was tried in another order.
         amounts left{};
         int most = total(mana);
         for (std::size_t i = 0; i < order.size() && i < 64; ++i) {
@@ -159,7 +152,7 @@ private:
                 if (search(action, order, used | (1ull << i), plus(mana, w.gain), need, cost, chosen, tries)) return true;
                 chosen.pop_back();
                 if (tries > 24) return false;
-                if (missing == 6) break;   // any mana will do: one way is as good as another
+                if (missing == 6) break;
             }
         }
         dead_.insert({used, mana});

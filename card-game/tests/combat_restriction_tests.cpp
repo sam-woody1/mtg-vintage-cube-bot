@@ -1,8 +1,3 @@
-// Engine tests for combat restrictions and attack triggers: player_attacks ("whenever you
-// attack"), attackers_unblocked, min_blockers, cant_be_blocked_by, combat_damage_unpreventable,
-// power_equals_count, shadow, amount_from 'event_amount', sacrificing "another", "if you do" after
-// an optional discard or sacrifice, and the "this turn" actions cant_block and cant_be_blocked.
-// Fixture cards 300-314.
 #include "continuous_effects.h"
 #include "game_actions.h"
 #include "optional_choice.h"
@@ -37,7 +32,6 @@ struct fixture : game_fixture {
         for (int id : ids) indexes.push_back(index_of(who, id));
         return declare_attackers(b, indexes, planeswalkers);
     }
-    // To declare blockers, with any attack triggers resolved first.
     void to_blocks() {
         resolve_pending(b);
         pass_pair(b);
@@ -47,7 +41,6 @@ struct fixture : game_fixture {
         for (const auto& [blocker, attacker] : pairs) chosen.push_back({index_of(1 - b.active_player, blocker), attacker});
         return declare_blockers(b, chosen);
     }
-    // Whether `blocker` alone may block `attacker` right now (the check leaves the game unchanged).
     bool can_block_it(int blocker, int attacker) const {
         Battle copy = b;
         std::vector<block> chosen{{index_of(1 - b.active_player, blocker), attacker}};
@@ -74,7 +67,7 @@ struct fixture : game_fixture {
 
 void test_player_attacks(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "player_attacks";
-    {   // Once per combat, however many attack, and whether or not the source attacks.
+    {
         fixture f(deck, all);
         f.field(0, "Warband Herald");
         const int bear = f.field(0, "Grizzly Bear");
@@ -89,7 +82,7 @@ void test_player_attacks(const std::vector<card>& deck, const std::vector<card>&
         resolve_pending(f.b);
         report(f.b.players[0].hand.empty() && f.b.players[0].life == 22, name, "discarded, so 2 life");
     }
-    {   // Declining, or nothing to discard: no life.
+    {
         fixture f(deck, all);
         f.field(0, "Warband Herald");
         const int bear = f.field(0, "Grizzly Bear");
@@ -114,7 +107,7 @@ void test_player_attacks(const std::vector<card>& deck, const std::vector<card>&
         resolve_pending(f.b);
         report(f.b.players[0].life == 20 && f.b.players[0].hand.size() == cards, name, "declining does nothing");
     }
-    {   // No attackers: no trigger. The opponent attacking: "whenever an opponent attacks".
+    {
         fixture f(deck, all);
         f.field(0, "Warband Herald");
         f.field(0, "Watchtower Sentry");
@@ -130,7 +123,7 @@ void test_player_attacks(const std::vector<card>& deck, const std::vector<card>&
         report(f.b.players[0].hand.size() == cards + 1 && !optional_choice_for(f.b, 0), name,
                "player 'opponent': draw a card when they attack");
     }
-    {   // "You may sacrifice another creature": never the source; nothing else, no card.
+    {
         fixture f(deck, all);
         const int recruiter = f.field(0, "Grim Recruiter");
         const int bear = f.field(0, "Grizzly Bear");
@@ -161,7 +154,7 @@ void test_player_attacks(const std::vector<card>& deck, const std::vector<card>&
 
 void test_attackers_unblocked(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "attackers_unblocked";
-    {   // Once for the unblocked attackers together.
+    {
         fixture f(deck, all);
         f.field(0, "Toll Bridge");
         const int wall = f.field(0, "Tusked Charger");
@@ -176,14 +169,14 @@ void test_attackers_unblocked(const std::vector<card>& deck, const std::vector<c
         resolve_pending(f.b);
         report(f.b.players[0].life == 22, name, "you gain 2 life");
     }
-    {   // All blocked; attacking a planeswalker; your own attack: nothing.
+    {
         fixture f(deck, all);
         f.field(0, "Toll Bridge");
         const int wall = f.field(0, "Tusked Charger");
         const int walker = f.field(0, "The Wandering Emperor");
         find_permanent(f.b, walker)->counters["loyalty"] = 10;
         const int a = f.field(1, "Grizzly Bear");
-        f.field(1, "Hearth Warden");   // stays home: not an unblocked attacker
+        f.field(1, "Hearth Warden");
         f.to_attack(1);
         CHECK(f.attack(1, {a}));
         f.to_blocks();
@@ -206,7 +199,7 @@ void test_attackers_unblocked(const std::vector<card>& deck, const std::vector<c
 }
 
 void test_blocking_restrictions(const std::vector<card>& deck, const std::vector<card>& all) {
-    {   // Menace and min_blockers 3: the larger number counts.
+    {
         const std::string name = "min_blockers";
         fixture f(deck, all);
         const int titan = f.field(0, "Ridgeback Titan");
@@ -221,7 +214,7 @@ void test_blocking_restrictions(const std::vector<card>& deck, const std::vector
         report(!f.blocks({{a, titan}, {b2, titan}}), name, "two aren't enough");
         report(f.blocks({{a, titan}, {b2, titan}, {c, titan}}), name, "three are");
     }
-    {   // cant_be_blocked_by 'green'.
+    {
         const std::string name = "cant_be_blocked_by";
         fixture f(deck, all);
         const int stalker = f.field(0, "Greenshun Stalker");
@@ -235,7 +228,7 @@ void test_blocking_restrictions(const std::vector<card>& deck, const std::vector
         report(f.can_block_it(white, stalker), name, "a white one can");
         report(f.can_block_it(green, bear), name, "only the creature with the ability");
     }
-    {   // Shadow blocks and is blocked only by shadow.
+    {
         const std::string name = "shadow";
         fixture f(deck, all);
         const int walker = f.field(0, "Veilwalker");
@@ -313,7 +306,7 @@ void test_event_amount(const std::vector<card>& deck, const std::vector<card>& a
 
 void test_this_turn_restrictions(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "cant_block / cant_be_blocked";
-    {   // Target creature can't block this turn; until cleanup.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int a = f.field(1, "Grizzly Bear");
@@ -330,7 +323,7 @@ void test_this_turn_restrictions(const std::vector<card>& deck, const std::vecto
         f.to_blocks();
         report(f.can_block_it(a, mine), name, "it ends at cleanup: the creature can block again");
     }
-    {   // Creatures target player controls can't block, even ones that arrive later.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int a = f.field(1, "Grizzly Bear");
@@ -342,7 +335,7 @@ void test_this_turn_restrictions(const std::vector<card>& deck, const std::vecto
         report(!f.can_block_it(a, bear) && !f.can_block_it(later, bear), name, "none of their creatures can block");
         CHECK(f.blocks({}));
     }
-    {   // Only that player's creatures.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int a = f.field(1, "Grizzly Bear");
@@ -352,7 +345,7 @@ void test_this_turn_restrictions(const std::vector<card>& deck, const std::vecto
         f.to_blocks();
         report(f.can_block_it(a, bear), name, "the other player's creatures still block");
     }
-    {   // "Can't block" doesn't stop the creature being blocked.
+    {
         fixture f(deck, all);
         const int wall = f.field(0, "Hearth Warden");
         const int a = f.field(1, "Grizzly Bear");
@@ -365,7 +358,7 @@ void test_this_turn_restrictions(const std::vector<card>& deck, const std::vecto
         f.to_blocks();
         report(f.can_block_it(wall, a), name, "it can still be blocked");
     }
-    {   // "Creatures can't block this turn": each player's.
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int a = f.field(1, "Grizzly Bear");
@@ -382,7 +375,7 @@ void test_this_turn_restrictions(const std::vector<card>& deck, const std::vecto
                                       [](const combat_restriction& each) { return each.controller == 1; });
         report(both, name, "yours too");
     }
-    {   // Target creature can't be blocked; "{U}: this creature can't be blocked this turn".
+    {
         fixture f(deck, all);
         const int bear = f.field(0, "Grizzly Bear");
         const int other = f.field(0, "Grizzly Bear");

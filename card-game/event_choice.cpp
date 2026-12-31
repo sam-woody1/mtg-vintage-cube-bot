@@ -33,12 +33,12 @@ bool choose_game_event(Battle& b, int player, int request_id, int selection,
             add_mana(b.players[choice.player].mana, options[static_cast<std::size_t>(selection)]);
             b.pending_mana_choice.reset();
             b.pending_event_choice.reset();
-            if (choice.more > 0) {   // the next mana is a choice of its own
+            if (choice.more > 0) {
                 engine_detail::start_mana_choice(b, choice.player, choice.options, choice.more);
                 return true;
             }
         }
-    } else if (b.pending_exiled_choice) {   // lane W: the resolving instruction acts on it
+    } else if (b.pending_exiled_choice) {
         const auto ids = b.pending_exiled_choice->object_ids;
         accepted = distribution.empty() && static_cast<std::size_t>(selection) < ids.size() && b.priority.resolving;
         if (accepted) {
@@ -50,8 +50,6 @@ bool choose_game_event(Battle& b, int player, int request_id, int selection,
         const auto ids = b.pending_legend_rule->object_ids;
         accepted = distribution.empty() && static_cast<std::size_t>(selection) < ids.size();
         if (accepted) {
-            // Not destroyed or sacrificed: the others are put into their owners' graveyards with whatever else the
-            // state-based actions do now (rule 704.3).
             for (std::size_t i = 0; i < ids.size(); ++i)
                 if (i != static_cast<std::size_t>(selection)) b.legend_rule_losers.push_back(ids[i]);
             b.pending_legend_rule.reset();
@@ -109,9 +107,9 @@ void engine_detail::start_exiled_card_choice(Battle& b, int player, const std::v
                                              const std::string& purpose) {
     event_choice choice{b.next_event_choice_id++, player, event_choice_kind::exiled_card, {}};
     for (int id : object_ids)
-        if (id == 0) choice.options.push_back({0, "none"});   // lane Y: "you may"
+        if (id == 0) choice.options.push_back({0, "none"});
         else if (const auto location = locate_card(b, id)) {
-            const permanent* hidden = find_permanent(b, id);   // Tamiyo: a manifested card, named to its controller
+            const permanent* hidden = find_permanent(b, id);
             const card& shown = hidden && hidden->manifested && hidden->controller == player ? *hidden->whole_card
                                                                                           : definition_at(b, *location);
             choice.options.push_back({id, shown.card_name + " (ID " + std::to_string(id) + ")" +

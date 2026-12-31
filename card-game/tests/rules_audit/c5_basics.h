@@ -1,5 +1,4 @@
 #include "test_support.h"
-// cards.db has only Forest and Mountain; Plains, Island and Swamp are made as fuzz_games does.
 inline std::vector<card> all_with_basics(){
     auto all=load_all_cards("cards.db");
     const char* n[]={"Plains","Island","Swamp"}; const char* m[]={"{W}","{U}","{B}"};

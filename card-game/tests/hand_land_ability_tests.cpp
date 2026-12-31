@@ -1,8 +1,3 @@
-// Engine tests for Stage 7 part 5 (lane O): abilities activated from hand that cost {1} less for
-// each legendary creature you control (channel), Lhurgoyf power and toughness from card types in
-// all graveyards, "that creature deals damage equal to its power", "mill that many cards, then you
-// may put a creature card from among them into your hand", and voting (will of the council).
-// Fixture cards 480-486.
 #include "abilities.h"
 #include "continuous_effects.h"
 #include "game_actions.h"
@@ -38,8 +33,6 @@ struct fixture : game_fixture {
         engine_detail::grant_priority(b, b.active_player);
         resolve_pending(b);
     }
-    // Puts the waiting triggers on the stack, giving `targets` to the ones that need them, and
-    // resolves everything.
     void place(const std::vector<target>& targets) {
         for (int i = 0; i < 10 && trigger_choice_player(b) >= 0; ++i) {
             const int who = trigger_choice_player(b);
@@ -54,7 +47,6 @@ struct fixture : game_fixture {
         b.players[who].mana = pool;
         return apply_game_action(b, {who, activate_action{id, 1, {}, {}}});
     }
-    // Player 0 attacks with `attacker`, unblocked, and play goes on until a choice or combat ends.
     void hit_with(int attacker) {
         if (b.active_player != 0 || b.step > turn_step::declare_attackers) next_upkeep_of(0);
         advance_to(b, turn_step::declare_attackers);
@@ -76,7 +68,7 @@ struct fixture : game_fixture {
 
 void test_channel_cost_reduction(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "channel";
-    {   // No legendary creature: the full {2}{G}. The card is discarded and the ability resolves.
+    {
         fixture f(deck, all);
         const int shrine = f.in_hand(0, "Mossgate Shrine");
         report(!f.activate_from_hand(0, shrine, pool_of(0, 0, 0, 0, 2, 0)), name, "{G}{G} isn't {2}{G}");
@@ -86,7 +78,7 @@ void test_channel_cost_reduction(const std::vector<card>& deck, const std::vecto
         resolve_pending(f.b);
         report(f.b.players[0].life == 24, name, "it resolves");
     }
-    {   // One legendary creature: {1}{G}. A nonlegendary one, a legendary land or an opponent's doesn't count.
+    {
         fixture f(deck, all);
         f.field(0, "Plain Warden");
         f.field(0, "Mossgate Shrine");
@@ -95,7 +87,7 @@ void test_channel_cost_reduction(const std::vector<card>& deck, const std::vecto
         report(!f.activate_from_hand(0, shrine, pool_of(0, 0, 0, 0, 2, 0)), name,
                "nonlegendary, land and opponent's legends don't reduce it");
         f.field(0, "Elder Warden");
-        const card shrine_card = f.get("Mossgate Shrine");   // get() returns a copy: keep it alive
+        const card shrine_card = f.get("Mossgate Shrine");
         const auto* ability = &shrine_card.activated_abilities.front();
         report(activation_mana_cost(f.b, 0, *ability).generic_cost == 1, name, "{1} less for one legendary creature");
         report(activation_mana_cost(f.b, 1, *ability).generic_cost == 1, name, "counted for the player who activates it");
@@ -103,7 +95,7 @@ void test_channel_cost_reduction(const std::vector<card>& deck, const std::vecto
         report(f.activate_from_hand(0, shrine, pool_of(0, 0, 0, 0, 2, 0)), name, "{1}{G} with one");
         report(f.b.players[0].mana.green == 0, name, "both mana spent");
     }
-    {   // Never below {0} generic, and colored mana is never reduced.
+    {
         fixture f(deck, all);
         for (int i = 0; i < 3; ++i) f.field(0, "Elder Warden");
         const card shrine_card = f.get("Mossgate Shrine");
@@ -114,7 +106,7 @@ void test_channel_cost_reduction(const std::vector<card>& deck, const std::vecto
         report(!f.activate_from_hand(0, shrine, pool_of(0, 0, 0, 0, 0, 1)), name, "the {G} is still due");
         report(f.activate_from_hand(0, shrine, pool_of(0, 0, 0, 0, 1, 0)), name, "{G} alone");
     }
-    {   // Listed among the legal actions from hand; not from the battlefield.
+    {
         fixture f(deck, all);
         f.field(0, "Elder Warden");
         const int shrine = f.in_hand(0, "Mossgate Shrine");
@@ -162,7 +154,7 @@ void test_graveyard_types(const std::vector<card>& deck, const std::vector<card>
 
 void test_event_object_damage(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "event_object_damage";
-    {   // Ember Lurker enters: it deals damage equal to its power.
+    {
         fixture f(deck, all);
         f.b.players[0].graveyard.clear();
         f.b.players[1].graveyard.clear();
@@ -174,8 +166,7 @@ void test_event_object_damage(const std::vector<card>& deck, const std::vector<c
         f.place({player(1)});
         report(f.b.players[1].life == 18, name, "2 damage: its power");
     }
-    {   // Another Lhurgoyf you control: that creature deals the damage, with its own deathtouch and
-        // lifelink. A Lhurgoyf an opponent controls or a non-Lhurgoyf doesn't trigger it.
+    {
         fixture f(deck, all);
         f.field(0, "Ember Lurker");
         const int giant = f.field(1, "Rooted Giant");
@@ -193,7 +184,7 @@ void test_event_object_damage(const std::vector<card>& deck, const std::vector<c
         report(!find_permanent(f.b, giant), name, "Deep Lurker's 2 damage has deathtouch");
         report(f.b.players[0].life == 22, name, "and lifelink: its controller gains 2");
     }
-    {   // "That creature" has left: its last known power, dealt by the ability.
+    {
         fixture f(deck, all);
         f.b.players[0].graveyard.clear();
         f.b.players[1].graveyard.clear();
@@ -213,8 +204,7 @@ void test_event_object_damage(const std::vector<card>& deck, const std::vector<c
 
 void test_mill_take(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "look_rest 'mill'";
-    {   // Two combat damage: mill two, take the creature card. Both were milled first: Rooted Giant's
-        // "put into a graveyard" trigger happens, and doesn't move it out of the hand.
+    {
         fixture f(deck, all);
         const int lurker = f.field(0, "Deep Lurker");
         put_on_library_top(f.b, 0, f.get("Forest"));
@@ -244,7 +234,7 @@ void test_mill_take(const std::vector<card>& deck, const std::vector<card>& all)
         report(f.b.players[0].library.size() == library - 2, name, "two cards left the library");
         report(f.b.players[0].life == 22 && f.b.players[1].life == 18, name, "lifelink");
     }
-    {   // Declined: nothing is milled. Taking nothing is allowed too.
+    {
         fixture f(deck, all);
         const int lurker = f.field(0, "Deep Lurker");
         put_on_library_top(f.b, 0, f.get("Rooted Giant"));
@@ -253,7 +243,7 @@ void test_mill_take(const std::vector<card>& deck, const std::vector<card>& all)
         report(f.answer_optional(false), name, "declined");
         report(!library_look_for(f.b, 0) && f.b.players[0].graveyard.empty(), name, "nothing milled");
     }
-    {   // A card that never reaches the graveyard can't be chosen (rule 701.17c).
+    {
         fixture f(deck, all);
         const int lurker = f.field(0, "Deep Lurker");
         put_on_library_top(f.b, 0, f.get("Forest"));
@@ -281,7 +271,7 @@ void test_mill_take(const std::vector<card>& deck, const std::vector<card>& all)
 
 void test_vote(const std::vector<card>& deck, const std::vector<card>& all) {
     const std::string name = "vote_exile";
-    {   // Different votes: a tie, both exiled. Lands and the caster's permanents can't be voted for.
+    {
         fixture f(deck, all);
         const int mine = f.field(0, "Plain Warden");
         const int bear = f.field(1, "Grizzly Bear");
@@ -311,7 +301,7 @@ void test_vote(const std::vector<card>& deck, const std::vector<card>& all) {
         report(find_permanent(f.b, mine) && find_permanent(f.b, land), name, "the rest stay");
         report(f.in_zone(f.b.players[0].graveyard, "Council Verdict"), name, "the sorcery resolved");
     }
-    {   // The same vote: only that one.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         const int warden = f.field(1, "Elder Warden");
@@ -322,7 +312,7 @@ void test_vote(const std::vector<card>& deck, const std::vector<card>& all) {
         resolve_pending(f.b);
         report(find_permanent(f.b, bear) && !find_permanent(f.b, warden), name, "the most votes: exiled alone");
     }
-    {   // One candidate: no choice to make. None: nothing happens.
+    {
         fixture f(deck, all);
         const int bear = f.field(1, "Grizzly Bear");
         CHECK(f.start(0, "Council Verdict", pool_of(2, 0, 0, 0, 0, 1)) > 0);

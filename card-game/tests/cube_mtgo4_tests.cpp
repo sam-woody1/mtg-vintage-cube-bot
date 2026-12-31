@@ -1,4 +1,3 @@
-// Behaviour tests for the MTGO Vintage Cube additions, part 4.
 #include "mtgo_support.h"
 
 using namespace mtgo;
